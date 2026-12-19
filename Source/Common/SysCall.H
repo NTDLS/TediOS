@@ -22,9 +22,12 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			30
+#define SYSCALL_VERSION			31
 #define SYSCALL_INTERRUPT		0x80
 #define SYSCALL_INVALID			0xFFFFFFFFul //Returned for an unknown SYS_* number.
+#define PIPE_TIMEOUT			0xFFFFFFFFul //SYS_PIPE_READ
+#define PIPE_ERROR				0xFFFFFFFEul
+#define PIPE_MAX_INPUT			(16 * 1024 * 1024)
 #define WAIT_FOREVER			0xFFFFFFFFul //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -232,7 +235,19 @@ enum SYSCALLNUMBER {
 	//System:
 	SYS_REBOOT,					//() Does not return.
 	SYS_EXIT,					//(int iExitCode) Ends the program, does not return.
-	SYS_ABORT					//(const char *sReason) Ends the program as crashed, does not return.
+	SYS_ABORT,					//(const char *sReason) Ends the program as crashed, does not return.
+
+	//Desktop:
+	SYS_DESKTOP_JOIN,			//(bool bJoin) -> bool, false if no desktop runs. With bJoin, a program that is on no
+								//	desktop gets on the one that runs, else it only looks.
+
+	//Pipes: a program whose text goes to the program that started it. Use PipedProgram, not these.
+	SYS_PIPE_START,				//(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)
+								//	-> PROGRAMRESULT, like SYS_PROGRAM_START. At most PIPE_MAX_INPUT bytes, for SYS_PIPE_GETINPUT.
+	SYS_PIPE_READ,				//(uint uId, void *pOut, uint uBytes, uint uTimeout) -> bytes read, 0 when the program ended
+								//	and all was read, PIPE_TIMEOUT if the time was up or CTRL+C came, or PIPE_ERROR.
+	SYS_PIPE_CLOSE,				//(uint uId, int *pExitCode) -> PROGRAMRESULT, PROGRAM_RUNNING if it had not ended: this ends it.
+	SYS_PIPE_GETINPUT			//(void *pOut, uint uBytes) -> bytes, 0 at the end. For the program that was started.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

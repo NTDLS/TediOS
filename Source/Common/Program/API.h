@@ -34,6 +34,7 @@
 #include "API/File.h"
 #include "API/Programs.h"
 #include "API/HostedConsole.h"
+#include "API/PipedProgram.h"
 #include "API/System.h"
 #include "API/AppSettings.h"
 

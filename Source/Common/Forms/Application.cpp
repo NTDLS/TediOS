@@ -73,7 +73,7 @@ bool Application::Initialize(void)
 	}
 
 	SYSDESKTOPINFO Info;
-	if(!Desktop::GetInfo(&Info))
+	if(!Desktop::GetInfo(&Info) && !(Desktop::Join() && Desktop::GetInfo(&Info))) //Started from outside of it.
 	{
 		if(!gToldNoDesktop)
 		{
