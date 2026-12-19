@@ -68,6 +68,7 @@ public:
 private:
 	void HandleKey(ushort uKey);
 	bool HandleModifier(ushort uKey, bool bDown);
+	void HandleWindowsKey(bool bDown, bool bRepeated);
 	uchar GetCharacter(ushort uKey);
 	bool UpdateLEDs(void);
 
@@ -79,6 +80,7 @@ private:
 	KEYSTATE State;			//The keys that are down, changed by the interrupt.
 	bool bExtended;			//The next byte is the rest of a key that starts with SCAN_EXTENDED.
 	byte uSkip;				//Number of bytes to ignore.
+	bool bWindowsAlone;		//A Windows key is down, and no other key was pressed since.
 
 
 	bool bCapsLock;

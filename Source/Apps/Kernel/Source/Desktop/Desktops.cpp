@@ -616,8 +616,17 @@ static void RouteMouse(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
 	}
 }
 
+//For the active window, except the Windows key: that is for the owner of the desktop.
 static void RouteKey(DESKTOP *pDesktop, const KEYPRESS *pKey)
 {
+	if(pKey->uKey == KEY_LWIN)
+	{
+		WINDOWEVENT Event;
+		memset(&Event, 0, sizeof(Event));
+		Event.uType = WINDOWEVENT_MENUKEY;
+		Post(pDesktop->uOwnerId, &Event);
+		return;
+	}
 	if(pDesktop->pActive)
 	{
 		WINDOWEVENT Event;

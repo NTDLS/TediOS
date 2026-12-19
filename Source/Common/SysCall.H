@@ -422,6 +422,11 @@ typedef struct _tag_Key_State {
 #define KEY_ALT          56
 #define KEY_EXTENDED    128 // Added to the keys that the first PC did not have.
 
+//The Windows keys. Passed on when they are released without another key in between, both as KEY_LWIN. On a desktop, its
+//	owner gets a WINDOWEVENT_MENUKEY instead.
+#define KEY_LWIN        219
+#define KEY_RWIN        220
+
 #define KEY_HOME        199
 #define KEY_ARROWUP     200
 #define KEY_PAGEUP      201
@@ -576,6 +581,7 @@ typedef struct _tag_Window_Info {
 #define WINDOWEVENT_DESKTOP		7	//Only for the owner of the desktop: a window was created, closed, changed its title
 									//	or state, or was activated. uWindow is that window, see SYS_DESKTOP_LIST.
 #define WINDOWEVENT_CONSOLE		8	//A console that this program hosts changed, uData is the id of its program.
+#define WINDOWEVENT_MENUKEY		9	//Only for the owner of the desktop: the Windows key was pressed, in any window.
 
 typedef struct _tag_Window_Event {
 	uint uType;			//WINDOWEVENT_*

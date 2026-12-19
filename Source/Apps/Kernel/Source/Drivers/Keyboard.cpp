@@ -228,6 +228,7 @@ void Keyboard::HandleScanCode(byte uScanCode)
         uKey += KEY_EXTENDED;
     }
 
+    const bool bWasDown = (this->State.uDown[uKey / 32] & (1ul << (uKey % 32))) != 0;
     if(bDown)
     {
         this->State.uDown[uKey / 32] |= 1ul << (uKey % 32);
@@ -236,9 +237,34 @@ void Keyboard::HandleScanCode(byte uScanCode)
         this->State.uDown[uKey / 32] &= ~(1ul << (uKey % 32));
     }
 
+    if(uKey == KEY_LWIN || uKey == KEY_RWIN)
+    {
+        this->HandleWindowsKey(bDown, bWasDown);
+        return;
+    }
+    if(bDown)
+    {
+        this->bWindowsAlone = false;
+    }
     if(!this->HandleModifier(uKey, bDown) && bDown)
     {
         this->HandleKey(uKey);
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//It counts when it is released: holding it down does not repeat it, and together with another key it does nothing.
+void Keyboard::HandleWindowsKey(bool bDown, bool bRepeated)
+{
+    if(bDown)
+    {
+        this->bWindowsAlone = this->bWindowsAlone || !bRepeated;
+    }
+    else if(this->bWindowsAlone)
+    {
+        this->bWindowsAlone = false;
+        this->HandleKey(KEY_LWIN);
     }
 }
 

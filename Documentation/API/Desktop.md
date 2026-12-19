@@ -114,6 +114,7 @@ extern "C" int ProgramMain(void)
 | `WINDOWEVENT_STATE` | 6 | The owner of the desktop changed its state to `uData` |
 | `WINDOWEVENT_DESKTOP` | 7 | Only for the owner of the desktop: something about the window `uWindow` changed, see `List()` |
 | `WINDOWEVENT_CONSOLE` | 8 | The console of the program `uData`, which this one hosts, changed |
+| `WINDOWEVENT_MENUKEY` | 9 | Only for the owner of the desktop: the Windows key was pressed, in any window |
 
 There is no event to draw: the kernel has the pixels of every window.
 

@@ -66,6 +66,7 @@ Use `cCharacter` for text, and `uKey` for everything else. A shortcut like Ctrl+
 | Arrows | `KEY_ARROWUP`, `KEY_ARROWDOWN`, `KEY_ARROWLEFT`, `KEY_ARROWRIGHT` |
 | Around them | `KEY_HOME`, `KEY_END`, `KEY_PAGEUP`, `KEY_PAGEDOWN`, `KEY_INSERT`, `KEY_DELETE` |
 | Others | `KEY_ESCAPE`, `KEY_BACKSPACE`, `KEY_TAB`, `KEY_RETURN`, `KEY_SPACE` |
+| Windows keys | `KEY_LWIN` for both. Only `GetState()` has `KEY_RWIN` |
 
 Digits and other signs have no name: use `cCharacter`. The values are the scan codes of the keyboard, so `KEY_A` is 30 and not `'A'`.
 Home, the arrows and the other keys of that block have 128 added to theirs.
@@ -73,7 +74,8 @@ Home, the arrows and the other keys of that block have 128 added to theirs.
 The numeric keypad types numbers. Without Num Lock, or with Shift, it has the arrows and the keys around them. Its Enter is
 `KEY_RETURN`.
 
-A program does not get Shift, Ctrl, Alt and the lock keys by themselves, nor Alt+F1, which goes to the shell. The layout is US English.
+A program does not get Shift, Ctrl, Alt and the lock keys by themselves, nor Alt+F1, which goes to the shell.
+The Windows key comes when it is released without another key in between, and on a desktop it opens the Task menu instead. The layout is US English.
 
 ## Held keys
 

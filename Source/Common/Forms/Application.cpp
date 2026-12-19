@@ -221,6 +221,17 @@ bool ApplicationLoop::HandleOne(void)
 		}
 		return true;
 	}
+	if(Event.uType == WINDOWEVENT_MENUKEY)
+	{
+		for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
+		{
+			if(pForm->IsOpen() && !(pForm->pModal && pForm->pModal->IsOpen())) //A dialog has to be answered first.
+			{
+				pForm->OnMenuKey();
+			}
+		}
+		return true;
+	}
 	if(Event.uType == WINDOWEVENT_CONSOLE)
 	{
 		for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)

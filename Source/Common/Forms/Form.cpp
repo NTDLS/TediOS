@@ -499,6 +499,10 @@ void Form::OnClosed(void)
 	this->Closed.Raise(this);
 }
 
+void Form::OnMenuKey(void)
+{
+}
+
 void Form::OnDesktopChanged(uint uWindow)
 {
 }

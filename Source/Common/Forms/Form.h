@@ -98,6 +98,8 @@ protected:
 	//For the owner of the desktop, like a taskbar: a window was created, closed, changed its title or state, or was
 	//activated. Every form of the program gets it. Desktop::List() tells what the windows are now.
 	virtual void OnDesktopChanged(uint uWindow);
+	//Only for the owner of the desktop: the Windows key was pressed, in any window.
+	virtual void OnMenuKey(void);
 	//A console that the program hosts changed, uProgramId runs on it. Give it to ConsoleView::ConsoleChanged().
 	virtual void OnConsoleChanged(uint uProgramId);
 

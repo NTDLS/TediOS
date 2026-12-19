@@ -226,11 +226,27 @@ void Taskbar::Refresh(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void Taskbar::OnTask(Component *pSender)
+void Taskbar::OpenMenu(bool bSelectFirst)
 {
 	//At the top of the button: there is no room below it, so the menu opens above it.
 	this->BuildMenu();
-	this->Menu.Show(&this->Task, 0, 0);
+	this->Menu.Show(&this->Task, 0, 0, bSelectFirst);
+}
+
+void Taskbar::OnTask(Component *pSender)
+{
+	this->OpenMenu(false);
+}
+
+void Taskbar::OnMenuKey(void)
+{
+	if(this->Menu.IsOpen())
+	{
+		this->Menu.Close();
+	}
+	else{
+		this->OpenMenu(true); //Ready for the arrow keys.
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
