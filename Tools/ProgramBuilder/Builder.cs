@@ -136,7 +136,7 @@ namespace ProgramBuilder
             {
                 Name = source,
                 Program = _tools.Assembler,
-                Arguments = $"-f coff {defines}-o \"{output}\" \"{source}\"",
+                Arguments = $"{_tools.AssemblerOptions} {defines}-o \"{output}\" \"{source}\"",
                 Folder = target.SourceFolder,
                 Output = output
             });
@@ -192,7 +192,7 @@ namespace ProgramBuilder
             {
                 Name = target.Name,
                 Program = _tools.Linker,
-                Arguments = $"-T \"{script}\" -o \"{output}\" {string.Join(' ', objects)}",
+                Arguments = $"{_tools.LinkerOptions} -T \"{script}\" -o \"{output}\" {string.Join(' ', objects)}",
                 Folder = _objectsFolder,
                 Output = output
             };

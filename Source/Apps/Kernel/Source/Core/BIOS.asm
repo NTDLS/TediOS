@@ -6,14 +6,14 @@
 ; The BIOS is 16-bit code that only works in real mode, so this leaves protected mode, makes the call, and comes back.
 ;	In real mode only the first megabyte can be reached, so "BIOS.cpp" copies this code to BIOS_CODE_ADDRESS first.
 ;	Everything here must therefore be addressed with LOW(), not with the address that the linker gives it.
-;	"BIOS.cpp" also writes the number of the interrupt into the copy, at _BIOSInterrupt.
+;	"BIOS.cpp" also writes the number of the interrupt into the copy, at BIOSInterrupt.
 ; ============================================================
 
 ; These must match "BIOS.cpp".
 BIOS_CODE_ADDRESS	EQU 0x7000	; The stack of the BIOS is below it.
 BIOS_REGS_ADDRESS	EQU 0x7800	; BIOSREGS.
 
-%define LOW(Label) (BIOS_CODE_ADDRESS + (Label - _BIOSCode))
+%define LOW(Label) (BIOS_CODE_ADDRESS + (Label - BIOSCode))
 
 ; Selectors in the GDT below. The first two are the same as in the GDT of the kernel.
 CODE_32		EQU 0x08
@@ -23,11 +23,11 @@ DATA_16		EQU 0x20
 
 SECTION .text
 
-global _BIOSCode, _BIOSCodeEnd, _BIOSInterrupt
+global BIOSCode, BIOSCodeEnd, BIOSInterrupt
 
 ; extern "C" void BIOSCode(void)
 [BITS 32]
-_BIOSCode:
+BIOSCode:
 	pushfd
 	pushad
 	cli
@@ -79,7 +79,7 @@ real_mode:
 	xor ebp, ebp
 
 	db 0xCD							; INT, with the number that "BIOS.cpp" puts here.
-_BIOSInterrupt:
+BIOSInterrupt:
 	db 0x10
 
 	cli
@@ -147,4 +147,4 @@ saved_cr0	dd 0
 saved_gdt	dw 0, 0, 0
 saved_idt	dw 0, 0, 0
 
-_BIOSCodeEnd:
+BIOSCodeEnd:

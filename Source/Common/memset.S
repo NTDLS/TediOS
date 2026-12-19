@@ -1,8 +1,8 @@
 	.file "memset.s"
 	.text
 	.balign	16,,7
-	.globl	_memset
-_memset:
+	.globl	memset
+memset:
 	pushl	%ebp
 	movl	%esp,%ebp
 	pushl	%edi

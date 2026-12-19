@@ -12,22 +12,22 @@
 ; This must match "Smp.cpp".
 AP_START_ADDRESS	EQU 0x9000
 
-%define LOW(Label) (AP_START_ADDRESS + (Label - _ApStartCode))
+%define LOW(Label) (AP_START_ADDRESS + (Label - ApStartCode))
 
 CODE_32		EQU 0x08	; KERNEL_CODE_SELECTOR in "GDT.H".
 DATA_32		EQU 0x10	; KERNEL_DATA_SELECTOR.
 
 SECTION .text
 
-global _ApStartCode, _ApStartData, _ApStartCodeEnd
+global ApStartCode, ApStartData, ApStartCodeEnd
 
 [BITS 16]
-_ApStartCode:
+ApStartCode:
 	cli
 	cld
 	xor ax, ax
 	mov ds, ax
-	o32 lgdt [LOW(_ApStartData)]	; The GDT of the kernel, with its full 32-bit address.
+	o32 lgdt [LOW(ApStartData)]	; The GDT of the kernel, with its full 32-bit address.
 	mov eax, cr0
 	or al, 1
 	mov cr0, eax
@@ -61,7 +61,7 @@ protected_32:
 
 ; Filled in by "Smp.cpp", see APSTARTDATA there.
 ALIGN 4
-_ApStartData:
+ApStartData:
 ap_gdtr		dw 0
 			dd 0
 ap_idtr		dw 0
@@ -72,4 +72,4 @@ ap_cr4		dd 0
 ap_stack	dd 0
 ap_entry	dd 0
 
-_ApStartCodeEnd:
+ApStartCodeEnd:

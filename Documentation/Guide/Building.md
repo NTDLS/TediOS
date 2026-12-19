@@ -4,20 +4,19 @@ TediOS is built on Windows 11, with native Windows tools.
 
 ## What you need
 
-**The compilers and linkers** are all in one zip file, 143 MB:
-[compilers-and-linkers.zip](https://networkdls.com/File/Entity/tedios/compilers-and-linkers.zip). Extract it to `C:\`. That makes the
-folder `C:\OCAL`, where the build looks for them, so nothing has to be set.
+**The compiler and the assembler** belong in `C:\tOSBuildTools`, where the build looks for them, so nothing has to be set. Extract each
+zip file to a folder with its own name:
 
-| In the zip | What it is | Override the place with |
+| Folder in `C:\tOSBuildTools` | What it is | Override the place with |
 |---|---|---|
-| `OCAL\djgpp-mingw-gcc1220-standalone` | The [DJGPP cross-compiler v3.4](https://github.com/andrewwutw/build-djgpp/releases/tag/v3.4): GCC 12.2 and its linker, for Windows | `DJGPP_HOME` |
-| `OCAL\NASM\nasm.exe` | The assembler, NASM 2.05.01 | `NASM_EXE` |
-| `OCAL\DJGPP`, `OCAL\TASM`, `OCAL\TC`, `OCAL\Tools` | Older tools. The build does not use them | |
+| `x86_64-elf-tools-windows` | GCC 15.2 for `x86_64-elf` and its linker, from [i686-elf-tools](https://github.com/lordmilko/i686-elf-tools/releases): `x86_64-elf-tools-windows.zip`, 938 MB | `GCC_HOME` |
+| `nasm-3.02-win64\nasm-3.02` | The assembler, [NASM 3.02](https://nasm.us) for win64 | `NASM_EXE`, the path of `nasm.exe` |
 
-`DJGPP_HOME` and `NASM_EXE` are environment variables of Windows. Set them when the tools are somewhere else.
+`GCC_HOME` and `NASM_EXE` are environment variables of Windows. Set them when the tools are somewhere else. The compiler can make 32-bit
+and 64-bit code. `TARGET_FLAGS`, `LDFLAGS` and `NASMFLAGS` in `Source\Common\Toolchain.bat` choose 32-bit.
 
 **The [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)** is for the tools of TediOS itself, like the one that makes the
-images. It is not in the zip, and needs `dotnet` in the `PATH`.
+images. It needs `dotnet` in the `PATH`.
 
 **To run it**, one of these:
 
@@ -152,7 +151,7 @@ In C#, in `Tools\TOSTools.slnx`:
 
 | Variable | Used by | Meaning |
 |---|---|---|
-| `DJGPP_HOME` | `Toolchain.bat` | Where the compiler is |
+| `GCC_HOME` | `Toolchain.bat` | Where the compiler is |
 | `NASM_EXE` | `Toolchain.bat` | The assembler |
 | `USB_SIZE` | `Images\Build.bat` | The size of the USB image in MB, 32 if not set |
 | `BUILD_LIST` | `Build.bat` | Only for itself. Do not set it |
@@ -161,7 +160,7 @@ In C#, in `Tools\TOSTools.slnx`:
 
 | What you see | What it means |
 |---|---|
-| The compiler or `nasm.exe` is not found | Extract [the zip file](#what-you-need) to `C:\`, not to a folder in it, or set `DJGPP_HOME` and `NASM_EXE` |
+| The compiler or `nasm.exe` is not found | Compare the folders with [the table above](#what-you-need), or set `GCC_HOME` and `NASM_EXE` |
 | `The .NET 10 SDK is missing` | Install it, and open a new command prompt |
 | `*** BUILD FAILED *** Close the tool first if it is running` | FileTransfer, or another tool, is open |
 | `<Name> has not been built yet` | The name in `Build.bat` of the program is not the name of its folder |

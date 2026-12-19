@@ -1,6 +1,6 @@
 	.file "memmove.s"
-	.globl	_memmove
-_memmove:
+	.globl	memmove
+memmove:
 	pushl	%ebp
 	movl	%esp,%ebp
 	pushl	%esi

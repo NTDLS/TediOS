@@ -4,24 +4,24 @@ phys = 0x00100000;
 SECTIONS
 {
   .text phys : AT(phys) {
-    __code = .;
+    _code = .;
     *(.text .text.* .gnu.linkonce.t.*)
     *(.rodata .rodata.* .rdata .rdata.* .gnu.linkonce.r.*)
     . = ALIGN(4096);
   }
-  .data : AT(phys + (__data - __code))
+  .data : AT(phys + (_data - _code))
   {
-    __data = .;
+    _data = .;
     *(.data .data.* .gnu.linkonce.d.*)
     . = ALIGN(4096);
   }
-  .bss : AT(phys + (__bss - __code))
+  .bss : AT(phys + (_bss - _code))
   {
-    __bss = .;
+    _bss = .;
     *(.bss .bss.* .gnu.linkonce.b.*)
     *(COMMON)
     . = ALIGN(4096);
   }
-  __end = .;
+  _end = .;
   /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

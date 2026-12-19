@@ -1,8 +1,8 @@
 	.file "memcpy.s"
 	.text
 	.balign	16,,7
-	.globl	_memcpy
-_memcpy:
+	.globl	memcpy
+memcpy:
 	pushl	%ebp
 	movl	%esp,%ebp
 	pushl	%esi

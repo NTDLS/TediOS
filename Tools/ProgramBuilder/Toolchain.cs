@@ -2,7 +2,8 @@ namespace ProgramBuilder
 {
     /// <summary>The compilers, linker and assembler, with the full path of each.</summary>
     internal sealed record Toolchain(
-        string Compiler, string CompilerOptions, string CCompiler, string CCompilerOptions, string Linker, string Assembler)
+        string Compiler, string CompilerOptions, string CCompiler, string CCompilerOptions,
+        string Linker, string LinkerOptions, string Assembler, string AssemblerOptions)
     {
         /// <summary>From the variables that Source\Common\Toolchain.bat sets.</summary>
         public static Toolchain FromEnvironment()
@@ -10,7 +11,8 @@ namespace ProgramBuilder
             return new Toolchain(
                 FindProgram("GXX"), GetVariable("CFLAGS"),
                 FindProgram("GCC"), GetVariable("C_FLAGS"),
-                FindProgram("LD"), FindProgram("NASM_EXE"));
+                FindProgram("LD"), GetVariable("LDFLAGS"),
+                FindProgram("NASM_EXE"), GetVariable("NASMFLAGS"));
         }
 
         private static string GetVariable(string name)

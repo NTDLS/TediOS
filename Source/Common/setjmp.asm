@@ -16,8 +16,8 @@
 		SECTION	.text
 		BITS	32
 
-		GLOBAL	_setjmp
-		GLOBAL	_longjmp
+		GLOBAL	setjmp
+		GLOBAL	longjmp
 
 ; jmp_buf:
 ;	 eax ebx ecx edx esi edi ebp esp eip fl cs ds es fs gs ss
@@ -25,7 +25,7 @@
 
 		; int setjmp(jmp_buf) ;
 
-_setjmp:	PUSH 	EDI		; preserve EDI
+setjmp:	PUSH 	EDI		; preserve EDI
 		MOV 	EDI,[ESP+8]	; &jmp_buf
 		MOV 	[EDI],EAX	; save EAX
 		MOV 	[EDI+4],EBX	; save EBX
@@ -53,7 +53,7 @@ _setjmp:	PUSH 	EDI		; preserve EDI
 
 	; void longjmp(jmp_buf, int) ;
 
-_longjmp:	MOV 	EDI,[ESP+4]
+longjmp:	MOV 	EDI,[ESP+4]
 		MOV 	EAX,[ESP+8]
 		MOV 	[EDI],EAX
 		MOV 	FS,[EDI+46]

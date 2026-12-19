@@ -129,7 +129,7 @@ with the registers and the return addresses of the last functions, also in the l
 To find the function of an address of the kernel:
 
 ```bat
-i586-pc-msdosdjgpp-objdump -d -C Obj\KERNEL\Loader.o
+x86_64-elf-objdump -d -C Obj\KERNEL\Loader.o
 ```
 
 Scroll Lock writes every thread to the log, with what it waits for and the system call that it is in. That shows why something hangs.

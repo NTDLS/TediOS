@@ -53,7 +53,7 @@ To find the line, look the address up in the program. Its sections start at 0x18
 addresses. Run this in the folder `Obj`, with the same objects that the program is linked from:
 
 ```bat
-i586-pc-msdosdjgpp-objdump -d -C NOTEPAD\NotepadForm.o
+x86_64-elf-objdump -d -C NOTEPAD\NotepadForm.o
 ```
 
 Often, a few lines of `printf()` are faster. The most common causes:
