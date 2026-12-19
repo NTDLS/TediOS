@@ -193,6 +193,7 @@ enum SYSCALLNUMBER {
 	SYS_THREAD_CPUCOUNT,		//() -> the number of CPUs that run threads, 1 or more. That many threads can run at once.
 	SYS_CPU_GETINFO,			//(SYSCPUINFO *pOut, uint uMaxCount) -> number of CPUs, also those that did not fit. Two calls tell
 								//	how busy each one was in between: what it was not idle.
+	SYS_CPU_GETFEATURES,		//() -> CPUFEATURE_*, what a program may use.
 
 	//Environment variables, like PATH. Each program has its own, and starts with a copy of those of the program that
 	//	started it. Names are not case sensitive.
@@ -308,6 +309,8 @@ typedef struct _tag_Cpu_Info {
 	uint uTime;					//Milliseconds since boot, when this was read.
 	uint uIdleTime;				//Milliseconds of them that the CPU had nothing to run.
 } SYSCPUINFO;
+
+#define CPUFEATURE_SSE2		1		//SSE and SSE2. The kernel keeps the registers of each thread.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Text colors:

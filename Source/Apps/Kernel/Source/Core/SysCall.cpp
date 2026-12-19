@@ -754,6 +754,9 @@ static uint Dispatch(struct regs *r)
 			uResult = ListPrograms((PROGRAMINFO *)uP1, uMaxCount);
 			break;
 		}
+		case SYS_CPU_GETFEATURES:
+			uResult = gCPU.HasSSE2() ? CPUFEATURE_SSE2 : 0;
+			break;
 		case SYS_CPU_GETINFO:
 		{
 			uResult = Scheduler::CpuCount();

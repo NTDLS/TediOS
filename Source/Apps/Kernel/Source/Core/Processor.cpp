@@ -54,7 +54,37 @@ void Processor::EnableFPU(void)
 		:
 		:
 		: "%eax"
-	);	
+	);
+
+	//Programs may use SSE once CR4.OSFXSR says that the kernel saves its registers, see Scheduler.cpp. The other CPUs start with
+	//	the same CR4.
+	cpu_info_t info;
+	cpuid_feature_info Features;
+	Features.word = 0;
+	if(this->HasID())
+	{
+		this->ID(1, &info);
+		Features.word = info.cpuid_edx;
+	}
+	this->bSSE2 = Features.bits.fxsr && Features.bits.sse && Features.bits.sse2;
+	if(this->bSSE2)
+	{
+		__asm__ volatile (
+			"mov %%cr4,%%eax;"
+			"or $0x200,%%eax;"
+			"mov %%eax,%%cr4;"
+			:
+			:
+			: "%eax"
+		);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Processor::HasSSE2(void)
+{
+	return this->bSSE2;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

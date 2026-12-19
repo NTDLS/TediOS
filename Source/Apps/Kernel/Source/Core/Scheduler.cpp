@@ -15,6 +15,7 @@
 #include "Loader.H"
 #include "MemoryManager.h"
 #include "Paging.H"
+#include "Processor.h"
 #include "Scheduler.h"
 #include "Smp.h"
 
@@ -239,6 +240,38 @@ static void MakeReady(THREAD *pThread, bool bFront)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The registers of the FPU and of SSE, which a thread keeps when another one runs.
+
+static byte *FpuArea(THREAD *pThread)
+{
+	return (byte *)(((uint)pThread->Fpu + 15) & ~15ul);
+}
+
+static void SaveFpu(THREAD *pThread)
+{
+	byte *pArea = FpuArea(pThread);
+	if(gCPU.HasSSE2())
+	{
+		__asm__ __volatile__ ("fxsave (%0)" : : "r" (pArea) : "memory");
+	}
+	else{
+		__asm__ __volatile__ ("fnsave (%0)" : : "r" (pArea) : "memory");
+	}
+}
+
+static void RestoreFpu(THREAD *pThread)
+{
+	byte *pArea = FpuArea(pThread);
+	if(gCPU.HasSSE2())
+	{
+		__asm__ __volatile__ ("fxrstor (%0)" : : "r" (pArea) : "memory");
+	}
+	else{
+		__asm__ __volatile__ ("frstor (%0)" : : "r" (pArea) : "memory");
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Runs the next ready thread, or the idle thread. Interrupts must be off. The current thread keeps running if it can and
 //	nothing else waits for this CPU, or it is blocked, or it goes to the back of its ready queue.
 static void Schedule(void)
@@ -300,7 +333,7 @@ static void Schedule(void)
 		__asm__ __volatile__ ("movl %%cr0, %0" : "=r" (uCr0));
 		if(!(uCr0 & 0x08ul))
 		{
-			__asm__ __volatile__ ("fnsave %0" : "=m" (pCurrent->Fpu));
+			SaveFpu(pCurrent);
 			pCurrent->bFpuUsed = true;
 			__asm__ __volatile__ ("movl %0, %%cr0" : : "r" (uCr0 | 0x08ul));
 		}
@@ -707,10 +740,15 @@ void Scheduler::HandleFpuTrap(void)
 	THREAD *pThread = Current();
 	if(pThread->bFpuUsed)
 	{
-		__asm__ __volatile__ ("frstor %0" : : "m" (pThread->Fpu));
+		RestoreFpu(pThread);
 	}
 	else{
 		__asm__ __volatile__ ("fninit");
+		if(gCPU.HasSSE2())
+		{
+			const uint uControl = 0x1F80ul; //Like the FPU: nothing that goes wrong is an exception.
+			__asm__ __volatile__ ("ldmxcsr %0" : : "m" (uControl));
+		}
 		pThread->bFpuUsed = true;
 	}
 }

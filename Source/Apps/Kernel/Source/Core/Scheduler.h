@@ -109,7 +109,7 @@ typedef struct _tag_Thread {
 	uint uRunStart;				//When it started running this time.
 
 	bool bFpuUsed;				//Fpu holds its state, unless it runs and has used the FPU since.
-	byte Fpu[108];				//FNSAVE.
+	byte Fpu[512 + 16];			//FXSAVE, at the first address in it that can be divided by 16. FNSAVE without SSE.
 } THREAD;
 
 typedef struct _tag_Per_Cpu {
@@ -179,7 +179,7 @@ namespace Scheduler {
 	void Unlock(MUTEX *pMutex);
 	void Abandon(MUTEX *pMutex);	//Gives it back, however often it was taken, if this thread has it. When a program ends.
 
-	void HandleFpuTrap(void);	//The "device not available" exception: an FPU instruction after a switch.
+	void HandleFpuTrap(void);	//The "device not available" exception: an FPU or SSE instruction after a switch.
 
 	//Writes every thread to the serial log: what it waits for and in which system call. Scroll Lock does this.
 	void DumpThreads(void);

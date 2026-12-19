@@ -127,5 +127,10 @@ uint GetCpuInfo(SYSCPUINFO *pOut, uint uMaxCount)
 	return SysCall(SYS_CPU_GETINFO, (uint)pOut, uMaxCount);
 }
 
+uint GetCpuFeatures(void)
+{
+	return SysCall(SYS_CPU_GETFEATURES);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif
