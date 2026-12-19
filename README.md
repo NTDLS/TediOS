@@ -9,7 +9,7 @@ __Desktop Environment__
 (more screenshots below)
 
 ## History Lesson 📜
-Originally designed to reverse SHA1 hashes on bare metal instead of dealing with OS overhead, turns out that Microsoft's pre-emptive scheduling was better than I had anticipated. ¯\(ツ)/¯
+Originally designed to reverse SHA1 hashes on bare metal instead of dealing with OS overhead, turns out that Microsoft's pre-emptive scheduling was better than I had anticipated. ¯\\(ツ)/¯
 
 __It now serves as:__
 - An excellent academic study from bootloader-to-desktop implementation.
