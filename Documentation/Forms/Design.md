@@ -16,9 +16,10 @@ There are three layers:
 ## Desktops
 
 - A desktop belongs to the console of the program that made it, normally Desktop. That console is in graphics mode until the program ends.
-- **A program is on the desktop of the program that started it.** Programs that Desktop starts are on it, programs started from the shell are not. A
+- **A program is on the desktop of the program that started it.** Programs that Desktop starts are on it. A program
+  with forms that was started elsewhere, like by the scheduler, joins the desktop that runs. A
   program on a desktop still has a text console, where `printf()` goes.
-- **Only Desktop makes one**, with `Application::CreateDesktop()`. Another program with forms that is on none says to start it from Desktop, and ends.
+- **Only Desktop makes one**, with `Application::CreateDesktop()`. When none runs, another program with forms says to start it from Desktop, and ends.
   Without a taskbar there would be no way to bring back a minimized window, and every desktop costs a few copies of the screen in memory. `wintest`
   makes one itself, to test the kernel.
 - When its owner ends, the desktop closes. The programs on it are ended, and the console goes back to text.
@@ -29,7 +30,11 @@ There are three layers:
 
 ## Windows
 
-- The program draws all of a window with `SYS_WINDOW_DRAW`. The kernel keeps a copy, so it can show the window again without asking.
+- The program draws all of a window. **The program and the kernel share its pixels**: `SYS_WINDOW_GETPIXELS` says where they are, and
+  `SYS_WINDOW_DRAW` shows a part of them. So nothing is copied between the two, and the kernel can show the window again without asking.
+- Because of that, another window that moves can show a window that is half drawn. It is right again when its program calls `SYS_WINDOW_DRAW`.
+  Programs that draw slowly make their picture somewhere else first, like [GameView](../Libraries/Game.md#gameview) does.
+- The pixels move when the window gets a new size. They belong to the address space of the program, and are freed with it.
 - A new window is hidden, so that it can be drawn first. After a new size, the window appears in that size when it is drawn.
 - Maximized is only a state for the kernel. The program changes the size.
 - **Layers**, from the bottom: `WINDOW_BOTTOM`, normal, `WINDOW_TOPMOST`. Activating a window puts it on top of its layer.
@@ -50,8 +55,10 @@ There are three layers:
 
 ## On the screen
 
-- The desktop keeps an image of the whole screen. A change only puts together the part that it touched: the background, then each visible window from
-  the bottom up. That part is copied to the screen, if the desktop is in front.
+- The desktop keeps an image of the whole screen, and copies to it only what can be seen: of each window the parts that no window above it covers. So
+  each pixel is written once, and a program that draws in a window behind others costs little (`DrawVisible()` in `Desktops.cpp`).
+- When a window moves, opens or closes, its area is made again. When a program draws, only the visible parts of its own window change. What changed is
+  copied to the screen, if the desktop is in front.
 - None of this waits, so it needs no locks, see [Scheduler](../Kernel/Scheduler-Design.md).
 
 ## In the library

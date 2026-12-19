@@ -14,6 +14,7 @@
 #include "IDT.H"
 #include "Paging.H"
 #include "Scheduler.h"
+#include "Processor.h"
 #include "Smp.h"
 
 #include "../Drivers/SerialPort.h"
@@ -88,6 +89,7 @@ extern "C" void ApStartCodeEnd(void);
 extern "C" void apic_timer(void);
 extern "C" void apic_wake(void);
 extern "C" void apic_stop(void);
+extern "C" void apic_flush(void);
 extern "C" void apic_spurious(void);
 
 //The GDT and IDT pointers of the kernel.
@@ -106,6 +108,7 @@ static uint gIoApics[IOAPIC_MAX];
 static uint gIoApicCount;
 static uint gTimerCount;			//Counts of the APIC timer in TIMER_PERIOD milliseconds.
 static volatile uint gStartingCpu;
+static volatile uint gFlushesLeft;	//The CPUs that FlushOthers() waits for.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -313,6 +316,7 @@ static void CalibrateTimer(void)
 static void ApEntry(void)
 {
 	GDT_InstallCpu(gStartingCpu); //From now on, Scheduler::Cpu() knows this CPU.
+	CPU->EnableWriteCombining(); //All CPUs must agree on what the flags of a page mean.
 
 	//The FPU starts clean, and TS is set: the first thread that uses it traps, see Scheduler::HandleFpuTrap().
 	uint uCr0;
@@ -342,6 +346,7 @@ uint Smp::Start(void)
 	IDT_Set_Gate(APIC_TIMER_VECTOR, (uint)apic_timer, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_WAKE_VECTOR, (uint)apic_wake, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_STOP_VECTOR, (uint)apic_stop, KERNEL_CODE_SELECTOR, 0x8E);
+	IDT_Set_Gate(APIC_FLUSH_VECTOR, (uint)apic_flush, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uint)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E); //DropBiosInterrupts() can have done nothing.
 
 	//The first CPU keeps getting the interrupts of the PIC through LINT0, as the BIOS set it up.
@@ -412,6 +417,13 @@ void Smp::HandleInterrupt(uint uVector)
 		case APIC_TIMER_VECTOR:
 			Scheduler::TickCpu();
 			break;
+		case APIC_FLUSH_VECTOR:
+		{
+			uint uDirectory;
+			__asm__ __volatile__ ("movl %%cr3, %0; movl %0, %%cr3" : "=r" (uDirectory) : : "memory");
+			__asm__ __volatile__ ("lock; decl %0" : "+m" (gFlushesLeft) : : "memory", "cc");
+			break;
+		}
 		case APIC_STOP_VECTOR:
 			for(;;)
 			{
@@ -438,6 +450,21 @@ void Smp::StopOthers(void)
 	if(gApic)
 	{
 		SendIpi(0, ICR_OTHERS | ICR_FIXED | ICR_ASSERT | APIC_STOP_VECTOR);
+	}
+}
+
+void Smp::FlushOthers(void)
+{
+	const uint uOthers = Scheduler::CpuCount() - 1;
+	if(!gApic || uOthers == 0)
+	{
+		return;
+	}
+	gFlushesLeft = uOthers;
+	SendIpi(0, ICR_OTHERS | ICR_FIXED | ICR_ASSERT | APIC_FLUSH_VECTOR);
+	while(gFlushesLeft > 0)
+	{
+		__asm__ __volatile__ ("pause");
 	}
 }
 

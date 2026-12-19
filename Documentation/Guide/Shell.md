@@ -43,8 +43,8 @@ switch 5
 ```
 
 There is no limit but memory. Keys, the mouse and Ctrl+C go to the console in front. A program in the background keeps running, and its
-text appears when its console comes to the front. A started program that ends keeps its console, so that its last text can be read:
-`ps` shows it as ended until `switch` has shown it, or `kill` threw it away.
+text appears when its console comes to the front. When a started program ends, its console and its text are gone,
+unless it is in front: then it stays until Alt+F1. The log has the text, also why a program crashed.
 
 ## Variables
 
@@ -89,11 +89,16 @@ skipped. This is what comes with TediOS:
 ```bat
 REM Commands that run when TediOS starts. Remove REM from a line to use it.
 path C:\Tools;%PATH%
+REM start webserv
+start scheduler
 desktop
 ```
 
 So TediOS starts with the desktop. Remove the last line to start with the shell. Things to add: `ipconfig /static ...` for a fixed
 address, or `start fileserv`, before `desktop`.
+
+Use `start` for a program that keeps running, like a server: it gets a console of its own in the background, and the next line runs at
+once. Without `start`, the lines after it wait until it has ended. `ps` shows its id, `switch` its text, and `kill` ends it.
 
 The file comes from `FileSystem\System` of the source. `install` does not replace one that is there. Without a disk `C:` it does not run,
 and the `PATH` is `C:\Apps;D:\Apps;X:\Apps`. The shell in *Cmd* does not run it either: `shell NOSTARTUP` leaves it out.

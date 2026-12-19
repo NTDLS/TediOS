@@ -20,6 +20,7 @@ network and the desktops are all in it. Programs run in user mode, and ask it fo
 | | `Entry.cpp` | `main()`: starts all parts |
 | | `Scheduler`, `Smp`, `ApStart.asm` | Threads and waiting, and the other CPUs |
 | | `Loader` | Loads and runs programs: processes and their threads |
+| | `Pipes` | The text of a program, for the program that started it |
 | | `SysCall` | Every system call |
 | | `Paging`, `MemoryManager` | Address spaces, and the memory of the PC |
 | | `GDT`, `IDT`, `ISR`, `IRQ` | Tables of the processor, errors of programs, interrupts |
@@ -79,10 +80,14 @@ Physical memory is mapped at its own address, for the kernel only. Every process
 | 0x001F0000 | Its stack, until 0x00200000 |
 | 0x00400000 | Memory that the memory manager gives out (`BASE_MEMORY_ADDRESS`) |
 | 0xC0000000 | The heap of the program (`PROGRAM_HEAP_ADDRESS`) |
+| 0xD8000000 | The pixels of its windows (`PROGRAM_WINDOWS_ADDRESS`). The kernel uses the same memory |
 | 0xE0000000 | The memory of the video card (`DEVICE_ADDRESS`), up to 32 MB (`DEVICE_MAX_BYTES`) |
 
 The space between the program and its stack is not mapped, so a stack that grows too large is caught. `malloc()` in the kernel gives out
-multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`).
+multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`), always the lowest free place that is large enough (`MemoryManager::FindFree()`).
+
+When memory is taken away from a program, the other CPUs can still remember where it was. `Smp::FlushOthers()` makes them forget it before the
+memory is used again.
 
 ## Important constants
 
@@ -91,6 +96,7 @@ multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`).
 | `TIME_SLICE` | `Core/Scheduler.h` | 10 | Milliseconds that a program runs while others are ready |
 | `MAX_CPUS` | `Core/GDT.H` | 16 | The most CPUs that are used |
 | `KERNEL_STACK_SIZE` | `Core/Loader.cpp` | 16384 | The stack of a thread while it is in the kernel |
+| `PIPE_SIZE` | `Core/Pipes.h` | 16384 | Text of a program that waits to be read by another one |
 | `WAITON_QUEUES` | `Core/Loader.cpp` | 64 | Queues for threads that wait for a `Mutex` or `Event` |
 | `KERNEL_RESERVE` | `Core/Paging.cpp` | 1 MB | Memory that programs do not get, so that the kernel can go on |
 | `TIMER_PERIOD` | `Core/Smp.cpp` | 5 | Milliseconds between the timer interrupts of the other CPUs |

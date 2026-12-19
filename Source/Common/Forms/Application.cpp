@@ -73,7 +73,7 @@ bool Application::Initialize(void)
 	}
 
 	SYSDESKTOPINFO Info;
-	if(!Desktop::GetInfo(&Info))
+	if(!Desktop::GetInfo(&Info) && !(Desktop::Join() && Desktop::GetInfo(&Info))) //Started from outside of it.
 	{
 		if(!gToldNoDesktop)
 		{
@@ -221,6 +221,17 @@ bool ApplicationLoop::HandleOne(void)
 		}
 		return true;
 	}
+	if(Event.uType == WINDOWEVENT_MENUKEY)
+	{
+		for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
+		{
+			if(pForm->IsOpen() && !(pForm->pModal && pForm->pModal->IsOpen())) //A dialog has to be answered first.
+			{
+				pForm->OnMenuKey();
+			}
+		}
+		return true;
+	}
 	if(Event.uType == WINDOWEVENT_CONSOLE)
 	{
 		for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
@@ -360,7 +371,7 @@ void ApplicationLoop::RunTimers(void)
 		{
 			break;
 		}
-		pDue->uDue = uNow + pDue->uInterval;
+		pDue->uDue = uNow + (pDue->uInterval ? pDue->uInterval : 1); //Not again before the windows are painted.
 		pDue->Tick.Raise(pDue);
 	}
 }
@@ -376,7 +387,7 @@ uint ApplicationLoop::TimeToNextTimer(void)
 	for(Timer *pTimer = gTimers; pTimer; pTimer = pTimer->pNext)
 	{
 		const int iLeft = (int)(pTimer->uDue - uNow);
-		const uint uLeft = (iLeft > 1) ? (uint)iLeft : 1;
+		const uint uLeft = (iLeft > 0) ? (uint)iLeft : 0;
 		uWait = (uLeft < uWait) ? uLeft : uWait;
 	}
 	return uWait;

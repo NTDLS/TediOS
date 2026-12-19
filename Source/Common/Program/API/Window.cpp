@@ -15,6 +15,7 @@
 Window::Window(void)
 {
 	this->uHandle = 0;
+	this->pPixels = NULL;
 	this->iX = 0;
 	this->iY = 0;
 	this->uWidth = 0;
@@ -47,6 +48,7 @@ bool Window::Create(int iX, int iY, uint uWidth, uint uHeight, const char *sTitl
 	this->uHandle = SysCall(SYS_WINDOW_CREATE, (uint)&Create);
 	if(this->uHandle)
 	{
+		this->pPixels = (uint *)SysCall(SYS_WINDOW_GETPIXELS, this->uHandle);
 		this->iX = iX;
 		this->iY = iY;
 		this->uWidth = uWidth;
@@ -61,6 +63,7 @@ void Window::Destroy(void)
 	{
 		SysCall(SYS_WINDOW_DESTROY, this->uHandle);
 		this->uHandle = 0;
+		this->pPixels = NULL;
 	}
 }
 
@@ -81,6 +84,10 @@ bool Window::SetBounds(int iX, int iY, uint uWidth, uint uHeight)
 	if(!this->uHandle || !SysCall(SYS_WINDOW_SETBOUNDS, this->uHandle, (uint)iX, (uint)iY, uWidth, uHeight))
 	{
 		return false;
+	}
+	if(uWidth != this->uWidth || uHeight != this->uHeight)
+	{
+		this->pPixels = (uint *)SysCall(SYS_WINDOW_GETPIXELS, this->uHandle);
 	}
 	this->iX = iX;
 	this->iY = iY;
@@ -106,19 +113,9 @@ bool Window::Activate(void)
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Window::Draw(const uint *pPixels, uint uX, uint uY, uint uWidth, uint uHeight)
+bool Window::Draw(uint uX, uint uY, uint uWidth, uint uHeight)
 {
-	if(!this->uHandle)
-	{
-		return false;
-	}
-	GRAPHICSIMAGE Image;
-	Image.pPixels = pPixels;
-	Image.uX = uX;
-	Image.uY = uY;
-	Image.uWidth = uWidth;
-	Image.uHeight = uHeight;
-	return SysCall(SYS_WINDOW_DRAW, this->uHandle, (uint)&Image) != 0;
+	return this->uHandle && SysCall(SYS_WINDOW_DRAW, this->uHandle, uX, uY, uWidth, uHeight) != 0;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

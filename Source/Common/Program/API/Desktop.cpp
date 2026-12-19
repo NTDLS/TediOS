@@ -21,6 +21,16 @@ bool Desktop::GetInfo(SYSDESKTOPINFO *pOut)
 	return SysCall(SYS_DESKTOP_GETINFO, (uint)pOut) != 0;
 }
 
+bool Desktop::IsRunning(void)
+{
+	return SysCall(SYS_DESKTOP_JOIN, false) != 0;
+}
+
+bool Desktop::Join(void)
+{
+	return SysCall(SYS_DESKTOP_JOIN, true) != 0;
+}
+
 uint Desktop::List(SYSWINDOWINFO *pOut, uint uMaxCount)
 {
 	return SysCall(SYS_DESKTOP_LIST, (uint)pOut, uMaxCount);

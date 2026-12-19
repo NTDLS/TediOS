@@ -1,0 +1,41 @@
+# The settings of WEBSERV, the web server. It reads them when it starts.
+
+# 80 is the port of http://. With another one, the address needs it: http://10.0.0.5:8080/
+port: 80
+
+# The folder with the site: a folder next to this file, or a complete path like C:\Site.
+root: Site
+
+# The page of a folder: the first of these that is in it.
+index: [index.html, index.htm]
+
+# Show what is in a folder that has no such page. Otherwise that is refused.
+listing: false
+
+# Connections at the same time, up to 256. A browser uses several.
+maxClients: 32
+
+# A connection that asks for nothing for this long is closed.
+idleSeconds: 15
+
+# Print each request.
+log: true
+
+# Write them to Log.txt next to this file too. At 1 MB that becomes LogOld.txt, and a new one starts.
+logFile: true
+
+# Pages that are made by running a program: the address, then the program and its arguments. A program that knows nothing of
+# the web works too, the browser then shows its text. A program can do anything on this computer, so choose them with care.
+programs:
+  /guestbook: GuestBook
+  #/network: IpConfig
+
+# A program that needs more seconds than this for a page is ended.
+programSeconds: 10
+
+# The most that a browser can send to a program, up to 8192.
+maxUploadKB: 1024
+
+# What the browser is told about a file, by its extension, for those that WEBSERV does not know.
+types:
+  log: text/plain

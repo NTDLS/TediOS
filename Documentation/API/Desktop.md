@@ -4,6 +4,7 @@
 and do not need this page. [How it works](../Forms/Design.md) explains the design.
 
 A desktop is a console in graphics mode with the windows of several programs. A program is on the desktop of the program that started it.
+One that was started elsewhere, like by a service from `AUTOEXEC.BAT`, can get on it with `Desktop::Join()`. Forms programs do that by themselves.
 The kernel keeps the windows, puts them on the screen, and sends the events. The program draws its own windows, all of them.
 
 ## Example
@@ -21,17 +22,17 @@ extern "C" int ProgramMain(void)
 		return 1;
 	}
 	const uint uSize = 200;
-	uint *pPixels = (uint *)malloc(uSize * uSize * sizeof(uint));
 	Window Win;
-	if(!pPixels || !Win.Create(100, 100, uSize, uSize, "Window"))
+	if(!Win.Create(100, 100, uSize, uSize, "Window"))
 	{
 		return 1;
 	}
+	uint *pPixels = Win.Pixels();
 	for(uint uPixel = 0; uPixel < uSize * uSize; uPixel++)
 	{
 		pPixels[uPixel] = 0x00FFFFFF;
 	}
-	Win.Draw(pPixels, 0, 0, uSize, uSize);			//Draw first, then show it.
+	Win.Draw(0, 0, uSize, uSize);			//Draw first, then show it.
 	Win.SetState(WINDOWSTATE_NORMAL);
 	Win.Activate();
 
@@ -46,10 +47,9 @@ extern "C" int ProgramMain(void)
 			&& Event.Mouse.iX >= 0 && Event.Mouse.iX < (int)uSize && Event.Mouse.iY >= 0 && Event.Mouse.iY < (int)uSize)
 		{
 			pPixels[Event.Mouse.iY * uSize + Event.Mouse.iX] = 0;
-			Win.Draw(pPixels, Event.Mouse.iX, Event.Mouse.iY, 1, 1);
+			Win.Draw(Event.Mouse.iX, Event.Mouse.iY, 1, 1);
 		}
 	}
-	free(pPixels);
 	return 0;
 }
 ```
@@ -60,6 +60,8 @@ extern "C" int ProgramMain(void)
 |---|---|
 | `Create(uWidth, uHeight, uColor)` | Turns the console into a desktop, in a size of `Graphics::GetMode()`. `false` if it is on one already |
 | `GetInfo(&Info)` | The desktop that the program is on, `false` if none |
+| `IsRunning()` | There is a desktop, also when this program is not on it |
+| `Join()` | Gets this program on the desktop that runs. `false` if there is none |
 | `List(pOut, uMaxCount)` | All windows, from the top down, as `SYSWINDOWINFO`. Returns how many, also those that did not fit |
 | `WaitEvent(&Event, uTimeout = WAIT_FOREVER)` | The next event for any window of this program. `false` if the time was up, or after Ctrl+C |
 | `SetWorkArea(iX, iY, uWidth, uHeight)` | What maximized windows get. Only for the owner of the desktop, the program that created it |
@@ -80,7 +82,8 @@ extern "C" int ProgramMain(void)
 | `Handle()` | `uWindow` of the events. 0 when closed |
 | `SetBounds(iX, iY, uWidth, uHeight)` | Place and size. After a new size, draw all of it |
 | `SetState(uState)`, `SetTitle(sTitle)`, `Activate()` | |
-| `Draw(pPixels, uX, uY, uWidth, uHeight)` | Shows a part of the image of the window. `pPixels` is always the whole window |
+| `Pixels()` | The pixels of the whole window, 0x00RRGGBB. The kernel uses the same memory. They move when the window gets a new size. `NULL` when closed |
+| `Draw(uX, uY, uWidth, uHeight)` | Shows a part of the window, after its pixels were changed |
 | `X()`, `Y()`, `Width()`, `Height()` | As they were set last |
 
 | Flag | Value | Meaning |
@@ -114,8 +117,9 @@ extern "C" int ProgramMain(void)
 | `WINDOWEVENT_STATE` | 6 | The owner of the desktop changed its state to `uData` |
 | `WINDOWEVENT_DESKTOP` | 7 | Only for the owner of the desktop: something about the window `uWindow` changed, see `List()` |
 | `WINDOWEVENT_CONSOLE` | 8 | The console of the program `uData`, which this one hosts, changed |
+| `WINDOWEVENT_MENUKEY` | 9 | Only for the owner of the desktop: the Windows key was pressed, in any window |
 
-There is no event to draw: the kernel keeps the pixels of every window.
+There is no event to draw: the kernel has the pixels of every window.
 
 ## HostedConsole
 

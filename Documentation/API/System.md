@@ -15,7 +15,7 @@
 Use `malloc()` when the size comes from outside, like a file, and tell the user when there is not enough. Use `new` for objects.
 
 Every address is a multiple of 16 (`BLOCK_ALIGNMENT` in `Heap.cpp`). The heap grows by at least 64 KB (`MIN_GROW_PAGES`, 16 pages) and does
-not give memory back to the kernel until the program ends. It can be 512 MB.
+not give memory back to the kernel until the program ends. It can be 384 MB.
 
 ## Ending
 

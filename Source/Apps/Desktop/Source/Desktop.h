@@ -134,6 +134,7 @@ public:
 protected:
 	virtual void OnPaint(Painter *pPainter);
 	virtual void OnDesktopChanged(uint uWindow);
+	virtual void OnMenuKey(void);	//The Windows key opens the menu, or closes it.
 
 private:
 	void Refresh(void);				//The buttons, from the windows on the desktop.
@@ -147,6 +148,7 @@ private:
 	void AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth);
 	void FreeMenuEntries(void);
 
+	void OpenMenu(bool bSelectFirst);
 	void OnTask(Component *pSender);
 	void OnMenuEntry(Component *pSender);
 	void OnRun(Component *pSender);
@@ -162,7 +164,6 @@ private:
 
 	TaskButton *pButtons[MAX_TASK_BUTTONS];
 	uint uButtonCount;
-	bool IsDescendant(uint uProgramId);	//Started by a program in uPrograms, or by one that it started, and so on.
 	uint uPrograms[MAX_PROGRAMS];
 	uint uProgramCount;
 

@@ -8,8 +8,8 @@
     The console in front owns the screen: its text is in video memory, or it is in graphics mode. The others write to
         their own copy. A switch takes the old one off the screen (a graphics console copies the screen first) and puts
         the new one on it. It runs in the "Consoles" thread, which RequestSwitch() wakes.
-    gConsoles is a table that grows. A console is made when a program is started, and freed after its program ended
-        and it was seen, see Consoles.h. Only threads of the first CPU change the table, and nothing in between waits.
+    gConsoles is a table that grows. A console is made when a program is started, and freed when its program
+        ends, see Consoles.h. Only threads of the first CPU change the table, and nothing in between waits.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -18,6 +18,7 @@
 #include "Consoles.h"
 #include "GraphicsScreen.h"
 #include "Keyboard.h"
+#include "Mouse.h"
 #include "PS2Controller.h"
 #include "SerialPort.h"
 #include "../Desktop/Desktops.h"
@@ -168,18 +169,6 @@ void Consoles::Dismiss(VCONSOLE *pConsole)
 	{
 		FreeConsole(pConsole); //In front, it goes when it leaves the front.
 	}
-}
-
-VCONSOLE *Consoles::FindEnded(uint uProgramId)
-{
-	for(uint uIndex = 1; uIndex < gTableSize; uIndex++)
-	{
-		if(gConsoles[uIndex] && !gConsoles[uIndex]->bInUse && gConsoles[uIndex]->uProgramId == uProgramId)
-		{
-			return gConsoles[uIndex];
-		}
-	}
-	return NULL;
 }
 
 uint Consoles::TableSize(void)
@@ -362,6 +351,7 @@ static void Switch(VCONSOLE *pNew)
 		return;
 	}
 
+	Mouse->EndCapture();
 	if(pOld->uGraphicsWidth)
 	{
 		pOld->bPointer = Graphics->IsPointerShown();
@@ -403,7 +393,7 @@ static void Switch(VCONSOLE *pNew)
 	Serial->Log("Console %u is in front", pNew->uIndex);
 	if(!pOld->bInUse && pOld != &gShellConsole)
 	{
-		FreeConsole(pOld); //Its program ended, and its last text has been seen now.
+		FreeConsole(pOld); //Its program ended while it was in front.
 	}
 	Scheduler::WakeAll(&gFrontQueue);
 	PS2Controller::WakeWaiters(); //Programs that wait for input look again whether they are in front.

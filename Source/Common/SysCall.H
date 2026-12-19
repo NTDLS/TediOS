@@ -22,9 +22,12 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			27
+#define SYSCALL_VERSION			31
 #define SYSCALL_INTERRUPT		0x80
 #define SYSCALL_INVALID			0xFFFFFFFFul //Returned for an unknown SYS_* number.
+#define PIPE_TIMEOUT			0xFFFFFFFFul //SYS_PIPE_READ
+#define PIPE_ERROR				0xFFFFFFFEul
+#define PIPE_MAX_INPUT			(16 * 1024 * 1024)
 #define WAIT_FOREVER			0xFFFFFFFFul //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -69,9 +72,12 @@ enum SYSCALLNUMBER {
 								//	pixels at the top left, and it is shown in that size when it is drawn.
 	SYS_WINDOW_SETSTATE,		//(uint uWindow, uint uState) -> bool, WINDOWSTATE_*. Also for the owner of the desktop.
 	SYS_WINDOW_SETTITLE,		//(uint uWindow, const char *sTitle) -> bool
-	SYS_WINDOW_ACTIVATE,		//(uint uWindow) -> bool. To the top of its layer, it gets the keys. Also for the owner of the
-								//	desktop.
-	SYS_WINDOW_DRAW,			//(uint uWindow, const GRAPHICSIMAGE *pImage) -> bool. The image has the size of the window.
+	SYS_WINDOW_ACTIVATE,		//(uint uWindow) -> bool. To the top of its layer, it gets the keys. For any window of the
+								//	desktop that this program is on, a minimized one is shown again.
+	SYS_WINDOW_GETPIXELS,		//(uint uWindow) -> address of the pixels of the window, uWidth * uHeight of 0x00RRGGBB. The
+								//	kernel uses the same memory. It moves when the window gets a new size.
+	SYS_WINDOW_DRAW,			//(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight) -> bool. Shows a part of the
+								//	window, after the program has changed its pixels.
 	SYS_WINDOW_WAITEVENT,		//(WINDOWEVENT *pOut, uint uTimeout) -> bool, false if the time was up or CTRL+C came.
 								//	For all windows of this program.
 
@@ -80,10 +86,16 @@ enum SYSCALLNUMBER {
 	SYS_KBD_GETKEY,				//(KEYPRESS *pOut, bool bWait) -> bool, false if no key has been pressed and bWait is false
 	SYS_KBD_GETBREAK,			//() -> bool, CTRL+C has been pressed
 	SYS_KBD_SETBREAK,			//(bool bValue) -> previous value
+	SYS_KBD_GETSTATE,			//(KEYSTATE *pOut) -> bool, the keys that are down now. False, and no keys, if another program has the
+								//	keyboard: its console must be in front, or on a desktop, the active window must be its own.
 
 	//Mouse, only in graphics mode:
 	SYS_MOUSE_SHOWPOINTER,		//(bool bShow) -> bool, false if there is no mouse. Every program starts without the pointer.
 	SYS_MOUSE_GETEVENT,			//(MOUSEEVENT *pOut) -> bool, false if nothing has happened. Does not wait.
+	SYS_MOUSE_CAPTURE,			//(bool bCapture) -> bool. Hides the pointer and keeps it where it is, for SYS_MOUSE_GETMOTION. Only for the
+								//	program that has the keyboard, see SYS_KBD_GETSTATE. Ends when another window or console gets it.
+	SYS_MOUSE_GETMOTION,		//(MOUSEMOTION *pOut) -> bool, how far the mouse moved since the last time. False when it is not captured
+								//	(anymore).
 
 	SYS_INPUT_WAIT,				//() Waits for a key or a mouse event, which the program can then get without waiting.
 								//	Also returns when CTRL+C has been pressed, see SYS_KBD_GETBREAK.
@@ -148,12 +160,11 @@ enum SYSCALLNUMBER {
 								//	PROGRAM_RUNNING if the time was up or CTRL+C came first. PROGRAM_NOT_FOUND once the
 								//	kernel has freed a started program: wait before it ends to get its result.
 	SYS_PROGRAM_KILL,			//(uint uId) -> bool. Ends the program, and the programs that it runs and waits for. For a
-								//	started program that ended: throws its console away.
+								//	program that ended and whose console this one hosts: throws that away.
 	SYS_PROGRAM_SHOW,			//(uint uId) -> bool. Brings the console of the program to the front, false if there is no
-								//	such program. Alt+F1 goes back to the console of the shell. A started program that
-								//	ended keeps its console until it was shown, see SYS_PROGRAM_LIST.
+								//	such program. Alt+F1 goes back to the console of the shell.
 	SYS_PROGRAM_LIST,			//(PROGRAMINFO *pOut, uint uMaxCount) -> number of programs, also those that did not fit.
-								//	Started programs that ended and whose console was not shown yet are PROGRAMSTATE_ENDED.
+								//	Nothing is kept of a program that has ended.
 	SYS_PROGRAM_GETID,			//() -> the id of this program.
 
 	//Hosted consoles: a program that shows the console of another one in its window, like Cmd. Programs use the
@@ -185,6 +196,9 @@ enum SYSCALLNUMBER {
 	SYS_THREAD_WAKE,			//(const uint *pAddress), wakes every thread of this program that waits on the address.
 	SYS_THREAD_YIELD,			//(), gives the rest of the time slice to another thread that is ready.
 	SYS_THREAD_CPUCOUNT,		//() -> the number of CPUs that run threads, 1 or more. That many threads can run at once.
+	SYS_CPU_GETINFO,			//(SYSCPUINFO *pOut, uint uMaxCount) -> number of CPUs, also those that did not fit. Two calls tell
+								//	how busy each one was in between: what it was not idle.
+	SYS_CPU_GETFEATURES,		//() -> CPUFEATURE_*, what a program may use.
 
 	//Environment variables, like PATH. Each program has its own, and starts with a copy of those of the program that
 	//	started it. Names are not case sensitive.
@@ -221,7 +235,19 @@ enum SYSCALLNUMBER {
 	//System:
 	SYS_REBOOT,					//() Does not return.
 	SYS_EXIT,					//(int iExitCode) Ends the program, does not return.
-	SYS_ABORT					//(const char *sReason) Ends the program as crashed, does not return.
+	SYS_ABORT,					//(const char *sReason) Ends the program as crashed, does not return.
+
+	//Desktop:
+	SYS_DESKTOP_JOIN,			//(bool bJoin) -> bool, false if no desktop runs. With bJoin, a program that is on no
+								//	desktop gets on the one that runs, else it only looks.
+
+	//Pipes: a program whose text goes to the program that started it. Use PipedProgram, not these.
+	SYS_PIPE_START,				//(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)
+								//	-> PROGRAMRESULT, like SYS_PROGRAM_START. At most PIPE_MAX_INPUT bytes, for SYS_PIPE_GETINPUT.
+	SYS_PIPE_READ,				//(uint uId, void *pOut, uint uBytes, uint uTimeout) -> bytes read, 0 when the program ended
+								//	and all was read, PIPE_TIMEOUT if the time was up or CTRL+C came, or PIPE_ERROR.
+	SYS_PIPE_CLOSE,				//(uint uId, int *pExitCode) -> PROGRAMRESULT, PROGRAM_RUNNING if it had not ended: this ends it.
+	SYS_PIPE_GETINPUT			//(void *pOut, uint uBytes) -> bytes, 0 at the end. For the program that was started.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -234,7 +260,9 @@ enum SYSCALLNUMBER {
 
 #define MEMORY_PAGE_SIZE		4096ul
 #define PROGRAM_HEAP_ADDRESS	0xC0000000ul	//Physical memory is mapped below this address.
-#define PROGRAM_HEAP_LIMIT		0xE0000000ul
+#define PROGRAM_HEAP_LIMIT		0xD8000000ul
+#define PROGRAM_WINDOWS_ADDRESS	PROGRAM_HEAP_LIMIT	//The pixels of its windows, see SYS_WINDOW_GETPIXELS.
+#define PROGRAM_WINDOWS_LIMIT	0xE0000000ul
 
 typedef struct _tag_Program_Header {
 	uint uMagic;		//PROGRAM_MAGIC
@@ -280,8 +308,7 @@ enum WAITONRESULT {
 
 enum PROGRAMSTATE {
 	PROGRAMSTATE_RUNNING = 0,	//Or ready to run.
-	PROGRAMSTATE_WAITING,		//For input, the network, a disk, time, or a program that it runs.
-	PROGRAMSTATE_ENDED			//The kernel frees it soon, or it waits until its console was shown.
+	PROGRAMSTATE_WAITING		//For input, the network, a disk, time, or a program that it runs.
 };
 
 typedef struct _tag_Program_Info {
@@ -295,6 +322,13 @@ typedef struct _tag_Program_Info {
 	uint uMemory;				//Bytes of the program, its stack and its heap.
 	char sPath[PROGRAMINFO_PATH];
 } PROGRAMINFO;
+
+typedef struct _tag_Cpu_Info {
+	uint uTime;					//Milliseconds since boot, when this was read.
+	uint uIdleTime;				//Milliseconds of them that the CPU had nothing to run.
+} SYSCPUINFO;
+
+#define CPUFEATURE_SSE2		1		//SSE and SSE2. The kernel keeps the registers of each thread.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Text colors:
@@ -379,6 +413,11 @@ typedef struct _tag_Key_Press {
 	ushort uModifiers;	//KEYMOD_* that were down.
 } KEYPRESS, *LPKEYPRESS;
 
+//Which keys are down at this moment, for games: bit (uKey % 32) of uDown[uKey / 32]. See SYS_KBD_GETSTATE.
+typedef struct _tag_Key_State {
+	uint uDown[8];
+} KEYSTATE;
+
 #define KEYMOD_SHIFT	 0x0001
 #define KEYMOD_CTRL		 0x0002
 #define KEYMOD_ALT		 0x0004
@@ -390,6 +429,18 @@ typedef struct _tag_Key_Press {
 #define KEY_TAB          15
 #define KEY_RETURN       28 // Also on the numeric keypad.
 #define KEY_SPACE        57
+
+//Only in a KEYSTATE, never as a KEYPRESS. The right Ctrl and Alt have KEY_EXTENDED added.
+#define KEY_LSHIFT       42
+#define KEY_RSHIFT       54
+#define KEY_CTRL         29
+#define KEY_ALT          56
+#define KEY_EXTENDED    128 // Added to the keys that the first PC did not have.
+
+//The Windows keys. Passed on when they are released without another key in between, both as KEY_LWIN. On a desktop, its
+//	owner gets a WINDOWEVENT_MENUKEY instead.
+#define KEY_LWIN        219
+#define KEY_RWIN        220
 
 #define KEY_HOME        199
 #define KEY_ARROWUP     200
@@ -458,6 +509,12 @@ typedef struct _tag_Mouse_Event {
 	ushort uModifiers;	//KEYMOD_* that were down, for Ctrl+click and Shift+click.
 	ushort uReserved;
 } MOUSEEVENT, *LPMOUSEEVENT;
+
+//How far the mouse moved, in its own steps, also when the pointer could not go any further. See SYS_MOUSE_CAPTURE.
+typedef struct _tag_Mouse_Motion {
+	int iX;				//Positive is to the right.
+	int iY;				//Positive is down.
+} MOUSEMOTION;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Graphics:
@@ -539,6 +596,7 @@ typedef struct _tag_Window_Info {
 #define WINDOWEVENT_DESKTOP		7	//Only for the owner of the desktop: a window was created, closed, changed its title
 									//	or state, or was activated. uWindow is that window, see SYS_DESKTOP_LIST.
 #define WINDOWEVENT_CONSOLE		8	//A console that this program hosts changed, uData is the id of its program.
+#define WINDOWEVENT_MENUKEY		9	//Only for the owner of the desktop: the Windows key was pressed, in any window.
 
 typedef struct _tag_Window_Event {
 	uint uType;			//WINDOWEVENT_*

@@ -80,4 +80,8 @@ Programs are in a folder `Apps` on each disk. The `PATH` starts as `C:\Apps;D:\A
 |---|---|
 | `C:\System\AUTOEXEC.BAT` | [What runs at the start](Shell.md#autoexecbat). It starts `desktop`: remove that line to get the shell |
 | `C:\System\Associations.yaml` | [Which program opens which file](../Libraries/Associations.md) |
+| `C:\AppData\Browser` | [The browser](Programs.md#browser): settings, bookmarks, history and downloads |
+| `C:\AppData\Scheduler` | [The scheduler](Programs.md#scheduler): the tasks and the log |
+| `C:\AppData\WebServ` | [The web server](Programs.md#webserv): its settings, the site and the log |
+| `C:\AppData\GuestBook` | [The guest book](Programs.md#webserv) of the web server: its messages |
 | `C:\AppData\Desktop` | [The icons of the desktop and its menu](Desktop.md) |

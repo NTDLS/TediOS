@@ -322,7 +322,7 @@ static void PrintPadded(const char *sText, int iWidth, bool bRight)
 
 static void ListCommand(void)
 {
-	static const char *sStates[] = { "running", "waiting", "ended" };
+	static const char *sStates[] = { "running", "waiting" };
 	static PROGRAMINFO Programs[64];
 	const uint uCount = ListPrograms(Programs, 64);
 	const uint uSelf = GetProgramId();
@@ -340,16 +340,14 @@ static void ListCommand(void)
 		Programs[uAt] = Next;
 	}
 
-	bool bEnded = false;
 	printf("\n   Id  Parent  State    Cpu  Thr      Time     Memory  Program\n");
 	for(uint uProgram = 0; uProgram < uShown; uProgram++)
 	{
 		const PROGRAMINFO *pInfo = &Programs[uProgram];
-		bEnded = bEnded || pInfo->uState == PROGRAMSTATE_ENDED;
 		char sMemory[32];
 		FriendlySize(pInfo->uMemory, sMemory, sizeof(sMemory), 0);
 		printf("%c%4u  %6u  ", (pInfo->uId == uSelf) ? '*' : ' ', pInfo->uId, pInfo->uParentId);
-		PrintPadded(sStates[(pInfo->uState <= PROGRAMSTATE_ENDED) ? pInfo->uState : 0], 8, false);
+		PrintPadded(sStates[(pInfo->uState <= PROGRAMSTATE_WAITING) ? pInfo->uState : 0], 8, false);
 		if(pInfo->uState == PROGRAMSTATE_RUNNING)
 		{
 			printf("%4u", pInfo->uCpu);
@@ -367,10 +365,6 @@ static void ListCommand(void)
 		printf("And %u more.\n", uCount - 64);
 	}
 	printf("* is this shell.");
-	if(bEnded)
-	{
-		printf(" An ended program keeps its text until Switch Id shows it, Kill Id throws it away.");
-	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -378,21 +372,13 @@ static void ListCommand(void)
 static void KillCommand(const char *sArguments)
 {
 	const uint uId = ReadId(sArguments);
-	bool bEnded = false; //Then only its text is thrown away.
-	static PROGRAMINFO Programs[64];
-	const uint uCount = ListPrograms(Programs, 64);
-	for(uint uProgram = 0; uProgram < uCount && uProgram < 64; uProgram++)
-	{
-		bEnded = bEnded || (Programs[uProgram].uId == uId && Programs[uProgram].uState == PROGRAMSTATE_ENDED);
-	}
-
 	if(uId == 0)
 	{
 		printf("\nWhich program? Kill Id, see Ps.");
 	}
 	else if(KillProgram(uId))
 	{
-		printf(bEnded ? " - The text of program %u is thrown away." : " - Program %u ends.", uId);
+		printf(" - Program %u ends.", uId);
 	}
 	else{
 		printf("\nThere is no program %u, see Ps.", uId);

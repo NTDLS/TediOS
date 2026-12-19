@@ -47,7 +47,6 @@ Form::Form(void)
 	this->bForm = true;
 	this->iWidth = 400;
 	this->iHeight = 300;
-	this->pPixels = NULL;
 
 	this->uBorder = FORMBORDER_SIZABLE;
 	this->uLayer = 0;
@@ -66,6 +65,7 @@ Form::Form(void)
 
 	this->pFocus = NULL;
 	this->pHover = NULL;
+	this->pMouseOwner = NULL;
 	this->pCapture = NULL;
 	this->bCaptureLeft = false;
 	this->bCaptureInside = false;
@@ -103,7 +103,6 @@ Form::~Form(void)
 {
 	ApplicationLoop::RemoveForm(this);
 	this->Win.Destroy();
-	free(this->pPixels);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -191,18 +190,10 @@ void Form::SetBounds(int iX, int iY, int iWidth, int iHeight)
 		return;
 	}
 
-	uint *pPixels = (uint *)malloc(iWidth * iHeight * sizeof(uint));
-	if(!pPixels)
-	{
-		return;
-	}
 	if(!this->Win.SetBounds(iX, iY, iWidth, iHeight))
 	{
-		free(pPixels);
-		return;
+		return; //Not enough memory.
 	}
-	free(this->pPixels);
-	this->pPixels = pPixels;
 	this->MoveTo(iX, iY, iWidth, iHeight);
 	this->OnResize();
 	this->rDirty = Rect(0, 0, iWidth, iHeight);
@@ -227,6 +218,17 @@ bool Form::Show(void)
 		int iX;
 		int iY;
 		ApplicationLoop::NextPlace(&iX, &iY);
+		//All of it above the taskbar, when it is not too large for that.
+		SYSDESKTOPINFO Info;
+		if(Desktop::GetInfo(&Info))
+		{
+			const int iLastX = Info.iWorkX + (int)Info.uWorkWidth - this->iWidth;
+			const int iLastY = Info.iWorkY + (int)Info.uWorkHeight - this->iHeight;
+			iX = (iX > iLastX) ? iLastX : iX;
+			iY = (iY > iLastY) ? iLastY : iY;
+			iX = (iX < Info.iWorkX) ? Info.iWorkX : iX;
+			iY = (iY < Info.iWorkY) ? Info.iWorkY : iY;
+		}
 		this->MoveTo(iX, iY, this->iWidth, this->iHeight);
 		this->bPlaced = true;
 	}
@@ -235,16 +237,9 @@ bool Form::Show(void)
 		this->SetSize(this->iWidth, this->iHeight);
 	}
 
-	this->pPixels = (uint *)malloc(this->iWidth * this->iHeight * sizeof(uint));
-	if(!this->pPixels)
-	{
-		return false;
-	}
 	const uint uFlags = this->uLayer | (this->bShowInTaskbar ? 0 : WINDOW_NOTASKBAR) | (this->bCanActivate ? 0 : WINDOW_NOACTIVATE);
 	if(!this->Win.Create(this->iX, this->iY, this->iWidth, this->iHeight, this->Text(), uFlags))
 	{
-		free(this->pPixels);
-		this->pPixels = NULL;
 		return false;
 	}
 
@@ -281,8 +276,6 @@ void Form::Close(void)
 	this->uPressedButton = HIT_NONE;
 	this->bActive = false;
 	this->Win.Destroy();
-	free(this->pPixels);
-	this->pPixels = NULL;
 	this->rDirty = Rect();
 	this->OnClosed();
 }
@@ -506,6 +499,10 @@ void Form::OnClosed(void)
 	this->Closed.Raise(this);
 }
 
+void Form::OnMenuKey(void)
+{
+}
+
 void Form::OnDesktopChanged(uint uWindow)
 {
 }
@@ -534,13 +531,13 @@ void Form::Paint(void)
 {
 	const Rect rArea = this->rDirty.Intersect(Rect(0, 0, this->iWidth, this->iHeight));
 	this->rDirty = Rect();
-	if(!this->IsOpen() || !this->pPixels || rArea.IsEmpty())
+	if(!this->IsOpen() || rArea.IsEmpty())
 	{
 		return;
 	}
-	Painter Paint(this->pPixels, this->iWidth, this->iHeight);
+	Painter Paint(this->Win.Pixels(), this->iWidth, this->iHeight);
 	Control::Paint(&Paint, rArea);
-	this->Win.Draw(this->pPixels, rArea.iX, rArea.iY, rArea.iWidth, rArea.iHeight);
+	this->Win.Draw(rArea.iX, rArea.iY, rArea.iWidth, rArea.iHeight);
 }
 
 void Form::OnPaint(Painter *pPainter)
@@ -944,7 +941,7 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 		return;
 	}
 
-	const uint uHit = this->pCapture ? HIT_CLIENT : this->HitTest(pMouse->iX, pMouse->iY);
+	const uint uHit = (this->pCapture || this->pMouseOwner) ? HIT_CLIENT : this->HitTest(pMouse->iX, pMouse->iY);
 
 	//A press on the title bar or the frame.
 	if(uPressed && uHit != HIT_CLIENT)
@@ -989,7 +986,7 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 		this->SetHotButton((uHit == HIT_MINIMIZE || uHit == HIT_MAXIMIZE || uHit == HIT_CLOSE) ? uHit : HIT_NONE);
 	}
 
-	Control *pUnder = (uHit == HIT_CLIENT) ? this->ChildAt(pMouse->iX, pMouse->iY) : NULL;
+	Control *pUnder = this->pMouseOwner ? this->pMouseOwner : (uHit == HIT_CLIENT) ? this->ChildAt(pMouse->iX, pMouse->iY) : NULL;
 
 	//A press in the client area: that control gets the mouse until the buttons are released.
 	if(uPressed && !this->pCapture && pUnder)
@@ -1266,6 +1263,10 @@ void Form::Forget(Control *pControl)
 	if(this->pHover && pControl->Contains(this->pHover))
 	{
 		this->pHover = NULL;
+	}
+	if(this->pMouseOwner && pControl->Contains(this->pMouseOwner))
+	{
+		this->pMouseOwner = NULL;
 	}
 	if(this->pCapture && pControl->Contains(this->pCapture))
 	{

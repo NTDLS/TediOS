@@ -15,8 +15,10 @@
 #include "Consoles.h"
 #include "PS2Controller.h"
 
+#include "../Core/Loader.H"
 #include "../Core/Scheduler.h"
 #include "../Core/System.h"
+#include "../Desktop/Desktops.h"
 
 //----END NEEDED INCLUDES---
 
@@ -149,6 +151,24 @@ bool Keyboard::TakeKey(KEYPRESS *pKeyPress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool Keyboard::IsMine(void)
+{
+    return Consoles::IsFront() || Desktops::ActiveProgram(Consoles::Front()) == CurrentProcessId();
+}
+
+bool Keyboard::GetState(KEYSTATE *pOut)
+{
+    if(!this->IsMine())
+    {
+        memset(pOut, 0, sizeof(KEYSTATE));
+        return false;
+    }
+    memcpy(pOut, &this->State, sizeof(KEYSTATE));
+    return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool Keyboard::UpdateLEDs(void)
 {
 	uint uiStatus = 0; //All LEDs off.
@@ -208,9 +228,43 @@ void Keyboard::HandleScanCode(byte uScanCode)
         uKey += KEY_EXTENDED;
     }
 
+    const bool bWasDown = (this->State.uDown[uKey / 32] & (1ul << (uKey % 32))) != 0;
+    if(bDown)
+    {
+        this->State.uDown[uKey / 32] |= 1ul << (uKey % 32);
+    }
+    else{
+        this->State.uDown[uKey / 32] &= ~(1ul << (uKey % 32));
+    }
+
+    if(uKey == KEY_LWIN || uKey == KEY_RWIN)
+    {
+        this->HandleWindowsKey(bDown, bWasDown);
+        return;
+    }
+    if(bDown)
+    {
+        this->bWindowsAlone = false;
+    }
     if(!this->HandleModifier(uKey, bDown) && bDown)
     {
         this->HandleKey(uKey);
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//It counts when it is released: holding it down does not repeat it, and together with another key it does nothing.
+void Keyboard::HandleWindowsKey(bool bDown, bool bRepeated)
+{
+    if(bDown)
+    {
+        this->bWindowsAlone = this->bWindowsAlone || !bRepeated;
+    }
+    else if(this->bWindowsAlone)
+    {
+        this->bWindowsAlone = false;
+        this->HandleKey(KEY_LWIN);
     }
 }
 

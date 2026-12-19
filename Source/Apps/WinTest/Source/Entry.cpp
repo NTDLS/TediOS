@@ -44,7 +44,6 @@ static const uint gColors[] = { 0x00F0F0F0ul, 0x00F0D0A0ul, 0x00B0E0B0ul, 0x00B0
 
 typedef struct _tag_Test_Window {
 	Window Win;
-	uint *pPixels;
 	uint uColor;			//Index in gColors.
 	bool bActive;
 	bool bDragging;
@@ -64,7 +63,7 @@ static void Fill(TESTWINDOW *pTest, int iX, int iY, int iWidth, int iHeight, uin
 	{
 		for(int iColumn = iX; iColumn < iX + iWidth; iColumn++)
 		{
-			pTest->pPixels[iLine * iWindowWidth + iColumn] = uColor;
+			pTest->Win.Pixels()[iLine * iWindowWidth + iColumn] = uColor;
 		}
 	}
 }
@@ -81,7 +80,7 @@ static void Text(TESTWINDOW *pTest, int iX, int iY, const char *sText, uint uCol
 			{
 				if(pGlyph[iLine] & (0x80 >> iBit))
 				{
-					pTest->pPixels[(iY + iLine) * iWindowWidth + iX + iBit] = uColor;
+					pTest->Win.Pixels()[(iY + iLine) * iWindowWidth + iX + iBit] = uColor;
 				}
 			}
 		}
@@ -98,7 +97,7 @@ static void Paint(TESTWINDOW *pTest)
 	Text(pTest, 6, 2, pTest->sTitle, COLOR_TEXT);
 	Text(pTest, 8, TITLE_HEIGHT + 8, "Drag the title bar.", COLOR_BORDER);
 	Text(pTest, 8, TITLE_HEIGHT + 28, "Arrows, Tab, C, M, R, N, Esc.", COLOR_BORDER);
-	pTest->Win.Draw(pTest->pPixels, 0, 0, iWidth, iHeight);
+	pTest->Win.Draw(0, 0, iWidth, iHeight);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -177,8 +176,6 @@ static void HandleKey(TESTWINDOW *pWindows, TESTWINDOW *pTest, const KEYPRESS *p
 	if(pKey->uKey == KEY_ESCAPE)
 	{
 		pWin->Destroy();
-		free(pTest->pPixels);
-		pTest->pPixels = NULL;
 	}
 	else if(pKey->uKey == KEY_ARROWLEFT || pKey->uKey == KEY_ARROWRIGHT || pKey->uKey == KEY_ARROWUP || pKey->uKey == KEY_ARROWDOWN)
 	{
@@ -243,8 +240,7 @@ extern "C" int ProgramMain(void)
 		pTest->bDragging = false;
 		snprintf(pTest->sTitle, sizeof(pTest->sTitle), "WinTest %u, window %d", uId, iIndex + 1);
 		const int iOffset = ((uId * 40) % 300) + iIndex * 160;
-		pTest->pPixels = (uint *)malloc(WINDOW_WIDTH * WINDOW_HEIGHT * sizeof(uint));
-		if(pTest->pPixels && pTest->Win.Create(40 + iOffset, 40 + iOffset / 2, WINDOW_WIDTH, WINDOW_HEIGHT, pTest->sTitle))
+		if(pTest->Win.Create(40 + iOffset, 40 + iOffset / 2, WINDOW_WIDTH, WINDOW_HEIGHT, pTest->sTitle))
 		{
 			Paint(pTest);
 			pTest->Win.SetState(WINDOWSTATE_NORMAL);
@@ -311,13 +307,6 @@ extern "C" int ProgramMain(void)
 		}
 	}
 
-	for(int iIndex = 0; iIndex < WINDOW_COUNT; iIndex++)
-	{
-		if(Windows[iIndex].pPixels)
-		{
-			free(Windows[iIndex].pPixels);
-		}
-	}
 	printf("WinTest %u: ended\n", uId);
 	return 0;
 }

@@ -17,6 +17,7 @@
 #include "SerialPort.h"
 #include "Timer.H"
 
+#include "../Core/Loader.H"
 #include "../Core/Processor.h"
 #include "../Core/System.h"
 
@@ -112,6 +113,7 @@ void Mouse::Start(uint uWidth, uint uHeight)
 
 void Mouse::Stop(void)
 {
+	this->uCaptor = 0;
 	this->bActive = false;
 	this->uEvents = 0;
 }
@@ -146,6 +148,56 @@ bool Mouse::TakeEvent(MOUSEEVENT *pOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+
+bool Mouse::Capture(bool bCapture)
+{
+	const uint uProgramId = CurrentProcessId();
+	if(!bCapture)
+	{
+		if(this->uCaptor == uProgramId)
+		{
+			this->EndCapture();
+		}
+		return true;
+	}
+	if(!this->bPresent || !this->bActive || !KBD->IsMine())
+	{
+		return false;
+	}
+	if(this->uCaptor != uProgramId)
+	{
+		this->EndCapture();
+		this->bPointerBefore = Graphics->IsPointerShown();
+		Graphics->ShowPointer(false);
+		this->iMotionX = 0;
+		this->iMotionY = 0;
+		this->uCaptor = uProgramId;
+	}
+	return true;
+}
+
+void Mouse::EndCapture(void)
+{
+	if(this->uCaptor)
+	{
+		this->uCaptor = 0;
+		Graphics->ShowPointer(this->bPointerBefore);
+	}
+}
+
+bool Mouse::GetMotion(MOUSEMOTION *pOut)
+{
+	const bool bResult = this->uCaptor && this->uCaptor == CurrentProcessId();
+	StopInterrupts();
+	pOut->iX = bResult ? this->iMotionX : 0;
+	pOut->iY = bResult ? this->iMotionY : 0;
+	this->iMotionX = 0;
+	this->iMotionY = 0;
+	StartInterrupts();
+	return bResult;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Mouse::HandleByte(byte uByte)
 {
@@ -202,6 +254,13 @@ void Mouse::HandlePacket(void)
 		iNewX += this->uPacket[1] - ((uFlags & PACKET_X_NEGATIVE) ? 256 : 0);
 		const int iMoveY = this->uPacket[2] - ((uFlags & PACKET_Y_NEGATIVE) ? 256 : 0);
 		iNewY += this->bReverseY ? iMoveY : -iMoveY; //Up is positive for the mouse, but down for the screen.
+	}
+	if(this->uCaptor)
+	{
+		this->iMotionX += iNewX - this->iX;
+		this->iMotionY += iNewY - this->iY;
+		iNewX = this->iX;
+		iNewY = this->iY;
 	}
 	iNewX = Limit(iNewX, this->iWidth - 1);
 	iNewY = Limit(iNewY, this->iHeight - 1);

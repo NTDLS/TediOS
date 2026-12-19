@@ -10,6 +10,11 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#define MSR_PAGE_ATTRIBUTES	0x277
+#define PAT_WRITE_COMBINING	0x01ul
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 Processor gCPU;
 Processor *CPU = (Processor *)&gCPU;
 
@@ -25,6 +30,7 @@ bool Processor::Initialize(void)
 	}
 
 	this->EnableFPU();
+	this->EnableWriteCombining();
 	return true;
 }
 
@@ -54,7 +60,61 @@ void Processor::EnableFPU(void)
 		:
 		:
 		: "%eax"
-	);	
+	);
+
+	//Programs may use SSE once CR4.OSFXSR says that the kernel saves its registers, see Scheduler.cpp. The other CPUs start with
+	//	the same CR4.
+	cpu_info_t info;
+	cpuid_feature_info Features;
+	Features.word = 0;
+	if(this->HasID())
+	{
+		this->ID(1, &info);
+		Features.word = info.cpuid_edx;
+	}
+	this->bSSE2 = Features.bits.fxsr && Features.bits.sse && Features.bits.sse2;
+	if(this->bSSE2)
+	{
+		__asm__ volatile (
+			"mov %%cr4,%%eax;"
+			"or $0x200,%%eax;"
+			"mov %%eax,%%cr4;"
+			:
+			:
+			: "%eax"
+		);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The page attribute table says what the cache flags of a page mean. Its entry 1, pages with only PAGE_WRITE_THROUGH, becomes
+//	write combining: the CPU collects what is written and sends it in blocks of 64 bytes, instead of every 4 bytes on their own.
+//	Without the table, these pages are as slow as before.
+void Processor::EnableWriteCombining(void)
+{
+	cpu_info_t info;
+	cpuid_feature_info Features;
+	if(!this->HasID())
+	{
+		return;
+	}
+	this->ID(1, &info);
+	Features.word = info.cpuid_edx;
+	if(!Features.bits.pat)
+	{
+		return;
+	}
+	uint uLow, uHigh;
+	__asm__ volatile ("rdmsr" : "=a" (uLow), "=d" (uHigh) : "c" (MSR_PAGE_ATTRIBUTES));
+	uLow = (uLow & 0xFFFF00FFul) | (PAT_WRITE_COMBINING << 8);
+	__asm__ volatile ("wbinvd; wrmsr; wbinvd; movl %%cr3, %%eax; movl %%eax, %%cr3" : "+a" (uLow) : "d" (uHigh), "c" (MSR_PAGE_ATTRIBUTES) : "memory");
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Processor::HasSSE2(void)
+{
+	return this->bSSE2;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

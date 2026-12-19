@@ -146,6 +146,7 @@ There is no event for the first `Show()`. Do it in the constructor, or in a publ
 | `OnResize()` | Place controls that anchors can not handle. Call `Form::OnResize()` as well |
 | `OnTextChanged()` | Also changes the title of the window |
 | `OnDesktopChanged(uWindow)` | Only for the owner of the desktop, like a taskbar: a window was created, closed, activated, or changed its title or state |
+| `OnMenuKey()` | Only for the owner of the desktop: the Windows key was pressed, in any window |
 | `OnConsoleChanged(uProgramId)` | A console that the program hosts changed. Give it to [ConsoleView::ConsoleChanged()](../Controls/ConsoleView.md) |
 
 `DoDragDrop()`, `DragSource()`, `DragButton()`, `DragX()`, `DragY()`, `DragModifiers()`, `SetDragEffect()` and `DragEffect()` are in

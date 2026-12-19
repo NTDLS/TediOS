@@ -15,6 +15,7 @@
 #include "Loader.H"
 #include "MemoryManager.h"
 #include "Paging.H"
+#include "Processor.h"
 #include "Scheduler.h"
 #include "Smp.h"
 
@@ -110,6 +111,22 @@ bool Scheduler::IsFirstCpu(void)
 	return GDT_CpuIndex() == 0;
 }
 
+uint Scheduler::IdleTime(uint uIndex)
+{
+	//With the lock, so that the idle thread does not start or stop between the two parts of the sum.
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gReadyLock);
+	const PERCPU *pCpu = &gCpus[uIndex];
+	uint uTime = 0;
+	if(pCpu->pIdle)
+	{
+		uTime = pCpu->pIdle->uCpuTime + ((pCpu->pCurrent == pCpu->pIdle) ? GetTickCount() - pCpu->pIdle->uRunStart : 0);
+	}
+	Spin_Release(&gReadyLock);
+	Irq_Restore(uFlags);
+	return uTime;
+}
+
 uint Scheduler::CpuCount(void)
 {
 	uint uCount = 0;
@@ -202,7 +219,9 @@ static void Enqueue(THREAD *pThread, bool bFront)
 		Push(&gKernelQueue, pThread, bFront);
 		PERCPU *pFirst = &gCpus[0];
 		pFirst->bSwitchWanted = true;
-		if(pFirst->pCurrent == pFirst->pIdle && !pFirst->bKicked)
+		//Also when it runs a program: without the interrupt, the thread would wait for the next one of the timer. That is a
+		//	millisecond, but in a virtual machine it can be 16.
+		if(!pFirst->bKicked && (pFirst->pCurrent == pFirst->pIdle || pFirst != Scheduler::Cpu()))
 		{
 			Kick(pFirst);
 		}
@@ -220,6 +239,38 @@ static void MakeReady(THREAD *pThread, bool bFront)
 	Spin_Acquire(&gReadyLock);
 	Enqueue(pThread, bFront);
 	Spin_Release(&gReadyLock);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The registers of the FPU and of SSE, which a thread keeps when another one runs.
+
+static byte *FpuArea(THREAD *pThread)
+{
+	return (byte *)(((uint)pThread->Fpu + 15) & ~15ul);
+}
+
+static void SaveFpu(THREAD *pThread)
+{
+	byte *pArea = FpuArea(pThread);
+	if(gCPU.HasSSE2())
+	{
+		__asm__ __volatile__ ("fxsave (%0)" : : "r" (pArea) : "memory");
+	}
+	else{
+		__asm__ __volatile__ ("fnsave (%0)" : : "r" (pArea) : "memory");
+	}
+}
+
+static void RestoreFpu(THREAD *pThread)
+{
+	byte *pArea = FpuArea(pThread);
+	if(gCPU.HasSSE2())
+	{
+		__asm__ __volatile__ ("fxrstor (%0)" : : "r" (pArea) : "memory");
+	}
+	else{
+		__asm__ __volatile__ ("frstor (%0)" : : "r" (pArea) : "memory");
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -284,7 +335,7 @@ static void Schedule(void)
 		__asm__ __volatile__ ("movl %%cr0, %0" : "=r" (uCr0));
 		if(!(uCr0 & 0x08ul))
 		{
-			__asm__ __volatile__ ("fnsave %0" : "=m" (pCurrent->Fpu));
+			SaveFpu(pCurrent);
 			pCurrent->bFpuUsed = true;
 			__asm__ __volatile__ ("movl %0, %%cr0" : : "r" (uCr0 | 0x08ul));
 		}
@@ -490,6 +541,19 @@ bool Scheduler::CanWait(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Wakes threads that were taken off a queue, from pThread on. Interrupts must be off.
+static void MakeAllReady(THREAD *pThread)
+{
+	while(pThread)
+	{
+		THREAD *pNext = pThread->pNext;
+		pThread->pWaitingOn = NULL;
+		pThread->uWakeReason = WAKE_EVENT;
+		MakeReady(pThread, true);
+		pThread = pNext;
+	}
+}
+
 //Takes a thread off the queue it waits on. Interrupts must be off.
 static void Unwait(THREAD *pThread)
 {
@@ -555,6 +619,30 @@ uint Scheduler::Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterru
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void Scheduler::WakeAddress(WAITQUEUE *pQueue, const struct _tag_Process *pProcess, uint uAddress)
+{
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&pQueue->Lock);
+	pQueue->uGeneration++;
+	THREAD *pWoken = NULL;
+	for(THREAD **ppLink = &pQueue->pFirst; *ppLink;)
+	{
+		THREAD *pThread = *ppLink;
+		if(pThread->pProcess == pProcess && pThread->uWaitAddress == uAddress)
+		{
+			*ppLink = pThread->pNext;
+			pThread->pNext = pWoken;
+			pWoken = pThread;
+		}
+		else{
+			ppLink = &pThread->pNext;
+		}
+	}
+	Spin_Release(&pQueue->Lock);
+	MakeAllReady(pWoken);
+	Irq_Restore(uFlags);
+}
+
 void Scheduler::WakeAll(WAITQUEUE *pQueue)
 {
 	const uint uFlags = Irq_Save();
@@ -563,15 +651,7 @@ void Scheduler::WakeAll(WAITQUEUE *pQueue)
 	THREAD *pThread = pQueue->pFirst;
 	pQueue->pFirst = NULL;
 	Spin_Release(&pQueue->Lock);
-
-	while(pThread)
-	{
-		THREAD *pNext = pThread->pNext;
-		pThread->pWaitingOn = NULL;
-		pThread->uWakeReason = WAKE_EVENT;
-		MakeReady(pThread, true);
-		pThread = pNext;
-	}
+	MakeAllReady(pThread);
 	Irq_Restore(uFlags);
 }
 
@@ -691,10 +771,15 @@ void Scheduler::HandleFpuTrap(void)
 	THREAD *pThread = Current();
 	if(pThread->bFpuUsed)
 	{
-		__asm__ __volatile__ ("frstor %0" : : "m" (pThread->Fpu));
+		RestoreFpu(pThread);
 	}
 	else{
 		__asm__ __volatile__ ("fninit");
+		if(gCPU.HasSSE2())
+		{
+			const uint uControl = 0x1F80ul; //Like the FPU: nothing that goes wrong is an exception.
+			__asm__ __volatile__ ("ldmxcsr %0" : : "m" (uControl));
+		}
 		pThread->bFpuUsed = true;
 	}
 }

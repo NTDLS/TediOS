@@ -60,6 +60,9 @@ extern "C" int ProgramMain(void)
 | `DrawFocusRect(iX, iY, iWidth, iHeight, uColor)` | The same with dots, for the control with the focus |
 | `DrawLine(iX1, iY1, iX2, iY2, uColor)` | A line of one pixel |
 | `FillCircle(iCenterX, iCenterY, iRadius, uColor)` | A filled circle |
+| `FillTriangle(iX1, iY1, iX2, iY2, iX3, iY3, uColor)` | A filled triangle |
+| `FillRoundRect(rArea, iRadius, uColor)`, `DrawRoundRect(rArea, iRadius, uColor)` | A rectangle with round corners, filled or as a line |
+| `BlendPixel(iX, iY, uColor, uAlpha)`, `BlendRect(rArea, uColor, uAlpha)` | Mixed with what is there. 255 is all `uColor` |
 
 ## Text
 
@@ -72,6 +75,7 @@ in UTF-8.
 | `DrawTextFit(iX, iY, sText, uColor, iMaxWidth)` | Ends with `...` when it is wider than `iMaxWidth` |
 | `DrawTextAligned(rArea, sText, uColor, uAlign)` | In a rectangle: `TEXTALIGN_LEFT` (0), `TEXTALIGN_CENTER` (1) or `TEXTALIGN_RIGHT` (2). Always in the middle from top to bottom |
 | `DrawMnemonic(iX, iY, sText, uColor)` | Text with a `&`, like `"&File"`: the letter after it is underlined |
+| `DrawTextScaled(iX, iY, sText, uColor, iScale)` | Larger: every pixel of the font becomes `iScale` x `iScale` pixels. Returns the width |
 | `TextWidth(sText)` | Static: the width of the first line |
 | `MnemonicWidth(sText)`, `MnemonicOf(sText)` | Static: the width without the `&`, and the letter after it as a capital (0 if there is none) |
 
@@ -86,6 +90,7 @@ Pixels of an [Image](../Libraries/Imaging.md) that are not opaque are blended wi
 | `DrawImage(iX, iY, pImage, uOpacity = 255)` | At its size |
 | `DrawImage(rTarget, pImage, uOpacity = 255)` | Stretched to a rectangle |
 | `DrawImage(rTarget, pImage, rSource, uOpacity = 255)` | A part of it, like one icon of many in a row, stretched to a rectangle |
+| `DrawPixels(rTarget, pPixels, iWidth, iHeight)` | Pixels of your own, 0x00RRGGBB without alpha, stretched to a rectangle. Much faster than a picture |
 | `DrawIcon(iX, iY, uIcon)` | One of the icons below |
 
 `uOpacity` 255 draws it as it is. Less makes all of it more transparent: 128 is how disabled things look.

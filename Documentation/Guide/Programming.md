@@ -71,7 +71,8 @@ A `static` object inside a function is also not supported.
 | The program, with its global data | From 0x180000 | 448 KB at most |
 | The stack of `ProgramMain()` | Below 0x200000 | 64 KB |
 | The stack of a thread | On the heap | 64 KB, or what `CreateThread()` is given |
-| The heap | From 0xC0000000 | Up to 512 MB, as much as the PC has |
+| The heap | From 0xC0000000 | Up to 384 MB, as much as the PC has |
+| The pixels of its windows | From 0xD8000000 | 128 MB for all of them |
 
 - Put large things on the heap: `malloc()` or `new`. An array of 32 KB on the stack is too much.
 - `malloc()` returns `NULL` when there is no memory. `new` never does: the program ends with a message instead.
@@ -94,7 +95,7 @@ See [Memory and system](../API/System.md).
 |---|---|
 | Programs | `\Apps` |
 | What comes with TediOS, for all programs | `\System`. `FindSystemFile("System\\Icons", sPath)` finds it on the right disk |
-| The settings of a program | `\AppData\<Name>`. Desktop does this |
+| The settings and the other files of a program | `\AppData\<Name>`, a folder for each program. Desktop and the games do this |
 | The files of the user | Where the user wants: use the [file dialogs](../Forms/Dialogs.md#openfiledialog-and-savefiledialog) |
 
 A program can run from the CD, which can not be written. Handle that as an error, and go on.

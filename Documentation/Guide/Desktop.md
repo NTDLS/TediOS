@@ -69,13 +69,16 @@ Task opens the shortcuts of Menu, read again each time, then `Run...` to start a
 end Desktop and the programs on it. One click on an item opens it. A folder opens its submenu when the mouse is on it,
 on a click, or with the right arrow; the left arrow or Escape closes it again.
 
+The Windows key opens the menu from any window, with its first item selected for the arrow keys and Enter. Pressed again, it closes the menu.
+It works when it is released, and not together with another key.
+
 The taskbar has a button for each window of the programs that Desktop started, and of those that they started, like from
 the command line of Cmd. A click activates the window, minimizes it when it is active, and shows it again when it is minimized.
 
 Ctrl+C does not end Desktop. Alt+F1 goes to the shell, and `switch` there comes back.
 
-What ships in `AppData\Desktop\Menu`, from `FileSystem\AppData` of the source: Cmd, Explore and Notepad, `Accessories` with Calculator, Clock, ImageView and Paint, and `Tests` with
-the form test.
+What ships in `AppData\Desktop\Menu`, from `FileSystem\AppData` of the source: Cmd, Explore and Notepad, Task Manager, `Accessories` with Calculator, Clock, ImageView, ModelView and Paint, `Games` with
+all the [games](Programs.md#games) and Cube, and `Tests` with the form test and the 3D demo.
 
 ## The code
 

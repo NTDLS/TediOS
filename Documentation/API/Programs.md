@@ -47,10 +47,11 @@ extern "C" int ProgramMain(void)
 | `WaitProgram(uId, uTimeout, &iExitCode)` | Waits until it has ended. `PROGRAM_RUNNING` if the time was up, or after Ctrl+C |
 | `KillProgram(uId)` | Ends it, and the programs that it runs |
 | `ShowProgram(uId)` | Brings its console to the front. Alt+F1 goes back to the shell |
-| `ListPrograms(pOut, uMaxCount)` | All programs, as `PROGRAMINFO`. Returns how many there are, also those that did not fit |
+| `ListPrograms(pOut, uMaxCount)` | All programs that run, as `PROGRAMINFO`. Returns how many there are, also those that did not fit |
 | `GetProgramId()` | The id of this program |
 | `IsWindowProgram(sPath)` | It uses forms, so it needs a desktop |
 | `HostedConsole::Start()` | Starts it and shows its console yourself, see [Desktop](Desktop.md#hostedconsole) |
+| `PipedProgram` | Starts it and [reads what it prints](#reading-what-a-program-prints) |
 
 The path is complete: `FindProgram()` finds it. A name with spaces goes in quotes in the arguments:
 
@@ -71,12 +72,50 @@ would stop the forms until it ends. It starts in the current folder of this prog
 To get the exit code of a started program, call `WaitProgram()` before it ends. Once it has ended, the kernel can free it, and the result is
 `PROGRAM_NOT_FOUND`.
 
+## Reading what a program prints
+
+`PipedProgram` starts a program whose text does not go to a screen, but to this program:
+
+```cpp
+static void ShowPing(const char *sPath)
+{
+	PipedProgram Program;
+	char sText[513];
+	uint uBytes;
+	int iExitCode;
+	if(Program.Start(sPath, "127.0.0.1 1") != PROGRAM_EXITED)
+	{
+		return;
+	}
+	while((uBytes = Program.Read(sText, sizeof(sText) - 1)) != 0 && uBytes != PIPE_TIMEOUT && uBytes != PIPE_ERROR)
+	{
+		sText[uBytes] = '\0';
+		printf("%s", sText);
+	}
+	if(Program.Close(&iExitCode) == PROGRAM_EXITED)
+	{
+		printf("\nExit code %d", iExitCode);
+	}
+}
+```
+
+| Function | What it does |
+|---|---|
+| `Start(sPath, sArguments, pInput, uInputBytes)` | Like `StartProgram()`. The input is optional, up to `PIPE_MAX_INPUT` (16 MB) |
+| `Read(pOut, uBytes, uTimeout)` | Waits for text, and returns the bytes. 0 when the program has ended and all was read, `PIPE_TIMEOUT` if the time was up or after Ctrl+C, or `PIPE_ERROR` |
+| `Close(&iExitCode)` | How it ended, a [result](#programresult). If it still runs, this ends it and returns `PROGRAM_RUNNING`. The destructor does the same |
+| `Id()` | Its id, 0 if there is none |
+| `GetPipeInput(pOut, uBytes)` | For the program that was started: the next bytes of its input. 0 at the end, or if there is none |
+
+It also gets the text of the programs that this one runs with `RunProgram()`. Colors and positions on the screen are lost. A program that
+prints more than 16 KB waits until that is read. When this program ends, so does the other one.
+
 ## PROGRAMRESULT
 
 | Result | Value | Meaning |
 |---|---|---|
 | `PROGRAM_EXITED` | 0 | It ended by itself. From `StartProgram()`: it was started |
-| `PROGRAM_CRASHED` | 1 | It did something wrong, and the kernel ended it. Its console shows why |
+| `PROGRAM_CRASHED` | 1 | It did something wrong, and the kernel ended it. Its console and the log show why |
 | `PROGRAM_FILE_ERROR` | 2 | The file could not be read, see `FileSystem::LastErrorText()` |
 | `PROGRAM_INVALID` | 3 | The file is not a program, or it is damaged |
 | `PROGRAM_WRONG_VERSION` | 4 | It was built for another version of TediOS |
@@ -90,7 +129,7 @@ To get the exit code of a started program, call `WaitProgram()` before it ends. 
 | Member | Meaning |
 |---|---|
 | `uId`, `uParentId` | Its id, and the one of the program that started it. 0 is the kernel |
-| `uState` | `PROGRAMSTATE_RUNNING` (0), `PROGRAMSTATE_WAITING` (1) or `PROGRAMSTATE_ENDED` (2) |
+| `uState` | `PROGRAMSTATE_RUNNING` (0) or `PROGRAMSTATE_WAITING` (1) |
 | `uCpu` | The CPU that it is on, or was on last, from 0 |
 | `uCpuTime` | Milliseconds that it has used, all threads together |
 | `uThreads`, `uMemory` | How many threads, and how many bytes |

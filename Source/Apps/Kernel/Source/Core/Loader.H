@@ -26,10 +26,10 @@ typedef struct _tag_Process {
 	struct _tag_Process *pNext;			//All programs, newest first.
 	uint uConsole;						//See Consoles.h, 0 for the one of the shell.
 	uint uDesktop;						//See "Desktop/Desktops.h", 0 if it is on none. From the program that started it.
-	bool bWindows;						//PROGRAMFLAG_WINDOWS
 	bool bStarted;						//With SYS_PROGRAM_START: nobody waits to free it, the reaper does.
 	uint *pDirectory;					//Its address space, see Paging.H.
 	uint uHeapEnd;
+	uint uWindowBytes;			//Of the pixels of its windows, see Desktops.cpp.
 	uint uEntryAddress;
 	uint uImageEndAddress;
 	char sPath[PROGRAM_MAX_PATH];
@@ -64,7 +64,8 @@ uint RunProgram(const char *sPath, const char *sArguments);
 //Starts a program in a new process on a free console, and returns. See SYS_PROGRAM_START, WAIT, KILL and LIST.
 bool StartReaper(void);					//The thread that frees them, after the scheduler.
 //	With bHosted, the current program shows that console: see Consoles.h.
-uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHosted);
+//	With pPipe, its text goes there.
+uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHosted, struct _tag_Pipe *pPipe = NULL);
 uint WaitProgram(uint uId, uint uTimeout, int *pExitCode);
 bool KillProgram(uint uId);
 void KillDesktopPrograms(uint uDesktop); //The owner of the desktop has ended: so do the programs on it.

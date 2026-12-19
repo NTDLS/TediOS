@@ -18,6 +18,11 @@ namespace Keyboard {
 	void GetKey(KEYPRESS *pOut);	//Waits for a key. Also has the arrows, function keys, Shift, Ctrl and Alt.
 	bool TryGetKey(KEYPRESS *pOut);	//The same, but returns false if no key has been pressed.
 	char GetAnswer(const char *sKeys);	//Waits for one of these capital letters, like "YN", and shows it. 0 if CTRL+C cancelled it.
+	//The keys that are down now, for games. False, and no keys, if another program has the keyboard. A key that was pressed and
+	//	released in between is missing: use KEYPRESSes for what must never be missed.
+	bool GetState(KEYSTATE *pOut);
+	inline bool IsDown(const KEYSTATE *pState, uint uKey) { return (pState->uDown[(uKey & 0xFF) / 32] >> (uKey % 32)) & 1; }
+
 	bool KillCommand(void);			//CTRL+C has been pressed.
 	bool KillCommand(bool bValue);	//Returns the previous value.
 };

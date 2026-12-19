@@ -15,8 +15,9 @@ Every program gets this library. Nothing has to be named in its `Build.bat`.
 | [Mouse](Mouse.md) | `Mouse`, `WaitForInput()` |
 | [Files](Files.md) | `File`, `FileSystem` |
 | [Disks](Disks.md) | `ATADisks`, formatting |
-| [Programs](Programs.md) | Arguments, starting programs, variables, paths |
+| [Programs](Programs.md) | Arguments, starting programs, `PipedProgram`, variables, paths |
 | [Threads](Threads.md) | `CreateThread()`, `Mutex`, `MutexGuard`, `Event`, atomic functions |
+| [Settings](Settings.md) | `AppSettings`: settings and best times on the disk |
 | [Memory and system](System.md) | `malloc()`, `new`, `Exit()`, `Reboot()` |
 | [Time](Time.md) | The clock, `Sleep()` |
 | [Network](Network.md) | `Network`, `TcpConnection`, `TcpListener`, `UdpSocket` |

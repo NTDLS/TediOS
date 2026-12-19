@@ -6,7 +6,7 @@
     The console of a program that this one starts and shows itself, like Cmd does in a window. The ConsoleView of the Forms
         library is the control for it, with these.
     After GetInfo(), the next change posts a WINDOWEVENT_CONSOLE, see Desktop::WaitEvent(). When this program ends, so does
-        the other one. KillProgram() ends it before that, and throws the text of one that ended away.
+        the other one. KillProgram() ends it before that, and frees the text of one that ended.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

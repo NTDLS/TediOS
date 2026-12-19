@@ -558,6 +558,7 @@ _irq15:
 global _apic_timer
 global _apic_wake
 global _apic_stop
+global _apic_flush
 global _apic_spurious
 
 _apic_timer:
@@ -576,6 +577,12 @@ _apic_stop:
     cli
     push byte 0
     push dword 0xF2
+    jmp irq_common_stub
+
+_apic_flush:
+    cli
+    push byte 0
+    push dword 0xF3
     jmp irq_common_stub
 
 _apic_spurious:

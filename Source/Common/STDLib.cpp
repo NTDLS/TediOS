@@ -264,7 +264,7 @@ int HexToDec(const char *sHexString)
 
 int isalnum(int c)
 {
-	return isalpha(c);
+	return isalpha(c) || isdigit(c);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -350,7 +350,8 @@ int atoi(const char *sInValue)
 	int iTotal = 0;
 	int iMinus = 0;
 
-	while(IsWhiteSpace(*sInValue))
+	//The zero at the end counts as white space too, but nothing after it belongs to the text.
+	while(*sInValue && IsWhiteSpace(*sInValue))
 	{
 		sInValue++;
 	}

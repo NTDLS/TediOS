@@ -1,0 +1,41 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _WEB_WEBTEXT_H_
+#define _WEB_WEBTEXT_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Builds the text of a page, for the web server and the programs that make pages for it.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../Types.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//A text that grows.
+class WebText {
+public:
+	WebText(void);
+	~WebText(void);
+
+	void Add(const char *sText);
+	void AddBytes(const char *pBytes, uint uCount);
+	void AddHtml(const char *sText);	//For a text in a page: "<" becomes "&lt;".
+	void AddUrl(const char *sText);		//For a name in a link: a space becomes "%20".
+
+	const char *Text(void) const { return this->pText ? this->pText : ""; }
+	uint Length(void) const { return this->uLength; }
+	bool Failed(void) const { return this->bFailed; }	//There was no memory for all of it.
+
+private:
+	//Not copied: two objects would free the same text.
+	WebText(const WebText &);
+	WebText &operator=(const WebText &);
+
+	char *pText;
+	uint uLength;
+	uint uSize;
+	bool bFailed;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

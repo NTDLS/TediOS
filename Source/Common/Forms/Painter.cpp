@@ -7,6 +7,8 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#pragma GCC optimize ("O2") //Every pixel of a window is drawn here.
+
 #include "../STDLib.H"
 #include "Painter.h"
 #include "../Imaging/Icons.h"
@@ -494,6 +496,159 @@ void Painter::DrawImage(const Rect &rTarget, const Image *pImage, const Rect &rS
 			}
 		}
 	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Painter::DrawPixels(const Rect &rTarget, const uint *pPixels, int iWidth, int iHeight)
+{
+	if(!pPixels || iWidth <= 0 || iHeight <= 0 || rTarget.IsEmpty())
+	{
+		return;
+	}
+	const Rect rTo = rTarget.Offset(this->iOriginX, this->iOriginY);
+	const Rect rArea = rTo.Intersect(this->rClip);
+	const uint uStepX = ((uint)iWidth << 16) / (uint)rTo.iWidth;
+	const uint uStepY = ((uint)iHeight << 16) / (uint)rTo.iHeight;
+	const uint uFirstX = uStepX / 2 + (uint)(rArea.iX - rTo.iX) * uStepX;
+	uint uSourceY = uStepY / 2 + (uint)(rArea.iY - rTo.iY) * uStepY;
+	int iLastRow = -1;
+
+	for(int iLine = rArea.iY; iLine < rArea.Bottom(); iLine++, uSourceY += uStepY)
+	{
+		uint *pOut = &this->pPixels[iLine * this->iWidth + rArea.iX];
+		const int iRow = (int)(uSourceY >> 16);
+		if(iRow == iLastRow)
+		{
+			memcpy(pOut, pOut - this->iWidth, rArea.iWidth * sizeof(uint)); //The same as the line above.
+			continue;
+		}
+		iLastRow = iRow;
+		const uint *pRow = pPixels + iRow * iWidth;
+		if(uStepX == 0x10000)
+		{
+			memcpy(pOut, pRow + (uFirstX >> 16), rArea.iWidth * sizeof(uint));
+			continue;
+		}
+		uint uSourceX = uFirstX;
+		for(int iColumn = 0; iColumn < rArea.iWidth; iColumn++, uSourceX += uStepX)
+		{
+			pOut[iColumn] = pRow[uSourceX >> 16];
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Painter::FillTriangle(int iX1, int iY1, int iX2, int iY2, int iX3, int iY3, uint uColor)
+{
+	//From the top down: 1, 2, 3.
+	#define SWAP_POINTS(XA, YA, XB, YB) { int iSwap = XA; XA = XB; XB = iSwap; iSwap = YA; YA = YB; YB = iSwap; }
+	if(iY2 < iY1) SWAP_POINTS(iX1, iY1, iX2, iY2)
+	if(iY3 < iY1) SWAP_POINTS(iX1, iY1, iX3, iY3)
+	if(iY3 < iY2) SWAP_POINTS(iX2, iY2, iX3, iY3)
+	#undef SWAP_POINTS
+
+	const Rect rVisible = this->Clip();
+	const int iFirst = (iY1 > rVisible.iY) ? iY1 : rVisible.iY;
+	const int iLast = (iY3 < rVisible.Bottom() - 1) ? iY3 : rVisible.Bottom() - 1;
+	for(int iY = iFirst; iY <= iLast; iY++)
+	{
+		const int iLong = (iY3 == iY1) ? iX3 : iX1 + (iX3 - iX1) * (iY - iY1) / (iY3 - iY1);
+		int iShort;
+		if(iY < iY2)
+		{
+			iShort = iX1 + (iX2 - iX1) * (iY - iY1) / (iY2 - iY1);
+		}
+		else{
+			iShort = (iY3 == iY2) ? iX2 : iX2 + (iX3 - iX2) * (iY - iY2) / (iY3 - iY2);
+		}
+		const int iLeft = (iLong < iShort) ? iLong : iShort;
+		this->FillRect(iLeft, iY, ((iLong < iShort) ? iShort : iLong) - iLeft + 1, 1, uColor);
+	}
+}
+
+//How far a round corner is cut off on this line of it, from 0 at its top.
+static int CornerInset(int iRadius, int iLine)
+{
+	const int iY = iRadius - iLine;
+	int iX = 0;
+	while(iX < iRadius && (iX + 1) * (iX + 1) + iY * iY <= iRadius * iRadius + iRadius)
+	{
+		iX++;
+	}
+	return iRadius - iX;
+}
+
+void Painter::FillRoundRect(const Rect &rArea, int iRadius, uint uColor)
+{
+	for(int iLine = 0; iLine < rArea.iHeight; iLine++)
+	{
+		const int iEdge = (iLine < rArea.iHeight - 1 - iLine) ? iLine : rArea.iHeight - 1 - iLine;
+		const int iInset = (iEdge < iRadius) ? CornerInset(iRadius, iEdge) : 0;
+		this->FillRect(rArea.iX + iInset, rArea.iY + iLine, rArea.iWidth - 2 * iInset, 1, uColor);
+	}
+}
+
+void Painter::DrawRoundRect(const Rect &rArea, int iRadius, uint uColor)
+{
+	int iAbove = rArea.iWidth / 2; //Where the line above starts: what sticks out over it is drawn.
+	for(int iLine = 0; iLine < rArea.iHeight; iLine++)
+	{
+		const int iEdge = (iLine < rArea.iHeight - 1 - iLine) ? iLine : rArea.iHeight - 1 - iLine;
+		const int iInset = (iEdge < iRadius) ? CornerInset(iRadius, iEdge) : 0;
+		const int iNext = (iEdge > 0 && iEdge <= iRadius) ? CornerInset(iRadius, iEdge - 1) : (iEdge == 0) ? iAbove : iInset;
+		const int iWide = (iNext - iInset > 1) ? iNext - iInset : 1;
+		this->FillRect(rArea.iX + iInset, rArea.iY + iLine, iWide, 1, uColor);
+		this->FillRect(rArea.Right() - iInset - iWide, rArea.iY + iLine, iWide, 1, uColor);
+	}
+	const int iInset = CornerInset(iRadius, 0);
+	this->FillRect(rArea.iX + iInset, rArea.iY, rArea.iWidth - 2 * iInset, 1, uColor);
+	this->FillRect(rArea.iX + iInset, rArea.Bottom() - 1, rArea.iWidth - 2 * iInset, 1, uColor);
+}
+
+void Painter::BlendPixel(int iX, int iY, uint uColor, uint uAlpha)
+{
+	iX += this->iOriginX;
+	iY += this->iOriginY;
+	if(this->rClip.Contains(iX, iY))
+	{
+		uint *pPixel = &this->pPixels[iY * this->iWidth + iX];
+		*pPixel = Blend(*pPixel, uColor, uAlpha);
+	}
+}
+
+void Painter::BlendRect(const Rect &rArea, uint uColor, uint uAlpha)
+{
+	const Rect rVisible = rArea.Offset(this->iOriginX, this->iOriginY).Intersect(this->rClip);
+	for(int iLine = rVisible.iY; iLine < rVisible.Bottom(); iLine++)
+	{
+		uint *pPixel = &this->pPixels[iLine * this->iWidth + rVisible.iX];
+		for(int iColumn = 0; iColumn < rVisible.iWidth; iColumn++, pPixel++)
+		{
+			*pPixel = Blend(*pPixel, uColor, uAlpha);
+		}
+	}
+}
+
+int Painter::DrawTextScaled(int iX, int iY, const char *sText, uint uColor, int iScale)
+{
+	int iDrawn = 0;
+	for(; sText && sText[iDrawn] && sText[iDrawn] != '\n'; iDrawn++)
+	{
+		const byte *pGlyph = &gFont[(byte)sText[iDrawn] * GRAPHICS_FONT_HEIGHT];
+		for(int iLine = 0; iLine < LINE_HEIGHT; iLine++)
+		{
+			for(int iColumn = 0; iColumn < CHAR_WIDTH; iColumn++)
+			{
+				if(pGlyph[iLine] & (0x80 >> iColumn))
+				{
+					this->FillRect(iX + (iDrawn * CHAR_WIDTH + iColumn) * iScale, iY + iLine * iScale, iScale, iScale, uColor);
+				}
+			}
+		}
+	}
+	return iDrawn * CHAR_WIDTH * iScale;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

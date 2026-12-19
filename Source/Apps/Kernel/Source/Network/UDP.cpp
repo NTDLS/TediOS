@@ -185,6 +185,7 @@ uint Network::UdpSend(uint uHandle, uint uAddress, uint uPort, const void *pIn, 
 	{
 		return NET_ERROR;
 	}
+	uAddress = RealAddress(uAddress);
 	if(!NetStack::Resolve(uAddress, UDP_RESOLVE_TIME))
 	{
 		return NET_TIMEOUT;

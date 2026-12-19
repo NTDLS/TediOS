@@ -15,6 +15,7 @@
 #include "Loader.H"
 #include "MemoryManager.h"
 #include "Paging.H"
+#include "Pipes.h"
 #include "Processor.h"
 #include "Scheduler.h"
 #include "System.h"
@@ -173,26 +174,6 @@ static void RequireText(struct regs *r, uint uAddress)
 	} while(*(const char *)uAddress++);
 }
 
-//Like DrawGraphics(), but the image has the size of the window.
-static bool DrawWindow(struct regs *r, uint uWindow, uint uAddress)
-{
-	GRAPHICSIMAGE Image;
-	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE));
-	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE));
-
-	uint uWidth;
-	uint uHeight;
-	if(!Desktops::GetDrawSize(uWindow, &uWidth, &uHeight) || Image.uX > uWidth || Image.uWidth > uWidth - Image.uX
-		|| Image.uY > uHeight || Image.uHeight > uHeight - Image.uY)
-	{
-		return false;
-	}
-
-	//Windows are at most 4096 pixels wide and high, this can not overflow.
-	RequireBuffer(r, (uint)Image.pPixels, (Image.uY + Image.uHeight) * uWidth * sizeof(uint));
-	return Desktops::Draw(uWindow, &Image);
-}
-
 static uint CreateWindow(struct regs *r, uint uAddress)
 {
 	WINDOWCREATE Create;
@@ -278,10 +259,21 @@ static uint Dispatch(struct regs *r)
 
 		//Screen:
 		case SYS_SCREEN_PUTCH:
+			if(Pipes::Current())
+			{
+				const char cText = (char)uP1;
+				Pipes::Write(Pipes::Current(), &cText, 1);
+				break;
+			}
 			Console->PutCh((uchar)uP1, uP2 != 0);
 			break;
 		case SYS_SCREEN_PUTS:
 			RequireText(r, uP1);
+			if(Pipes::Current())
+			{
+				Pipes::Write(Pipes::Current(), (const char *)uP1, strlen((const char *)uP1));
+				break;
+			}
 			Console->PutS((const char *)uP1);
 			break;
 		case SYS_SCREEN_GOTOXY:
@@ -361,6 +353,9 @@ static uint Dispatch(struct regs *r)
 			RequireBuffer(r, uP1, sizeof(SYSDESKTOPINFO));
 			uResult = Desktops::GetInfo((SYSDESKTOPINFO *)uP1);
 			break;
+		case SYS_DESKTOP_JOIN:
+			uResult = Desktops::Join(uP1 != 0);
+			break;
 		case SYS_DESKTOP_SETWORKAREA:
 			uResult = Desktops::SetWorkArea((int)uP1, (int)uP2, uP3, uP4);
 			break;
@@ -391,8 +386,11 @@ static uint Dispatch(struct regs *r)
 		case SYS_WINDOW_ACTIVATE:
 			uResult = Desktops::Activate(uP1);
 			break;
+		case SYS_WINDOW_GETPIXELS:
+			uResult = Desktops::GetPixels(uP1);
+			break;
 		case SYS_WINDOW_DRAW:
-			uResult = DrawWindow(r, uP1, uP2);
+			uResult = Desktops::Draw(uP1, uP2, uP3, uP4, uP5);
 			break;
 		case SYS_WINDOW_WAITEVENT:
 			RequireBuffer(r, uP1, sizeof(WINDOWEVENT));
@@ -419,6 +417,10 @@ static uint Dispatch(struct regs *r)
 		case SYS_KBD_SETBREAK:
 			uResult = KBD->KillCommand(uP1 != 0);
 			break;
+		case SYS_KBD_GETSTATE:
+			RequireBuffer(r, uP1, sizeof(KEYSTATE));
+			uResult = KBD->GetState((KEYSTATE *)uP1);
+			break;
 
 		//Mouse:
 		case SYS_MOUSE_SHOWPOINTER:
@@ -431,6 +433,13 @@ static uint Dispatch(struct regs *r)
 		case SYS_MOUSE_GETEVENT:
 			RequireBuffer(r, uP1, sizeof(MOUSEEVENT));
 			uResult = Mouse->GetEvent((MOUSEEVENT *)uP1);
+			break;
+		case SYS_MOUSE_CAPTURE:
+			uResult = Mouse->Capture(uP1 != 0);
+			break;
+		case SYS_MOUSE_GETMOTION:
+			RequireBuffer(r, uP1, sizeof(MOUSEMOTION));
+			uResult = Mouse->GetMotion((MOUSEMOTION *)uP1);
 			break;
 
 		case SYS_INPUT_WAIT:
@@ -690,6 +699,33 @@ static uint Dispatch(struct regs *r)
 			RequireBuffer(r, uP3, sizeof(uint));
 			uResult = StartProgram((const char *)uP1, (const char *)uP2, (uint *)uP3, r->eax == SYS_CONSOLE_START);
 			break;
+		case SYS_PIPE_START:
+			RequireText(r, uP1);
+			RequireText(r, uP2);
+			RequireBuffer(r, uP5, sizeof(uint));
+			if(uP4 > PIPE_MAX_INPUT)
+			{
+				uResult = PROGRAM_NO_MEMORY;
+				break;
+			}
+			if(uP4)
+			{
+				RequireBuffer(r, uP3, uP4);
+			}
+			uResult = Pipes::Start((const char *)uP1, (const char *)uP2, (const void *)uP3, uP4, (uint *)uP5);
+			break;
+		case SYS_PIPE_READ:
+			RequireBuffer(r, uP2, uP3);
+			uResult = Pipes::Read(uP1, (void *)uP2, uP3, uP4);
+			break;
+		case SYS_PIPE_CLOSE:
+			RequireBuffer(r, uP2, sizeof(int));
+			uResult = Pipes::Close(uP1, (int *)uP2);
+			break;
+		case SYS_PIPE_GETINPUT:
+			RequireBuffer(r, uP1, uP2);
+			uResult = Pipes::GetInput((void *)uP1, uP2);
+			break;
 		case SYS_CONSOLE_GETINFO:
 			RequireBuffer(r, uP2, sizeof(SYSCONSOLEINFO));
 			uResult = GetConsoleInfo(uP1, (SYSCONSOLEINFO *)uP2);
@@ -741,6 +777,24 @@ static uint Dispatch(struct regs *r)
 				RequireBuffer(r, uP1, uMaxCount * sizeof(PROGRAMINFO));
 			}
 			uResult = ListPrograms((PROGRAMINFO *)uP1, uMaxCount);
+			break;
+		}
+		case SYS_CPU_GETFEATURES:
+			uResult = gCPU.HasSSE2() ? CPUFEATURE_SSE2 : 0;
+			break;
+		case SYS_CPU_GETINFO:
+		{
+			uResult = Scheduler::CpuCount();
+			const uint uFilled = (uP2 < uResult) ? uP2 : uResult;
+			if(uFilled > 0)
+			{
+				RequireBuffer(r, uP1, uFilled * sizeof(SYSCPUINFO));
+			}
+			for(uint uCpu = 0; uCpu < uFilled; uCpu++)
+			{
+				((SYSCPUINFO *)uP1)[uCpu].uTime = GetTickCount();
+				((SYSCPUINFO *)uP1)[uCpu].uIdleTime = Scheduler::IdleTime(uCpu);
+			}
 			break;
 		}
 		case SYS_PROGRAM_GETID:

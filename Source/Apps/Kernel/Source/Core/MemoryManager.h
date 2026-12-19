@@ -28,6 +28,8 @@
 //BOKS Memory Manager Defines:
 #define MEMORY_MANAGER_PAGE_SIZE		128ul    //Memory allocation granularity.
 
+#define MEMORY_SEARCH_SIZES				26ul     //Powers of two, up to 4 GB of pages. See MemoryManager::FindFree().
+
 #define MEMORY_PAGE_ATTRIB_USED			0x0001ul //Pages that are allocated.
 #define MEMORY_PAGE_ATTRIB_ENDOFCHAIN	0x0002ul //Pages that are the tail of a "chain" of pages.
 #define MEMORY_PAGE_ATTRIB_MANAGER		0x0004ul //Pages that are used by the memory manager itsself.
@@ -89,12 +91,17 @@ public:
 
 	void *AllocPage(uint uAttributes);	//Allocates one zeroed and aligned page of MEMORY_PAGE_SIZE bytes, for use with paging.
 
+	//Allocates zeroed pages of MEMORY_PAGE_SIZE bytes, one after the other. Each of them is freed on its own, like the
+	//	pages of AllocPage().
+	void *AllocPages(uint uPages, uint uAttributes);
+
 	MEMORYPHYSICALINFO MPI;
 	MEMORYMANAGERPAGES Pages;
 
 private:
 	int PortByteExch(int iPort);
 	void *ProtectRange(uint uStartAddress, uint uLength);
+	uint FindFree(uint uRequired, uint uAlignment);
 
 	void *Alloc(uint uBytes, uint uAttributes);
 	void *AllocZ(uint uElementCount, uint uElementSize, uint uAttributes);
@@ -102,6 +109,7 @@ private:
 
 	byte *pBaseMemAddress;		//Base of system memory.
 	byte *pKernelEndAddress;
+	uint uSearchFrom[MEMORY_SEARCH_SIZES];	//No 2^n free pages in a row start below uSearchFrom[n].
 };
 
 extern MemoryManager gMem;

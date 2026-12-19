@@ -24,7 +24,9 @@ typedef struct {
 } __attribute__ ((packed)) cpu_info_t;
 
 struct __cpuid_feature_info {
-	unsigned 			: 23;
+	unsigned      : 16;
+	unsigned pat  :  1;
+	unsigned      :  6;
 	unsigned mmx  :  1;
 	unsigned fxsr :  1;
 	unsigned sse  :  1;
@@ -51,6 +53,7 @@ typedef struct _tag_CPU_Info {
 class Processor {
 private:
 	CPUINFO Info;
+	bool bSSE2;
 
 public:
 	bool Initialize(void);
@@ -60,6 +63,8 @@ public:
 	uint32 HasID(void);
 	void ID(uint32 uCmd, cpu_info_t *pInfo);
 	bool Identify(void);
+	void EnableWriteCombining(void); //For the pages of Paging_MapDevice(). Each CPU has to call it.
+	bool HasSSE2(void); //And its registers are kept for each thread, after EnableFPU().
 	bool IsHyperV(void); //Running in a Hyper-V virtual machine.
 };
 

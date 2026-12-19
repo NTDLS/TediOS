@@ -92,6 +92,7 @@ typedef struct _tag_Thread {
 	void *pArgument;
 
 	WAITQUEUE *pWaitingOn;
+	uint uWaitAddress;			//In SYS_THREAD_WAITON: the address in its program that it waits for.
 	bool bTimed;
 	bool bInterruptible;
 	uint uWakeTime;				//In milliseconds, see GetTickCount().
@@ -109,7 +110,7 @@ typedef struct _tag_Thread {
 	uint uRunStart;				//When it started running this time.
 
 	bool bFpuUsed;				//Fpu holds its state, unless it runs and has used the FPU since.
-	byte Fpu[108];				//FNSAVE.
+	byte Fpu[512 + 16];			//FXSAVE, at the first address in it that can be divided by 16. FNSAVE without SSE.
 } THREAD;
 
 typedef struct _tag_Per_Cpu {
@@ -154,6 +155,7 @@ namespace Scheduler {
 	const PERCPU *GetCpu(uint uIndex);
 	uint CpuCount(void);		//The CPUs that run.
 	bool IsFirstCpu(void);
+	uint IdleTime(uint uIndex);	//Milliseconds that this CPU had nothing to run.
 
 	//For Smp.cpp: gives the other CPU uIndex an idle thread and returns the top of its stack, 0 without memory. Then
 	//	that CPU calls RunCpu(), which does not return.
@@ -165,6 +167,8 @@ namespace Scheduler {
 
 	//Waits until the queue is woken after uSeen, or the time is up. Not in interrupt handlers.
 	uint Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterruptible);
+	//Wakes only the threads of one program that wait for one address, see uWaitAddress.
+	void WakeAddress(WAITQUEUE *pQueue, const struct _tag_Process *pProcess, uint uAddress);
 	void WakeAll(WAITQUEUE *pQueue); //Also from interrupt handlers.
 	bool CanWait(void);			//False in interrupt handlers, with interrupts off, or before Initialize().
 	bool Sleep(uint uMilliseconds, bool bInterruptible); //False if CTRL+C ended it, only if bInterruptible.
@@ -178,7 +182,7 @@ namespace Scheduler {
 	void Unlock(MUTEX *pMutex);
 	void Abandon(MUTEX *pMutex);	//Gives it back, however often it was taken, if this thread has it. When a program ends.
 
-	void HandleFpuTrap(void);	//The "device not available" exception: an FPU instruction after a switch.
+	void HandleFpuTrap(void);	//The "device not available" exception: an FPU or SSE instruction after a switch.
 
 	//Writes every thread to the serial log: what it waits for and in which system call. Scroll Lock does this.
 	void DumpThreads(void);

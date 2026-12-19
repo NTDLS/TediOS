@@ -86,6 +86,10 @@ public:
 	EventHandler Activated;
 	EventHandler Deactivated;
 
+	//This control gets everything that the mouse does, wherever the pointer is. For Mouse::Capture(), which hides the
+	//pointer. NULL ends it.
+	void SetMouseOwner(Control *pControl) { this->pMouseOwner = pControl; }
+
 protected:
 	virtual bool OnClosing(void);	//False keeps it open.
 	virtual void OnClosed(void);
@@ -94,6 +98,8 @@ protected:
 	//For the owner of the desktop, like a taskbar: a window was created, closed, changed its title or state, or was
 	//activated. Every form of the program gets it. Desktop::List() tells what the windows are now.
 	virtual void OnDesktopChanged(uint uWindow);
+	//Only for the owner of the desktop: the Windows key was pressed, in any window.
+	virtual void OnMenuKey(void);
 	//A console that the program hosts changed, uProgramId runs on it. Give it to ConsoleView::ConsoleChanged().
 	virtual void OnConsoleChanged(uint uProgramId);
 
@@ -141,7 +147,6 @@ private:
 	bool IsDrawnActive(void);						//Active, or a menu of it is open.
 
 	Window Win;
-	uint *pPixels;			//Of the whole window, Width() * Height().
 	Rect rDirty;			//To draw again, in the window.
 
 	uint uBorder;
@@ -162,6 +167,7 @@ private:
 
 	Control *pFocus;
 	Control *pHover;		//The control under the mouse.
+	Control *pMouseOwner;	//SetMouseOwner()
 	Control *pCapture;		//A button was pressed on it, and is still down.
 	bool bCaptureLeft;		//With the left button.
 	bool bCaptureInside;	//And the mouse is over it now.

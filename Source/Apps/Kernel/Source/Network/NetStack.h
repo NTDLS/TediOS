@@ -117,6 +117,9 @@ namespace NetStack {
 
 	uint Now(void);		//Milliseconds, see GetTickCount().
 
+	//127.x.x.x is this computer: gives its own address for it, and any other address as it is.
+	inline uint RealAddress(uint uAddress) { return ((uAddress & 0xFF) == 127) ? uIp : uAddress; }
+
 	//The internet checksum. uStart is the sum so far, for the pseudo headers of UDP and TCP.
 	uint ChecksumAdd(uint uStart, const void *pData, uint uBytes);
 	ushort ChecksumEnd(uint uSum);
