@@ -21,9 +21,8 @@ namespace Desktop {
 	//The next event for any window of this program. False if the time was up or CTRL+C came.
 	bool WaitEvent(WINDOWEVENT *pOut, uint uTimeout = WAIT_FOREVER);
 
-	//Any window, for the owner of the desktop: the taskbar.
-	bool Activate(uint uWindow);
-	bool SetState(uint uWindow, uint uState);			//WINDOWSTATE_*
+	bool Activate(uint uWindow);						//Any window, also of other programs. Shows it again if it is minimized.
+	bool SetState(uint uWindow, uint uState);			//WINDOWSTATE_*. Any window, but only for the owner of the desktop: the taskbar.
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

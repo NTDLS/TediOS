@@ -1,0 +1,41 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FORMS_LINECHART_H_
+#define _FORMS_LINECHART_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    LineChart: a value that changes with the time, like how busy the CPU is. The newest one is at the right, and the older ones
+        move to the left. The text of the control is at the top left, the last value at the top right.
+
+            this->Cpu.SetText("CPU");
+            ...
+            this->Cpu.AddValue(iPercent * 10);	//Every second.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "Control.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define LINECHART_FULL		1000	//The top of the chart.
+#define LINECHART_VALUES	400		//It remembers.
+
+class LineChart : public Control {
+public:
+	LineChart(void);
+
+	void AddValue(int iValue);				//0 to LINECHART_FULL.
+	int LastValue(void);
+	void SetValueText(const char *sText);	//At the top right, instead of the percent.
+
+protected:
+	virtual void OnPaint(Painter *pPainter);
+
+private:
+	short iValues[LINECHART_VALUES];		//A ring.
+	int iNext;
+	int iCount;
+	char sValue[32];
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

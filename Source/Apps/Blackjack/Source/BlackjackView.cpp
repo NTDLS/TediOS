@@ -37,7 +37,7 @@ BlackjackView::BlackjackView(BlackjackGame *pRules)
 bool BlackjackView::LoadCards(void)
 {
 	char sPath[PROGRAM_MAX_PATH];
-	GameData::GetPath("Blackjack", "Cards.png", sPath);
+	AppSettings::GetPath("Blackjack", "Cards.png", sPath);
 	return this->Pictures.Load(sPath, CARD_WIDTH, CARD_HEIGHT);
 }
 

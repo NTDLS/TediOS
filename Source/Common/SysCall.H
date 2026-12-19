@@ -22,7 +22,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			28
+#define SYSCALL_VERSION			29
 #define SYSCALL_INTERRUPT		0x80
 #define SYSCALL_INVALID			0xFFFFFFFFul //Returned for an unknown SYS_* number.
 #define WAIT_FOREVER			0xFFFFFFFFul //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
@@ -69,8 +69,8 @@ enum SYSCALLNUMBER {
 								//	pixels at the top left, and it is shown in that size when it is drawn.
 	SYS_WINDOW_SETSTATE,		//(uint uWindow, uint uState) -> bool, WINDOWSTATE_*. Also for the owner of the desktop.
 	SYS_WINDOW_SETTITLE,		//(uint uWindow, const char *sTitle) -> bool
-	SYS_WINDOW_ACTIVATE,		//(uint uWindow) -> bool. To the top of its layer, it gets the keys. Also for the owner of the
-								//	desktop.
+	SYS_WINDOW_ACTIVATE,		//(uint uWindow) -> bool. To the top of its layer, it gets the keys. For any window of the
+								//	desktop that this program is on, a minimized one is shown again.
 	SYS_WINDOW_DRAW,			//(uint uWindow, const GRAPHICSIMAGE *pImage) -> bool. The image has the size of the window.
 	SYS_WINDOW_WAITEVENT,		//(WINDOWEVENT *pOut, uint uTimeout) -> bool, false if the time was up or CTRL+C came.
 								//	For all windows of this program.
@@ -191,6 +191,8 @@ enum SYSCALLNUMBER {
 	SYS_THREAD_WAKE,			//(const uint *pAddress), wakes every thread of this program that waits on the address.
 	SYS_THREAD_YIELD,			//(), gives the rest of the time slice to another thread that is ready.
 	SYS_THREAD_CPUCOUNT,		//() -> the number of CPUs that run threads, 1 or more. That many threads can run at once.
+	SYS_CPU_GETINFO,			//(SYSCPUINFO *pOut, uint uMaxCount) -> number of CPUs, also those that did not fit. Two calls tell
+								//	how busy each one was in between: what it was not idle.
 
 	//Environment variables, like PATH. Each program has its own, and starts with a copy of those of the program that
 	//	started it. Names are not case sensitive.
@@ -301,6 +303,11 @@ typedef struct _tag_Program_Info {
 	uint uMemory;				//Bytes of the program, its stack and its heap.
 	char sPath[PROGRAMINFO_PATH];
 } PROGRAMINFO;
+
+typedef struct _tag_Cpu_Info {
+	uint uTime;					//Milliseconds since boot, when this was read.
+	uint uIdleTime;				//Milliseconds of them that the CPU had nothing to run.
+} SYSCPUINFO;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Text colors:

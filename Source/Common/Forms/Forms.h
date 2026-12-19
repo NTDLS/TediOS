@@ -45,6 +45,8 @@
 #include "ProgressBar.h"
 #include "ScrollBar.h"
 #include "ListBox.h"
+#include "ListView.h"
+#include "LineChart.h"
 #include "ComboBox.h"
 #include "TreeView.h"
 #include "MainMenu.h"

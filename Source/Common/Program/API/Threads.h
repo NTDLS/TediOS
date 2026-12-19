@@ -44,6 +44,7 @@ uint WaitThread(uint uId, uint uTimeout, int *pExitCode);
 uint GetThreadId(void);
 void YieldThread(void); //Lets another thread run, if one is ready.
 uint GetCpuCount(void); //How many threads can run at once.
+uint GetCpuInfo(SYSCPUINFO *pOut, uint uMaxCount); //How long each CPU was idle. Returns their number, also those that did not fit.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

@@ -859,16 +859,12 @@ bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight
 	return true;
 }
 
-bool Desktops::SetState(uint uWindow, uint uState)
+//For the program of the window, and for others that may change it.
+static void ChangeState(KWINDOW *pWindow, uint uState)
 {
-	KWINDOW *pWindow = GetWindow(uWindow, true);
-	if(!pWindow || uState > WINDOWSTATE_MAXIMIZED)
-	{
-		return false;
-	}
 	if(pWindow->uState == uState)
 	{
-		return true;
+		return;
 	}
 
 	DESKTOP *pDesktop = pWindow->pDesktop;
@@ -893,6 +889,16 @@ bool Desktops::SetState(uint uWindow, uint uState)
 		ComposeWindow(pWindow);
 	}
 	NotifyOwner(pDesktop, pWindow->uId);
+}
+
+bool Desktops::SetState(uint uWindow, uint uState)
+{
+	KWINDOW *pWindow = GetWindow(uWindow, true);
+	if(!pWindow || uState > WINDOWSTATE_MAXIMIZED)
+	{
+		return false;
+	}
+	ChangeState(pWindow, uState);
 	return true;
 }
 
@@ -909,8 +915,18 @@ bool Desktops::SetTitle(uint uWindow, const char *sTitle)
 
 bool Desktops::Activate(uint uWindow)
 {
-	KWINDOW *pWindow = GetWindow(uWindow, true);
-	if(!pWindow || !IsVisible(pWindow))
+	//Any program of the desktop can do this, like the Task Manager.
+	KWINDOW *pWindow = FindWindow(uWindow);
+	if(!pWindow || pWindow->pDesktop != CurrentDesktop())
+	{
+		return false;
+	}
+	if(pWindow->uState == WINDOWSTATE_MINIMIZED)
+	{
+		ChangeState(pWindow, WINDOWSTATE_NORMAL); //Which also brings it to the top.
+		return true;
+	}
+	if(!IsVisible(pWindow))
 	{
 		return false;
 	}

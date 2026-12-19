@@ -754,6 +754,21 @@ static uint Dispatch(struct regs *r)
 			uResult = ListPrograms((PROGRAMINFO *)uP1, uMaxCount);
 			break;
 		}
+		case SYS_CPU_GETINFO:
+		{
+			uResult = Scheduler::CpuCount();
+			const uint uFilled = (uP2 < uResult) ? uP2 : uResult;
+			if(uFilled > 0)
+			{
+				RequireBuffer(r, uP1, uFilled * sizeof(SYSCPUINFO));
+			}
+			for(uint uCpu = 0; uCpu < uFilled; uCpu++)
+			{
+				((SYSCPUINFO *)uP1)[uCpu].uTime = GetTickCount();
+				((SYSCPUINFO *)uP1)[uCpu].uIdleTime = Scheduler::IdleTime(uCpu);
+			}
+			break;
+		}
 		case SYS_PROGRAM_GETID:
 			uResult = CurrentProcessId();
 			break;

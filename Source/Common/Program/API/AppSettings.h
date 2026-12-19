@@ -1,12 +1,12 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _GAME_GAMEDATA_H_
-#define _GAME_GAMEDATA_H_
+#ifndef _API_APPSETTINGS_H_
+#define _API_APPSETTINGS_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    GameData: whole numbers with a name that a game keeps on the disk, like best times and settings. They are in
-        "AppData\<game>\Settings.yaml" on the disk that the program is on, with a line like "best: 42" for each.
+    AppSettings: whole numbers with a name that a program keeps on the disk, like settings and best times. They are in
+        "AppData\<program>\Settings.yaml" on the disk that the program is on, with a line like "best: 42" for each.
 
-            GameData Data("Snake");				//Reads the file, if there is one.
+            AppSettings Data("Snake");				//Reads the file, if there is one.
             if(iScore > Data.Get("best", 0))
             {
                 Data.Set("best", iScore);
@@ -15,28 +15,28 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../Program/API.h"
+#include "SystemCall.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define GAMEDATA_MAX_VALUES		32
-#define GAMEDATA_NAME_SIZE		32		//With the zero at the end.
+#define APPSETTINGS_MAX_VALUES		32
+#define APPSETTINGS_NAME_SIZE		32		//With the zero at the end.
 
-class GameData {
+class AppSettings {
 public:
-	GameData(const char *sGame);			//Reads it.
+	AppSettings(const char *sProgramName);			//Reads it.
 
 	int Get(const char *sName, int iDefault = 0) const;
 	void Set(const char *sName, int iValue);	//Letters, digits and _ in the name. Nothing when there are too many.
 	bool Save(void);						//False if it could not be written, like on a CD.
 
-	//The path of a file in the folder of a game, like a picture: GetPath("Solitaire", "Cards.png", sPath) gives
+	//The path of a file in the folder of a program, like a picture: GetPath("Solitaire", "Cards.png", sPath) gives
 	//	"C:\AppData\Solitaire\Cards.png". Room for PROGRAM_MAX_PATH.
-	static void GetPath(const char *sGame, const char *sFile, char *sOut);
+	static void GetPath(const char *sProgramName, const char *sFile, char *sOut);
 
 private:
 	struct VALUE {
-		char sName[GAMEDATA_NAME_SIZE];
+		char sName[APPSETTINGS_NAME_SIZE];
 		int iValue;
 	};
 
@@ -45,7 +45,7 @@ private:
 
 	char sFolder[PROGRAM_MAX_PATH];			//"C:\AppData\Snake"
 	char sPath[PROGRAM_MAX_PATH];
-	VALUE Values[GAMEDATA_MAX_VALUES];
+	VALUE Values[APPSETTINGS_MAX_VALUES];
 	int iCount;
 };
 

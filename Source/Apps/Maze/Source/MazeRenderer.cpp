@@ -26,13 +26,13 @@ bool MazeRenderer::Load(void)
 {
 	char sPath[PROGRAM_MAX_PATH];
 	Image Walls;
-	GameData::GetPath("Maze", "Walls.png", sPath);
+	AppSettings::GetPath("Maze", "Walls.png", sPath);
 	if(!Walls.Load(sPath))
 	{
 		this->sError = Walls.ErrorText();
 		return false;
 	}
-	GameData::GetPath("Maze", "Sprites.png", sPath);
+	AppSettings::GetPath("Maze", "Sprites.png", sPath);
 	if(!this->SpritePictures.Load(sPath, TILE_SIZE, TILE_SIZE))
 	{
 		this->sError = this->SpritePictures.ErrorText();

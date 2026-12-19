@@ -130,7 +130,7 @@ private:
 
 	void AddTo(const char *sResult)
 	{
-		char sKey[GAMEDATA_NAME_SIZE];
+		char sKey[APPSETTINGS_NAME_SIZE];
 		snprintf(sKey, sizeof(sKey), "%s_%d", sResult, this->View.Level());
 		this->Saved.Set(sKey, this->Saved.Get(sKey) + 1);
 		this->Saved.Save();
@@ -229,7 +229,7 @@ private:
 			int iCounts[3];
 			for(int iResult = 0; iResult < 3; iResult++)
 			{
-				char sKey[GAMEDATA_NAME_SIZE];
+				char sKey[APPSETTINGS_NAME_SIZE];
 				snprintf(sKey, sizeof(sKey), "%s_%d", gResults[iResult], iLevel);
 				iCounts[iResult] = this->Saved.Get(sKey);
 			}
@@ -270,7 +270,7 @@ private:
 	int iGenerationPanel;
 	int iSpeed;
 	bool bCounted;				//This game is in the statistics.
-	GameData Saved;
+	AppSettings Saved;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

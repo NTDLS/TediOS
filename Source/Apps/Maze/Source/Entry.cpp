@@ -119,7 +119,7 @@ private:
 	MenuItem *pMapItem;
 	int iFramesPanel;
 	int iNumber;			//Of this maze.
-	GameData Saved;
+	AppSettings Saved;
 	Random Dice;
 };
 

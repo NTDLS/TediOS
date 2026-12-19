@@ -89,8 +89,8 @@ private:
 	int iNumber;					//Of this game.
 	int iOption;					//The index.
 	bool bCounted;					//This game is in the statistics.
-	char sKey[GAMEDATA_NAME_SIZE];
-	GameData Saved;
+	char sKey[APPSETTINGS_NAME_SIZE];
+	AppSettings Saved;
 	Random Dice;
 };
 

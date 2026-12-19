@@ -14,7 +14,7 @@
         Texture.h      A picture for a wall or a 3D object, that repeats.
         SnakeArt.h     Draws a snake, for Snake and Rattler Race.
         WorkerPool.h   Splits work over all CPUs.
-        GameData.h     Best times, high scores and settings, kept on the disk.
+    Settings and best times are kept with the AppSettings of the program library.
     Objects in three dimensions are in "../Game3D".
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -25,7 +25,6 @@
 #include "WorkerPool.h"
 #include "SpriteSheet.h"
 #include "Texture.h"
-#include "GameData.h"
 #include "GameView.h"
 #include "SnakeArt.h"
 

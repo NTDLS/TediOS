@@ -110,6 +110,22 @@ bool Scheduler::IsFirstCpu(void)
 	return GDT_CpuIndex() == 0;
 }
 
+uint Scheduler::IdleTime(uint uIndex)
+{
+	//With the lock, so that the idle thread does not start or stop between the two parts of the sum.
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gReadyLock);
+	const PERCPU *pCpu = &gCpus[uIndex];
+	uint uTime = 0;
+	if(pCpu->pIdle)
+	{
+		uTime = pCpu->pIdle->uCpuTime + ((pCpu->pCurrent == pCpu->pIdle) ? GetTickCount() - pCpu->pIdle->uRunStart : 0);
+	}
+	Spin_Release(&gReadyLock);
+	Irq_Restore(uFlags);
+	return uTime;
+}
+
 uint Scheduler::CpuCount(void)
 {
 	uint uCount = 0;

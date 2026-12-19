@@ -122,5 +122,10 @@ uint GetCpuCount(void)
 	return SysCall(SYS_THREAD_CPUCOUNT);
 }
 
+uint GetCpuInfo(SYSCPUINFO *pOut, uint uMaxCount)
+{
+	return SysCall(SYS_CPU_GETINFO, (uint)pOut, uMaxCount);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

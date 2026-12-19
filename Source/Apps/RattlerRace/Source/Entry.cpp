@@ -112,7 +112,7 @@ private:
 	void OnChanged(Component *pSender)
 	{
 		RattlerGame *pGame = this->View.Game();
-		char sBest[GAMEDATA_NAME_SIZE];
+		char sBest[APPSETTINGS_NAME_SIZE];
 		snprintf(sBest, sizeof(sBest), "best_%d", pGame->Skill());
 		const int iBest = this->Saved.Get(sBest);
 		const bool bOver = this->View.State() == RACE_OVER || this->View.State() == RACE_WON;
@@ -229,7 +229,7 @@ private:
 	int iBalls;
 	bool bRelative;
 	bool bCounted;				//The end of this game was looked at.
-	GameData Saved;
+	AppSettings Saved;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

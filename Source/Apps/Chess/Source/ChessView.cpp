@@ -44,7 +44,7 @@ ChessView::ChessView(void)
 bool ChessView::LoadPieces(void)
 {
 	char sPath[PROGRAM_MAX_PATH];
-	GameData::GetPath("Chess", "Pieces.png", sPath);
+	AppSettings::GetPath("Chess", "Pieces.png", sPath);
 	return this->Pictures.Load(sPath, CHESS_SQUARE, CHESS_SQUARE);
 }
 

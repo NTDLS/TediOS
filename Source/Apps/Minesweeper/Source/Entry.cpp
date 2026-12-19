@@ -156,7 +156,7 @@ private:
 	MainMenu Bar;
 	MenuItem *pLevelItems[LEVEL_COUNT];
 	int iLevel;				//In gLevels.
-	GameData Saved;
+	AppSettings Saved;
 	Random Dice;
 	uint uSeed;
 };

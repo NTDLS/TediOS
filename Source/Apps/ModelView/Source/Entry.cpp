@@ -101,7 +101,7 @@ public:
 			this->ReadFolder(sFull, sName);
 		}
 		else{
-			GameData::GetPath("ModelView", "", sFull);
+			AppSettings::GetPath("ModelView", "", sFull);
 			this->ReadFolder(sFull, NULL);
 		}
 		this->ShowModel();

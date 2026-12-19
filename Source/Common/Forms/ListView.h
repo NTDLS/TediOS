@@ -1,0 +1,101 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FORMS_LISTVIEW_H_
+#define _FORMS_LISTVIEW_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    ListView: a list with columns, like the programs of the Task Manager. A click on the head of a column raises SortClicked: the
+        program sorts its rows, the list only shows the arrow.
+
+            this->List.AddColumn("Name", 0);		//0 gets the room that the others leave.
+            this->List.AddColumn("Size", 80, true);
+            ...
+            this->List.SetRowCount(iFiles);
+            this->List.SetCell(iRow, 0, "Readme.txt");
+            this->List.SetCell(iRow, 1, "12 KB");
+
+    Setting a cell to the text that it has already draws nothing, so all rows can be set again every second. The selection stays
+        at the row with the same tag, if the program gives each row a tag of its own.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "Control.h"
+#include "ScrollBar.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define LISTVIEW_MAX_COLUMNS	10
+#define LISTVIEW_CELL_SIZE		64		//Characters, with the zero at the end. More is cut off.
+
+class ListView : public Control {
+public:
+	ListView(void);
+	virtual ~ListView(void);
+
+	int AddColumn(const char *sText, int iWidth, bool bRight = false);	//Returns its index. bRight is for numbers.
+	void SetRowCount(int iRows);			//New ones are empty.
+	int RowCount(void) { return this->iRows; }
+	void SetCell(int iRow, int iColumn, const char *sText);
+	const char *Cell(int iRow, int iColumn);	//"" if there is none.
+	void SetRowTag(int iRow, uint uTag);
+	uint RowTag(int iRow);					//0 if there is no such row.
+
+	void SetSelectedRow(int iRow);			//-1 for none.
+	int SelectedRow(void) { return this->iSelected; }
+	void EnsureVisible(int iRow);
+	void SelectTag(uint uTag);				//The row with the tag, or none. Does not scroll: for rows that were sorted again.
+
+	void SetSort(int iColumn, bool bDown);	//Only the arrow. -1 for none.
+	int SortColumn(void) { return this->iSort; }
+	bool SortDown(void) { return this->bSortDown; }
+
+	EventHandler SelectedRowChanged;
+	EventHandler RowActivated;				//A double click on a row, or Enter.
+	EventHandler SortClicked;				//SortColumn() and SortDown() are the new ones.
+
+protected:
+	virtual void OnPaint(Painter *pPainter);
+	virtual void OnMouseDown(const MOUSEEVENT *pMouse);
+	virtual bool OnMouseWheel(const MOUSEEVENT *pMouse);
+	virtual bool OnKeyDown(const KEYPRESS *pKey);
+	virtual void OnDoubleClick(void);
+	virtual void OnResize(void);
+	virtual void OnGotFocus(void);
+	virtual void OnLostFocus(void);
+
+private:
+	typedef struct _tag_List_Column {
+		char sText[LISTVIEW_CELL_SIZE];
+		int iWidth;
+		bool bRight;
+	} COLUMN;
+
+	typedef struct _tag_List_Row {
+		uint uTag;
+		char sCells[LISTVIEW_MAX_COLUMNS][LISTVIEW_CELL_SIZE];
+	} ROW;
+
+	ListView(const ListView &);
+	ListView &operator=(const ListView &);
+
+	void Layout(void);						//The scroll bar.
+	int VisibleRows(void);
+	int ColumnWidth(int iColumn);
+	void PaintCell(Painter *pPainter, int iX, int iY, int iColumn, const char *sText, uint uColor);
+	void PaintHead(Painter *pPainter);
+	void OnScroll(Component *pSender);
+
+	COLUMN Columns[LISTVIEW_MAX_COLUMNS];
+	int iColumns;
+	ROW *pRows;
+	int iRows;
+	int iCapacity;
+	int iSelected;
+	int iTop;								//The first row that is shown.
+	int iSort;
+	bool bSortDown;
+	bool bOnRow;							//The last click was on a row: a double click on the head is none on a row.
+	ScrollBar Bar;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif
