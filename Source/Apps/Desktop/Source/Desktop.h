@@ -164,7 +164,6 @@ private:
 
 	TaskButton *pButtons[MAX_TASK_BUTTONS];
 	uint uButtonCount;
-	bool IsDescendant(uint uProgramId);	//Started by a program in uPrograms, or by one that it started, and so on.
 	uint uPrograms[MAX_PROGRAMS];
 	uint uProgramCount;
 

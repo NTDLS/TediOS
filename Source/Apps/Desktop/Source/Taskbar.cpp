@@ -22,7 +22,6 @@
 #define MAX_BUTTON_WIDTH	180
 #define GAP					4
 #define MAX_WINDOWS			64		//That the taskbar looks at.
-#define MAX_LISTED			128		//Programs, to find the one that started another.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -141,29 +140,6 @@ bool Taskbar::IsStarted(uint uProgramId)
 	return false;
 }
 
-
-
-bool Taskbar::IsDescendant(uint uProgramId)
-{
-	static PROGRAMINFO Programs[MAX_LISTED];
-	uint uCount = ListPrograms(Programs, MAX_LISTED);
-	uCount = (uCount > MAX_LISTED) ? MAX_LISTED : uCount;
-	for(uint uStep = 0; uStep < uCount && uProgramId; uStep++)
-	{
-		uint uParentId = 0;
-		for(uint uIndex = 0; uIndex < uCount; uIndex++)
-		{
-			uParentId = (Programs[uIndex].uId == uProgramId) ? Programs[uIndex].uParentId : uParentId;
-		}
-		if(uParentId && this->IsStarted(uParentId))
-		{
-			return true;
-		}
-		uProgramId = uParentId;
-	}
-	return false;
-}
-
 //Buttons are kept as long as they are needed: one can be in the middle of a click when the windows change.
 void Taskbar::SetButtonCount(uint uCount)
 {
@@ -195,9 +171,9 @@ void Taskbar::Refresh(void)
 	{
 		const SYSWINDOWINFO *pInfo = &Windows[uIndex];
 		if(!(pInfo->uFlags & WINDOW_NOTASKBAR) && this->uProgramCount < MAX_PROGRAMS && !this->IsStarted(pInfo->uProgramId)
-			&& this->IsDescendant(pInfo->uProgramId))
+			&& pInfo->uProgramId != GetProgramId())
 		{
-			this->uPrograms[this->uProgramCount++] = pInfo->uProgramId; //Also when the one that started it ends first.
+			this->uPrograms[this->uProgramCount++] = pInfo->uProgramId; //Whoever started it: also one from the shell, or a service.
 		}
 		if(!this->IsStarted(pInfo->uProgramId) || (pInfo->uFlags & WINDOW_NOTASKBAR) || pInfo->uState == WINDOWSTATE_HIDDEN)
 		{
