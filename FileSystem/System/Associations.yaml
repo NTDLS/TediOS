@@ -14,6 +14,10 @@ associations:
   - extensions: [obj]
     programs: [ModelView, Notepad]
 
+  # Web pages
+  - extensions: [html, htm]
+    programs: [Browser, Notepad]
+
   # Text files
   - extensions: [txt, log, md, ini, csv, json, yaml, xml, bat, lnk]
     programs: [Notepad]
