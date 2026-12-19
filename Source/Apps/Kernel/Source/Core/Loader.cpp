@@ -316,7 +316,6 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	pProcess->pParent = pParent;
 	pProcess->uParentId = pCreator->uId;
 	pProcess->bStarted = (pParent == NULL);
-	pProcess->bWindows = (Header.uFlags & PROGRAMFLAG_WINDOWS) != 0;
 	pProcess->uConsole = pConsole->uIndex;
 	pProcess->uDesktop = pCreator->uDesktop;
 	CopyText(pProcess->sPath, sPath, PROGRAM_MAX_PATH);
@@ -447,12 +446,10 @@ uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHo
 	}
 	pConsole->pForeground = pProcess;
 	pConsole->uProgramId = pProcess->uId;
-	pConsole->uParentId = pProcess->uParentId;
 	if(bHosted)
 	{
 		Consoles::StartHosting(pConsole); //The program did not run yet.
 	}
-	CopyText(pConsole->sPath, pProcess->sPath, PROGRAMINFO_PATH);
 	*pId = pProcess->uId;
 	return PROGRAM_EXITED;
 }
@@ -481,13 +478,14 @@ static void ReaperThread(void *pArgument)
 		snprintf(sText, sizeof(sText), "\n\n%s has %s.%s\n", pProcess->sPath,
 			(pProcess->uResult == PROGRAM_CRASHED) ? "crashed" : (pProcess->uResult == PROGRAM_KILLED) ? "been killed" : "ended",
 			pConsole->bHosted ? "" : " Alt+F1 goes back to the shell.");
-		//Its last text can still be seen. A program with windows has none, unless something went wrong.
-		const bool bKeep = pProcess->uResult != PROGRAM_KILLED
-			&& !(pConsole->bHosted && !pConsole->uHostId) //Nobody looks at it any more.
-			&& !(pProcess->bWindows && pProcess->uResult == PROGRAM_EXITED && pProcess->iExitCode == 0);
+		//Nothing is kept of a program that ended, except while its host shows the last text.
+		const bool bKeep = pConsole->uHostId && pProcess->uResult != PROGRAM_KILLED;
 		const uint uResult = pProcess->uResult;
 		FreeProcess(pProcess);
-		pConsole->Text.PutS(sText);
+		if(bKeep || pConsole == Consoles::Front())
+		{
+			pConsole->Text.PutS(sText);
+		}
 		pConsole->uResult = uResult;
 		Consoles::TellHost(pConsole->uIndex); //Nothing for a console without a host.
 		Consoles::Release(pConsole, bKeep);
@@ -554,29 +552,25 @@ bool ShowProgram(uint uId)
 		Consoles::RequestSwitch(pProcess->uConsole); //A program that another one runs is on the console of that one.
 		return true;
 	}
-	VCONSOLE *pConsole = Consoles::FindEnded(uId);
-	if(pConsole)
-	{
-		Consoles::RequestSwitch(pConsole->uIndex);
-		return true;
-	}
 	return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//A started program that ended leaves its console, killing it frees that.
+//A hosted program that ended leaves its console to its host, killing it frees that.
 bool KillProgram(uint uId)
 {
 	PROCESS *pProcess = FindProcess(uId);
 	if(!pProcess || pProcess->bExited)
 	{
-		VCONSOLE *pConsole = pProcess ? NULL : Consoles::FindEnded(uId);
-		if(pConsole)
+		VCONSOLE *pConsole = Consoles::FindHosted(uId);
+		if(!pConsole)
 		{
-			Consoles::Dismiss(pConsole);
+			return false;
 		}
-		return pConsole != NULL;
+		pConsole->uHostId = 0; //If the reaper did not free the program yet, it frees the console too.
+		Consoles::Dismiss(pConsole);
+		return true;
 	}
 	Kill(pProcess);
 	return true;
@@ -602,17 +596,21 @@ void KillDesktopPrograms(uint uDesktop)
 uint ListPrograms(PROGRAMINFO *pOut, uint uMaxCount)
 {
 	uint uCount = 0;
-	for(PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext, uCount++)
+	for(PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
 	{
-		if(uCount >= uMaxCount)
+		if(pProcess->bExited)
+		{
+			continue; //It is freed soon.
+		}
+		if(uCount++ >= uMaxCount)
 		{
 			continue;
 		}
-		PROGRAMINFO *pInfo = &pOut[uCount];
+		PROGRAMINFO *pInfo = &pOut[uCount - 1];
 		pInfo->uId = pProcess->uId;
 		pInfo->uParentId = pProcess->uParentId;
 
-		pInfo->uState = pProcess->bExited ? PROGRAMSTATE_ENDED : PROGRAMSTATE_WAITING;
+		pInfo->uState = PROGRAMSTATE_WAITING;
 		pInfo->uCpu = 0;
 		pInfo->uCpuTime = 0;
 		pInfo->uThreads = 0;
@@ -627,7 +625,7 @@ uint ListPrograms(PROGRAMINFO *pOut, uint uMaxCount)
 			{
 				pInfo->uThreads++;
 			}
-			if((pThread->uState == THREAD_RUNNING || pThread->uState == THREAD_READY) && !pProcess->bExited
+			if((pThread->uState == THREAD_RUNNING || pThread->uState == THREAD_READY)
 				&& pInfo->uState != PROGRAMSTATE_RUNNING)
 			{
 				pInfo->uState = PROGRAMSTATE_RUNNING;
@@ -637,26 +635,6 @@ uint ListPrograms(PROGRAMINFO *pOut, uint uMaxCount)
 		pInfo->uMemory = (pProcess->uImageEndAddress - PROGRAM_LOAD_ADDRESS) + PROGRAM_STACK_SIZE
 			+ (pProcess->uHeapEnd - PROGRAM_HEAP_ADDRESS) + pProcess->uWindowBytes;
 		CopyText(pInfo->sPath, pProcess->sPath, PROGRAMINFO_PATH);
-	}
-
-	//Started programs that ended, whose console was not seen yet.
-	for(uint uIndex = 1; uIndex < Consoles::TableSize(); uIndex++)
-	{
-		const VCONSOLE *pConsole = Consoles::Get(uIndex);
-		if(!pConsole || pConsole->bInUse || FindProcess(pConsole->uProgramId))
-		{
-			continue;
-		}
-		if(uCount < uMaxCount)
-		{
-			PROGRAMINFO *pInfo = &pOut[uCount];
-			memset(pInfo, 0, sizeof(PROGRAMINFO));
-			pInfo->uId = pConsole->uProgramId;
-			pInfo->uParentId = pConsole->uParentId;
-			pInfo->uState = PROGRAMSTATE_ENDED;
-			CopyText(pInfo->sPath, pConsole->sPath, PROGRAMINFO_PATH);
-		}
-		uCount++;
 	}
 	return uCount;
 }

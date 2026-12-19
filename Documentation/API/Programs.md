@@ -47,7 +47,7 @@ extern "C" int ProgramMain(void)
 | `WaitProgram(uId, uTimeout, &iExitCode)` | Waits until it has ended. `PROGRAM_RUNNING` if the time was up, or after Ctrl+C |
 | `KillProgram(uId)` | Ends it, and the programs that it runs |
 | `ShowProgram(uId)` | Brings its console to the front. Alt+F1 goes back to the shell |
-| `ListPrograms(pOut, uMaxCount)` | All programs, as `PROGRAMINFO`. Returns how many there are, also those that did not fit |
+| `ListPrograms(pOut, uMaxCount)` | All programs that run, as `PROGRAMINFO`. Returns how many there are, also those that did not fit |
 | `GetProgramId()` | The id of this program |
 | `IsWindowProgram(sPath)` | It uses forms, so it needs a desktop |
 | `HostedConsole::Start()` | Starts it and shows its console yourself, see [Desktop](Desktop.md#hostedconsole) |
@@ -76,7 +76,7 @@ To get the exit code of a started program, call `WaitProgram()` before it ends. 
 | Result | Value | Meaning |
 |---|---|---|
 | `PROGRAM_EXITED` | 0 | It ended by itself. From `StartProgram()`: it was started |
-| `PROGRAM_CRASHED` | 1 | It did something wrong, and the kernel ended it. Its console shows why |
+| `PROGRAM_CRASHED` | 1 | It did something wrong, and the kernel ended it. Its console and the log show why |
 | `PROGRAM_FILE_ERROR` | 2 | The file could not be read, see `FileSystem::LastErrorText()` |
 | `PROGRAM_INVALID` | 3 | The file is not a program, or it is damaged |
 | `PROGRAM_WRONG_VERSION` | 4 | It was built for another version of TediOS |
@@ -90,7 +90,7 @@ To get the exit code of a started program, call `WaitProgram()` before it ends. 
 | Member | Meaning |
 |---|---|
 | `uId`, `uParentId` | Its id, and the one of the program that started it. 0 is the kernel |
-| `uState` | `PROGRAMSTATE_RUNNING` (0), `PROGRAMSTATE_WAITING` (1) or `PROGRAMSTATE_ENDED` (2) |
+| `uState` | `PROGRAMSTATE_RUNNING` (0) or `PROGRAMSTATE_WAITING` (1) |
 | `uCpu` | The CPU that it is on, or was on last, from 0 |
 | `uCpuTime` | Milliseconds that it has used, all threads together |
 | `uThreads`, `uMemory` | How many threads, and how many bytes |

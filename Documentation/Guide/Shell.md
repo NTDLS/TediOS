@@ -43,8 +43,8 @@ switch 5
 ```
 
 There is no limit but memory. Keys, the mouse and Ctrl+C go to the console in front. A program in the background keeps running, and its
-text appears when its console comes to the front. A started program that ends keeps its console, so that its last text can be read:
-`ps` shows it as ended until `switch` has shown it, or `kill` threw it away.
+text appears when its console comes to the front. When a started program ends, its console and its text are gone,
+unless it is in front: then it stays until Alt+F1. The log has the text, also why a program crashed.
 
 ## Variables
 

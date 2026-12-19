@@ -26,7 +26,6 @@ typedef struct _tag_Process {
 	struct _tag_Process *pNext;			//All programs, newest first.
 	uint uConsole;						//See Consoles.h, 0 for the one of the shell.
 	uint uDesktop;						//See "Desktop/Desktops.h", 0 if it is on none. From the program that started it.
-	bool bWindows;						//PROGRAMFLAG_WINDOWS
 	bool bStarted;						//With SYS_PROGRAM_START: nobody waits to free it, the reaper does.
 	uint *pDirectory;					//Its address space, see Paging.H.
 	uint uHeapEnd;

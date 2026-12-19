@@ -8,16 +8,17 @@
 
     Every process has a console. The shell has the first one, a program that another one runs shares its console, and
         a program that is started (SYS_PROGRAM_START) gets a new console of its own, as many as memory allows.
-    When a started program ends or crashes, its console stays, so that its last text can still be read: SYS_PROGRAM_LIST
-        shows it as ended, and SYS_PROGRAM_SHOW still finds it by the id of the program. It is freed when it leaves the
-        front after that, or by SYS_PROGRAM_KILL. A program that was killed does not keep its console. Only the console in front gets keys,
-        mouse events and CTRL+C, and only it can draw in graphics mode: a program in the background waits in those
-        system calls until its console comes to the front. Text works in the background too, see Console.h.
+    When a started program ends, its console is freed. If it is in front, that happens when it leaves the front, so that
+        the last text can be read.
+    Only the console in front gets keys, mouse events and CTRL+C, and only it can draw in graphics mode: a program in the
+        background waits in those system calls until its console comes to the front. Text works in the background too, see
+        Console.h.
 
     A program can also host the console of a program that it starts (SYS_CONSOLE_START), like Cmd, which shows it in a
         window: it reads the text, and sends the keys. Then the keyboard and the mouse are not for that console, except
         when a program on it uses graphics: it comes to the front meanwhile, and the console that the host is seen on
-        comes back when the graphics end.
+        comes back when the graphics end. The host still has the last text after that program ended, until the host ends
+        or calls SYS_PROGRAM_KILL.
 
     Switching happens in a thread of its own, because it can take a while: a console in graphics mode keeps a copy of the
         screen while it is in the background, and the video BIOS has to change the mode.
@@ -38,8 +39,6 @@ typedef struct _tag_Virtual_Console {
 	uint uIndex;				//In the table of consoles, 0 for the shell. Used again after it was freed.
 	bool bInUse;				//Its program runs. The first one always belongs to the shell.
 	uint uProgramId;			//Of the started program, also after it ended.
-	uint uParentId;				//The program that started it.
-	char sPath[PROGRAMINFO_PATH]; //Of that program, for SYS_PROGRAM_LIST after it ended.
 	struct _tag_Process *pForeground; //The program that gets CTRL+C: the last one that was run on it.
 	volatile bool bBreak;		//CTRL+C has been pressed, see KBD->KillCommand().
 
@@ -74,7 +73,6 @@ namespace Consoles {
 
 	VCONSOLE *Allocate(void);	//A new console for a program that is started, NULL without memory.
 	void Release(VCONSOLE *pConsole, bool bKeep); //Its program ended. Without bKeep, freed once it is not in front.
-	VCONSOLE *FindEnded(uint uProgramId); //The console that a started program left, NULL if there is none.
 	void Dismiss(VCONSOLE *pConsole); //Frees the console of an ended program, or once it is not in front.
 	uint TableSize(void);		//Get() works for every index below this.
 

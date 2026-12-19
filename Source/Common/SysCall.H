@@ -157,12 +157,11 @@ enum SYSCALLNUMBER {
 								//	PROGRAM_RUNNING if the time was up or CTRL+C came first. PROGRAM_NOT_FOUND once the
 								//	kernel has freed a started program: wait before it ends to get its result.
 	SYS_PROGRAM_KILL,			//(uint uId) -> bool. Ends the program, and the programs that it runs and waits for. For a
-								//	started program that ended: throws its console away.
+								//	program that ended and whose console this one hosts: throws that away.
 	SYS_PROGRAM_SHOW,			//(uint uId) -> bool. Brings the console of the program to the front, false if there is no
-								//	such program. Alt+F1 goes back to the console of the shell. A started program that
-								//	ended keeps its console until it was shown, see SYS_PROGRAM_LIST.
+								//	such program. Alt+F1 goes back to the console of the shell.
 	SYS_PROGRAM_LIST,			//(PROGRAMINFO *pOut, uint uMaxCount) -> number of programs, also those that did not fit.
-								//	Started programs that ended and whose console was not shown yet are PROGRAMSTATE_ENDED.
+								//	Nothing is kept of a program that has ended.
 	SYS_PROGRAM_GETID,			//() -> the id of this program.
 
 	//Hosted consoles: a program that shows the console of another one in its window, like Cmd. Programs use the
@@ -294,8 +293,7 @@ enum WAITONRESULT {
 
 enum PROGRAMSTATE {
 	PROGRAMSTATE_RUNNING = 0,	//Or ready to run.
-	PROGRAMSTATE_WAITING,		//For input, the network, a disk, time, or a program that it runs.
-	PROGRAMSTATE_ENDED			//The kernel frees it soon, or it waits until its console was shown.
+	PROGRAMSTATE_WAITING		//For input, the network, a disk, time, or a program that it runs.
 };
 
 typedef struct _tag_Program_Info {

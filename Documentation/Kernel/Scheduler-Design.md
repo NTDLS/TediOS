@@ -40,7 +40,7 @@ A `THREAD` is something that runs. Each has its own kernel stack, for its system
 A `PROCESS` is a running program: its address space, its threads and everything it has open. There is no limit but memory. Process 0 is the kernel.
 
 - `SYS_PROGRAM_RUN` makes a child process and waits for it. The child shares the console of its parent, and the parent frees it.
-- `SYS_PROGRAM_START` gives the program a console of its own, and returns. The Reaper frees it when it has ended and its console was looked at.
+- `SYS_PROGRAM_START` gives the program a console of its own, and returns. The Reaper frees both when it has ended.
 - A program starts with a copy of the variables of the program that started it, in the same folder, and on the same desktop.
 - Files, ports, connections and windows belong to the process, and are closed when it ends.
 
@@ -149,7 +149,7 @@ their text in memory. `Drivers/Consoles.h` has the details.
 - A program in graphics mode keeps its picture. Its drawing waits while it is in the background.
 - Keys that were not read yet are dropped at a switch: they were meant for the old console.
 - Alt+F1 goes to the console of the first shell, `SYS_PROGRAM_SHOW` to any other.
-- A started program that has ended keeps its console until it was shown.
+- A started program that has ended keeps its console only while that is in front, or while its host shows it.
 - The log says which console text comes from.
 
 ## Measured

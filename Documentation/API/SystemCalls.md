@@ -179,9 +179,9 @@ Paths look like "C:\Folder\File.txt", and always start at the root folder.
 | 76 | `SYS_PROGRAM_SETFOLDER` | `(const char *sPath)` -> bool, a complete path of a folder that exists. A program starts in the current folder of the program that started it. |
 | 77 | `SYS_PROGRAM_START` | `(const char *sPath, const char *sArguments, uint *pId)` -> PROGRAMRESULT, `PROGRAM_EXITED` if it started. It runs at the same time, on a console of its own: see `SYS_PROGRAM_SHOW`. |
 | 78 | `SYS_PROGRAM_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROGRAMRESULT of the program when it ended, `PROGRAM_RUNNING` if the time was up or CTRL+C came first. `PROGRAM_NOT_FOUND` once the kernel has freed a started program: wait before it ends to get its result. |
-| 79 | `SYS_PROGRAM_KILL` | `(uint uId)` -> bool. Ends the program, and the programs that it runs and waits for. For a started program that ended: throws its console away. |
-| 80 | `SYS_PROGRAM_SHOW` | `(uint uId)` -> bool. Brings the console of the program to the front, false if there is no such program. Alt+F1 goes back to the console of the shell. A started program that ended keeps its console until it was shown, see `SYS_PROGRAM_LIST`. |
-| 81 | `SYS_PROGRAM_LIST` | `(PROGRAMINFO *pOut, uint uMaxCount)` -> number of programs, also those that did not fit. Started programs that ended and whose console was not shown yet are `PROGRAMSTATE_ENDED`. |
+| 79 | `SYS_PROGRAM_KILL` | `(uint uId)` -> bool. Ends the program, and the programs that it runs and waits for. For a program that ended and whose console this one hosts: throws that away. |
+| 80 | `SYS_PROGRAM_SHOW` | `(uint uId)` -> bool. Brings the console of the program to the front, false if there is no such program. Alt+F1 goes back to the console of the shell. |
+| 81 | `SYS_PROGRAM_LIST` | `(PROGRAMINFO *pOut, uint uMaxCount)` -> number of programs, also those that did not fit. Nothing is kept of a program that has ended. |
 | 82 | `SYS_PROGRAM_GETID` | `()` -> the id of this program. |
 
 ### Hosted consoles
