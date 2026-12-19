@@ -56,7 +56,7 @@ static PROCESS *gProcesses;			//Every program, newest first.
 static uint gNextId = 1;
 static WAITQUEUE gReapQueue;		//A started program ended, or the last one stopped waiting for it.
 
-//SYS_THREAD_WAITON: the address picks a queue. Addresses that share a queue only cause a wake too many.
+//SYS_THREAD_WAITON: the address picks a queue, which it can share with others.
 #define WAITON_QUEUES		64
 static WAITQUEUE gWaitOnQueues[WAITON_QUEUES];
 
@@ -943,6 +943,7 @@ uint WaitOnAddress(uint uAddress, uint uExpected, uint uTimeout)
 	{
 		return WAITON_WOKEN;
 	}
+	Scheduler::Current()->uWaitAddress = uAddress;
 	switch(Scheduler::Wait(pQueue, uSeen, uTimeout, true))
 	{
 		case WAKE_EVENT:
@@ -956,7 +957,7 @@ uint WaitOnAddress(uint uAddress, uint uExpected, uint uTimeout)
 
 void WakeAddress(uint uAddress)
 {
-	Scheduler::WakeAll(WaitOnQueue(uAddress));
+	Scheduler::WakeAddress(WaitOnQueue(uAddress), CurrentProcess(), uAddress);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

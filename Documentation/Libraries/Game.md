@@ -146,6 +146,8 @@ made smaller.
 number may only change what belongs to it, like one band of a picture, and can not use the forms. `SetThreads(iThreads)` sets how many CPUs
 it uses, 0 for all, and `Threads()` tells it. The most is `WORKERS_MAX` (15) and the caller.
 
+`Run()` wakes all its threads with one system call, since every system call waits in line for the first CPU.
+
 Waking the other CPUs takes time too, about a tenth of a millisecond. For work that is much shorter than a millisecond, use fewer of them.
 In [Racer](../Guide/Programs.md#racer), a picture takes 16 ms with one CPU, 8 with two and 5 with four.
 

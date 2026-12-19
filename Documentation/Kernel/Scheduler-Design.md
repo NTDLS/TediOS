@@ -77,7 +77,8 @@ missed. The last parameter says whether Ctrl+C and the end of the program stop t
 | `WAKE_TIMEOUT` | 2 | The time is up |
 | `WAKE_KILLED` | 3 | Ctrl+C, or the program is ending |
 
-Interrupt handlers call `WakeAll()`, and never wait.
+Interrupt handlers call `WakeAll()`, and never wait. `WakeAddress()` is for `SYS_THREAD_WAITON`: many programs share a queue there, and it only wakes
+the threads of one program that wait for one address. With 30 programs on 16 CPUs, waking the whole queue kept the first CPU busy with nothing else.
 
 **MUTEX**, with `Scheduler::Lock()` or `MutexGuard`, is for code that waits while it uses something. The thread that has it can take it again.
 `gStorageLock` is held by every system call for disks and files, and `gNetQuestionLock` by ping, DNS and DHCP. A program that is ended gives its

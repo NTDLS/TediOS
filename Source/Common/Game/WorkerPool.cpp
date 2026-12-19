@@ -19,11 +19,14 @@
 WorkerPool::WorkerPool(void)
 {
 	memset(this->Workers, 0, sizeof(this->Workers));
+	memset(this->Go, 0, sizeof(this->Go));
 	memset(&this->Done, 0, sizeof(this->Done));
 	this->iWorkers = 0;
 	this->iThreads = 0;
 	this->uNext = 0;
 	this->uBusy = 0;
+	this->iHelpers = 0;
+	this->uRound = 0;
 	this->bStop = false;
 }
 
@@ -31,10 +34,7 @@ WorkerPool::WorkerPool(void)
 WorkerPool::~WorkerPool(void)
 {
 	this->bStop = true;
-	for(int iWorker = 0; iWorker < this->iWorkers; iWorker++)
-	{
-		this->Workers[iWorker].Go.Set();
-	}
+	this->Go[this->uRound % 2].Set();
 	for(int iWorker = 0; iWorker < this->iWorkers; iWorker++)
 	{
 		while(WaitThread(this->Workers[iWorker].uThread, WAIT_FOREVER, NULL) == PROGRAM_RUNNING)
@@ -65,6 +65,7 @@ void WorkerPool::Start(int iWorkers)
 	{
 		WORKER *pWorker = &this->Workers[this->iWorkers];
 		pWorker->pPool = this;
+		pWorker->uRound = this->uRound;
 		if(!CreateThread(WorkerThread, pWorker, &pWorker->uThread))
 		{
 			break; //The others do the work.
@@ -80,9 +81,10 @@ int WorkerPool::WorkerThread(void *pArgument)
 {
 	WORKER *pWorker = (WORKER *)pArgument;
 	WorkerPool *pPool = pWorker->pPool;
-	for(;;)
+	const int iWorker = pWorker - pPool->Workers;
+	for(uint uRound = pWorker->uRound;; uRound++)
 	{
-		while(!pWorker->Go.Wait())
+		while(!pPool->Go[uRound % 2].Wait())
 		{
 			YieldThread(); //CTRL+C: the program ends soon.
 		}
@@ -90,8 +92,10 @@ int WorkerPool::WorkerThread(void *pArgument)
 		{
 			return 0;
 		}
-		pWorker->Go.Reset();
-		pPool->Work();
+		if(iWorker < pPool->iHelpers)
+		{
+			pPool->Work();
+		}
 		if(AtomicAdd(&pPool->uBusy, (uint)-1) == 1)
 		{
 			pPool->Done.Set();
@@ -113,7 +117,8 @@ void WorkerPool::Work(void)
 	}
 }
 
-//Wakes as many workers as the parts need, works along with them, and waits until they are all done.
+//Wakes the workers, works along with them, and waits until they are all done. Each wake is a system call that all programs
+//	wait in line for, so there is one for all workers.
 void WorkerPool::Run(WORKPROC pProc, void *pContext, int iCount)
 {
 	if(iCount <= 0)
@@ -123,26 +128,28 @@ void WorkerPool::Run(WORKPROC pProc, void *pContext, int iCount)
 	int iHelpers = this->Threads() - 1;
 	iHelpers = (iHelpers > iCount - 1) ? iCount - 1 : iHelpers;
 	this->Start(iHelpers);
-	iHelpers = (iHelpers > this->iWorkers) ? this->iWorkers : iHelpers;
+	const bool bHelp = iHelpers > 0 && this->iWorkers > 0;
 
 	this->pProc = pProc;
 	this->pContext = pContext;
 	this->uCount = (uint)iCount;
 	this->uNext = 0;
-	this->uBusy = (uint)iHelpers;
-	this->Done.Reset();
-	for(int iWorker = 0; iWorker < iHelpers; iWorker++)
+	if(bHelp)
 	{
-		this->Workers[iWorker].Go.Set();
+		this->iHelpers = iHelpers;
+		this->uBusy = (uint)this->iWorkers;
+		this->Done.Reset();
+		this->Go[(this->uRound + 1) % 2].Reset(); //From the last round, which they have all left.
+		this->Go[this->uRound++ % 2].Set();
 	}
 
 	this->Work();
 	//The others are usually done within microseconds too: look for a moment, before asking the kernel to wait.
-	for(int iLook = 0; iLook < SPIN_LOOKS && iHelpers > 0 && !this->Done.IsSet(); iLook++)
+	for(int iLook = 0; iLook < SPIN_LOOKS && bHelp && !this->Done.IsSet(); iLook++)
 	{
 		__asm__ __volatile__ ("pause");
 	}
-	while(iHelpers > 0 && !this->Done.Wait())
+	while(bHelp && !this->Done.Wait())
 	{
 		YieldThread(); //CTRL+C: the workers still have to finish, they use what the caller may free.
 	}

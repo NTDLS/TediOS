@@ -92,6 +92,7 @@ typedef struct _tag_Thread {
 	void *pArgument;
 
 	WAITQUEUE *pWaitingOn;
+	uint uWaitAddress;			//In SYS_THREAD_WAITON: the address in its program that it waits for.
 	bool bTimed;
 	bool bInterruptible;
 	uint uWakeTime;				//In milliseconds, see GetTickCount().
@@ -166,6 +167,8 @@ namespace Scheduler {
 
 	//Waits until the queue is woken after uSeen, or the time is up. Not in interrupt handlers.
 	uint Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterruptible);
+	//Wakes only the threads of one program that wait for one address, see uWaitAddress.
+	void WakeAddress(WAITQUEUE *pQueue, const struct _tag_Process *pProcess, uint uAddress);
 	void WakeAll(WAITQUEUE *pQueue); //Also from interrupt handlers.
 	bool CanWait(void);			//False in interrupt handlers, with interrupts off, or before Initialize().
 	bool Sleep(uint uMilliseconds, bool bInterruptible); //False if CTRL+C ended it, only if bInterruptible.

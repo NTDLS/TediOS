@@ -36,7 +36,7 @@ public:
 private:
 	struct WORKER {
 		WorkerPool *pPool;
-		Event Go;
+		uint uRound;					//The first round that it takes part in.
 		uint uThread;
 	};
 
@@ -57,6 +57,9 @@ private:
 	uint uCount;
 	volatile uint uNext;				//The next part.
 	volatile uint uBusy;				//The workers that are not done.
+	int iHelpers;						//How many workers take parts in this round, the others only look in.
+	uint uRound;						//Counts each Run() that uses the workers.
+	Event Go[2];						//One call starts them all. They take turns: the next round waits for the other one.
 	Event Done;							//The last worker is done.
 	volatile bool bStop;
 };

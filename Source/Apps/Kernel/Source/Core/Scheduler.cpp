@@ -541,6 +541,19 @@ bool Scheduler::CanWait(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Wakes threads that were taken off a queue, from pThread on. Interrupts must be off.
+static void MakeAllReady(THREAD *pThread)
+{
+	while(pThread)
+	{
+		THREAD *pNext = pThread->pNext;
+		pThread->pWaitingOn = NULL;
+		pThread->uWakeReason = WAKE_EVENT;
+		MakeReady(pThread, true);
+		pThread = pNext;
+	}
+}
+
 //Takes a thread off the queue it waits on. Interrupts must be off.
 static void Unwait(THREAD *pThread)
 {
@@ -606,6 +619,30 @@ uint Scheduler::Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterru
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void Scheduler::WakeAddress(WAITQUEUE *pQueue, const struct _tag_Process *pProcess, uint uAddress)
+{
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&pQueue->Lock);
+	pQueue->uGeneration++;
+	THREAD *pWoken = NULL;
+	for(THREAD **ppLink = &pQueue->pFirst; *ppLink;)
+	{
+		THREAD *pThread = *ppLink;
+		if(pThread->pProcess == pProcess && pThread->uWaitAddress == uAddress)
+		{
+			*ppLink = pThread->pNext;
+			pThread->pNext = pWoken;
+			pWoken = pThread;
+		}
+		else{
+			ppLink = &pThread->pNext;
+		}
+	}
+	Spin_Release(&pQueue->Lock);
+	MakeAllReady(pWoken);
+	Irq_Restore(uFlags);
+}
+
 void Scheduler::WakeAll(WAITQUEUE *pQueue)
 {
 	const uint uFlags = Irq_Save();
@@ -614,15 +651,7 @@ void Scheduler::WakeAll(WAITQUEUE *pQueue)
 	THREAD *pThread = pQueue->pFirst;
 	pQueue->pFirst = NULL;
 	Spin_Release(&pQueue->Lock);
-
-	while(pThread)
-	{
-		THREAD *pNext = pThread->pNext;
-		pThread->pWaitingOn = NULL;
-		pThread->uWakeReason = WAKE_EVENT;
-		MakeReady(pThread, true);
-		pThread = pNext;
-	}
+	MakeAllReady(pThread);
 	Irq_Restore(uFlags);
 }
 
