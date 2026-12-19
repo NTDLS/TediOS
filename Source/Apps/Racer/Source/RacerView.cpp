@@ -17,6 +17,7 @@
 extern float gTimes[8];
 void TimeFrom(void);
 void TimeTo(int i);
+struct BANDSTAT { uint uStack; uint uFirst; uint uLast; uint uBusy; uint uBands; }; extern BANDSTAT gShown[8]; extern uint gRunLength;
 //TEMP END
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -903,7 +904,7 @@ void RacerView::DrawDetails(Painter *pPainter)
 	char sText[96];
 	const int iTenths = (int)(this->fSceneTime * 10.0f);
 	snprintf(sText, sizeof(sText), "%d fps, %d.%d ms, %d triangles, %d CPUs", this->FramesPerSecond(), iTenths / 10, iTenths % 10, this->Picture.Triangles(), this->Pool.Threads());
-	{ char t[120]; snprintf(t, sizeof(t), "pts %d ras %d mpts %d mras %d hud %d pres %d upd %d thr %d rnk %d", (int)gTimes[0], (int)gTimes[1], (int)gTimes[2], (int)gTimes[3], (int)gTimes[4], (int)gTimes[5], (int)gTimes[6], (int)(this->Game.Cars[0].fThrottle*100), (int)(this->Game.Cars[0].fStuck*10)); this->DrawCentered(pPainter, 120, t, COLOR_GOOD, 1); }	//TEMP
+	{ char t[120]; snprintf(t, sizeof(t), "pts %d ras %d mpts %d mras %d hud %d pres %d upd %d thr %d rnk %d", (int)gTimes[0], (int)gTimes[1], (int)gTimes[2], (int)gTimes[3], (int)gTimes[4], (int)gTimes[5], (int)gTimes[6], (int)(this->Game.Cars[0].fThrottle*100), (int)(this->Game.Cars[0].fStuck*10)); this->DrawCentered(pPainter, 120, t, COLOR_GOOD, 1); for(int i = 0; i < 5; i++) { snprintf(t, sizeof(t), "run %u: stack %x first %u last %u busy %u bands %u", gRunLength, gShown[i].uStack, gShown[i].uFirst, gShown[i].uLast, gShown[i].uBusy, gShown[i].uBands); this->DrawCentered(pPainter, 140 + i * 16, t, COLOR_GOOD, 1); } }	//TEMP
 	this->DrawShadowed(pPainter, (this->ViewWidth() - Painter::TextWidth(sText)) / 2, this->ViewHeight() - LINE_HEIGHT - 4, sText, COLOR_GOOD, 1);
 }
 
