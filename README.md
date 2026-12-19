@@ -31,14 +31,23 @@ The full release notes are available at [NetworkDLS.com](https://networkdls.com/
 
 ## Screenshots
 
+### Console
 <img width="642" height="401" alt="Screenshot 2026-12-19 020523" src="https://github.com/user-attachments/assets/8f2a8aba-5abf-45a6-9573-bb4bdec8f2fb" />
 
+### Video Test
 <img width="1017" height="761" alt="Screenshot 2026-12-19 020605" src="https://github.com/user-attachments/assets/4377dae5-316a-4740-b1a5-c20fd11dc04f" />
 
+### Picture Viewer
 <img width="1020" height="765" alt="image" src="https://github.com/user-attachments/assets/8d036a08-84e5-4f10-acf4-89396c2d34a7" />
 
+### Disk Manager
 <img width="638" height="399" alt="Screenshot 2026-12-19 020052" src="https://github.com/user-attachments/assets/c35ed2b4-279f-4bcb-ac9a-01121b58d293" />
 
+### Explore (file manager)
 <img width="1018" height="763" alt="Screenshot 2026-12-19 020331" src="https://github.com/user-attachments/assets/c7e80e0f-fc54-44d7-9b40-8b7e07393b03" />
 
+### Console File Manager
 <img width="1019" height="768" alt="Screenshot 2026-12-19 020912" src="https://github.com/user-attachments/assets/1ec4c866-a964-457b-8a4c-52574b23ee70" />
+
+### Task Manager
+<img width="764" height="550" alt="image" src="https://github.com/user-attachments/assets/0606a273-baad-41af-bbf0-8e4688b2833a" />
