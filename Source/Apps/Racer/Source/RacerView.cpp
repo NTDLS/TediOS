@@ -244,6 +244,9 @@ bool RacerView::OnKeyDown(const KEYPRESS *pKey)
 	switch(pKey->uKey)
 	{
 		case KEY_C: this->NextCamera(); return true;
+		case KEY_Z: this->Pool.SetThreads(1); return true;	//TEMP
+		case KEY_X: this->Pool.SetThreads(2); return true;	//TEMP
+		case KEY_V: this->Pool.SetThreads(0); return true;	//TEMP
 		case KEY_T: this->Game.bShow = true; return true;	//TEMP
 		case KEY_M: this->ToggleMirror(); return true;
 		case KEY_F: this->ToggleDetails(); return true;

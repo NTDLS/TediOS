@@ -360,7 +360,7 @@ void ApplicationLoop::RunTimers(void)
 		{
 			break;
 		}
-		pDue->uDue = uNow + pDue->uInterval;
+		pDue->uDue = uNow + (pDue->uInterval ? pDue->uInterval : 1); //Not again before the windows are painted.
 		pDue->Tick.Raise(pDue);
 	}
 }
@@ -376,7 +376,7 @@ uint ApplicationLoop::TimeToNextTimer(void)
 	for(Timer *pTimer = gTimers; pTimer; pTimer = pTimer->pNext)
 	{
 		const int iLeft = (int)(pTimer->uDue - uNow);
-		const uint uLeft = (iLeft > 1) ? (uint)iLeft : 1;
+		const uint uLeft = (iLeft > 0) ? (uint)iLeft : 0;
 		uWait = (uLeft < uWait) ? uLeft : uWait;
 	}
 	return uWait;

@@ -146,7 +146,7 @@ void GameView::OnTick(Component *pSender)
 	const int iLeft = (int)(this->uNextFrame - uDone);
 	if(iLeft < 1 || iLeft > (int)uLength)
 	{
-		this->uNextFrame = uDone + 1;
+		this->uNextFrame = uDone; //Too slow: no waiting, only what the computer can do.
 	}
 	this->Clock.SetInterval(this->uNextFrame - uDone);
 }

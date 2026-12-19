@@ -17,7 +17,7 @@ public:
 	Timer(void);
 	virtual ~Timer(void);
 
-	void SetInterval(uint uMilliseconds);	//1000 by default.
+	void SetInterval(uint uMilliseconds);	//1000 by default. 0 is as soon as the waiting events are handled.
 	uint Interval(void) { return this->uInterval; }
 	void Start(void);
 	void Stop(void);

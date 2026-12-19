@@ -27,7 +27,7 @@ Timer::~Timer(void)
 
 void Timer::SetInterval(uint uMilliseconds)
 {
-	this->uInterval = uMilliseconds ? uMilliseconds : 1;
+	this->uInterval = uMilliseconds;
 	if(this->bEnabled)
 	{
 		this->uDue = GetTickCount() + this->uInterval;
