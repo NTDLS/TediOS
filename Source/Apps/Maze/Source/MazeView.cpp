@@ -261,17 +261,13 @@ void MazeView::DrawMap(Painter *pPainter)
 		GameMath::Round(vRight.fX), GameMath::Round(vRight.fY), RGB(255, 220, 60));
 }
 
-//A large line and a small one, over a darker picture.
-void MazeView::DrawMessage(Painter *pPainter, const char *sTitle, const char *sText)
+//Over a darker picture, with the keys under it.
+void MazeView::DrawState(Painter *pPainter, const char *sTitle, const char *sText)
 {
-	const int iScale = 4;
-	pPainter->BlendRect(Rect(0, 0, MAZE_VIEW_WIDTH, MAZE_VIEW_HEIGHT), RGB(0, 0, 0), 130);
-	const int iX = (MAZE_VIEW_WIDTH - Painter::TextWidth(sTitle) * iScale) / 2;
-	pPainter->DrawTextScaled(iX + 3, 143, sTitle, RGB(0, 0, 0), iScale);
-	pPainter->DrawTextScaled(iX, 140, sTitle, COLOR_DISPLAY, iScale);
-	pPainter->DrawTextAligned(Rect(0, 220, MAZE_VIEW_WIDTH, LINE_HEIGHT), sText, COLOR_DISPLAY, TEXTALIGN_CENTER);
-	pPainter->DrawTextAligned(Rect(0, 250, MAZE_VIEW_WIDTH, LINE_HEIGHT), "W A S D walk, mouse or arrows turn, click or Space shoots, M map, Esc pause",
-		COLOR_DIM, TEXTALIGN_CENTER);
+	pPainter->BlendRect(Rect(0, 0, MAZE_VIEW_WIDTH, MAZE_VIEW_HEIGHT), RGB(0, 0, 0), 100);
+	this->DrawMessage(pPainter, sTitle, sText);
+	pPainter->DrawTextAligned(Rect(0, MAZE_VIEW_HEIGHT / 2 + 60, MAZE_VIEW_WIDTH, LINE_HEIGHT),
+		"W A S D walk, mouse or arrows turn, click or Space shoots, M map, Esc pause", COLOR_DIM, TEXTALIGN_CENTER);
 }
 
 void MazeView::OnRender(Painter *pPainter)
@@ -296,16 +292,16 @@ void MazeView::OnRender(Painter *pPainter)
 	if(bDead)
 	{
 		snprintf(sText, sizeof(sText), "%d points, level %d - F2 starts a new game", this->Game.Score(), this->Game.Level());
-		this->DrawMessage(pPainter, "You died", sText);
+		this->DrawState(pPainter, "You died", sText);
 	}
 	else if(this->Game.State() == MAZE_LEVEL_DONE)
 	{
 		snprintf(sText, sizeof(sText), "Level %d done, %d points - click or press Enter for the next one", this->Game.Level(), this->Game.Score());
-		this->DrawMessage(pPainter, "You are out!", sText);
+		this->DrawState(pPainter, "You are out!", sText);
 	}
 	else if(this->bPaused)
 	{
-		this->DrawMessage(pPainter, "Maze", "Find the key, then the exit - click or press Enter to play");
+		this->DrawState(pPainter, "Maze", "Find the key, then the exit - click or press Enter to play");
 	}
 }
 

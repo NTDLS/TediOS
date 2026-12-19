@@ -41,7 +41,7 @@ private:
 	void DrawWeapon(Painter *pPainter);
 	void DrawDisplay(Painter *pPainter);
 	void DrawMap(Painter *pPainter);
-	void DrawMessage(Painter *pPainter, const char *sTitle, const char *sText);
+	void DrawState(Painter *pPainter, const char *sTitle, const char *sText);
 
 	MazeWorld Game;
 	MazeRenderer Renderer;
