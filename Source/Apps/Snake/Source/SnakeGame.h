@@ -7,7 +7,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Game/GameMath.h"
+#include "../../../Common/Game/SnakeArt.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -16,11 +16,6 @@
 #define SNAKE_CELLS			(SNAKE_COLUMNS * SNAKE_ROWS)
 #define SNAKE_START_LENGTH	4
 #define SNAKE_BONUS_STEPS	45		//How long a bonus stays.
-
-typedef struct _tag_Snake_Cell {
-	int iX;
-	int iY;
-} SNAKECELL;
 
 class SnakeGame {
 public:

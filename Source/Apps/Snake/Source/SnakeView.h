@@ -13,7 +13,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SNAKE_CELL_SIZE		20
 #define SNAKE_VIEW_WIDTH	(SNAKE_COLUMNS * SNAKE_CELL_SIZE)
 #define SNAKE_VIEW_HEIGHT	(SNAKE_ROWS * SNAKE_CELL_SIZE)
 
@@ -44,13 +43,10 @@ private:
 	void Turn(int iX, int iY);
 	float StepTime(void);
 	void DrawBoard(Painter *pPainter);
-	void DrawLink(Painter *pPainter, float fX1, float fY1, float fX2, float fY2, int iRadius, uint uColor);
-	void DrawSnake(Painter *pPainter);
-	void DrawHead(Painter *pPainter, float fX, float fY);
 	void DrawFood(Painter *pPainter);
-	void DrawMessage(Painter *pPainter, const char *sTitle, const char *sText);
 
 	SnakeGame Rules;
+	SnakeArt Art;
 	uint uState;
 	int iSpeed;
 	int iScore;
