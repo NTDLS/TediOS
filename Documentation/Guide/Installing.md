@@ -1,0 +1,83 @@
+# Installing
+
+[Build](Building.md) it first: that makes `Images\TediOS.iso`, the boot CD, and `Images\TediOS.img`, for a USB stick.
+
+| You want to | Do this |
+|---|---|
+| Try it | `BuildAndRunHyperV.bat`, see [Running](Running.md#hyper-v) |
+| Start a PC from a USB stick | [Write the image to the stick](#a-real-pc-from-usb) |
+| Put it on a hard disk | [Format the disk and run `install`](#on-a-hard-disk) |
+
+## In a virtual machine
+
+`BuildAndRunHyperV.bat` makes the machine and starts it from the CD. It has an empty hard disk.
+
+When there is no formatted disk, TediOS starts with the shell at `X:\`. [Install it on the hard disk](#on-a-hard-disk), and start the
+machine from that disk: `Emulators\HyperV\Run.bat --from-disk`. It then starts with the desktop.
+
+The USB image is a complete disk. Any virtual machine with an IDE disk can start from it, without a CD and without installing:
+`C:` is then the image, and TediOS starts with the desktop.
+
+## A real PC from USB
+
+Write `Images\TediOS.img` to a USB stick with a tool like [Rufus](https://rufus.ie/). **This erases the stick.** The ISO file only works
+for CDs and virtual machines. The stick has the file system of TediOS, like a hard disk after `install`, so Windows can not read it. The
+image is 32 MB: set `USB_SIZE` (in MB) before `Images\Build.bat` for a larger one.
+
+The PC needs:
+
+- A BIOS, or UEFI with "Legacy" or "CSM" mode, and Secure Boot turned off.
+- A PS/2 keyboard and mouse, or a BIOS that makes USB ones look like them ("USB Legacy Support").
+- For files, a disk. An IDE disk, or a SATA disk in IDE mode, is the fastest: TediOS uses DMA when the controller and the disk can.
+  Other disks that the BIOS knows, like a SATA disk in AHCI mode or a USB stick, are used through the BIOS. That is slower, and
+  `diskman` can not format them yet.
+- A serial port, only to send it programs from another computer that way. A USB serial adapter works on the other side.
+
+From the stick, TediOS runs like from a hard disk: the stick has the next free letter, `C:` if there is no formatted hard disk.
+
+Starting from USB was tested with the emulated USB sticks of Bochs (USB 1.1 and 2.0) and in Hyper-V on its IDE disk, not yet on a real
+PC.
+
+**`diskman` can erase the disks of the PC.** Only use a PC without important data, or disconnect its disks first.
+
+## On a hard disk
+
+1. Start TediOS from the CD or the USB stick.
+2. Run `diskman` and format a disk. **This erases it.**
+3. Run `install`. For another disk than `C:`, give its letter: `install E:`.
+4. Restart, from the hard disk.
+
+`install [disk]` copies from the CD in `D:`, or otherwise from another disk that has TediOS, like the USB stick that it started from:
+
+| What | To | When it is there already |
+|---|---|---|
+| The programs | `\Apps` | Replaced |
+| The icons and other files of `System` | `\System` | Replaced |
+| `AUTOEXEC.BAT` and `Associations.yaml` | `\System` | Kept: they are yours |
+| `AppData` | `\AppData` | Each file that is there is kept: they are yours |
+| The kernel | `\KERNEL.BIN` | Replaced |
+| The boot loader | The space that the disk reserves for it | Replaced. This is done last, so the disk only starts TediOS when everything is there |
+
+Run `install` again after rebuilding, to update the disk. Formatting the disk removes the boot loader.
+
+With TediOS on another disk than `C:`, add its folder to the `PATH`: `path E:\Apps;%PATH%`.
+
+## Drive letters
+
+| Letter | What it is |
+|---|---|
+| `C:` | The first formatted hard disk or USB stick. The others get the letters after `D:` |
+| `D:` | The CD drive, if there is one. It can only be read, and the disc can be replaced at any time |
+| `X:` | A disk in memory that can only be read, with what the boot loader has loaded: the shell |
+
+IDE disks come before the disks that are used through the BIOS.
+
+Programs are in a folder `Apps` on each disk. The `PATH` starts as `C:\Apps;D:\Apps;X:\Apps`, so a program starts by its name.
+
+## After installing
+
+| File | What you can change |
+|---|---|
+| `C:\System\AUTOEXEC.BAT` | [What runs at the start](Shell.md#autoexecbat). It starts `desktop`: remove that line to get the shell |
+| `C:\System\Associations.yaml` | [Which program opens which file](../Libraries/Associations.md) |
+| `C:\AppData\Desktop` | [The icons of the desktop and its menu](Desktop.md) |

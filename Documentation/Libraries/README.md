@@ -1,0 +1,28 @@
+# Libraries
+
+Folders of `Source/Common` that a program can use, next to the [API](../API/README.md) that it always has. A program names them in its
+`Build.bat`, so that it only gets what it needs:
+
+```bat
+CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" MYAPP Forms Imaging Data
+```
+
+| Library | What it does | Name in `Build.bat` | Include |
+|---|---|---|---|
+| [Forms](../Forms/README.md) | Windows and controls | `Forms Imaging` | `Forms/Forms.h` |
+| [Imaging](Imaging.md) | Reads PNG and BMP pictures, icons | `Imaging` | `Imaging/Imaging.h` |
+| [ImageWriter](Imaging.md#saving) | Saves pictures | `Imaging ImageWriter Zip Zlib` | `ImageWriter/ImageWriter.h` |
+| [Data](Data.md) | Reads JSON, YAML and XML | `Data` | `Data/Data.h` |
+| [Zip](Zip.md) | Reads and makes zip files | `Zip Zlib` | `Zip/ZipReader.h`, `Zip/ZipWriter.h` |
+| [Packets](Packets.md) | Messages over TCP, and servers | `Packets SHA1` | `Packets/Packets.h` |
+| [Associations](Associations.md) | Which program opens a file | `Forms Imaging Data Associations` | `Associations/OpenWith.h` |
+| [UI](UI.md) | The whole screen, without forms | `UI` | `UI/Canvas.h`, `UI/Dialogs.h` |
+| [SHA1](Hashes.md) | SHA1 hashes | `SHA1` | `SHA1/SHA1.h` |
+| [CRC-32](Hashes.md#crc-32) | Checksums | Nothing | `Crc32.h` |
+
+A program can name seven at most. Paths for `#include` start with `../../../Common/`.
+
+## A library of your own
+
+Make a folder in `Source/Common` with its `.h` and `.cpp` files, and name it in the `Build.bat` of the programs. Nothing else has to be changed:
+`BuildProgram.bat` compiles every source in it. Two files of one library can not have the same name with another extension.

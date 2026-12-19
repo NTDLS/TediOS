@@ -1,0 +1,119 @@
+# Running and debugging
+
+## Hyper-V
+
+| Command | What it does |
+|---|---|
+| `BuildAndRunHyperV.bat` | Builds everything, and starts the machine `TediOS` from the CD |
+| `Emulators\HyperV\Run.bat` | Starts it without building |
+| `Emulators\HyperV\Run.bat --from-disk` | Starts it from its hard disk, after `install`. The CD stays in the drive |
+| `Emulators\HyperV\Run.bat --cpus 1` | With one processor. 4 if not given |
+| `Emulators\HyperV\Run.bat --change-cd`, `BuildAndChangeCD.bat` | Gives the running machine the new CD |
+| `Emulators\HyperV\Run.bat --no-window` | Does not open its screen |
+| `Emulators\HyperV\Run.bat --name <name>` | Another machine, next to `TediOS` |
+
+The machine is made the first time, and restarted if it is running. Options can be combined. Windows asks for permission, unless you are
+a member of the group "Hyper-V Administrators".
+
+It gets a legacy network adapter on the "Default Switch", which also reaches the internet.
+
+Click in the window to use the mouse. Ctrl+Alt+Left Arrow gives it back to Windows.
+
+## Bochs
+
+`BuildAndRunBOCHS.bat` builds everything and starts it in Bochs. Bochs is slower, but has a debugger. It makes two empty disks in
+`Emulators\BOCHS` if they are missing. Its settings are in `Emulators\BOCHS\Bochs.bxrc`.
+
+- Ctrl and the middle button give the mouse to TediOS, and take it back.
+- Close Bochs before building again: it keeps the CD image open.
+- TediOS gets the address 10.0.2.15. Port 12424 of Windows leads to its port 2424, so `tft -s 127.0.0.1:12424 ls C:\` reaches
+  `fileserv`.
+
+## The log
+
+The kernel writes a log to the first serial port (COM1, 115,200 bits per second). It has all text of the screen, also of programs on the
+desktop and while a program uses graphics, and lines that start with `[Kernel]`: programs that start and end, crashes, and drivers.
+
+| Where | File |
+|---|---|
+| Hyper-V | `Emulators\HyperV\TediOS.log`. `BuildAndRunHyperV.bat` also shows it until the machine is turned off |
+| Bochs | `Emulators\BOCHS\TediOS.log` |
+
+**`printf()` is how to debug a program, also one with forms.** The text goes to the log, although a program on the desktop has no screen
+for it. In the kernel, `Serial->Log()` writes to the log only.
+
+The log stops while a program uses COM1, like `comrecv` does.
+
+## When a program crashes
+
+The kernel ends the program, and goes on. The screen of the program and the log say why: the kind of error, the address of the
+instruction, the registers, and for a page fault the address that it tried to read or write.
+
+To find the line, look the address up in the program. Its sections start at 0x180000, and the linker can list all functions with their
+addresses. Run this in the folder `Obj`, with the same objects that the program is linked from:
+
+```bat
+i586-pc-msdosdjgpp-objdump -d -C NOTEPAD\NotepadForm.o
+```
+
+Often, a few lines of `printf()` are faster. The most common causes:
+
+| Cause | What happens |
+|---|---|
+| A pointer that is `NULL` or was never set | `Page Fault`, with an address near 0 or a strange one |
+| A global object with a constructor | Its members are 0 and it has no virtual functions. See [Programming](Programming.md#no-global-objects) |
+| A buffer that is too small | Anything, often later |
+| A large array on the stack of a thread | `Page Fault`: a stack is 64 KB |
+| A division by 0 | `Division By Zero` |
+
+When the kernel itself fails, the screen shows the reason and the registers, and the PC stops. That is always a bug in the kernel.
+
+## A new program in a running TediOS
+
+Starting again after every change is not needed.
+
+**Over the network.** The fastest way. On TediOS, run `fileserv`: it shows its address, and runs until Ctrl+C. On Windows:
+
+```bat
+Tools\Bin\tft -s 192.168.1.50 put -y FileSystem\Apps\MYAPP.BXE C:\Apps
+```
+
+`Tools\Bin\FileTransfer.exe` does the same with windows. On the desktop, start *Cmd* from the Task menu and run `fileserv` there. See
+[FileServ protocol](../Protocols/FileServ-Protocol.md).
+
+**From the CD**, in Hyper-V: run `BuildAndChangeCD.bat`. Then start the program with `d:\apps\myapp`, or copy all of them to the disk with
+`install`. A program that is also in `C:\Apps` starts from there first. Right after the change, the drive can report for a moment that it
+is empty.
+
+**Over a serial port**, also on a real PC without a network:
+
+1. On TediOS, run `comrecv myapp.bxe`. Without a path, the file goes to the current folder.
+2. On Windows, run `SendFile.bat FileSystem\Apps\MYAPP.BXE`. It uses COM2 of the running Hyper-V machine, or else the only serial port of
+   the computer. `SendFile.bat <file> COM3` picks another one.
+
+A cable between two PCs has to be a null modem cable. It sends about 11 KB a second, and every part is checked. The file is only saved
+when all of it has arrived. Ctrl+C stops it on either side. This does not work in Bochs, which waits until the other end connects.
+
+## A program that hangs
+
+| What to do | How |
+|---|---|
+| Stop it | Ctrl+C, if it looks at [Keyboard::KillCommand()](../API/Keyboard.md#ctrlc) or uses `Application::Run()` |
+| Leave it | Alt+F1 goes to the first shell, also from the desktop. With `desktop` in `AUTOEXEC.BAT`, `start` programs from *Cmd* instead |
+| End it | `ps` lists all programs, `kill <id>` ends one |
+
+## Programs that test TediOS
+
+| Program | What it tests |
+|---|---|
+| `formtest` | Every control and dialog of the Forms library |
+| `wintest` | The desktops of the kernel, without the library |
+| `vidtest` | Graphics, the keyboard and the mouse |
+| `datatest` | The readers for JSON, YAML and XML |
+| `hashcol abc` | Threads on every CPU |
+
+`@Crash` and `@Crash2` in the shell crash it on purpose, the second one on another CPU. The kernel shows why and starts the shell again.
+`prints` prints a lot of text.
+
+`ATA_DESTRUCTIVE_TEST` in `Source\Apps\Kernel\Source\Core\Entry.cpp` is a test of the disk driver, off by default. Defining it
+**overwrites the first ATA disk** at every start.

@@ -1,0 +1,124 @@
+# Programs
+
+`API/Programs.h`. What a program knows about itself, and starting other ones.
+
+## Arguments
+
+| Function | What it does |
+|---|---|
+| `GetArguments()` | All that was typed after the name, as one text |
+| `NextArgument(&sArguments, sOut, uMaxSize)` | Takes the next word of it, or the text between double quotes. `false` if there is none |
+
+```cpp
+#include "../../../Common/Program/API.h"
+#include "../../../Common/STDLib.H"
+#include "../../../Common/sprintf.H"
+
+extern "C" int ProgramMain(void)
+{
+	bool bQuiet = false;
+	char sWord[PROGRAM_MAX_PATH];
+	const char *sArguments = GetArguments();
+	while(NextArgument(&sArguments, sWord, sizeof(sWord)))
+	{
+		if(strcmpi(sWord, "-q") == 0)
+		{
+			bQuiet = true;
+			continue;
+		}
+		char sPath[PROGRAM_MAX_PATH];
+		if(FullPath(sWord, sPath) && !bQuiet)
+		{
+			printf("\n%s", sPath);
+		}
+	}
+	return 0;
+}
+```
+
+`PROGRAM_MAX_ARGUMENTS` is 512 characters, with the 0. There is no way to have a `"` in an argument.
+
+## Starting programs
+
+| Function | What it does |
+|---|---|
+| `RunProgram(sPath, sArguments)` | Runs it on the console of this program, and returns when it has ended, with a [result](#programresult) |
+| `StartProgram(sPath, sArguments, &uId)` | Starts it at the same time, on a console of its own. `PROGRAM_EXITED` means that it started |
+| `WaitProgram(uId, uTimeout, &iExitCode)` | Waits until it has ended. `PROGRAM_RUNNING` if the time was up, or after Ctrl+C |
+| `KillProgram(uId)` | Ends it, and the programs that it runs |
+| `ShowProgram(uId)` | Brings its console to the front. Alt+F1 goes back to the shell |
+| `ListPrograms(pOut, uMaxCount)` | All programs, as `PROGRAMINFO`. Returns how many there are, also those that did not fit |
+| `GetProgramId()` | The id of this program |
+| `IsWindowProgram(sPath)` | It uses forms, so it needs a desktop |
+| `HostedConsole::Start()` | Starts it and shows its console yourself, see [Desktop](Desktop.md#hostedconsole) |
+
+The path is complete: `FindProgram()` finds it. A name with spaces goes in quotes in the arguments:
+
+```cpp
+static bool OpenInNotepad(const char *sFile)
+{
+	char sProgram[PROGRAM_MAX_PATH];
+	char sArguments[PROGRAM_MAX_ARGUMENTS];
+	uint uId;
+	snprintf(sArguments, sizeof(sArguments), "\"%s\"", sFile);
+	return FindInstalledProgram("notepad", sProgram) && StartProgram(sProgram, sArguments, &uId) == PROGRAM_EXITED;
+}
+```
+
+A program on a desktop that starts another one gives it the same desktop. In a program with forms, use `StartProgram()`: `RunProgram()`
+would stop the forms until it ends. It starts in the current folder of this program, with a copy of its variables.
+
+To get the exit code of a started program, call `WaitProgram()` before it ends. Once it has ended, the kernel can free it, and the result is
+`PROGRAM_NOT_FOUND`.
+
+## PROGRAMRESULT
+
+| Result | Value | Meaning |
+|---|---|---|
+| `PROGRAM_EXITED` | 0 | It ended by itself. From `StartProgram()`: it was started |
+| `PROGRAM_CRASHED` | 1 | It did something wrong, and the kernel ended it. Its console shows why |
+| `PROGRAM_FILE_ERROR` | 2 | The file could not be read, see `FileSystem::LastErrorText()` |
+| `PROGRAM_INVALID` | 3 | The file is not a program, or it is damaged |
+| `PROGRAM_WRONG_VERSION` | 4 | It was built for another version of TediOS |
+| `PROGRAM_NO_MEMORY` | 5 | There is not enough memory |
+| `PROGRAM_KILLED` | 6 | `KillProgram()` ended it |
+| `PROGRAM_RUNNING` | 7 | It has not ended yet |
+| `PROGRAM_NOT_FOUND` | 8 | There is no program with that id |
+
+## PROGRAMINFO
+
+| Member | Meaning |
+|---|---|
+| `uId`, `uParentId` | Its id, and the one of the program that started it. 0 is the kernel |
+| `uState` | `PROGRAMSTATE_RUNNING` (0), `PROGRAMSTATE_WAITING` (1) or `PROGRAMSTATE_ENDED` (2) |
+| `uCpu` | The CPU that it is on, or was on last, from 0 |
+| `uCpuTime` | Milliseconds that it has used, all threads together |
+| `uThreads`, `uMemory` | How many threads, and how many bytes |
+| `sPath` | Its file, cut off at `PROGRAMINFO_PATH` (128) |
+
+## Paths
+
+| Function | What it does |
+|---|---|
+| `GetProgramPath()` | The file of this program, like `C:\APPS\EDIT.BXE` |
+| `GetCurrentFolder()` | The current folder. Empty if there is none |
+| `SetCurrentFolder(sPath)` | Changes it, for this program only. A complete path |
+| `FullPath(sPath, sOut)` | Makes a complete path of one that can be relative to the current folder, with `.` and `..`. Does not look if it exists |
+| `FindProgram(sName, sOut)` | Finds a program like the shell: a path, or a name in the current folder and in the `PATH`. Adds `.BXE` |
+| `FindInstalledProgram(sName, sOut)` | The same, and then next to this program: for one that comes with TediOS |
+| `FindSystemFile(sName, sOut)` | A file or folder that comes with TediOS, like `System\Icons`: on the disk of this program, or else on `C:`, the CD or `X:` |
+
+`sOut` needs room for `PROGRAM_MAX_PATH` (512) characters. `PROGRAM_EXTENSION` is `".BXE"`.
+
+`GetArguments()`, `GetProgramPath()` and `GetCurrentFolder()` return the same memory every time: copy it to keep it.
+
+## Environment variables
+
+| Function | What it does |
+|---|---|
+| `GetEnv(sName, sOut, uMaxSize)` | The value. `false` if there is no such variable |
+| `SetEnv(sName, sValue)` | Sets it, and an empty value removes it. `false` if the name is not valid, or there is no room |
+| `GetEnvAt(uIndex, sOut, uMaxSize)` | `NAME=value` of each, from 0. `false` after the last |
+
+Names are letters, digits and `_`, up to `ENV_MAX_NAME` (32) with the 0. Capitals do not matter. All together can be `ENV_MAX_SIZE` (2048)
+characters. A program has its own copy: changes are only seen by programs that it starts afterwards.

@@ -1,0 +1,91 @@
+# Changing the kernel
+
+## Rules for kernel code
+
+- **Kernel code only runs on the first CPU, and is never interrupted by another thread.** Threads only switch where one waits, and on the way
+  back to a program. So data needs no lock, unless the code waits while it uses it.
+- **Code that waits can come back to another world.** Another program may have made the same system call meanwhile. Keep a `MUTEX` for that:
+  `MutexGuard Guard(&gStorageLock);`. Everything about disks and files needs `gStorageLock`, and ping, DNS and DHCP `gNetQuestionLock`.
+- **Interrupt handlers can come at any time.** Data that they share needs `Irq_Save()` and `Irq_Restore()` around it. A handler never waits: it
+  wakes a queue with `Scheduler::WakeAll()`.
+- **Never wait in a loop.** Use `Scheduler::Wait()` on a `WAITQUEUE`, or `Scheduler::Sleep()`. [Scheduler](Scheduler-Design.md#waiting) has the
+  pattern. `Delay()` is only for microseconds that a device needs.
+- **Never trust a pointer of a program.** Check all of it before using it. Copy what is used more than once: another thread of the program can
+  change it meanwhile.
+- **A stack is 16 KB.** Large buffers go on the heap, or are `static` where a lock keeps others out.
+- **There are no constructors of globals.** Objects are made with `calloc()` in `main()`, and have an `Initialize()`.
+- Memory from `malloc()` can be `NULL`. `new` does not exist in the kernel.
+
+## A new system call
+
+1. **`Source/Common/SysCall.H`**: add the number to `SYSCALLNUMBER`, at the group where it belongs, with its parameters and result as a comment.
+   Add its structures. Raise `SYSCALL_VERSION`.
+
+   ```cpp
+   SYS_TIME_GETUPTIME,			//(SYSUPTIME *pOut) -> bool, how long the PC has been on
+   ```
+
+2. **`Source/Apps/Kernel/Source/Core/SysCall.cpp`**: add a `case`. The parameters are `uP1` to `uP5`, the result is `uResult`. Check every pointer
+   first: `RequireText()` for text, `RequireBuffer()` with the size for everything else. A wrong one ends the program.
+
+   ```cpp
+   case SYS_TIME_GETUPTIME:
+   	RequireBuffer(r, uP1, sizeof(SYSUPTIME));
+   	uResult = GetUptime((SYSUPTIME *)uP1);
+   	break;
+   ```
+
+   Calls for disks and files are behind `gStorageLock`, with the others.
+
+3. **`Source/Common/Program/API`**: add a function to the header where a programmer would look for it, and its source:
+
+   ```cpp
+   bool GetUptime(SYSUPTIME *pOut)
+   {
+   	return SysCall(SYS_TIME_GETUPTIME, (uint)pOut) != 0;
+   }
+   ```
+
+4. Build everything with `Build.bat`. All programs need the new version, also those on the disk: run `install` again.
+5. Add it to [System calls](../API/SystemCalls.md), and the function to its page of the API.
+
+The kernel only fills in buffers of the caller. It never returns a pointer to its own data, and never calls a program.
+
+Before adding one, look whether the program library can do it with what there is. `Mutex`, for example, only calls the kernel when a thread has to
+wait.
+
+## A new network card
+
+A driver is one file in `Network`, like `RTL8139.cpp`. It has a function that looks for the card, and fills in a `NETDEVICE` from `NetDevice.h`:
+
+| Member | What it has to do |
+|---|---|
+| `sName`, `uMac`, `uIOBase`, `uIrq` | What it found. `NO_IRQ` if it has no interrupt: it is then polled |
+| `EnableInterrupts()` | Lets the card interrupt when a frame arrives |
+| `Acknowledge()` | Clears the reasons for the interrupt |
+| `Send(pFrame, uLength)` | Sends a frame. Frames are up to `ETH_MAX_FRAME` (1514) bytes, and shorter ones than `ETH_MIN_FRAME` (60) are padded |
+| `Receive(pOut)` | Copies one frame and returns its size, 0 if there is none |
+
+Add its `_Probe()` to `NetDevice.h`, and to the others in `Network::Initialize()`. The first card that is found is used. The network thread calls
+the driver, never an interrupt handler. `PCI.h` finds cards by their vendor and device numbers.
+
+## Another driver
+
+1. A class or namespace in `Drivers`, with an `Initialize()` that returns `false` when the device is not there.
+2. Start it in `main()` in `Core/Entry.cpp`, with `BeginInitText()` and `EndInitText()`. With `CriticalInit()`, or `true` as the last parameter of
+   `EndInitText()`, the kernel stops when it fails.
+3. For an interrupt, install a handler with `IRQ.H`. It clears the interrupt and wakes a queue.
+4. System calls for it, see above. What a program opens has to be closed when it ends: the end of a process in `Loader.cpp` does that for files,
+   ports and connections.
+
+## A new command of the shell
+
+Commands are in `Source/Apps/Shell`, see [The shell](../Guide/Shell.md#in-the-source). A program of its own is better for nearly everything.
+
+## Testing
+
+- `Serial->Log()` writes to the [log](../Guide/Running.md#the-log), also where nothing can be shown.
+- Test with one and with several CPUs: `Emulators\HyperV\Run.bat --cpus 1`, and without.
+- `ps` before and after shows threads and memory that were not freed. `memory` does too.
+- `wintest`, `vidtest` and `formtest` test the desktop, graphics and forms. `hashcol` keeps every CPU busy.
+- Bochs has a debugger, and the network card NE2000 that Hyper-V does not have.

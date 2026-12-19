@@ -1,0 +1,129 @@
+# Kernel
+
+The kernel of TediOS is `KERNEL.BIN`, in `Source/Apps/Kernel/Source`. It has no parts that are loaded later: drivers, file systems, the
+network and the desktops are all in it. Programs run in user mode, and ask it for everything with [system calls](../API/SystemCalls.md).
+
+| Page | What is in it |
+|---|---|
+| [Changing the kernel](Extending.md) | A new system call, network card or message, and the rules for kernel code |
+| [Boot](Boot.md) | From the BIOS to the kernel: CD, hard disk and USB stick |
+| [Scheduler](Scheduler-Design.md) | Threads, processes, waiting, and several CPUs |
+| [Simple File System](SFS-Format.md) | The format of the disks |
+| [Networking](Networking.md) | The network cards and TCP/IP |
+| [Forms: how it works](../Forms/Design.md) | Desktops and windows |
+
+## The folders
+
+| Folder | File | What it does |
+|---|---|---|
+| `Core` | `Start.asm` | The first code, system calls, interrupts and the switch between threads |
+| | `Entry.cpp` | `main()`: starts all parts |
+| | `Scheduler`, `Smp`, `ApStart.asm` | Threads and waiting, and the other CPUs |
+| | `Loader` | Loads and runs programs: processes and their threads |
+| | `SysCall` | Every system call |
+| | `Paging`, `MemoryManager` | Address spaces, and the memory of the PC |
+| | `GDT`, `IDT`, `ISR`, `IRQ` | Tables of the processor, errors of programs, interrupts |
+| | `BIOS` | Calls of the BIOS, for the screen and some disks |
+| | `BSOD` | The blue screen |
+| | `LineEditor` | Typing a line, with the last 10 lines |
+| | `Processor`, `System`, `Startup`, `BootInfo.h`, `Ports.h` | Smaller things |
+| `Drivers` | `Console`, `Consoles` | A text screen, and one for each program |
+| | `GraphicsScreen` | Graphics modes, through VESA |
+| | `PS2Controller`, `Keyboard`, `Mouse` | Input |
+| | `Timer`, `Clock` | Milliseconds, and the date |
+| | `SerialPort` | COM1 and COM2, and the log |
+| | `IDE`, `ATADisks`, `CDDrive`, `BiosDisks`, `PCI` | Disks |
+| `FileSystems` | `SimpleFileSystem`, `CDFileSystem`, `FileManager` | Disks of TediOS, CDs, and the one that picks between them by the letter |
+| `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
+| `Desktop` | `Desktops` | Windows of several programs on one screen |
+
+## The start
+
+`main()` starts the parts in this order, because each needs the ones before it:
+
+1. The serial ports, for the log, and the consoles.
+2. The processor and the memory manager.
+3. GDT, IDT and ISR: from here, mistakes are reported. Then looking for other CPUs, paging, interrupts, system calls, the timer, the
+   scheduler, the threads for consoles and ended programs, and the desktops.
+4. The keyboard and the mouse. Interrupts are turned on.
+5. ATA disks, other disks through the BIOS, the CD drive, and the file system.
+6. The boot disk `X:`, from the files that the [boot loader](Boot.md) left in memory.
+7. The other CPUs, then the network.
+8. The shell, `X:\APPS\SHELL.BXE`. After a crash it is started again. When it ends normally, the PC restarts.
+
+A part that can not be missed ends in the blue screen when it fails. Disks, the CD drive, the mouse and the network are optional.
+
+## Global objects
+
+The kernel uses these everywhere:
+
+| Object | What it is |
+|---|---|
+| `Console` | The console of the current program: `Console->PutS()`. `printf()` writes to it |
+| `Serial` | The log: `Serial->Log()` |
+| `KBD`, `Mouse`, `PS2`, `Editor` | Input |
+| `Graphics` | The screen in graphics mode |
+| `Mem`, `CPU` | The memory manager and the processor |
+| `ATA`, `BIOSDisks`, `CD` | The physical disks |
+| `SFS`, `CDFS`, `Files` | The file systems. `Files` is the one to use |
+
+## Memory
+
+Physical memory is mapped at its own address, for the kernel only. Every process has its own page directory, with the same kernel part.
+
+| Address | What is there |
+|---|---|
+| 0x00000000 | Not mapped, to catch `NULL` pointers |
+| 0x00100000 | The kernel. It must end before 0x00180000 |
+| 0x00180000 | The program, different for each process (`PROGRAM_LOAD_ADDRESS`) |
+| 0x001F0000 | Its stack, until 0x00200000 |
+| 0x00400000 | Memory that the memory manager gives out (`BASE_MEMORY_ADDRESS`) |
+| 0xC0000000 | The heap of the program (`PROGRAM_HEAP_ADDRESS`) |
+| 0xE0000000 | The memory of the video card (`DEVICE_ADDRESS`), up to 32 MB (`DEVICE_MAX_BYTES`) |
+
+The space between the program and its stack is not mapped, so a stack that grows too large is caught. `malloc()` in the kernel gives out
+multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`).
+
+## Important constants
+
+| Constant | Where | Value | Meaning |
+|---|---|---|---|
+| `TIME_SLICE` | `Core/Scheduler.h` | 10 | Milliseconds that a program runs while others are ready |
+| `MAX_CPUS` | `Core/GDT.H` | 16 | The most CPUs that are used |
+| `KERNEL_STACK_SIZE` | `Core/Loader.cpp` | 16384 | The stack of a thread while it is in the kernel |
+| `WAITON_QUEUES` | `Core/Loader.cpp` | 64 | Queues for threads that wait for a `Mutex` or `Event` |
+| `KERNEL_RESERVE` | `Core/Paging.cpp` | 1 MB | Memory that programs do not get, so that the kernel can go on |
+| `TIMER_PERIOD` | `Core/Smp.cpp` | 5 | Milliseconds between the timer interrupts of the other CPUs |
+| `LINE_HISTORY_SIZE`, `LINE_HISTORY_LENGTH` | `Core/LineEditor.h` | 10, 255 | The lines that the prompt remembers, and their length |
+| `MAX_EVENTS` | `Desktop/Desktops.cpp` | 64 | Events that wait for one program. Then the oldest ones are dropped |
+| `MAX_WINDOW_SIZE` | `Desktop/Desktops.cpp` | 4096 | Pixels on a side of a window |
+| `HOSTED_KEYS` | `Drivers/Consoles.h` | 32 | Keys that wait for a program in a hosted console |
+| `MAX_GRAPHICS_MODES` | `Drivers/GraphicsScreen.h` | 48 | Screen sizes that are listed |
+| `SFS_MAX_OPEN_FILES`, `CDFS_MAX_OPEN_FILES` | `FileSystems` | 16, 16 | Files open at the same time, in all programs together |
+| `ATA_TIMEOUT`, `CD_TIMEOUT` | `Drivers` | 2000, 10000 | Milliseconds to wait for a disk or a CD |
+| `BIOSDISK_MAX_DISKS` | `Drivers/BiosDisks.h` | 8 | Disks that are used through the BIOS |
+| `CACHE_LINES`, `LINE_SECTORS` | `Drivers/BiosDisks.cpp` | 64, 16 | Their cache: 512 KB |
+
+Those of the network are in [Networking](Networking.md#constants).
+
+## Disks
+
+IDE disks, and SATA disks in IDE mode, have a driver of their own (`IDE.cpp`, `ATADisks.cpp`). It uses DMA when the controller and the disk can,
+in pieces of 128 sectors through one buffer of 64 KB, and waits for the interrupt of the controller. Without DMA, or after an error with it, the
+processor copies the data.
+
+Other disks that the BIOS knows are used through the BIOS (`BiosDisks.cpp`). The kernel goes back to real mode for each call, so it keeps what it
+read last. `BIOSDISK_INSTEAD_OF_ATA` in `BiosDisks.h` uses the BIOS for every disk, to test this without a USB stick.
+
+## When something goes wrong
+
+A program that does something wrong is ended with `CrashProgram()`, and everything goes on. The same in the kernel is `BSOD()`: the blue screen,
+with the registers and the return addresses of the last functions, also in the log. The other CPUs are stopped, and the PC has to be restarted.
+
+To find the function of an address of the kernel:
+
+```bat
+i586-pc-msdosdjgpp-objdump -d -C Obj\KERNEL\Loader.o
+```
+
+Scroll Lock writes every thread to the log, with what it waits for and the system call that it is in. That shows why something hangs.

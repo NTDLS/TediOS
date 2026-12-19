@@ -1,0 +1,311 @@
+# Your first app
+
+A program with a form, step by step, and then one for the command line. You need the tools of [Building](Building.md), and nothing has
+to be known about the kernel.
+
+## 1. Make the folder
+
+Every program is a folder in `Source\Apps`:
+
+```
+Source\Apps\Todo
+    Build.bat
+    Source
+        Entry.cpp
+```
+
+`Build.bat` has the name of the program, which is the name of the folder, and the libraries it uses:
+
+```bat
+@ECHO OFF
+CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" TODO Forms Imaging
+```
+
+There is no list of programs to change: `Build.bat` in the root builds every folder that has a `Build.bat`.
+
+## 2. Write Entry.cpp
+
+```cpp
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _TODO_ENTRY_CPP_
+#define _TODO_ENTRY_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Todo: a list of things to do, kept in C:\Todo.txt.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../Common/Forms/Forms.h"
+#include "../../../Common/STDLib.H"
+#include "../../../Common/String.H"
+#include "../../../Common/sprintf.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define TODO_FILE	"C:\\Todo.txt"
+
+class TodoForm : public Form {
+public:
+	TodoForm(void);
+
+protected:
+	virtual bool OnClosing(void);
+
+private:
+	void OnAdd(Component *pSender);
+	void OnRemove(Component *pSender);
+	void OnSelected(Component *pSender);
+	void Load(void);
+	bool Save(void);
+
+	TextBox NewItem;
+	Button AddButton;
+	Button RemoveButton;
+	ListBox Items;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+TodoForm::TodoForm(void)
+{
+	this->SetText("Todo");
+	this->SetClientSize(360, 260);
+	this->SetMinimumSize(280, 200);
+
+	this->NewItem.SetBounds(12, 13, 240, 24);
+	this->NewItem.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT);
+	this->Add(&this->NewItem);
+
+	this->AddButton.SetText("&Add");
+	this->AddButton.SetLocation(260, 12);
+	this->AddButton.SetAnchor(ANCHOR_TOP | ANCHOR_RIGHT);
+	this->AddButton.Click.Add(this, &TodoForm::OnAdd);
+	this->Add(&this->AddButton);
+	this->SetAcceptButton(&this->AddButton);		//Enter in the text box clicks it.
+
+	this->Items.SetBounds(12, 48, 336, 164);
+	this->Items.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
+	this->Items.SelectedIndexChanged.Add(this, &TodoForm::OnSelected);
+	this->Add(&this->Items);
+
+	this->RemoveButton.SetText("&Done");
+	this->RemoveButton.SetLocation(260, 222);
+	this->RemoveButton.SetAnchor(ANCHOR_RIGHT | ANCHOR_BOTTOM);
+	this->RemoveButton.SetEnabled(false);
+	this->RemoveButton.Click.Add(this, &TodoForm::OnRemove);
+	this->Add(&this->RemoveButton);
+
+	this->Load();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void TodoForm::OnAdd(Component *pSender)
+{
+	if(*this->NewItem.Text())
+	{
+		this->Items.Add(this->NewItem.Text());		//The list copies the text.
+		this->NewItem.SetText("");
+	}
+	this->NewItem.Focus();
+}
+
+void TodoForm::OnRemove(Component *pSender)
+{
+	this->Items.Remove(this->Items.SelectedIndex());
+	this->OnSelected(NULL);
+}
+
+void TodoForm::OnSelected(Component *pSender)
+{
+	this->RemoveButton.SetEnabled(this->Items.SelectedIndex() >= 0);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool TodoForm::OnClosing(void)
+{
+	if(this->Save())
+	{
+		return true;
+	}
+	char sText[128];
+	snprintf(sText, sizeof(sText), "The list could not be saved: %s\nClose anyway?", FileSystem::LastErrorText());
+	return MessageBox::Show(this, sText, "Todo", MB_YESNO, ICON_WARNING) == DIALOG_YES;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void TodoForm::Load(void)
+{
+	SYSFILEINFO Info;
+	File In;
+	if(!FileSystem::GetFileInfo(TODO_FILE, &Info) || !In.Open(TODO_FILE, FILE_READ))
+	{
+		return;		//There is none yet.
+	}
+	char *sText = (char *)malloc(Info.uSize + 1);
+	if(!sText)
+	{
+		return;
+	}
+	const uint uBytes = In.Read(sText, Info.uSize);
+	sText[(uBytes != FILE_ERROR) ? uBytes : 0] = 0;
+
+	//A line for each item.
+	for(char *sLine = sText; *sLine; )
+	{
+		const int iEnd = IndexOf(sLine, '\n');
+		char *sNext = (iEnd >= 0) ? sLine + iEnd + 1 : sLine + strlen(sLine);
+		if(iEnd >= 0)
+		{
+			sLine[iEnd] = 0;
+		}
+		if(*sLine)
+		{
+			this->Items.Add(sLine);
+		}
+		sLine = sNext;
+	}
+	free(sText);
+}
+
+bool TodoForm::Save(void)
+{
+	File Out;
+	if(!Out.Open(TODO_FILE, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE))
+	{
+		return false;
+	}
+	for(int iItem = 0; iItem < this->Items.Count(); iItem++)
+	{
+		const char *sItem = this->Items.ItemText(iItem);
+		const uint uLength = strlen(sItem);
+		if(Out.Write(sItem, uLength) != uLength || Out.Write("\n", 1) != 1)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+extern "C" int ProgramMain(void)
+{
+	TodoForm Main;
+	return Application::Run(&Main);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif
+```
+
+What to see in it:
+
+- The form is a class, and its controls are members. `ProgramMain()` is where a program starts.
+- The constructor sets the size first, then places the controls for that size, and anchors them. The form can now be resized.
+- A handler is a method with `(Component *pSender)`. `Click.Add(this, &TodoForm::OnAdd)` connects it.
+- `OnClosing()` is not an event but a function to override, because it has an answer.
+- Errors are return values. There are no exceptions.
+
+## 3. Build it
+
+```bat
+Build.bat
+```
+
+Or only this program, with `Source\Apps\Todo\Build.bat`. That makes `FileSystem\Apps\TODO.BXE`, but not the images.
+
+## 4. Run it
+
+`BuildAndRunHyperV.bat` builds and starts TediOS.
+
+- When it starts with the desktop: *Task*, *Run...*, `todo`.
+- When it starts with the shell: type `desktop` first. A program with forms only runs on the desktop.
+
+It saves to `C:`. From the CD, without a formatted disk, it says that it could not: see [Installing](Installing.md#on-a-hard-disk).
+
+To try the next version in the TediOS that still runs, see [A new program in a running TediOS](Running.md#a-new-program-in-a-running-tedios).
+
+## 5. Put it in the menu
+
+Make the file `FileSystem\AppData\Desktop\Menu\Accessories\Todo.lnk`:
+
+```yaml
+name: Todo
+program: todo
+icon: Notes
+```
+
+After the next build it is in the Task menu, under *Accessories*. In the folder `Contents` instead of `Menu`, it would be an icon on the
+desktop. See [Desktop](Desktop.md).
+
+To open files with it, add it to `FileSystem\System\Associations.yaml`, see [Associations](../Libraries/Associations.md). The program then
+gets the path of the file as its argument:
+
+```cpp
+char sPath[PROGRAM_MAX_PATH];
+const char *sArguments = GetArguments();
+if(NextArgument(&sArguments, sPath, sizeof(sPath)))
+{
+	Main.Open(sPath);		//Without the quotes around it.
+}
+```
+
+## 6. More than one file
+
+Put each class in a file of its own in `Source\Apps\Todo\Source`. All `.cpp` files there are built. `Notepad` is a good example:
+`Entry.cpp` only has `ProgramMain()`, and `NotepadForm.h` and `NotepadForm.cpp` have the form.
+
+## A program for the command line
+
+Without forms it is even shorter. `Build.bat`:
+
+```bat
+@ECHO OFF
+CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" GREET
+```
+
+`Source\Entry.cpp`:
+
+```cpp
+#include "../../../Common/Program/API.h"
+#include "../../../Common/STDLib.H"
+#include "../../../Common/sprintf.H"
+
+//Greets someone: "GREET <name> [times]".
+extern "C" int ProgramMain(void)
+{
+	char sName[64];
+	char sTimes[16];
+	const char *sArguments = GetArguments();
+	if(!NextArgument(&sArguments, sName, sizeof(sName)))
+	{
+		printf("\nUse: GREET <name> [times]\n");
+		return 1;
+	}
+	const int iTimes = NextArgument(&sArguments, sTimes, sizeof(sTimes)) ? atoi(sTimes) : 1;
+
+	for(int iTime = 0; iTime < iTimes && !Keyboard::KillCommand(); iTime++)
+	{
+		Console::SetColor(LIGHTGREEN, BLACK);
+		printf("\nHello, %s!", sName);
+		Sleep(200);
+	}
+	Console::SetColor(LIGHTGRAY, BLACK);
+	printf("\n");
+	return 0;
+}
+```
+
+Run it in the shell, or in *Cmd* on the desktop: `greet Josh 3`.
+
+- Ctrl+C does not end a program by itself. `Keyboard::KillCommand()` says that it was pressed, and the program stops where it can.
+- The number that `ProgramMain()` returns is the exit code. 0 means that it worked.
+
+## Next
+
+- [Programming for TediOS](Programming.md): what is different from Windows or Linux.
+- [Forms](../Forms/README.md), [Controls](../Controls/README.md) and the [API](../API/README.md).
+- [Programs](Programs.md): a program in the source that does something like what you want.

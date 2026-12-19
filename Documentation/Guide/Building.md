@@ -1,0 +1,169 @@
+# Building
+
+TediOS is built on Windows 11, with native Windows tools.
+
+## What you need
+
+**The compilers and linkers** are all in one zip file, 143 MB:
+[compilers-and-linkers.zip](https://networkdls.com/File/Entity/tedios/compilers-and-linkers.zip). Extract it to `C:\`. That makes the
+folder `C:\OCAL`, where the build looks for them, so nothing has to be set.
+
+| In the zip | What it is | Override the place with |
+|---|---|---|
+| `OCAL\djgpp-mingw-gcc1220-standalone` | The [DJGPP cross-compiler v3.4](https://github.com/andrewwutw/build-djgpp/releases/tag/v3.4): GCC 12.2 and its linker, for Windows | `DJGPP_HOME` |
+| `OCAL\NASM\nasm.exe` | The assembler, NASM 2.05.01 | `NASM_EXE` |
+| `OCAL\DJGPP`, `OCAL\TASM`, `OCAL\TC`, `OCAL\Tools` | Older tools. The build does not use them | |
+
+`DJGPP_HOME` and `NASM_EXE` are environment variables of Windows. Set them when the tools are somewhere else.
+
+**The [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)** is for the tools of TediOS itself, like the one that makes the
+images. It is not in the zip, and needs `dotnet` in the `PATH`.
+
+**To run it**, one of these:
+
+- Hyper-V, in "Turn Windows features on or off".
+- [Bochs 3.1](https://bochs.sourceforge.io/), in `C:\Program Files\Bochs-3.1`.
+
+## Build everything
+
+```bat
+Build.bat
+```
+
+That compiles the kernel and every program, and makes the images:
+
+| File | What it is |
+|---|---|
+| `FileSystem\KERNEL.BIN` | The kernel |
+| `FileSystem\Apps\*.BXE` | The programs |
+| `FileSystem\boot\diskboot.bin` | The boot loader for hard disks, for `install` |
+| `Images\TediOS.iso` | The boot CD |
+| `Images\TediOS.img` | The image for a USB stick, also a hard disk for a virtual machine |
+
+It compiles several files at the same time, each shared file only once, and only what has changed since the last build, also when that
+is a header. `Build.bat clean` compiles everything again.
+
+The first time, it also builds the tools for Windows. These get a library from nuget.org.
+
+## The batch files
+
+| File | What it does |
+|---|---|
+| `Build.bat [clean]` | Builds everything but the tools |
+| `BuildTools.bat` | Builds the [tools for Windows](#the-tools) into `Tools\Bin`. The others only do this when a tool is missing: run it again after changing one |
+| `BuildAndRunHyperV.bat` | Builds everything and starts it in Hyper-V |
+| `BuildAndChangeCD.bat` | Builds everything and puts the new CD in the running Hyper-V machine |
+| `BuildAndRunBOCHS.bat` | Builds everything and starts it in Bochs |
+| `SendFile.bat <file> [port]` | Sends a file to TediOS over a serial port |
+| `Source\Apps\<Name>\Build.bat` | Builds only that program, or the kernel. Not the images |
+| `Images\Build.bat` | Makes only the images, from the folder `FileSystem` |
+| `Emulators\HyperV\Run.bat` | Starts Hyper-V without building |
+
+## The folder FileSystem
+
+`FileSystem` is the disk of TediOS: both images get everything in it, at the same place. A file that you put there is on the disks after
+the next build.
+
+| In `FileSystem` | On TediOS | What it is |
+|---|---|---|
+| `KERNEL.BIN` | `\KERNEL.BIN` | The kernel. Built, not in git |
+| `Apps` | `\Apps` | The programs. Built, not in git. `Build.bat` deletes programs that have no source any more |
+| `boot` | `\boot` | The boot loader for hard disks. Built, not in git |
+| `System\Icons` | `\System\Icons` | [Icons](../Libraries/Imaging.md#icons) |
+| `System\Associations.yaml` | `\System\Associations.yaml` | [Which program opens which file](../Libraries/Associations.md) |
+| `System\AUTOEXEC.BAT` | `\System\AUTOEXEC.BAT` | [What runs at the start](Shell.md#autoexecbat) |
+| `AppData` | `\AppData` | What programs start with, like the [shortcuts of Desktop](Desktop.md) |
+
+Names are letters, digits and `_` with one dot, up to 30 characters, because of the CD.
+
+## The Build.bat of a program
+
+Two lines:
+
+```bat
+@ECHO OFF
+CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" NOTEPAD Forms Imaging
+```
+
+| Part | Meaning |
+|---|---|
+| `"%~dp0"` | The folder of the program. Always this |
+| `NOTEPAD` | The name: `FileSystem\Apps\NOTEPAD.BXE`. It must be the name of the folder |
+| `Forms Imaging` | The folders of `Source\Common` that it uses, at most seven |
+
+| To use | Add | Page |
+|---|---|---|
+| Forms and controls | `Forms Imaging` | [Forms](../Forms/README.md) |
+| Reading pictures, without forms | `Imaging` | [Imaging](../Libraries/Imaging.md) |
+| Saving pictures | `Imaging ImageWriter Zip Zlib` | [Imaging](../Libraries/Imaging.md#saving) |
+| JSON, YAML, XML | `Data` | [Data](../Libraries/Data.md) |
+| Zip files | `Zip Zlib` | [Zip](../Libraries/Zip.md) |
+| Messages over TCP | `Packets SHA1` | [Packets](../Libraries/Packets.md) |
+| SHA1 | `SHA1` | [Hashes](../Libraries/Hashes.md) |
+| "Open with" | `Forms Imaging Data Associations` | [Associations](../Libraries/Associations.md) |
+| The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |
+
+Every program gets `Source\Common` itself and `Source\Common\Program\API` without naming them. All `.cpp`, `.c` and `.S` files in the
+folder `Source` of the program and in these folders are compiled, so a new file needs no list. Folders in `Source` are not looked at.
+
+Naming `Forms` also sets a flag in the program, `PROGRAMFLAG_WINDOWS`: the shell then does not wait for it when it is on the desktop.
+
+## How it works
+
+`BuildProgram.bat` gives the program to `Tools\Bin\ProgramBuilder.exe`. In a full build, each `Build.bat` only adds its program to a list
+(the file in `BUILD_LIST`), and they are built together.
+
+The objects are in the folder `Obj`, which can always be deleted. Next to each object is a list of the headers it was made from and the
+command that made it. It is compiled again when one of them has changed.
+
+A program is linked with `Source\Common\Program\link.ld`, as plain binary data at the address 0x180000, and starts with the code in
+`Source\Common\Program\Start.asm`. That has the header of the program, clears its memory and calls `ProgramMain()`.
+
+The compiler settings are in `Source\Common\Toolchain.bat`:
+
+| Setting | Meaning |
+|---|---|
+| `-std=gnu++98` | C++98, with the extensions of GCC |
+| `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
+| `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
+| `C_FLAGS` | For `.c` files, which are only from others: zlib |
+
+`Toolchain.bat` is one of the files that make everything compile again when it changes.
+
+## The tools
+
+In C#, in `Tools\TOSTools.slnx`:
+
+| Tool | What it does |
+|---|---|
+| `ProgramBuilder <folder> <list> [--all] [--clean]` | Compiles and links the programs in the list |
+| `ImageBuilder cd <iso> <folder>...` | Makes the CD |
+| `ImageBuilder usb <img> <MB> <folder>...` | Makes the USB image, with the [Simple File System](../Kernel/SFS-Format.md) |
+| `ImageBuilder bochs <img> <cylinders> <heads> <sectors>` | Makes an empty disk for Bochs |
+| `RunHyperV <folder> [options]` | Starts the virtual machine, see [Running](Running.md#hyper-v) |
+| `SendFile <file> [port]` | Sends a file over a serial port |
+| `tft [options] <command>` | Files over the network, from the command line |
+| `FileTransfer` | The same, with windows |
+
+## Settings
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `DJGPP_HOME` | `Toolchain.bat` | Where the compiler is |
+| `NASM_EXE` | `Toolchain.bat` | The assembler |
+| `USB_SIZE` | `Images\Build.bat` | The size of the USB image in MB, 32 if not set |
+| `BUILD_LIST` | `Build.bat` | Only for itself. Do not set it |
+
+## When it fails
+
+| What you see | What it means |
+|---|---|
+| The compiler or `nasm.exe` is not found | Extract [the zip file](#what-you-need) to `C:\`, not to a folder in it, or set `DJGPP_HOME` and `NASM_EXE` |
+| `The .NET 10 SDK is missing` | Install it, and open a new command prompt |
+| `*** BUILD FAILED *** Close the tool first if it is running` | FileTransfer, or another tool, is open |
+| `<Name> has not been built yet` | The name in `Build.bat` of the program is not the name of its folder |
+| `The name is not valid on the CD` | A file in `FileSystem` has a space, a `-`, a second dot, or more than 30 characters |
+| `Two files make the same object` | Two sources in one folder only differ in their extension |
+| `undefined reference to ...` for something of a library | Its folder is not in the `Build.bat` |
+| `undefined reference to __udivdi3` or `__divdi3` | A division of 64-bit numbers, see [Programming](Programming.md#the-compiler) |
+| The image can not be written | Bochs keeps the CD image open: close it |

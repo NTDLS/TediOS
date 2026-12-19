@@ -1,0 +1,140 @@
+# Desktop and windows
+
+`API/Desktop.h`, `API/Window.h` and `API/HostedConsole.h`: what the [Forms library](../Forms/README.md) is built on. **Programs use Forms**,
+and do not need this page. [How it works](../Forms/Design.md) explains the design.
+
+A desktop is a console in graphics mode with the windows of several programs. A program is on the desktop of the program that started it.
+The kernel keeps the windows, puts them on the screen, and sends the events. The program draws its own windows, all of them.
+
+## Example
+
+`Source/Apps/WinTest` is a complete program with windows and without forms. This is the least that one needs:
+
+```cpp
+#include "../../../Common/Program/API.h"
+
+extern "C" int ProgramMain(void)
+{
+	SYSDESKTOPINFO Info;
+	if(!Desktop::GetInfo(&Info) && !Desktop::Create(640, 480, 0x00306080))
+	{
+		return 1;
+	}
+	const uint uSize = 200;
+	uint *pPixels = (uint *)malloc(uSize * uSize * sizeof(uint));
+	Window Win;
+	if(!pPixels || !Win.Create(100, 100, uSize, uSize, "Window"))
+	{
+		return 1;
+	}
+	for(uint uPixel = 0; uPixel < uSize * uSize; uPixel++)
+	{
+		pPixels[uPixel] = 0x00FFFFFF;
+	}
+	Win.Draw(pPixels, 0, 0, uSize, uSize);			//Draw first, then show it.
+	Win.SetState(WINDOWSTATE_NORMAL);
+	Win.Activate();
+
+	WINDOWEVENT Event;
+	while(Desktop::WaitEvent(&Event))				//Until Ctrl+C.
+	{
+		if(Event.uType == WINDOWEVENT_KEY && Event.Key.uKey == KEY_ESCAPE)
+		{
+			break;
+		}
+		if(Event.uType == WINDOWEVENT_MOUSE && (Event.Mouse.uButtons & MOUSEBUTTON_LEFT)
+			&& Event.Mouse.iX >= 0 && Event.Mouse.iX < (int)uSize && Event.Mouse.iY >= 0 && Event.Mouse.iY < (int)uSize)
+		{
+			pPixels[Event.Mouse.iY * uSize + Event.Mouse.iX] = 0;
+			Win.Draw(pPixels, Event.Mouse.iX, Event.Mouse.iY, 1, 1);
+		}
+	}
+	free(pPixels);
+	return 0;
+}
+```
+
+## Desktop
+
+| Member | What it does |
+|---|---|
+| `Create(uWidth, uHeight, uColor)` | Turns the console into a desktop, in a size of `Graphics::GetMode()`. `false` if it is on one already |
+| `GetInfo(&Info)` | The desktop that the program is on, `false` if none |
+| `List(pOut, uMaxCount)` | All windows, from the top down, as `SYSWINDOWINFO`. Returns how many, also those that did not fit |
+| `WaitEvent(&Event, uTimeout = WAIT_FOREVER)` | The next event for any window of this program. `false` if the time was up, or after Ctrl+C |
+| `SetWorkArea(iX, iY, uWidth, uHeight)` | What maximized windows get. Only for the owner of the desktop, the program that created it |
+| `Activate(uWindow)`, `SetState(uWindow, uState)` | Any window, for the owner of the desktop, like a taskbar |
+
+| Member of `SYSDESKTOPINFO` | Meaning |
+|---|---|
+| `uWidth`, `uHeight` | The size of the screen |
+| `uOwnerId` | The program that created it. When that ends, so does the desktop |
+| `iWorkX`, `iWorkY`, `uWorkWidth`, `uWorkHeight` | The work area |
+
+## Window
+
+| Member | What it does |
+|---|---|
+| `Create(iX, iY, uWidth, uHeight, sTitle, uFlags = 0)` | A new window, hidden. Draw it and then show it with `SetState(WINDOWSTATE_NORMAL)` |
+| `Destroy()`, `IsOpen()` | The destructor does this too |
+| `Handle()` | `uWindow` of the events. 0 when closed |
+| `SetBounds(iX, iY, uWidth, uHeight)` | Place and size. After a new size, draw all of it |
+| `SetState(uState)`, `SetTitle(sTitle)`, `Activate()` | |
+| `Draw(pPixels, uX, uY, uWidth, uHeight)` | Shows a part of the image of the window. `pPixels` is always the whole window |
+| `X()`, `Y()`, `Width()`, `Height()` | As they were set last |
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `WINDOW_BOTTOM` | 1 | Always below the others, like the background of Desktop |
+| `WINDOW_TOPMOST` | 2 | Always above the others, like a menu |
+| `WINDOW_NOTASKBAR` | 4 | Not on the taskbar |
+| `WINDOW_NOACTIVATE` | 8 | A click does not take the keys from the active window |
+
+| State | Value | Meaning |
+|---|---|---|
+| `WINDOWSTATE_HIDDEN` | 0 | Not on the screen |
+| `WINDOWSTATE_NORMAL` | 1 | |
+| `WINDOWSTATE_MINIMIZED` | 2 | Not on the screen, but on the taskbar |
+| `WINDOWSTATE_MAXIMIZED` | 3 | The program sets its bounds to the work area itself |
+
+`WINDOWCREATE` is what `Create()` gives the kernel. `SYSWINDOWINFO` has `uWindow`, `uProgramId`, `iX`, `iY`, `uWidth`, `uHeight`, `uFlags`,
+`uState`, `bActive` and `sTitle`, which is `WINDOW_TITLE_SIZE` (64) with the 0.
+
+## WINDOWEVENT
+
+`uType` says what it is, `uWindow` which window it is for, and the others depend on the type:
+
+| Type | Value | Meaning |
+|---|---|---|
+| `WINDOWEVENT_MOUSE` | 1 | `Mouse`, relative to the window. `iScreenX` and `iScreenY` are on the screen. The window that a button was pressed in gets all until it is released |
+| `WINDOWEVENT_MOUSELEAVE` | 2 | The pointer has left the window |
+| `WINDOWEVENT_KEY` | 3 | `Key` |
+| `WINDOWEVENT_ACTIVATED` | 4 | It gets the keys now |
+| `WINDOWEVENT_DEACTIVATED` | 5 | It does not get them any more |
+| `WINDOWEVENT_STATE` | 6 | The owner of the desktop changed its state to `uData` |
+| `WINDOWEVENT_DESKTOP` | 7 | Only for the owner of the desktop: something about the window `uWindow` changed, see `List()` |
+| `WINDOWEVENT_CONSOLE` | 8 | The console of the program `uData`, which this one hosts, changed |
+
+There is no event to draw: the kernel keeps the pixels of every window.
+
+## HostedConsole
+
+Shows the console of another program in this one, like *Cmd*. [ConsoleView](../Controls/ConsoleView.md) is the control for it.
+
+| Member | What it does |
+|---|---|
+| `Start(sPath, sArguments, &uId)` | Like `StartProgram()`, but this program shows its console |
+| `GetInfo(uId, &Info)` | A `SYSCONSOLEINFO`. `false` once it was killed. The next change after it sends a `WINDOWEVENT_CONSOLE` |
+| `ReadLines(uId, uLine, uCount, pOut)` | Lines of the console, `uWidth` values for each: the low byte is the character, the high one its colors |
+| `SendKey(uId, &Key)` | Gives it a key |
+| `Break(uId)` | Ctrl+C |
+
+| Member of `SYSCONSOLEINFO` | Meaning |
+|---|---|
+| `uWidth`, `uHeight` | The size of its screen in characters |
+| `uX`, `uY`, `bCursor` | The cursor, and whether it is shown |
+| `uFirstLine`, `uTopLine` | Lines are counted from the start. The oldest one that is kept, and the first one of the screen |
+| `bGraphics` | A program on it uses graphics, and has the whole screen |
+| `uResult` | `PROGRAM_RUNNING`, or how it [ended](Programs.md#programresult) |
+
+`CONSOLE_HISTORY_LINES` (500) lines that scrolled off are kept. When the host ends, so does the other program.

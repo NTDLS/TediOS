@@ -1,0 +1,93 @@
+# Desktop
+
+`desktop` starts the desktop: icons on the background, and a taskbar with the Task button, a button for each window
+and a clock. Its settings are files in `AppData\Desktop`, next to the folder `Apps` it was started from (`C:\AppData\Desktop`
+for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The folder `AppData` of the source goes to the CD and the USB stick, and
+`install` copies it, only the files that are not there yet: once installed they are yours to change.
+
+| | |
+|---|---|
+| `AppData\Desktop\Contents` | Everything in it is an icon on the desktop. |
+| `AppData\Desktop\Menu` | Everything in it is an item of the Task menu, a folder is a submenu, also in folders (8 deep). |
+| `AppData\Desktop\Layout.yaml` | Where each icon is. Desktop writes it. |
+
+## Shortcuts
+
+A shortcut is a text file with the extension `.lnk`, in YAML or JSON, that only Desktop reads (with
+[the Data library](../Libraries/Data.md)):
+
+```yaml
+name: Computer          # What is shown. Without it: the name of the file, without .lnk.
+program: explore        # Needed. A name found like the shell finds it (PATH, .BXE added), or a complete path.
+arguments: C:\Files     # For the program.
+folder: C:\Files        # Its current folder. Without it: the one of Desktop.
+icon: Computer          # An icon of System\Icons by its name, or the path of a PNG file.
+```
+
+`icon: Computer` is `System\Icons\Computer_32.png` on the desktop and `Computer_16.png` in the menu: the name is
+without the size. A path, complete or next to the shortcut like `icon: Mine.png`, is one picture, made 32 or 16
+pixels. Without an icon, or when it is not there, a shortcut shows `Window`.
+
+A shortcut is read again each time it is opened, so a change works at once. One that can not be read, or names no
+program, still shows, and says what is wrong when it is opened.
+
+## What else can be there
+
+Contents and Menu can have more than shortcuts:
+
+| | Icon | Opens |
+|---|---|---|
+| A folder | `Folder` | Explore, in that folder. In the menu it is a submenu. |
+| A program, `*.BXE` | `Window` | The program. |
+| Any other file | `Document` | The program for its extension, see [Associations](../Libraries/Associations.md). |
+
+Folders come first, then everything by the name that is shown.
+
+The right button on an icon of the desktop shows a menu: *Open* does the same as a double click, *Open with* has the programs for the
+file, and *Open with...* any other one, see [Associations](../Libraries/Associations.md). For a shortcut that is the `.lnk` file itself, so Notepad edits it.
+
+## The desktop
+
+The icons are on a grid of cells of 88 by 84 pixels, in columns from the top left. A double click or Enter opens one.
+An icon dragged with the mouse goes to the cell under its middle when it is released; an icon that was there swaps
+with it. Escape while dragging puts it back. `Layout.yaml` keeps the cell of each icon by the name of its file:
+
+```yaml
+icons:
+  - file: "Computer.lnk"
+    column: 2
+    row: 3
+```
+
+A file that is not in it gets the first free cell, down the first column and then the next, and is added. A cell that
+is off the screen at a smaller resolution is given again. Desktop looks at Contents every 2 seconds, so a file that is
+copied there, renamed or deleted shows at once; F5 reads everything again.
+
+## The Task menu
+
+Task opens the shortcuts of Menu, read again each time, then `Run...` to start a program by its name, and `Exit` to
+end Desktop and the programs on it. One click on an item opens it. A folder opens its submenu when the mouse is on it,
+on a click, or with the right arrow; the left arrow or Escape closes it again.
+
+The taskbar has a button for each window of the programs that Desktop started, and of those that they started, like from
+the command line of Cmd. A click activates the window, minimizes it when it is active, and shows it again when it is minimized.
+
+Ctrl+C does not end Desktop. Alt+F1 goes to the shell, and `switch` there comes back.
+
+What ships in `AppData\Desktop\Menu`, from `FileSystem\AppData` of the source: Cmd, Explore and Notepad, `Accessories` with Calculator, Clock, ImageView and Paint, and `Tests` with
+the form test.
+
+## The code
+
+`Source/Apps/Desktop/Source`: `Shortcut.cpp` reads shortcuts and the folders and opens what they are for,
+`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu. The submenus and the pictures of
+menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::SetImage()`.
+
+| Constant | Where | Value | Meaning |
+|---|---|---|---|
+| `CELL_WIDTH`, `CELL_HEIGHT` | `Background.cpp` | 88, 84 | The size of the place of an icon |
+| `CHECK_INTERVAL` | `Background.cpp` | 2000 | Milliseconds between looking at Contents |
+| `TASKBAR_HEIGHT` | `Desktop.h` | 34 | Pixels |
+| `MAX_TASK_BUTTONS` | `Desktop.h` | 32 | Buttons of windows |
+| `MAX_MENU_DEPTH` | `Desktop.h` | 8 | Folders in folders in the Task menu |
+| `MAX_PROGRAMS` | `Desktop.h` | 32 | Programs that Desktop started and that still run |

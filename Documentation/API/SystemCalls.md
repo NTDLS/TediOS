@@ -1,0 +1,298 @@
+# System calls
+
+The contract between the kernel and the programs is one file, `Source/Common/SysCall.H`: every call, structure and constant. Programs use the
+functions of the [API](README.md), which make these calls. This page is for changing the kernel, and for knowing what is underneath.
+
+## A call
+
+A program calls the kernel with `int 0x80` (`SYSCALL_INTERRUPT`): the number in EAX, up to five parameters in EBX, ECX, EDX, ESI and EDI. The
+result comes back in EAX. An unknown number gives `SYSCALL_INVALID`. `API/SystemCall.h` has the function for it:
+
+```cpp
+uint SysCall(uint uNumber, uint uP1 = 0, uint uP2 = 0, uint uP3 = 0, uint uP4 = 0, uint uP5 = 0);
+```
+
+```cpp
+uint uTicks = SysCall(SYS_TIME_GETTICKS);
+```
+
+## Rules
+
+- Programs run in user mode. They can not use privileged instructions or I/O ports, or touch memory that is not theirs. The kernel ends a
+  program that tries.
+- The kernel never calls back into a program.
+- The kernel never returns a pointer to its own data. It fills in a buffer of the caller, and checks first that the whole buffer belongs to
+  the program. A program that gives a wrong one is ended.
+- Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts programs with its own version, so everything
+  has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
+
+The version now is 27. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+
+## All calls
+
+"(parameters) -> result". The numbers are only names in an `enum`, and change when a call is added in between.
+
+### Memory
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 1 | `SYS_MEM_GROWHEAP` | `(uint uPages)` -> address of the new zeroed pages or NULL. The first call returns `PROGRAM_HEAP_ADDRESS`, every next call continues where the last one ended. |
+| 2 | `SYS_MEM_GETINFO` | `(SYSMEMORYINFO *pOut)` |
+
+### Screen
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 3 | `SYS_SCREEN_PUTCH` | `(uchar cCharacter, bool bScroll)` |
+| 4 | `SYS_SCREEN_PUTS` | `(const char *sText)` |
+| 5 | `SYS_SCREEN_GOTOXY` | `(ushort uX, ushort uY)` |
+| 6 | `SYS_SCREEN_SETATTRIB` | `(ushort uAttrib)` |
+| 7 | `SYS_SCREEN_CLS` | `()` |
+| 8 | `SYS_SCREEN_SHOWCURSOR` | `(bool bShow)` |
+| 9 | `SYS_SCREEN_GETINFO` | `(SYSSCREENINFO *pOut)` |
+| 10 | `SYS_SCREEN_READ` | `(void *pOut, uint uBytes)` -> bool |
+| 11 | `SYS_SCREEN_WRITE` | `(const void *pIn, uint uBytes)` -> bool |
+
+### Graphics
+
+Every program starts in text mode, and the kernel returns to it when the program ends or starts another one. Text that is printed in graphics mode becomes visible after that.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 12 | `SYS_GRAPHICS_GETMODE` | `(uint uIndex, GRAPHICSMODE *pOut)` -> bool, false if there are no more modes |
+| 13 | `SYS_GRAPHICS_START` | `(uint uWidth, uint uHeight)` -> bool, only the sizes of `SYS_GRAPHICS_GETMODE` |
+| 14 | `SYS_GRAPHICS_STOP` | `()` |
+| 15 | `SYS_GRAPHICS_DRAW` | `(const GRAPHICSIMAGE *pImage)` -> bool, false in text mode or if it does not fit on the screen |
+| 16 | `SYS_GRAPHICS_GETFONT` | `(void *pOut)` -> bool, the font of the BIOS, `GRAPHICS_FONT_BYTES` in size |
+
+### Desktops and windows
+
+See [Desktop and windows](Desktop.md). A program belongs to the desktop of the program that started it.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 17 | `SYS_DESKTOP_CREATE` | `(uint uWidth, uint uHeight, uint uColor)` -> bool. Turns the console of this program into a desktop, in a size of `SYS_GRAPHICS_GETMODE`. False if it is on a desktop already. |
+| 18 | `SYS_DESKTOP_GETINFO` | `(SYSDESKTOPINFO *pOut)` -> bool, false if this program is on no desktop. |
+| 19 | `SYS_DESKTOP_LIST` | `(SYSWINDOWINFO *pOut, uint uMaxCount)` -> number of windows on the desktop of this program, from the top down, also those that did not fit. |
+| 20 | `SYS_DESKTOP_SETWORKAREA` | `(int iX, int iY, uint uWidth, uint uHeight)` -> bool. For the owner of the desktop: the part of the screen that maximized windows get, all but the taskbar. |
+| 21 | `SYS_WINDOW_CREATE` | `(const WINDOWCREATE *pIn)` -> the handle of a new window, 0 if it failed. It is hidden. |
+| 22 | `SYS_WINDOW_DESTROY` | `(uint uWindow)` -> bool |
+| 23 | `SYS_WINDOW_SETBOUNDS` | `(uint uWindow, int iX, int iY, uint uWidth, uint uHeight)` -> bool. A new size keeps the pixels at the top left, and it is shown in that size when it is drawn. |
+| 24 | `SYS_WINDOW_SETSTATE` | `(uint uWindow, uint uState)` -> bool, `WINDOWSTATE_*`. Also for the owner of the desktop. |
+| 25 | `SYS_WINDOW_SETTITLE` | `(uint uWindow, const char *sTitle)` -> bool |
+| 26 | `SYS_WINDOW_ACTIVATE` | `(uint uWindow)` -> bool. To the top of its layer, it gets the keys. Also for the owner of the desktop. |
+| 27 | `SYS_WINDOW_DRAW` | `(uint uWindow, const GRAPHICSIMAGE *pImage)` -> bool. The image has the size of the window. |
+| 28 | `SYS_WINDOW_WAITEVENT` | `(WINDOWEVENT *pOut, uint uTimeout)` -> bool, false if the time was up or CTRL+C came. For all windows of this program. |
+
+### Keyboard
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 29 | `SYS_KBD_GETTEXT` | `(char *sOut, int iMaxSize, int *iOutSize)` -> bool, false if CTRL+C cancelled it |
+| 30 | `SYS_KBD_GETKEY` | `(KEYPRESS *pOut, bool bWait)` -> bool, false if no key has been pressed and bWait is false |
+| 31 | `SYS_KBD_GETBREAK` | `()` -> bool, CTRL+C has been pressed |
+| 32 | `SYS_KBD_SETBREAK` | `(bool bValue)` -> previous value |
+
+### Mouse
+
+Only in graphics mode.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 33 | `SYS_MOUSE_SHOWPOINTER` | `(bool bShow)` -> bool, false if there is no mouse. Every program starts without the pointer. |
+| 34 | `SYS_MOUSE_GETEVENT` | `(MOUSEEVENT *pOut)` -> bool, false if nothing has happened. Does not wait. |
+| 35 | `SYS_INPUT_WAIT` | `()` Waits for a key or a mouse event, which the program can then get without waiting. Also returns when CTRL+C has been pressed, see `SYS_KBD_GETBREAK`. |
+
+### Serial ports
+
+0 is COM1. The log of the kernel stops while a program uses COM1. The kernel closes the ports when the program ends or starts another one.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 36 | `SYS_SERIAL_OPEN` | `(uint uPort)` -> bool, false if there is no such port |
+| 37 | `SYS_SERIAL_CLOSE` | `(uint uPort)` |
+| 38 | `SYS_SERIAL_READ` | `(uint uPort, void *pOut, uint uBytes)` -> bytes read. Does not wait. |
+| 39 | `SYS_SERIAL_WRITE` | `(uint uPort, const void *pIn, uint uBytes)` -> bool |
+| 40 | `SYS_SERIAL_WAIT` | `(uint uMilliseconds)` Waits until there is something to read, or CTRL+C has been pressed. |
+
+### Time
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 41 | `SYS_TIME_GETTIME` | `(SystemTime *pOut)` |
+| 42 | `SYS_TIME_GETDATE` | `(SystemDate *pOut)` |
+| 43 | `SYS_TIME_GETTICKS` | `()` -> milliseconds since boot |
+| 44 | `SYS_TIME_SLEEP` | `(milliseconds)` -> 1, or 0 when CTRL+C ended it early. Uses no CPU meanwhile. |
+
+### Physical disks
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 45 | `SYS_ATA_GETCHANNELCOUNT` | `()` -> count |
+| 46 | `SYS_ATA_GETCHANNEL` | `(ushort uChannel, SYSCHANNELINFO *pOut)` -> bool |
+| 47 | `SYS_ATA_GETDISK` | `(ushort uChannel, ushort uDisk, ATADISKINFO *pOut)` -> bool |
+| 48 | `SYS_ATA_ZEROSECTORS` | `(ushort uChannel, ushort uDisk, uint uStartSector, uint uCount)` -> bool, uCount <= 255 |
+| 49 | `SYS_ATA_DEBUG` | `()` |
+
+### File system
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 50 | `SYS_SFS_GETDISK` | `(const char *sPath, SYSSFSDISKINFO *pOut)` -> bool |
+| 51 | `SYS_SFS_FORMATSTEP` | `(ushort uChannel, ushort uDisk, uint uStep, uint *uTotalSteps)` -> bool. Call with uStep from 0 to (uTotalSteps - 1) to format a disk. |
+| 52 | `SYS_SFS_GETFREE` | `(const char *sPath, uint *uBytes)` -> bool, free space on the disk |
+| 53 | `SYS_SFS_GETERROR` | `()` -> `SFSERROR_*`, the reason that the last of the calls below failed |
+| 54 | `SYS_SFS_LISTDISKS` | `(SYSDISKINFO *pOut, uint uMaxCount)` -> count, all disks with a letter, by letter |
+| 55 | `SYS_SFS_WRITEBOOT` | `(const char *sPath, const void *pCode, uint uBytes)` -> bool, writes the boot loader "boot\diskboot.bin" to the disk of the path, so that the BIOS can start TediOS from it |
+
+### Files and folders
+
+Paths look like "C:\Folder\File.txt", and always start at the root folder.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 56 | `SYS_FILE_OPEN` | `(const char *sPath, uint uMode)` -> handle, or 0 if it failed |
+| 57 | `SYS_FILE_CLOSE` | `(uint uHandle)` -> bool |
+| 58 | `SYS_FILE_READ` | `(uint uHandle, void *pOut, uint uBytes)` -> bytes read, 0 at the end of the file, or `FILE_ERROR` |
+| 59 | `SYS_FILE_WRITE` | `(uint uHandle, const void *pIn, uint uBytes)` -> bytes written, less than uBytes if it failed |
+| 60 | `SYS_FILE_SEEK` | `(uint uHandle, uint uPosition)` -> bool, not past the end of the file |
+| 61 | `SYS_FILE_GETINFO` | `(const char *sPath, SYSFILEINFO *pOut)` -> bool, also for folders |
+| 62 | `SYS_FILE_DELETE` | `(const char *sPath)` -> bool |
+| 63 | `SYS_DIR_CREATE` | `(const char *sPath)` -> bool |
+| 64 | `SYS_DIR_DELETE` | `(const char *sPath)` -> bool, only if it is empty |
+| 65 | `SYS_FILE_RENAME` | `(const char *sFrom, const char *sTo)` -> bool, renames or moves a file or folder. Only on the same disk, and never into a file that exists. |
+| 66 | `SYS_FILE_SETTIME` | `(const char *sPath, const SYSFILETIME *pModified)` -> bool, when a file or folder was changed |
+| 67 | `SYS_DIR_READ` | `(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)` -> count, 0 at the end. Start with `*uPosition` = 0, the kernel updates it. Returns `FILE_ERROR` if it failed. |
+
+### Programs
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 68 | `SYS_PROGRAM_RUN` | `(const char *sPath, const char *sArguments)` -> PROGRAMRESULT, returns when the program ends |
+| 69 | `SYS_PROGRAM_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROGRAM_RUN` was called with |
+| 70 | `SYS_PROGRAM_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the running program, like "C:\APPS\FILEMAN.BXE". |
+| 71 | `SYS_PROGRAM_GETFOLDER` | `(char *sOut, uint uMaxSize)` the current folder, like "C:\Folder". Empty if it has none. |
+| 72 | `SYS_PROGRAM_SETFOLDER` | `(const char *sPath)` -> bool, a complete path of a folder that exists. A program starts in the current folder of the program that started it. |
+| 73 | `SYS_PROGRAM_START` | `(const char *sPath, const char *sArguments, uint *pId)` -> PROGRAMRESULT, `PROGRAM_EXITED` if it started. It runs at the same time, on a console of its own: see `SYS_PROGRAM_SHOW`. |
+| 74 | `SYS_PROGRAM_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROGRAMRESULT of the program when it ended, `PROGRAM_RUNNING` if the time was up or CTRL+C came first. `PROGRAM_NOT_FOUND` once the kernel has freed a started program: wait before it ends to get its result. |
+| 75 | `SYS_PROGRAM_KILL` | `(uint uId)` -> bool. Ends the program, and the programs that it runs and waits for. For a started program that ended: throws its console away. |
+| 76 | `SYS_PROGRAM_SHOW` | `(uint uId)` -> bool. Brings the console of the program to the front, false if there is no such program. Alt+F1 goes back to the console of the shell. A started program that ended keeps its console until it was shown, see `SYS_PROGRAM_LIST`. |
+| 77 | `SYS_PROGRAM_LIST` | `(PROGRAMINFO *pOut, uint uMaxCount)` -> number of programs, also those that did not fit. Started programs that ended and whose console was not shown yet are `PROGRAMSTATE_ENDED`. |
+| 78 | `SYS_PROGRAM_GETID` | `()` -> the id of this program. |
+
+### Hosted consoles
+
+A program that shows the console of another one, see [HostedConsole](Desktop.md#hostedconsole). `uId` is the program that `SYS_CONSOLE_START` started. Only its host can use these. When the host ends, so does that program.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 79 | `SYS_CONSOLE_START` | `(const char *sPath, const char *sArguments, uint *pId)` -> PROGRAMRESULT, like `SYS_PROGRAM_START`, but this program is the host of its console. A program on it that uses graphics gets the whole screen until it stops. |
+| 80 | `SYS_CONSOLE_GETINFO` | `(uint uId, SYSCONSOLEINFO *pOut)` -> bool. After this, the next change of the console posts a `WINDOWEVENT_CONSOLE`. False once it was killed, its text is gone then. |
+| 81 | `SYS_CONSOLE_READ` | `(uint uId, uint uLine, uint uCount, ushort *pOut)` -> bool. Lines as SYSCONSOLEINFO counts them, uWidth characters each: the low byte is the character, the high one its colors. |
+| 82 | `SYS_CONSOLE_SENDKEY` | `(uint uId, const KEYPRESS *pKey)` -> bool, false if it ended or does not read its keys. |
+| 83 | `SYS_CONSOLE_BREAK` | `(uint uId)` -> bool. CTRL+C, for the program that runs on the console now. |
+
+### Threads of a program
+
+They share its memory, files and console, and run on all CPUs at once. The [functions and classes](Threads.md) only make these calls when a thread has to wait.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 84 | `SYS_THREAD_CREATE` | `(uint uEntryAddress, uint uStackAddress, uint *pId)` -> bool. The thread starts at the entry address with esp at the stack address. The program provides the stack. |
+| 85 | `SYS_THREAD_EXIT` | `(int iExitCode)` ends this thread. The program ends when its last thread did, or when any thread calls `SYS_PROGRAM_EXIT` or crashes. |
+| 86 | `SYS_THREAD_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROGRAMRESULT: `PROGRAM_EXITED` once the thread ended, then its id is gone. `PROGRAM_RUNNING` if the time was up or CTRL+C came, `PROGRAM_NOT_FOUND` if this program has no such thread. |
+| 87 | `SYS_THREAD_GETID` | `()` -> the id of this thread, unique in the whole system. |
+| 88 | `SYS_THREAD_WAITON` | `(const uint *pAddress, uint uExpected, uint uTimeout)` -> `WAITON_*`. Waits until `SYS_THREAD_WAKE` for the address, if it still holds uExpected. A wake can also come for another address: check again. |
+| 89 | `SYS_THREAD_WAKE` | `(const uint *pAddress)` wakes every thread of this program that waits on the address. |
+| 90 | `SYS_THREAD_YIELD` | `()` gives the rest of the time slice to another thread that is ready. |
+| 91 | `SYS_THREAD_CPUCOUNT` | `()` -> the number of CPUs that run threads, 1 or more. That many threads can run at once. |
+
+### Environment variables
+
+Like PATH. Each program has its own, and starts with a copy of those of the program that started it. Names are not case sensitive.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 92 | `SYS_ENV_GET` | `(const char *sName, char *sOut, uint uMaxSize)` -> bool, false if there is no such variable |
+| 93 | `SYS_ENV_SET` | `(const char *sName, const char *sValue)` -> bool, an empty value removes it. False if the name is not valid (letters, digits and _) or there is no room. |
+| 94 | `SYS_ENV_ENUM` | `(uint uIndex, char *sOut, uint uMaxSize)` -> bool, "NAME=value" of each, false after the last |
+
+### Network
+
+TCP/IP over the first network card that is found. An IP address is a `uint` with its 4 numbers as the bytes in memory order, so 10.0.0.1 is 0x0100000A. Ports are normal numbers. A timeout is in milliseconds, and every wait also stops when CTRL+C is pressed. Connections are closed when the program that opened them ends.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 95 | `SYS_NET_GETINFO` | `(SYSNETINFO *pOut)` -> bool, false if there is no network card |
+| 96 | `SYS_NET_CONFIGURE` | `(const SYSNETINFO *pIn)` -> bool, sets uIp, uMask, uGateway and uDns. With uIp 0, asks DHCP and waits up to 10 seconds for an address. False if none came. |
+| 97 | `SYS_NET_PING` | `(uint uIp, uint uTimeout, uint uSequence)` -> round trip in milliseconds, or `NET_TIMEOUT` |
+| 98 | `SYS_NET_RESOLVE` | `(const char *sName, uint *pIp)` -> bool, a name like "example.com", or "10.0.0.1" |
+| 99 | `SYS_NET_CONNECT` | `(uint uIp, uint uPort, uint uTimeout)` -> handle of a TCP connection, 0 if it failed |
+| 100 | `SYS_NET_LISTEN` | `(uint uPort)` -> handle that waits for TCP connections, 0 if it failed |
+| 101 | `SYS_NET_ACCEPT` | `(uint uHandle, uint uTimeout)` -> handle of the next connection, 0 if none came in time |
+| 102 | `SYS_NET_SEND` | `(uint uHandle, const void *pIn, uint uBytes)` -> uBytes, or `NET_ERROR`. Returns when the data is in the send buffer, which can mean waiting for the other side. |
+| 103 | `SYS_NET_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout)` -> bytes, 0 when the other side has closed the connection and everything was read, `NET_TIMEOUT` or `NET_ERROR` |
+| 104 | `SYS_NET_CLOSE` | `(uint uHandle)` -> bool, sends what is left and closes the connection, does not wait |
+| 105 | `SYS_NET_GETPEER` | `(uint uHandle, SYSNETPEER *pOut)` -> bool, both ends of a connection. For UDP: the local port, and where the last datagram came from. |
+| 106 | `SYS_NET_UDP_OPEN` | `(uint uPort)` -> handle for UDP on this local port, 0 picks a free one. 0 if it failed. `SYS_NET_CLOSE` closes it. |
+| 107 | `SYS_NET_UDP_SEND` | `(uint uHandle, uint uIp, uint uPort, const void *pIn, uint uBytes)` -> uBytes, `NET_TIMEOUT` if the receiver was not found, or `NET_ERROR`. At most `NET_UDP_MAX_DATA` bytes. |
+| 108 | `SYS_NET_UDP_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout, SYSNETPEER *pFrom)` -> bytes of one datagram, cut off at uMaxBytes, or `NET_TIMEOUT` / `NET_ERROR`. pFrom can be NULL. |
+
+### System
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 109 | `SYS_REBOOT` | `()` Does not return. |
+| 110 | `SYS_EXIT` | `(int iExitCode)` Ends the program, does not return. |
+| 111 | `SYS_ABORT` | `(const char *sReason)` Ends the program as crashed, does not return. |
+
+## The header of a program
+
+Every `.BXE` file starts with a `PROGRAMHEADER`, from `Source/Common/Program/Start.asm`:
+
+| Member | Meaning |
+|---|---|
+| `uMagic` | `PROGRAM_MAGIC` (0x49444554, the letters `TEDI`) |
+| `uVersion` | The `SYSCALL_VERSION` that it was built with |
+| `uLoadAddress` | `PROGRAM_LOAD_ADDRESS` |
+| `uBSSAddress` | The end of the data in the file, where the memory to clear starts |
+| `uEndAddress` | The end of the memory that the program uses |
+| `uEntryAddress` | Where it starts |
+| `uFlags` | `PROGRAMFLAG_WINDOWS` (1): it uses forms, and has no text to show |
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `PROGRAM_LOAD_ADDRESS` | 0x00180000 | Where a program is in memory. The same as in `link.ld` |
+| `PROGRAM_LIMIT_ADDRESS` | 0x00200000 | Where its area ends |
+| `PROGRAM_STACK_SIZE` | 0x00010000 | The stack, at the top of that area |
+| `PROGRAM_HEAP_ADDRESS` | 0xC0000000 | Where the heap starts. Below it, the kernel has the memory of the PC |
+| `PROGRAM_HEAP_LIMIT` | 0xE0000000 | Where it ends |
+| `MEMORY_PAGE_SIZE` | 4096 | |
+
+## Structures and constants
+
+They are on the page of the part that uses them:
+
+| What | Page |
+|---|---|
+| Colors, `SYSSCREENINFO` | [Console](Console.md), and below |
+| `KEYPRESS`, `KEY_*`, `KEYMOD_*` | [Keyboard](Keyboard.md) |
+| `MOUSEEVENT`, `MOUSEBUTTON_*` | [Mouse](Mouse.md) |
+| `SYSFILEINFO`, `SYSFILETIME`, `SYSDISKINFO`, `FILE_*`, `FILEATTRIB_*`, `DISKTYPE_*`, `SFSERROR_*` | [Files](Files.md) |
+| `ATADISKINFO`, `SYSSFSDISKINFO` | [Disks](Disks.md) |
+| `PROGRAMINFO`, `PROGRAMRESULT`, `PROGRAMSTATE`, `PROGRAM_MAX_*`, `ENV_MAX_*` | [Programs](Programs.md) |
+| `SYSMEMORYINFO` | [Memory and system](System.md) |
+| `SystemTime`, `SystemDate` | [Time](Time.md) |
+| `SYSNETINFO`, `SYSNETPEER`, `NET_*` | [Network](Network.md) |
+| `GRAPHICSMODE`, `GRAPHICS_FONT_*` | [Graphics](Graphics.md) |
+| `SYSDESKTOPINFO`, `SYSWINDOWINFO`, `WINDOWEVENT`, `SYSCONSOLEINFO`, `WINDOW_*`, `WINDOWSTATE_*` | [Desktop and windows](Desktop.md) |
+
+Only these are not used by programs, since the API has them inside:
+
+| Name | What it is |
+|---|---|
+| `SYSSCREENINFO` | The text screen: `uWidth`, `uHeight`, `uX`, `uY`, `uAttrib`, and `uPageBytes`, the size of the buffer for `SYS_SCREEN_READ` and `SYS_SCREEN_WRITE` |
+| `SYSCHANNELINFO` | A channel of the disk controller: `uDisks`, `uMaxDisks`, `bPresent` |
+| `GRAPHICSIMAGE` | What to draw: `pPixels`, the image of the whole screen or window, and the part of it: `uX`, `uY`, `uWidth`, `uHeight` |
+| `WINDOWCREATE` | A new window: `iX`, `iY`, `uWidth`, `uHeight`, `uFlags`, `sTitle` |
+| `WAITON_WOKEN`, `WAITON_TIMEOUT`, `WAITON_INTERRUPTED` | 0, 1 and 2, the results of `SYS_THREAD_WAITON`. The last one is Ctrl+C, or that the program is ending |

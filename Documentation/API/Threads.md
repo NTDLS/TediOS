@@ -1,0 +1,100 @@
+# Threads
+
+`API/Threads.h`, `API/Mutex.h`, `API/MutexGuard.h` and `API/Event.h`. The threads of a program run at the same time, on every CPU, and
+share its memory, files and console.
+
+```cpp
+#include "../../../Common/Program/API.h"
+#include "../../../Common/sprintf.H"
+
+static Mutex gLock;					//These two work as globals.
+static uint guTotal;
+
+static int Count(void *pArgument)
+{
+	const uint uStep = (uint)pArgument;
+	uint uSum = 0;
+	for(uint uNumber = 0; uNumber < 1000000; uNumber += uStep)
+	{
+		uSum++;
+	}
+	MutexGuard Guard(&gLock);		//Until the end of the function.
+	guTotal += uSum;
+	return 0;
+}
+
+extern "C" int ProgramMain(void)
+{
+	const uint uThreads = GetCpuCount();
+	uint *pIds = (uint *)calloc(uThreads, sizeof(uint));
+	for(uint uThread = 0; pIds && uThread < uThreads; uThread++)
+	{
+		CreateThread(Count, (void *)(uThread + 1), &pIds[uThread]);
+	}
+	for(uint uThread = 0; pIds && uThread < uThreads; uThread++)
+	{
+		int iExitCode;
+		if(pIds[uThread])
+		{
+			WaitThread(pIds[uThread], WAIT_FOREVER, &iExitCode);
+		}
+	}
+	printf("\n%u threads counted %u", uThreads, guTotal);
+	free(pIds);
+	return 0;
+}
+```
+
+## Functions
+
+| Function | What it does |
+|---|---|
+| `CreateThread(pFunction, pArgument, &uId, uStackSize = THREAD_STACK_SIZE)` | Runs `int Function(void *pArgument)` in a new thread. `false` if there is no memory |
+| `WaitThread(uId, uTimeout, &iExitCode)` | Waits until it has ended, and frees it. `PROGRAM_EXITED`, `PROGRAM_RUNNING` if the time was up or after Ctrl+C, or `PROGRAM_NOT_FOUND` |
+| `ExitThread(iExitCode)` | Ends this thread, like returning from its function |
+| `GetThreadId()` | The id of this thread |
+| `YieldThread()` | Lets another thread run, if one is ready |
+| `GetCpuCount()` | How many threads can run at once |
+
+- The program ends when `ProgramMain()` returns, or when any thread calls `Exit()`. Wait for your threads first.
+- Wait once for each thread. Without that, its stack stays until the program ends.
+- A stack is `THREAD_STACK_SIZE`, 64 KB, and at least 4 KB.
+- There is no function that ends another thread. Use a variable that it looks at, or an `Event`.
+- `malloc()`, `new` and `printf()` work in all threads. An object like a `File` is for one thread at a time.
+- Threads do not touch [forms and controls](../Forms/Application.md#long-work).
+
+## Mutex
+
+Only one thread at a time can hold it.
+
+| Member | What it does |
+|---|---|
+| `Lock()` | Waits until it is free, and takes it |
+| `TryLock()` | Takes it if it is free, otherwise `false` |
+| `Unlock()` | Gives it back. Only the thread that has it |
+
+It is not recursive: a thread that locks it twice waits for itself, forever. `MutexGuard Guard(&Lock)` locks it, and unlocks it at the end of
+the block.
+
+## Event
+
+A signal that stays on until it is reset. All threads that wait for it go on.
+
+| Member | What it does |
+|---|---|
+| `Set()`, `Reset()` | Turns it on and off |
+| `IsSet()` | It is on |
+| `Wait(uTimeout = WAIT_FOREVER)` | Waits until it is on. `false` if the time was up, or after Ctrl+C |
+
+A `Mutex` or `Event` that is not global or static starts with what was in its memory. Clear it: `memset(&Lock, 0, sizeof(Lock))`. A member of an
+object needs that in the constructor.
+
+## Atomic functions
+
+Each changes a `volatile uint` in one step, and returns what it was:
+
+| Function | What it does |
+|---|---|
+| `AtomicAdd(&uValue, uAdd)` | Adds |
+| `AtomicSwap(&uValue, uNew)` | Sets it |
+| `AtomicCompareSwap(&uValue, uExpected, uNew)` | Sets it only if it is `uExpected` |

@@ -1,0 +1,185 @@
+# Files
+
+`API/File.h` reads and writes a file. `API/FileSystem.h` has everything else: folders, names, sizes and disks.
+
+Paths are complete, like `C:\Folder\File.txt`. [FullPath()](Programs.md#paths) makes one of what the user typed.
+
+## Example
+
+```cpp
+#include "../../../Common/Program/API.h"
+#include "../../../Common/STDLib.H"
+#include "../../../Common/sprintf.H"
+
+//Lists a folder, the current one if none is given.
+static void List(const char *sFolder)
+{
+	SYSFILEINFO Info[16];
+	uint uPosition = 0;				//The kernel keeps its place in here.
+	uint uCount;
+	while((uCount = FileSystem::ReadFolder(sFolder, &uPosition, Info, 16)) != 0 && uCount != FILE_ERROR)
+	{
+		for(uint uFile = 0; uFile < uCount; uFile++)
+		{
+			const SYSFILEINFO *pInfo = &Info[uFile];
+			printf("\n%04d-%02d-%02d %10u %s%s", pInfo->Modified.uYear, pInfo->Modified.uMonth, pInfo->Modified.uDay,
+				pInfo->uSize, pInfo->sName, (pInfo->uAttributes & FILEATTRIB_FOLDER) ? "\\" : "");
+		}
+	}
+	if(uCount == FILE_ERROR)
+	{
+		printf("\n%s: %s", sFolder, FileSystem::LastErrorText());
+	}
+}
+
+extern "C" int ProgramMain(void)
+{
+	char sPath[PROGRAM_MAX_PATH];
+	if(!FullPath(GetArguments(), sPath))
+	{
+		return 1;
+	}
+	List(sPath);
+
+	//Add a line to a log.
+	File Log;
+	const char *sLine = "Listed a folder.\r\n";
+	if(!Log.Open("C:\\List.log", FILE_WRITE | FILE_CREATE | FILE_APPEND) || Log.Write(sLine, strlen(sLine)) != strlen(sLine))
+	{
+		printf("\nC:\\List.log: %s", FileSystem::LastErrorText());
+		return 1;
+	}
+	return 0;						//Log closes itself.
+}
+```
+
+## File
+
+| Member | What it does |
+|---|---|
+| `File()`, `File(sPath, uMode)` | Closed, or opened at once: ask `IsOpen()` |
+| `Open(sPath, uMode)` | Opens it, after closing the one that was open. `false` if it failed |
+| `Close()` | Closes it. The destructor does too |
+| `IsOpen()` | It is open |
+| `Read(pOut, uBytes)` | Returns how many bytes it read, 0 at the end, or `FILE_ERROR` |
+| `Write(pIn, uBytes)` | Returns how many bytes it wrote. Fewer than asked, or `FILE_ERROR`, means that it failed, like on a full disk |
+| `Seek(uPosition)` | Goes to a byte, from 0. `false` past the end |
+
+| Mode | Meaning |
+|---|---|
+| `FILE_READ` | To read |
+| `FILE_WRITE` | To write |
+| `FILE_CREATE` | Makes the file if it does not exist |
+| `FILE_TRUNCATE` | Empties it first. Needs `FILE_WRITE` |
+| `FILE_APPEND` | Starts at the end |
+
+| To | Use |
+|---|---|
+| Read a file | `FILE_READ` |
+| Write a new one, or replace it | `FILE_WRITE \| FILE_CREATE \| FILE_TRUNCATE` |
+| Add to it | `FILE_WRITE \| FILE_CREATE \| FILE_APPEND` |
+| Change a part of it | `FILE_READ \| FILE_WRITE`, with `Seek()` |
+
+A file can be open several times to read, or once to write. Lines end with `\n` or `\r\n`: the bytes are read and written as they are.
+
+## FileSystem
+
+| Member | What it does |
+|---|---|
+| `GetFileInfo(sPath, &Info)` | Everything about a file or folder, a `SYSFILEINFO`. `false` if it does not exist |
+| `ReadFolder(sPath, &uPosition, pInfo, uMaxCount)` | The next files of a folder: how many, 0 at the end, or `FILE_ERROR`. Start with `uPosition = 0`. In no particular order, without `.` and `..` |
+| `CreateFolder(sPath)` | Makes a folder. The one it is in must exist |
+| `DeleteFile(sPath)` | Deletes a file, for good |
+| `DeleteFolder(sPath)` | Deletes an empty folder |
+| `Rename(sFrom, sTo)` | Renames or moves a file or folder, on the same disk. Never replaces one that exists |
+| `SetFileTime(sPath, &Time)` | When it was changed last. The file must be closed |
+| `MakeTemporary(sPath, sOut)`, `Replace(sTemporary, sPath)` | [Saving safely](#saving-without-losing-the-old-file) |
+| `LastError()`, `LastErrorText()` | Why the last call failed, see [Errors](#errors) |
+| `ListDisks(pOut, uMaxCount)` | All disks with a letter, as `SYSDISKINFO`. Returns how many |
+| `GetFreeSpace(sPath, &uBytes)` | The free space of the disk of a path |
+| `GetDisk(sPath, &Info)`, `FormatDisk(...)`, `WriteBootCode(...)` | See [Disks](Disks.md) |
+
+While a folder is read, do not make or delete files in it: collect the names first.
+
+### SYSFILEINFO
+
+| Member | Meaning |
+|---|---|
+| `sName` | The name, without the path. Up to `FILE_MAX_NAME` (96) with the 0 |
+| `uAttributes` | `FILEATTRIB_FOLDER` (2), `FILEATTRIB_READONLY` (4). `FILEATTRIB_USED` (1) is always there |
+| `uSize` | In bytes, 0 for a folder |
+| `Created`, `Modified` | A `SYSFILETIME`: `uYear`, `uMonth`, `uDay`, `uHour`, `uMinute`, `uSecond` |
+
+### SYSDISKINFO
+
+| Member | Meaning |
+|---|---|
+| `cLetter` | Like `'C'` |
+| `uType` | `DISKTYPE_HARD` (1), `DISKTYPE_CD` (2) or `DISKTYPE_BOOT` (3) |
+| `bReadOnly` | It can not be written |
+| `uCapacity` | In bytes, 0 if it is not known, like for a CD |
+| `uFree` | In bytes |
+
+`CD_DISK_LETTER` is `'D'`, and `BOOT_DISK_LETTER` is `'X'`.
+
+## Saving without losing the old file
+
+Writing over a file loses it when the disk is full or the power goes off. Write a new one next to it first:
+
+```cpp
+static bool SaveText(const char *sPath, const char *sText)
+{
+	char sTemporary[PROGRAM_MAX_PATH];
+	if(!FileSystem::MakeTemporary(sPath, sTemporary))
+	{
+		return false;
+	}
+	File Out;
+	const uint uLength = strlen(sText);
+	const bool bOk = Out.Open(sTemporary, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE) && Out.Write(sText, uLength) == uLength;
+	Out.Close();
+	if(!bOk || !FileSystem::Replace(sTemporary, sPath))
+	{
+		FileSystem::DeleteFile(sTemporary);
+		return false;
+	}
+	return true;
+}
+```
+
+`MakeTemporary()` only makes up a name that does not exist yet. `Replace()` gives the new file the name of the old one.
+`TextDocument::Save()` and `ImageWriter::Save()` do all of this.
+
+## Errors
+
+`LastErrorText()` is a sentence to show to the user. `LastError()` is one of these. Ask right after the call that failed, before closing
+or deleting anything: each call changes it.
+
+| Error | Value | Meaning |
+|---|---|---|
+| `SFSERROR_NONE` | 0 | It worked |
+| `SFSERROR_NO_DISK` | 1 | There is no formatted disk with that letter |
+| `SFSERROR_NOT_FOUND` | 2 | The file does not exist |
+| `SFSERROR_PATH_NOT_FOUND` | 3 | One of the folders in the path does not exist |
+| `SFSERROR_INVALID_NAME` | 4 | The name is not valid |
+| `SFSERROR_EXISTS` | 5 | There is a file or folder with that name |
+| `SFSERROR_IS_FOLDER` | 6 | It is a folder, not a file |
+| `SFSERROR_NOT_FOLDER` | 7 | It is a file, not a folder |
+| `SFSERROR_NOT_EMPTY` | 8 | The folder is not empty |
+| `SFSERROR_IN_USE` | 9 | The file is open |
+| `SFSERROR_READ_ONLY` | 10 | The file or the disk can not be written |
+| `SFSERROR_DISK_FULL` | 11 | The disk is full |
+| `SFSERROR_DISK_ERROR` | 12 | The disk could not be read or written |
+| `SFSERROR_DAMAGED` | 13 | The file system on the disk is damaged |
+| `SFSERROR_TOO_MANY_FILES` | 14 | No more files can be open: 16 in all programs together, and 16 on the CD |
+| `SFSERROR_INVALID_PARAMETER` | 15 | Something else in the call is wrong |
+| `SFSERROR_NO_DISC` | 16 | The CD drive is empty |
+| `SFSERROR_NOT_SUPPORTED` | 17 | The disc has another kind of contents, like music |
+| `SFSERROR_NOT_SAME_DISK` | 18 | Moving to another disk: copy and delete instead |
+| `SFSERROR_INTO_ITSELF` | 19 | Moving a folder into itself, or a folder in it |
+
+## Names
+
+Up to 95 characters. `\` and `/` separate folders, so a name can not have them, and neither a `:` or control characters. `.` and `..` are not
+names for the kernel: `FullPath()` takes them out. Capitals are kept, but `Notes.txt` and `NOTES.TXT` are the same file. The
+[format of the disk](../Kernel/SFS-Format.md) has the details.

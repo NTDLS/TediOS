@@ -1,0 +1,76 @@
+# Boot
+
+TediOS has its own boot loader, in `Images/Source`. It starts from a CD, a USB stick, or a hard disk that `install` has
+prepared. All three use the same second stage, `Loader.asm`.
+
+| Starts from | First stage | The loader finds the files | Disk `X:` has |
+|---|---|---|---|
+| CD | `CDBoot.asm`, the file `boot\cdboot.bin` | in a list that `ImageBuilder` writes into it | `apps\shell.bxe` |
+| USB stick | `DiskBoot.asm`, `boot\diskboot.bin` written by `ImageBuilder` | with the Simple File System: `\kernel.bin`, `\apps\shell.bxe` | `apps\shell.bxe` |
+| Hard disk | `DiskBoot.asm`, `boot\diskboot.bin` written by `install` | with the Simple File System: `\kernel.bin`, `\apps\shell.bxe` | `apps\shell.bxe` |
+
+## Steps
+
+1. The BIOS loads the first stage to `0x7C00`: the first sector of a disk, or the first 2048 bytes of the boot file of a
+   CD. It loads the loader to `0x8000`, with the extended disk functions of the BIOS (`INT 13h`, `42h`).
+2. The loader turns on the memory above 1 MB (the A20 line), and asks the BIOS for its memory map (`INT 15h`, `E820h`).
+3. It loads the kernel to 1 MB. The header of the kernel, in `Start.asm`, says where its memory ends: `'KRNL'` and the end
+   address, in the first 64 bytes.
+4. It loads the files for disk `X:` after that, each at the start of a page. They must end below 4 MB, where the memory
+   manager starts. The kernel copies them to a disk in memory at once, so this is only room for the boot. The build checks this for the CD, and the loader for all three.
+5. It switches to 32-bit protected mode and jumps to the kernel, with `EAX = 'BOOT'` and `EBX` = the address of the
+   `BOOTINFO` (`Source/Apps/Kernel/Source/Core/BootInfo.h`, at `0x1000`).
+6. `Start.asm` clears the zeroed data of the kernel and calls `main()`. The kernel copies the files to the read-only disk
+   `X:` (`CreateBootDisk()` in `SimpleFileSystem.cpp`), and starts `X:\apps\shell.bxe`.
+
+What the kernel does after that is in [Kernel](README.md#the-start).
+
+The loader reads sectors to a buffer below 1 MB, and copies them up with segments that have a limit of 4 GB ("unreal
+mode"). Messages like "The boot disk could not be read." come from the first stage or the loader, before the kernel runs.
+
+## The header of the loader
+
+`ImageBuilder` finds it by the text `TLDR`, 4 bytes into the loader. On a hard disk and a USB stick it stays empty.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | `TLDR` |
+| 4 | 2 | Sector size of the boot drive: 2048 on a CD, otherwise 512 |
+| 6 | 2 | Number of files. 0: read the Simple File System instead |
+| 8 | 256 * 64 | The files, the first is the kernel: the first sector (4 bytes), the size (4 bytes), the name like `apps/shell.bxe` (56 bytes, with a null) |
+
+The loader does not read ISO 9660: the build knows where it put each file on the CD, and that each file is in one piece.
+
+Names on the images are letters, digits and `_`, with one dot, up to 30 characters: ISO 9660 level 2 on the CD, in lower
+case. The stick keeps them as they are in the folder `FileSystem` of the source, like `Apps\EXPLORE.BXE` and `System\Icons\Warning_32.png`.
+
+## A hard disk
+
+The [Simple File System](SFS-Format.md) reserves the first 64 sectors (32 KB). `install` writes `boot\diskboot.bin` there with
+`FileSystem::WriteBootCode()`: only the code of the first sector, which is also the superblock, so its code must end before
+offset 404. The kernel keeps the rest of the superblock, adds the boot signature and updates the checksum. Formatting
+removes the boot loader again.
+
+The kernel and the shell come from the same CD as the loader, so the three always match. Run `install` again after
+rebuilding.
+
+## A USB stick
+
+`ImageBuilder` writes a disk with the Simple File System, set up like a hard disk after `install`: `boot\diskboot.bin`
+in the superblock and the 63 sectors after it, then the files. The loader starts it the same way. Once the kernel runs,
+it reads and writes the stick through the BIOS (`Drivers/BiosDisks.cpp`), and it gets the next free letter like any
+other disk. Windows can not read it.
+
+- The superblock has one partition in the place of the partition table (offset 446): active, of type `0xDA` ("not a
+  file system"), from sector 1 to the end. Some BIOSes only start a USB stick as a hard disk when it has one. TediOS
+  does not use it, and the type keeps Windows from offering to format the stick.
+- The image is 32 MB, `USB_SIZE` (in MB) before `Images\Build.bat` makes it larger, up to 4 GB. A larger stick works,
+  TediOS only uses the size of the image; on a smaller one the file system does not fit, and it gets no letter.
+- The kernel keeps what it read last from such a disk in a cache of 512 KB, because a call of the BIOS is slow. Writes go
+  to the stick at once.
+- To test it without a PC: Bochs starts from an emulated stick with its other BIOS, `romimage: file="i440fx.bin"`,
+  `boot: usb`, `pci: enabled=1, chipset=i440fx, slot1=usb_ehci` and
+  `usb_ehci: enabled=1, port1=disk, options1="speed:high, path:TediOS.img, proto:bbb"`. That BIOS uses the I/O APIC, see
+  `Smp::DropBiosInterrupts()`.
+- The same files give exactly the same image: every file has the date 2000-01-01, and the UID in the superblock comes
+  from their contents.

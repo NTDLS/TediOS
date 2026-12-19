@@ -1,0 +1,164 @@
+# Scheduler
+
+How TediOS runs programs at the same time, on every CPU, without using the CPU to wait. The code is in `Core/Scheduler.cpp`, `Core/Loader.cpp` and
+`Core/Smp.cpp` of the kernel.
+
+## The idea
+
+- **Nothing polls.** Whatever waits sleeps until something happens. A program that waits for a key, the network or a time uses no CPU.
+- **Programs run at the same time**, and one in the background keeps running.
+- **All CPUs are used.** This is where TediOS started: reversing SHA1 hashes is work for as many CPUs as there are.
+- **The kernel stays simple.** Its code runs on the first CPU only, and is never interrupted by another thread.
+
+Not goals: priorities, real-time guarantees, and swapping memory to disk.
+
+## Threads
+
+A `THREAD` is something that runs. Each has its own kernel stack, for its system calls and interrupts.
+
+| Thread | What it does |
+|---|---|
+| Boot | The code that started the kernel. It runs the shell |
+| Idle, one for each CPU | Halts the CPU when nothing can run |
+| Network | Handles received frames, and the timers of DHCP and TCP |
+| Consoles | Switches between consoles, since the video BIOS has to set the mode |
+| Reaper | Frees started programs that have ended |
+| Desktop input | Reads keys and the mouse while a desktop is in front |
+| Programs | At least one for each |
+
+| State | Value | Meaning |
+|---|---|---|
+| `THREAD_READY` | 1 | It can run, and waits for a CPU |
+| `THREAD_RUNNING` | 2 | It runs |
+| `THREAD_BLOCKED` | 3 | It waits for something |
+| `THREAD_DEAD` | 4 | It has ended, and has to be freed |
+
+`STACK_GUARD` is a value at the bottom of every kernel stack. The scheduler looks if it is still there, to catch a stack that was too small.
+
+## Processes
+
+A `PROCESS` is a running program: its address space, its threads and everything it has open. There is no limit but memory. Process 0 is the kernel.
+
+- `SYS_PROGRAM_RUN` makes a child process and waits for it. The child shares the console of its parent, and the parent frees it.
+- `SYS_PROGRAM_START` gives the program a console of its own, and returns. The Reaper frees it when it has ended and its console was looked at.
+- A program starts with a copy of the variables of the program that started it, in the same folder, and on the same desktop.
+- Files, ports, connections and windows belong to the process, and are closed when it ends.
+
+**How one ends.** When `ProgramMain()` returns, a thread exits or crashes, or the program is killed, the first reason is kept and every thread is
+marked and interrupted. Each ends on its way back to the program, never in the middle of a system call, so that locks and buffers of the kernel
+stay whole. The last one wakes whoever waits for the program. This also works for a program that never makes a system call.
+
+**Address spaces.** Every process has its own page directory. The kernel part is the same in all of them, with tables that are made at the start,
+so that a change is seen everywhere. Each program is at 0x180000, and has its heap at 0xC0000000. A switch only loads the address space when the
+process changes.
+
+## Waiting
+
+A `WAITQUEUE` is the one way to wait:
+
+```cpp
+uint uSeen = Queue.uGeneration;
+while(!Condition())
+{
+	if(Scheduler::Wait(&Queue, uSeen, uTimeout, true) != WAKE_EVENT)
+	{
+		break;
+	}
+	uSeen = Queue.uGeneration;
+}
+```
+
+The queue counts its wakes. Reading the count before the condition makes `Wait()` return at once when a wake came in between, so none is ever
+missed. The last parameter says whether Ctrl+C and the end of the program stop the wait.
+
+| Result | Value | Meaning |
+|---|---|---|
+| `WAKE_EVENT` | 1 | `Scheduler::WakeAll()` was called for the queue. Look at the condition again |
+| `WAKE_TIMEOUT` | 2 | The time is up |
+| `WAKE_KILLED` | 3 | Ctrl+C, or the program is ending |
+
+Interrupt handlers call `WakeAll()`, and never wait.
+
+**MUTEX**, with `Scheduler::Lock()` or `MutexGuard`, is for code that waits while it uses something. The thread that has it can take it again.
+`gStorageLock` is held by every system call for disks and files, and `gNetQuestionLock` by ping, DNS and DHCP. A program that is ended gives its
+locks back (`Scheduler::Abandon()`).
+
+## Switching
+
+`SwitchTo()` in `Core/Start.asm` saves the registers on the kernel stack of one thread and takes them from another. Threads only switch:
+
+- when one waits, and
+- on the way back to a program, after a system call or an interrupt.
+
+A program that does not wait gets `TIME_SLICE` (10 ms) while others are ready. The timer marks that, and the switch happens when its interrupt returns
+to the program. Kernel threads are never cut off.
+
+**The FPU** belongs to the thread. Its registers are saved when a thread that used it is switched out, and only loaded again at its next FPU
+instruction, which causes a trap (`HandleFpuTrap()`). A thread that never uses it costs nothing.
+
+## Time
+
+The timer interrupts every millisecond. `GetTickCount()` comes from the time stamp counter of the CPU, measured against the timer at the start: Hyper-V
+leaves out most interrupts while the CPU halts, so a clock that counted them ran ten times too slow. Counting is only for a CPU without that counter.
+
+`Sleep()` waits without using the CPU. `Delay()` is the loop for drivers that need a few microseconds.
+
+## Several CPUs
+
+The ACPI tables list the CPUs. The first one starts the others after the boot disk was made, each with an idle thread, its own TSS and the timer of its
+local APIC, every 5 ms (`TIMER_PERIOD`).
+
+**Kernel code only runs on the first CPU.** The others only run code of programs. A program that makes a system call or fails on another CPU first moves
+to the first one (`MoveToFirstCpu()`). Interrupts of devices also only go to the first CPU. So everything in the kernel works like with one CPU:
+turning interrupts off keeps everything else out, and no driver needs locks against other CPUs. Programs that calculate hardly use the kernel,
+and get nearly all of every CPU.
+
+Three calls that only read a value run where the program is: `SYS_KBD_GETBREAK`, `SYS_TIME_GETTICKS` and `SYS_PROGRAM_GETID`. Programs ask for
+Ctrl+C in their inner loops, and that would crowd the first CPU.
+
+- **Two queues** of threads that are ready, with one spin lock. The kernel queue has threads that go on in the kernel, for the first CPU. The program
+  queue has threads on their way back to their program, for every CPU.
+- A program that used up its time on the first CPU moves to one that is idle.
+- A CPU without work halts. A CPU that puts a thread in a queue wakes it with `APIC_WAKE_VECTOR`. The blue screen stops all with `APIC_STOP_VECTOR`.
+- A CPU finds its own data (`PERCPU`) by the TSS that it has loaded.
+- Only the first CPU changes page tables, and it only adds pages while a program runs. So no CPU has to be told to forget one. If the heap ever gets
+  smaller, that is needed.
+- During a call of the video BIOS the first CPU takes no interrupts of the others, which go on running programs.
+
+Without ACPI tables or with one CPU, the APIC is not used.
+
+## Threads of programs
+
+A program makes threads with `SYS_THREAD_CREATE`, on a stack that it provides. They share its address space.
+
+`Mutex` and `Event` are in the memory of the program, and change with atomic instructions. Only a thread that has to wait calls the kernel:
+`SYS_THREAD_WAITON` sleeps if a value is still the one that the program saw, and `SYS_THREAD_WAKE` wakes those that wait for that address. In other
+systems this is called a futex. Both calls run on the first CPU, so no wake can come between looking at the value and going to sleep. A lock that
+nobody waits for makes no system call, which would move the thread to the first CPU.
+
+## Consoles
+
+Every program has a console: a text screen, a flag for Ctrl+C, and a program that gets the keys. The one in front is on the screen. The others keep
+their text in memory. `Drivers/Consoles.h` has the details.
+
+- Reading keys or the mouse waits until the console is in front. Writing text does not.
+- A program in graphics mode keeps its picture. Its drawing waits while it is in the background.
+- Keys that were not read yet are dropped at a switch: they were meant for the old console.
+- Alt+F1 goes to the console of the first shell, `SYS_PROGRAM_SHOW` to any other.
+- A started program that has ended keeps its console until it was shown.
+- The log says which console text comes from.
+
+## Measured
+
+In Hyper-V with 4 CPUs, `hashcol zzzz` takes 60.5 seconds with one thread and 19.1 seconds with four. The shell and editing stay quick meanwhile.
+Wiping a disk of 256 MB takes 3.5 seconds with DMA.
+
+## Looking at it
+
+Scroll Lock writes all threads to the [log](../Guide/Running.md#the-log): the process, the state, the system call, and what each waits for. `ps` shows
+the programs.
+
+## Known limits
+
+- The error of the last file system call is shared by all programs (`SYS_SFS_GETERROR`). Ask for it right away.
+- A long operation in the kernel that does not wait holds back all other system calls.

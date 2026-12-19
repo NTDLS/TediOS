@@ -1,0 +1,127 @@
+# Simple File System
+
+The disk format of TediOS. The driver is `Source/Apps/Kernel/Source/FileSystems/SimpleFileSystem.cpp`.
+
+This is version 2. Version 1 only had names. Its disks get no drive letter, and have to be formatted again with `diskman`.
+
+## Layout
+
+A disk is divided into blocks, numbered from 0. The block size is chosen by the size of the disk, from 512 to
+8192 bytes.
+
+| Area | First block | Size |
+|---|---|---|
+| Superblock, then space for a boot loader | 0 | 32 KB (64 sectors), see [Boot.md](Boot.md) |
+| Block map | `uStartingBlock` | `uMapBlocks` |
+| Files and folders | `uStartingBlock + uMapBlocks` | the rest of the disk |
+
+The root folder starts in the first block after the map, and can grow like any other file.
+
+For the two Bochs disks:
+
+| | Disk 0 (32 MB) | Disk 1 (2 GB) |
+|---|---|---|
+| Block size | 2048 | 4096 |
+| Total blocks | 16380 | 524286 |
+| Block map | blocks 16 - 47 | blocks 8 - 519 |
+| Root folder | block 48 | block 520 |
+| Space not available for files | 0.3% | 0.1% |
+
+## Superblock (sector 0, 512 bytes)
+
+The magic number, version and block sizes stay where they are, so both versions can be recognized.
+
+| Offset | Size | Field | Notes |
+|---|---|---|---|
+| 0 | 404 | Reserved | Boot code, written by `install` |
+| 404 | 4 | `uMapBlocks` | Was `uDataBlocks` |
+| 408 | 4 | `uRootBlock` | First block of the root folder. Was `uIndexBlocks` |
+| 412 | 2 | `uMagicNumber` | 128 |
+| 414 | 2 | `uVersion` | 2 |
+| 416 | 4 | `uTotalBlocks` | All blocks on the disk, including block 0 |
+| 420 | 4 | `uStartingBlock` | First block of the map |
+| 424 | 2 | `uBlockSize` | In bytes |
+| 426 | 2 | `uSectorsPerBlock` | |
+| 428 | 2 | `uChecksum` | Sum of all 256 words in the sector, calculated with this field as 0 |
+| 430 | 4 | `uUID` | |
+| 434 | 4 | Reserved | 0. Was `uUsableCapacity` |
+| 438 | 8 | `sSignature` | `"TediSFS"` and a null |
+| 446 | 64 | Reserved | Partition table |
+| 510 | 2 | `uBootSignature` | `0xAA55` if the disk starts TediOS, the BIOS needs it |
+
+A disk is only used if the magic number, signature, version and checksum are all correct, and the layout fits on
+the disk.
+
+## Block map
+
+One `uint` for each block on the disk. It shows which blocks are free, and links the blocks of a file together.
+
+| Value | Meaning |
+|---|---|
+| `0x00000000` | Free |
+| `0xFFFFFFFF` | In use, last block of the file |
+| `0xFFFFFFFE` | Not available: boot area and the map itself |
+| `0xFFFFFFFD` | Bad block |
+| anything else | In use, the number of the next block of the file |
+
+Example, a file of 5000 bytes on disk 0 needs three blocks of 2048 bytes. They do not have to be next to each other:
+
+    Folder entry:  uFirstBlock = 100, uSize = 5000
+    Map[100] = 101
+    Map[101] = 250
+    Map[250] = 0xFFFFFFFF
+
+## Folder entry (128 bytes)
+
+A folder is a chain of blocks that contain these entries. An entry with the folder attribute points to the first block of
+another folder, so folders can be nested. There are no entries for `.` and `..`, programs resolve those themselves.
+
+| Offset | Size | Field | Notes |
+|---|---|---|---|
+| 0 | 96 | `sName` | Up to 95 characters and a null |
+| 96 | 2 | `uAttributes` | 0 = entry is free, 0x0001 = used, 0x0002 = folder, 0x0004 = read-only |
+| 98 | 2 | Reserved | 0 |
+| 100 | 4 | `uFirstBlock` | 0 if the file is empty |
+| 104 | 4 | `uSize` | In bytes. Not used for folders, their size follows from their blocks |
+| 108 | 8 | `Created` | `ushort` year, then one byte each for month, day, hour, minute, second and 0 |
+| 116 | 8 | `Modified` | The same |
+| 124 | 4 | Reserved | 0 |
+
+- A free entry can be reused and does not mark the end of the folder. The end is the end of the last block.
+- Names do not contain the drive letter. It is only assigned at startup and changes when disks are added or removed.
+- Names keep their case, but are compared without it. They cannot contain `\`, `/`, `:` or control characters.
+
+## Order of writing
+
+If the computer stops halfway, the worst result must be some lost space, never two files that share a block.
+
+- **Create or extend:** write the data, then the map, then the folder entry.
+- **Delete:** clear the folder entry, then free the blocks in the map.
+
+Lost blocks are in use in the map but not part of any file. A check command could find and free them, but there is none yet.
+
+This relies on the disk writing in the order that it is told to. A disk with a write cache can change the order when it loses
+power, the driver does not flush that cache.
+
+## Limits
+
+- The driver uses at most the first 4 GB of a disk. The format itself allows more.
+- Files smaller than 4 GB.
+- Finding a position in a file means following the map from the first block. This is fast when reading from start to end, and
+  slower when jumping around in a large file.
+- 16 files can be open at the same time, in all programs together (`SFS_MAX_OPEN_FILES`). A file can be open several times for reading, or
+  once for writing.
+
+## Programming interface
+
+Programs use [File and FileSystem](../API/Files.md), which make the [system calls](../API/SystemCalls.md#files-and-folders) `SYS_FILE_*`, `SYS_DIR_*` and
+`SYS_SFS_*`. Paths must be complete, like `C:\Folder\File.txt`. `/` also works, and a path without a letter is on the first disk.
+
+The kernel closes all files of a program when it ends or crashes.
+
+## Notes about the driver
+
+- Disk `X:` has the same format, but is in memory. The kernel creates it at startup from the files that the boot loader has loaded, and
+  then makes it read-only.
+- The map of disk 1 is 2 MB, so the driver keeps only the block it is working on in memory.
+- Read and write errors are returned to the program, they do not show the Blue Screen of Death.

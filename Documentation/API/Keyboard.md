@@ -1,0 +1,85 @@
+# Keyboard
+
+`API/Keyboard.h`. For programs without forms. A control gets the same `KEYPRESS` in `OnKeyDown()`.
+
+```cpp
+#include "../../../Common/Program/API.h"
+#include "../../../Common/sprintf.H"
+
+extern "C" int ProgramMain(void)
+{
+	char sName[40];
+	int iLength;
+	printf("\nYour name: ");
+	if(!Keyboard::GetText(sName, sizeof(sName), &iLength))
+	{
+		return 1;			//Ctrl+C.
+	}
+	printf("\nHello %s. Arrows move, Esc ends.\n", sName);
+
+	int iPosition = 0;
+	KEYPRESS Key;
+	for(;;)
+	{
+		Keyboard::GetKey(&Key);
+		if(Key.uKey == KEY_ESCAPE || Keyboard::KillCommand())
+		{
+			break;
+		}
+		iPosition += (Key.uKey == KEY_ARROWRIGHT) ? 1 : (Key.uKey == KEY_ARROWLEFT) ? -1 : 0;
+		printf("\r%d   ", iPosition);
+	}
+
+	printf("\nReally stop (Y/N)? ");
+	return Keyboard::GetAnswer("YN") == 'Y' ? 0 : 1;
+}
+```
+
+| Member | What it does |
+|---|---|
+| `GetText(sOut, iMaxSize, &iLength)` | Lets the user type a line, until Enter. Returns `sOut`, or `NULL` after Ctrl+C |
+| `GetKey()` | Waits for a key and returns its character, 0 for keys like the arrows |
+| `GetKey(&Key)` | Waits for a key, with all about it |
+| `TryGetKey(&Key)` | `false` at once if no key was pressed |
+| `GetAnswer(sKeys)` | Waits for one of these capital letters and shows it. 0 after Ctrl+C |
+| `Pause(sText)` | Shows a text and waits for a key |
+| `KillCommand()` | Ctrl+C was pressed |
+| `KillCommand(bValue)` | Sets that, and returns what it was. `false` forgets a Ctrl+C |
+
+## KEYPRESS
+
+| Member | Meaning |
+|---|---|
+| `cCharacter` | What the key types, with Shift and Caps Lock in it. 0 if it types nothing, and always 0 while Ctrl or Alt is down |
+| `uKey` | Which key it is, see below |
+| `uModifiers` | `KEYMOD_SHIFT` (1), `KEYMOD_CTRL` (2) and `KEYMOD_ALT` (4) that were down |
+
+Use `cCharacter` for text, and `uKey` for everything else. A shortcut like Ctrl+S is
+`Key.uKey == KEY_S && (Key.uModifiers & KEYMOD_CTRL)`.
+
+| Keys | Names |
+|---|---|
+| Letters | `KEY_A` to `KEY_Z` |
+| Function keys | `KEY_F1` to `KEY_F12` |
+| Arrows | `KEY_ARROWUP`, `KEY_ARROWDOWN`, `KEY_ARROWLEFT`, `KEY_ARROWRIGHT` |
+| Around them | `KEY_HOME`, `KEY_END`, `KEY_PAGEUP`, `KEY_PAGEDOWN`, `KEY_INSERT`, `KEY_DELETE` |
+| Others | `KEY_ESCAPE`, `KEY_BACKSPACE`, `KEY_TAB`, `KEY_RETURN`, `KEY_SPACE` |
+
+Digits and other signs have no name: use `cCharacter`. The values are the scan codes of the keyboard, so `KEY_A` is 30 and not `'A'`.
+Home, the arrows and the other keys of that block have 128 added to theirs.
+
+The numeric keypad types numbers. Without Num Lock, or with Shift, it has the arrows and the keys around them. Its Enter is
+`KEY_RETURN`.
+
+A program does not get Shift, Ctrl, Alt and the lock keys by themselves, nor Alt+F1, which goes to the shell. The layout is US English.
+
+## Ctrl+C
+
+Ctrl+C does not end a program, and is not a key. It ends most waits (`Sleep()`, the network, `WaitForInput()`), and from then on
+`KillCommand()` is `true`. A program looks at it in its loops and ends by itself:
+
+```cpp
+for(uint uBlock = 0; uBlock < uBlocks && !Keyboard::KillCommand(); uBlock++)
+```
+
+`KillCommand(false)` forgets it, to go on after asking the user something.

@@ -1,0 +1,77 @@
+# Source map
+
+```
+Build.bat, BuildTools.bat, ...   See Building
+Documentation                    This
+Emulators                        The settings and logs of Bochs and Hyper-V
+FileSystem                       What is on the disks of TediOS
+Images                           The boot loaders, and the CD and USB images
+Obj                              Compiled objects, can be deleted
+Source
+    Apps                         A folder for each program
+        Kernel                   The operating system itself
+        Shell                    The command line
+        ...
+    Common                       What programs share
+        Program                  The library for programs: the start, and API
+        Forms                    Forms and controls
+        ...
+Tools                            The tools for Windows, in C#
+```
+
+## Source\Apps\Kernel\Source
+
+| Folder | What is in it |
+|---|---|
+| `Core` | The processor, memory, programs, threads, system calls, the start |
+| `Drivers` | The screen, keyboard, mouse, timer, serial ports, disks |
+| `FileSystems` | The [Simple File System](../Kernel/SFS-Format.md), the one of CDs, and open files |
+| `Network` | Network cards and TCP/IP |
+| `Desktop` | Desktops: the windows of several programs on one screen |
+
+See [Kernel](../Kernel/README.md).
+
+## Source\Apps
+
+[Programs](Programs.md) describes each of them. Like all programs, the shell runs in user mode.
+
+## Source\Common
+
+Compiled into every program, and most of it into the kernel:
+
+| File | What is in it | Page |
+|---|---|---|
+| `SysCall.H` | The contract between the kernel and the programs: every system call, structure and constant | [System calls](../API/SystemCalls.md) |
+| `STDLib`, `String`, `sprintf`, `float`, `Math`, `VAList.H`, `Types.h` | What a standard library would have | [Text and numbers](../API/Text.md) |
+| `setjmp`, `memcpy.S`, `memset.S`, `memmove.S`, `djmd.S`, ... | Parts in assembly | |
+| `Crc32` | CRC-32 | [Hashes](../Libraries/Hashes.md) |
+| `OS.h` | `OS_NAME` and `OS_VERSION` | |
+| `Toolchain.bat`, `BuildProgram.bat` | For the build | [Building](Building.md) |
+
+Libraries, which a program names in its `Build.bat`:
+
+| Folder | What is in it | Page |
+|---|---|---|
+| `Program` | `Start.asm` and `link.ld` of every program, and `API`. Always there, not named | [API](../API/README.md) |
+| `Forms` | Forms and controls | [Forms](../Forms/README.md) |
+| `Imaging` | PNG and BMP pictures, icons | [Imaging](../Libraries/Imaging.md) |
+| `ImageWriter` | Saving pictures | [Imaging](../Libraries/Imaging.md#saving) |
+| `Data` | JSON, YAML and XML | [Data](../Libraries/Data.md) |
+| `Zip`, `Zlib` | Zip files. [zlib](https://zlib.net/) is from others, unchanged | [Zip](../Libraries/Zip.md) |
+| `Packets` | Messages over TCP | [Packets](../Libraries/Packets.md) |
+| `SHA1` | SHA1 hashes | [Hashes](../Libraries/Hashes.md) |
+| `Associations` | Which program opens a file | [Associations](../Libraries/Associations.md) |
+| `UI` | The whole screen, without forms | [UI](../Libraries/UI.md) |
+
+Each library is compiled in a folder of its own, so the names of its files never get in the way of those of a program.
+
+## Tools
+
+| Folder | What it is |
+|---|---|
+| `ProgramBuilder` | Compiles the kernel and the programs |
+| `ImageBuilder` | Makes the CD and USB images, and the disks for Bochs |
+| `RunHyperV` | Starts TediOS in Hyper-V |
+| `SendFile` | Sends a file over a serial port |
+| `FileTransfer` | The client of `fileserv`: `App` with windows, `Cli` for the command line (`tft`), `Protocol` for both |
+| `Bin` | All of them, built |
