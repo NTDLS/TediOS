@@ -380,39 +380,9 @@ void Raster::AddTriangle(const RASTERPOINT *pA, const RASTERPOINT *pB, const RAS
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//TEMP
-float gTimes[8];
-uint gMark[2];
-static uint Micro(void) { uint uLow, uHigh; __asm__ __volatile__ ("rdtsc" : "=a"(uLow), "=d"(uHigh)); return (uLow >> 11) | (uHigh << 21); }
-void TimeFrom(void) { gMark[0] = Micro(); }
-void TimeTo(int i) { const uint uNow = Micro(); gTimes[i] += ((float)(int)(uNow - gMark[0]) - gTimes[i]) * 0.05f; gMark[0] = uNow; }
-struct BANDSTAT { uint uStack; uint uFirst; uint uLast; uint uBusy; uint uBands; } gStats[8], gShown[8];
-uint gRunFrom, gRunLength;
-volatile uint gStatLock;
-static void BandStat(uint uFrom, uint uTo)
-{
-	const uint uStack = (uint)__builtin_frame_address(0) >> 16;
-	while(__sync_lock_test_and_set(&gStatLock, 1)) { }
-	for(int i = 0; i < 8; i++)
-	{
-		if(gStats[i].uStack == uStack || gStats[i].uStack == 0)
-		{
-			if(!gStats[i].uStack) { gStats[i].uStack = uStack; gStats[i].uFirst = uFrom; }
-			gStats[i].uLast = uTo; gStats[i].uBusy += uTo - uFrom; gStats[i].uBands++;
-			break;
-		}
-	}
-	__sync_lock_release(&gStatLock);
-}
-//TEMP END
-__attribute__((force_align_arg_pointer)) void Raster::DrawBandTimed(void *p, int i) { const uint u = Micro(); DrawBand(p, i); if(((Raster *)p)->iWidth > 400) BandStat(u, Micro()); }	//TEMP
 void Raster::End(WorkerPool *pPool)
 {
-	TimeTo((this->iWidth > 400) ? 0 : 2);
-	if(this->iWidth > 400) { memset(gStats, 0, sizeof(gStats)); gRunFrom = Micro(); }	//TEMP
-	pPool->Run(DrawBandTimed, this, (this->iHeight + BAND_HEIGHT - 1) / BAND_HEIGHT);	//TEMP
-	if(this->iWidth > 400) { gRunLength = Micro() - gRunFrom; memcpy(gShown, gStats, sizeof(gStats)); for(int i = 0; i < 8; i++) { gShown[i].uFirst -= gRunFrom; gShown[i].uLast -= gRunFrom; } }	//TEMP
-	TimeTo((this->iWidth > 400) ? 1 : 3);
+	pPool->Run(DrawBand, this, (this->iHeight + BAND_HEIGHT - 1) / BAND_HEIGHT);
 }
 
 //The part of the picture that one thread draws at a time. It aligns the stack itself, SSE needs that and the kernel does not

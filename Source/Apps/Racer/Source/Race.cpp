@@ -73,8 +73,12 @@ void Race::Start(const RacerTrack *pTrack, int iLaps, int iCars, int iLevel)
 	this->SortCars();
 }
 
+//TEMP
+int gPutBacks;
+//TEMP END
 void Race::PutBack(int iCar)
 {
+	gPutBacks++;	//TEMP
 	RacerCar *pCar = &this->Cars[iCar];
 	const float fAt = ((float)pCar->Where.iPoint + pCar->Where.fPart) * this->pTrack->Piece();
 	pCar->Place(this->pTrack, fAt, this->pTrack->Point(pCar->Where.iPoint)->fLine * 0.5f);

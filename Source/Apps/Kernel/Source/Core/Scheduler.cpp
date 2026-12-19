@@ -219,7 +219,9 @@ static void Enqueue(THREAD *pThread, bool bFront)
 		Push(&gKernelQueue, pThread, bFront);
 		PERCPU *pFirst = &gCpus[0];
 		pFirst->bSwitchWanted = true;
-		if(pFirst->pCurrent == pFirst->pIdle && !pFirst->bKicked)
+		//Also when it runs a program: without the interrupt, the thread would wait for the next one of the timer. That is a
+		//	millisecond, but in a virtual machine it can be 16.
+		if(!pFirst->bKicked && (pFirst->pCurrent == pFirst->pIdle || pFirst != Scheduler::Cpu()))
 		{
 			Kick(pFirst);
 		}

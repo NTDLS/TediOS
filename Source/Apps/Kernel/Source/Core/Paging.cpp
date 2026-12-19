@@ -20,6 +20,7 @@
 #define PAGE_USER			0x004ul //Programs have access.
 #define PAGE_WRITE_THROUGH	0x008ul
 #define PAGE_NO_CACHE		0x010ul
+#define PAGE_WRITE_COMBINING	PAGE_WRITE_THROUGH	//Without PAGE_NO_CACHE, see Processor::EnableWriteCombining().
 #define PAGE_ADDRESS_MASK	0xFFFFF000ul
 
 #define ENTRIES_PER_TABLE	1024ul
@@ -268,7 +269,7 @@ void *Paging_MapDevice(uint uPhysicalAddress, uint uBytes)
 	for(uint uPage = 0; uPage < uPages; uPage++)
 	{
 		uint *pEntry = GetEntry(pKernelDirectory, DEVICE_ADDRESS + (uPage * MEMORY_PAGE_SIZE), false);
-		*pEntry = (uPhysicalAddress - uOffset + (uPage * MEMORY_PAGE_SIZE)) | PAGE_PRESENT | PAGE_WRITABLE;
+		*pEntry = (uPhysicalAddress - uOffset + (uPage * MEMORY_PAGE_SIZE)) | PAGE_PRESENT | PAGE_WRITABLE | PAGE_WRITE_COMBINING;
 	}
 
 	FlushTLB();

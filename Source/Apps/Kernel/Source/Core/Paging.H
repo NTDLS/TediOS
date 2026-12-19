@@ -38,7 +38,8 @@ void Paging_FreeSpace(uint *pDirectory);
 uint Paging_GrowHeap(uint *pDirectory, uint *pHeapEnd, uint uPages);
 
 //Makes the memory of a device available to the kernel. Returns its address, or NULL if that is not possible. There is only
-//	room for one device, so this replaces the previous one.
+//	room for one device, so this replaces the previous one. Writing to it is fast, if the processor can combine the writes, but
+//	reading is slow: it is meant for the memory of the screen.
 #define DEVICE_MAX_BYTES	(32ul * 1024ul * 1024ul)
 void *Paging_MapDevice(uint uPhysicalAddress, uint uBytes);
 

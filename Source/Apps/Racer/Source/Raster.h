@@ -131,7 +131,6 @@ private:
 	void AddTriangle(const RASTERPOINT *pA, const RASTERPOINT *pB, const RASTERPOINT *pC, const MipTexture *pTexture, int iMode, float fBias, bool bFog);
 	void Place(RASTERPOINT *pPoint) const;
 	static void DrawBand(void *pContext, int iBand);
-	static void DrawBandTimed(void *pContext, int iBand);	//TEMP
 	template <int MODE> void Fill(const TRIANGLE *pTriangle, int iFirst, int iLast);
 
 	uint *pPixels;
