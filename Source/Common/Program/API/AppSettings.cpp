@@ -10,6 +10,9 @@
 #include "../../STDLib.H"
 #include "../../String.H"
 #include "../../sprintf.H"
+#include "File.h"
+#include "FileSystem.h"
+#include "Programs.h"
 #include "AppSettings.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
