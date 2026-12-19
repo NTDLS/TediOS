@@ -16,9 +16,10 @@ There are three layers:
 ## Desktops
 
 - A desktop belongs to the console of the program that made it, normally Desktop. That console is in graphics mode until the program ends.
-- **A program is on the desktop of the program that started it.** Programs that Desktop starts are on it, programs started from the shell are not. A
+- **A program is on the desktop of the program that started it.** Programs that Desktop starts are on it. A program
+  with forms that was started elsewhere, like by the scheduler, joins the desktop that runs. A
   program on a desktop still has a text console, where `printf()` goes.
-- **Only Desktop makes one**, with `Application::CreateDesktop()`. Another program with forms that is on none says to start it from Desktop, and ends.
+- **Only Desktop makes one**, with `Application::CreateDesktop()`. When none runs, another program with forms says to start it from Desktop, and ends.
   Without a taskbar there would be no way to bring back a minimized window, and every desktop costs a few copies of the screen in memory. `wintest`
   makes one itself, to test the kernel.
 - When its owner ends, the desktop closes. The programs on it are ended, and the console goes back to text.

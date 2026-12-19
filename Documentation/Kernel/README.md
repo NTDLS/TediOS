@@ -20,6 +20,7 @@ network and the desktops are all in it. Programs run in user mode, and ask it fo
 | | `Entry.cpp` | `main()`: starts all parts |
 | | `Scheduler`, `Smp`, `ApStart.asm` | Threads and waiting, and the other CPUs |
 | | `Loader` | Loads and runs programs: processes and their threads |
+| | `Pipes` | The text of a program, for the program that started it |
 | | `SysCall` | Every system call |
 | | `Paging`, `MemoryManager` | Address spaces, and the memory of the PC |
 | | `GDT`, `IDT`, `ISR`, `IRQ` | Tables of the processor, errors of programs, interrupts |
@@ -95,6 +96,7 @@ memory is used again.
 | `TIME_SLICE` | `Core/Scheduler.h` | 10 | Milliseconds that a program runs while others are ready |
 | `MAX_CPUS` | `Core/GDT.H` | 16 | The most CPUs that are used |
 | `KERNEL_STACK_SIZE` | `Core/Loader.cpp` | 16384 | The stack of a thread while it is in the kernel |
+| `PIPE_SIZE` | `Core/Pipes.h` | 16384 | Text of a program that waits to be read by another one |
 | `WAITON_QUEUES` | `Core/Loader.cpp` | 64 | Queues for threads that wait for a `Mutex` or `Event` |
 | `KERNEL_RESERVE` | `Core/Paging.cpp` | 1 MB | Memory that programs do not get, so that the kernel can go on |
 | `TIMER_PERIOD` | `Core/Smp.cpp` | 5 | Milliseconds between the timer interrupts of the other CPUs |

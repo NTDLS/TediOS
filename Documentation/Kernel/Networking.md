@@ -39,6 +39,9 @@ remembers one question at a time.
 The network works while programs do other things: the PC answers pings, and connections go on. Connections belong to the program that made them, and
 are closed when it ends.
 
+Packets to its own address or to `127.x.x.x` never go to the card: `SendIp()` puts them in a queue that the network thread reads first. So a program
+can talk to a server on the same computer. It still needs a network card and an address.
+
 ## TCP
 
 Sockets are made when they are first needed, up to 16,384 for the whole system, and used again. Each one in use has a receive and a send buffer of

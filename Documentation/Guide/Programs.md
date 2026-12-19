@@ -10,6 +10,7 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 |---|---|---|
 | `desktop` | [The desktop](Desktop.md) itself, started from the shell | A taskbar, icons on a grid, `YAML` settings |
 | `explore [folder]` | File manager | Tree and list, drag and drop, associations, zip files |
+| `browser [address or file]` | [Web browser](#browser), HTTP only | Threads that load, a layout of its own, forms inside a page |
 | `notepad [file]` | Text editor | `TextEditor`, menus with shortcuts, saving safely |
 | `imageview [file]` | Shows PNG and BMP pictures | `ImageBox`, full screen views |
 | `modelview [file]` | Shows 3D models, from OBJ files | Loading a [Mesh](../Libraries/Game3D.md#mesh), dragging it around |
@@ -47,6 +48,36 @@ The disks and folders in a tree, the selected folder in a list.
 
 *Extract here* unpacks the selected zip files into the folder they are in, and *Add to zip* makes one of what is selected. *Open with* has
 the other programs for a file.
+
+### browser
+
+Shows web pages over HTTP, and `html` files from the disk. Type an address, or words to search for. **There is no HTTPS yet**: most large sites
+need it, and the browser says so when one does.
+
+It shows headings, lists, tables, links, forms (`GET` and `POST`), PNG and BMP pictures, and simple style sheets: colors, sizes, margins,
+borders and alignment. There are no scripts, no cookies, no JPEG or GIF pictures, and only the one font of TediOS. Other files are saved, in
+`AppData\Browser\Downloads` unless you choose another place.
+
+| Keys | |
+|---|---|
+| Ctrl+L | To the address |
+| Alt+Left, Alt+Right, Backspace | Back, forward, back |
+| F5, Esc | Load the page again, stop |
+| Alt+Home | The home page |
+| Ctrl+D, Ctrl+B, Ctrl+H | Add a bookmark, show them all, the history |
+| Ctrl+O, Ctrl+S, Ctrl+U | Open a file, save the page, show its source |
+
+Everything is in `AppData\Browser`: `Settings.yaml`, `Bookmarks.yaml`, `History.yaml` and `Start.html`, the home page.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `home` | `Start.html` | A file in that folder, or an address |
+| `search` | `http://frogfind.com/?q=%s` | Where words are looked up. `%s` is replaced by them, `""` turns it off |
+| `pictures`, `styles` | `true` | What it loads. The *View* menu changes it until the browser is closed |
+| `history` | 200 | How many pages it remembers, 0 for none |
+| `downloads` | `Downloads` | A folder in that folder, or a complete path |
+
+A page of the web can not link to files of this computer or load them.
 
 ### notepad
 
@@ -190,7 +221,98 @@ there are changes. F1 lists the keys.
 | `fetch http://name[:port]/path [file]` | Gets a page over HTTP, and shows or saves it. No HTTPS | `TcpConnection` |
 | `ntptime [server]` | Asks a time server for the time, `pool.ntp.org` if not given | `UdpSocket` |
 | `fileserv [port] [password]` | Lets other computers manage the files, up to 8 at once. Port 2424 if not given | [Packets](../Libraries/Packets.md), see the [protocol](../Protocols/FileServ-Protocol.md) |
+| `scheduler [list]`, `scheduler run <name>` | [Runs programs at set times](#scheduler) | Cron expressions, waiting for programs in threads |
+| `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what a program prints |
+| `guestbook` | The guest book of the web server. Only `webserv` starts it | [A page made by a program](../Libraries/Web.md) |
 | `comrecv [name]` | Receives a file over a serial port | [Serial ports](../API/SerialPort.md), see the [protocol](../Protocols/Serial-Transfer.md) |
+
+### scheduler
+
+Runs programs at the times in `AppData\Scheduler\Tasks.yaml`. [AUTOEXEC.BAT](Shell.md#autoexecbat) starts it in the background with
+`start scheduler`. The tasks that come with TediOS are examples, and off.
+
+```yaml
+tasks:
+  - name: Back up AppData
+    cron: "30 3 * * sun"
+    program: zip
+    arguments: [C:\Backup.zip, C:\AppData]
+    timeout: 600
+```
+
+| Setting | Meaning |
+|---|---|
+| `name` | Each task has another one |
+| `cron` | When it runs, see below. Use quotes: a `*` means something else in YAML |
+| `program` | A name, as in the shell, or a path |
+| `arguments` | A text as it would be typed, or a list. Items with spaces get quotes |
+| `folder` | The folder that the program starts in |
+| `enabled` | `false` turns the task off |
+| `ifRunning` | When the program still runs from the last time: `skip` (the default), `start` another one, or `restart` it |
+| `timeout` | Seconds after which the program is ended |
+
+`cron` has five fields: the minute, the hour, the day of the month, the month, and the day of the week, where 0 and 7 are Sunday. Each is `*`,
+a number, a range `1-5`, a step `*/15`, or several with commas. Months and days also have names, like `jan` and `mon-fri`. When neither day is
+`*`, one of them is enough. `@startup`, `@hourly`, `@daily`, `@weekly`, `@monthly` and `@yearly` work too.
+
+The file is read again a few seconds after it changes. When there is a mistake in it, the tasks before it stay. What happens is in `Log.txt` in the same
+folder, with the exit codes, unless `log: false`. `scheduler list` shows when each task is next, and `scheduler run <name>` runs one at once.
+
+Each program has a console of its own, whose text is gone when it ends. A program with windows needs the desktop: without it the task is
+skipped, and one with `@startup` waits for it. Commands of the shell, like `copy`, are not programs and can not be tasks. Times that passed while the
+computer was off are not made up for.
+
+### webserv
+
+Serves the files of a folder to browsers, until Ctrl+C. With `start webserv` it runs in the background, also from
+[AUTOEXEC.BAT](Shell.md#autoexecbat): there it comes with TediOS, behind a `REM`. It waits for an address when the network is not ready yet.
+
+The site is in `AppData\WebServ\Site`, and the settings are in `AppData\WebServ\Settings.yaml`. They are read at the start: end it with
+`kill` and start it again after a change. Changed files of the site show up at once.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `port` | 80 | With another one, the address needs it: `http://10.0.0.5:8080/` |
+| `root` | `Site` | The folder of the site, in `AppData\WebServ` or a complete path like `C:\Site` |
+| `index` | `[index.html, index.htm]` | The page of a folder, the first one that is there |
+| `listing` | `false` | Show what is in a folder without such a page, instead of 403 |
+| `maxClients` | 32 | Connections at the same time, up to 256. Each has a thread. More get a 503 |
+| `idleSeconds` | 15 | A connection that asks for nothing for this long is closed |
+| `log` | `true` | Print each request: the time, the address, the status, the bytes and the path |
+| `logFile` | `true` | Write them to `AppData\WebServ\Log.txt` too, with the date |
+| `programs` | `/guestbook: GuestBook` | [Pages that are made by a program](#pages-made-by-programs) |
+| `programSeconds` | 10 | A program that needs longer for a page is ended |
+| `maxUploadKB` | 1024 | The most that a browser can send to a program, up to 8192 |
+| `types` | | The content type for more extensions, like `log: text/plain`. It also replaces one that is built in |
+
+It does HTTP/1.1 with `GET` and `HEAD`, and `POST` for programs. Connections stay open for the next request, and files that the browser already has are not sent
+again. Nothing outside of `root` can be reached. There is no HTTPS and there are no passwords: everybody on the network can read the site.
+
+A disk has at most 16 files open at the same time, for all programs. A file of up to 32 KB is only open while it is read. When a larger
+one can not be opened, the browser gets a 503.
+
+The log file is written about once a second, so `kill` can lose the last lines. Ctrl+C does not. At 1 MB it becomes `LogOld.txt`, and a new one starts.
+
+#### Pages made by programs
+
+`programs` gives an address to a program, with its arguments:
+
+```yaml
+programs:
+  /guestbook: GuestBook
+  /network: IpConfig
+  /: MyHomePage
+```
+
+What the program prints is the page. That works with any program that prints text and ends, like `ipconfig`: the browser shows its text. One that is
+[made for it](../Libraries/Web.md) can make HTML, and gets what the visitor filled in. Addresses below the one in the list, like
+`/guestbook/2`, go to the program too, except for `/`.
+
+The program is started for each request, at the same time for several visitors. When it crashes, takes too long or ends with an exit code
+that is not 0, the visitor gets an error, and the log says why. Only the programs in the list can be started, but those can do anything on this
+computer, for everybody on the network: choose them with care. Programs with windows are refused.
+
+The guest book keeps its messages in `AppData\GuestBook\Messages.txt`, one in each line. To remove a message, remove its line.
 
 ## Names
 

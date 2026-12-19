@@ -67,7 +67,7 @@ Every program starts in text mode, and the kernel returns to it when the program
 
 ### Desktops and windows
 
-See [Desktop and windows](Desktop.md). A program belongs to the desktop of the program that started it.
+See [Desktop and windows](Desktop.md). A program belongs to the desktop of the program that started it, or joins the one that runs.
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
@@ -84,6 +84,7 @@ See [Desktop and windows](Desktop.md). A program belongs to the desktop of the p
 | 27 | `SYS_WINDOW_GETPIXELS` | `(uint uWindow)` -> address of the pixels of the window, `uWidth * uHeight` of 0x00RRGGBB. The kernel uses the same memory. It moves when the window gets a new size. |
 | 28 | `SYS_WINDOW_DRAW` | `(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)` -> bool. Shows a part of the window, after the program has changed its pixels. |
 | 29 | `SYS_WINDOW_WAITEVENT` | `(WINDOWEVENT *pOut, uint uTimeout)` -> bool, false if the time was up or CTRL+C came. For all windows of this program. |
+| 118 | `SYS_DESKTOP_JOIN` | `(bool bJoin)` -> bool, false if no desktop runs. With `bJoin`, a program that is on no desktop gets on the one that runs, else it only looks. |
 
 ### Keyboard
 
@@ -195,6 +196,17 @@ A program that shows the console of another one, see [HostedConsole](Desktop.md#
 | 85 | `SYS_CONSOLE_READ` | `(uint uId, uint uLine, uint uCount, ushort *pOut)` -> bool. Lines as SYSCONSOLEINFO counts them, uWidth characters each: the low byte is the character, the high one its colors. |
 | 86 | `SYS_CONSOLE_SENDKEY` | `(uint uId, const KEYPRESS *pKey)` -> bool, false if it ended or does not read its keys. |
 | 87 | `SYS_CONSOLE_BREAK` | `(uint uId)` -> bool. CTRL+C, for the program that runs on the console now. |
+
+### Pipes
+
+A program whose text goes to the program that started it, instead of to the screen: see [PipedProgram](Programs.md#reading-what-a-program-prints). `uId` is the program that `SYS_PIPE_START` started. Only the program that started it can use these, except the last one. When that program ends, so does the other one.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 119 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)` -> PROGRAMRESULT, like `SYS_PROGRAM_START`. At most `PIPE_MAX_INPUT` bytes, for `SYS_PIPE_GETINPUT`. |
+| 120 | `SYS_PIPE_READ` | `(uint uId, void *pOut, uint uBytes, uint uTimeout)` -> bytes read, 0 when the program ended and all was read, `PIPE_TIMEOUT` if the time was up or CTRL+C came, or `PIPE_ERROR`. |
+| 121 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROGRAMRESULT, `PROGRAM_RUNNING` if it had not ended: this ends it. |
+| 122 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end. For the program that was started. |
 
 ### Threads of a program
 

@@ -4,6 +4,7 @@
 and do not need this page. [How it works](../Forms/Design.md) explains the design.
 
 A desktop is a console in graphics mode with the windows of several programs. A program is on the desktop of the program that started it.
+One that was started elsewhere, like by a service from `AUTOEXEC.BAT`, can get on it with `Desktop::Join()`. Forms programs do that by themselves.
 The kernel keeps the windows, puts them on the screen, and sends the events. The program draws its own windows, all of them.
 
 ## Example
@@ -59,6 +60,8 @@ extern "C" int ProgramMain(void)
 |---|---|
 | `Create(uWidth, uHeight, uColor)` | Turns the console into a desktop, in a size of `Graphics::GetMode()`. `false` if it is on one already |
 | `GetInfo(&Info)` | The desktop that the program is on, `false` if none |
+| `IsRunning()` | There is a desktop, also when this program is not on it |
+| `Join()` | Gets this program on the desktop that runs. `false` if there is none |
 | `List(pOut, uMaxCount)` | All windows, from the top down, as `SYSWINDOWINFO`. Returns how many, also those that did not fit |
 | `WaitEvent(&Event, uTimeout = WAIT_FOREVER)` | The next event for any window of this program. `false` if the time was up, or after Ctrl+C |
 | `SetWorkArea(iX, iY, uWidth, uHeight)` | What maximized windows get. Only for the owner of the desktop, the program that created it |
