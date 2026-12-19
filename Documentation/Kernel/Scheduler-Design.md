@@ -94,7 +94,8 @@ A program that does not wait gets `TIME_SLICE` (10 ms) while others are ready. T
 to the program. Kernel threads are never cut off.
 
 **The FPU** belongs to the thread. Its registers are saved when a thread that used it is switched out, and only loaded again at its next FPU
-instruction, which causes a trap (`HandleFpuTrap()`). A thread that never uses it costs nothing.
+instruction, which causes a trap (`HandleFpuTrap()`). A thread that never uses it costs nothing. If the CPU has SSE2, its registers are saved
+too, with `fxsave`, and programs may use it.
 
 ## Time
 
@@ -119,7 +120,10 @@ Ctrl+C in their inner loops, and that would crowd the first CPU.
 - **Two queues** of threads that are ready, with one spin lock. The kernel queue has threads that go on in the kernel, for the first CPU. The program
   queue has threads on their way back to their program, for every CPU.
 - A program that used up its time on the first CPU moves to one that is idle.
-- A CPU without work halts. A CPU that puts a thread in a queue wakes it with `APIC_WAKE_VECTOR`. The blue screen stops all with `APIC_STOP_VECTOR`.
+- A CPU without work halts. A CPU that puts a thread in a queue wakes it with `APIC_WAKE_VECTOR`.
+- When a thread needs the first CPU while a program runs there, that interrupt makes the program leave at once. Waiting for the next timer interrupt
+  is too slow: it should come every millisecond, but Hyper-V can hold it back for 16. That kept the threads of a `WorkerPool` from running at the same time.
+- The blue screen stops all with `APIC_STOP_VECTOR`.
 - A CPU finds its own data (`PERCPU`) by the TSS that it has loaded.
 - Only the first CPU changes page tables, and it only adds pages while a program runs. So no CPU has to be told to forget one. If the heap ever gets
   smaller, that is needed.
@@ -153,10 +157,12 @@ their text in memory. `Drivers/Consoles.h` has the details.
 In Hyper-V with 4 CPUs, `hashcol zzzz` takes 60.5 seconds with one thread and 19.1 seconds with four. The shell and editing stay quick meanwhile.
 Wiping a disk of 256 MB takes 3.5 seconds with DMA.
 
+In the same VM, a picture of [Racer](../Guide/Programs.md#racer) takes 16 ms with one thread, 8 with two and 5 with four.
+
 ## Looking at it
 
 Scroll Lock writes all threads to the [log](../Guide/Running.md#the-log): the process, the state, the system call, and what each waits for. `ps` shows
-the programs.
+the programs, and [Task Manager](../Guide/Programs.md#taskman) how busy each CPU is. `Scheduler::IdleTime()` is the time that the idle thread of a CPU has run.
 
 ## Known limits
 

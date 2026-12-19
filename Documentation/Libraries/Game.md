@@ -56,7 +56,7 @@ extern "C" int ProgramMain(void)
 }
 ```
 
-The games show the rest: [Minesweeper, Solitaire, Snake and Maze](../Guide/Programs.md#games). Each has its rules in a class without any
+The games show the rest: [the games that come with TediOS](../Guide/Programs.md#games). Each has its rules in a class without any
 drawing, which makes them easy to test.
 
 ## GameView
@@ -74,6 +74,7 @@ A [Control](../Controls/Control.md) that is drawn again 60 times a second.
 | `SetFrameRate(iFrames)` | For each second, 0 is as many as possible |
 | `FramesPerSecond()` | In the last second |
 | `IsKeyDown(uKey)` | A `KEY_*` is held down. For what one press does, use `OnKeyDown()` like in every control |
+| `DrawMessage(pPainter, sTitle, sText)` | Large text in the middle and a line below it, on a dark band: for a pause or the end of a game |
 | `HasKeyboard()` | `false` while another window is active: time for a pause |
 | `CaptureMouse()`, `ReleaseMouse()`, `IsMouseCaptured()` | Hides the pointer, to look around with the mouse. Clicks still come to this control. Let Esc release it |
 | `MouseMoveX()`, `MouseMoveY()` | How far the captured mouse moved since the last frame |
@@ -101,8 +102,17 @@ Angles are in radians: `PI` is half a turn, `TWO_PI` a whole one.
 `Random` gives other numbers every time, or with `Random(uSeed)` and `SetSeed(uSeed)` always the same: `Next()` is any number,
 `Range(iMin, iMax)` includes both, `Float()` is below 1, `Chance(iPercent)` is a `bool`, and `Shuffle(pItems, iCount)` mixes an array of `int`.
 
+### Optimization and SSE
+
 Programs are compiled without optimization. For a file that works on many pixels, put `#pragma GCC optimize ("O2")` at its top, before
 the includes. Small functions in a header need `GAME_INLINE` instead of `inline` then, or they are still called.
+
+SSE calculates four values at once. `Source\Apps\Racer\Source\Raster.cpp` shows how to use it:
+
+- `#pragma GCC target ("sse2,fpmath=sse")` goes after the other one, at the top of the file.
+- Put `#define _MM_MALLOC_H_INCLUDED` before `#include <emmintrin.h>`.
+- A function that other files call, like `OnRender()` or the one of a `WorkerPool`, needs `__attribute__((force_align_arg_pointer))`.
+- Look at [`GetCpuFeatures()`](../API/Threads.md#functions) at the start, and say so if the CPU has no SSE2.
 
 ## SpriteSheet
 
@@ -136,21 +146,21 @@ made smaller.
 number may only change what belongs to it, like one band of a picture, and can not use the forms. `SetThreads(iThreads)` sets how many CPUs
 it uses, 0 for all, and `Threads()` tells it. The most is `WORKERS_MAX` (15) and the caller.
 
-Waking the other CPUs takes time too. For frames of about a millisecond, two CPUs were faster than four when we measured it.
+Waking the other CPUs takes time too, about a tenth of a millisecond. For work that is much shorter than a millisecond, use fewer of them.
+In [Racer](../Guide/Programs.md#racer), a picture takes 16 ms with one CPU, 8 with two and 5 with four.
 
-## GameData
+## SnakeArt
 
-Best times, high scores and settings: whole numbers with a name, in `AppData\<game>\Settings.yaml` on the disk of the program.
+Draws a snake that moves smoothly from cell to cell, for Snake and Rattler Race. The games have the rules, this is only how it looks.
 
-```cpp
-GameData Saved("Snake");				//Reads it, if there is one.
-if(iScore > Saved.Get("best"))
-{
-	Saved.Set("best", iScore);
-	Saved.Save();						//False on a CD.
-}
-```
+| Member | What it does |
+|---|---|
+| `SnakeArt(uColor, uDark)` | The colors, from the head to the end |
+| `Draw(pPainter, pCells, iLength, pOldTail, pGoing, fPart, fTime, uLook)` | `pCells` starts with the head. `fPart` is how much of the last step it has moved. `SNAKELOOK_ALIVE`, `SNAKELOOK_DEAD` or `SNAKELOOK_BLINK` |
+| `DrawApple(pPainter, pCell, uColor)` | An apple |
+| `Middle(iCell)` | The middle of a cell in the picture. A cell has `SNAKE_CELL_SIZE` (20) pixels |
 
-`Get(sName, iDefault = 0)` has a default for the first time. There is room for `GAMEDATA_MAX_VALUES` (32) names of up to 31 characters
-(`GAMEDATA_NAME_SIZE`). `GameData::GetPath("Solitaire", "Cards.png", sPath)` is the path of another file of that folder. Files that a
-game comes with go into `FileSystem\AppData\<game>` of the source.
+## Scores and settings
+
+[AppSettings](../API/Settings.md) keeps them. It is part of the API, so every program can use it, not only games. Files that a game comes
+with, like pictures, go into `FileSystem\AppData\<game>` of the source.

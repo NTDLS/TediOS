@@ -1,0 +1,36 @@
+# Settings
+
+`API/AppSettings.h`. Whole numbers with a name that a program keeps on the disk, like settings, best times and the place of its window. They are in
+`AppData\<program>\Settings.yaml` on the disk that the program is on.
+
+```cpp
+#include "../../../Common/Program/API.h"
+#include "../../../Common/sprintf.H"
+
+extern "C" int ProgramMain(void)
+{
+	AppSettings Saved("Counter");			//Reads C:\AppData\Counter\Settings.yaml, if there is one.
+	Saved.Set("starts", Saved.Get("starts") + 1);
+	if(!Saved.Save())
+	{
+		printf("\nCan not save the settings.");	//Like on a CD.
+	}
+	printf("\nStarted %d times.", Saved.Get("starts"));
+	return 0;
+}
+```
+
+| Member | What it does |
+|---|---|
+| `AppSettings(sProgramName)` | Reads the file. The name is the one of the folder |
+| `Get(sName, iDefault = 0)` | The value, or the default if it was never set |
+| `Set(sName, iValue)` | Changes it in memory |
+| `Save()` | Writes all of them, and makes the folder the first time. `false` if that was not possible |
+| `AppSettings::GetPath(sProgramName, sFile, sPath)` | The path of another file of that folder, like `C:\AppData\Solitaire\Cards.png`. `sPath` has room for `PROGRAM_MAX_PATH` |
+
+Every program has a folder of its own, also when two of them need the same file.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `APPSETTINGS_MAX_VALUES` | 32 | Names in one file |
+| `APPSETTINGS_NAME_SIZE` | 32 | Characters of a name, with the zero at the end. Letters, digits and `_` |

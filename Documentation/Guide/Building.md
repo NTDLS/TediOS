@@ -100,6 +100,7 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" NOTEPAD Forms Imaging
 | Zip files | `Zip Zlib` | [Zip](../Libraries/Zip.md) |
 | Games | `Forms Imaging Game` | [Game](../Libraries/Game.md) |
 | 3D objects | `Forms Imaging Game Game3D` | [Game3D](../Libraries/Game3D.md) |
+| Card games | `Forms Imaging Game Cards` | [Cards](../Libraries/Cards.md) |
 | Messages over TCP | `Packets SHA1` | [Packets](../Libraries/Packets.md) |
 | SHA1 | `SHA1` | [Hashes](../Libraries/Hashes.md) |
 | "Open with" | `Forms Imaging Data Associations` | [Associations](../Libraries/Associations.md) |

@@ -55,6 +55,8 @@ extern "C" int ProgramMain(void)
 | `GetThreadId()` | The id of this thread |
 | `YieldThread()` | Lets another thread run, if one is ready |
 | `GetCpuCount()` | How many threads can run at once |
+| `GetCpuInfo(pInfo, uMaxCount)` | Fills a `SYSCPUINFO` for each CPU, and returns how many there are: `uTime` and `uIdleTime`, in milliseconds since the start. The difference between two calls tells how busy it was |
+| `GetCpuFeatures()` | What programs can use: `CPUFEATURE_SSE2`. The kernel keeps the SSE registers of every thread |
 
 - The program ends when `ProgramMain()` returns, or when any thread calls `Exit()`. Wait for your threads first.
 - Wait once for each thread. Without that, its stack stays until the program ends.

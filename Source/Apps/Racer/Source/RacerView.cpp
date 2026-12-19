@@ -13,38 +13,6 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 #include "RacerView.h"
-//TEMP
-static char gLog[9][140];
-extern int gPutBacks;
-static void RunRaces(RacerScene *pScene, Race *pGame)
-{
-	static const int iLevels[3] = { 0, 1, 3 };
-	for(int i = 0; i < 9; i++)
-	{
-		if(i % 3 == 0) pScene->Load(i / 3);
-		gPutBacks = 0;
-		pGame->Start(pScene->Track(), 2, 8, iLevels[i % 3]);
-		pGame->bShow = true;
-		int iOff = 0, iDone = 0, iSpin = 0;
-		float fTop = 0.0f;
-		for(int iFrame = 0; iFrame < 60 * 260 && iDone < 8; iFrame++)
-		{
-			pGame->Update(1.0f / 60.0f);
-			iDone = 0;
-			for(int c = 0; c < 8; c++)
-			{
-				const RacerCar *p = &pGame->Cars[c];
-				iDone += p->bFinished; iOff += !p->bOnRoad && !p->bFinished; iSpin += p->fSlide > 2.0f && !p->bFinished; fTop = GameMath::Max(fTop, p->Speed());
-			}
-		}
-		const RacerCar *a = &pGame->Cars[pGame->iOrder[0]], *b = &pGame->Cars[pGame->iOrder[7]];
-		float fBest = 999.0f;
-		for(int c = 0; c < 8; c++) if(pGame->Cars[c].fBestLap > 0.0f) fBest = GameMath::Min(fBest, pGame->Cars[c].fBestLap);
-		snprintf(gLog[i], 140, "track %d (%d m) level %d: done %d, first %d s, last %d s, best lap %d, top %d km/h, off %d s, slide %d s, back %d", i / 3, (int)pScene->Track()->Length(), iLevels[i % 3], iDone,
-			(int)a->fFinishTime, (int)b->fFinishTime, (int)fBest, (int)(fTop * 3.6f), iOff / 60, iSpin / 60, gPutBacks);
-	}
-}
-//TEMP END
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -271,8 +239,6 @@ bool RacerView::OnKeyDown(const KEYPRESS *pKey)
 	switch(pKey->uKey)
 	{
 		case KEY_C: this->NextCamera(); return true;
-		case KEY_T: this->Game.bShow = true; return true;	//TEMP
-		case KEY_Y: RunRaces(&this->Scene, &this->Game); this->iLoadedTrack = 2; return true;	//TEMP
 		case KEY_M: this->ToggleMirror(); return true;
 		case KEY_F: this->ToggleDetails(); return true;
 	}
@@ -922,7 +888,6 @@ void RacerView::DrawResults(Painter *pPainter)
 
 void RacerView::DrawDetails(Painter *pPainter)
 {
-	for(int i = 0; i < 9; i++) this->DrawShadowed(pPainter, 8, 100 + i * 18, gLog[i], COLOR_GOOD, 1);	//TEMP
 	char sText[96];
 	const int iTenths = (int)(this->fSceneTime * 10.0f);
 	snprintf(sText, sizeof(sText), "%d fps, %d.%d ms, %d triangles, %d CPUs", this->FramesPerSecond(), iTenths / 10, iTenths % 10, this->Picture.Triangles(), this->Pool.Threads());

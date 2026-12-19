@@ -17,10 +17,17 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `cmd` | The shell in a window | `ConsoleView` |
 | `calc` | Calculator for whole numbers | Many buttons with one handler, keys of the form |
 | `clock` | Clock with hands | A small custom control, a timer |
+| `taskman` | [Task Manager](#taskman) | `ListView`, `LineChart`, programs and CPUs |
+| `racer` | [Car race](#racer) | 3D with SSE2 on all CPUs, pictures made by the program |
 | `minesweeper [number]` | [Game](#games) | Rules apart from the drawing, a control that draws cells |
 | `solitaire [number]` | [Game](#games) | Dragging with the mouse, a sprite sheet, undo |
 | `snake` | [Game](#games) | Smooth movement with a [GameView](../Libraries/Game.md) |
 | `maze [number]` | [Game](#games) | Drawing with rays, held keys, mouse look, several CPUs |
+| `freecell`, `cruel`, `spider`, `tripeaks`, `tutstomb` `[number]` | [Card games](#games) | The [Cards library](../Libraries/Cards.md) |
+| `blackjack` | [Game](#games) | Cards without the library |
+| `chess` | [Game](#games) | An opponent that thinks in a thread of its own |
+| `lifegenesis` | [Game](#games) | A board game for two or against the computer |
+| `rattlerrace` | [Game](#games) | Snakes that the computer moves |
 | `cube` | A cube that turns | The smallest [Game3D](../Libraries/Game3D.md) program |
 | `demo3d` | Objects that turn, to walk around in | [Game3D](../Libraries/Game3D.md) |
 | `formtest [picture]` | Tests the Forms library | Every control and dialog |
@@ -76,9 +83,41 @@ lines, and Esc stops what is being drawn. *Edit*, *Picture size* makes the pictu
 
 It keeps up to 100 steps to undo (`DRAWING_MAX_STEPS`), in at most 32 MB (`DRAWING_UNDO_SIZE`).
 
+### taskman
+
+The programs that run, with their CPU time and memory, and charts of the CPU and the memory. A click on the head of a column sorts by it.
+
+| Input | What it does |
+|---|---|
+| *Bring to front*, a double click, Enter | Shows the window of the program, also when it is minimized |
+| *End task*, Del | Ends the program, after a question. What it did not save is lost |
+| *View* | One chart for each CPU instead of one for all, programs without a window, and how often it looks |
+
+The kernel, the shell and the desktop can not be ended. The settings are in `AppData\TaskMan\Settings.yaml`.
+
+### racer
+
+A race against up to seven cars, on three tracks: Lakeside in the morning, Red Canyon at sunset, and Midnight City with headlights. The title has the track, how good the others are, the laps and the
+number of cars. It needs a CPU with SSE2, and is best with four CPUs.
+
+| Input | What it does |
+|---|---|
+| Up, W | Faster |
+| Down, S | Brakes, and goes back when the car stands |
+| Left, Right, A, D | Steer |
+| Space | The hand brake, to slide around a curve |
+| R | Back on the road |
+| C | The next of four cameras |
+| M | The mirror on or off |
+| F | Frames per second, and how long a picture takes |
+| P, Esc | Pause |
+
+Close behind another car there is less wind, and that helps to pass it. *View* has four sizes of the picture, for slower computers. There are no picture files: the program makes the cars, the tracks and everything on them when it
+starts. The best lap of each track is in `AppData\Racer\Settings.yaml`.
+
 ### Games
 
-F2 starts a new game in all of them. With a number, Minesweeper, Solitaire and Maze always start with the same game. High scores and settings are
+F2 starts a new game in all of them. With a number, Minesweeper, Maze and the card games always start with the same game. High scores and settings are
 in `AppData\<game>\Settings.yaml`.
 
 | Game | How to play |
@@ -87,6 +126,15 @@ in `AppData\<game>\Settings.yaml`.
 | Solitaire | Klondike, with one or three cards. Drag the cards, double click one to put it on its suit, and click the stock or press Space for the next. Ctrl+Z takes back any number of moves, up to 1000 |
 | Snake | The arrows or W A S D. Space makes a pause. A star after every fifth apple gives more points, but goes away. Three speeds, with or without walls |
 | Maze | Find the key, then the exit. W A S D walk, the mouse or the arrows turn, a click or Space shoots, M is the map. Esc makes a pause and gives the pointer back. Every level is larger and has more monsters |
+| FreeCell | All cards are open. Four free cells hold one card each. The numbers 1 to 32000 are the games of the FreeCell of Windows |
+| Cruel | Put cards on the next higher one of the same suit. *Deal again* gathers the columns when nothing fits |
+| Spider | Ten columns with two decks, in one, two or four suits. A whole suit from the king to the ace leaves the table |
+| TriPeaks | Take cards that are one higher or lower than the open one. A long row of them gives more points |
+| Tut's Tomb | Take two cards of the pyramid that make 13. A king goes alone |
+| Blackjack | Up to 21 against the dealer. Split, double, and a coach that says what is best |
+| Chess | Against the computer or for two. All rules, with taking moves back |
+| Life Genesis | The game of life for two: each turn, add a cell of yours and take one of the other away. Who has none left loses |
+| Rattler Race | Eat all apples of the room and leave through the door, between the other snakes and the balls. Three lives |
 
 ### cmd
 

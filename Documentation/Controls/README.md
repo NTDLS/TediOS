@@ -18,12 +18,14 @@ Start with [Control](Control.md): what is there works on every other control.
 | [TextBox](TextBox.md) | One line of text to type |
 | [TextEditor](TextEditor.md) | Many lines of text, with undo, find and a clipboard. `TextDocument` is its text |
 | [ListBox](ListBox.md) | A list to choose one or more items from |
+| [ListView](ListView.md) | A list with columns |
 | [ComboBox](ComboBox.md) | One of several items, with a list that drops down |
 | [TreeView](TreeView.md) | Items in a tree |
 | [Menus](Menu.md) | `MainMenu`, the menu bar; `ContextMenu`, a menu that pops up; `MenuItem` |
 | [StatusBar](StatusBar.md) | The line at the bottom of a form |
 | [Panel](Panel.md) | Holds other controls, with or without a border |
 | [ProgressBar](ProgressBar.md) | How far something is |
+| [LineChart](LineChart.md) | A value that changes with the time |
 | [ScrollBar](ScrollBar.md) | For a control that shows a part of something larger |
 | [Picture](Picture.md) | An image on a form |
 | [ImageBox](ImageBox.md) | A large image, with zoom and scroll bars |
@@ -32,9 +34,9 @@ Start with [Control](Control.md): what is there works on every other control.
 
 Forms that are ready to use, like message boxes and the dialogs to open and save a file, are in [Dialogs](../Forms/Dialogs.md).
 
-`formtest` shows all of these at work. Its source, `Source\Apps\FormTest`, is the largest example.
+`formtest` shows nearly all of these at work, and `taskman` has a `ListView` and `LineChart`s. Its source, `Source\Apps\FormTest`, is the largest example.
 
 ## Which ones can have the focus
 
-Tab stops at `Button`, `CheckBox`, `TextBox`, `TextEditor`, `ListBox`, `ComboBox`, `TreeView`, `ImageBox` and `ConsoleView`. The others
+Tab stops at `Button`, `CheckBox`, `TextBox`, `TextEditor`, `ListBox`, `ListView`, `ComboBox`, `TreeView`, `ImageBox` and `ConsoleView`. The others
 do not get keys, unless `SetTabStop(true)` says so and a class of your own handles them.

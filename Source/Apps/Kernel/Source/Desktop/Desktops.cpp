@@ -236,11 +236,8 @@ static void NotifyOwner(const DESKTOP *pDesktop, uint uWindow)
 //Drawing.
 
 //Combines a part of the screen from the background and the visible windows, and shows it if the desktop is in front.
-extern "C" uint gTempA, gTempB, gTempN; uint gTempA, gTempB, gTempN;	//TEMP
-static uint TempMicro(void) { uint uLow, uHigh; __asm__ __volatile__ ("rdtsc" : "=a"(uLow), "=d"(uHigh)); return (uLow >> 11) | (uHigh << 21); }	//TEMP
 static void Compose(DESKTOP *pDesktop, int iX, int iY, int iWidth, int iHeight)
 {
-	const uint uT0 = TempMicro();	//TEMP
 	int iRight = iX + iWidth;
 	int iBottom = iY + iHeight;
 	iX = (iX < 0) ? 0 : iX;
@@ -304,9 +301,7 @@ static void Compose(DESKTOP *pDesktop, int iX, int iY, int iWidth, int iHeight)
 		Image.uHeight = iBottom - iY;
 		if(Graphics->IsValid(&Image))
 		{
-			const uint uT1 = TempMicro();	//TEMP
 			Graphics->Draw(&Image);
-			if(iWidth > 900) { gTempA += uT1 - uT0; gTempB += TempMicro() - uT1; if(++gTempN == 100) { Serial->Log("compose %u draw %u", gTempA / 100, gTempB / 100); gTempA = gTempB = gTempN = 0; } }	//TEMP
 		}
 	}
 }
