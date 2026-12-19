@@ -13,5 +13,5 @@ __It now serves as:__
 - Just good fun for those of us with a proper fixation.
 
 ## Building 🔨
-Want to compile it yourself? Just grab the [Compilers and Linkers.zip](https://networkdls.com/File/Entity/tedios/compilers-and-linkers.zip) and extract them to `C:\OCAL`, then all of the build scripts will work.
+Want to compile it yourself? Just grab the [Compilers and Linkers](https://networkdls.com/File/Entity/tedios/compilers-and-linkers.zip) and extract them to `C:\OCAL`, then all of the build scripts will work.
 
