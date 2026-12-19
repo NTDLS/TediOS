@@ -64,6 +64,9 @@ protected:
 	virtual void OnUpdate(float fSeconds) {}
 	virtual void OnRender(Painter *pPainter) {}
 
+	//A large line and a small one over a dark band in the middle, like for a pause or the end of a game. In OnRender().
+	void DrawMessage(Painter *pPainter, const char *sTitle, const char *sText);
+
 	uint *Pixels(void) { return this->pPixels; }	//The picture, ViewWidth() * ViewHeight(), 0x00RRGGBB.
 
 	virtual void OnPaint(Painter *pPainter);

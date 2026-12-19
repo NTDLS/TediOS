@@ -12,6 +12,7 @@
         GameView.h     A control that draws a frame at a time, and knows which keys are down and how the mouse moved.
         SpriteSheet.h  Many small pictures in one file, like the steps of an animation or a deck of cards.
         Texture.h      A picture for a wall or a 3D object, that repeats.
+        SnakeArt.h     Draws a snake, for Snake and Rattler Race.
         WorkerPool.h   Splits work over all CPUs.
         GameData.h     Best times, high scores and settings, kept on the disk.
     Objects in three dimensions are in "../Game3D".
@@ -26,6 +27,7 @@
 #include "Texture.h"
 #include "GameData.h"
 #include "GameView.h"
+#include "SnakeArt.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif
