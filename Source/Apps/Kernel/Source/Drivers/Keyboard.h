@@ -15,17 +15,10 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The keys that are never passed on:
-#define KEY_LSHIFT       42
-#define KEY_RSHIFT       54
-#define KEY_CTRL         29
-#define KEY_ALT          56
-
+//The keys that are never passed on, with those in "SysCall.H":
 #define KEY_CAPSLOCK     58
 #define KEY_NUMLOCK      69
 #define KEY_SCROLLLOCK   70
-
-#define KEY_EXTENDED     128 // Added to the keys that start with SCAN_EXTENDED.
 
 #define KEY_NUMPAD_FIRST 71
 #define KEY_NUMPAD_MINUS 74
@@ -61,6 +54,12 @@ public:
 	bool KillCommand(bool bValue);	//Returns the previous value.
 	ushort Modifiers(void) { return this->uModifiers | this->uRightModifiers; } //KEYMOD_* that are down now.
 
+	//Does the current program get the keys? Its console is in front, or on a desktop, the active window is its own.
+	bool IsMine(void);
+
+	//The keys that are down now. False, and no keys, if the current program does not have the keyboard.
+	bool GetState(KEYSTATE *pOut);
+
 	void Pause(void);
 	void Pause(const char *sText);
 
@@ -77,6 +76,7 @@ private:
 
 	ushort uModifiers;		//KEYMOD_* that are down.
 	ushort uRightModifiers;	//The same for the keys on the right, both can be down at the same time.
+	KEYSTATE State;			//The keys that are down, changed by the interrupt.
 	bool bExtended;			//The next byte is the rest of a key that starts with SCAN_EXTENDED.
 	byte uSkip;				//Number of bytes to ignore.
 

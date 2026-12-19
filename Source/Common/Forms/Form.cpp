@@ -66,6 +66,7 @@ Form::Form(void)
 
 	this->pFocus = NULL;
 	this->pHover = NULL;
+	this->pMouseOwner = NULL;
 	this->pCapture = NULL;
 	this->bCaptureLeft = false;
 	this->bCaptureInside = false;
@@ -227,6 +228,17 @@ bool Form::Show(void)
 		int iX;
 		int iY;
 		ApplicationLoop::NextPlace(&iX, &iY);
+		//All of it above the taskbar, when it is not too large for that.
+		SYSDESKTOPINFO Info;
+		if(Desktop::GetInfo(&Info))
+		{
+			const int iLastX = Info.iWorkX + (int)Info.uWorkWidth - this->iWidth;
+			const int iLastY = Info.iWorkY + (int)Info.uWorkHeight - this->iHeight;
+			iX = (iX > iLastX) ? iLastX : iX;
+			iY = (iY > iLastY) ? iLastY : iY;
+			iX = (iX < Info.iWorkX) ? Info.iWorkX : iX;
+			iY = (iY < Info.iWorkY) ? Info.iWorkY : iY;
+		}
 		this->MoveTo(iX, iY, this->iWidth, this->iHeight);
 		this->bPlaced = true;
 	}
@@ -944,7 +956,7 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 		return;
 	}
 
-	const uint uHit = this->pCapture ? HIT_CLIENT : this->HitTest(pMouse->iX, pMouse->iY);
+	const uint uHit = (this->pCapture || this->pMouseOwner) ? HIT_CLIENT : this->HitTest(pMouse->iX, pMouse->iY);
 
 	//A press on the title bar or the frame.
 	if(uPressed && uHit != HIT_CLIENT)
@@ -989,7 +1001,7 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 		this->SetHotButton((uHit == HIT_MINIMIZE || uHit == HIT_MAXIMIZE || uHit == HIT_CLOSE) ? uHit : HIT_NONE);
 	}
 
-	Control *pUnder = (uHit == HIT_CLIENT) ? this->ChildAt(pMouse->iX, pMouse->iY) : NULL;
+	Control *pUnder = this->pMouseOwner ? this->pMouseOwner : (uHit == HIT_CLIENT) ? this->ChildAt(pMouse->iX, pMouse->iY) : NULL;
 
 	//A press in the client area: that control gets the mouse until the buttons are released.
 	if(uPressed && !this->pCapture && pUnder)
@@ -1266,6 +1278,10 @@ void Form::Forget(Control *pControl)
 	if(this->pHover && pControl->Contains(this->pHover))
 	{
 		this->pHover = NULL;
+	}
+	if(this->pMouseOwner && pControl->Contains(this->pMouseOwner))
+	{
+		this->pMouseOwner = NULL;
 	}
 	if(this->pCapture && pControl->Contains(this->pCapture))
 	{

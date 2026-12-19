@@ -86,6 +86,10 @@ public:
 	EventHandler Activated;
 	EventHandler Deactivated;
 
+	//This control gets everything that the mouse does, wherever the pointer is. For Mouse::Capture(), which hides the
+	//pointer. NULL ends it.
+	void SetMouseOwner(Control *pControl) { this->pMouseOwner = pControl; }
+
 protected:
 	virtual bool OnClosing(void);	//False keeps it open.
 	virtual void OnClosed(void);
@@ -162,6 +166,7 @@ private:
 
 	Control *pFocus;
 	Control *pHover;		//The control under the mouse.
+	Control *pMouseOwner;	//SetMouseOwner()
 	Control *pCapture;		//A button was pressed on it, and is still down.
 	bool bCaptureLeft;		//With the left button.
 	bool bCaptureInside;	//And the mouse is over it now.

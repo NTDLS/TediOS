@@ -36,6 +36,23 @@ bool Mouse::TryGetEvent(MOUSEEVENT *pOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool Mouse::Capture(void)
+{
+	return SysCall(SYS_MOUSE_CAPTURE, true) != 0;
+}
+
+void Mouse::Release(void)
+{
+	SysCall(SYS_MOUSE_CAPTURE, false);
+}
+
+bool Mouse::GetMotion(MOUSEMOTION *pOut)
+{
+	return SysCall(SYS_MOUSE_GETMOTION, (uint)pOut) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void WaitForInput(void)
 {
 	SysCall(SYS_INPUT_WAIT);

@@ -43,6 +43,8 @@ extern "C" int ProgramMain(void)
 | `TryGetKey(&Key)` | `false` at once if no key was pressed |
 | `GetAnswer(sKeys)` | Waits for one of these capital letters and shows it. 0 after Ctrl+C |
 | `Pause(sText)` | Shows a text and waits for a key |
+| `GetState(&State)` | The keys that are down now, in a `KEYSTATE`. `false`, and no keys, if another program has the keyboard |
+| `IsDown(&State, uKey)` | One of them |
 | `KillCommand()` | Ctrl+C was pressed |
 | `KillCommand(bValue)` | Sets that, and returns what it was. `false` forgets a Ctrl+C |
 
@@ -72,6 +74,20 @@ The numeric keypad types numbers. Without Num Lock, or with Shift, it has the ar
 `KEY_RETURN`.
 
 A program does not get Shift, Ctrl, Alt and the lock keys by themselves, nor Alt+F1, which goes to the shell. The layout is US English.
+
+## Held keys
+
+For games. `KEYPRESS` repeats a held key like a typewriter, and only the last one. `GetState()` has all that are down at this moment, also Shift,
+Ctrl and Alt: `KEY_LSHIFT`, `KEY_RSHIFT`, `KEY_CTRL` and `KEY_ALT`.
+
+```cpp
+KEYSTATE State;
+Keyboard::GetState(&State);
+iX += Keyboard::IsDown(&State, KEY_ARROWRIGHT) - Keyboard::IsDown(&State, KEY_ARROWLEFT);
+```
+
+A key that was pressed and released between two calls is missing. `uDown` has a bit for each `KEY_*`. In a program with forms,
+[GameView](../Libraries/Game.md#gameview) does this.
 
 ## Ctrl+C
 

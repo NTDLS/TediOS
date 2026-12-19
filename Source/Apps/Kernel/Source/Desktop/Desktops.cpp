@@ -337,6 +337,10 @@ static void SetActive(DESKTOP *pDesktop, KWINDOW *pWindow)
 	}
 	if(pDesktop->pActive)
 	{
+		if(Mouse->Captor() == pDesktop->pActive->uProgramId)
+		{
+			Mouse->EndCapture();
+		}
 		PostSimple(pDesktop->pActive, WINDOWEVENT_DEACTIVATED, 0);
 	}
 	pDesktop->pActive = pWindow;
@@ -425,6 +429,10 @@ static KWINDOW *WindowAt(DESKTOP *pDesktop, int iX, int iY)
 static void RouteMouse(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
 {
 	KWINDOW *pTarget = pDesktop->pCapture ? pDesktop->pCapture : WindowAt(pDesktop, pMouse->iX, pMouse->iY);
+	if(Mouse->Captor() && pDesktop->pActive)
+	{
+		pTarget = pDesktop->pActive; //The pointer is hidden, wherever it is.
+	}
 
 	if(!pDesktop->pCapture && pDesktop->pHover != pTarget)
 	{
@@ -681,6 +689,10 @@ static void CloseDesktop(DESKTOP *pDesktop)
 
 void Desktops::CloseProgram(uint uProgramId)
 {
+	if(Mouse->Captor() == uProgramId)
+	{
+		Mouse->EndCapture();
+	}
 	for(DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
 	{
 		KWINDOW *pWindow = pDesktop->pBottom;

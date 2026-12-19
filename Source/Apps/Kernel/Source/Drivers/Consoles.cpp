@@ -18,6 +18,7 @@
 #include "Consoles.h"
 #include "GraphicsScreen.h"
 #include "Keyboard.h"
+#include "Mouse.h"
 #include "PS2Controller.h"
 #include "SerialPort.h"
 #include "../Desktop/Desktops.h"
@@ -362,6 +363,7 @@ static void Switch(VCONSOLE *pNew)
 		return;
 	}
 
+	Mouse->EndCapture();
 	if(pOld->uGraphicsWidth)
 	{
 		pOld->bPointer = Graphics->IsPointerShown();

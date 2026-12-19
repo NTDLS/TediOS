@@ -16,6 +16,12 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `cmd` | The shell in a window | `ConsoleView` |
 | `calc` | Calculator for whole numbers | Many buttons with one handler, keys of the form |
 | `clock` | Clock with hands | A small custom control, a timer |
+| `minesweeper [number]` | [Game](#games) | Rules apart from the drawing, a control that draws cells |
+| `solitaire [number]` | [Game](#games) | Dragging with the mouse, a sprite sheet, undo |
+| `snake` | [Game](#games) | Smooth movement with a [GameView](../Libraries/Game.md) |
+| `maze [number]` | [Game](#games) | Drawing with rays, held keys, mouse look, several CPUs |
+| `cube` | A cube that turns | The smallest [Game3D](../Libraries/Game3D.md) program |
+| `demo3d` | Objects that turn, to walk around in | [Game3D](../Libraries/Game3D.md) |
 | `formtest [picture]` | Tests the Forms library | Every control and dialog |
 
 ### explore
@@ -53,6 +59,18 @@ left button and the second with the right one. The last color of the palette is 
 lines, and Esc stops what is being drawn. *Edit*, *Picture size* makes the picture larger or cuts it off. It saves PNG and BMP files.
 
 It keeps up to 100 steps to undo (`DRAWING_MAX_STEPS`), in at most 32 MB (`DRAWING_UNDO_SIZE`).
+
+### Games
+
+F2 starts a new game in all of them. With a number, Minesweeper, Solitaire and Maze always start with the same game. High scores and settings are
+in `AppData\<game>\Settings.yaml`.
+
+| Game | How to play |
+|---|---|
+| Minesweeper | The left button opens a cell, the right one sets a flag, and a click on a number opens the cells around it when it has all its flags. The arrows, Space and F do the same. The first cell is never a mine |
+| Solitaire | Klondike, with one or three cards. Drag the cards, double click one to put it on its suit, and click the stock or press Space for the next. Ctrl+Z takes back any number of moves, up to 1000 |
+| Snake | The arrows or W A S D. Space makes a pause. A star after every fifth apple gives more points, but goes away. Three speeds, with or without walls |
+| Maze | Find the key, then the exit. W A S D walk, the mouse or the arrows turn, a click or Space shoots, M is the map. Esc makes a pause and gives the pointer back. Every level is larger and has more monsters |
 
 ### cmd
 

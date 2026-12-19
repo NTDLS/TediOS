@@ -419,6 +419,10 @@ static uint Dispatch(struct regs *r)
 		case SYS_KBD_SETBREAK:
 			uResult = KBD->KillCommand(uP1 != 0);
 			break;
+		case SYS_KBD_GETSTATE:
+			RequireBuffer(r, uP1, sizeof(KEYSTATE));
+			uResult = KBD->GetState((KEYSTATE *)uP1);
+			break;
 
 		//Mouse:
 		case SYS_MOUSE_SHOWPOINTER:
@@ -431,6 +435,13 @@ static uint Dispatch(struct regs *r)
 		case SYS_MOUSE_GETEVENT:
 			RequireBuffer(r, uP1, sizeof(MOUSEEVENT));
 			uResult = Mouse->GetEvent((MOUSEEVENT *)uP1);
+			break;
+		case SYS_MOUSE_CAPTURE:
+			uResult = Mouse->Capture(uP1 != 0);
+			break;
+		case SYS_MOUSE_GETMOTION:
+			RequireBuffer(r, uP1, sizeof(MOUSEMOTION));
+			uResult = Mouse->GetMotion((MOUSEMOTION *)uP1);
 			break;
 
 		case SYS_INPUT_WAIT:

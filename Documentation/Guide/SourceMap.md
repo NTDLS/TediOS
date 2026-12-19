@@ -58,6 +58,8 @@ Libraries, which a program names in its `Build.bat`:
 | `ImageWriter` | Saving pictures | [Imaging](../Libraries/Imaging.md#saving) |
 | `Data` | JSON, YAML and XML | [Data](../Libraries/Data.md) |
 | `Zip`, `Zlib` | Zip files. [zlib](https://zlib.net/) is from others, unchanged | [Zip](../Libraries/Zip.md) |
+| `Game` | What games need | [Game](../Libraries/Game.md) |
+| `Game3D` | 3D objects | [Game3D](../Libraries/Game3D.md) |
 | `Packets` | Messages over TCP | [Packets](../Libraries/Packets.md) |
 | `SHA1` | SHA1 hashes | [Hashes](../Libraries/Hashes.md) |
 | `Associations` | Which program opens a file | [Associations](../Libraries/Associations.md) |

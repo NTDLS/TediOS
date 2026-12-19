@@ -22,7 +22,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			27
+#define SYSCALL_VERSION			28
 #define SYSCALL_INTERRUPT		0x80
 #define SYSCALL_INVALID			0xFFFFFFFFul //Returned for an unknown SYS_* number.
 #define WAIT_FOREVER			0xFFFFFFFFul //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
@@ -80,10 +80,16 @@ enum SYSCALLNUMBER {
 	SYS_KBD_GETKEY,				//(KEYPRESS *pOut, bool bWait) -> bool, false if no key has been pressed and bWait is false
 	SYS_KBD_GETBREAK,			//() -> bool, CTRL+C has been pressed
 	SYS_KBD_SETBREAK,			//(bool bValue) -> previous value
+	SYS_KBD_GETSTATE,			//(KEYSTATE *pOut) -> bool, the keys that are down now. False, and no keys, if another program has the
+								//	keyboard: its console must be in front, or on a desktop, the active window must be its own.
 
 	//Mouse, only in graphics mode:
 	SYS_MOUSE_SHOWPOINTER,		//(bool bShow) -> bool, false if there is no mouse. Every program starts without the pointer.
 	SYS_MOUSE_GETEVENT,			//(MOUSEEVENT *pOut) -> bool, false if nothing has happened. Does not wait.
+	SYS_MOUSE_CAPTURE,			//(bool bCapture) -> bool. Hides the pointer and keeps it where it is, for SYS_MOUSE_GETMOTION. Only for the
+								//	program that has the keyboard, see SYS_KBD_GETSTATE. Ends when another window or console gets it.
+	SYS_MOUSE_GETMOTION,		//(MOUSEMOTION *pOut) -> bool, how far the mouse moved since the last time. False when it is not captured
+								//	(anymore).
 
 	SYS_INPUT_WAIT,				//() Waits for a key or a mouse event, which the program can then get without waiting.
 								//	Also returns when CTRL+C has been pressed, see SYS_KBD_GETBREAK.
@@ -379,6 +385,11 @@ typedef struct _tag_Key_Press {
 	ushort uModifiers;	//KEYMOD_* that were down.
 } KEYPRESS, *LPKEYPRESS;
 
+//Which keys are down at this moment, for games: bit (uKey % 32) of uDown[uKey / 32]. See SYS_KBD_GETSTATE.
+typedef struct _tag_Key_State {
+	uint uDown[8];
+} KEYSTATE;
+
 #define KEYMOD_SHIFT	 0x0001
 #define KEYMOD_CTRL		 0x0002
 #define KEYMOD_ALT		 0x0004
@@ -390,6 +401,13 @@ typedef struct _tag_Key_Press {
 #define KEY_TAB          15
 #define KEY_RETURN       28 // Also on the numeric keypad.
 #define KEY_SPACE        57
+
+//Only in a KEYSTATE, never as a KEYPRESS. The right Ctrl and Alt have KEY_EXTENDED added.
+#define KEY_LSHIFT       42
+#define KEY_RSHIFT       54
+#define KEY_CTRL         29
+#define KEY_ALT          56
+#define KEY_EXTENDED    128 // Added to the keys that the first PC did not have.
 
 #define KEY_HOME        199
 #define KEY_ARROWUP     200
@@ -458,6 +476,12 @@ typedef struct _tag_Mouse_Event {
 	ushort uModifiers;	//KEYMOD_* that were down, for Ctrl+click and Shift+click.
 	ushort uReserved;
 } MOUSEEVENT, *LPMOUSEEVENT;
+
+//How far the mouse moved, in its own steps, also when the pointer could not go any further. See SYS_MOUSE_CAPTURE.
+typedef struct _tag_Mouse_Motion {
+	int iX;				//Positive is to the right.
+	int iY;				//Positive is down.
+} MOUSEMOTION;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Graphics:

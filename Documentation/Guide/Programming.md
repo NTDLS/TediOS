@@ -94,7 +94,7 @@ See [Memory and system](../API/System.md).
 |---|---|
 | Programs | `\Apps` |
 | What comes with TediOS, for all programs | `\System`. `FindSystemFile("System\\Icons", sPath)` finds it on the right disk |
-| The settings of a program | `\AppData\<Name>`. Desktop does this |
+| The settings and the other files of a program | `\AppData\<Name>`, a folder for each program. Desktop and the games do this |
 | The files of the user | Where the user wants: use the [file dialogs](../Forms/Dialogs.md#openfiledialog-and-savefiledialog) |
 
 A program can run from the CD, which can not be written. Handle that as an error, and go on.

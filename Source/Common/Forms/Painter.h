@@ -83,6 +83,14 @@ public:
 	static char MnemonicOf(const char *sText);	//The letter after the "&", in upper case. 0 if there is none.
 
 	void FillCircle(int iCenterX, int iCenterY, int iRadius, uint uColor);
+	void FillTriangle(int iX1, int iY1, int iX2, int iY2, int iX3, int iY3, uint uColor);
+	void FillRoundRect(const Rect &rArea, int iRadius, uint uColor);
+	void DrawRoundRect(const Rect &rArea, int iRadius, uint uColor);	//A line of one pixel.
+	void BlendPixel(int iX, int iY, uint uColor, uint uAlpha);			//uAlpha 255 is all uColor.
+	void BlendRect(const Rect &rArea, uint uColor, uint uAlpha);		//Like a shadow, or a dimmed picture.
+
+	//Every pixel of the font becomes iScale x iScale pixels. Returns the width.
+	int DrawTextScaled(int iX, int iY, const char *sText, uint uColor, int iScale);
 	//ICON_*, ICON_SIZE pixels, or ICON_LARGE_SIZE for the large ones. They are icons of System\Icons (see
 	//	Imaging/Icons.h), or drawn here when that folder is not there. Icons::Get() has all the others.
 	void DrawIcon(int iX, int iY, uint uIcon);
@@ -92,6 +100,9 @@ public:
 	void DrawImage(int iX, int iY, const Image *pImage, uint uOpacity = 255);
 	void DrawImage(const Rect &rTarget, const Image *pImage, uint uOpacity = 255);
 	void DrawImage(const Rect &rTarget, const Image *pImage, const Rect &rSource, uint uOpacity = 255);
+	//iWidth x iHeight pixels of 0x00RRGGBB without an alpha, stretched to rTarget. Much faster than a picture, for games that draw
+	//	every frame in memory of their own.
+	void DrawPixels(const Rect &rTarget, const uint *pPixels, int iWidth, int iHeight);
 
 private:
 	uint *pPixels;

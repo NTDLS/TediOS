@@ -82,6 +82,8 @@ Everything about the kernel can be skipped when writing a program.
 | [Imaging](../Libraries/Imaging.md) | PNG and BMP pictures, icons, saving |
 | [Data](../Libraries/Data.md) | JSON, YAML and XML |
 | [Zip](../Libraries/Zip.md) | Zip files |
+| [Game](../Libraries/Game.md) | What games need: frames, held keys, sprites, high scores |
+| [Game3D](../Libraries/Game3D.md) | 3D objects |
 | [Packets](../Libraries/Packets.md) | Messages over TCP |
 | [Associations](../Libraries/Associations.md) | Which program opens a file, "Open with" |
 | [UI](../Libraries/UI.md) | Drawing the whole screen yourself |

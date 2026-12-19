@@ -61,3 +61,17 @@ After `WaitForInput()`, take keys and events until both return `false`. Otherwis
 | `uReserved` | Not used |
 
 A press is `(uChanged & uButtons & MOUSEBUTTON_LEFT)`, a release is `(uChanged & ~uButtons & MOUSEBUTTON_LEFT)`.
+
+## Looking around
+
+For games where the mouse turns the player: it can move on and on, without an edge of the screen.
+
+| Member | What it does |
+|---|---|
+| `Mouse::Capture()` | Hides the pointer, which stays where it is. `false` if there is no mouse, or another program has the keyboard |
+| `Mouse::GetMotion(&Motion)` | How far it moved since the last time, as `iX` and `iY` of a `MOUSEMOTION`. `false` when it is not captured any more |
+| `Mouse::Release()` | Shows the pointer again |
+
+It also ends when another window or console gets the keyboard, and with the program. Clicks still come, to the active window. In a form,
+[GameView](../Libraries/Game.md#gameview) does all of this. Another control calls `Form::SetMouseOwner(this)` too, to get the clicks wherever
+the hidden pointer is.
