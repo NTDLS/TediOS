@@ -12,6 +12,7 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `explore [folder]` | File manager | Tree and list, drag and drop, associations, zip files |
 | `notepad [file]` | Text editor | `TextEditor`, menus with shortcuts, saving safely |
 | `imageview [file]` | Shows PNG and BMP pictures | `ImageBox`, full screen views |
+| `modelview [file]` | Shows 3D models, from OBJ files | Loading a [Mesh](../Libraries/Game3D.md#mesh), dragging it around |
 | `paint [file]` | Picture editor | Drawing in an `Image`, custom controls, undo |
 | `cmd` | The shell in a window | `ConsoleView` |
 | `calc` | Calculator for whole numbers | Many buttons with one handler, keys of the form |
@@ -50,6 +51,21 @@ up to 8 MB (`NOTEPAD_MAX_FILE_SIZE`).
 
 The picture is fitted to the window. Left and Right go through the other pictures of the folder, `+`, `-` and the wheel zoom, `1` is the
 actual size, `F` fits it again, and the mouse drags it. Ctrl+E edits it in Paint, and ImageView shows the new picture when you come back.
+
+### modelview
+
+Shows OBJ files, which nearly every 3D program can save. Without a file it starts with the models in `AppData\ModelView`: a duck, a knot, a
+rocket and a teapot. A picture next to the model with the same name, like `Rocket.png` for `Rocket.obj`, is drawn on it.
+
+| Input | What it does |
+|---|---|
+| Dragging | Turns the model |
+| The wheel, Up, Down | Zooms |
+| Left, Right | The other models of the folder |
+| Space | Starts and stops the turning |
+| P | The picture on it, or one color. *View* has four colors |
+| Home | From the front again |
+| Ctrl+O | Opens another file |
 
 ### paint
 

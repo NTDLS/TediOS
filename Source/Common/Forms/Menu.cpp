@@ -395,36 +395,29 @@ void MenuItem::ShortcutText(char *sOut)
 	{
 		strcat(sOut, "Shift+");
 	}
-	static const uint gFunctionKeys[12] = { KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9,
-		KEY_F10, KEY_F11, KEY_F12 };
-	char sKey[8] = { 0 };
 	const char cLetter = MenuKeyLetter(this->uShortcutKey);
 	if(cLetter)
 	{
-		sKey[0] = cLetter;
+		const char sLetter[2] = { cLetter, 0 };
+		strcat(sOut, sLetter);
 	}
-	else if(this->uShortcutKey == KEY_DELETE)
+	static const struct {
+		uint uKey;
+		const char *sName;
+	} gNames[] = {
+		{ KEY_F1, "F1" }, { KEY_F2, "F2" }, { KEY_F3, "F3" }, { KEY_F4, "F4" }, { KEY_F5, "F5" }, { KEY_F6, "F6" },
+		{ KEY_F7, "F7" }, { KEY_F8, "F8" }, { KEY_F9, "F9" }, { KEY_F10, "F10" }, { KEY_F11, "F11" }, { KEY_F12, "F12" },
+		{ KEY_ARROWLEFT, "Left" }, { KEY_ARROWRIGHT, "Right" }, { KEY_ARROWUP, "Up" }, { KEY_ARROWDOWN, "Down" },
+		{ KEY_HOME, "Home" }, { KEY_END, "End" }, { KEY_PAGEUP, "PgUp" }, { KEY_PAGEDOWN, "PgDn" },
+		{ KEY_DELETE, "Del" }, { KEY_INSERT, "Ins" }, { KEY_SPACE, "Space" }, { KEY_RETURN, "Enter" }
+	};
+	for(uint uName = 0; uName < sizeof(gNames) / sizeof(gNames[0]); uName++)
 	{
-		strcpy(sKey, "Del");
-	}
-	else if(this->uShortcutKey == KEY_INSERT)
-	{
-		strcpy(sKey, "Ins");
-	}
-	else if(this->uShortcutKey == KEY_ARROWLEFT || this->uShortcutKey == KEY_ARROWRIGHT)
-	{
-		strcpy(sKey, (this->uShortcutKey == KEY_ARROWLEFT) ? "Left" : "Right");
-	}
-	else{
-		for(int iKey = 0; iKey < 12; iKey++)
+		if(gNames[uName].uKey == this->uShortcutKey)
 		{
-			if(gFunctionKeys[iKey] == this->uShortcutKey)
-			{
-				snprintf(sKey, sizeof(sKey), "F%d", iKey + 1);
-			}
+			strcat(sOut, gNames[uName].sName);
 		}
 	}
-	strcat(sOut, sKey);
 }
 
 MenuItem::~MenuItem(void)

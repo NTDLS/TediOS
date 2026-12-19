@@ -92,7 +92,8 @@ extern "C" int ProgramMain(void)
 | `SubMenu()` | The menu that the item opens, `NULL` if it is a normal item |
 | `Click` | Event: the item was chosen. The sender is the `MenuItem` |
 
-A shortcut can be `Ctrl+`, `Alt+` and `Shift+` with a letter, `Del`, `Ins`, `Left`, `Right`, or `F1` to `F12`.
+A shortcut can be `Ctrl+`, `Alt+` and `Shift+` with a letter, `F1` to `F12`, an arrow, `Home`, `End`,
+`PgUp`, `PgDn`, `Ins`, `Del`, `Space` or `Enter`.
 
 ## ContextMenu
 

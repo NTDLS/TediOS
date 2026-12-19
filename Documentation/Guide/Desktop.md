@@ -74,7 +74,7 @@ the command line of Cmd. A click activates the window, minimizes it when it is a
 
 Ctrl+C does not end Desktop. Alt+F1 goes to the shell, and `switch` there comes back.
 
-What ships in `AppData\Desktop\Menu`, from `FileSystem\AppData` of the source: Cmd, Explore and Notepad, `Accessories` with Calculator, Clock, ImageView and Paint, `Games` with
+What ships in `AppData\Desktop\Menu`, from `FileSystem\AppData` of the source: Cmd, Explore and Notepad, `Accessories` with Calculator, Clock, ImageView, ModelView and Paint, `Games` with
 Minesweeper, Solitaire, Snake, Maze and Cube, and `Tests` with the form test and the 3D demo.
 
 ## The code

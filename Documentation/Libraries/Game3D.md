@@ -77,8 +77,32 @@ like `MazeRenderer` in `Source/Apps/Maze`.
 
 `CreateBox(fWidth, fHeight, fDepth)`, `CreateSphere(fRadius, iSides)`, `CreateRing(fRadius, fThickness, iSides, iThicknessSides)` and
 `CreatePlane(fSize, iCells)` replace what was there. For another shape, `Clear()` it, then call `AddVertex(vPosition, vNormal, fU, fV)`, which
-returns an index, and `AddTriangle(iA, iB, iC)` or `AddQuad(iA, iB, iC, iD)`. The normals say which side is the outside, and only that is drawn. There
-is no loading of models from files. `VertexCount()`, `TriangleCount()`, `Vertices()` and `Triangles()` are what it has.
+returns an index, and `AddTriangle(iA, iB, iC)` or `AddQuad(iA, iB, iC, iD)`. The normals say which side is the outside, and only that is drawn. `VertexCount()`, `TriangleCount()`, `Vertices()` and `Triangles()` are what it has.
+
+### Models from files
+
+```cpp
+if(!this->Model.Load("C:\\AppData\\MyGame\\Ship.obj"))
+{
+	MessageBox::Show(this, this->Model.ErrorText(), "MyGame", MB_OK, ICON_ERROR);
+}
+this->Model.Fit(2.0f);
+```
+
+| Function | What it does |
+|---|---|
+| `Load(sPath)` | Reads an OBJ file of up to 32 MB. `false` if that failed, and the mesh is empty then |
+| `LoadMemory(sText, uSize)` | The same for a file that is in memory. There does not have to be a zero at the end |
+| `ErrorText()` | Why it failed, `""` if it worked |
+| `Fit(fSize)` | Moves the middle to (0, 0, 0) and makes the longest side `fSize` long. Models come in all sizes and places |
+
+- The file has the shape and the places in the texture. Load the picture itself with a [Texture](Game.md#texture).
+- A mesh has one texture: materials (`.mtl` files) are skipped, and so are groups, lines and curves. There is no animation.
+- A file without normals gets them: edges of less than 60 degrees look round, the others sharp.
+- Faces with more than three corners become triangles. Faces with a dent in them can come out wrong: let the 3D program make triangles.
+- In the file Z goes towards the viewer, and here away. Loading turns that around, so the model is not a mirror image.
+
+The program `modelview` shows any OBJ file.
 
 ## Vector3 and Matrix3D
 

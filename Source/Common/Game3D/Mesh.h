@@ -3,7 +3,8 @@
 #define _GAME3D_MESH_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Mesh: the triangles of an object, around (0, 0, 0). Make one with a Create...() function, or add your own:
+    Mesh: the triangles of an object, around (0, 0, 0). Make one with a Create...() function, read it from an OBJ file with Load(),
+        or add your own:
 
             const int iFirst = this->Roof.AddVertex(Vector3(0.0f, 1.0f, 0.0f), vNormal, 0.5f, 0.0f);
             ...
@@ -43,6 +44,12 @@ public:
 	//Flat and facing up, of iCells * iCells squares with the texture on each.
 	void CreatePlane(float fSize, int iCells);
 
+	//An OBJ file, see ObjReader.h. False: it is empty then, and ErrorText() says why.
+	bool Load(const char *sPath);
+	bool LoadMemory(const char *sText, uint uSize);
+	const char *ErrorText(void) const { return this->sError; }
+	void Fit(float fSize);		//Moves the middle to (0, 0, 0), and makes the longest side this long.
+
 	int VertexCount(void) const { return this->iVertices; }
 	int TriangleCount(void) const { return this->iTriangles; }
 	const VERTEX3D *Vertices(void) const { return this->pVertices; }
@@ -59,6 +66,7 @@ private:
 	int *pTriangles;
 	int iTriangles;
 	int iMaxTriangles;
+	const char *sError;			//Of the last Load...(), "" if it worked.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

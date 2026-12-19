@@ -9,7 +9,8 @@
         BuildProgram.bat "%~dp0" NAME Forms Imaging Game Game3D
 
         Math3D.h      Vector3 and Matrix3D.
-        Mesh.h        An object: boxes, spheres, rings and planes, or your own triangles.
+        Mesh.h        An object: boxes, spheres, rings and planes, OBJ files, or your own triangles.
+        ObjReader.h   Reads OBJ files, for Mesh.
         Renderer3D.h  Draws them.
 
     X is to the right, Y is up and Z is forward, away from a camera that has not been turned. The units are up to the

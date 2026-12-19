@@ -10,6 +10,10 @@ associations:
   - extensions: [png, bmp]
     programs: [ImageView, Paint]
 
+  # 3D models
+  - extensions: [obj]
+    programs: [ModelView, Notepad]
+
   # Text files
   - extensions: [txt, log, md, ini, csv, json, yaml, xml, bat, lnk]
     programs: [Notepad]

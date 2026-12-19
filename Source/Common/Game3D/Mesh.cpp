@@ -9,6 +9,7 @@
 
 #include "../STDLib.H"
 #include "Mesh.h"
+#include "ObjReader.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -20,6 +21,7 @@ Mesh::Mesh(void)
 	this->pTriangles = NULL;
 	this->iTriangles = 0;
 	this->iMaxTriangles = 0;
+	this->sError = "";
 }
 
 Mesh::~Mesh(void)
@@ -61,10 +63,12 @@ int Mesh::AddVertex(const Vector3 &vPosition, const Vector3 &vNormal, float fU, 
 void Mesh::AddTriangle(int iA, int iB, int iC)
 {
 	const Vector3 vA = this->pVertices[iA].vPosition;
-	const Vector3 vFace = (this->pVertices[iB].vPosition - vA).Cross(this->pVertices[iC].vPosition - vA);
-	if(vFace.Dot(vFace) < 1.0e-12f)
+	const Vector3 vB = this->pVertices[iB].vPosition - vA;
+	const Vector3 vC = this->pVertices[iC].vPosition - vA;
+	const Vector3 vFace = vB.Cross(vC);
+	if(vFace.Dot(vFace) <= 1.0e-10f * vB.Dot(vB) * vC.Dot(vC))
 	{
-		return; //A line, like at the poles of a sphere.
+		return; //A line, like at the poles of a sphere. Compared to its sides, because a model can be of any size.
 	}
 	if(this->iTriangles == this->iMaxTriangles)
 	{
@@ -207,6 +211,78 @@ void Mesh::CreatePlane(float fSize, int iCells)
 			const int iFirst = iZ * (iCells + 1) + iX;
 			this->AddQuad(iFirst, iFirst + 1, iFirst + iCells + 2, iFirst + iCells + 1);
 		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Mesh::Load(const char *sPath)
+{
+	this->Clear();
+	SYSFILEINFO Info;
+	File Input(sPath, FILE_READ);
+	if(!Input.IsOpen() || !FileSystem::GetFileInfo(sPath, &Info))
+	{
+		this->sError = "The file could not be opened";
+		return false;
+	}
+	if(Info.uSize > OBJ_MAX_FILE)
+	{
+		this->sError = "The file is too large";
+		return false;
+	}
+	char *sText = (char *)malloc(Info.uSize + 1);
+	if(!sText)
+	{
+		this->sError = "Not enough memory";
+		return false;
+	}
+	const uint uRead = Input.Read(sText, Info.uSize);
+	bool bLoaded = false;
+	if(uRead == Info.uSize)
+	{
+		bLoaded = this->LoadMemory(sText, uRead);
+	}
+	else{
+		this->sError = "The file could not be read";
+	}
+	free(sText);
+	return bLoaded;
+}
+
+bool Mesh::LoadMemory(const char *sText, uint uSize)
+{
+	this->Clear();
+	ObjReader Reader;
+	this->sError = Reader.Read(sText, uSize, this);
+	if(this->sError[0])
+	{
+		this->Clear();
+		return false;
+	}
+	return true;
+}
+
+void Mesh::Fit(float fSize)
+{
+	if(!this->iVertices)
+	{
+		return;
+	}
+	Vector3 vMin = this->pVertices[0].vPosition;
+	Vector3 vMax = vMin;
+	for(int iVertex = 1; iVertex < this->iVertices; iVertex++)
+	{
+		const Vector3 vAt = this->pVertices[iVertex].vPosition;
+		vMin = Vector3(GameMath::Min(vMin.fX, vAt.fX), GameMath::Min(vMin.fY, vAt.fY), GameMath::Min(vMin.fZ, vAt.fZ));
+		vMax = Vector3(GameMath::Max(vMax.fX, vAt.fX), GameMath::Max(vMax.fY, vAt.fY), GameMath::Max(vMax.fZ, vAt.fZ));
+	}
+	const Vector3 vSides = vMax - vMin;
+	const float fLongest = GameMath::Max(vSides.fX, GameMath::Max(vSides.fY, vSides.fZ));
+	const Vector3 vMiddle = (vMin + vMax) * 0.5f;
+	for(int iVertex = 0; iVertex < this->iVertices && fLongest > 0.0f; iVertex++)
+	{
+		this->pVertices[iVertex].vPosition = (this->pVertices[iVertex].vPosition - vMiddle) * (fSize / fLongest);
 	}
 }
 
