@@ -36,15 +36,6 @@ void Klondike::SetUp(uint uSeed)
 {
 	int iDeck[CARD_COUNT];
 	Shuffle(uSeed, iDeck);
-	if(uSeed == 777)
-	{
-		for(int i = 0; i < 52; i++)
-		{
-			const bool bLast = i == 51;
-			this->Put(bLast ? PILE_COLUMN : PILE_FOUNDATION + CARD_SUIT(i), i);
-		}
-		return;
-	}
 	int iNext = 0;
 	for(int iColumn = 0; iColumn < 7; iColumn++)
 	{
