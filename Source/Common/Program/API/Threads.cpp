@@ -21,7 +21,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define MIN_STACK_SIZE		4096ul
+#define MIN_STACK_SIZE		4096u
 
 struct THREADSTART {
 	THREADPROC pProc;
@@ -56,13 +56,13 @@ bool CreateThread(THREADPROC pProc, void *pArgument, uint *pId, uint uStackSize)
 	pStart->pArgument = pArgument;
 	pStart->uId = 0;
 
-	uint *pStack = (uint *)(((uint)pBlock + uStackSize) & ~15ul);
-	*--pStack = (uint)pStart;	//The argument of ThreadEntry().
+	uintptr_t *pStack = (uintptr_t *)(((uintptr_t)pBlock + uStackSize) & ~(uintptr_t)15);
+	*--pStack = (uintptr_t)pStart;	//The argument of ThreadEntry().
 	*--pStack = 0;				//Its return address, never used.
 
 	MutexGuard Guard(&gThreadsLock);
 	uint uId;
-	if(!SysCall(SYS_THREAD_CREATE, (uint)&ThreadEntry, (uint)pStack, (uint)&uId))
+	if(!SysCall(SYS_THREAD_CREATE, (uintptr_t)&ThreadEntry, (uintptr_t)pStack, (uintptr_t)&uId))
 	{
 		free(pBlock);
 		return false;
@@ -82,7 +82,7 @@ bool CreateThread(THREADPROC pProc, void *pArgument, uint *pId, uint uStackSize)
 uint WaitThread(uint uId, uint uTimeout, int *pExitCode)
 {
 	int iExitCode = 0;
-	const uint uResult = SysCall(SYS_THREAD_WAIT, uId, uTimeout, (uint)&iExitCode);
+	const uint uResult = SysCall(SYS_THREAD_WAIT, uId, uTimeout, (uintptr_t)&iExitCode);
 	if(uResult == PROGRAM_EXITED)
 	{
 		//The thread is gone, so is the last use of its stack.
@@ -124,7 +124,7 @@ uint GetCpuCount(void)
 
 uint GetCpuInfo(SYSCPUINFO *pOut, uint uMaxCount)
 {
-	return SysCall(SYS_CPU_GETINFO, (uint)pOut, uMaxCount);
+	return SysCall(SYS_CPU_GETINFO, (uintptr_t)pOut, uMaxCount);
 }
 
 uint GetCpuFeatures(void)

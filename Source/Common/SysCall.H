@@ -22,13 +22,13 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			31
+#define SYSCALL_VERSION			32
 #define SYSCALL_INTERRUPT		0x80
-#define SYSCALL_INVALID			0xFFFFFFFFul //Returned for an unknown SYS_* number.
-#define PIPE_TIMEOUT			0xFFFFFFFFul //SYS_PIPE_READ
-#define PIPE_ERROR				0xFFFFFFFEul
+#define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
+#define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
+#define PIPE_ERROR				0xFFFFFFFEu
 #define PIPE_MAX_INPUT			(16 * 1024 * 1024)
-#define WAIT_FOREVER			0xFFFFFFFFul //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
+#define WAIT_FOREVER			0xFFFFFFFFu //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -253,16 +253,16 @@ enum SYSCALLNUMBER {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Program image header. Every program file starts with this, see Start.asm of the program.
 
-#define PROGRAM_MAGIC			0x49444554ul	//"TEDI"
-#define PROGRAM_LOAD_ADDRESS	0x00180000ul	//Must match link.ld of the program.
-#define PROGRAM_LIMIT_ADDRESS	0x00200000ul	//The memory manager owns everything from here up.
-#define PROGRAM_STACK_SIZE		0x00010000ul	//The stack is at the top of the program area, below PROGRAM_LIMIT_ADDRESS.
+#define PROGRAM_MAGIC			0x49444554u	//"TEDI"
+#define PROGRAM_LOAD_ADDRESS	0x00200000u	//Must match link.ld of the program. The kernel is below it.
+#define PROGRAM_LIMIT_ADDRESS	0x00400000u	//The memory manager owns everything from here up.
+#define PROGRAM_STACK_SIZE		0x00010000u	//The stack is at the top of the program area, below PROGRAM_LIMIT_ADDRESS.
 
-#define MEMORY_PAGE_SIZE		4096ul
-#define PROGRAM_HEAP_ADDRESS	0xC0000000ul	//Physical memory is mapped below this address.
-#define PROGRAM_HEAP_LIMIT		0xD8000000ul
+#define MEMORY_PAGE_SIZE		4096u
+#define PROGRAM_HEAP_ADDRESS	0xC0000000u	//Physical memory is mapped below this address.
+#define PROGRAM_HEAP_LIMIT		0xD8000000u
 #define PROGRAM_WINDOWS_ADDRESS	PROGRAM_HEAP_LIMIT	//The pixels of its windows, see SYS_WINDOW_GETPIXELS.
-#define PROGRAM_WINDOWS_LIMIT	0xE0000000ul
+#define PROGRAM_WINDOWS_LIMIT	0xE0000000u
 
 typedef struct _tag_Program_Header {
 	uint uMagic;		//PROGRAM_MAGIC
@@ -668,14 +668,14 @@ typedef struct _tag_Sys_SFS_Disk_Info {
 #define BOOT_DISK_LETTER		'X' //Read-only disk in memory, with the files that the boot loader has loaded.
 #define CD_DISK_LETTER			'D' //Only if there is a CD drive, otherwise a hard disk can have this letter.
 
-#define FILE_ERROR				0xFFFFFFFFul
+#define FILE_ERROR				0xFFFFFFFFu
 
 //Modes of SYS_FILE_OPEN. A file can be open several times for reading, or once for writing.
-#define FILE_READ				0x0001ul
-#define FILE_WRITE				0x0002ul
-#define FILE_CREATE				0x0004ul //Create the file if it does not exist.
-#define FILE_TRUNCATE			0x0008ul //Remove the current contents. Requires FILE_WRITE.
-#define FILE_APPEND				0x0010ul //Start at the end of the file.
+#define FILE_READ				0x0001u
+#define FILE_WRITE				0x0002u
+#define FILE_CREATE				0x0004u //Create the file if it does not exist.
+#define FILE_TRUNCATE			0x0008u //Remove the current contents. Requires FILE_WRITE.
+#define FILE_APPEND				0x0010u //Start at the end of the file.
 
 #define FILE_MAX_NAME			96 //Including the terminating null.
 
@@ -729,8 +729,8 @@ typedef struct _tag_Disk_Info {
 	uint uFree;			//In bytes.
 } SYSDISKINFO, *LPSYSDISKINFO;
 
-#define NET_ERROR				0xFFFFFFFFul
-#define NET_TIMEOUT				0xFFFFFFFEul
+#define NET_ERROR				0xFFFFFFFFu
+#define NET_TIMEOUT				0xFFFFFFFEu
 #define NET_UDP_MAX_DATA		1472 //The most that fits in one Ethernet frame.
 
 typedef struct _tag_Net_Info {

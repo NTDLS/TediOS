@@ -18,7 +18,7 @@ bool Desktop::Create(uint uWidth, uint uHeight, uint uColor)
 
 bool Desktop::GetInfo(SYSDESKTOPINFO *pOut)
 {
-	return SysCall(SYS_DESKTOP_GETINFO, (uint)pOut) != 0;
+	return SysCall(SYS_DESKTOP_GETINFO, (uintptr_t)pOut) != 0;
 }
 
 bool Desktop::IsRunning(void)
@@ -33,7 +33,7 @@ bool Desktop::Join(void)
 
 uint Desktop::List(SYSWINDOWINFO *pOut, uint uMaxCount)
 {
-	return SysCall(SYS_DESKTOP_LIST, (uint)pOut, uMaxCount);
+	return SysCall(SYS_DESKTOP_LIST, (uintptr_t)pOut, uMaxCount);
 }
 
 bool Desktop::SetWorkArea(int iX, int iY, uint uWidth, uint uHeight)
@@ -45,7 +45,7 @@ bool Desktop::SetWorkArea(int iX, int iY, uint uWidth, uint uHeight)
 
 bool Desktop::WaitEvent(WINDOWEVENT *pOut, uint uTimeout)
 {
-	return SysCall(SYS_WINDOW_WAITEVENT, (uint)pOut, uTimeout) != 0;
+	return SysCall(SYS_WINDOW_WAITEVENT, (uintptr_t)pOut, uTimeout) != 0;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -101,7 +101,7 @@ static int SetStatic(const char *sArguments)
 	}
 	if(!Info.uMask)
 	{
-		Info.uMask = 0x00FFFFFFul; //255.255.255.0
+		Info.uMask = 0x00FFFFFFu; //255.255.255.0
 	}
 	if(!Network::Configure(&Info))
 	{

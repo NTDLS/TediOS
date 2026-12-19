@@ -33,13 +33,13 @@
 #define TITLE_HEIGHT	20
 #define MOVE_STEP		10
 
-#define COLOR_ACTIVE	0x00204C9Aul
-#define COLOR_INACTIVE	0x00808080ul
-#define COLOR_TEXT		0x00FFFFFFul
-#define COLOR_BORDER	0x00000000ul
-#define COLOR_DESKTOP	0x00306080ul
+#define COLOR_ACTIVE	0x00204C9Au
+#define COLOR_INACTIVE	0x00808080u
+#define COLOR_TEXT		0x00FFFFFFu
+#define COLOR_BORDER	0x00000000u
+#define COLOR_DESKTOP	0x00306080u
 
-static const uint gColors[] = { 0x00F0F0F0ul, 0x00F0D0A0ul, 0x00B0E0B0ul, 0x00B0C8F0ul, 0x00F0B0B0ul };
+static const uint gColors[] = { 0x00F0F0F0u, 0x00F0D0A0u, 0x00B0E0B0u, 0x00B0C8F0u, 0x00F0B0B0u };
 #define COLOR_COUNT		(sizeof(gColors) / sizeof(gColors[0]))
 
 typedef struct _tag_Test_Window {

@@ -38,7 +38,7 @@ void Mutex::Lock(void)
 	while(uWas != 0)
 	{
 		//Returns at once if it is not 2 anymore. CTRL+C also ends the wait, then this waits again.
-		SysCall(SYS_THREAD_WAITON, (uint)&this->uState, 2, WAIT_FOREVER);
+		SysCall(SYS_THREAD_WAITON, (uintptr_t)&this->uState, 2, WAIT_FOREVER);
 		uWas = AtomicSwap(&this->uState, 2);
 	}
 }
@@ -52,7 +52,7 @@ void Mutex::Unlock(void)
 {
 	if(AtomicSwap(&this->uState, 0) == 2)
 	{
-		SysCall(SYS_THREAD_WAKE, (uint)&this->uState);
+		SysCall(SYS_THREAD_WAKE, (uintptr_t)&this->uState);
 	}
 }
 

@@ -25,7 +25,7 @@ uint Crc32(uint uCrc, const byte *pData, uint uSize)
 			uint uValue = uIndex;
 			for(uint uBit = 0; uBit < 8; uBit++)
 			{
-				uValue = (uValue & 1) ? (0xEDB88320ul ^ (uValue >> 1)) : (uValue >> 1);
+				uValue = (uValue & 1) ? (0xEDB88320u ^ (uValue >> 1)) : (uValue >> 1);
 			}
 			gCrcTable[uIndex] = uValue;
 		}

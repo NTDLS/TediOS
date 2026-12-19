@@ -48,8 +48,8 @@
 #endif
 
 #define MAX_LOG_PATH		128		//Longer paths are cut off in the log.
-#define KERNEL_STACK_SIZE	16384	//For the system calls and interrupts of a program.
-#define REAPER_STACK_SIZE	8192
+#define KERNEL_STACK_SIZE	32768	//For the system calls and interrupts of a program.
+#define REAPER_STACK_SIZE	16384
 
 static PROCESS gKernelProcess;		//Id 0, no folder, no variables, console 0. Owns the threads of the kernel.
 static PROCESS *gProcesses;			//Every program, newest first.
@@ -776,13 +776,13 @@ bool EnumProgramEnv(uint uIndex, char *sOut, uint uMaxSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint GrowProgramHeap(uint uPages)
+uintptr_t GrowProgramHeap(uint uPages)
 {
 	PROCESS *pProcess = CurrentProcess();
-	return (pProcess == &gKernelProcess) ? NULL : Paging_GrowHeap(pProcess->pDirectory, &pProcess->uHeapEnd, uPages);
+	return (pProcess == &gKernelProcess) ? 0 : Paging_GrowHeap(pProcess->pDirectory, &pProcess->uHeapEnd, uPages);
 }
 
-bool IsProgramRange(uint uAddress, uint uBytes)
+bool IsProgramRange(uintptr_t uAddress, uintptr_t uBytes)
 {
 	PROCESS *pProcess = CurrentProcess();
 	return pProcess != &gKernelProcess && Paging_IsProgramRange(pProcess->pDirectory, uAddress, uBytes);
@@ -829,7 +829,7 @@ bool SetProgramFolder(const char *sPath)
 /*
 	Only call this while handling an interrupt or system call of the program.
 */
-void CrashProgram(const char *sReason, struct regs *r, uint uFaultAddress)
+void CrashProgram(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 {
 	SerialPort::CloseAll(CurrentProcessId()); //The reason belongs in the log.
 	Graphics->Stop();
@@ -838,11 +838,11 @@ void CrashProgram(const char *sReason, struct regs *r, uint uFaultAddress)
 	Console->SetColor(WHITE, BLACK);
 	if(r->int_no == INT_PAGE_FAULT)
 	{
-		printf("\tTried to %s memory at 0x%08X\n", (r->err_code & 2) ? "write" : "read", uFaultAddress);
+		printf("\tTried to %s memory at 0x%p\n", (r->err_code & 2) ? "write" : "read", (void *)uFaultAddress);
 	}
-	printf("\tAddress: 0x%08X, Error code: 0x%X, Stack: 0x%08X\n", r->eip, r->err_code, r->useresp);
-	printf("\tEAX: %08X  EBX: %08X  ECX: %08X  EDX: %08X\n", r->eax, r->ebx, r->ecx, r->edx);
-	printf("\tESI: %08X  EDI: %08X  EBP: %08X\n\n", r->esi, r->edi, r->ebp);
+	printf("\tAddress: 0x%p, Error code: 0x%X, Stack: 0x%p\n", (void *)r->rip, (uint)r->err_code, (void *)r->rsp);
+	printf("\tRAX: %p  RBX: %p  RCX: %p  RDX: %p\n", (void *)r->rax, (void *)r->rbx, (void *)r->rcx, (void *)r->rdx);
+	printf("\tRSI: %p  RDI: %p  RBP: %p\n\n", (void *)r->rsi, (void *)r->rdi, (void *)r->rbp);
 
 	EndProcess(PROGRAM_CRASHED, -1);
 }
@@ -862,7 +862,7 @@ static void ProgramThreadStart(void *pArgument)
 	StartUserMode(pThread->uStartAddress, pThread->uStartStack);
 }
 
-bool CreateProgramThread(uint uEntryAddress, uint uStackAddress, uint *pId)
+bool CreateProgramThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uint *pId)
 {
 	PROCESS *pProcess = CurrentProcess();
 	if(pProcess == &gKernelProcess || pProcess->bKilled
@@ -930,12 +930,12 @@ uint WaitProgramThread(uint uId, uint uTimeout, int *pExitCode)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Only the first CPU runs this, without a switch between reading the value and waiting, and SYS_THREAD_WAKE also runs
 //	there. So a wake after the program changed the value can not come in between and be missed.
-static WAITQUEUE *WaitOnQueue(uint uAddress)
+static WAITQUEUE *WaitOnQueue(uintptr_t uAddress)
 {
-	return &gWaitOnQueues[(((uint)CurrentProcess()->pDirectory >> 12) + (uAddress >> 2)) % WAITON_QUEUES];
+	return &gWaitOnQueues[(((uintptr_t)CurrentProcess()->pDirectory >> 12) + (uAddress >> 2)) % WAITON_QUEUES];
 }
 
-uint WaitOnAddress(uint uAddress, uint uExpected, uint uTimeout)
+uint WaitOnAddress(uintptr_t uAddress, uint uExpected, uint uTimeout)
 {
 	WAITQUEUE *pQueue = WaitOnQueue(uAddress);
 	const uint uSeen = pQueue->uGeneration;
@@ -955,7 +955,7 @@ uint WaitOnAddress(uint uAddress, uint uExpected, uint uTimeout)
 	}
 }
 
-void WakeAddress(uint uAddress)
+void WakeAddress(uintptr_t uAddress)
 {
 	Scheduler::WakeAddress(WaitOnQueue(uAddress), CurrentProcess(), uAddress);
 }

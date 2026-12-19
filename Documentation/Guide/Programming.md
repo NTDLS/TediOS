@@ -68,8 +68,8 @@ A `static` object inside a function is also not supported.
 
 | What | Where | Size |
 |---|---|---|
-| The program, with its global data | From 0x180000 | 448 KB at most |
-| The stack of `ProgramMain()` | Below 0x200000 | 64 KB |
+| The program, with its global data | From 0x200000 | 1.9 MB at most |
+| The stack of `ProgramMain()` | Below 0x400000 | 64 KB |
 | The stack of a thread | On the heap | 64 KB, or what `CreateThread()` is given |
 | The heap | From 0xC0000000 | Up to 384 MB, as much as the PC has |
 | The pixels of its windows | From 0xD8000000 | 128 MB for all of them |
@@ -80,6 +80,18 @@ A `static` object inside a function is also not supported.
 - `new` goes with `delete`, `new[]` with `delete[]`, and `malloc()` with `free()`.
 
 See [Memory and system](../API/System.md).
+
+## Ready for 64-bit
+
+The kernel is 64-bit, and the programs are on their way: there a pointer has 8 bytes and a `uint` still has 4. Code in `Source\Common` is already
+built for both. Code that follows these rules works in both:
+
+- An address never goes into a `uint` or an `int`. Use a pointer, or `uintptr_t` when it has to be a number.
+- No `long`, and no `l` at the end of a number: `16u`, not `16ul`. A `long` has 4 bytes in one and 8 in the other.
+- Do not add a negative number to a pointer as a `uint`: `p + (uA - uB)` goes 4 GB too far when `uB` is larger. Use `int` for what can be negative.
+- A structure in a file, on the network or for hardware has no pointers, `size_t` or `uintptr_t` in it.
+
+The compiler checks the values of `printf()` against the format.
 
 ## Text and paths
 

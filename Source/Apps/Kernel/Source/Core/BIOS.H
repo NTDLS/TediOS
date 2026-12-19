@@ -13,8 +13,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //A buffer that the BIOS can reach, for the calls that need one.
-#define BIOS_BUFFER_ADDRESS		0x8000ul
-#define BIOS_BUFFER_SIZE		0x1000ul
+#define BIOS_BUFFER_ADDRESS		0x8000u
+#define BIOS_BUFFER_SIZE		0x1000u
 
 #define BIOS_SEGMENT(uAddress)	((ushort)((uAddress) >> 4))		//For addresses that are a multiple of 16.
 #define BIOS_LINEAR(uSegment, uOffset)	((((uint)(uSegment)) << 4) + (uint)(uOffset))

@@ -1,5 +1,5 @@
 OUTPUT_FORMAT("binary")
-phys = 0x00180000; /* Must match PROGRAM_LOAD_ADDRESS in Common/SysCall.H */
+phys = 0x00200000; /* Must match PROGRAM_LOAD_ADDRESS in Common/SysCall.H */
 SECTIONS
 {
   .text phys : AT(phys) {

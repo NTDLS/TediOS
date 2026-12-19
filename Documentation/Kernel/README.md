@@ -1,7 +1,7 @@
 # Kernel
 
 The kernel of TediOS is `KERNEL.BIN`, in `Source/Apps/Kernel/Source`. It has no parts that are loaded later: drivers, file systems, the
-network and the desktops are all in it. Programs run in user mode, and ask it for everything with [system calls](../API/SystemCalls.md).
+network and the desktops are all in it. It is 64-bit. Programs are 32-bit and run in user mode, and ask it for everything with [system calls](../API/SystemCalls.md).
 
 | Page | What is in it |
 |---|---|
@@ -70,18 +70,21 @@ The kernel uses these everywhere:
 
 ## Memory
 
-Physical memory is mapped at its own address, for the kernel only. Every process has its own page directory, with the same kernel part.
+Physical memory is mapped at its own address, for the kernel only. Every process has its own page tables, with the same kernel part.
 
 | Address | What is there |
 |---|---|
 | 0x00000000 | Not mapped, to catch `NULL` pointers |
-| 0x00100000 | The kernel. It must end before 0x00180000 |
-| 0x00180000 | The program, different for each process (`PROGRAM_LOAD_ADDRESS`) |
-| 0x001F0000 | Its stack, until 0x00200000 |
+| 0x00100000 | The kernel. It must end before 0x00200000 |
+| 0x00200000 | The program, different for each process (`PROGRAM_LOAD_ADDRESS`) |
+| 0x003F0000 | Its stack, until 0x00400000 |
 | 0x00400000 | Memory that the memory manager gives out (`BASE_MEMORY_ADDRESS`) |
 | 0xC0000000 | The heap of the program (`PROGRAM_HEAP_ADDRESS`) |
 | 0xD8000000 | The pixels of its windows (`PROGRAM_WINDOWS_ADDRESS`). The kernel uses the same memory |
 | 0xE0000000 | The memory of the video card (`DEVICE_ADDRESS`), up to 32 MB (`DEVICE_MAX_BYTES`) |
+
+There are four levels of page tables. The memory of the PC is mapped with pages of 2 MB, the first 2 MB and everything of a program with pages of
+4 KB. All addresses are still below 4 GB.
 
 The space between the program and its stack is not mapped, so a stack that grows too large is caught. `malloc()` in the kernel gives out
 multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`), always the lowest free place that is large enough (`MemoryManager::FindFree()`).
@@ -89,13 +92,22 @@ multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`), always the lowest free plac
 When memory is taken away from a program, the other CPUs can still remember where it was. `Smp::FlushOthers()` makes them forget it before the
 memory is used again.
 
+## 64-bit
+
+| What | How it works |
+|---|---|
+| Programs | They run in the compatibility mode of the processor, with the selector `0x1B` for their code. `int 0x80` switches to the 64-bit kernel and back |
+| Switching | `SwitchTo()` in `Start.asm` changes the stack. The registers of the FPU and SSE are saved with `fxsave64`, and only when another thread uses them |
+| Calling the BIOS | It only works in real mode. `BIOS.asm` goes from 64-bit to 32-bit, turns paging off, goes to 16-bit, and all the way back |
+| The other CPUs | They start in real mode, and take the same way up in `ApStart.asm` |
+
 ## Important constants
 
 | Constant | Where | Value | Meaning |
 |---|---|---|---|
 | `TIME_SLICE` | `Core/Scheduler.h` | 10 | Milliseconds that a program runs while others are ready |
 | `MAX_CPUS` | `Core/GDT.H` | 16 | The most CPUs that are used |
-| `KERNEL_STACK_SIZE` | `Core/Loader.cpp` | 16384 | The stack of a thread while it is in the kernel |
+| `KERNEL_STACK_SIZE` | `Core/Loader.cpp` | 32768 | The stack of a thread while it is in the kernel |
 | `PIPE_SIZE` | `Core/Pipes.h` | 16384 | Text of a program that waits to be read by another one |
 | `WAITON_QUEUES` | `Core/Loader.cpp` | 64 | Queues for threads that wait for a `Mutex` or `Event` |
 | `KERNEL_RESERVE` | `Core/Paging.cpp` | 1 MB | Memory that programs do not get, so that the kernel can go on |

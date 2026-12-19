@@ -21,21 +21,21 @@
 #define SFS_SIGNATURE			"TediSFS"		//8 bytes, including the terminating null.
 #define SFS_BOOT_SIGNATURE		0xAA55			//At the end of the first sector, the BIOS only starts a disk with it.
 
-#define SFS_RESERVED_SECTORS	64ul			//The superblock and space for a boot loader.
-#define SFS_MAX_BLOCK_SIZE		8192ul
-#define SFS_MAX_SECTORS			0x007FFFFFul	//Just below 4 GB, sizes in bytes must fit in 32 bits.
+#define SFS_RESERVED_SECTORS	64u			//The superblock and space for a boot loader.
+#define SFS_MAX_BLOCK_SIZE		8192u
+#define SFS_MAX_SECTORS			0x007FFFFFu	//Just below 4 GB, sizes in bytes must fit in 32 bits.
 #define SFS_MAX_OPEN_FILES		16
 #define SFS_MAX_DISKS			8				//Not including the boot disk.
 #define SFS_BOOT_CHANNEL		0xFFFF			//The boot disk is not connected to a controller.
 #define SFS_BIOS_CHANNEL		0xFFFE			//Disks of BiosDisks, the disk is their index there.
 
 //Values in the block map, anything else is the number of the next block of the file.
-#define SFSMAP_FREE				0x00000000ul
-#define SFSMAP_BAD				0xFFFFFFFDul
-#define SFSMAP_RESERVED			0xFFFFFFFEul
-#define SFSMAP_END				0xFFFFFFFFul
+#define SFSMAP_FREE				0x00000000u
+#define SFSMAP_BAD				0xFFFFFFFDu
+#define SFSMAP_RESERVED			0xFFFFFFFEu
+#define SFSMAP_END				0xFFFFFFFFu
 
-#define SFS_NO_BLOCK			0xFFFFFFFFul	//Nothing is cached.
+#define SFS_NO_BLOCK			0xFFFFFFFFu	//Nothing is cached.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

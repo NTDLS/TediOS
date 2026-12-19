@@ -17,7 +17,7 @@
 
 static void GetInfo(SYSSCREENINFO *pOut)
 {
-	SysCall(SYS_SCREEN_GETINFO, (uint)pOut);
+	SysCall(SYS_SCREEN_GETINFO, (uintptr_t)pOut);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -31,7 +31,7 @@ void Console::PutCh(uchar c, bool bScroll)
 
 void Console::PutS(const char *sText)
 {
-	SysCall(SYS_SCREEN_PUTS, (uint)sText);
+	SysCall(SYS_SCREEN_PUTS, (uintptr_t)sText);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -139,7 +139,7 @@ VIDEOSNAPSHOT *Console::TakeSnapshot(void)
 	VIDEOSNAPSHOT *pVS = (VIDEOSNAPSHOT *)calloc(sizeof(VIDEOSNAPSHOT), 1);
 	GetInfo(&pVS->Info);
 	pVS->pPage = (byte *)calloc(sizeof(byte), pVS->Info.uPageBytes);
-	SysCall(SYS_SCREEN_READ, (uint)pVS->pPage, pVS->Info.uPageBytes);
+	SysCall(SYS_SCREEN_READ, (uintptr_t)pVS->pPage, pVS->Info.uPageBytes);
 	return pVS;
 }
 
@@ -147,7 +147,7 @@ VIDEOSNAPSHOT *Console::TakeSnapshot(void)
 
 void Console::RestoreSnapshot(VIDEOSNAPSHOT *pVS)
 {
-	SysCall(SYS_SCREEN_WRITE, (uint)pVS->pPage, pVS->Info.uPageBytes);
+	SysCall(SYS_SCREEN_WRITE, (uintptr_t)pVS->pPage, pVS->Info.uPageBytes);
 	SetAttributes(pVS->Info.uAttrib);
 	GotoXY(pVS->Info.uX, pVS->Info.uY);
 }

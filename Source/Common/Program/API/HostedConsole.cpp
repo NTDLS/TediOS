@@ -13,22 +13,22 @@
 
 uint HostedConsole::Start(const char *sPath, const char *sArguments, uint *pId)
 {
-	return SysCall(SYS_CONSOLE_START, (uint)sPath, (uint)sArguments, (uint)pId);
+	return SysCall(SYS_CONSOLE_START, (uintptr_t)sPath, (uintptr_t)sArguments, (uintptr_t)pId);
 }
 
 bool HostedConsole::GetInfo(uint uId, SYSCONSOLEINFO *pOut)
 {
-	return SysCall(SYS_CONSOLE_GETINFO, uId, (uint)pOut) != 0;
+	return SysCall(SYS_CONSOLE_GETINFO, uId, (uintptr_t)pOut) != 0;
 }
 
 bool HostedConsole::ReadLines(uint uId, uint uLine, uint uCount, ushort *pOut)
 {
-	return SysCall(SYS_CONSOLE_READ, uId, uLine, uCount, (uint)pOut) != 0;
+	return SysCall(SYS_CONSOLE_READ, uId, uLine, uCount, (uintptr_t)pOut) != 0;
 }
 
 bool HostedConsole::SendKey(uint uId, const KEYPRESS *pKey)
 {
-	return SysCall(SYS_CONSOLE_SENDKEY, uId, (uint)pKey) != 0;
+	return SysCall(SYS_CONSOLE_SENDKEY, uId, (uintptr_t)pKey) != 0;
 }
 
 bool HostedConsole::Break(uint uId)

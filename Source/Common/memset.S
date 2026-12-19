@@ -2,6 +2,25 @@
 	.text
 	.balign	16,,7
 	.globl	memset
+
+#ifdef __x86_64__
+# void *memset(void *pTo (%rdi), int iByte (%esi), size_t uBytes (%rdx))
+memset:
+	movq	%rdi,%r8
+	movzbl	%sil,%eax
+	movabsq	$0x0101010101010101,%rcx
+	imulq	%rcx,%rax		# The byte 8 times.
+	movq	%rdx,%rcx
+	shrq	$3,%rcx
+	rep
+	stosq
+	movl	%edx,%ecx
+	andl	$7,%ecx
+	rep
+	stosb
+	movq	%r8,%rax
+	ret
+#else
 memset:
 	pushl	%ebp
 	movl	%esp,%ebp
@@ -48,3 +67,4 @@ L3:	rep
 	movl	8(%ebp),%eax
 	leave
 	ret
+#endif

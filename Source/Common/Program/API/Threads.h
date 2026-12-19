@@ -32,7 +32,7 @@ inline uint AtomicAdd(volatile uint *pValue, uint uAdd)
 	return uAdd;
 }
 
-#define THREAD_STACK_SIZE	65536ul //The default.
+#define THREAD_STACK_SIZE	65536u //The default.
 
 //Runs pProc(pArgument) in a new thread, with a stack from the heap. Returning from pProc ends the thread, like
 //	ExitThread(). False if there was no memory.

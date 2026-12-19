@@ -45,7 +45,7 @@ bool Window::Create(int iX, int iY, uint uWidth, uint uHeight, const char *sTitl
 		Create.sTitle[uChar] = sTitle[uChar];
 	}
 
-	this->uHandle = SysCall(SYS_WINDOW_CREATE, (uint)&Create);
+	this->uHandle = SysCall(SYS_WINDOW_CREATE, (uintptr_t)&Create);
 	if(this->uHandle)
 	{
 		this->pPixels = (uint *)SysCall(SYS_WINDOW_GETPIXELS, this->uHandle);
@@ -103,7 +103,7 @@ bool Window::SetState(uint uState)
 
 bool Window::SetTitle(const char *sTitle)
 {
-	return this->uHandle && SysCall(SYS_WINDOW_SETTITLE, this->uHandle, (uint)sTitle) != 0;
+	return this->uHandle && SysCall(SYS_WINDOW_SETTITLE, this->uHandle, (uintptr_t)sTitle) != 0;
 }
 
 bool Window::Activate(void)

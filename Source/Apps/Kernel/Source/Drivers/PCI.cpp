@@ -21,7 +21,7 @@
 
 static uint ReadAt(byte uBus, byte uDevice, byte uFunction, byte uOffset)
 {
-	outportl(PCI_ADDRESS, 0x80000000ul | ((uint)uBus << 16) | ((uint)uDevice << 11) | ((uint)uFunction << 8) | (uOffset & 0xFC));
+	outportl(PCI_ADDRESS, 0x80000000u | ((uint)uBus << 16) | ((uint)uDevice << 11) | ((uint)uFunction << 8) | (uOffset & 0xFC));
 	return inportl(PCI_DATA);
 }
 
@@ -36,7 +36,7 @@ uint PCI::Read(const PCIDEVICE *pDevice, byte uOffset)
 
 void PCI::Write(const PCIDEVICE *pDevice, byte uOffset, uint uValue)
 {
-	outportl(PCI_ADDRESS, 0x80000000ul | ((uint)pDevice->uBus << 16) | ((uint)pDevice->uDevice << 11)
+	outportl(PCI_ADDRESS, 0x80000000u | ((uint)pDevice->uBus << 16) | ((uint)pDevice->uDevice << 11)
 		| ((uint)pDevice->uFunction << 8) | (uOffset & 0xFC));
 	outportl(PCI_DATA, uValue);
 }
@@ -88,7 +88,7 @@ static bool FindDevice(bool (*pMatch)(uint uId, uint uClass, const void *pContex
 				}
 
 				//Only look at the other functions if the device has them.
-				if(uFunction == 0 && !(ReadAt(uBus, uDevice, 0, 0x0C) & 0x00800000ul))
+				if(uFunction == 0 && !(ReadAt(uBus, uDevice, 0, 0x0C) & 0x00800000u))
 				{
 					break;
 				}

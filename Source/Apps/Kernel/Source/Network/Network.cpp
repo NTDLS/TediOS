@@ -37,7 +37,7 @@
 #define DHCP_REQUEST		3
 #define DHCP_ACK			5
 #define DHCP_NAK			6
-#define DHCP_MAGIC			0x63825363ul
+#define DHCP_MAGIC			0x63825363u
 #define DHCP_RETRY			3000
 #define DHCP_MAX_LEASE		604800	//Seconds. Longer leases are renewed after half a week anyway.
 
@@ -507,7 +507,7 @@ static void SendDhcp(byte uType)
 
 static void StartDhcp(void)
 {
-	gDhcpTransaction = (GetTickCount() * 2654435761ul) ^ ((uint)gDevice.uMac[5] << 24);
+	gDhcpTransaction = (GetTickCount() * 2654435761u) ^ ((uint)gDevice.uMac[5] << 24);
 	gDhcpState = DHCPSTATE_DISCOVER;
 	gDhcpServer = 0;
 	SendDhcp(DHCP_DISCOVER);
@@ -563,7 +563,7 @@ static void ReceiveDhcp(const byte *pData, uint uBytes)
 	{
 		const bool bChanged = (uIp != pDhcp->uYourIp);
 		uIp = pDhcp->uYourIp;
-		uMask = uNewMask ? uNewMask : 0x00FFFFFFul;
+		uMask = uNewMask ? uNewMask : 0x00FFFFFFu;
 		uGateway = uRouter;
 		uDns = uNameServer;
 		gDhcpLease = (uLease && uLease < DHCP_MAX_LEASE) ? uLease : DHCP_MAX_LEASE;
@@ -859,7 +859,7 @@ bool Network::Initialize(void)
 	StartDhcp(); //The answers come while the computer starts.
 
 	gPolling = (gDevice.uIrq == NO_IRQ || gDevice.uIrq < 3 || gDevice.uIrq > 15 || IRQ_InUse(gDevice.uIrq));
-	gThread = Scheduler::CreateThread("Network", NetworkThread, NULL, 16384);
+	gThread = Scheduler::CreateThread("Network", NetworkThread, NULL, 32768);
 	if(!gThread)
 	{
 		Serial->Log("Network: could not start the network thread.");
@@ -918,7 +918,7 @@ bool Network::Configure(const SYSNETINFO *pIn)
 	{
 		gDhcpState = DHCPSTATE_OFF;
 		uIp = pIn->uIp;
-		uMask = pIn->uMask ? pIn->uMask : 0x00FFFFFFul;
+		uMask = pIn->uMask ? pIn->uMask : 0x00FFFFFFu;
 		uGateway = pIn->uGateway;
 		uDns = pIn->uDns;
 		return true;

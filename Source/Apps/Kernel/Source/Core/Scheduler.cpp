@@ -24,9 +24,9 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define STACK_GUARD			0x5AFE57ACul	//At the bottom of each stack, to catch an overflow.
-#define IDLE_STACK_SIZE		4096
-#define CPU_STACK_SIZE		8192			//The idle thread of another CPU, which also starts the CPU on it.
+#define STACK_GUARD			0x5AFE57ACu	//At the bottom of each stack, to catch an overflow.
+#define IDLE_STACK_SIZE		8192
+#define CPU_STACK_SIZE		16384			//The idle thread of another CPU, which also starts the CPU on it.
 
 typedef struct _tag_Ready_Queue {
 	THREAD * volatile pFirst;
@@ -51,14 +51,14 @@ static READYQUEUE gProgramQueue;	//For every CPU.
 
 uint Irq_Save(void)
 {
-	uint uFlags;
-	__asm__ __volatile__ ("pushfl; popl %0; cli" : "=r" (uFlags) : : "memory");
-	return uFlags;
+	uintptr_t uFlags;
+	__asm__ __volatile__ ("pushfq; popq %0; cli" : "=r" (uFlags) : : "memory");
+	return (uint)uFlags; //The upper half is not used.
 }
 
 void Irq_Restore(uint uFlags)
 {
-	__asm__ __volatile__ ("pushl %0; popfl" : : "r" (uFlags) : "memory", "cc");
+	__asm__ __volatile__ ("pushq %0; popfq" : : "r" ((uintptr_t)uFlags) : "memory", "cc");
 }
 
 void Spin_Acquire(SPINLOCK *pLock)
@@ -246,31 +246,17 @@ static void MakeReady(THREAD *pThread, bool bFront)
 
 static byte *FpuArea(THREAD *pThread)
 {
-	return (byte *)(((uint)pThread->Fpu + 15) & ~15ul);
+	return (byte *)(((uintptr_t)pThread->Fpu + 15) & ~(uintptr_t)15);
 }
 
 static void SaveFpu(THREAD *pThread)
 {
-	byte *pArea = FpuArea(pThread);
-	if(gCPU.HasSSE2())
-	{
-		__asm__ __volatile__ ("fxsave (%0)" : : "r" (pArea) : "memory");
-	}
-	else{
-		__asm__ __volatile__ ("fnsave (%0)" : : "r" (pArea) : "memory");
-	}
+	__asm__ __volatile__ ("fxsave64 (%0)" : : "r" (FpuArea(pThread)) : "memory");
 }
 
 static void RestoreFpu(THREAD *pThread)
 {
-	byte *pArea = FpuArea(pThread);
-	if(gCPU.HasSSE2())
-	{
-		__asm__ __volatile__ ("fxrstor (%0)" : : "r" (pArea) : "memory");
-	}
-	else{
-		__asm__ __volatile__ ("frstor (%0)" : : "r" (pArea) : "memory");
-	}
+	__asm__ __volatile__ ("fxrstor64 (%0)" : : "r" (FpuArea(pThread)) : "memory");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -331,19 +317,19 @@ static void Schedule(void)
 
 		//With TS clear, the thread used the FPU since it started running. Its state goes with it, to any CPU. With TS
 		//	set, the next FPU instruction traps, see HandleFpuTrap().
-		uint uCr0;
-		__asm__ __volatile__ ("movl %%cr0, %0" : "=r" (uCr0));
-		if(!(uCr0 & 0x08ul))
+		uintptr_t uCr0;
+		__asm__ __volatile__ ("movq %%cr0, %0" : "=r" (uCr0));
+		if(!(uCr0 & 0x08u))
 		{
 			SaveFpu(pCurrent);
 			pCurrent->bFpuUsed = true;
-			__asm__ __volatile__ ("movl %0, %%cr0" : : "r" (uCr0 | 0x08ul));
+			__asm__ __volatile__ ("movq %0, %%cr0" : : "r" (uCr0 | 0x08u));
 		}
 
 		pCpu->pCurrent = pNext;
 		if(pNext->uCr3 != pCurrent->uCr3)
 		{
-			__asm__ __volatile__ ("movl %0, %%cr3" : : "r" (pNext->uCr3) : "memory");
+			__asm__ __volatile__ ("movq %0, %%cr3" : : "r" (pNext->uCr3) : "memory");
 		}
 		if(pNext->uStackTop)
 		{
@@ -409,7 +395,7 @@ static void AddToAll(THREAD *pThread)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 THREAD *Scheduler::CreateThread(const char *sName, void (*pEntry)(void *pArgument), void *pArgument, uint uStackSize,
-	struct _tag_Process *pProcess, uint *pDirectory)
+	struct _tag_Process *pProcess, PAGEENTRY *pDirectory)
 {
 	THREAD *pThread = (THREAD *)calloc(1, sizeof(THREAD));
 	byte *pStack = (byte *)malloc(uStackSize);
@@ -427,21 +413,21 @@ THREAD *Scheduler::CreateThread(const char *sName, void (*pEntry)(void *pArgumen
 	pThread->pArgument = pArgument;
 	pThread->uSysCall = NO_SYSCALL;
 	pThread->pProcess = pProcess;
-	pThread->uCr3 = (uint)(pDirectory ? pDirectory : Paging_KernelDirectory());
-	pThread->uStackTop = pProcess ? (uint)(pStack + uStackSize) : 0;
+	pThread->uCr3 = PointerToPhysical(pDirectory ? pDirectory : Paging_KernelSpace());
+	pThread->uStackTop = pProcess ? (uintptr_t)(pStack + uStackSize) : 0;
 	pThread->bIdle = (pEntry == IdleThread);
 	*(uint *)pStack = STACK_GUARD;
 
 	//As if it had called SwitchTo(): the registers that SwitchTo() pops, then its return address.
-	uint *pTop = (uint *)(pStack + uStackSize);
+	uintptr_t *pTop = (uintptr_t *)(pStack + uStackSize);
 	*--pTop = 0;					//Never used: ThreadStart() does not return.
-	*--pTop = (uint)ThreadStart;
-	*--pTop = 0;					//ebp
-	*--pTop = 0;					//ebx
-	*--pTop = 0;					//esi
-	*--pTop = 0;					//edi
+	*--pTop = (uintptr_t)ThreadStart;
+	for(int iRegister = 0; iRegister < 6; iRegister++)
+	{
+		*--pTop = 0;				//rbp, rbx and r12 to r15.
+	}
 	*--pTop = 0x002;				//The flags, with interrupts off.
-	pThread->uEsp = (uint)pTop;
+	pThread->uStack = (uintptr_t)pTop;
 
 	AddToAll(pThread);
 	if(!pThread->bIdle)
@@ -462,7 +448,7 @@ bool Scheduler::Initialize(void)
 	gBootThread.sName = "Boot";
 	gBootThread.uId = gNextThreadId++;
 	gBootThread.uState = THREAD_RUNNING;
-	gBootThread.uCr3 = (uint)Paging_KernelDirectory();
+	gBootThread.uCr3 = PointerToPhysical(Paging_KernelSpace());
 	gBootThread.uSysCall = NO_SYSCALL;
 	gBootThread.bFpuUsed = true; //Processor::Initialize() set the FPU up for it, and left TS clear.
 	gAllThreads = &gBootThread;
@@ -481,7 +467,7 @@ bool Scheduler::Initialize(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Scheduler::PrepareCpu(uint uIndex, uint uApicId)
+uintptr_t Scheduler::PrepareCpu(uint uIndex, uint uApicId)
 {
 	if(uIndex < 1 || uIndex >= MAX_CPUS)
 	{
@@ -503,7 +489,7 @@ uint Scheduler::PrepareCpu(uint uIndex, uint uApicId)
 		pThread->sName = pCpu->sIdleName;
 		pThread->pStack = pStack;
 		pThread->uStackSize = CPU_STACK_SIZE;
-		pThread->uCr3 = (uint)Paging_KernelDirectory();
+		pThread->uCr3 = PointerToPhysical(Paging_KernelSpace());
 		pThread->uState = THREAD_RUNNING;
 		pThread->uSysCall = NO_SYSCALL;
 		pThread->bIdle = true;
@@ -515,7 +501,7 @@ uint Scheduler::PrepareCpu(uint uIndex, uint uApicId)
 	pCpu->uIndex = uIndex;
 	pCpu->uApicId = uApicId;
 	pCpu->pCurrent = pCpu->pIdle;
-	return (uint)(pCpu->pIdle->pStack + pCpu->pIdle->uStackSize);
+	return (uintptr_t)(pCpu->pIdle->pStack + pCpu->pIdle->uStackSize);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -533,8 +519,8 @@ void Scheduler::RunCpu(void)
 
 bool Scheduler::CanWait(void)
 {
-	uint uFlags;
-	__asm__ __volatile__ ("pushfl; popl %0" : "=r" (uFlags));
+	uintptr_t uFlags;
+	__asm__ __volatile__ ("pushfq; popq %0" : "=r" (uFlags));
 	PERCPU *pCpu = Cpu();
 	return gRunning && (uFlags & 0x200) && pCpu->uIndex == 0 && pCpu->uInterruptDepth == 0
 		&& pCpu->pCurrent != pCpu->pIdle;
@@ -619,7 +605,7 @@ uint Scheduler::Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterru
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void Scheduler::WakeAddress(WAITQUEUE *pQueue, const struct _tag_Process *pProcess, uint uAddress)
+void Scheduler::WakeAddress(WAITQUEUE *pQueue, const struct _tag_Process *pProcess, uintptr_t uAddress)
 {
 	const uint uFlags = Irq_Save();
 	Spin_Acquire(&pQueue->Lock);
@@ -746,7 +732,7 @@ void Scheduler::DumpThreads(void)
 		char sWait[64] = "";
 		if(pThread->uState == THREAD_BLOCKED)
 		{
-			snprintf(sWait, sizeof(sWait), ", on 0x%x (generation %u)%s", (uint)pThread->pWaitingOn,
+			snprintf(sWait, sizeof(sWait), ", on %p (generation %u)%s", pThread->pWaitingOn,
 				pThread->pWaitingOn ? pThread->pWaitingOn->uGeneration : 0, pThread->bInterruptible ? ", CTRL+C ends it" : "");
 			if(pThread->bTimed)
 			{
@@ -775,11 +761,8 @@ void Scheduler::HandleFpuTrap(void)
 	}
 	else{
 		__asm__ __volatile__ ("fninit");
-		if(gCPU.HasSSE2())
-		{
-			const uint uControl = 0x1F80ul; //Like the FPU: nothing that goes wrong is an exception.
-			__asm__ __volatile__ ("ldmxcsr %0" : : "m" (uControl));
-		}
+		const uint uControl = 0x1F80u; //Like the FPU: nothing that goes wrong is an exception.
+		__asm__ __volatile__ ("ldmxcsr %0" : : "m" (uControl));
 		pThread->bFpuUsed = true;
 	}
 }

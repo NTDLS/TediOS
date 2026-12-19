@@ -6,15 +6,19 @@ functions of the [API](README.md), which make these calls. This page is for chan
 ## A call
 
 A program calls the kernel with `int 0x80` (`SYSCALL_INTERRUPT`): the number in EAX, up to five parameters in EBX, ECX, EDX, ESI and EDI. The
-result comes back in EAX. An unknown number gives `SYSCALL_INVALID`. `API/SystemCall.h` has the function for it:
+result comes back in EAX. The programs are 32-bit, and the kernel is 64-bit: it gets every parameter with the upper half 0. An unknown number
+gives `SYSCALL_INVALID`. `API/SystemCall.h` has the function for it:
 
 ```cpp
-uint SysCall(uint uNumber, uint uP1 = 0, uint uP2 = 0, uint uP3 = 0, uint uP4 = 0, uint uP5 = 0);
+uintptr_t SysCall(uint uNumber, uintptr_t uP1 = 0, uintptr_t uP2 = 0, uintptr_t uP3 = 0, uintptr_t uP4 = 0, uintptr_t uP5 = 0);
 ```
 
 ```cpp
 uint uTicks = SysCall(SYS_TIME_GETTICKS);
+SysCall(SYS_SCREEN_PUTS, (uintptr_t)"Hello");
 ```
+
+A parameter and the result can be a number or an address, so they are `uintptr_t`: as large as a pointer.
 
 ## Rules
 
@@ -26,7 +30,7 @@ uint uTicks = SysCall(SYS_TIME_GETTICKS);
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts programs with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 29. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 32. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -36,7 +40,7 @@ The version now is 29. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 1 | `SYS_MEM_GROWHEAP` | `(uint uPages)` -> address of the new zeroed pages or NULL. The first call returns `PROGRAM_HEAP_ADDRESS`, every next call continues where the last one ended. |
+| 1 | `SYS_MEM_GROWHEAP` | `(uint uPages)` -> address of the new zeroed pages or 0. The first call returns `PROGRAM_HEAP_ADDRESS`, every next call continues where the last one ended. |
 | 2 | `SYS_MEM_GETINFO` | `(SYSMEMORYINFO *pOut)` |
 
 ### Screen
@@ -280,8 +284,8 @@ Every `.BXE` file starts with a `PROGRAMHEADER`, from `Source/Common/Program/Sta
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `PROGRAM_LOAD_ADDRESS` | 0x00180000 | Where a program is in memory. The same as in `link.ld` |
-| `PROGRAM_LIMIT_ADDRESS` | 0x00200000 | Where its area ends |
+| `PROGRAM_LOAD_ADDRESS` | 0x00200000 | Where a program is in memory. The same as in `link.ld` |
+| `PROGRAM_LIMIT_ADDRESS` | 0x00400000 | Where its area ends |
 | `PROGRAM_STACK_SIZE` | 0x00010000 | The stack, at the top of that area |
 | `PROGRAM_HEAP_ADDRESS` | 0xC0000000 | Where the heap starts. Below it, the kernel has the memory of the PC |
 | `PROGRAM_HEAP_LIMIT` | 0xD8000000 | Where it ends |

@@ -14,24 +14,26 @@
 #define LITTLE_ENDIAN
 #define false 0
 #define true  1
-#define NULL 0
+#ifdef __cplusplus
+#define NULL __null //As large as a pointer, also as one of the "..." arguments.
+#else
+#define NULL ((void *)0)
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 typedef long long si64;
 typedef short int sint;
 typedef signed char schar;
-typedef signed long slong;
 typedef signed short sshort;
 typedef unsigned char byte;
 typedef unsigned char uchar;
 typedef unsigned int dword;
 typedef unsigned int uint32;
-typedef unsigned int size_t;
+typedef __SIZE_TYPE__ size_t;
 typedef unsigned int uint;
-typedef unsigned int uintptr_t;
+typedef __UINTPTR_TYPE__ uintptr_t; //A number that can hold an address. A uint can not in 64-bit code.
 typedef unsigned long long ui64;
-typedef unsigned long ulong;
 typedef unsigned short int usint;
 typedef unsigned short int word;
 typedef unsigned short ushort;

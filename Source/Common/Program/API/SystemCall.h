@@ -13,7 +13,8 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" uint SysCall(uint uNumber, uint uP1 = 0, uint uP2 = 0, uint uP3 = 0, uint uP4 = 0, uint uP5 = 0); //Exists in "Start.asm".
+//Exists in "Start.asm". A parameter and the result can be a number or an address.
+extern "C" uintptr_t SysCall(uint uNumber, uintptr_t uP1 = 0, uintptr_t uP2 = 0, uintptr_t uP3 = 0, uintptr_t uP4 = 0, uintptr_t uP5 = 0);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

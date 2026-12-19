@@ -16,9 +16,9 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define ZIP_LOCAL_SIGNATURE		0x04034B50ul
-#define ZIP_ENTRY_SIGNATURE		0x02014B50ul
-#define ZIP_END_SIGNATURE		0x06054B50ul
+#define ZIP_LOCAL_SIGNATURE		0x04034B50u
+#define ZIP_ENTRY_SIGNATURE		0x02014B50u
+#define ZIP_END_SIGNATURE		0x06054B50u
 
 #define ZIP_VERSION				20	//2.0, what is needed for folders and deflate.
 #define ZIP_FLAG_ENCRYPTED		0x0001
@@ -27,7 +27,7 @@
 #define ZIP_ATTRIBUTE_FOLDER	0x10	//Of DOS.
 #define ZIP_MAX_COMMENT			0xFFFF	//Can be after the end record.
 #define ZIP_MAX_ENTRIES			0xFFFE	//0xFFFF and 0xFFFFFFFF mean that the real value is in a Zip64 record.
-#define ZIP_IS_ZIP64			0xFFFFFFFFul
+#define ZIP_IS_ZIP64			0xFFFFFFFFu
 
 #define ZIP_IN_SIZE				32768	//The pieces in which files are read...
 #define ZIP_OUT_SIZE			65536	//...and written.

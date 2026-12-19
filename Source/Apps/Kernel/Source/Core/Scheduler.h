@@ -46,11 +46,13 @@
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H" //WAIT_FOREVER
 
+#include "Paging.H"
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define TIME_SLICE			10	//Milliseconds that a program can run while others are ready.
 
-#define NO_SYSCALL			0xFFFFFFFFul
+#define NO_SYSCALL			0xFFFFFFFFu
 
 #define WAKE_EVENT			1	//The queue was woken.
 #define WAKE_TIMEOUT		2
@@ -75,16 +77,16 @@ typedef struct _tag_Wait_Queue {
 } WAITQUEUE;
 
 typedef struct _tag_Thread {
-	uint uEsp;					//Saved while it does not run. Must be first, SwitchTo() in "Start.asm" uses it.
+	uintptr_t uStack;				//Saved while it does not run. Must be first, SwitchTo() in "Start.asm" uses it.
 	uint uId;					//Unique, counts up from 1.
 	const char *sName;
 	struct _tag_Process *pProcess; //NULL for the threads of the kernel.
 	struct _tag_Thread *pNextInProcess;
-	uint uStartAddress;			//Where a thread of a program starts in user mode, and its stack. See Loader.cpp.
-	uint uStartStack;
+	uintptr_t uStartAddress;			//Where a thread of a program starts in user mode, and its stack. See Loader.cpp.
+	uintptr_t uStartStack;
 	int iExitCode;
-	uint uCr3;					//Its address space, the page directory of its process.
-	uint uStackTop;				//For the TSS when it runs a program, 0 if it never does.
+	uintptr_t uCr3;					//Its address space, the page directory of its process.
+	uintptr_t uStackTop;				//For the TSS when it runs a program, 0 if it never does.
 	byte *pStack;				//NULL for the boot thread, which uses the stack of the kernel.
 	uint uStackSize;
 	uint uState;				//THREAD_*
@@ -92,7 +94,7 @@ typedef struct _tag_Thread {
 	void *pArgument;
 
 	WAITQUEUE *pWaitingOn;
-	uint uWaitAddress;			//In SYS_THREAD_WAITON: the address in its program that it waits for.
+	uintptr_t uWaitAddress;			//In SYS_THREAD_WAITON: the address in its program that it waits for.
 	bool bTimed;
 	bool bInterruptible;
 	uint uWakeTime;				//In milliseconds, see GetTickCount().
@@ -110,7 +112,7 @@ typedef struct _tag_Thread {
 	uint uRunStart;				//When it started running this time.
 
 	bool bFpuUsed;				//Fpu holds its state, unless it runs and has used the FPU since.
-	byte Fpu[512 + 16];			//FXSAVE, at the first address in it that can be divided by 16. FNSAVE without SSE.
+	byte Fpu[512 + 16];			//FXSAVE, at the first address in it that can be divided by 16.
 } THREAD;
 
 typedef struct _tag_Per_Cpu {
@@ -147,7 +149,7 @@ namespace Scheduler {
 
 	//A thread of the kernel, or of a process with the address space pDirectory. It starts in the kernel either way.
 	THREAD *CreateThread(const char *sName, void (*pEntry)(void *pArgument), void *pArgument, uint uStackSize,
-		struct _tag_Process *pProcess = NULL, uint *pDirectory = NULL);
+		struct _tag_Process *pProcess = NULL, PAGEENTRY *pDirectory = NULL);
 	void ExitThread(void);		//Ends the current thread. Does not return. Someone else frees it with FreeThread().
 	void FreeThread(THREAD *pThread); //Only after it ended.
 	THREAD *Current(void);
@@ -159,7 +161,7 @@ namespace Scheduler {
 
 	//For Smp.cpp: gives the other CPU uIndex an idle thread and returns the top of its stack, 0 without memory. Then
 	//	that CPU calls RunCpu(), which does not return.
-	uint PrepareCpu(uint uIndex, uint uApicId);
+	uintptr_t PrepareCpu(uint uIndex, uint uApicId);
 	void RunCpu(void);
 
 	//Continues the current thread on the first CPU, so that it can run kernel code. With interrupts on.
@@ -168,7 +170,7 @@ namespace Scheduler {
 	//Waits until the queue is woken after uSeen, or the time is up. Not in interrupt handlers.
 	uint Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterruptible);
 	//Wakes only the threads of one program that wait for one address, see uWaitAddress.
-	void WakeAddress(WAITQUEUE *pQueue, const struct _tag_Process *pProcess, uint uAddress);
+	void WakeAddress(WAITQUEUE *pQueue, const struct _tag_Process *pProcess, uintptr_t uAddress);
 	void WakeAll(WAITQUEUE *pQueue); //Also from interrupt handlers.
 	bool CanWait(void);			//False in interrupt handlers, with interrupts off, or before Initialize().
 	bool Sleep(uint uMilliseconds, bool bInterruptible); //False if CTRL+C ended it, only if bInterruptible.

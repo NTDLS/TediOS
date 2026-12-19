@@ -43,12 +43,12 @@ static MUTEX gNetQuestionLock;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	0xEF = present, callable from ring 3, 32-bit TRAP gate. Unlike the interrupt gates used for the ISRs and IRQs,
+	0xEF = present, callable from ring 3, 64-bit TRAP gate. Unlike the interrupt gates used for the ISRs and IRQs,
 		a trap gate leaves interrupts enabled, which the keyboard and disk calls need to be able to wait.
 */
 bool SysCall_Install(void)
 {
-	IDT_Set_Gate(SYSCALL_INTERRUPT, (unsigned)syscall_entry, 0x08, 0xEF);
+	IDT_Set_Gate(SYSCALL_INTERRUPT, (uintptr_t)syscall_entry, 0x08, 0xEF);
 	return true;
 }
 
@@ -139,7 +139,7 @@ static void WaitForInput(void)
 /*
 	Never trust a pointer from a program. These end the program if the pointer is not valid, and then do not return.
 */
-static void RequireBuffer(struct regs *r, uint uAddress, uint uBytes)
+static void RequireBuffer(struct regs *r, uintptr_t uAddress, uintptr_t uBytes)
 {
 	if(!IsProgramRange(uAddress, uBytes))
 	{
@@ -147,11 +147,25 @@ static void RequireBuffer(struct regs *r, uint uAddress, uint uBytes)
 	}
 }
 
-static bool DrawGraphics(struct regs *r, uint uAddress)
+//GRAPHICSIMAGE as a 32-bit program has it, with a pointer of 4 bytes. It is the only structure that is different.
+typedef struct _tag_Graphics_Image_32 {
+	uint uPixels;
+	uint uX;
+	uint uY;
+	uint uWidth;
+	uint uHeight;
+} GRAPHICSIMAGE32;
+
+static bool DrawGraphics(struct regs *r, uintptr_t uAddress)
 {
+	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE32));
+	const GRAPHICSIMAGE32 *pGiven = (const GRAPHICSIMAGE32 *)uAddress;
 	GRAPHICSIMAGE Image;
-	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE));
-	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE));
+	Image.pPixels = (const uint *)(uintptr_t)pGiven->uPixels;
+	Image.uX = pGiven->uX;
+	Image.uY = pGiven->uY;
+	Image.uWidth = pGiven->uWidth;
+	Image.uHeight = pGiven->uHeight;
 
 	GRAPHICSMODE Mode;
 	if(!Graphics->IsValid(&Image) || !Graphics->GetCurrentMode(&Mode))
@@ -160,21 +174,21 @@ static bool DrawGraphics(struct regs *r, uint uAddress)
 	}
 
 	//From the first line of the image to the last line that is drawn. This can not overflow, the screen is too small.
-	RequireBuffer(r, (uint)Image.pPixels, (Image.uY + Image.uHeight) * Mode.uWidth * sizeof(uint));
+	RequireBuffer(r, (uintptr_t)Image.pPixels, (Image.uY + Image.uHeight) * Mode.uWidth * sizeof(uint));
 	Graphics->Draw(&Image);
 	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void RequireText(struct regs *r, uint uAddress)
+static void RequireText(struct regs *r, uintptr_t uAddress)
 {
 	do {
 		RequireBuffer(r, uAddress, 1);
 	} while(*(const char *)uAddress++);
 }
 
-static uint CreateWindow(struct regs *r, uint uAddress)
+static uint CreateWindow(struct regs *r, uintptr_t uAddress)
 {
 	WINDOWCREATE Create;
 	RequireBuffer(r, uAddress, sizeof(WINDOWCREATE));
@@ -185,38 +199,38 @@ static uint CreateWindow(struct regs *r, uint uAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Called by "syscall_entry" in "Start.asm". Whatever is left in r->eax is returned to the program.
+	Called by "syscall_entry" in "Start.asm". Whatever is left in r->rax is returned to the program.
 */
-static uint Dispatch(struct regs *r);
+static uintptr_t Dispatch(struct regs *r);
 
 extern "C" void SysCall_Handler(struct regs *r)
 {
 	//Calls that only read a value run on any CPU, so that a program that asks often, like for CTRL+C in a loop, does not
 	//	have to wait for the first CPU each time. All other kernel code only runs there, see Scheduler.h.
-	switch(r->eax)
+	switch(r->rax)
 	{
 		case SYS_KBD_GETBREAK:
-			r->eax = KBD->KillCommand();
+			r->rax = KBD->KillCommand();
 			break;
 		case SYS_TIME_GETTICKS:
-			r->eax = GetTickCount();
+			r->rax = GetTickCount();
 			break;
 		case SYS_PROGRAM_GETID:
-			r->eax = CurrentProcessId();
+			r->rax = CurrentProcessId();
 			break;
 		case SYS_THREAD_GETID:
-			r->eax = Scheduler::Current()->uId;
+			r->rax = Scheduler::Current()->uId;
 			break;
 		case SYS_THREAD_CPUCOUNT:
-			r->eax = Scheduler::CpuCount();
+			r->rax = Scheduler::CpuCount();
 			break;
 		case SYS_THREAD_YIELD:
 			Scheduler::Yield(); //ReturnToProgram() below switches.
-			r->eax = 0;
+			r->rax = 0;
 			break;
 		default:
 			Scheduler::MoveToFirstCpu();
-			r->eax = Dispatch(r);
+			r->rax = Dispatch(r);
 			break;
 	}
 
@@ -227,26 +241,26 @@ extern "C" void SysCall_Handler(struct regs *r)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The system calls that run on the first CPU.
-static uint Dispatch(struct regs *r)
+static uintptr_t Dispatch(struct regs *r)
 {
-	const uint uP1 = r->ebx;
-	const uint uP2 = r->ecx;
-	const uint uP3 = r->edx;
-	const uint uP4 = r->esi;
-	const uint uP5 = r->edi;
+	const uintptr_t uP1 = r->rbx;
+	const uintptr_t uP2 = r->rcx;
+	const uintptr_t uP3 = r->rdx;
+	const uintptr_t uP4 = r->rsi;
+	const uintptr_t uP5 = r->rdi;
 
 	THREAD *pThread = Scheduler::Current();
-	pThread->uSysCall = r->eax;
-	uint uResult = 0;
+	pThread->uSysCall = r->rax;
+	uintptr_t uResult = 0;
 
 	//The disk drivers wait in the middle of their work. A program that crashes in the call gives the lock back.
-	const bool bStorage = r->eax >= SYS_ATA_GETCHANNELCOUNT && r->eax <= SYS_DIR_READ;
+	const bool bStorage = r->rax >= SYS_ATA_GETCHANNELCOUNT && r->rax <= SYS_DIR_READ;
 	if(bStorage)
 	{
 		Scheduler::Lock(&gStorageLock);
 	}
 
-	switch(r->eax)
+	switch(r->rax)
 	{
 		//Memory:
 		case SYS_MEM_GROWHEAP:
@@ -360,7 +374,7 @@ static uint Dispatch(struct regs *r)
 			uResult = Desktops::SetWorkArea((int)uP1, (int)uP2, uP3, uP4);
 			break;
 		case SYS_DESKTOP_LIST:
-			if(uP2 > 0xFFFFFFFFul / sizeof(SYSWINDOWINFO))
+			if(uP2 > 0xFFFFFFFFu / sizeof(SYSWINDOWINFO))
 			{
 				CrashProgram("Invalid pointer passed to the kernel", r, 0);
 			}
@@ -697,7 +711,7 @@ static uint Dispatch(struct regs *r)
 			RequireText(r, uP1);
 			RequireText(r, uP2);
 			RequireBuffer(r, uP3, sizeof(uint));
-			uResult = StartProgram((const char *)uP1, (const char *)uP2, (uint *)uP3, r->eax == SYS_CONSOLE_START);
+			uResult = StartProgram((const char *)uP1, (const char *)uP2, (uint *)uP3, r->rax == SYS_CONSOLE_START);
 			break;
 		case SYS_PIPE_START:
 			RequireText(r, uP1);
@@ -780,7 +794,7 @@ static uint Dispatch(struct regs *r)
 			break;
 		}
 		case SYS_CPU_GETFEATURES:
-			uResult = gCPU.HasSSE2() ? CPUFEATURE_SSE2 : 0;
+			uResult = CPUFEATURE_SSE2; //Every 64-bit processor has it.
 			break;
 		case SYS_CPU_GETINFO:
 		{

@@ -17,7 +17,7 @@
 
 bool Graphics::GetMode(uint uIndex, GRAPHICSMODE *pOut)
 {
-	return SysCall(SYS_GRAPHICS_GETMODE, uIndex, (uint)pOut) != 0;
+	return SysCall(SYS_GRAPHICS_GETMODE, uIndex, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -44,14 +44,14 @@ bool Graphics::Draw(const uint *pPixels, uint uX, uint uY, uint uWidth, uint uHe
 	Image.uY = uY;
 	Image.uWidth = uWidth;
 	Image.uHeight = uHeight;
-	return SysCall(SYS_GRAPHICS_DRAW, (uint)&Image) != 0;
+	return SysCall(SYS_GRAPHICS_DRAW, (uintptr_t)&Image) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool Graphics::GetFont(byte *pOut)
 {
-	return SysCall(SYS_GRAPHICS_GETFONT, (uint)pOut) != 0;
+	return SysCall(SYS_GRAPHICS_GETFONT, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

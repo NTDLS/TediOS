@@ -20,13 +20,15 @@ struct idt_entry
     ushort sel;
     unsigned char always0;
     unsigned char flags;
-    ushort base_hi;
+    ushort base_mid;
+    uint base_hi;
+    uint reserved;
 } __attribute__((packed));
 
 struct idt_ptr
 {
     ushort limit;
-    uint base;
+    uintptr_t base;
 } __attribute__((packed));
 
 /* Declare an IDT of 256 entries. Although we will only use the
@@ -42,11 +44,13 @@ struct idt_ptr idtp;
 
 /* Use this function to set an entry in the IDT. Alot simpler
 *  than twiddling with the GDT ;) */
-void IDT_Set_Gate(unsigned char num, uint base, ushort sel, unsigned char flags)
+void IDT_Set_Gate(unsigned char num, uintptr_t base, ushort sel, unsigned char flags)
 {
     /* The interrupt routine's base address */
     idt[num].base_lo = (base & 0xFFFF);
-    idt[num].base_hi = (base >> 16) & 0xFFFF;
+    idt[num].base_mid = (base >> 16) & 0xFFFF;
+    idt[num].base_hi = (uint)((ui64)base >> 32);
+    idt[num].reserved = 0;
 
     /* The segment or 'selector' that this IDT entry will use
     *  is set here, along with any access flags */
@@ -62,7 +66,7 @@ bool IDT_Install(void)
 {
     /* Sets the special IDT pointer up, just like in 'gdt.c' */
     idtp.limit = (sizeof (struct idt_entry) * 256) - 1;
-    idtp.base = (int)&idt;
+    idtp.base = (uintptr_t)&idt;
 
     /* Clear out the entire IDT, initializing it to zeros */
     memset(&idt, 0, sizeof(struct idt_entry) * 256);

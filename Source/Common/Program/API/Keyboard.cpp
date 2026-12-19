@@ -20,7 +20,7 @@
 
 char *Keyboard::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
 {
-	return SysCall(SYS_KBD_GETTEXT, (uint)sOutBuf, iMaxSize, (uint)iOutSize) ? sOutBuf : NULL;
+	return SysCall(SYS_KBD_GETTEXT, (uintptr_t)sOutBuf, iMaxSize, (uintptr_t)iOutSize) ? sOutBuf : NULL;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -44,14 +44,14 @@ char Keyboard::GetKey(void)
 
 void Keyboard::GetKey(KEYPRESS *pOut)
 {
-	SysCall(SYS_KBD_GETKEY, (uint)pOut, true);
+	SysCall(SYS_KBD_GETKEY, (uintptr_t)pOut, true);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool Keyboard::TryGetKey(KEYPRESS *pOut)
 {
-	return SysCall(SYS_KBD_GETKEY, (uint)pOut, false) != 0;
+	return SysCall(SYS_KBD_GETKEY, (uintptr_t)pOut, false) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -78,7 +78,7 @@ char Keyboard::GetAnswer(const char *sKeys)
 
 bool Keyboard::GetState(KEYSTATE *pOut)
 {
-	return SysCall(SYS_KBD_GETSTATE, (uint)pOut) != 0;
+	return SysCall(SYS_KBD_GETSTATE, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

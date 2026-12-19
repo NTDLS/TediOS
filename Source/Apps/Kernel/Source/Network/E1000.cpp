@@ -15,6 +15,7 @@
 #include "../../../../Common/STDLib.H"
 
 #include "../Core/MemoryManager.h"
+#include "../Core/Paging.H"
 #include "../Core/Ports.h"
 #include "../Drivers/PCI.h"
 #include "../Drivers/SerialPort.h"
@@ -47,15 +48,15 @@
 #define REG_RAL			0x5400
 #define REG_RAH			0x5404
 
-#define CTRL_SLU		(1ul << 6)		//Set link up.
-#define CTRL_ASDE		(1ul << 5)
-#define CTRL_RESET		(1ul << 26)
-#define RCTL_ENABLE		(1ul << 1)
-#define RCTL_BROADCAST	(1ul << 15)
-#define RCTL_STRIP_CRC	(1ul << 26)
-#define TCTL_ENABLE		(1ul << 1)
-#define TCTL_PAD		(1ul << 3)
-#define RAH_VALID		(1ul << 31)
+#define CTRL_SLU		(1u << 6)		//Set link up.
+#define CTRL_ASDE		(1u << 5)
+#define CTRL_RESET		(1u << 26)
+#define RCTL_ENABLE		(1u << 1)
+#define RCTL_BROADCAST	(1u << 15)
+#define RCTL_STRIP_CRC	(1u << 26)
+#define TCTL_ENABLE		(1u << 1)
+#define TCTL_PAD		(1u << 3)
+#define RAH_VALID		(1u << 31)
 
 #define TX_CMD_EOP		0x01
 #define TX_CMD_FCS		0x02
@@ -212,10 +213,10 @@ bool E1000_Probe(NETDEVICE *pDevice)
 	}
 	PCI::Enable(&Pci, PCI_COMMAND_IO | PCI_COMMAND_BUSMASTER);
 
-	WriteReg(REG_IMC, 0xFFFFFFFFul);
+	WriteReg(REG_IMC, 0xFFFFFFFFu);
 	WriteReg(REG_CTRL, ReadReg(REG_CTRL) | CTRL_RESET);
 	Sleep(10);
-	WriteReg(REG_IMC, 0xFFFFFFFFul);	//No interrupts until EnableInterrupts().
+	WriteReg(REG_IMC, 0xFFFFFFFFu);	//No interrupts until EnableInterrupts().
 	WriteReg(REG_CTRL, (ReadReg(REG_CTRL) | CTRL_SLU | CTRL_ASDE) & ~CTRL_RESET);
 
 	//The card loads its address from the EEPROM into the first receive address. Read the EEPROM if it did not.
@@ -250,29 +251,29 @@ bool E1000_Probe(NETDEVICE *pDevice)
 	gTx = (E1000TX *)calloc(TX_COUNT, sizeof(E1000TX));
 	gRxBuffers = (byte *)malloc(RX_COUNT * BUFFER_SIZE);
 	gTxBuffers = (byte *)malloc(TX_COUNT * BUFFER_SIZE);
-	if(!gRx || !gTx || !gRxBuffers || !gTxBuffers || ((uint)gRx & 15) || ((uint)gTx & 15))
+	if(!gRx || !gTx || !gRxBuffers || !gTxBuffers || (DeviceAddress(gRx) & 15) || (DeviceAddress(gTx) & 15))
 	{
 		return false;
 	}
 	for(uint uDesc = 0; uDesc < RX_COUNT; uDesc++)
 	{
-		gRx[uDesc].uAddressLow = (uint)(gRxBuffers + uDesc * BUFFER_SIZE);
+		gRx[uDesc].uAddressLow = DeviceAddress(gRxBuffers + uDesc * BUFFER_SIZE);
 	}
 	for(uint uDesc = 0; uDesc < TX_COUNT; uDesc++)
 	{
-		gTx[uDesc].uAddressLow = (uint)(gTxBuffers + uDesc * BUFFER_SIZE);
+		gTx[uDesc].uAddressLow = DeviceAddress(gTxBuffers + uDesc * BUFFER_SIZE);
 	}
 	gRxNext = 0;
 	gTxNext = 0;
 
-	WriteReg(REG_RDBAL, (uint)gRx);
+	WriteReg(REG_RDBAL, DeviceAddress(gRx));
 	WriteReg(REG_RDBAH, 0);
 	WriteReg(REG_RDLEN, RX_COUNT * sizeof(E1000RX));
 	WriteReg(REG_RDH, 0);
 	WriteReg(REG_RDT, RX_COUNT - 1);
 	WriteReg(REG_RCTL, RCTL_ENABLE | RCTL_BROADCAST | RCTL_STRIP_CRC);
 
-	WriteReg(REG_TDBAL, (uint)gTx);
+	WriteReg(REG_TDBAL, DeviceAddress(gTx));
 	WriteReg(REG_TDBAH, 0);
 	WriteReg(REG_TDLEN, TX_COUNT * sizeof(E1000TX));
 	WriteReg(REG_TDH, 0);

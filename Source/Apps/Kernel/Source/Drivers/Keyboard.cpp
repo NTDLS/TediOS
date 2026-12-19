@@ -228,13 +228,13 @@ void Keyboard::HandleScanCode(byte uScanCode)
         uKey += KEY_EXTENDED;
     }
 
-    const bool bWasDown = (this->State.uDown[uKey / 32] & (1ul << (uKey % 32))) != 0;
+    const bool bWasDown = (this->State.uDown[uKey / 32] & (1u << (uKey % 32))) != 0;
     if(bDown)
     {
-        this->State.uDown[uKey / 32] |= 1ul << (uKey % 32);
+        this->State.uDown[uKey / 32] |= 1u << (uKey % 32);
     }
     else{
-        this->State.uDown[uKey / 32] &= ~(1ul << (uKey % 32));
+        this->State.uDown[uKey / 32] &= ~(1u << (uKey % 32));
     }
 
     if(uKey == KEY_LWIN || uKey == KEY_RWIN)

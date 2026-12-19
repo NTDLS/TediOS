@@ -1,5 +1,23 @@
 ; The entry point of the kernel. The boot loader (Images/Source/Loader.asm) loads the kernel to 1 MB and jumps here,
 ; in 32-bit protected mode with interrupts off. EAX is BOOTINFO_MAGIC, and EBX the address of the BOOTINFO (BootInfo.h).
+;
+; The first part is still 32-bit: it switches the processor to 64-bit mode, which needs page tables. These map the first
+; 4 GB at their own address, until Paging_Install() makes the real ones.
+
+STACKSIZE       equ 0x8000             ; 32 KB.
+
+KERNEL_CODE     equ 0x08               ; The selectors, see "GDT.H".
+KERNEL_DATA     equ 0x10
+USER_CODE_32    equ 0x1B
+USER_DATA       equ 0x23
+
+PAGE_TABLE      equ 0x003              ; Present and writable.
+PAGE_LARGE      equ 0x083              ; The same, and it is a page of 2 MB.
+MSR_EFER        equ 0xC0000080
+EFER_LONG_MODE  equ 0x100
+CR4_PAE         equ 0x20
+CR0_PAGING      equ 0x80000000
+
 [BITS 32]
 SECTION .text
 global start
@@ -12,14 +30,12 @@ ALIGN 4
     KERNEL_MAGIC equ 'KRNL'
     EXTERN _bss, _end
     dd KERNEL_MAGIC
-    dd _end                           ; The end of the memory of the kernel. The loader puts files after it.
+    dd _end                            ; The end of the memory of the kernel. The loader puts files after it.
 
 stublet:
-    STACKSIZE equ 0x4000               ; 16 KB.
-
     ; The zeroed data (.bss) is not in the file, so it can contain anything. Both ends are at the start of a page.
-    mov esi, eax
-    mov edx, ebx
+    mov esi, eax                       ; BOOTINFO_MAGIC.
+    mov ebp, ebx                       ; The BOOTINFO.
     mov edi, _bss
     mov ecx, _end
     sub ecx, edi
@@ -27,34 +43,130 @@ stublet:
     xor eax, eax
     cld
     rep stosd
+    mov esp, sys_stack+STACKSIZE       ; In the zeroed data.
 
-    mov esp, sys_stack+STACKSIZE      ; In the zeroed data.
-    push esi                           ; BOOTINFO_MAGIC.
-    push edx                           ; The BOOTINFO.
+    ; Processors before the Pentium do not have CPUID: then bit 21 of the flags can not be changed.
+    pushfd
+    pop eax
+    mov ecx, eax
+    xor eax, 0x200000
+    push eax
+    popfd
+    pushfd
+    pop eax
+    cmp eax, ecx
+    je no_long_mode
 
-    extern main
-    call main
-    jmp $
+    mov eax, 0x80000000                ; The highest number of these.
+    cpuid
+    cmp eax, 0x80000001
+    jb no_long_mode
+    mov eax, 0x80000001
+    cpuid
+    test edx, 1 << 29
+    jz no_long_mode
+
+    ; Four levels of tables. One entry in the first and 4 in the second are enough for 4 GB, with pages of 2 MB.
+    mov dword [boot_level4], boot_level3 + PAGE_TABLE
+    mov edi, boot_level3
+    mov eax, boot_level2 + PAGE_TABLE
+    mov ecx, 4
+.Level3:
+    mov [edi], eax
+    add eax, 4096
+    add edi, 8
+    loop .Level3
+
+    mov edi, boot_level2
+    mov eax, PAGE_LARGE
+    mov ecx, 4 * 512
+.Level2:
+    mov [edi], eax
+    add eax, 0x200000
+    add edi, 8
+    loop .Level2
+
+    mov eax, cr4
+    or eax, CR4_PAE
+    mov cr4, eax
+    mov eax, boot_level4
+    mov cr3, eax
+    mov ecx, MSR_EFER
+    rdmsr
+    or eax, EFER_LONG_MODE
+    wrmsr
+    mov eax, cr0
+    or eax, CR0_PAGING                 ; From here on it is 64-bit mode, but this code segment is still 32-bit.
+    mov cr0, eax
+    lgdt [boot_gdtr]
+    jmp KERNEL_CODE:start_64
+
+; Shows why it stops, in the text memory of the screen.
+no_long_mode:
+    mov esi, no_long_mode_text
+    mov edi, 0xB8000
+    mov ah, 0x4F                       ; White on red.
+.Next:
+    lodsb
+    test al, al
+    jz .Halt
+    stosw
+    jmp .Next
+.Halt:
+    cli
+    hlt
+    jmp .Halt
+
+no_long_mode_text:
+    db " TediOS needs a 64-bit processor, and this PC does not have one. ", 0
+
+ALIGN 8
+boot_gdt:
+    dq 0
+    dq 0x00AF9A000000FFFF              ; KERNEL_CODE
+    dq 0x00CF92000000FFFF              ; KERNEL_DATA
+boot_gdtr:
+    dw boot_gdtr - boot_gdt - 1
+    dd boot_gdt
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; This will set up our new segment registers. We need to do
-; something special in order to set CS. We do what is called a
-; far jump. A jump that includes a segment as well as an offset.
-; This is declared in C as 'extern void GDT_Flush();'
-global GDT_Flush
-extern gp
-GDT_Flush:
-    lgdt [gp]
-    mov ax, 0x10
+[BITS 64]
+DEFAULT REL
+start_64:
+    mov ax, KERNEL_DATA
     mov ds, ax
     mov es, ax
     mov fs, ax
     mov gs, ax
     mov ss, ax
-    jmp 0x08:flush2
-flush2:
-    ret
+    mov esp, sys_stack+STACKSIZE       ; Writing the lower half of a register clears the upper half.
+
+    extern main
+    mov edi, ebp                       ; The parameters of C are in RDI, RSI, RDX, RCX, R8 and R9.
+    mov esi, esi
+    xor ebp, ebp                       ; The end of the list of callers on a blue screen.
+    call main
+    jmp $
+
+;--------------------------------------------------------------------------------------------------------------
+
+; extern "C" void GDT_Flush()
+; Loads the GDT in 'gp' and the segment registers. CS can only be changed by a jump or return to another segment.
+global GDT_Flush
+extern gp
+GDT_Flush:
+    lgdt [gp]
+    mov ax, KERNEL_DATA
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+    mov ss, ax
+    pop rax                            ; The return address.
+    push KERNEL_CODE
+    push rax
+    retfq
 
 ;--------------------------------------------------------------------------------------------------------------
 
@@ -62,32 +174,28 @@ flush2:
 ; Loads the task register with the TSS of this CPU, see FIRST_TSS_SELECTOR in "GDT.H".
 global TSS_Flush
 TSS_Flush:
-    mov eax, [esp+4]
-    ltr ax
+    ltr di
     ret
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; extern "C" void StartUserMode(uint uEntryAddress, uint uStackAddress)
+; extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress)
 ; Drops the current thread to ring 3 at the start of its program. Does not return: the thread only comes back into the
 ; kernel through interrupts and system calls, on the kernel stack that the scheduler put in the TSS for it.
 global StartUserMode
 StartUserMode:
-    mov ecx, [esp+4]                   ; uEntryAddress
-    mov edx, [esp+8]                   ; uStackAddress
-    cli                                ; iret enables them again.
-
-    mov ax, 0x23                       ; USER_DATA_SELECTOR
+    cli                                ; iretq enables them again.
+    mov ax, USER_DATA
     mov ds, ax
     mov es, ax
     mov fs, ax
     mov gs, ax
 
-    push dword 0x23                    ; ss
-    push edx                           ; esp
-    push dword 0x202                   ; eflags: interrupts enabled, I/O privilege level 0.
-    push dword 0x1B                    ; cs, USER_CODE_SELECTOR
-    push ecx                           ; eip
+    push USER_DATA                     ; ss
+    push rsi                           ; rsp
+    push 0x202                         ; rflags: interrupts enabled, I/O privilege level 0.
+    push USER_CODE_32                  ; cs. The programs are still 32-bit.
+    push rdi                           ; rip
 
     xor eax, eax                       ; Do not hand kernel values to the program.
     xor ebx, ebx
@@ -96,35 +204,47 @@ StartUserMode:
     xor esi, esi
     xor edi, edi
     xor ebp, ebp
-    iret
+    xor r8d, r8d
+    xor r9d, r9d
+    xor r10d, r10d
+    xor r11d, r11d
+    xor r12d, r12d
+    xor r13d, r13d
+    xor r14d, r14d
+    xor r15d, r15d
+    iretq
 
 ;--------------------------------------------------------------------------------------------------------------
 
 ; extern "C" void SwitchTo(THREAD *pFrom, THREAD *pTo)
-; Saves the registers of the current thread on its stack, and continues the other thread where it left off. uEsp is the
-; first member of THREAD. Interrupts must be off, the flags of each thread are part of what is saved.
+; Saves the registers of the current thread on its stack, and continues the other thread where it left off. uStack is
+; the first member of THREAD. Interrupts must be off, the flags of each thread are part of what is saved. A function may
+; change the registers that are not here, so the compiler does not expect them to stay.
+; Scheduler::CreateThread() makes a stack like this for a new thread.
 global SwitchTo
 SwitchTo:
-    mov eax, [esp+4]                   ; pFrom
-    mov edx, [esp+8]                   ; pTo
-    push ebp
-    push ebx
-    push esi
-    push edi
-    pushfd
-    mov [eax], esp
-    mov esp, [edx]
-    popfd
-    pop edi
-    pop esi
-    pop ebx
-    pop ebp
+    push rbp
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    pushfq
+    mov [rdi], rsp
+    mov rsp, [rsi]
+    popfq
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    pop rbp
     ret
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; Loads the IDT defined in 'idtp' into the processor.
-; This is declared in C as 'extern void IDT_Load();'
+; extern "C" void IDT_Load()
+; Loads the IDT in 'idtp' into the processor.
 global IDT_Load
 extern idtp
 IDT_Load:
@@ -133,537 +253,149 @@ IDT_Load:
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; In just a few pages, we will add our Interrupt
-; Service Routines (ISRs) right here!
-global isr0
-global isr1
-global isr2
-global isr3
-global isr4
-global isr5
-global isr6
-global isr7
-global isr8
-global isr9
-global isr10
-global isr11
-global isr12
-global isr13
-global isr14
-global isr15
-global isr16
-global isr17
-global isr18
-global isr19
-global isr20
-global isr21
-global isr22
-global isr23
-global isr24
-global isr25
-global isr26
-global isr27
-global isr28
-global isr29
-global isr30
-global isr31
+; The registers on the stack, as in 'struct regs' in "System.h". The processor has already put the stack, the flags and
+; the address of the code there, and the stubs below the error code and the number.
+%macro PUSH_REGISTERS 0
+    push rax
+    push rcx
+    push rdx
+    push rbx
+    push rbp
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+%endmacro
+
+%macro POP_REGISTERS 0
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rbx
+    pop rdx
+    pop rcx
+    pop rax
+%endmacro
+
+REGS_CS equ (15 + 3) * 8               ; Where 'struct regs' has cs.
 
 ;--------------------------------------------------------------------------------------------------------------
 
-;  0: Divide By Zero Exception
-isr0:
-    cli
-    push byte 0
-    push byte 0
-    jmp isr_common_stub
+; A stub for each exception (0 to 31) and each interrupt of the PIC (32 to 47). They put their number on the stack, all
+; of the rest is the same. The interrupt gates have already turned interrupts off.
+%assign Number 0
+%rep 48
+    interrupt_%+Number:
+    ; For these exceptions, the processor adds an error code by itself.
+    %if !(Number = 8 || (Number >= 10 && Number <= 14) || Number = 17 || Number = 21 || Number = 29 || Number = 30)
+        push 0
+    %endif
+        push Number
+    %if Number < 32
+        jmp exception_common
+    %else
+        jmp irq_common
+    %endif
+    %assign Number Number+1
+%endrep
 
-;  1: Debug Exception
-isr1:
-    cli
-    push byte 0
-    push byte 1
-    jmp isr_common_stub
+; extern "C" const uintptr_t InterruptStubs[48], for the IDT.
+SECTION .rodata
+global InterruptStubs
+ALIGN 8
+InterruptStubs:
+%assign Number 0
+%rep 48
+    dq interrupt_%+Number
+    %assign Number Number+1
+%endrep
+SECTION .text
 
-;  2: Non Maskable Interrupt Exception
-isr2:
-    cli
-    push byte 0
-    push byte 2
-    jmp isr_common_stub
+; The interrupts of the local APIC, see "Smp.h".
+%macro APIC_STUB 2
+global %1
+%1:
+    push 0
+    push %2
+    jmp irq_common
+%endmacro
 
-;  3: Int 3 Exception
-isr3:
-    cli
-    push byte 0
-    push byte 3
-    jmp isr_common_stub
-
-;  4: INTO Exception
-isr4:
-    cli
-    push byte 0
-    push byte 4
-    jmp isr_common_stub
-
-;  5: Out of Bounds Exception
-isr5:
-    cli
-    push byte 0
-    push byte 5
-    jmp isr_common_stub
-
-;  6: Invalid Opcode Exception
-isr6:
-    cli
-    push byte 0
-    push byte 6
-    jmp isr_common_stub
-
-;  7: Coprocessor Not Available Exception
-isr7:
-    cli
-    push byte 0
-    push byte 7
-    jmp isr_common_stub
-
-;  8: Double Fault Exception (With Error Code!)
-isr8:
-    cli
-    push byte 8
-    jmp isr_common_stub
-
-;  9: Coprocessor Segment Overrun Exception
-isr9:
-    cli
-    push byte 0
-    push byte 9
-    jmp isr_common_stub
-
-; 10: Bad TSS Exception (With Error Code!)
-isr10:
-    cli
-    push byte 10
-    jmp isr_common_stub
-
-; 11: Segment Not Present Exception (With Error Code!)
-isr11:
-    cli
-    push byte 11
-    jmp isr_common_stub
-
-; 12: Stack Fault Exception (With Error Code!)
-isr12:
-    cli
-    push byte 12
-    jmp isr_common_stub
-
-; 13: General Protection Fault Exception (With Error Code!)
-isr13:
-    cli
-    push byte 13
-    jmp isr_common_stub
-
-; 14: Page Fault Exception (With Error Code!)
-isr14:
-    cli
-    push byte 14
-    jmp isr_common_stub
-
-; 15: Reserved Exception
-isr15:
-    cli
-    push byte 0
-    push byte 15
-    jmp isr_common_stub
-
-; 16: Floating Point Exception
-isr16:
-    cli
-    push byte 0
-    push byte 16
-    jmp isr_common_stub
-
-; 17: Alignment Check Exception
-isr17:
-    cli
-    push byte 0
-    push byte 17
-    jmp isr_common_stub
-
-; 18: Machine Check Exception
-isr18:
-    cli
-    push byte 0
-    push byte 18
-    jmp isr_common_stub
-
-; 19: Reserved
-isr19:
-    cli
-    push byte 0
-    push byte 19
-    jmp isr_common_stub
-
-; 20: Reserved
-isr20:
-    cli
-    push byte 0
-    push byte 20
-    jmp isr_common_stub
-
-; 21: Reserved
-isr21:
-    cli
-    push byte 0
-    push byte 21
-    jmp isr_common_stub
-
-; 22: Reserved
-isr22:
-    cli
-    push byte 0
-    push byte 22
-    jmp isr_common_stub
-
-; 23: Reserved
-isr23:
-    cli
-    push byte 0
-    push byte 23
-    jmp isr_common_stub
-
-; 24: Reserved
-isr24:
-    cli
-    push byte 0
-    push byte 24
-    jmp isr_common_stub
-
-; 25: Reserved
-isr25:
-    cli
-    push byte 0
-    push byte 25
-    jmp isr_common_stub
-
-; 26: Reserved
-isr26:
-    cli
-    push byte 0
-    push byte 26
-    jmp isr_common_stub
-
-; 27: Reserved
-isr27:
-    cli
-    push byte 0
-    push byte 27
-    jmp isr_common_stub
-
-; 28: Reserved
-isr28:
-    cli
-    push byte 0
-    push byte 28
-    jmp isr_common_stub
-
-; 29: Reserved
-isr29:
-    cli
-    push byte 0
-    push byte 29
-    jmp isr_common_stub
-
-; 30: Reserved
-isr30:
-    cli
-    push byte 0
-    push byte 30
-    jmp isr_common_stub
-
-; 31: Reserved
-isr31:
-    cli
-    push byte 0
-    push byte 31
-    jmp isr_common_stub
+APIC_STUB apic_timer,    0xF0
+APIC_STUB apic_wake,     0xF1
+APIC_STUB apic_stop,     0xF2
+APIC_STUB apic_flush,    0xF3
+APIC_STUB apic_spurious, 0xFF
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; We call a C function in here. We need to let the assembler know
-; that 'ISR_FaultHandler' exists in another file
-extern  ISR_FaultHandler
+extern ISR_FaultHandler, IRQ_Handler, SysCall_Handler
 
-; This is our common ISR stub. It saves the processor state, sets
-; up for kernel mode segments, calls the C-level fault handler,
-; and finally restores the stack frame.
-isr_common_stub:
-    pusha
-    push ds
-    push es
-    push fs
-    push gs
-    mov ax, 0x10
-    mov ds, ax
-    mov es, ax
-    mov fs, ax
-    mov gs, ax
-    mov eax, esp
-    push eax
-    mov eax, ISR_FaultHandler
-    call eax
-    pop eax
-    pop gs
-    pop fs
-    pop es
-    pop ds
-    popa
-    add esp, 8
-    iret
+exception_common:
+    PUSH_REGISTERS
+    cld                                ; C expects this, and a program can have changed it.
+    mov rdi, rsp                       ; struct regs *
+    call ISR_FaultHandler
+    jmp interrupt_return
 
-;--------------------------------------------------------------------------------------------------------------
-
-global irq0
-global irq1
-global irq2
-global irq3
-global irq4
-global irq5
-global irq6
-global irq7
-global irq8
-global irq9
-global irq10
-global irq11
-global irq12
-global irq13
-global irq14
-global irq15
-
-; 32: IRQ0
-irq0:
-    cli
-    push byte 0
-    push byte 32
-    jmp irq_common_stub
-
-; 33: IRQ1
-irq1:
-    cli
-    push byte 0
-    push byte 33
-    jmp irq_common_stub
-
-; 34: IRQ2
-irq2:
-    cli
-    push byte 0
-    push byte 34
-    jmp irq_common_stub
-
-; 35: IRQ3
-irq3:
-    cli
-    push byte 0
-    push byte 35
-    jmp irq_common_stub
-
-; 36: IRQ4
-irq4:
-    cli
-    push byte 0
-    push byte 36
-    jmp irq_common_stub
-
-; 37: IRQ5
-irq5:
-    cli
-    push byte 0
-    push byte 37
-    jmp irq_common_stub
-
-; 38: IRQ6
-irq6:
-    cli
-    push byte 0
-    push byte 38
-    jmp irq_common_stub
-
-; 39: IRQ7
-irq7:
-    cli
-    push byte 0
-    push byte 39
-    jmp irq_common_stub
-
-; 40: IRQ8
-irq8:
-    cli
-    push byte 0
-    push byte 40
-    jmp irq_common_stub
-
-; 41: IRQ9
-irq9:
-    cli
-    push byte 0
-    push byte 41
-    jmp irq_common_stub
-
-; 42: IRQ10
-irq10:
-    cli
-    push byte 0
-    push byte 42
-    jmp irq_common_stub
-
-; 43: IRQ11
-irq11:
-    cli
-    push byte 0
-    push byte 43
-    jmp irq_common_stub
-
-; 44: IRQ12
-irq12:
-    cli
-    push byte 0
-    push byte 44
-    jmp irq_common_stub
-
-; 45: IRQ13
-irq13:
-    cli
-    push byte 0
-    push byte 45
-    jmp irq_common_stub
-
-; 46: IRQ14
-irq14:
-    cli
-    push byte 0
-    push byte 46
-    jmp irq_common_stub
-
-; 47: IRQ15
-irq15:
-    cli
-    push byte 0
-    push byte 47
-    jmp irq_common_stub
-
-;--------------------------------------------------------------------------------------------------------------
-
-; The interrupts of the local APIC, see "Smp.h". The vectors are above 127, so "push byte" would make them negative.
-global apic_timer
-global apic_wake
-global apic_stop
-global apic_flush
-global apic_spurious
-
-apic_timer:
-    cli
-    push byte 0
-    push dword 0xF0
-    jmp irq_common_stub
-
-apic_wake:
-    cli
-    push byte 0
-    push dword 0xF1
-    jmp irq_common_stub
-
-apic_stop:
-    cli
-    push byte 0
-    push dword 0xF2
-    jmp irq_common_stub
-
-apic_flush:
-    cli
-    push byte 0
-    push dword 0xF3
-    jmp irq_common_stub
-
-apic_spurious:
-    cli
-    push byte 0
-    push dword 0xFF
-    jmp irq_common_stub
-
-;--------------------------------------------------------------------------------------------------------------
-
-extern IRQ_Handler
-
-irq_common_stub:
-    pusha
-    push ds
-    push es
-    push fs
-    push gs
-
-    mov ax, 0x10
-    mov ds, ax
-    mov es, ax
-    mov fs, ax
-    mov gs, ax
-    mov eax, esp
-
-    push eax
-    mov eax, IRQ_Handler
-    call eax
-    pop eax
-
-    pop gs
-    pop fs
-    pop es
-    pop ds
-    popa
-    add esp, 8
-    iret
-
-;--------------------------------------------------------------------------------------------------------------
-
-; System calls, "int 0x80". EAX is the number, EBX/ECX/EDX/ESI/EDI are the parameters.
-; The stack frame matches 'struct regs', the C handler stores the result in its eax.
-; This is installed as a trap gate, so interrupts stay enabled.
-global syscall_entry
-extern SysCall_Handler
-syscall_entry:
-    push dword 0
-    push dword 0x80
-    pusha
-    push ds
-    push es
-    push fs
-    push gs
-    mov dx, 0x10
-    mov ds, dx
-    mov es, dx
-    mov fs, dx
-    mov gs, dx
+irq_common:
+    PUSH_REGISTERS
     cld
-    mov eax, esp
-    push eax
+    mov rdi, rsp
+    call IRQ_Handler
+    jmp interrupt_return
+
+; System calls, "int 0x80". EAX is the number, EBX/ECX/EDX/ESI/EDI are the parameters. The C handler stores the result
+; in the rax of its 'struct regs'. This is installed as a trap gate, so interrupts stay enabled.
+global syscall_entry
+syscall_entry:
+    push 0
+    push 0x80
+    mov eax, eax                       ; The upper halves are not defined after 32-bit code. This clears them.
+    mov ebx, ebx
+    mov ecx, ecx
+    mov edx, edx
+    mov esi, esi
+    mov edi, edi
+    PUSH_REGISTERS
+    cld
+    mov rdi, rsp
     call SysCall_Handler
-    pop eax
-    pop gs
-    pop fs
-    pop es
-    pop ds
-    popa
-    add esp, 8
-    iret
+
+interrupt_return:
+    ; 64-bit code does not use DS and ES, but a 32-bit program does. A BIOS call, or another program, can have changed them.
+    test byte [rsp + REGS_CS], 3
+    jz .ToKernel
+    mov ax, USER_DATA
+    mov ds, ax
+    mov es, ax
+.ToKernel:
+    POP_REGISTERS
+    add rsp, 16                        ; The number and the error code.
+    iretq
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; Here is the definition of our BSS section. Right now, we'll use
-; it just to store the stack. Remember that a stack actually grows
-; downwards, so we declare the size of the data before declaring
-; the identifier 'sys_stack'
 SECTION .bss
-align 32
-sys_stack:
-   resb STACKSIZE                     ; reserve 16k stack on a quadword boundary
-
-;--------------------------------------------------------------------------------------------------------------
+ALIGN 4096
+boot_level4:
+    resb 4096
+boot_level3:
+    resb 4096
+boot_level2:
+    resb 4 * 4096
+sys_stack:                             ; The stack of the boot thread. It grows down.
+    resb STACKSIZE

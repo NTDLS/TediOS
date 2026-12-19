@@ -24,18 +24,18 @@ PipedProgram::~PipedProgram(void)
 uint PipedProgram::Start(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes)
 {
 	this->Close();
-	return SysCall(SYS_PIPE_START, (uint)sPath, (uint)sArguments, (uint)pInput, uInputBytes, (uint)&this->uId);
+	return SysCall(SYS_PIPE_START, (uintptr_t)sPath, (uintptr_t)sArguments, (uintptr_t)pInput, uInputBytes, (uintptr_t)&this->uId);
 }
 
 uint PipedProgram::Read(void *pOut, uint uBytes, uint uTimeout)
 {
-	return this->uId ? SysCall(SYS_PIPE_READ, this->uId, (uint)pOut, uBytes, uTimeout) : PIPE_ERROR;
+	return this->uId ? SysCall(SYS_PIPE_READ, this->uId, (uintptr_t)pOut, uBytes, uTimeout) : PIPE_ERROR;
 }
 
 uint PipedProgram::Close(int *pExitCode)
 {
 	int iExitCode = 0;
-	const uint uResult = this->uId ? SysCall(SYS_PIPE_CLOSE, this->uId, (uint)&iExitCode) : (uint)PROGRAM_NOT_FOUND;
+	const uint uResult = this->uId ? SysCall(SYS_PIPE_CLOSE, this->uId, (uintptr_t)&iExitCode) : (uint)PROGRAM_NOT_FOUND;
 	this->uId = 0;
 	if(pExitCode)
 	{
@@ -46,7 +46,7 @@ uint PipedProgram::Close(int *pExitCode)
 
 uint GetPipeInput(void *pOut, uint uBytes)
 {
-	return SysCall(SYS_PIPE_GETINPUT, (uint)pOut, uBytes);
+	return SysCall(SYS_PIPE_GETINPUT, (uintptr_t)pOut, uBytes);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

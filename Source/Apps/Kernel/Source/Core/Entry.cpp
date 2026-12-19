@@ -201,7 +201,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		BeginInitText(&IST, "Shell");
 		VisualSpin(2);
 
-		if((uint)&_end > PROGRAM_LOAD_ADDRESS)
+		if((uintptr_t)&_end > PROGRAM_LOAD_ADDRESS)
 		{
 			BSOD("The kernel is too large, it overlaps the program area.");
 		}

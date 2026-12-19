@@ -17,7 +17,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define CD_HANDLE	0x10000ul	//Added to the handles of CDFileSystem, to tell them apart.
+#define CD_HANDLE	0x10000u	//Added to the handles of CDFileSystem, to tell them apart.
 
 FileManager *Files = NULL;
 

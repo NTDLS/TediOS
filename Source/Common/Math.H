@@ -11,8 +11,8 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define LinAddress(arg) ((((uint)arg >> 12) & 0x000FFFF0L) + ((uint)arg & 0xFFFF))
-#define FarAddress(arg) ((void far *)(((arg << 12) & 0xFFFF0000L) + (arg & 0xF)))
+#define LinAddress(arg) ((((uint)arg >> 12) & 0x000FFFF0) + ((uint)arg & 0xFFFF))
+#define FarAddress(arg) ((void far *)(((arg << 12) & 0xFFFF0000) + (arg & 0xF)))
 
 #define SetBit(Value, Bit) (Value |= 1 << Bit)
 #define ClearBit(Value, Bit) (Value &= ~(1 << Bit))

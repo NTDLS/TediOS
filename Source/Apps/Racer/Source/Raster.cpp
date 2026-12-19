@@ -56,7 +56,7 @@ static uint MixFour(uint uA, uint uB, uint uC, uint uD)
 	}
 	if(!uAlpha)
 	{
-		return uA & 0x00FFFFFFul;
+		return uA & 0x00FFFFFFu;
 	}
 	return (((uAlpha + 2) / 4) << 24) | ((uRed / uAlpha) << 16) | ((uGreen / uAlpha) << 8) | (uBlue / uAlpha);
 }
@@ -572,7 +572,7 @@ template <int MODE> void Raster::Fill(const TRIANGLE *pTriangle, int iFirst, int
 							//Less of it through the fog, and times alpha.
 							const __m128i vStrength = _mm_set1_epi16((short)(((iAlpha + 1) * (128 - iFog)) >> 8));
 							const __m128i vAdded = _mm_srai_epi16(_mm_mullo_epi16(vColor, vStrength), 7);
-							pPixel[iPixel] = (uint)_mm_cvtsi128_si32(_mm_adds_epu8(_mm_cvtsi32_si128((int)pPixel[iPixel]), _mm_packus_epi16(vAdded, vZero))) & 0x00FFFFFFul;
+							pPixel[iPixel] = (uint)_mm_cvtsi128_si32(_mm_adds_epu8(_mm_cvtsi32_si128((int)pPixel[iPixel]), _mm_packus_epi16(vAdded, vZero))) & 0x00FFFFFFu;
 						}
 						else if(MODE == RASTER_SOLID || iAlpha > 6)
 						{
@@ -583,7 +583,7 @@ template <int MODE> void Raster::Fill(const TRIANGLE *pTriangle, int iFirst, int
 								const __m128i vAlpha = _mm_set1_epi16((short)((iAlpha + 1) >> 1));
 								vColor = _mm_add_epi16(vBehind, _mm_srai_epi16(_mm_mullo_epi16(_mm_sub_epi16(vColor, vBehind), vAlpha), 7));
 							}
-							pPixel[iPixel] = (uint)_mm_cvtsi128_si32(_mm_packus_epi16(vColor, vZero)) & 0x00FFFFFFul;
+							pPixel[iPixel] = (uint)_mm_cvtsi128_si32(_mm_packus_epi16(vColor, vZero)) & 0x00FFFFFFu;
 							if(MODE == RASTER_SOLID || (MODE == RASTER_CUT && iAlpha > 100))
 							{
 								pDepth[iPixel] = fNear;

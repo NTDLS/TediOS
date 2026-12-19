@@ -11,13 +11,13 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-/* This defines what the stack looks like after an ISR was running */
+//What is on the stack of the kernel after an interrupt, from PUSH_REGISTERS in "Start.asm".
 struct regs
 {
-    uint gs, fs, es, ds;
-    uint edi, esi, ebp, esp, ebx, edx, ecx, eax;
-    uint int_no, err_code;
-    uint eip, cs, eflags, useresp, ss;
+    uintptr_t r15, r14, r13, r12, r11, r10, r9, r8;
+    uintptr_t rdi, rsi, rbp, rbx, rdx, rcx, rax;
+    uintptr_t int_no, err_code;
+    uintptr_t rip, cs, rflags, rsp, ss; //From the processor.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

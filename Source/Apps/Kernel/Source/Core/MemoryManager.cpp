@@ -73,8 +73,8 @@ static uint UsableFrom(const BOOTINFO *pBoot, uint uAddress)
 			{
 				continue;
 			}
-			const uint uRangeEnd = (pRange->uLengthHigh || pRange->uLengthLow > 0xFFFFFFFFul - pRange->uBaseLow)
-				? 0xFFFFFFFFul : pRange->uBaseLow + pRange->uLengthLow;
+			const uint uRangeEnd = (pRange->uLengthHigh || pRange->uLengthLow > 0xFFFFFFFFu - pRange->uBaseLow)
+				? 0xFFFFFFFFu : pRange->uBaseLow + pRange->uLengthLow;
 			if(pRange->uBaseLow <= uEnd && uRangeEnd > uEnd)
 			{
 				uEnd = uRangeEnd;
@@ -105,25 +105,25 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 		MPI.uExtended = UsableFrom(pBoot, ONEMEGABYTE);
 		MPI.uShadow = SHADOW_RAM; 
 		MPI.uTotal = (MPI.uBase + MPI.uExtended + MPI.uShadow);
-		MPI.uUnreserved = (MPI.uTotal - ((uint)pBaseMemAddress));
+		MPI.uUnreserved = (MPI.uTotal - ((uintptr_t)pBaseMemAddress));
 	}
 	else{
-		MPI.uBase = (this->PortByteExch(BASELO) + (this->PortByteExch(BASEHI) << 8)) * 1024UL; //the memory up to 640 kB
-		MPI.uExtended = (this->PortByteExch(EXTLO) + (this->PortByteExch(EXTHI) << 8)) * 1024UL;
+		MPI.uBase = (this->PortByteExch(BASELO) + (this->PortByteExch(BASEHI) << 8)) * 1024u; //the memory up to 640 kB
+		MPI.uExtended = (this->PortByteExch(EXTLO) + (this->PortByteExch(EXTHI) << 8)) * 1024u;
 		MPI.uShadow = SHADOW_RAM; 
 		MPI.uTotal = (MPI.uBase + MPI.uExtended + MPI.uShadow);
-		MPI.uUnreserved = (MPI.uTotal - ((uint)pBaseMemAddress));
+		MPI.uUnreserved = (MPI.uTotal - ((uintptr_t)pBaseMemAddress));
 
 		if(MPI.uTotal <= BASE_MEMORY_ADDRESS + ONEMEGABYTE) //Too little above the base to manage.
 		{
 			return false;
 		}
 
-		if(MPI.uTotal >= 16777216UL)
+		if(MPI.uTotal >= 16777216u)
 		{
 			MPI.uTotal = this->SearchForUpperLimit();
 			MPI.uExtended = MPI.uTotal - (MPI.uBase + MPI.uShadow);
-			MPI.uUnreserved = (MPI.uTotal - ((uint)pBaseMemAddress));
+			MPI.uUnreserved = (MPI.uTotal - ((uintptr_t)pBaseMemAddress));
 		}
 		else {
 			INITSTATTEXT IST;
@@ -139,7 +139,7 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 	if(MPI.uTotal > PROGRAM_HEAP_ADDRESS)
 	{
 		MPI.uTotal = PROGRAM_HEAP_ADDRESS;
-		MPI.uUnreserved = (MPI.uTotal - ((uint)pBaseMemAddress));
+		MPI.uUnreserved = (MPI.uTotal - ((uintptr_t)pBaseMemAddress));
 	}
 
 	printf("     (%s)\n", FriendlySize(MPI.uTotal, sText, sizeof(sText), 0));
@@ -148,7 +148,7 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 	memset(&this->Pages, 0, sizeof(MEMORYMANAGERPAGES));
 	Pages.uSize = MEMORY_MANAGER_PAGE_SIZE;
 	Pages.uCount = MPI.uUnreserved / Pages.uSize;
-	Pages.uBaseAddress = (uint)pBaseMemAddress;
+	Pages.uBaseAddress = (uintptr_t)pBaseMemAddress;
 	Pages.uAttribs = (byte *)Pages.uBaseAddress;
 	Pages.uManagerPages = ((sizeof(byte) * Pages.uCount) / Pages.uSize);
 	if(((sizeof(byte) * Pages.uCount) % Pages.uSize) > 0)
@@ -179,8 +179,8 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 		const BOOTMEMORY *pRange = &pBoot->Memory[uRange];
 		if(pRange->uType != BOOT_MEMORY_USABLE && !pRange->uBaseHigh)
 		{
-			ProtectRange(pRange->uBaseLow, (pRange->uLengthHigh || pRange->uLengthLow > 0xFFFFFFFFul - pRange->uBaseLow)
-				? 0xFFFFFFFFul - pRange->uBaseLow : pRange->uLengthLow);
+			ProtectRange(pRange->uBaseLow, (pRange->uLengthHigh || pRange->uLengthLow > 0xFFFFFFFFu - pRange->uBaseLow)
+				? 0xFFFFFFFFu - pRange->uBaseLow : pRange->uLengthLow);
 		}
 	}
 
@@ -210,12 +210,12 @@ bool MemoryManager::Free(void *pAddress)
 {
 	//Check the address is at or above the base BEFORE subtracting, otherwise the
 	//unsigned subtraction wraps and the "uPage < 0" test below can never be true.
-	if(((uint)pAddress) < Pages.uBaseAddress)
+	if(((uintptr_t)pAddress) < Pages.uBaseAddress)
 	{
 		BSOD("Attempt to free sub-base memory page!");
 	}
 
-	uint uPage = (((uint)pAddress) - Pages.uBaseAddress) / Pages.uSize;
+	uint uPage = (((uintptr_t)pAddress) - Pages.uBaseAddress) / Pages.uSize;
 	if(uPage >= Pages.uCount)
 	{
 		BSOD("Attempt to free memory above the last page!");
@@ -248,7 +248,7 @@ bool MemoryManager::Free(void *pAddress)
 	//2^n free pages in a row that did not exist before have one of these pages in them, so they start less than 2^n below.
 	for(uint uSize = 0; uSize < MEMORY_SEARCH_SIZES; uSize++)
 	{
-		const uint uLowest = (uPage - Pages.uManagerPages > (1ul << uSize)) ? uPage - (1ul << uSize) : Pages.uManagerPages;
+		const uint uLowest = (uPage - Pages.uManagerPages > (1u << uSize)) ? uPage - (1u << uSize) : Pages.uManagerPages;
 		if(this->uSearchFrom[uSize] > uLowest)
 		{
 			this->uSearchFrom[uSize] = uLowest;
@@ -274,7 +274,7 @@ bool MemoryManager::Free(void *pAddress)
 /*
 	Re-Allocate RAM / Resize allocated block (Will relocate the pages if necessary).
 */
-void *MemoryManager::ReAlloc(void *pAddress, uint uTotalBytes)
+void *MemoryManager::ReAlloc(void *pAddress, size_t uTotalBytes)
 {
 	return this->ReAlloc(pAddress, uTotalBytes, 0);
 }
@@ -283,7 +283,7 @@ void *MemoryManager::ReAlloc(void *pAddress, uint uTotalBytes)
 /*
 	Re-Allocate RAM / Resize allocated block (Will relocate the pages if necessary).
 */
-void *MemoryManager::ReAlloc(void *pAddress, uint uTotalBytes, uint uAttributes)
+void *MemoryManager::ReAlloc(void *pAddress, size_t uTotalBytes, uint uAttributes)
 {
 	if(!pAddress)
 	{
@@ -297,7 +297,7 @@ void *MemoryManager::ReAlloc(void *pAddress, uint uTotalBytes, uint uAttributes)
 		BSOD("Attempt to realloc sub-base memory page!");
 	}
 
-	uint uFirstPage = (((uint)pAddress) - Pages.uBaseAddress) / Pages.uSize;
+	uint uFirstPage = (((uintptr_t)pAddress) - Pages.uBaseAddress) / Pages.uSize;
 	uint uLastPage = uFirstPage;
 	if(uFirstPage >= Pages.uCount)
 	{
@@ -400,7 +400,7 @@ void *MemoryManager::ReAlloc(void *pAddress, uint uTotalBytes, uint uAttributes)
 uint MemoryManager::FindFree(uint uRequired, uint uAlignment)
 {
 	uint uSize = 0; //The largest power of two that is not above uRequired.
-	while(uSize + 1 < MEMORY_SEARCH_SIZES && (2ul << uSize) <= uRequired)
+	while(uSize + 1 < MEMORY_SEARCH_SIZES && (2u << uSize) <= uRequired)
 	{
 		uSize++;
 	}
@@ -416,7 +416,7 @@ uint MemoryManager::FindFree(uint uRequired, uint uAlignment)
 		}
 		uFree++;
 
-		if(!bRemembered && uFree >= (1ul << uSize))
+		if(!bRemembered && uFree >= (1u << uSize))
 		{
 			this->uSearchFrom[uSize] = uPage + 1 - uFree;
 			bRemembered = true;
@@ -442,7 +442,7 @@ uint MemoryManager::FindFree(uint uRequired, uint uAlignment)
 /*
 	Allocate RAM.
 */
-void *MemoryManager::Alloc(uint uBytes)
+void *MemoryManager::Alloc(size_t uBytes)
 {
 	return this->Alloc(uBytes, 0);
 }
@@ -451,11 +451,11 @@ void *MemoryManager::Alloc(uint uBytes)
 /*
 	Allocate RAM.
 */
-void *MemoryManager::Alloc(uint uBytes, uint uAttributes)
+void *MemoryManager::Alloc(size_t uBytes, uint uAttributes)
 {
-	if(uBytes <= 0)
+	if(uBytes <= 0 || uBytes / Pages.uSize >= Pages.uCount)
 	{
-		return NULL; //Requested an invalid number or bytes.
+		return NULL; //Requested an invalid number of bytes, or more than there is.
 	}
 
 	//Figure out how many pages we need.
@@ -481,7 +481,7 @@ void *MemoryManager::Alloc(uint uBytes, uint uAttributes)
 /*
 	Allocate RAM and clear the reserved pages.
 */
-void *MemoryManager::AllocZ(uint uElementCount, uint uElementSize)
+void *MemoryManager::AllocZ(size_t uElementCount, size_t uElementSize)
 {
 	return this->AllocZ(uElementCount, uElementSize, 0);
 }
@@ -490,14 +490,14 @@ void *MemoryManager::AllocZ(uint uElementCount, uint uElementSize)
 /*
 	Allocate RAM and clear the reserved pages.
 */
-void *MemoryManager::AllocZ(uint uElementCount, uint uElementSize, uint uAttributes)
+void *MemoryManager::AllocZ(size_t uElementCount, size_t uElementSize, uint uAttributes)
 {
-	if(uElementSize > 0 && uElementCount > 0xFFFFFFFFul / uElementSize)
+	if(uElementSize > 0 && uElementCount > 0xFFFFFFFFu / uElementSize)
 	{
 		return NULL; //More than 4 GB, the product would not fit.
 	}
 
-	uint uBytes = uElementCount * uElementSize;
+	const size_t uBytes = uElementCount * uElementSize;
 	void *pMemory = this->Alloc(uBytes, uAttributes);
 	if(pMemory)
 	{
@@ -617,7 +617,7 @@ uint MemoryManager::SearchForUpperLimit(void)
         }
     }
 
-    iAddr += (uint)pBaseMemAddress;
+    iAddr += (uintptr_t)pBaseMemAddress;
 
     printf("     (%s)\n", FriendlySize(iAddr, sText, sizeof(sText), 2));
 
@@ -649,13 +649,13 @@ bool MemoryManager::TestPhysical(void)
 
     //Fill and Test RAM. Only test up to the reported total (not beyond), to avoid
     //writing into the BIOS/video hole or non-existent memory above uTotal.
-    uint uTestLimit = (MPI.uTotal >= (uint)pBaseMemAddress) ? (MPI.uTotal - (uint)pBaseMemAddress) : 0;
+    uint uTestLimit = (MPI.uTotal >= (uintptr_t)pBaseMemAddress) ? (MPI.uTotal - (uintptr_t)pBaseMemAddress) : 0;
     for(uint iAddr = 0; iAddr < uTestLimit; iAddr++)
     {
         (*(pBaseMemAddress + iAddr)) = (unsigned char)iAddr;
         if((*(pBaseMemAddress + iAddr)) != (unsigned char)iAddr)
         {
-            printf("\nWrite fail at %d\n", (pBaseMemAddress + iAddr));
+            printf("\nWrite fail at 0x%p\n", (pBaseMemAddress + iAddr));
             bResut = false;
             break;
         }
@@ -683,7 +683,7 @@ bool MemoryManager::TestPhysical(void)
         {
             if((*(pBaseMemAddress + iAddr)) != (unsigned char)iAddr)
             {
-                printf("\nRead fail at %d\n", (pBaseMemAddress + iAddr));
+                printf("\nRead fail at 0x%p\n", (pBaseMemAddress + iAddr));
                 bResut = false;
                 break;
             }

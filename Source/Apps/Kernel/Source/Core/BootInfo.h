@@ -14,7 +14,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define BOOTINFO_MAGIC			0x544F4F42ul	//"BOOT"
+#define BOOTINFO_MAGIC			0x544F4F42u	//"BOOT"
 #define BOOT_MAX_MEMORY			32
 #define BOOT_MAX_FILES			255				//MAX_FILES - 1 in Loader.asm. BOOTINFO then ends at 0x5300, below the stack of the loader.
 #define BOOT_NAME_SIZE			56				//Including the terminating null.

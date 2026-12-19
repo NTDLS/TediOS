@@ -64,7 +64,7 @@ uint GetTickCount(void)
 		const uint uCarry = (guBaseLow + uStepLow < guBaseLow) ? 1 : 0;
 		guBaseLow += uStepLow;
 		guBaseHigh += uStepHigh + uCarry;
-		guBaseMs += 1ul << 30;
+		guBaseMs += 1u << 30;
 		const uint uBorrow2 = (uLow < uStepLow) ? 1 : 0;
 		uLow -= uStepLow;
 		uHigh -= uStepHigh + uBorrow2;
@@ -158,29 +158,23 @@ bool Timer_Install(void)
 	Timer_SetBiosRate(false);
 
 	//Measure the time stamp counter over 50 milliseconds of the timer chip, if the CPU has one (CPUID 1, EDX bit 4).
-	uint uFlagsBefore, uFlagsAfter;
-	__asm__ __volatile__ ("pushfl; popl %0; movl %0, %1; xorl $0x200000, %1; pushl %1; popfl; pushfl; popl %1; pushl %0; popfl"
-		: "=&r" (uFlagsBefore), "=&r" (uFlagsAfter));
-	if((uFlagsBefore ^ uFlagsAfter) & 0x200000) //CPUID exists.
+	uint uA = 1, uB, uC, uD;
+	__asm__ __volatile__ ("cpuid" : "+a" (uA), "=b" (uB), "=c" (uC), "=d" (uD));
+	if(uD & 0x10)
 	{
-		uint uA = 1, uB, uC, uD;
-		__asm__ __volatile__ ("cpuid" : "+a" (uA), "=b" (uB), "=c" (uC), "=d" (uD));
-		if(uD & 0x10)
+		const uint uFlags = Irq_Save();
+		uint uLow1, uHigh1, uLow2, uHigh2;
+		ReadTsc(&uLow1, &uHigh1);
+		Delay(50);
+		ReadTsc(&uLow2, &uHigh2);
+		Irq_Restore(uFlags);
+		const uint uCounts = uLow2 - uLow1; //Fits easily: 50 ms at 10 GHz is 500 million.
+		if(uCounts >= 50 * 1000)
 		{
-			const uint uFlags = Irq_Save();
-			uint uLow1, uHigh1, uLow2, uHigh2;
-			ReadTsc(&uLow1, &uHigh1);
-			Delay(50);
-			ReadTsc(&uLow2, &uHigh2);
-			Irq_Restore(uFlags);
-			const uint uCounts = uLow2 - uLow1; //Fits easily: 50 ms at 10 GHz is 500 million.
-			if(uCounts >= 50 * 1000)
-			{
-				guTscPerMs = uCounts / 50;
-				guBaseLow = uLow2;
-				guBaseHigh = uHigh2;
-				guBaseMs = 0;
-			}
+			guTscPerMs = uCounts / 50;
+			guBaseLow = uLow2;
+			guBaseHigh = uHigh2;
+			guBaseMs = 0;
 		}
 	}
 

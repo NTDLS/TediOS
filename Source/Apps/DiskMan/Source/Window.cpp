@@ -16,7 +16,7 @@
 
 void DrawWindow(const char *sTitle, ushort uLeft, ushort uTop, ushort uWidth, ushort uBodyHeight)
 {
-	return DrawWindow(sTitle, uLeft, uTop, uWidth, uBodyHeight, NULL);
+	return DrawWindow(sTitle, uLeft, uTop, uWidth, uBodyHeight, '\0');
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

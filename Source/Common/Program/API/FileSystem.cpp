@@ -10,14 +10,14 @@
 #include "../../STDLib.H"
 #include "../../String.H"
 #include "../../sprintf.H"
-#include "Time.h"
+#include "Time.h"
 #include "FileSystem.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool FileSystem::GetDisk(const char *sPath, SYSSFSDISKINFO *pOut)
 {
-	return SysCall(SYS_SFS_GETDISK, (uint)sPath, (uint)pOut) != 0;
+	return SysCall(SYS_SFS_GETDISK, (uintptr_t)sPath, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -28,7 +28,7 @@ bool FileSystem::FormatDisk(ushort uChannel, ushort uDisk, DISKPROGRESSCALLBACK 
 
 	for(uint uStep = 0; uStep < uTotalSteps; uStep++)
 	{
-		if(!SysCall(SYS_SFS_FORMATSTEP, uChannel, uDisk, uStep, (uint)&uTotalSteps))
+		if(!SysCall(SYS_SFS_FORMATSTEP, uChannel, uDisk, uStep, (uintptr_t)&uTotalSteps))
 		{
 			return false;
 		}
@@ -45,14 +45,14 @@ bool FileSystem::FormatDisk(ushort uChannel, ushort uDisk, DISKPROGRESSCALLBACK 
 
 bool FileSystem::GetFreeSpace(const char *sPath, uint *uBytes)
 {
-	return SysCall(SYS_SFS_GETFREE, (uint)sPath, (uint)uBytes) != 0;
+	return SysCall(SYS_SFS_GETFREE, (uintptr_t)sPath, (uintptr_t)uBytes) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool FileSystem::WriteBootCode(const char *sPath, const void *pCode, uint uBytes)
 {
-	return SysCall(SYS_SFS_WRITEBOOT, (uint)sPath, (uint)pCode, uBytes) != 0;
+	return SysCall(SYS_SFS_WRITEBOOT, (uintptr_t)sPath, (uintptr_t)pCode, uBytes) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -66,21 +66,21 @@ uint FileSystem::LastError(void)
 
 bool FileSystem::Rename(const char *sFrom, const char *sTo)
 {
-	return SysCall(SYS_FILE_RENAME, (uint)sFrom, (uint)sTo) != 0;
+	return SysCall(SYS_FILE_RENAME, (uintptr_t)sFrom, (uintptr_t)sTo) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool FileSystem::SetFileTime(const char *sPath, const SYSFILETIME *pModified)
 {
-	return SysCall(SYS_FILE_SETTIME, (uint)sPath, (uint)pModified) != 0;
+	return SysCall(SYS_FILE_SETTIME, (uintptr_t)sPath, (uintptr_t)pModified) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 uint FileSystem::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
 {
-	return SysCall(SYS_SFS_LISTDISKS, (uint)pOut, uMaxCount);
+	return SysCall(SYS_SFS_LISTDISKS, (uintptr_t)pOut, uMaxCount);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -117,35 +117,35 @@ const char *FileSystem::LastErrorText(void)
 
 bool FileSystem::GetFileInfo(const char *sPath, SYSFILEINFO *pOut)
 {
-	return SysCall(SYS_FILE_GETINFO, (uint)sPath, (uint)pOut) != 0;
+	return SysCall(SYS_FILE_GETINFO, (uintptr_t)sPath, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool FileSystem::DeleteFile(const char *sPath)
 {
-	return SysCall(SYS_FILE_DELETE, (uint)sPath) != 0;
+	return SysCall(SYS_FILE_DELETE, (uintptr_t)sPath) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool FileSystem::CreateFolder(const char *sPath)
 {
-	return SysCall(SYS_DIR_CREATE, (uint)sPath) != 0;
+	return SysCall(SYS_DIR_CREATE, (uintptr_t)sPath) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool FileSystem::DeleteFolder(const char *sPath)
 {
-	return SysCall(SYS_DIR_DELETE, (uint)sPath) != 0;
+	return SysCall(SYS_DIR_DELETE, (uintptr_t)sPath) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 uint FileSystem::ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
 {
-	return SysCall(SYS_DIR_READ, (uint)sPath, (uint)uPosition, (uint)pOut, uMaxCount);
+	return SysCall(SYS_DIR_READ, (uintptr_t)sPath, (uintptr_t)uPosition, (uintptr_t)pOut, uMaxCount);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

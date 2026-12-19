@@ -42,7 +42,7 @@ class ContextMenu;
 #define DRAG_COPY		1
 #define DRAG_MOVE		2
 
-#define COLOR_PARENT	0xFF000000ul	//The color of the parent: the default BackColor.
+#define COLOR_PARENT	0xFF000000u	//The color of the parent: the default BackColor.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

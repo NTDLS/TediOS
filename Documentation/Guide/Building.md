@@ -13,7 +13,7 @@ zip file to a folder with its own name:
 | `nasm-3.02-win64\nasm-3.02` | The assembler, [NASM 3.02](https://nasm.us) for win64 | `NASM_EXE`, the path of `nasm.exe` |
 
 `GCC_HOME` and `NASM_EXE` are environment variables of Windows. Set them when the tools are somewhere else. The compiler can make 32-bit
-and 64-bit code. `TARGET_FLAGS`, `LDFLAGS` and `NASMFLAGS` in `Source\Common\Toolchain.bat` choose 32-bit.
+and 64-bit code. `Source\Common\Toolchain.bat` chooses 64-bit for the kernel and 32-bit for the programs.
 
 **The [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)** is for the tools of TediOS itself, like the one that makes the
 images. It needs `dotnet` in the `PATH`.
@@ -118,7 +118,7 @@ Naming `Forms` also sets a flag in the program, `PROGRAMFLAG_WINDOWS`: the shell
 The objects are in the folder `Obj`, which can always be deleted. Next to each object is a list of the headers it was made from and the
 command that made it. It is compiled again when one of them has changed.
 
-A program is linked with `Source\Common\Program\link.ld`, as plain binary data at the address 0x180000, and starts with the code in
+A program is linked with `Source\Common\Program\link.ld`, as plain binary data at the address 0x200000, and starts with the code in
 `Source\Common\Program\Start.asm`. That has the header of the program, clears its memory and calls `ProgramMain()`.
 
 The compiler settings are in `Source\Common\Toolchain.bat`:
@@ -129,6 +129,10 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
 | `C_FLAGS` | For `.c` files, which are only from others: zlib |
+| `TARGET_FLAGS`, `LDFLAGS`, `NASMFLAGS` | 32-bit code, for the programs |
+| `KERNEL_CFLAGS`, `KERNEL_LDFLAGS`, `KERNEL_NASMFLAGS` | 64-bit code, for the kernel. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the programs |
+
+The kernel has its own objects of `Source\Common`, in `Obj\KernelCommon`. `KERNEL` is defined in them: `float` and `double` do not work there.
 
 `Toolchain.bat` is one of the files that make everything compile again when it changes.
 

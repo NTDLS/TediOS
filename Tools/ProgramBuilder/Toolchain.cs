@@ -1,18 +1,21 @@
 namespace ProgramBuilder
 {
-    /// <summary>The compilers, linker and assembler, with the full path of each.</summary>
+    /// <summary>
+    /// The compilers, linker and assembler, with the full path of each. The kernel and the programs have different options.
+    /// </summary>
     internal sealed record Toolchain(
         string Compiler, string CompilerOptions, string CCompiler, string CCompilerOptions,
         string Linker, string LinkerOptions, string Assembler, string AssemblerOptions)
     {
         /// <summary>From the variables that Source\Common\Toolchain.bat sets.</summary>
-        public static Toolchain FromEnvironment()
+        /// <param name="prefix">For the variables with the options of the kernel: KERNEL_.</param>
+        public static Toolchain FromEnvironment(string prefix = "")
         {
             return new Toolchain(
-                FindProgram("GXX"), GetVariable("CFLAGS"),
+                FindProgram("GXX"), GetVariable(prefix + "CFLAGS"),
                 FindProgram("GCC"), GetVariable("C_FLAGS"),
-                FindProgram("LD"), GetVariable("LDFLAGS"),
-                FindProgram("NASM_EXE"), GetVariable("NASMFLAGS"));
+                FindProgram("LD"), GetVariable(prefix + "LDFLAGS"),
+                FindProgram("NASM_EXE"), GetVariable(prefix + "NASMFLAGS"));
         }
 
         private static string GetVariable(string name)

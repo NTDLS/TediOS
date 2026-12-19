@@ -66,14 +66,14 @@ uint SerialPort::Port(void)
 
 uint SerialPort::Read(void *pOut, uint uBytes)
 {
-	return this->bOpen ? SysCall(SYS_SERIAL_READ, this->uPort, (uint)pOut, uBytes) : 0;
+	return this->bOpen ? SysCall(SYS_SERIAL_READ, this->uPort, (uintptr_t)pOut, uBytes) : 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool SerialPort::Write(const void *pIn, uint uBytes)
 {
-	return this->bOpen && SysCall(SYS_SERIAL_WRITE, this->uPort, (uint)pIn, uBytes) != 0;
+	return this->bOpen && SysCall(SYS_SERIAL_WRITE, this->uPort, (uintptr_t)pIn, uBytes) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

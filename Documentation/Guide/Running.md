@@ -49,7 +49,7 @@ The log stops while a program uses COM1, like `comrecv` does.
 The kernel ends the program, and goes on. The screen of the program and the log say why: the kind of error, the address of the
 instruction, the registers, and for a page fault the address that it tried to read or write.
 
-To find the line, look the address up in the program. Its sections start at 0x180000, and the linker can list all functions with their
+To find the line, look the address up in the program. Its sections start at 0x200000, and the linker can list all functions with their
 addresses. Run this in the folder `Obj`, with the same objects that the program is linked from:
 
 ```bat

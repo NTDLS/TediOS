@@ -96,16 +96,16 @@ Random::Random(void)
 	uint uClock;
 	uint uHigh;
 	__asm__ __volatile__ ("rdtsc" : "=a"(uClock), "=d"(uHigh)); //Two programs that start at the same time differ too.
-	this->SetSeed(uClock ^ (uHigh << 16) ^ (GetTickCount() * 2654435769ul));
+	this->SetSeed(uClock ^ (uHigh << 16) ^ (GetTickCount() * 2654435769u));
 }
 
 void Random::SetSeed(uint uSeed)
 {
 	//Seeds next to each other, like 1 and 2, have to give very different numbers.
-	uSeed = (uSeed ^ (uSeed >> 16)) * 0x45D9F3Bul;
-	uSeed = (uSeed ^ (uSeed >> 16)) * 0x45D9F3Bul;
+	uSeed = (uSeed ^ (uSeed >> 16)) * 0x45D9F3Bu;
+	uSeed = (uSeed ^ (uSeed >> 16)) * 0x45D9F3Bu;
 	uSeed ^= uSeed >> 16;
-	this->uState = uSeed ? uSeed : 2463534242ul;
+	this->uState = uSeed ? uSeed : 2463534242u;
 }
 
 uint Random::Next(void)

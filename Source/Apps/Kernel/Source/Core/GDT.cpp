@@ -29,24 +29,27 @@ struct gdt_entry
 struct gdt_ptr
 {
     ushort limit;
-    uint base;
+    uintptr_t base;
 } __attribute__((packed));
 
-/* The Task State Segment. We do not use hardware task switching, the processor only reads
-*  ss0:esp0 from it: the kernel stack to switch to when an interrupt arrives in user mode */
+/* The Task State Segment. 64-bit processors have no hardware task switching anymore, they only
+*  read rsp0 from it: the kernel stack to switch to when an interrupt arrives in user mode */
 struct tss_entry
 {
-    uint prev_tss;
-    uint esp0; //The kernel stack of the thread that runs, see GDT_SetKernelStack().
-    uint ss0;
-    uint unused[22];
-    ushort trap;
+    uint reserved0;
+    ui64 rsp0; //The kernel stack of the thread that runs, see GDT_SetKernelStack().
+    ui64 rsp1;
+    ui64 rsp2;
+    ui64 reserved1;
+    ui64 ist[7]; //Stacks that an interrupt gate can ask for.
+    ui64 reserved2;
+    ushort reserved3;
     ushort iomap_base;
 } __attribute__((packed));
 
-/* Our GDT: the null entry, 4 segments and a TSS for each CPU. Then our special GDT pointer */
+/* Our GDT: the null entry, 5 segments and a TSS for each CPU. Then our special GDT pointer */
 #define FIRST_TSS_ENTRY (FIRST_TSS_SELECTOR / 8)
-#define GDT_ENTRIES (FIRST_TSS_ENTRY + MAX_CPUS)
+#define GDT_ENTRIES (FIRST_TSS_ENTRY + (MAX_CPUS * TSS_SELECTORS / 8))
 struct gdt_entry gdt[GDT_ENTRIES];
 struct gdt_ptr gp;
 
@@ -73,6 +76,20 @@ void GDT_Set_Gate(int num, uint base, uint limit, unsigned char access, unsigned
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+/* Setup the TSS of a CPU. Its address has 64 bits: the upper half is in the next entry */
+static void SetTss(uint uCpu)
+{
+    const int iEntry = FIRST_TSS_ENTRY + (uCpu * TSS_SELECTORS / 8);
+    const uintptr_t uBase = (uintptr_t)&tss[uCpu];
+    GDT_Set_Gate(iEntry, (uint)uBase, sizeof(struct tss_entry) - 1, 0x89, 0x00);
+    const uint uHigh = (uint)((ui64)uBase >> 32);
+    memset(&gdt[iEntry + 1], 0, sizeof(struct gdt_entry));
+    gdt[iEntry + 1].limit_low = uHigh & 0xFFFF;
+    gdt[iEntry + 1].base_low = uHigh >> 16;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 /* Should be called by main. This will setup the special GDT
 *  pointer, set up the entries in our GDT, and then
 *  finally call GDT_Flush() in our assembler file in order
@@ -82,35 +99,32 @@ bool GDT_Install()
 {
     /* Setup the GDT pointer and limit */
     gp.limit = (sizeof(struct gdt_entry) * GDT_ENTRIES) - 1;
-    gp.base = (int)&gdt;
+    gp.base = (uintptr_t)&gdt;
 
     /* Our NULL descriptor */
     GDT_Set_Gate(0, 0, 0, 0, 0);
 
-    /* The second entry is our Code Segment. The base address
-    *  is 0, the limit is 4GBytes, it uses 4KByte granularity,
-    *  uses 32-bit opcodes, and is a Code Segment descriptor.
-    *  Please check the table above in the tutorial in order
-    *  to see exactly what each value means */
-    GDT_Set_Gate(1, 0, 0xFFFFFFFF, 0x9A, 0xCF);
+    /* The second entry is our Code Segment. 0x20 in the last
+    *  value makes it 64-bit code. The processor then ignores the
+    *  base address and the limit, all of the memory can be used */
+    GDT_Set_Gate(1, 0, 0xFFFFFFFF, 0x9A, 0xAF);
 
-    /* The third entry is our Data Segment. It's EXACTLY the
-    *  same as our code segment, but the descriptor type in
-    *  this entry's access byte says it's a Data Segment */
+    /* The third entry is our Data Segment, from 0 to 4 GB in
+    *  pages of 4 KB. 64-bit code ignores that too */
     GDT_Set_Gate(2, 0, 0xFFFFFFFF, 0x92, 0xCF);
 
-    /* The same two segments again, but for user mode (ring 3) */
+    /* For user mode (ring 3): code for 32-bit programs, data, and code for 64-bit programs */
     GDT_Set_Gate(3, 0, 0xFFFFFFFF, 0xFA, 0xCF);
     GDT_Set_Gate(4, 0, 0xFFFFFFFF, 0xF2, 0xCF);
+    GDT_Set_Gate(5, 0, 0xFFFFFFFF, 0xFA, 0xAF);
 
     /* The TSS. Placing the I/O map past the end of the segment denies
     *  user mode access to all I/O ports */
     memset(tss, 0, sizeof(tss));
     for(uint uCpu = 0; uCpu < MAX_CPUS; uCpu++)
     {
-        tss[uCpu].ss0 = KERNEL_DATA_SELECTOR;
         tss[uCpu].iomap_base = sizeof(struct tss_entry);
-        GDT_Set_Gate(FIRST_TSS_ENTRY + uCpu, (uint)&tss[uCpu], sizeof(struct tss_entry) - 1, 0x89, 0x00);
+        SetTss(uCpu);
     }
 
     /* Flush out the old GDT and install the new changes! */
@@ -122,9 +136,9 @@ bool GDT_Install()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The stack that the processor switches to when a program is interrupted or makes a system call.
-void GDT_SetKernelStack(uint uStackTop)
+void GDT_SetKernelStack(uintptr_t uStackTop)
 {
-    tss[GDT_CpuIndex()].esp0 = uStackTop;
+    tss[GDT_CpuIndex()].rsp0 = uStackTop;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -135,7 +149,7 @@ bool GDT_InstallCpu(uint uCpu)
     {
         return false;
     }
-    TSS_Flush(FIRST_TSS_SELECTOR + (uCpu * 8));
+    TSS_Flush(FIRST_TSS_SELECTOR + (uCpu * TSS_SELECTORS));
     return true;
 }
 

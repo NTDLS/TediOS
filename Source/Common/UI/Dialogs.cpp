@@ -365,7 +365,7 @@ void Dialogs::ShowProgress(const char *sTitle, const char *sText, uint uDone, ui
 	int iFilled = 0;
 	if(uTotal > 0)
 	{
-		const uint uScale = (uTotal > 0x00FFFFFFul) ? 256 : 1;
+		const uint uScale = (uTotal > 0x00FFFFFFu) ? 256 : 1;
 		iFilled = (int)((uDone / uScale) * (uint)iBarWidth / ((uTotal / uScale) ? (uTotal / uScale) : 1));
 		iFilled = (iFilled > iBarWidth) ? iBarWidth : iFilled;
 	}

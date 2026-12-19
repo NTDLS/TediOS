@@ -56,7 +56,7 @@ bool TcpConnection::Connect(uint uIp, uint uPort, uint uTimeout)
 
 uint TcpConnection::Send(const void *pIn, uint uBytes)
 {
-	return this->uHandle ? SysCall(SYS_NET_SEND, this->uHandle, (uint)pIn, uBytes) : NET_ERROR;
+	return this->uHandle ? SysCall(SYS_NET_SEND, this->uHandle, (uintptr_t)pIn, uBytes) : NET_ERROR;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -71,7 +71,7 @@ bool TcpConnection::SendText(const char *sText)
 
 uint TcpConnection::Receive(void *pOut, uint uMaxBytes, uint uTimeout)
 {
-	return this->uHandle ? SysCall(SYS_NET_RECEIVE, this->uHandle, (uint)pOut, uMaxBytes, uTimeout) : NET_ERROR;
+	return this->uHandle ? SysCall(SYS_NET_RECEIVE, this->uHandle, (uintptr_t)pOut, uMaxBytes, uTimeout) : NET_ERROR;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -122,7 +122,7 @@ bool TcpConnection::ReceiveLine(char *sOut, uint uMaxSize, uint uTimeout)
 
 bool TcpConnection::GetPeer(SYSNETPEER *pOut)
 {
-	return this->uHandle && SysCall(SYS_NET_GETPEER, this->uHandle, (uint)pOut) != 0;
+	return this->uHandle && SysCall(SYS_NET_GETPEER, this->uHandle, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

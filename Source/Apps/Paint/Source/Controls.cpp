@@ -22,8 +22,8 @@
 #define CELLS_LEFT		60		//The colors that are used are left of them.
 #define CELLS_TOP		4
 
-#define FIRST_COLOR		0xFF000000ul
-#define SECOND_COLOR	0xFFFFFFFFul
+#define FIRST_COLOR		0xFF000000u
+#define SECOND_COLOR	0xFFFFFFFFu
 
 const char *const gToolNames[TOOL_COUNT] = { "&Pencil", "&Eraser", "&Line", "&Rectangle", "Ellip&se", "&Fill", "Pic&k color" };
 const int gWidths[WIDTH_COUNT] = { 1, 2, 4, 8, 16 };

@@ -13,15 +13,16 @@
 #include "ATADisks.h"
 #include "../Core/BIOS.H"
 #include "../Core/MemoryManager.h"
+#include "../Core/Paging.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 BiosDisks *BIOSDisks = NULL;
 
 //Memory below 1 MB that the BIOS can reach, see BIOS.cpp for the rest. DS is 0 during the call.
-#define PACKET_ADDRESS		0x7900ul	//DISKPACKET.
-#define PARAMS_ADDRESS		0x7A00ul	//DRIVEPARAMS.
-#define BUFFER_ADDRESS		0x10000ul	//The sectors, on their way to or from the disk. Does not cross 64 KB.
+#define PACKET_ADDRESS		0x7900u	//DISKPACKET.
+#define PARAMS_ADDRESS		0x7A00u	//DRIVEPARAMS.
+#define BUFFER_ADDRESS		0x10000u	//The sectors, on their way to or from the disk. Does not cross 64 KB.
 #define BUFFER_SECTORS		127			//The most that some BIOSes move in one call.
 
 #define DISK_TRIES			3			//A USB stick can fail once while it wakes up.
@@ -32,7 +33,7 @@ BiosDisks *BIOSDisks = NULL;
 #define LINE_SECTORS		16			//What is read at once, also when only a part is needed.
 #define LINE_BYTES			(LINE_SECTORS * BIOSDISK_SECTOR_SIZE)
 #define CACHE_LINES			64			//512 KB, only with a disk that is used through the BIOS.
-#define NO_LINE				0xFFFFFFFFul
+#define NO_LINE				0xFFFFFFFFu
 
 #pragma pack(push, 1)
 typedef struct _tag_Disk_Packet { //For functions 0x42 and 0x43.
@@ -164,7 +165,7 @@ bool BiosDisks::Probe(byte uDrive, BIOSDISKINFO *pOut)
 	}
 
 	//Function 0x48: the size of the disk.
-	DRIVEPARAMS *pParams = (DRIVEPARAMS *)PARAMS_ADDRESS;
+	DRIVEPARAMS *pParams = (DRIVEPARAMS *)PhysicalToPointer(PARAMS_ADDRESS);
 	memset(pParams, 0, sizeof(DRIVEPARAMS));
 	pParams->uSize = sizeof(DRIVEPARAMS);
 	memset(&Regs, 0, sizeof(Regs));
@@ -177,7 +178,7 @@ bool BiosDisks::Probe(byte uDrive, BIOSDISKINFO *pOut)
 	{
 		return false;
 	}
-	pOut->uSectors = pParams->uSectorsHigh ? 0xFFFFFFFFul : pParams->uSectorsLow;
+	pOut->uSectors = pParams->uSectorsHigh ? 0xFFFFFFFFu : pParams->uSectorsLow;
 
 	if(pParams->uSize >= sizeof(DRIVEPARAMS) && pParams->uPathSignature == PATH_SIGNATURE)
 	{
@@ -210,7 +211,7 @@ bool BiosDisks::IsAtaDisk(const BIOSDISKINFO *pDisk)
 		return true;
 	}
 	byte *pAta = pBios + (COMPARE_SECTORS * BIOSDISK_SECTOR_SIZE);
-	memcpy(pBios, (const void *)BUFFER_ADDRESS, COMPARE_SECTORS * BIOSDISK_SECTOR_SIZE);
+	memcpy(pBios, PhysicalToPointer(BUFFER_ADDRESS), COMPARE_SECTORS * BIOSDISK_SECTOR_SIZE);
 
 	bool bFound = false;
 	for(ushort uChannel = 0; uChannel < ATA->ChannelCount() && !bFound; uChannel++)
@@ -243,7 +244,7 @@ bool BiosDisks::Transfer(byte uDrive, uint uSector, uint uCount, bool bWrite)
 {
 	for(uint uTry = 0; uTry < DISK_TRIES; uTry++)
 	{
-		DISKPACKET *pPacket = (DISKPACKET *)PACKET_ADDRESS;
+		DISKPACKET *pPacket = (DISKPACKET *)PhysicalToPointer(PACKET_ADDRESS);
 		memset(pPacket, 0, sizeof(DISKPACKET));
 		pPacket->uSize = sizeof(DISKPACKET);
 		pPacket->uCount = (ushort)uCount;
@@ -300,7 +301,7 @@ bool BiosDisks::ReadCached(uint uIndex, uint uSector, uint uCount, byte *pOut)
 		{
 			return false;
 		}
-		memcpy(pData, (const void *)BUFFER_ADDRESS, LINE_BYTES);
+		memcpy(pData, PhysicalToPointer(BUFFER_ADDRESS), LINE_BYTES);
 		pLine->uLine = uLine;
 		pLine->uIndex = uIndex;
 	}
@@ -330,7 +331,7 @@ void BiosDisks::UpdateCache(uint uIndex, uint uSector, uint uCount, bool bWritte
 		const uint uFrom = (uFirst > uSector) ? uFirst : uSector;
 		const uint uTo = (uFirst + LINE_SECTORS < uSector + uCount) ? uFirst + LINE_SECTORS : uSector + uCount;
 		memcpy(this->pCache + uSlot * LINE_BYTES + (uFrom - uFirst) * BIOSDISK_SECTOR_SIZE,
-			(const byte *)BUFFER_ADDRESS + (uFrom - uSector) * BIOSDISK_SECTOR_SIZE, (uTo - uFrom) * BIOSDISK_SECTOR_SIZE);
+			(const byte *)PhysicalToPointer(BUFFER_ADDRESS) + (uFrom - uSector) * BIOSDISK_SECTOR_SIZE, (uTo - uFrom) * BIOSDISK_SECTOR_SIZE);
 	}
 }
 
@@ -347,7 +348,7 @@ bool BiosDisks::Access(uint uIndex, uint uStartSector, uint uCount, byte *pOut, 
 
 	if(bZero)
 	{
-		memset((void *)BUFFER_ADDRESS, 0, BUFFER_SECTORS * BIOSDISK_SECTOR_SIZE);
+		memset(PhysicalToPointer(BUFFER_ADDRESS), 0, BUFFER_SECTORS * BIOSDISK_SECTOR_SIZE);
 	}
 
 	const bool bWrite = !pOut;
@@ -374,7 +375,7 @@ bool BiosDisks::Access(uint uIndex, uint uStartSector, uint uCount, byte *pOut, 
 
 		if(pIn)
 		{
-			memcpy((void *)BUFFER_ADDRESS, pIn, uBytes);
+			memcpy(PhysicalToPointer(BUFFER_ADDRESS), pIn, uBytes);
 			pIn += uBytes;
 		}
 		const bool bDone = this->Transfer(pDisk->uDrive, uStartSector, uPart, bWrite);
@@ -388,7 +389,7 @@ bool BiosDisks::Access(uint uIndex, uint uStartSector, uint uCount, byte *pOut, 
 		}
 		if(pOut)
 		{
-			memcpy(pOut, (const void *)BUFFER_ADDRESS, uBytes);
+			memcpy(pOut, PhysicalToPointer(BUFFER_ADDRESS), uBytes);
 			pOut += uBytes;
 		}
 

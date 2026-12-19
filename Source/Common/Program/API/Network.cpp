@@ -16,14 +16,14 @@
 
 bool Network::GetInfo(SYSNETINFO *pOut)
 {
-	return SysCall(SYS_NET_GETINFO, (uint)pOut) != 0;
+	return SysCall(SYS_NET_GETINFO, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool Network::Configure(const SYSNETINFO *pIn)
 {
-	return SysCall(SYS_NET_CONFIGURE, (uint)pIn) != 0;
+	return SysCall(SYS_NET_CONFIGURE, (uintptr_t)pIn) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -32,7 +32,7 @@ bool Network::UseDhcp(void)
 {
 	SYSNETINFO Info;
 	memset(&Info, 0, sizeof(Info));
-	return SysCall(SYS_NET_CONFIGURE, (uint)&Info) != 0;
+	return SysCall(SYS_NET_CONFIGURE, (uintptr_t)&Info) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -46,7 +46,7 @@ uint Network::Ping(uint uIp, uint uTimeout, uint uSequence)
 
 bool Network::Resolve(const char *sName, uint *pIp)
 {
-	return SysCall(SYS_NET_RESOLVE, (uint)sName, (uint)pIp) != 0;
+	return SysCall(SYS_NET_RESOLVE, (uintptr_t)sName, (uintptr_t)pIp) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -1,3 +1,4 @@
+#ifndef __x86_64__ /* memcpy.S and memmove.S do this by themselves in 64-bit code. */
 # This routine moves %ecx bytes from %ds:%esi to %es:%edi.  It clobbers
 # %eax, %ecx, %esi, %edi, and eflags. 
 
@@ -52,4 +53,4 @@ small_move:
 	rep
 	movsb
 	ret
-
+#endif

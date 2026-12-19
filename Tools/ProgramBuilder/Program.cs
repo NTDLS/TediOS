@@ -37,7 +37,7 @@ namespace ProgramBuilder
             try
             {
                 var targets = File.ReadAllLines(args[1]).Select(BuildTarget.Parse).ToList();
-                var builder = new Builder(Path.GetFullPath(args[0]), Toolchain.FromEnvironment());
+                var builder = new Builder(Path.GetFullPath(args[0]), Toolchain.FromEnvironment(), Toolchain.FromEnvironment("KERNEL_"));
                 builder.Build(targets, options.Contains("--all"), options.Contains("--clean"));
                 return 0;
             }
