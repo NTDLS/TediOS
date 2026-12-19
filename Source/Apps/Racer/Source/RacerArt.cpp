@@ -19,7 +19,7 @@
 static const THEME gThemes[THEME_COUNT] = {
 	{ "Lakeside", "A fast course around a lake, in the morning", false, 2.3f, 0.62f, { 0.95f, 0.90f, 0.78f }, { 0.42f, 0.47f, 0.56f },
 		RGB(44, 104, 190), RGB(186, 210, 230), RGB(178, 202, 222), 620.0f, RGB(255, 255, 255) },
-	{ "Red Canyon", "Up and down between the rocks, at sunset", false, -0.9f, 0.20f, { 1.30f, 0.82f, 0.48f }, { 0.46f, 0.37f, 0.42f },
+	{ "Red Canyon", "Up and down between the rocks, at sunset", false, -0.9f, 0.25f, { 1.30f, 0.82f, 0.48f }, { 0.58f, 0.45f, 0.48f },
 		RGB(52, 56, 120), RGB(250, 160, 92), RGB(226, 148, 104), 560.0f, RGB(255, 230, 190) },
 	{ "Midnight City", "Between the towers, by the light of the lamps", true, 0.8f, 0.55f, { 0.10f, 0.12f, 0.20f }, { 0.15f, 0.16f, 0.25f },
 		RGB(6, 8, 24), RGB(54, 40, 72), RGB(30, 26, 48), 420.0f, RGB(160, 200, 255) }

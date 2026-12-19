@@ -13,6 +13,11 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 #include "RacerView.h"
+//TEMP
+extern float gTimes[8];
+void TimeFrom(void);
+void TimeTo(int i);
+//TEMP END
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -466,11 +471,6 @@ void RacerView::WatchCar(const RacerCar *pCar, float fSeconds)
 	this->bCameraJump = false;
 }
 
-//TEMP
-extern float gTimes[8];
-void TimeFrom(void);
-void TimeTo(int i);
-//TEMP END
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Drawing.
 
