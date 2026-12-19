@@ -151,8 +151,8 @@ namespace ProgramBuilder
         }
 
         /// <summary>
-        /// A folder in Common, or Common itself without a name. All programs share its objects. The kernel has others: its code is
-        /// 64-bit.
+        /// A folder in Common, or Common itself without a name. All programs share its objects. The kernel has others, which do not
+        /// use the registers of the FPU and SSE.
         /// </summary>
         private IEnumerable<string> AddLibrary(Toolchain tools, string objectFolder, string name)
         {

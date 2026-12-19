@@ -54,6 +54,7 @@ struct gdt_entry gdt[GDT_ENTRIES];
 struct gdt_ptr gp;
 
 static struct tss_entry tss[MAX_CPUS];
+static SYSCALLSTACK gSysCallStacks[MAX_CPUS];
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -113,8 +114,8 @@ bool GDT_Install()
     *  pages of 4 KB. 64-bit code ignores that too */
     GDT_Set_Gate(2, 0, 0xFFFFFFFF, 0x92, 0xCF);
 
-    /* For user mode (ring 3): code for 32-bit programs, data, and code for 64-bit programs */
-    GDT_Set_Gate(3, 0, 0xFFFFFFFF, 0xFA, 0xCF);
+    /* For user mode (ring 3): the place of 32-bit code, which stays empty, data, and code */
+    GDT_Set_Gate(3, 0, 0, 0, 0);
     GDT_Set_Gate(4, 0, 0xFFFFFFFF, 0xF2, 0xCF);
     GDT_Set_Gate(5, 0, 0xFFFFFFFF, 0xFA, 0xAF);
 
@@ -138,7 +139,14 @@ bool GDT_Install()
 //The stack that the processor switches to when a program is interrupted or makes a system call.
 void GDT_SetKernelStack(uintptr_t uStackTop)
 {
-    tss[GDT_CpuIndex()].rsp0 = uStackTop;
+    const uint uCpu = GDT_CpuIndex();
+    tss[uCpu].rsp0 = uStackTop;
+    gSysCallStacks[uCpu].uKernelStack = uStackTop;
+}
+
+SYSCALLSTACK *GDT_SysCallStack(void)
+{
+    return &gSysCallStacks[GDT_CpuIndex()];
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

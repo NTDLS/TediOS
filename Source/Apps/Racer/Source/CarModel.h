@@ -31,13 +31,11 @@
 #define WHEEL_REAR		1.36f		//Behind the middle.
 
 typedef struct _tag_Model_Corner {
-	_tag_Model_Corner(void) {}
 	Vector3 vPlace;
 	Vector3 vNormal;
 } MODELCORNER;
 
 typedef struct _tag_Model_Side {
-	_tag_Model_Side(void) {}
 	short iCorners[3];
 	short iPart;					//PART_*
 	Vector3 vNormal;

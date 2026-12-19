@@ -5,7 +5,7 @@
 /*
     Raster: draws triangles with textures, for the racing game. Other than the Renderer3D of the Game3D library it smooths the
         textures (four pixels of the texture for each one on the screen, from a copy that has the right size for the distance),
-        has light in color for every corner, fog, and can blend. It needs a CPU with SSE2, which does four numbers at a time.
+        has light in color for every corner, fog, and can blend. It uses SSE2, which does four numbers at a time.
 
             Scene.Begin(pPixels, 960, 600);
             Scene.SetCamera(vPlace, fYaw, fPitch, fRoll, 1.2f);

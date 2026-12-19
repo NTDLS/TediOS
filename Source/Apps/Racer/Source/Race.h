@@ -20,7 +20,6 @@
 #define PUFF_SPARK		2
 
 typedef struct _tag_Puff {
-	_tag_Puff(void) {}
 	Vector3 vPlace;
 	Vector3 vSpeed;
 	float fSize;
@@ -32,7 +31,6 @@ typedef struct _tag_Puff {
 #define MAX_MARKS		700
 
 typedef struct _tag_Tire_Mark {
-	_tag_Tire_Mark(void) {}
 	Vector3 vCorners[4];
 	float fStrength;			//0 if it is not used.
 } TIREMARK;

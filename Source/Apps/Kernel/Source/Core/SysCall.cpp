@@ -3,14 +3,14 @@
 #define _KERNEL_SYSCALL_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Handles the system calls that programs make with "int 0x80".
+    Handles the system calls that programs make with the instruction "syscall".
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/STDLib.H"
 
 #include "SysCall.H"
-#include "IDT.H"
+#include "GDT.H"
 #include "LineEditor.h"
 #include "Loader.H"
 #include "MemoryManager.h"
@@ -38,18 +38,46 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Registers of the processor for "syscall".
+#define MSR_EFER			0xC0000080u
+#define MSR_STAR			0xC0000081u	//The selectors.
+#define MSR_LSTAR			0xC0000082u	//The address of the kernel.
+#define MSR_SYSCALL_MASK	0xC0000084u	//The flags that it turns off.
+#define MSR_KERNEL_GS		0xC0000102u	//What SWAPGS exchanges with the address in GS.
+#define EFER_SYSCALL		0x001u
+
+#define FLAG_TRAP			0x00100u
+#define FLAG_INTERRUPTS		0x00200u
+#define FLAG_DIRECTION		0x00400u
+#define FLAG_IO_LEVEL		0x03000u
+#define FLAG_NESTED			0x04000u
+#define FLAG_ALIGNMENT		0x40000u
+
+static void WriteMsr(uint uRegister, ui64 uValue)
+{
+	__asm__ __volatile__ ("wrmsr" : : "c" (uRegister), "a" ((uint)uValue), "d" ((uint)(uValue >> 32)));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 //Ping, DNS and DHCP each remember one question at a time, so one program at a time may ask.
 static MUTEX gNetQuestionLock;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-/*
-	0xEF = present, callable from ring 3, 64-bit TRAP gate. Unlike the interrupt gates used for the ISRs and IRQs,
-		a trap gate leaves interrupts enabled, which the keyboard and disk calls need to be able to wait.
-*/
-bool SysCall_Install(void)
+//Tells the processor what "syscall" and "sysret" do. It starts syscall_entry with interrupts off, and without the flags that
+//	a program could disturb the kernel with: single steps, the direction of copies, nested tasks and alignment checks.
+void SysCall_InstallCpu(void)
 {
-	IDT_Set_Gate(SYSCALL_INTERRUPT, (uintptr_t)syscall_entry, 0x08, 0xEF);
-	return true;
+	uint uLow, uHigh;
+	__asm__ __volatile__ ("rdmsr" : "=a" (uLow), "=d" (uHigh) : "c" (MSR_EFER));
+	WriteMsr(MSR_EFER, ((ui64)uHigh << 32) | uLow | EFER_SYSCALL);
+
+	//"syscall" uses the first selector for code and the one after it for the stack. "sysret" adds 16 to the second one for
+	//	64-bit code, and 8 for the stack.
+	WriteMsr(MSR_STAR, ((ui64)USER_CODE32_SELECTOR << 48) | ((ui64)KERNEL_CODE_SELECTOR << 32));
+	WriteMsr(MSR_LSTAR, (uintptr_t)syscall_entry);
+	WriteMsr(MSR_SYSCALL_MASK, FLAG_TRAP | FLAG_INTERRUPTS | FLAG_DIRECTION | FLAG_IO_LEVEL | FLAG_NESTED | FLAG_ALIGNMENT);
+	WriteMsr(MSR_KERNEL_GS, (uintptr_t)GDT_SysCallStack());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -147,25 +175,11 @@ static void RequireBuffer(struct regs *r, uintptr_t uAddress, uintptr_t uBytes)
 	}
 }
 
-//GRAPHICSIMAGE as a 32-bit program has it, with a pointer of 4 bytes. It is the only structure that is different.
-typedef struct _tag_Graphics_Image_32 {
-	uint uPixels;
-	uint uX;
-	uint uY;
-	uint uWidth;
-	uint uHeight;
-} GRAPHICSIMAGE32;
-
 static bool DrawGraphics(struct regs *r, uintptr_t uAddress)
 {
-	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE32));
-	const GRAPHICSIMAGE32 *pGiven = (const GRAPHICSIMAGE32 *)uAddress;
 	GRAPHICSIMAGE Image;
-	Image.pPixels = (const uint *)(uintptr_t)pGiven->uPixels;
-	Image.uX = pGiven->uX;
-	Image.uY = pGiven->uY;
-	Image.uWidth = pGiven->uWidth;
-	Image.uHeight = pGiven->uHeight;
+	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE));
+	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE)); //Another thread of the program could change it.
 
 	GRAPHICSMODE Mode;
 	if(!Graphics->IsValid(&Image) || !Graphics->GetCurrentMode(&Mode))
@@ -243,11 +257,11 @@ extern "C" void SysCall_Handler(struct regs *r)
 //The system calls that run on the first CPU.
 static uintptr_t Dispatch(struct regs *r)
 {
-	const uintptr_t uP1 = r->rbx;
-	const uintptr_t uP2 = r->rcx;
-	const uintptr_t uP3 = r->rdx;
-	const uintptr_t uP4 = r->rsi;
-	const uintptr_t uP5 = r->rdi;
+	const uintptr_t uP1 = r->rsi;
+	const uintptr_t uP2 = r->rdx;
+	const uintptr_t uP3 = r->r10;
+	const uintptr_t uP4 = r->r8;
+	const uintptr_t uP5 = r->r9;
 
 	THREAD *pThread = Scheduler::Current();
 	pThread->uSysCall = r->rax;
@@ -817,8 +831,8 @@ static uintptr_t Dispatch(struct regs *r)
 
 		//Threads:
 		case SYS_THREAD_CREATE:
-			RequireBuffer(r, uP3, sizeof(uint));
-			uResult = CreateProgramThread(uP1, uP2, (uint *)uP3);
+			RequireBuffer(r, uP4, sizeof(uint));
+			uResult = CreateProgramThread(uP1, uP2, uP3, (uint *)uP4);
 			break;
 		case SYS_THREAD_EXIT:
 			ExitProgramThread((int)uP1);

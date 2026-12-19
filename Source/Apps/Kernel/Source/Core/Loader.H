@@ -81,7 +81,7 @@ void InterruptProgram(PROCESS *pProcess);
 PROCESS *FindProcess(uint uId);	//NULL if no program has that id.
 
 //The threads of the running program, see SYS_THREAD_*.
-bool CreateProgramThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uint *pId);
+bool CreateProgramThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId);
 void ExitProgramThread(int iExitCode);	//Does not return.
 uint WaitProgramThread(uint uId, uint uTimeout, int *pExitCode);
 uint WaitOnAddress(uintptr_t uAddress, uint uExpected, uint uTimeout); //WAITON_*
@@ -114,7 +114,7 @@ uintptr_t GrowProgramHeap(uint uPages);
 //Does the running program have access to all of this memory?
 bool IsProgramRange(uintptr_t uAddress, uintptr_t uBytes);
 
-extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress); //Exists in "Start.asm". Does not return.
+extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument); //Exists in "Start.asm". Does not return.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

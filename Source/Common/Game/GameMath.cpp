@@ -42,15 +42,15 @@ float GameMath::Atan2(float fY, float fX)
 float GameMath::Sqrt(float fValue)
 {
 	float fResult;
-	__asm__ ("fsqrt" : "=t"(fResult) : "0"(fValue));
+	__asm__ ("sqrtss %1, %0" : "=x"(fResult) : "x"(fValue));
 	return fResult;
 }
 
-//One instruction, a lot faster than a cast: that has to change how the CPU rounds, and change it back.
+//To the nearest number. A cast takes off what is behind the point instead.
 int GameMath::Round(float fValue)
 {
 	int iResult;
-	__asm__ ("fistpl %0" : "=m"(iResult) : "t"(fValue) : "st");
+	__asm__ ("cvtss2si %1, %0" : "=r"(iResult) : "x"(fValue));
 	return iResult;
 }
 

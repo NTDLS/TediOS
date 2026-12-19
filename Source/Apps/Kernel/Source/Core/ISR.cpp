@@ -131,7 +131,7 @@ extern "C" void ISR_FaultHandler(struct regs *r)
 			(void *)r->r8, (void *)r->r9, (void *)r->r10, (void *)r->r11, (void *)r->r12, (void *)r->r13, (void *)r->r14, (void *)r->r15);
 		printf("\nCalled from:");
 		//The frame of a caller is higher on the same stack. The first one that is not belongs to the program that called the
-		//	kernel, whose stack can not be trusted: it could be 32-bit, or not be there.
+		//	kernel, whose stack can not be trusted.
 		uintptr_t uFrame = r->rbp;
 		uintptr_t uLowest = r->rsp;
 		for(int iFrame = 0; iFrame < 8 && !(uFrame % sizeof(uintptr_t)) && uFrame >= uLowest && uFrame - r->rsp < MAX_KERNEL_STACK; iFrame++)

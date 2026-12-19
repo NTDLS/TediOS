@@ -854,8 +854,7 @@ void BrowserForm::OnStyles(Component *pSender)
 
 void BrowserForm::OnAbout(Component *pSender)
 {
-	MessageBox::Show(this, "Browser for TediOS\n\nHTTP, HTML with tables, forms and simple styles, PNG and BMP pictures.\n"
-		"No HTTPS and no scripts yet.", "About Browser", MB_OK, ICON_INFORMATION);
+    MessageBox::Show(this, "Web browser for TediOS\n\nHTTP only, HTML with tables, forms and simple styles.\n\nKeepin' it simple!", "About Browser", MB_OK, ICON_INFORMATION);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

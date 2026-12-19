@@ -92,15 +92,16 @@ static uint OpenProgram(const char *sPath, uint *uHandle, PROGRAMHEADER *pHeader
 	{
 		uResult = PROGRAM_FILE_ERROR;
 	}
-	else if(uBytes < sizeof(PROGRAMHEADER) || pHeader->uMagic != PROGRAM_MAGIC || pHeader->uLoadAddress != PROGRAM_LOAD_ADDRESS)
+	else if(uBytes < sizeof(PROGRAMHEADER) || pHeader->uMagic != PROGRAM_MAGIC)
 	{
 		uResult = PROGRAM_INVALID;
 	}
-	else if(pHeader->uVersion != SYSCALL_VERSION)
+	else if(pHeader->uVersion != SYSCALL_VERSION) //The rest of the header can be different then.
 	{
 		uResult = PROGRAM_WRONG_VERSION;
 	}
-	else if(pHeader->uBSSAddress < PROGRAM_LOAD_ADDRESS
+	else if(pHeader->uLoadAddress != PROGRAM_LOAD_ADDRESS
+		|| pHeader->uBSSAddress < PROGRAM_LOAD_ADDRESS
 		|| pHeader->uEndAddress < pHeader->uBSSAddress
 		|| pHeader->uEndAddress > PROGRAM_LIMIT_ADDRESS - PROGRAM_STACK_SIZE
 		|| pHeader->uBSSAddress - PROGRAM_LOAD_ADDRESS > Info.uSize
@@ -169,7 +170,7 @@ static void ProgramThread(void *pArgument)
 		ExitProgramThread(0);
 	}
 
-	StartUserMode(Header.uEntryAddress, PROGRAM_LIMIT_ADDRESS);
+	StartUserMode(Header.uEntryAddress, PROGRAM_LIMIT_ADDRESS, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -842,7 +843,9 @@ void CrashProgram(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 	}
 	printf("\tAddress: 0x%p, Error code: 0x%X, Stack: 0x%p\n", (void *)r->rip, (uint)r->err_code, (void *)r->rsp);
 	printf("\tRAX: %p  RBX: %p  RCX: %p  RDX: %p\n", (void *)r->rax, (void *)r->rbx, (void *)r->rcx, (void *)r->rdx);
-	printf("\tRSI: %p  RDI: %p  RBP: %p\n\n", (void *)r->rsi, (void *)r->rdi, (void *)r->rbp);
+	printf("\tRSI: %p  RDI: %p  RBP: %p  R8:  %p\n", (void *)r->rsi, (void *)r->rdi, (void *)r->rbp, (void *)r->r8);
+	printf("\tR9:  %p  R10: %p  R11: %p  R12: %p\n", (void *)r->r9, (void *)r->r10, (void *)r->r11, (void *)r->r12);
+	printf("\tR13: %p  R14: %p  R15: %p\n\n", (void *)r->r13, (void *)r->r14, (void *)r->r15);
 
 	EndProcess(PROGRAM_CRASHED, -1);
 }
@@ -859,15 +862,15 @@ void ExitProgram(int iExitCode)
 static void ProgramThreadStart(void *pArgument)
 {
 	THREAD *pThread = Scheduler::Current();
-	StartUserMode(pThread->uStartAddress, pThread->uStartStack);
+	StartUserMode(pThread->uStartAddress, pThread->uStartStack, pThread->uStartArgument);
 }
 
-bool CreateProgramThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uint *pId)
+bool CreateProgramThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId)
 {
 	PROCESS *pProcess = CurrentProcess();
 	if(pProcess == &gKernelProcess || pProcess->bKilled
 		|| uEntryAddress < PROGRAM_LOAD_ADDRESS || uEntryAddress >= pProcess->uImageEndAddress
-		|| uStackAddress % 4 != 0 || !IsProgramRange(uStackAddress - 4, 4))
+		|| uStackAddress % sizeof(uintptr_t) != 0 || !IsProgramRange(uStackAddress - sizeof(uintptr_t), sizeof(uintptr_t)))
 	{
 		return false;
 	}
@@ -880,6 +883,7 @@ bool CreateProgramThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uint 
 	}
 	pThread->uStartAddress = uEntryAddress;
 	pThread->uStartStack = uStackAddress;
+	pThread->uStartArgument = uArgument;
 	pThread->pNextInProcess = pProcess->pThreads;
 	pProcess->pThreads = pThread;
 	pProcess->uLiveThreads++;

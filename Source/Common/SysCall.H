@@ -5,8 +5,9 @@
 /*
     The contract between the kernel and the programs it runs.
 
-    A program calls the kernel with "int 0x80":
-        EAX = SYS_* number, EBX/ECX/EDX/ESI/EDI = parameters, result is returned in EAX.
+    A program calls the kernel with the instruction "syscall":
+        EAX = SYS_* number, RSI/RDX/R10/R8/R9 = parameters, result is returned in RAX. RCX and R11 are lost, the processor
+        uses them. SysCall() in Start.asm of the program does this.
 
     Programs run in user mode (ring 3), which gives these rules:
         - The kernel never calls back into a program.
@@ -22,8 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			32
-#define SYSCALL_INTERRUPT		0x80
+#define SYSCALL_VERSION			33
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -182,8 +182,9 @@ enum SYSCALLNUMBER {
 
 	//Threads of a program. They share its memory, files and console, and run on all CPUs at once. Use CreateThread()
 	//	and the MUTEX and EVENT of "Common/Program/API.h", which only make these calls when a thread has to wait.
-	SYS_THREAD_CREATE,			//(uint uEntryAddress, uint uStackAddress, uint *pId) -> bool. The thread starts at the
-								//	entry address with esp at the stack address. The program provides the stack.
+	SYS_THREAD_CREATE,			//(void *pEntry, void *pStack, void *pArgument, uint *pId) -> bool. The thread starts at
+								//	the entry address, with rsp at the stack address and the argument in rdi, like a function
+								//	that was called with it. The program provides the stack.
 	SYS_THREAD_EXIT,			//(int iExitCode), ends this thread. The program ends when its last thread did, or when
 								//	any thread calls SYS_PROGRAM_EXIT or crashes.
 	SYS_THREAD_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROGRAMRESULT: PROGRAM_EXITED once the
@@ -265,13 +266,14 @@ enum SYSCALLNUMBER {
 #define PROGRAM_WINDOWS_LIMIT	0xE0000000u
 
 typedef struct _tag_Program_Header {
-	uint uMagic;		//PROGRAM_MAGIC
-	uint uVersion;		//SYSCALL_VERSION the program was built with.
-	uint uLoadAddress;	//PROGRAM_LOAD_ADDRESS
-	uint uBSSAddress;	//End of the data in the file, start of the memory to clear.
-	uint uEndAddress;	//End of the memory used by the program.
-	uint uEntryAddress;	//void Entry(void), must end with SYS_EXIT.
-	uint uFlags;		//PROGRAMFLAG_*
+	uint uMagic;				//PROGRAM_MAGIC. This and the version stay at the start, also when the rest changes.
+	uint uVersion;				//SYSCALL_VERSION the program was built with.
+	uint uFlags;				//PROGRAMFLAG_*
+	uint uReserved;				//0. The addresses are at a multiple of 8.
+	uintptr_t uLoadAddress;		//PROGRAM_LOAD_ADDRESS
+	uintptr_t uBSSAddress;		//End of the data in the file, start of the memory to clear.
+	uintptr_t uEndAddress;		//End of the memory used by the program.
+	uintptr_t uEntryAddress;	//void Entry(void), must end with SYS_EXIT.
 } PROGRAMHEADER, *LPPROGRAMHEADER;
 
 #define PROGRAMFLAG_WINDOWS		0x0001	//It uses the Forms library: it has windows on a desktop, and no text to show.

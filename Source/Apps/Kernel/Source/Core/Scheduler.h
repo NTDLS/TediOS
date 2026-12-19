@@ -83,6 +83,7 @@ typedef struct _tag_Thread {
 	struct _tag_Process *pProcess; //NULL for the threads of the kernel.
 	struct _tag_Thread *pNextInProcess;
 	uintptr_t uStartAddress;			//Where a thread of a program starts in user mode, and its stack. See Loader.cpp.
+	uintptr_t uStartArgument;
 	uintptr_t uStartStack;
 	int iExitCode;
 	uintptr_t uCr3;					//Its address space, the page directory of its process.

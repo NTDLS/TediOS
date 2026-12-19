@@ -8,8 +8,8 @@ STACKSIZE       equ 0x8000             ; 32 KB.
 
 KERNEL_CODE     equ 0x08               ; The selectors, see "GDT.H".
 KERNEL_DATA     equ 0x10
-USER_CODE_32    equ 0x1B
 USER_DATA       equ 0x23
+USER_CODE       equ 0x2B
 
 PAGE_TABLE      equ 0x003              ; Present and writable.
 PAGE_LARGE      equ 0x083              ; The same, and it is a page of 2 MB.
@@ -179,9 +179,10 @@ TSS_Flush:
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress)
+; extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument)
 ; Drops the current thread to ring 3 at the start of its program. Does not return: the thread only comes back into the
-; kernel through interrupts and system calls, on the kernel stack that the scheduler put in the TSS for it.
+; kernel through interrupts and system calls, on the kernel stack that GDT_SetKernelStack() got for it. The argument is in
+; rdi, like the first parameter of a C function.
 global StartUserMode
 StartUserMode:
     cli                                ; iretq enables them again.
@@ -194,15 +195,15 @@ StartUserMode:
     push USER_DATA                     ; ss
     push rsi                           ; rsp
     push 0x202                         ; rflags: interrupts enabled, I/O privilege level 0.
-    push USER_CODE_32                  ; cs. The programs are still 32-bit.
+    push USER_CODE                     ; cs
     push rdi                           ; rip
+    mov rdi, rdx
 
     xor eax, eax                       ; Do not hand kernel values to the program.
     xor ebx, ebx
     xor ecx, ecx
     xor edx, edx
     xor esi, esi
-    xor edi, edi
     xor ebp, ebp
     xor r8d, r8d
     xor r9d, r9d
@@ -291,10 +292,6 @@ IDT_Load:
     pop rax
 %endmacro
 
-REGS_CS equ (15 + 3) * 8               ; Where 'struct regs' has cs.
-
-;--------------------------------------------------------------------------------------------------------------
-
 ; A stub for each exception (0 to 31) and each interrupt of the PIC (32 to 47). They put their number on the stack, all
 ; of the rest is the same. The interrupt gates have already turned interrupts off.
 %assign Number 0
@@ -358,34 +355,46 @@ irq_common:
     call IRQ_Handler
     jmp interrupt_return
 
-; System calls, "int 0x80". EAX is the number, EBX/ECX/EDX/ESI/EDI are the parameters. The C handler stores the result
-; in the rax of its 'struct regs'. This is installed as a trap gate, so interrupts stay enabled.
-global syscall_entry
-syscall_entry:
-    push 0
-    push 0x80
-    mov eax, eax                       ; The upper halves are not defined after 32-bit code. This clears them.
-    mov ebx, ebx
-    mov ecx, ecx
-    mov edx, edx
-    mov esi, esi
-    mov edi, edi
-    PUSH_REGISTERS
-    cld
-    mov rdi, rsp
-    call SysCall_Handler
-
 interrupt_return:
-    ; 64-bit code does not use DS and ES, but a 32-bit program does. A BIOS call, or another program, can have changed them.
-    test byte [rsp + REGS_CS], 3
-    jz .ToKernel
-    mov ax, USER_DATA
-    mov ds, ax
-    mov es, ax
-.ToKernel:
     POP_REGISTERS
     add rsp, 16                        ; The number and the error code.
     iretq
+
+;--------------------------------------------------------------------------------------------------------------
+
+; System calls, the instruction "syscall". EAX is the number, RSI/RDX/R10/R8/R9 are the parameters. The C handler stores the
+; result in the rax of its 'struct regs'.
+; The processor has put the address to return to in RCX and the flags in R11, and turned interrupts off (see
+; SysCall_InstallCpu()). It is still on the stack of the program. SWAPGS makes GS point to the SYSCALLSTACK of this CPU,
+; and back: only here, the rest of the kernel does not use GS.
+global syscall_entry
+syscall_entry:
+    swapgs
+    mov [gs:8], rsp
+    mov rsp, [gs:0]
+    push USER_DATA                     ; The same as an interrupt has, for 'struct regs'.
+    push qword [gs:8]
+    swapgs
+    push r11
+    push USER_CODE
+    push rcx
+    push 0
+    push 0
+    PUSH_REGISTERS
+    sti                                ; A system call can wait, on the stack of its thread.
+    mov rdi, rsp
+    call SysCall_Handler
+
+    ; Back with the quick way too. It takes the address from RCX and the flags from R11. From here on there can be no
+    ; interrupt: at the end it would be on the stack of the program.
+    cli
+    POP_REGISTERS
+    add rsp, 16
+    pop rcx                            ; rip
+    add rsp, 8                         ; cs
+    pop r11                            ; rflags
+    pop rsp
+    o64 sysret
 
 ;--------------------------------------------------------------------------------------------------------------
 

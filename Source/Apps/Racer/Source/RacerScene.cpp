@@ -8,7 +8,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #pragma GCC optimize ("O2")
-#pragma GCC target ("sse2,fpmath=sse")
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/Forms/Forms.h"
@@ -43,15 +42,14 @@ RacerScene::RacerScene(void)
 	this->iHeadlights = 0;
 }
 
-__attribute__((force_align_arg_pointer)) bool RacerScene::Load(int iTrack)
+bool RacerScene::Load(int iTrack)
 {
 	return this->Art.Create(iTrack) && this->Road.Create(iTrack);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//It aligns the stack for SSE, see Raster::DrawBand().
-__attribute__((force_align_arg_pointer)) void RacerScene::Draw(Raster *pRaster, WorkerPool *pPool, uint *pPixels, int iWidth, int iHeight,
+void RacerScene::Draw(Raster *pRaster, WorkerPool *pPool, uint *pPixels, int iWidth, int iHeight,
 	const RACECAMERA *pCamera, const Race *pRace, float fClock)
 {
 	this->pRaster = pRaster;

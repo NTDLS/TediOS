@@ -15,6 +15,7 @@
 #include "Paging.H"
 #include "Scheduler.h"
 #include "Processor.h"
+#include "SysCall.H"
 #include "Smp.h"
 
 #include "../Drivers/SerialPort.h"
@@ -319,6 +320,7 @@ static void CalibrateTimer(void)
 static void ApEntry(void)
 {
 	GDT_InstallCpu(gStartingCpu); //From now on, Scheduler::Cpu() knows this CPU.
+	SysCall_InstallCpu();
 	CPU->EnableWriteCombining(); //All CPUs must agree on what the flags of a page mean.
 
 	//The FPU starts clean, and TS is set: the first thread that uses it traps, see Scheduler::HandleFpuTrap().

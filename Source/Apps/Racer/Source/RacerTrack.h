@@ -27,9 +27,7 @@
 #define MAX_QUADS			9000
 #define MAX_BALLOONS		5
 
-//The constructors do nothing. They are here because the compiler makes its own ones without SSE, which do not fit the rest.
 typedef struct _tag_Track_Point {
-	_tag_Track_Point(void) {}
 	Vector3 vPlace;				//The middle of the road.
 	Vector3 vForward;
 	Vector3 vRight;				//Not level in a curve.
@@ -48,7 +46,6 @@ typedef struct _tag_Track_Point {
 
 //Where something is on the road.
 typedef struct _tag_Track_Place {
-	_tag_Track_Place(void) {}
 	int iPoint;
 	float fPart;				//From that point to the next one, 0 to 1.
 	float fAcross;				//Meters to the right of the middle.
@@ -57,7 +54,6 @@ typedef struct _tag_Track_Place {
 } TRACKPLACE;
 
 typedef struct _tag_Tree {
-	_tag_Tree(void) {}
 	Vector3 vPlace;
 	float fWidth;
 	float fHeight;
@@ -67,7 +63,6 @@ typedef struct _tag_Tree {
 
 //Rails, houses, tunnels and everything else with flat sides.
 typedef struct _tag_Wall_Quad {
-	_tag_Wall_Quad(void) {}
 	Vector3 vCorners[4];
 	float fU[4];
 	float fV[4];

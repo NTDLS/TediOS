@@ -8,7 +8,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #pragma GCC optimize ("O2")
-#pragma GCC target ("sse2,fpmath=sse")
 #define _MM_MALLOC_H_INCLUDED		//No library with that here.
 #include <emmintrin.h>
 
@@ -385,9 +384,8 @@ void Raster::End(WorkerPool *pPool)
 	pPool->Run(DrawBand, this, (this->iHeight + BAND_HEIGHT - 1) / BAND_HEIGHT);
 }
 
-//The part of the picture that one thread draws at a time. It aligns the stack itself, SSE needs that and the kernel does not
-//	do it for a new thread.
-__attribute__((force_align_arg_pointer)) void Raster::DrawBand(void *pContext, int iBand)
+//The part of the picture that one thread draws at a time.
+void Raster::DrawBand(void *pContext, int iBand)
 {
 	Raster *pThis = (Raster *)pContext;
 	const int iFirst = iBand * BAND_HEIGHT;

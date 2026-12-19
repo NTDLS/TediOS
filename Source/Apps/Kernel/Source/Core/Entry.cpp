@@ -85,7 +85,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		Smp::DropBiosInterrupts(); //Also before paging, and after the IDT.
 		CriticalInit("Paging", Paging_Install()); //After the ISRs, so that mistakes are reported.
 		CriticalInit("IRQ", IRQ_Install());
-		CriticalInit("SysCall", SysCall_Install());
+		SysCall_InstallCpu();
 		CriticalInit("Timer", Timer_Install());
 		CriticalInit("Scheduler", Scheduler::Initialize());
 		CriticalInit("Consoles", Consoles::StartSwitching());

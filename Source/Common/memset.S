@@ -3,68 +3,57 @@
 	.balign	16,,7
 	.globl	memset
 
-#ifdef __x86_64__
 # void *memset(void *pTo (%rdi), int iByte (%esi), size_t uBytes (%rdx))
+# Like memcpy(): "rep" only for large blocks, and the end is written as the last 8 or 16 bytes of the block.
 memset:
 	movq	%rdi,%r8
 	movzbl	%sil,%eax
 	movabsq	$0x0101010101010101,%rcx
 	imulq	%rcx,%rax		# The byte 8 times.
+	cmpq	$16,%rdx
+	jae	From16
+	cmpq	$8,%rdx
+	jae	From8
+	cmpq	$4,%rdx
+	jae	From4
+	testq	%rdx,%rdx
+	jz	Done
+	movb	%al,(%rdi)		# 1 to 3 bytes: the first, the last and the middle.
+	movb	%al,-1(%rdi,%rdx)
+	shrq	$1,%rdx
+	movb	%al,(%rdi,%rdx)
+Done:
+	movq	%r8,%rax
+	ret
+From4:
+	movl	%eax,(%rdi)
+	movl	%eax,-4(%rdi,%rdx)
+	movq	%r8,%rax
+	ret
+From8:
+	movq	%rax,(%rdi)
+	movq	%rax,-8(%rdi,%rdx)
+	movq	%r8,%rax
+	ret
+From16:
+	leaq	-16(%rdi,%rdx),%r10	# The last 16 bytes.
+	cmpq	$256,%rdx
+	jae	Large
+Next16:
+	movq	%rax,(%rdi)
+	movq	%rax,8(%rdi)
+	addq	$16,%rdi
+	cmpq	%r10,%rdi
+	jb	Next16
+	movq	%rax,(%r10)
+	movq	%rax,8(%r10)
+	movq	%r8,%rax
+	ret
+Large:
 	movq	%rdx,%rcx
 	shrq	$3,%rcx
 	rep
 	stosq
-	movl	%edx,%ecx
-	andl	$7,%ecx
-	rep
-	stosb
+	movq	%rax,8(%r10)
 	movq	%r8,%rax
 	ret
-#else
-memset:
-	pushl	%ebp
-	movl	%esp,%ebp
-	pushl	%edi
-	movl	8(%ebp),%edi
-	movl	12(%ebp),%eax
-	movl	16(%ebp),%ecx
-	cld
-
-	# We will handle memsets of <= 15 bytes one byte at a time.
-	# This avoids some extra overhead for small memsets, and
-	# knowing we are setting > 15 bytes eliminates some annoying
-	# checks in the "long move" case.
-	cmpl	$15,%ecx
-	jle	L3
-
-	# Otherwise, tile the byte value out into %eax.
-	# 0x41 -> 0x41414141, etc.
-	movb	%al,%ah
-	movl	%eax,%edx
-	sall	$16,%eax
-	movw	%dx,%ax
-	jmp	L2
-
-	# Handle any cruft necessary to get %edi long-aligned.
-L1:	stosb
-	decl	%ecx
-L2:	testl	$3,%edi
-	jnz	L1
-
-	# Now slam out all of the longs.
-	movl	%ecx,%edx
-	shrl	$2,%ecx
-	rep
-	stosl
-
-	# Finally, handle any trailing cruft.  We know the high three bytes
-	# of %ecx must be zero, so just put the "slop count" in the low byte.
-	movb	%dl,%cl
-	andb	$3,%cl
-L3:	rep
-	stosb
-	popl	%edi
-	movl	8(%ebp),%eax
-	leave
-	ret
-#endif
