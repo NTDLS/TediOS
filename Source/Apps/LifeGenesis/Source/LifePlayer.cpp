@@ -21,21 +21,28 @@ static const struct {
 	int iGenerations;
 	int iKeep;
 	int iMistake;
+	bool bSeesTurn;
 } gLevels[LIFE_LEVELS] = {
-	{ 1, 4, 6 },
-	{ 1, 8, 0 },
-	{ 4, MAX_KEPT, 0 }
+	{ 1, 4, 6, false },
+	{ 1, 8, 0, false },
+	{ 4, MAX_KEPT, 0, true }
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The player who decides last has a large advantage, so only the highest level does.
+bool LifePlayer::SeesTurn(int iLevel)
+{
+	return gLevels[iLevel].bSeesTurn;
+}
+
 void LifePlayer::Apply(LifeGrid *pGrid, uint uColor, const LIFETURN *pTurn)
 {
-	if(pTurn->iTakeX >= 0)
+	if(pTurn->iTakeX >= 0 && pGrid->Cell(pTurn->iTakeX, pTurn->iTakeY) == LIFE_OTHER(uColor))
 	{
 		pGrid->SetCell(pTurn->iTakeX, pTurn->iTakeY, LIFE_EMPTY);
 	}
-	if(pTurn->iAddX >= 0)
+	if(pTurn->iAddX >= 0 && !pGrid->Cell(pTurn->iAddX, pTurn->iAddY))
 	{
 		pGrid->SetCell(pTurn->iAddX, pTurn->iAddY, uColor);
 	}

@@ -250,7 +250,8 @@ private:
 			"You are blue and the computer is red. In your turn, click an empty square\n"
 			"for a new blue cell and a red cell to take it away, then click again or\n"
 			"press Space. The computer does the same, and the next generation comes.\n"
-			"You win when no red cell is left. H shows a good turn.\n\n"
+			"You win when no red cell is left. H shows a good turn. On Very hard, the\n"
+			"computer sees your turn before it decides.\n\n"
 			"The menus Life and Patterns are the generator, where the cells live on\n"
 			"their own. Draw with the left and the right mouse button, and start and\n"
 			"stop it with Space. F2 goes back to the game.", "How to play");

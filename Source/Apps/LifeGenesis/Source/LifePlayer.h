@@ -26,7 +26,8 @@ typedef struct _tag_Life_Turn {
 class LifePlayer {
 public:
 	void Choose(const LifeGrid &Grid, uint uColor, int iLevel, LIFETURN *pTurn);
-	static void Apply(LifeGrid *pGrid, uint uColor, const LIFETURN *pTurn);
+	static bool SeesTurn(int iLevel);	//It knows what the other player just did. Else it decides at the same time.
+	static void Apply(LifeGrid *pGrid, uint uColor, const LIFETURN *pTurn);	//Leaves out what is not possible any more.
 
 private:
 	typedef struct _tag_Life_Choice {

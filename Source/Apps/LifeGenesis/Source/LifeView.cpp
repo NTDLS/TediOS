@@ -175,8 +175,9 @@ void LifeView::EndTurn(void)
 	{
 		return;
 	}
+	const LifeGrid Old(this->Board);
 	LifePlayer::Apply(&this->Board, LIFE_BLUE, &this->Turn);
-	this->Computer.Choose(this->Board, LIFE_RED, this->iLevel, &this->Answer);
+	this->Computer.Choose(LifePlayer::SeesTurn(this->iLevel) ? this->Board : Old, LIFE_RED, this->iLevel, &this->Answer);
 	this->uState = LIFE_COMPUTER;
 	this->fTime = 0.0f;
 	this->Changed.Raise(this);
