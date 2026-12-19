@@ -50,8 +50,10 @@ There are three layers:
 
 ## On the screen
 
-- The desktop keeps an image of the whole screen. A change only puts together the part that it touched: the background, then each visible window from
-  the bottom up. That part is copied to the screen, if the desktop is in front.
+- The desktop keeps an image of the whole screen, and copies to it only what can be seen: of each window the parts that no window above it covers. So
+  each pixel is written once, and a program that draws in a window behind others costs little (`DrawVisible()` in `Desktops.cpp`).
+- When a window moves, opens or closes, its area is made again. When a program draws, only the visible parts of its own window change. What changed is
+  copied to the screen, if the desktop is in front.
 - None of this waits, so it needs no locks, see [Scheduler](../Kernel/Scheduler-Design.md).
 
 ## In the library
