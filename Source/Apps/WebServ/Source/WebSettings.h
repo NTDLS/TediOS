@@ -1,0 +1,78 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _WEBSERV_WEBSETTINGS_H_
+#define _WEBSERV_WEBSETTINGS_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The settings of the web server, from AppData\WebServ\Settings.yaml. They are read once, at the start. What is not in
+        the file has its default, also when there is no file.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../Common/Program/API.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define WEB_NAME				"WebServ"	//The folder in AppData.
+#define WEB_DEFAULT_PORT		80
+#define WEB_DEFAULT_ROOT		"Site"
+#define WEB_DEFAULT_CLIENTS		32
+#define WEB_MAX_CLIENTS			256
+#define WEB_DEFAULT_IDLE		15			//Seconds.
+#define WEB_MAX_INDEXES			8
+#define WEB_MAX_TYPES			32			//Of the settings, next to those that are built in.
+#define WEB_EXTENSION_SIZE		16
+#define WEB_TYPE_SIZE			80
+#define WEB_MAX_PROGRAMS		32
+#define WEB_DEFAULT_SECONDS		10			//That a program can take.
+#define WEB_DEFAULT_UPLOAD		1024		//KB
+#define WEB_MAX_UPLOAD			8192
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//A page that is made by running a program.
+struct WEBPROGRAM {
+	char sUrl[PROGRAM_MAX_PATH];		//Like "\guestbook", as a file of that name in the root. Empty for "/".
+	char sPath[PROGRAM_MAX_PATH];
+	char sArguments[PROGRAM_MAX_ARGUMENTS];
+};
+
+class WebSettings {
+public:
+	WebSettings(void);
+	bool Load(void);		//False after showing what is wrong.
+
+	//The Content-Type of a file, by its extension.
+	const char *TypeOf(const char *sFile) const;
+
+	//The program for a file in the root, like "\guestbook", or for what would be in it. NULL if there is none.
+	const WEBPROGRAM *ProgramOf(const char *sName) const;
+
+	uint uPort;
+	char sRoot[PROGRAM_MAX_PATH];					//The folder of the site, without a \ at the end.
+	char sIndexes[WEB_MAX_INDEXES][FILE_MAX_NAME];	//The files that are the page of a folder, the first one that is there.
+	uint uIndexCount;
+	bool bListing;			//Show what is in a folder that has no such file.
+	uint uMaxClients;		//Connections at the same time.
+	uint uIdleTime;			//Milliseconds that a connection can be silent.
+	bool bLog;				//Print each request.
+	bool bLogFile;			//Write them to a file too.
+	uint uProgramTime;		//Milliseconds that a program can take for a page.
+	uint uMaxUpload;		//Bytes that a browser can send to a program.
+
+private:
+	bool SetRoot(const char *sText);
+	void AddIndex(const char *sName);
+	bool AddProgram(const char *sUrl, const char *sCommand);
+
+	struct TYPE {
+		char sExtension[WEB_EXTENSION_SIZE];
+		char sType[WEB_TYPE_SIZE];
+	};
+	TYPE Types[WEB_MAX_TYPES];
+	uint uTypeCount;
+	WEBPROGRAM Programs[WEB_MAX_PROGRAMS];
+	uint uProgramCount;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif
