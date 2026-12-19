@@ -26,6 +26,7 @@
 #include "ISR.H"
 #include "MemoryManager.h"
 #include "Paging.H"
+#include "Pipes.h"
 #include "Processor.h"
 #include "Scheduler.h"
 #include "System.h"
@@ -364,6 +365,7 @@ static void FreeProcess(PROCESS *pProcess)
 	//The program can leave all of these in any state.
 	VCONSOLE *pConsole = Consoles::Get(pProcess->uConsole);
 	Consoles::CloseHost(pProcess->uId);
+	Pipes::CloseReader(pProcess->uId);
 	Desktops::CloseProgram(pProcess->uId);
 	Consoles::StopGraphics(pConsole);
 	pConsole->Text.SetColor(WHITE, BLACK);
@@ -429,7 +431,7 @@ uint RunProgram(const char *sPath, const char *sArguments)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHosted)
+uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHosted, PIPE *pPipe)
 {
 	VCONSOLE *pConsole = Consoles::Allocate();
 	if(!pConsole)
@@ -446,6 +448,7 @@ uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHo
 	}
 	pConsole->pForeground = pProcess;
 	pConsole->uProgramId = pProcess->uId;
+	pConsole->pPipe = pPipe;
 	if(bHosted)
 	{
 		Consoles::StartHosting(pConsole); //The program did not run yet.
@@ -481,7 +484,13 @@ static void ReaperThread(void *pArgument)
 		//Nothing is kept of a program that ended, except while its host shows the last text.
 		const bool bKeep = pConsole->uHostId && pProcess->uResult != PROGRAM_KILLED;
 		const uint uResult = pProcess->uResult;
+		const int iExitCode = pProcess->iExitCode;
 		FreeProcess(pProcess);
+		if(pConsole->pPipe)
+		{
+			Pipes::WriterEnded(pConsole->pPipe, uResult, iExitCode);
+			pConsole->pPipe = NULL;
+		}
 		if(bKeep || pConsole == Consoles::Front())
 		{
 			pConsole->Text.PutS(sText);

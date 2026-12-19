@@ -756,6 +756,22 @@ bool Desktops::GetInfo(SYSDESKTOPINFO *pOut)
 	return true;
 }
 
+//The desktop in front, or else the first one.
+bool Desktops::Join(bool bJoin)
+{
+	const DESKTOP *pFound = gDesktops;
+	for(const DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
+	{
+		pFound = (pDesktop->pConsole == Consoles::Front()) ? pDesktop : pFound;
+	}
+	PROCESS *pProcess = CurrentProcess();
+	if(bJoin && pFound && !pProcess->uDesktop)
+	{
+		pProcess->uDesktop = pFound->uId;
+	}
+	return pFound != NULL;
+}
+
 bool Desktops::SetWorkArea(int iX, int iY, uint uWidth, uint uHeight)
 {
 	DESKTOP *pDesktop = CurrentDesktop();

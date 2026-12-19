@@ -15,6 +15,7 @@
 #include "Loader.H"
 #include "MemoryManager.h"
 #include "Paging.H"
+#include "Pipes.h"
 #include "Processor.h"
 #include "Scheduler.h"
 #include "System.h"
@@ -258,10 +259,21 @@ static uint Dispatch(struct regs *r)
 
 		//Screen:
 		case SYS_SCREEN_PUTCH:
+			if(Pipes::Current())
+			{
+				const char cText = (char)uP1;
+				Pipes::Write(Pipes::Current(), &cText, 1);
+				break;
+			}
 			Console->PutCh((uchar)uP1, uP2 != 0);
 			break;
 		case SYS_SCREEN_PUTS:
 			RequireText(r, uP1);
+			if(Pipes::Current())
+			{
+				Pipes::Write(Pipes::Current(), (const char *)uP1, strlen((const char *)uP1));
+				break;
+			}
 			Console->PutS((const char *)uP1);
 			break;
 		case SYS_SCREEN_GOTOXY:
@@ -340,6 +352,9 @@ static uint Dispatch(struct regs *r)
 		case SYS_DESKTOP_GETINFO:
 			RequireBuffer(r, uP1, sizeof(SYSDESKTOPINFO));
 			uResult = Desktops::GetInfo((SYSDESKTOPINFO *)uP1);
+			break;
+		case SYS_DESKTOP_JOIN:
+			uResult = Desktops::Join(uP1 != 0);
 			break;
 		case SYS_DESKTOP_SETWORKAREA:
 			uResult = Desktops::SetWorkArea((int)uP1, (int)uP2, uP3, uP4);
@@ -683,6 +698,33 @@ static uint Dispatch(struct regs *r)
 			RequireText(r, uP2);
 			RequireBuffer(r, uP3, sizeof(uint));
 			uResult = StartProgram((const char *)uP1, (const char *)uP2, (uint *)uP3, r->eax == SYS_CONSOLE_START);
+			break;
+		case SYS_PIPE_START:
+			RequireText(r, uP1);
+			RequireText(r, uP2);
+			RequireBuffer(r, uP5, sizeof(uint));
+			if(uP4 > PIPE_MAX_INPUT)
+			{
+				uResult = PROGRAM_NO_MEMORY;
+				break;
+			}
+			if(uP4)
+			{
+				RequireBuffer(r, uP3, uP4);
+			}
+			uResult = Pipes::Start((const char *)uP1, (const char *)uP2, (const void *)uP3, uP4, (uint *)uP5);
+			break;
+		case SYS_PIPE_READ:
+			RequireBuffer(r, uP2, uP3);
+			uResult = Pipes::Read(uP1, (void *)uP2, uP3, uP4);
+			break;
+		case SYS_PIPE_CLOSE:
+			RequireBuffer(r, uP2, sizeof(int));
+			uResult = Pipes::Close(uP1, (int *)uP2);
+			break;
+		case SYS_PIPE_GETINPUT:
+			RequireBuffer(r, uP1, uP2);
+			uResult = Pipes::GetInput((void *)uP1, uP2);
 			break;
 		case SYS_CONSOLE_GETINFO:
 			RequireBuffer(r, uP2, sizeof(SYSCONSOLEINFO));

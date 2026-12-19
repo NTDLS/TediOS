@@ -59,6 +59,8 @@ typedef struct _tag_Virtual_Console {
 	uint uResult;				//PROGRAM_RUNNING, or how its program ended.
 	KEYPRESS Keys[HOSTED_KEYS];	//From the host, the oldest first.
 	uint uKeyCount;
+
+	struct _tag_Pipe *pPipe;	//The text of its programs goes there, see "Core/Pipes.h". NULL for the screen.
 } VCONSOLE;
 
 namespace Consoles {

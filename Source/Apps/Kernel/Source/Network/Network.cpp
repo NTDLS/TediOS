@@ -16,6 +16,7 @@
 
 #include "../Core/IRQ.H"
 #include "../Core/Loader.H"
+#include "../Core/MemoryManager.h"
 #include "../Core/Scheduler.h"
 #include "../Drivers/Keyboard.h"
 #include "../Drivers/SerialPort.h"
@@ -126,6 +127,14 @@ static uint gDnsResult;
 static const byte gBroadcastMac[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
 
 #define PING_ID		0x7ED1
+
+//Packets of this computer to itself do not go to the card: they wait here until the network thread takes them. More than
+//	fit are lost, like on any network.
+#define LOOP_FRAMES	64
+static byte *gLoopFrames;			//LOOP_FRAMES of ETH_MAX_FRAME, made when they are needed the first time.
+static uint gLoopBytes[LOOP_FRAMES];
+static uint gLoopFirst;
+static uint gLoopCount;
 
 using namespace NetStack;
 
@@ -299,10 +308,46 @@ static uint NextHop(uint uAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Puts a frame for this computer itself in the queue.
+static bool SendToSelf(const byte *pFrame, uint uBytes)
+{
+	if(!gLoopFrames)
+	{
+		gLoopFrames = (byte *)malloc(LOOP_FRAMES * ETH_MAX_FRAME);
+	}
+	if(!gLoopFrames || gLoopCount == LOOP_FRAMES || uBytes > ETH_MAX_FRAME)
+	{
+		return false;
+	}
+	const uint uFrame = (gLoopFirst + gLoopCount) % LOOP_FRAMES;
+	memcpy(gLoopFrames + uFrame * ETH_MAX_FRAME, pFrame, uBytes);
+	gLoopBytes[uFrame] = uBytes;
+	gLoopCount++;
+	Scheduler::WakeAll(&gWake);
+	return true;
+}
+
+//The next frame of the queue. 0 if there is none.
+static uint ReceiveFromSelf(byte *pOut)
+{
+	if(!gLoopCount)
+	{
+		return 0;
+	}
+	const uint uBytes = gLoopBytes[gLoopFirst];
+	memcpy(pOut, gLoopFrames + gLoopFirst * ETH_MAX_FRAME, uBytes);
+	gLoopFirst = (gLoopFirst + 1) % LOOP_FRAMES;
+	gLoopCount--;
+	return uBytes;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool NetStack::SendIp(byte *pFrame, uint uTo, byte uProtocol, uint uDataBytes)
 {
 	const byte *pMac = gBroadcastMac;
-	if(!IsBroadcast(uTo))
+	const bool bToSelf = uIp && uTo == uIp;
+	if(!bToSelf && !IsBroadcast(uTo))
 	{
 		const uint uHop = NextHop(uTo);
 		const ARPENTRY *pEntry = FindArp(uHop);
@@ -330,6 +375,14 @@ bool NetStack::SendIp(byte *pFrame, uint uTo, byte uProtocol, uint uDataBytes)
 	pIp->uTo = uTo;
 	pIp->uChecksum = ChecksumEnd(ChecksumAdd(0, pIp, sizeof(IPHEADER)));
 
+	if(bToSelf)
+	{
+		ETHHEADER *pEth = (ETHHEADER *)pFrame;
+		memcpy(pEth->uTo, gDevice.uMac, 6);
+		memcpy(pEth->uFrom, gDevice.uMac, 6);
+		pEth->uType = Swap16(ETHERTYPE_IP);
+		return SendToSelf(pFrame, IP_DATA_OFFSET + uDataBytes);
+	}
 	SendFrame(pFrame, pMac, ETHERTYPE_IP, IP_DATA_OFFSET + uDataBytes);
 	return true;
 }
@@ -338,7 +391,7 @@ bool NetStack::SendIp(byte *pFrame, uint uTo, byte uProtocol, uint uDataBytes)
 
 bool NetStack::Resolve(uint uAddress, uint uTimeout)
 {
-	if(IsBroadcast(uAddress))
+	if(IsBroadcast(uAddress) || (uIp && uAddress == uIp))
 	{
 		return true;
 	}
@@ -694,12 +747,16 @@ static void Timers(void)
 
 bool NetStack::Poll(void)
 {
-	const uint uBytes = gDevice.Receive(gRxFrame);
-	if(uBytes < sizeof(ETHHEADER))
+	uint uBytes = ReceiveFromSelf(gRxFrame);
+	if(!uBytes)
 	{
-		return false;
+		uBytes = gDevice.Receive(gRxFrame);
+		if(uBytes < sizeof(ETHHEADER))
+		{
+			return false;
+		}
+		gFramesIn++;
 	}
-	gFramesIn++;
 
 	const ETHHEADER *pEth = (const ETHHEADER *)gRxFrame;
 	const ushort uType = Swap16(pEth->uType);
@@ -756,11 +813,11 @@ static void NetworkThread(void *pArgument)
 		{
 			gDevice.Acknowledge(); //Before taking the frames: a frame that comes after this interrupts again.
 		}
-		uint uFrames = 0;
+		const uint uBefore = gFramesIn;
 		while(Poll())
 		{
-			uFrames++;
 		}
+		const uint uFrames = gFramesIn - uBefore; //Of the card.
 		Timers();
 		if(!gPolling)
 		{
@@ -891,7 +948,7 @@ uint Network::Ping(uint uAddress, uint uTimeout, uint uSequence)
 	{
 		return NET_ERROR;
 	}
-	if(uAddress == uIp || (uAddress & 0xFF) == 127)
+	if(RealAddress(uAddress) == uIp)
 	{
 		return 0;
 	}

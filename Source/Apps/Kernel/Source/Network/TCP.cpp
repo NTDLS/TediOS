@@ -733,6 +733,7 @@ uint Network::Connect(uint uAddress, uint uPort, uint uTimeout, uint uProgram)
 	{
 		return 0;
 	}
+	uAddress = RealAddress(uAddress);
 	const uint uStart = Now();
 	if(!NetStack::Resolve(uAddress, uTimeout))
 	{

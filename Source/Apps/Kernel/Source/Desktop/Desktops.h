@@ -27,6 +27,7 @@ namespace Desktops {
 	//For the current program, see SysCall.H for the system calls.
 	bool Create(uint uWidth, uint uHeight, uint uColor);
 	bool GetInfo(SYSDESKTOPINFO *pOut);
+	bool Join(bool bJoin);		//See SYS_DESKTOP_JOIN.
 	bool SetWorkArea(int iX, int iY, uint uWidth, uint uHeight);	//Only for the owner.
 	uint List(SYSWINDOWINFO *pOut, uint uMaxCount);
 	uint CreateWindow(const WINDOWCREATE *pIn);
