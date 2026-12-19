@@ -30,6 +30,7 @@ typedef struct _tag_Process {
 	bool bStarted;						//With SYS_PROGRAM_START: nobody waits to free it, the reaper does.
 	uint *pDirectory;					//Its address space, see Paging.H.
 	uint uHeapEnd;
+	uint uWindowBytes;			//Of the pixels of its windows, see Desktops.cpp.
 	uint uEntryAddress;
 	uint uImageEndAddress;
 	char sPath[PROGRAM_MAX_PATH];

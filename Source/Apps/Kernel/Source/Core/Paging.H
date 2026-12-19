@@ -11,6 +11,7 @@
         - The image and stack of the program are at PROGRAM_LOAD_ADDRESS, and its heap is at PROGRAM_HEAP_ADDRESS.
             Both are backed by any free physical pages. The unused space between the image and the stack is not
             mapped, so a stack that grows too large is caught.
+        - The pixels of the windows of the program are at PROGRAM_WINDOWS_ADDRESS. The kernel uses the same memory.
         - The memory of the video card is at DEVICE_ADDRESS, for the kernel only.
 
     The kernel parts point to the same page tables in every directory, and all of those tables are made at the start, so
@@ -36,6 +37,12 @@ void Paging_FreeSpace(uint *pDirectory);
 //Adds zeroed pages to the heap of the address space in use. *pHeapEnd is where the heap ends, and moves. Returns the
 //	address of the first new page or NULL.
 uint Paging_GrowHeap(uint *pDirectory, uint *pHeapEnd, uint uPages);
+
+//Memory that a program shares with the kernel, for the pixels of a window. The kernel has it at the address that this
+//	returns, where it is contiguous, and the program at *pProgramAddress. Zeroed. NULL if there is not enough memory.
+void *Paging_MapShared(uint *pDirectory, uint uBytes, uint *pProgramAddress);
+//Takes it away from the program and frees it. What is not taken away is freed with the address space.
+void Paging_UnmapShared(uint *pDirectory, uint uProgramAddress, uint uBytes);
 
 //Makes the memory of a device available to the kernel. Returns its address, or NULL if that is not possible. There is only
 //	room for one device, so this replaces the previous one. Writing to it is fast, if the processor can combine the writes, but

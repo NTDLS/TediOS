@@ -635,7 +635,7 @@ uint ListPrograms(PROGRAMINFO *pOut, uint uMaxCount)
 			}
 		}
 		pInfo->uMemory = (pProcess->uImageEndAddress - PROGRAM_LOAD_ADDRESS) + PROGRAM_STACK_SIZE
-			+ (pProcess->uHeapEnd - PROGRAM_HEAP_ADDRESS);
+			+ (pProcess->uHeapEnd - PROGRAM_HEAP_ADDRESS) + pProcess->uWindowBytes;
 		CopyText(pInfo->sPath, pProcess->sPath, PROGRAMINFO_PATH);
 	}
 

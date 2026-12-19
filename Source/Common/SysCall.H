@@ -22,7 +22,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			29
+#define SYSCALL_VERSION			30
 #define SYSCALL_INTERRUPT		0x80
 #define SYSCALL_INVALID			0xFFFFFFFFul //Returned for an unknown SYS_* number.
 #define WAIT_FOREVER			0xFFFFFFFFul //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
@@ -71,7 +71,10 @@ enum SYSCALLNUMBER {
 	SYS_WINDOW_SETTITLE,		//(uint uWindow, const char *sTitle) -> bool
 	SYS_WINDOW_ACTIVATE,		//(uint uWindow) -> bool. To the top of its layer, it gets the keys. For any window of the
 								//	desktop that this program is on, a minimized one is shown again.
-	SYS_WINDOW_DRAW,			//(uint uWindow, const GRAPHICSIMAGE *pImage) -> bool. The image has the size of the window.
+	SYS_WINDOW_GETPIXELS,		//(uint uWindow) -> address of the pixels of the window, uWidth * uHeight of 0x00RRGGBB. The
+								//	kernel uses the same memory. It moves when the window gets a new size.
+	SYS_WINDOW_DRAW,			//(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight) -> bool. Shows a part of the
+								//	window, after the program has changed its pixels.
 	SYS_WINDOW_WAITEVENT,		//(WINDOWEVENT *pOut, uint uTimeout) -> bool, false if the time was up or CTRL+C came.
 								//	For all windows of this program.
 
@@ -243,7 +246,9 @@ enum SYSCALLNUMBER {
 
 #define MEMORY_PAGE_SIZE		4096ul
 #define PROGRAM_HEAP_ADDRESS	0xC0000000ul	//Physical memory is mapped below this address.
-#define PROGRAM_HEAP_LIMIT		0xE0000000ul
+#define PROGRAM_HEAP_LIMIT		0xD8000000ul
+#define PROGRAM_WINDOWS_ADDRESS	PROGRAM_HEAP_LIMIT	//The pixels of its windows, see SYS_WINDOW_GETPIXELS.
+#define PROGRAM_WINDOWS_LIMIT	0xE0000000ul
 
 typedef struct _tag_Program_Header {
 	uint uMagic;		//PROGRAM_MAGIC

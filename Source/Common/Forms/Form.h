@@ -145,7 +145,6 @@ private:
 	bool IsDrawnActive(void);						//Active, or a menu of it is open.
 
 	Window Win;
-	uint *pPixels;			//Of the whole window, Width() * Height().
 	Rect rDirty;			//To draw again, in the window.
 
 	uint uBorder;

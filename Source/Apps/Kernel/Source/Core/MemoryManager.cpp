@@ -165,6 +165,11 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 		Pages.uAttribs[uPage] = MEMORY_PAGE_ATTRIB_USED | MEMORY_PAGE_ATTRIB_MANAGER;
 		Pages.uUsed++;
 	}
+	for(uint uSize = 0; uSize < MEMORY_SEARCH_SIZES; uSize++)
+	{
+		this->uSearchFrom[uSize] = Pages.uManagerPages;
+	}
+
 	//Mark the last block in a chain of pages as the "End of Chain".
 	Pages.uAttribs[Pages.uManagerPages - 1] |= MEMORY_PAGE_ATTRIB_ENDOFCHAIN;
 
@@ -211,6 +216,10 @@ bool MemoryManager::Free(void *pAddress)
 	}
 
 	uint uPage = (((uint)pAddress) - Pages.uBaseAddress) / Pages.uSize;
+	if(uPage >= Pages.uCount)
+	{
+		BSOD("Attempt to free memory above the last page!");
+	}
 
 	//Perform a few basic checks and basic memory protection.
 	if(!(Pages.uAttribs[uPage] &MEMORY_PAGE_ATTRIB_USED))
@@ -234,6 +243,16 @@ bool MemoryManager::Free(void *pAddress)
 		&& !(Pages.uAttribs[uPage - 1] &MEMORY_PAGE_ATTRIB_ENDOFCHAIN))
 	{
 		BSOD("Attempt to free non-root memory page in page chain!");
+	}
+
+	//2^n free pages in a row that did not exist before have one of these pages in them, so they start less than 2^n below.
+	for(uint uSize = 0; uSize < MEMORY_SEARCH_SIZES; uSize++)
+	{
+		const uint uLowest = (uPage - Pages.uManagerPages > (1ul << uSize)) ? uPage - (1ul << uSize) : Pages.uManagerPages;
+		if(this->uSearchFrom[uSize] > uLowest)
+		{
+			this->uSearchFrom[uSize] = uLowest;
+		}
 	}
 
 	//Free the allocated pages.
@@ -280,6 +299,10 @@ void *MemoryManager::ReAlloc(void *pAddress, uint uTotalBytes, uint uAttributes)
 
 	uint uFirstPage = (((uint)pAddress) - Pages.uBaseAddress) / Pages.uSize;
 	uint uLastPage = uFirstPage;
+	if(uFirstPage >= Pages.uCount)
+	{
+		BSOD("Attempt to realloc memory above the last page!");
+	}
 
 	//Perform a few basic checks and basic memory protection.
 	if(!(Pages.uAttribs[uFirstPage] &MEMORY_PAGE_ATTRIB_USED))
@@ -325,7 +348,7 @@ void *MemoryManager::ReAlloc(void *pAddress, uint uTotalBytes, uint uAttributes)
 	uint uAddPagesFound = 0;
 	for(uint uOffset = 1; uOffset <= uAddPages; uOffset++)
 	{
-		if(Pages.uAttribs[uLastPage + uOffset] &MEMORY_PAGE_ATTRIB_USED)
+		if(uLastPage + uOffset >= Pages.uCount || (Pages.uAttribs[uLastPage + uOffset] &MEMORY_PAGE_ATTRIB_USED))
 		{
 			break; //Not enough contiguous pages after our currently allocated block.
 		}
@@ -369,6 +392,54 @@ void *MemoryManager::ReAlloc(void *pAddress, uint uTotalBytes, uint uAttributes)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
+	Finds the lowest uRequired free pages in a row, of which the first is a multiple of uAlignment. Returns Pages.uCount
+		if there are none.
+	Remembers for each power of two how far down such a number of free pages can start, so that a search does not look
+		at everything below that again: most of it is in use, and the holes in it are too small. Free() moves these down.
+*/
+uint MemoryManager::FindFree(uint uRequired, uint uAlignment)
+{
+	uint uSize = 0; //The largest power of two that is not above uRequired.
+	while(uSize + 1 < MEMORY_SEARCH_SIZES && (2ul << uSize) <= uRequired)
+	{
+		uSize++;
+	}
+
+	bool bRemembered = false;
+	uint uFree = 0; //Free pages in a row, up to this one.
+	for(uint uPage = this->uSearchFrom[uSize]; uPage < Pages.uCount; uPage++)
+	{
+		if(Pages.uAttribs[uPage] &MEMORY_PAGE_ATTRIB_USED)
+		{
+			uFree = 0;
+			continue;
+		}
+		uFree++;
+
+		if(!bRemembered && uFree >= (1ul << uSize))
+		{
+			this->uSearchFrom[uSize] = uPage + 1 - uFree;
+			bRemembered = true;
+		}
+		if(uFree >= uRequired)
+		{
+			const uint uFirst = ((uPage + 1 - uFree + uAlignment - 1) / uAlignment) * uAlignment;
+			if(uFirst + uRequired <= uPage + 1)
+			{
+				return uFirst;
+			}
+		}
+	}
+
+	if(!bRemembered)
+	{
+		this->uSearchFrom[uSize] = Pages.uCount;
+	}
+	return Pages.uCount;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
 	Allocate RAM.
 */
 void *MemoryManager::Alloc(uint uBytes)
@@ -389,34 +460,21 @@ void *MemoryManager::Alloc(uint uBytes, uint uAttributes)
 
 	//Figure out how many pages we need.
 	uint uPagesRequired = (uBytes / Pages.uSize) + ((uBytes % Pages.uSize) > 0);
-	uint uContiguousPages = 0;
-	
-	//Search for contiguous pages.
-	for(uint uPage = Pages.uManagerPages; uPage < Pages.uCount; uPage++)
+	const uint uFirst = this->FindFree(uPagesRequired, 1);
+	if(uFirst >= Pages.uCount)
 	{
-		if(!(Pages.uAttribs[uPage] &MEMORY_PAGE_ATTRIB_USED))
-		{
-			if(++uContiguousPages == uPagesRequired)
-			{
-				uint uStartingPage = ((uPage - uContiguousPages) + 1);
-
-				//Reserve the memory pages. The last page in the block of is not chained to the next page.
-				for(uContiguousPages = 0; uContiguousPages < uPagesRequired; uContiguousPages++)
-				{
-					this->Pages.uAttribs[uPage - uContiguousPages] = MEMORY_PAGE_ATTRIB_USED | uAttributes;
-					Pages.uUsed++;
-				}
-				Pages.uAttribs[uPage] |= (MEMORY_PAGE_ATTRIB_ENDOFCHAIN | uAttributes);
-
-				return ((byte *)Pages.uBaseAddress) + (uStartingPage * Pages.uSize);
-			}
-		}
-		else{
-			uContiguousPages = 0; //Found a used page, reset the contiguous count.
-		}
+		return NULL; //Insufficient memory or contiguous pages.
 	}
 
-	return NULL; //Insufficient memory or contiguous pages.
+	//Reserve the memory pages. The last page in the block is not chained to the next page.
+	for(uint uOffset = 0; uOffset < uPagesRequired; uOffset++)
+	{
+		Pages.uAttribs[uFirst + uOffset] = MEMORY_PAGE_ATTRIB_USED | uAttributes;
+	}
+	Pages.uAttribs[uFirst + uPagesRequired - 1] |= MEMORY_PAGE_ATTRIB_ENDOFCHAIN;
+	Pages.uUsed += uPagesRequired;
+
+	return ((byte *)Pages.uBaseAddress) + (uFirst * Pages.uSize);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -434,6 +492,11 @@ void *MemoryManager::AllocZ(uint uElementCount, uint uElementSize)
 */
 void *MemoryManager::AllocZ(uint uElementCount, uint uElementSize, uint uAttributes)
 {
+	if(uElementSize > 0 && uElementCount > 0xFFFFFFFFul / uElementSize)
+	{
+		return NULL; //More than 4 GB, the product would not fit.
+	}
+
 	uint uBytes = uElementCount * uElementSize;
 	void *pMemory = this->Alloc(uBytes, uAttributes);
 	if(pMemory)
@@ -481,6 +544,35 @@ void *MemoryManager::AllocPage(uint uAttributes)
 	}
 
 	return NULL;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void *MemoryManager::AllocPages(uint uPages, uint uAttributes)
+{
+	const uint uStep = MEMORY_PAGE_SIZE / Pages.uSize; //The base address is aligned, so every uStep pages are too.
+	if(uPages < 1 || uPages > Pages.uCount / uStep)
+	{
+		return NULL;
+	}
+
+	const uint uRequired = uPages * uStep;
+	const uint uFirst = this->FindFree(uRequired, uStep);
+	if(uFirst >= Pages.uCount)
+	{
+		return NULL; //Insufficient memory or contiguous pages.
+	}
+
+	for(uint uOffset = 0; uOffset < uRequired; uOffset++)
+	{
+		const bool bLast = (uOffset % uStep) == uStep - 1;
+		Pages.uAttribs[uFirst + uOffset] = MEMORY_PAGE_ATTRIB_USED | uAttributes | (bLast ? MEMORY_PAGE_ATTRIB_ENDOFCHAIN : 0);
+	}
+	Pages.uUsed += uRequired;
+
+	void *pMemory = ((byte *)Pages.uBaseAddress) + (uFirst * Pages.uSize);
+	memset(pMemory, 0, uPages * MEMORY_PAGE_SIZE);
+	return pMemory;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -12,6 +12,7 @@
 
 #include "Paging.H"
 #include "MemoryManager.h"
+#include "Smp.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -30,10 +31,14 @@
 #define KERNEL_RESERVE		ONEMEGABYTE
 
 //Devices can be at any physical address, also where programs have their heap. So they get an address of their own.
-#define DEVICE_ADDRESS		PROGRAM_HEAP_LIMIT
+#define DEVICE_ADDRESS		PROGRAM_WINDOWS_LIMIT
 
 #define HEAP_FIRST_TABLE	(PROGRAM_HEAP_ADDRESS / TABLE_SPAN)
-#define HEAP_TABLES			((PROGRAM_HEAP_LIMIT - PROGRAM_HEAP_ADDRESS) / TABLE_SPAN)
+#define HEAP_TABLES			((PROGRAM_WINDOWS_LIMIT - PROGRAM_HEAP_ADDRESS) / TABLE_SPAN) //With those of the windows.
+
+#if PROGRAM_WINDOWS_ADDRESS != PROGRAM_HEAP_LIMIT
+	#error "The windows must be right after the heap, Paging_FreeSpace() frees both."
+#endif
 
 #if PROGRAM_LIMIT_ADDRESS > TABLE_SPAN
 	#error "The program image must be in the first page table, the one that each process has a copy of."
@@ -251,6 +256,65 @@ uint Paging_GrowHeap(uint *pDirectory, uint *pHeapEnd, uint uPages)
 
 	FlushTLB();
 	return uStartAddress;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void *Paging_MapShared(uint *pDirectory, uint uBytes, uint *pProgramAddress)
+{
+	const uint uPages = (uBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
+	if(uBytes < 1 || uBytes > PROGRAM_WINDOWS_LIMIT - PROGRAM_WINDOWS_ADDRESS || uPages * MEMORY_PAGE_SIZE > GetFreeMemory())
+	{
+		return NULL;
+	}
+
+	//The first place in the address space that is large enough. The tables that are missing are made on the way.
+	uint uStart = PROGRAM_WINDOWS_ADDRESS;
+	for(uint uAddress = uStart; uAddress < uStart + (uPages * MEMORY_PAGE_SIZE); uAddress += MEMORY_PAGE_SIZE)
+	{
+		uint *pEntry = (uAddress < PROGRAM_WINDOWS_LIMIT) ? GetEntry(pDirectory, uAddress, true) : NULL;
+		if(!pEntry)
+		{
+			return NULL;
+		}
+		if(*pEntry & PAGE_PRESENT)
+		{
+			uStart = uAddress + MEMORY_PAGE_SIZE;
+		}
+	}
+
+	byte *pMemory = (byte *)Mem->AllocPages(uPages, MEMORY_PAGE_ATTRIB_PROGRAM);
+	if(!pMemory)
+	{
+		return NULL;
+	}
+	for(uint uPage = 0; uPage < uPages; uPage++)
+	{
+		*GetEntry(pDirectory, uStart + (uPage * MEMORY_PAGE_SIZE), false)
+			= ((uint)pMemory + (uPage * MEMORY_PAGE_SIZE)) | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER;
+	}
+	*pProgramAddress = uStart;
+	return pMemory; //Nothing was there before, so no CPU can remember an old entry.
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Paging_UnmapShared(uint *pDirectory, uint uProgramAddress, uint uBytes)
+{
+	const uint uPages = (uBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
+	const uint uMemory = *GetEntry(pDirectory, uProgramAddress, false) & PAGE_ADDRESS_MASK; //It is contiguous.
+	for(uint uPage = 0; uPage < uPages; uPage++)
+	{
+		*GetEntry(pDirectory, uProgramAddress + (uPage * MEMORY_PAGE_SIZE), false) = 0;
+	}
+
+	//Other threads of the program can run on other CPUs, which remember the old entries. Only then it can be used again.
+	FlushTLB();
+	Smp::FlushOthers();
+	for(uint uPage = 0; uPage < uPages; uPage++)
+	{
+		Mem->Free((void *)(uMemory + (uPage * MEMORY_PAGE_SIZE)));
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

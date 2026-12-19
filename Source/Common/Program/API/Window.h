@@ -30,8 +30,11 @@ public:
 	bool SetTitle(const char *sTitle);
 	bool Activate(void);		//To the top, it gets the keys.
 
-	//Copies a part of pPixels, an image of the whole window (Width() * Height(), 0x00RRGGBB), to the same place.
-	bool Draw(const uint *pPixels, uint uX, uint uY, uint uWidth, uint uHeight);
+	//The pixels of the whole window, Width() * Height() of 0x00RRGGBB. Change them, and then show that part with Draw().
+	//	The kernel uses the same memory, so another window that moves can show them before that. They move when the
+	//	window gets a new size. NULL when closed.
+	uint *Pixels(void) { return this->pPixels; }
+	bool Draw(uint uX, uint uY, uint uWidth, uint uHeight);
 
 	int X(void) { return this->iX; }
 	int Y(void) { return this->iY; }
@@ -44,6 +47,7 @@ private:
 	Window &operator=(const Window &);
 
 	uint uHandle; //0 when closed.
+	uint *pPixels;
 	int iX;
 	int iY;
 	uint uWidth;

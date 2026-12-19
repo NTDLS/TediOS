@@ -79,10 +79,14 @@ Physical memory is mapped at its own address, for the kernel only. Every process
 | 0x001F0000 | Its stack, until 0x00200000 |
 | 0x00400000 | Memory that the memory manager gives out (`BASE_MEMORY_ADDRESS`) |
 | 0xC0000000 | The heap of the program (`PROGRAM_HEAP_ADDRESS`) |
+| 0xD8000000 | The pixels of its windows (`PROGRAM_WINDOWS_ADDRESS`). The kernel uses the same memory |
 | 0xE0000000 | The memory of the video card (`DEVICE_ADDRESS`), up to 32 MB (`DEVICE_MAX_BYTES`) |
 
 The space between the program and its stack is not mapped, so a stack that grows too large is caught. `malloc()` in the kernel gives out
-multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`).
+multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`), always the lowest free place that is large enough (`MemoryManager::FindFree()`).
+
+When memory is taken away from a program, the other CPUs can still remember where it was. `Smp::FlushOthers()` makes them forget it before the
+memory is used again.
 
 ## Important constants
 

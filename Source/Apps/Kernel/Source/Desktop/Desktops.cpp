@@ -11,6 +11,8 @@
         screen, if the console of the desktop is in front.
     When a window moves, opens or closes, its area is made again (Compose()). When a program draws in its window, only
         the visible parts of that window change (DrawWindow()).
+    The program and the kernel share the pixels of a window, see Paging_MapShared(). They belong to the address space of
+        the program: when it ends they are freed with it, so only its own calls free them before that.
     The windows of a desktop are in one list from the bottom up, in three layers: WINDOW_BOTTOM, normal, WINDOW_TOPMOST.
     The input thread waits until the console in front is a desktop and has a key or mouse event, and puts it in the
         queue of the program of the window it is for.
@@ -23,6 +25,7 @@
 
 #include "../Core/Loader.H"
 #include "../Core/MemoryManager.h"
+#include "../Core/Paging.H"
 #include "../Core/Scheduler.h"
 #include "../Drivers/Consoles.h"
 #include "../Drivers/GraphicsScreen.h"
@@ -58,7 +61,8 @@ typedef struct _tag_Kernel_Window {
 	uint uFlags;				//WINDOW_*
 	uint uState;				//WINDOWSTATE_*
 	char sTitle[WINDOW_TITLE_SIZE];
-	uint *pPixels;				//uWidth * uHeight, line by line.
+	uint *pPixels;				//uWidth * uHeight, line by line. The program draws in them too, at uProgramPixels.
+	uint uProgramPixels;
 	struct _tag_Kernel_Window *pAbove; //The next one up, NULL for the top one.
 } KWINDOW;
 
@@ -401,11 +405,11 @@ static void Compose(DESKTOP *pDesktop, int iX, int iY, uint uWidth, uint uHeight
 }
 
 //A part of the window changed: draws what can be seen of it. The rest of the screen stays as it is.
-static void DrawWindow(KWINDOW *pWindow, const GRAPHICSIMAGE *pImage)
+static void DrawWindow(KWINDOW *pWindow, uint uX, uint uY, uint uWidth, uint uHeight)
 {
 	SCREENPART Area = { 0, 0, (int)pWindow->pDesktop->uWidth, (int)pWindow->pDesktop->uHeight, NULL };
 	if(IsVisible(pWindow)
-		&& Clip(&Area, pWindow->iX + (int)pImage->uX, pWindow->iY + (int)pImage->uY, pImage->uWidth, pImage->uHeight))
+		&& Clip(&Area, pWindow->iX + (int)uX, pWindow->iY + (int)uY, uWidth, uHeight))
 	{
 		DrawVisible(pWindow->pDesktop, pWindow, &Area, true);
 	}
@@ -514,13 +518,31 @@ static void Forget(KWINDOW *pWindow)
 	}
 }
 
+//Memory for the pixels of a window of the current program, black. Returns where the kernel has it, NULL without memory.
+static uint *AllocPixels(uint uWidth, uint uHeight, uint *pProgramPixels)
+{
+	PROCESS *pProcess = CurrentProcess();
+	const uint uBytes = uWidth * uHeight * sizeof(uint);
+	uint *pPixels = (uint *)Paging_MapShared(pProcess->pDirectory, uBytes, pProgramPixels);
+	pProcess->uWindowBytes += pPixels ? uBytes : 0;
+	return pPixels;
+}
+
+static void FreePixels(uint uProgramPixels, uint uWidth, uint uHeight)
+{
+	PROCESS *pProcess = CurrentProcess();
+	const uint uBytes = uWidth * uHeight * sizeof(uint);
+	Paging_UnmapShared(pProcess->pDirectory, uProgramPixels, uBytes);
+	pProcess->uWindowBytes -= uBytes;
+}
+
+//Its pixels are not freed, see the top of this file.
 static void FreeWindow(KWINDOW *pWindow)
 {
 	DESKTOP *pDesktop = pWindow->pDesktop;
 	const uint uId = pWindow->uId;
 	Forget(pWindow);
 	ComposeWindow(pWindow);
-	free(pWindow->pPixels);
 	free(pWindow);
 	gWindowCount--;
 	NotifyOwner(pDesktop, uId);
@@ -787,8 +809,7 @@ static void CloseDesktop(DESKTOP *pDesktop)
 	{
 		KWINDOW *pWindow = pDesktop->pBottom;
 		pDesktop->pBottom = pWindow->pAbove;
-		free(pWindow->pPixels);
-		free(pWindow);
+		free(pWindow); //The programs still run, their pixels are freed with them.
 		gWindowCount--;
 	}
 	for(DESKTOP **ppLink = &gDesktops; *ppLink; ppLink = &(*ppLink)->pNext)
@@ -895,7 +916,8 @@ uint Desktops::CreateWindow(const WINDOWCREATE *pIn)
 	}
 
 	KWINDOW *pWindow = (KWINDOW *)calloc(1, sizeof(KWINDOW));
-	uint *pPixels = pWindow ? (uint *)calloc(pIn->uWidth * pIn->uHeight, sizeof(uint)) : NULL;
+	uint uProgramPixels = 0;
+	uint *pPixels = pWindow ? AllocPixels(pIn->uWidth, pIn->uHeight, &uProgramPixels) : NULL;
 	if(!pPixels)
 	{
 		if(pWindow)
@@ -916,6 +938,7 @@ uint Desktops::CreateWindow(const WINDOWCREATE *pIn)
 	pWindow->uFlags = pIn->uFlags & (WINDOW_BOTTOM | WINDOW_TOPMOST | WINDOW_NOTASKBAR | WINDOW_NOACTIVATE);
 	pWindow->uState = WINDOWSTATE_HIDDEN;
 	pWindow->pPixels = pPixels;
+	pWindow->uProgramPixels = uProgramPixels;
 	CopyTitle(pWindow->sTitle, pIn->sTitle);
 	LinkOnTop(pWindow);
 	NotifyOwner(pDesktop, pWindow->uId);
@@ -925,11 +948,16 @@ uint Desktops::CreateWindow(const WINDOWCREATE *pIn)
 bool Desktops::DestroyWindow(uint uWindow)
 {
 	KWINDOW *pWindow = GetWindow(uWindow, false);
-	if(pWindow)
+	if(!pWindow)
 	{
-		FreeWindow(pWindow);
+		return false;
 	}
-	return pWindow != NULL;
+	const uint uProgramPixels = pWindow->uProgramPixels;
+	const uint uWidth = pWindow->uWidth;
+	const uint uHeight = pWindow->uHeight;
+	FreeWindow(pWindow);
+	FreePixels(uProgramPixels, uWidth, uHeight);
+	return true;
 }
 
 bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight)
@@ -942,7 +970,8 @@ bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight
 
 	if(uWidth != pWindow->uWidth || uHeight != pWindow->uHeight)
 	{
-		uint *pPixels = (uint *)calloc(uWidth * uHeight, sizeof(uint));
+		uint uProgramPixels = 0;
+		uint *pPixels = AllocPixels(uWidth, uHeight, &uProgramPixels);
 		if(!pPixels)
 		{
 			return false;
@@ -953,8 +982,9 @@ bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight
 		{
 			memcpy(pPixels + uLine * uWidth, pWindow->pPixels + uLine * pWindow->uWidth, uCopyWidth * sizeof(uint));
 		}
-		free(pWindow->pPixels);
+		FreePixels(pWindow->uProgramPixels, pWindow->uWidth, pWindow->uHeight);
 		pWindow->pPixels = pPixels;
+		pWindow->uProgramPixels = uProgramPixels;
 	}
 
 	//Where it was, and where it is now.
@@ -1054,31 +1084,20 @@ bool Desktops::Activate(uint uWindow)
 	return true;
 }
 
-bool Desktops::GetDrawSize(uint uWindow, uint *pWidth, uint *pHeight)
+uint Desktops::GetPixels(uint uWindow)
 {
 	const KWINDOW *pWindow = GetWindow(uWindow, false);
-	if(pWindow)
-	{
-		*pWidth = pWindow->uWidth;
-		*pHeight = pWindow->uHeight;
-	}
-	return pWindow != NULL;
+	return pWindow ? pWindow->uProgramPixels : 0;
 }
 
-bool Desktops::Draw(uint uWindow, const GRAPHICSIMAGE *pImage)
+bool Desktops::Draw(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)
 {
 	KWINDOW *pWindow = GetWindow(uWindow, false);
-	if(!pWindow)
+	if(!pWindow || uX > pWindow->uWidth || uWidth > pWindow->uWidth - uX || uY > pWindow->uHeight || uHeight > pWindow->uHeight - uY)
 	{
 		return false;
 	}
-
-	for(uint uLine = pImage->uY; uLine < pImage->uY + pImage->uHeight; uLine++)
-	{
-		memcpy(pWindow->pPixels + uLine * pWindow->uWidth + pImage->uX, pImage->pPixels + uLine * pWindow->uWidth + pImage->uX,
-			pImage->uWidth * sizeof(uint));
-	}
-	DrawWindow(pWindow, pImage);
+	DrawWindow(pWindow, uX, uY, uWidth, uHeight);
 	return true;
 }
 

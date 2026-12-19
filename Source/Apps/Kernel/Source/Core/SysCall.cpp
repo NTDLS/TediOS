@@ -173,26 +173,6 @@ static void RequireText(struct regs *r, uint uAddress)
 	} while(*(const char *)uAddress++);
 }
 
-//Like DrawGraphics(), but the image has the size of the window.
-static bool DrawWindow(struct regs *r, uint uWindow, uint uAddress)
-{
-	GRAPHICSIMAGE Image;
-	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE));
-	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE));
-
-	uint uWidth;
-	uint uHeight;
-	if(!Desktops::GetDrawSize(uWindow, &uWidth, &uHeight) || Image.uX > uWidth || Image.uWidth > uWidth - Image.uX
-		|| Image.uY > uHeight || Image.uHeight > uHeight - Image.uY)
-	{
-		return false;
-	}
-
-	//Windows are at most 4096 pixels wide and high, this can not overflow.
-	RequireBuffer(r, (uint)Image.pPixels, (Image.uY + Image.uHeight) * uWidth * sizeof(uint));
-	return Desktops::Draw(uWindow, &Image);
-}
-
 static uint CreateWindow(struct regs *r, uint uAddress)
 {
 	WINDOWCREATE Create;
@@ -391,8 +371,11 @@ static uint Dispatch(struct regs *r)
 		case SYS_WINDOW_ACTIVATE:
 			uResult = Desktops::Activate(uP1);
 			break;
+		case SYS_WINDOW_GETPIXELS:
+			uResult = Desktops::GetPixels(uP1);
+			break;
 		case SYS_WINDOW_DRAW:
-			uResult = DrawWindow(r, uP1, uP2);
+			uResult = Desktops::Draw(uP1, uP2, uP3, uP4, uP5);
 			break;
 		case SYS_WINDOW_WAITEVENT:
 			RequireBuffer(r, uP1, sizeof(WINDOWEVENT));

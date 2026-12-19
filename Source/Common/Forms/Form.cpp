@@ -47,7 +47,6 @@ Form::Form(void)
 	this->bForm = true;
 	this->iWidth = 400;
 	this->iHeight = 300;
-	this->pPixels = NULL;
 
 	this->uBorder = FORMBORDER_SIZABLE;
 	this->uLayer = 0;
@@ -104,7 +103,6 @@ Form::~Form(void)
 {
 	ApplicationLoop::RemoveForm(this);
 	this->Win.Destroy();
-	free(this->pPixels);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -192,18 +190,10 @@ void Form::SetBounds(int iX, int iY, int iWidth, int iHeight)
 		return;
 	}
 
-	uint *pPixels = (uint *)malloc(iWidth * iHeight * sizeof(uint));
-	if(!pPixels)
-	{
-		return;
-	}
 	if(!this->Win.SetBounds(iX, iY, iWidth, iHeight))
 	{
-		free(pPixels);
-		return;
+		return; //Not enough memory.
 	}
-	free(this->pPixels);
-	this->pPixels = pPixels;
 	this->MoveTo(iX, iY, iWidth, iHeight);
 	this->OnResize();
 	this->rDirty = Rect(0, 0, iWidth, iHeight);
@@ -247,16 +237,9 @@ bool Form::Show(void)
 		this->SetSize(this->iWidth, this->iHeight);
 	}
 
-	this->pPixels = (uint *)malloc(this->iWidth * this->iHeight * sizeof(uint));
-	if(!this->pPixels)
-	{
-		return false;
-	}
 	const uint uFlags = this->uLayer | (this->bShowInTaskbar ? 0 : WINDOW_NOTASKBAR) | (this->bCanActivate ? 0 : WINDOW_NOACTIVATE);
 	if(!this->Win.Create(this->iX, this->iY, this->iWidth, this->iHeight, this->Text(), uFlags))
 	{
-		free(this->pPixels);
-		this->pPixels = NULL;
 		return false;
 	}
 
@@ -293,8 +276,6 @@ void Form::Close(void)
 	this->uPressedButton = HIT_NONE;
 	this->bActive = false;
 	this->Win.Destroy();
-	free(this->pPixels);
-	this->pPixels = NULL;
 	this->rDirty = Rect();
 	this->OnClosed();
 }
@@ -546,13 +527,13 @@ void Form::Paint(void)
 {
 	const Rect rArea = this->rDirty.Intersect(Rect(0, 0, this->iWidth, this->iHeight));
 	this->rDirty = Rect();
-	if(!this->IsOpen() || !this->pPixels || rArea.IsEmpty())
+	if(!this->IsOpen() || rArea.IsEmpty())
 	{
 		return;
 	}
-	Painter Paint(this->pPixels, this->iWidth, this->iHeight);
+	Painter Paint(this->Win.Pixels(), this->iWidth, this->iHeight);
 	Control::Paint(&Paint, rArea);
-	this->Win.Draw(this->pPixels, rArea.iX, rArea.iY, rArea.iWidth, rArea.iHeight);
+	this->Win.Draw(rArea.iX, rArea.iY, rArea.iWidth, rArea.iHeight);
 }
 
 void Form::OnPaint(Painter *pPainter)

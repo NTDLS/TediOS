@@ -25,6 +25,7 @@
 #define APIC_TIMER_VECTOR		0xF0	//The timer of another CPU.
 #define APIC_WAKE_VECTOR		0xF1	//Another CPU has work for it.
 #define APIC_STOP_VECTOR		0xF2	//The blue screen: halt.
+#define APIC_FLUSH_VECTOR		0xF3	//Forget the page table entries: the first CPU has removed some.
 #define APIC_SPURIOUS_VECTOR	0xFF
 
 namespace Smp {
@@ -36,6 +37,9 @@ namespace Smp {
 	void HandleInterrupt(uint uVector); //APIC_*_VECTOR, from IRQ_Handler().
 	void Wake(uint uApicId);
 	void StopOthers(void);		//The blue screen.
+
+	//The other CPUs read the page tables again. Waits until all of them did. Only on the first CPU.
+	void FlushOthers(void);
 
 	//The first CPU must not get an interrupt from another CPU while it is in real mode, which has other vectors.
 	void HoldInterrupts(bool bHold);

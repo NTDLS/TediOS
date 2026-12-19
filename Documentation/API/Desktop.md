@@ -21,17 +21,17 @@ extern "C" int ProgramMain(void)
 		return 1;
 	}
 	const uint uSize = 200;
-	uint *pPixels = (uint *)malloc(uSize * uSize * sizeof(uint));
 	Window Win;
-	if(!pPixels || !Win.Create(100, 100, uSize, uSize, "Window"))
+	if(!Win.Create(100, 100, uSize, uSize, "Window"))
 	{
 		return 1;
 	}
+	uint *pPixels = Win.Pixels();
 	for(uint uPixel = 0; uPixel < uSize * uSize; uPixel++)
 	{
 		pPixels[uPixel] = 0x00FFFFFF;
 	}
-	Win.Draw(pPixels, 0, 0, uSize, uSize);			//Draw first, then show it.
+	Win.Draw(0, 0, uSize, uSize);			//Draw first, then show it.
 	Win.SetState(WINDOWSTATE_NORMAL);
 	Win.Activate();
 
@@ -46,10 +46,9 @@ extern "C" int ProgramMain(void)
 			&& Event.Mouse.iX >= 0 && Event.Mouse.iX < (int)uSize && Event.Mouse.iY >= 0 && Event.Mouse.iY < (int)uSize)
 		{
 			pPixels[Event.Mouse.iY * uSize + Event.Mouse.iX] = 0;
-			Win.Draw(pPixels, Event.Mouse.iX, Event.Mouse.iY, 1, 1);
+			Win.Draw(Event.Mouse.iX, Event.Mouse.iY, 1, 1);
 		}
 	}
-	free(pPixels);
 	return 0;
 }
 ```
@@ -80,7 +79,8 @@ extern "C" int ProgramMain(void)
 | `Handle()` | `uWindow` of the events. 0 when closed |
 | `SetBounds(iX, iY, uWidth, uHeight)` | Place and size. After a new size, draw all of it |
 | `SetState(uState)`, `SetTitle(sTitle)`, `Activate()` | |
-| `Draw(pPixels, uX, uY, uWidth, uHeight)` | Shows a part of the image of the window. `pPixels` is always the whole window |
+| `Pixels()` | The pixels of the whole window, 0x00RRGGBB. The kernel uses the same memory. They move when the window gets a new size. `NULL` when closed |
+| `Draw(uX, uY, uWidth, uHeight)` | Shows a part of the window, after its pixels were changed |
 | `X()`, `Y()`, `Width()`, `Height()` | As they were set last |
 
 | Flag | Value | Meaning |
@@ -115,7 +115,7 @@ extern "C" int ProgramMain(void)
 | `WINDOWEVENT_DESKTOP` | 7 | Only for the owner of the desktop: something about the window `uWindow` changed, see `List()` |
 | `WINDOWEVENT_CONSOLE` | 8 | The console of the program `uData`, which this one hosts, changed |
 
-There is no event to draw: the kernel keeps the pixels of every window.
+There is no event to draw: the kernel has the pixels of every window.
 
 ## HostedConsole
 

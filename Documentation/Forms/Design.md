@@ -29,7 +29,11 @@ There are three layers:
 
 ## Windows
 
-- The program draws all of a window with `SYS_WINDOW_DRAW`. The kernel keeps a copy, so it can show the window again without asking.
+- The program draws all of a window. **The program and the kernel share its pixels**: `SYS_WINDOW_GETPIXELS` says where they are, and
+  `SYS_WINDOW_DRAW` shows a part of them. So nothing is copied between the two, and the kernel can show the window again without asking.
+- Because of that, another window that moves can show a window that is half drawn. It is right again when its program calls `SYS_WINDOW_DRAW`.
+  Programs that draw slowly make their picture somewhere else first, like [GameView](../Libraries/Game.md#gameview) does.
+- The pixels move when the window gets a new size. They belong to the address space of the program, and are freed with it.
 - A new window is hidden, so that it can be drawn first. After a new size, the window appears in that size when it is drawn.
 - Maximized is only a state for the kernel. The program changes the size.
 - **Layers**, from the bottom: `WINDOW_BOTTOM`, normal, `WINDOW_TOPMOST`. Activating a window puts it on top of its layer.
