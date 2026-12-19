@@ -1,0 +1,101 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _BIOS_CPP_
+#define _BIOS_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Calls the BIOS. The part that switches to 16-bit code and back is in "BIOS.asm".
+
+    This uses the memory from 0x1000 to 0x9000. Only the boot loader used it before, and nothing is needed from that once
+        a program is running.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/STDLib.H"
+
+#include "BIOS.H"
+#include "IRQ.H"
+#include "Ports.h"
+#include "Scheduler.h"
+#include "Smp.h"
+#include "../Drivers/Timer.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//These must match "BIOS.asm".
+#define BIOS_CODE_ADDRESS	0x7000ul
+#define BIOS_REGS_ADDRESS	0x7800ul
+
+//Where the BIOS has the interrupts of the interrupt controller: IRQ 0 to 7 at 0x08, IRQ 8 to 15 at 0x70.
+#define BIOS_MASTER_VECTOR	0x08
+#define BIOS_SLAVE_VECTOR	0x70
+#define PIC_MASTER_DATA		0x21
+#define PIC_SLAVE_DATA		0xA1
+
+extern "C" void BIOSCode(void);
+extern "C" void BIOSCodeEnd(void);
+extern "C" void BIOSInterrupt(void);
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Copies the code below 1 MB with the number of the interrupt, and runs it.
+static void RunBIOSCode(byte uInterrupt, BIOSREGS *pRegs)
+{
+	memcpy((void *)BIOS_CODE_ADDRESS, (const void *)BIOSCode, (uint)BIOSCodeEnd - (uint)BIOSCode);
+	*(byte *)(BIOS_CODE_ADDRESS + ((uint)BIOSInterrupt - (uint)BIOSCode)) = uInterrupt;
+	memcpy((void *)BIOS_REGS_ADDRESS, pRegs, sizeof(BIOSREGS));
+
+	((void (*)(void))BIOS_CODE_ADDRESS)();
+
+	memcpy(pRegs, (const void *)BIOS_REGS_ADDRESS, sizeof(BIOSREGS));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void CallBIOS(byte uInterrupt, BIOSREGS *pRegs)
+{
+	//The BIOS can enable interrupts, but the numbers that IRQ_Remap() gave them mean something else in real mode.
+	const byte uMask1 = inportb(PIC_MASTER_DATA);
+	const byte uMask2 = inportb(PIC_SLAVE_DATA);
+	outportb(PIC_MASTER_DATA, 0xFF);
+	outportb(PIC_SLAVE_DATA, 0xFF);
+	Smp::HoldInterrupts(true); //The same for the interrupts from other CPUs, which keep running.
+
+	RunBIOSCode(uInterrupt, pRegs);
+
+	Smp::HoldInterrupts(false);
+	outportb(PIC_MASTER_DATA, uMask1);
+	outportb(PIC_SLAVE_DATA, uMask2);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void CallBIOSWithTimer(byte uInterrupt, BIOSREGS *pRegs, ushort uIrqs)
+{
+	const uint uFlags = Irq_Save(); //Nothing may come in while the controller has the numbers of the BIOS.
+	const byte uMask1 = inportb(PIC_MASTER_DATA);
+	const byte uMask2 = inportb(PIC_SLAVE_DATA);
+	Smp::HoldInterrupts(true);
+
+	uIrqs |= (1 << 0); //The timer.
+	if(uIrqs & 0xFF00)
+	{
+		uIrqs |= (1 << 2); //The slave controller is connected there.
+	}
+	IRQ_SetVectors(BIOS_MASTER_VECTOR, BIOS_SLAVE_VECTOR);
+	outportb(PIC_MASTER_DATA, (byte)~(uIrqs & 0xFF));
+	outportb(PIC_SLAVE_DATA, (byte)~(uIrqs >> 8));
+	Timer_SetBiosRate(true);
+
+	RunBIOSCode(uInterrupt, pRegs);
+
+	Timer_SetBiosRate(false);
+	IRQ_SetVectors(IRQ_MASTER_VECTOR, IRQ_SLAVE_VECTOR);
+	outportb(PIC_MASTER_DATA, uMask1);
+	outportb(PIC_SLAVE_DATA, uMask2);
+
+	Smp::HoldInterrupts(false);
+	Irq_Restore(uFlags);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

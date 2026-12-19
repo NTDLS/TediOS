@@ -1,0 +1,54 @@
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _API_WINDOW_H_
+#define _API_WINDOW_H_
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    A window on the desktop of the program, see Desktop.h. The program draws all of it, the kernel only shows it and
+        sends its events. Programs use the Forms library, not this.
+    The object closes the window when it is destroyed, or when the program ends. Make them on the stack, with new, or as
+        members, not as globals: a program runs no constructors or destructors of globals.
+*/
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "SystemCall.h"
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+class Window {
+public:
+	Window(void);
+	~Window(void);
+
+	//A new window is hidden, draw it and then show it with SetState(WINDOWSTATE_NORMAL). Closes the one it had.
+	bool Create(int iX, int iY, uint uWidth, uint uHeight, const char *sTitle, uint uFlags = 0); //WINDOW_*
+	void Destroy(void);
+	bool IsOpen(void);
+	uint Handle(void);		//For the events, 0 when closed.
+
+	bool SetBounds(int iX, int iY, uint uWidth, uint uHeight);
+	bool SetState(uint uState);	//WINDOWSTATE_*
+	bool SetTitle(const char *sTitle);
+	bool Activate(void);		//To the top, it gets the keys.
+
+	//Copies a part of pPixels, an image of the whole window (Width() * Height(), 0x00RRGGBB), to the same place.
+	bool Draw(const uint *pPixels, uint uX, uint uY, uint uWidth, uint uHeight);
+
+	int X(void) { return this->iX; }
+	int Y(void) { return this->iY; }
+	uint Width(void) { return this->uWidth; }
+	uint Height(void) { return this->uHeight; }
+
+private:
+	//Not copied: two objects would close the same window.
+	Window(const Window &);
+	Window &operator=(const Window &);
+
+	uint uHandle; //0 when closed.
+	int iX;
+	int iY;
+	uint uWidth;
+	uint uHeight;
+};
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

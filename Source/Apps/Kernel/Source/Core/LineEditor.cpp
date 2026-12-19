@@ -1,0 +1,234 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _LINEEDITOR_CPP_
+#define _LINEEDITOR_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Lets the user type and edit a line of text, with the arrow keys, Insert and Delete. Remembers the last lines.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/STDLib.H"
+#include "../../../../Common/String.H"
+
+#include "LineEditor.h"
+
+#include "../Drivers/Console.h"
+#include "../Drivers/Keyboard.h"
+#include "../Drivers/PS2Controller.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+LineEditor *Editor = NULL;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Moves the cursor back, also to the previous row. A '\b' would stop at the start of the row.
+static void MoveBack(int iCount)
+{
+    for(; iCount > 0; iCount--)
+    {
+        Console->MoveCursorBack();
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Draws the text from iPos on, followed by spaces to erase what was there. Returns the cursor to where it was.
+static void DrawRest(const char *sText, int iPos, int iLength, int iErase)
+{
+    for(int iChar = iPos; iChar < iLength; iChar++)
+    {
+        Console->PutCh(sText[iChar]);
+    }
+    for(int iChar = 0; iChar < iErase; iChar++)
+    {
+        Console->PutCh(' ');
+    }
+    MoveBack(iLength - iPos + iErase);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
+{
+    const int iMaxLength = iMaxSize - 1; //Without the terminating null.
+    if(iMaxLength < 0)
+    {
+        return NULL;
+    }
+
+    KEYPRESS KeyPress;
+
+    bool bInsertMode = false;
+
+    int iPos = 0;
+    int iLength = 0;
+    int iHistoryPos = this->iHistoryCount; //One past the last line is the new, empty one.
+
+    *iOutSize = 0;
+    memset(&KeyPress, 0, sizeof(KEYPRESS));
+    memset(sOutBuf, 0, iMaxSize);
+
+    Console->ShowCursor();
+    KBD->KillCommand(false); //Only a CTRL+C from now on cancels.
+
+    while(true)
+    {
+        while(!KBD->GetLastKey(&KeyPress))
+        {
+            if(!PS2Controller::WaitForInput(false, true))
+            {
+                //Like the command prompt of Windows: show that it was cancelled, and leave the line.
+                for(; iPos < iLength; iPos++)
+                {
+                    Console->MoveCursorForward();
+                }
+                Console->PutS("^C\n");
+
+                memset(sOutBuf, 0, iMaxSize);
+                *iOutSize = 0;
+                return NULL;
+            }
+        }
+
+        const ushort uKey = KeyPress.uKey;
+
+        if(uKey == KEY_ARROWUP || uKey == KEY_ARROWDOWN)
+        {
+            const int iNewPos = iHistoryPos + (uKey == KEY_ARROWUP ? -1 : 1);
+            if(iNewPos < 0 || iNewPos > this->iHistoryCount)
+            {
+                continue;
+            }
+            iHistoryPos = iNewPos;
+
+            const char *sNew = (iHistoryPos < this->iHistoryCount) ? this->sHistory[iHistoryPos] : "";
+            const int iOldLength = iLength;
+
+            MoveBack(iPos);
+
+            //The buffer of the caller can be smaller than the remembered text.
+            for(iLength = 0; iLength < iMaxLength && sNew[iLength]; iLength++)
+            {
+                sOutBuf[iLength] = sNew[iLength];
+            }
+            sOutBuf[iLength] = '\0';
+
+            Console->PutS(sOutBuf);
+            iPos = iLength;
+            DrawRest(sOutBuf, iPos, iLength, (iOldLength > iLength) ? iOldLength - iLength : 0);
+        }
+        else if(uKey == KEY_ARROWLEFT)
+        {
+            if(iPos > 0)
+            {
+                MoveBack(1);
+                iPos--;
+            }
+        }
+        else if(uKey == KEY_ARROWRIGHT)
+        {
+            if(iPos < iLength)
+            {
+                Console->MoveCursorForward();
+                iPos++;
+            }
+        }
+        else if(uKey == KEY_INSERT)
+        {
+            if((bInsertMode = !bInsertMode))
+            {
+                Console->SetCursorSize(12, 14);
+            }
+            else{
+                Console->ShowCursor();
+            }
+        }
+        else if(uKey == KEY_BACKSPACE || uKey == KEY_DELETE)
+        {
+            if(uKey == KEY_BACKSPACE)
+            {
+                if(iPos == 0)
+                {
+                    continue;
+                }
+                MoveBack(1); //The rest is the same as Delete.
+                iPos--;
+            }
+
+            if(iPos < iLength)
+            {
+                iLength--;
+                for(int iChar = iPos; iChar < iLength; iChar++)
+                {
+                    sOutBuf[iChar] = sOutBuf[iChar + 1];
+                }
+                sOutBuf[iLength] = '\0';
+                DrawRest(sOutBuf, iPos, iLength, 1);
+            }
+        }
+        else if(uKey == KEY_RETURN)
+        {
+            //Whatever is printed next must not end up in the middle of the line.
+            for(; iPos < iLength; iPos++)
+            {
+                Console->MoveCursorForward();
+            }
+
+            sOutBuf[iLength] = '\0';
+            if(iLength > 0 && iLength < (int)sizeof(this->sHistory[0])) //Longer text is not remembered.
+            {
+                if(this->iHistoryCount < LINE_HISTORY_SIZE )
+                {
+                    strcpy(this->sHistory[this->iHistoryCount++], sOutBuf);
+                }
+                else{
+                    for(int iCache = 0; iCache < this->iHistoryCount - 1; iCache++)
+                    {
+                        memset(this->sHistory[iCache], 0, sizeof(this->sHistory[iCache]));
+                        strcpy(this->sHistory[iCache], this->sHistory[iCache + 1]);
+                    }
+                    strcpy(this->sHistory[this->iHistoryCount - 1], sOutBuf);
+                }
+            }
+            break;
+        }
+        else if(KeyPress.cCharacter >= ' ') //Not Tab or Esc, they do not take up exactly one place on the screen.
+        {
+            const bool bInsert = bInsertMode && iPos < iLength;
+
+            if((bInsert ? iLength : iPos) >= iMaxLength)
+            {
+                continue; //The line is full.
+            }
+
+            if(bInsert)
+            {
+                //Make room by moving the rest of the line.
+                for(int iChar = iLength; iChar > iPos; iChar--)
+                {
+                    sOutBuf[iChar] = sOutBuf[iChar - 1];
+                }
+            }
+            if(bInsert || iPos == iLength)
+            {
+                iLength++;
+            }
+
+            sOutBuf[iPos++] = KeyPress.cCharacter;
+            Console->PutCh(KeyPress.cCharacter);
+
+            if(bInsert)
+            {
+                DrawRest(sOutBuf, iPos, iLength, 0);
+            }
+        }
+    }
+
+    *iOutSize = iLength;
+
+    return sOutBuf;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

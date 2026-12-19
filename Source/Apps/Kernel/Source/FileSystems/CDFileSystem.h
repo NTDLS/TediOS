@@ -1,0 +1,73 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _CDFILESYSTEM_H_
+#define _CDFILESYSTEM_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Reads the files of the disc in the CD drive (ISO 9660). The disc can be replaced at any time.
+
+    Only the standard names are supported, so long names from other systems are shown as 8.3 names.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/Types.H"
+#include "../../../../Common/SysCall.H"
+
+#include "../Drivers/CDDrive.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define CDFS_MAX_OPEN_FILES		16
+
+typedef struct _tag_CD_Entry {	//A file or folder.
+	uint uSector;				//The contents are always in one piece.
+	SYSFILEINFO Info;
+	uint uBytes;				//Also for folders.
+} CDENTRY, *LPCDENTRY;
+
+typedef struct _tag_CD_File_Handle {
+	bool bUsed;
+	uint uProgram;				//The process that opened it, see CurrentProcessId().
+	uint uSector;
+	uint uSize;
+	uint uPosition;
+} CDFILEHANDLE, *LPCDFILEHANDLE;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The functions are the same as those of SimpleFileSystem. Use FileManager to not have to care about the kind of disk.
+
+class CDFileSystem {
+public:
+	uint LastError(void);
+
+	uint OpenFile(const char *sPath, uint uMode);
+	bool CloseFile(uint uHandle);
+	uint ReadFile(uint uHandle, void *pOut, uint uBytes);
+	bool SeekFile(uint uHandle, uint uPosition);
+	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
+	uint ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
+
+	void CloseAllFiles(uint uProcess); //That the process opened.
+
+private:
+	bool Fail(uint uError);
+	bool Mount(void);
+	bool LoadSector(uint uSector);
+	bool ReadSectors(uint uSector, uint uCount, void *pOut);
+	bool ParseEntry(const byte *pRecord, uint uMaxBytes, CDENTRY *pOut);
+	bool ReadNextEntry(const CDENTRY *pFolder, uint *uPosition, CDENTRY *pOut);
+	bool FindPath(const char *sPath, CDENTRY *pOut);
+	CDFILEHANDLE *GetHandle(uint uHandle);
+
+	bool bMounted;
+	CDENTRY Root;
+	CDFILEHANDLE Files[CDFS_MAX_OPEN_FILES];
+	uint uLastError;
+
+	byte Sector[CD_SECTOR_SIZE];	//The last sector that was read in part.
+	uint uLoadedSector;				//Which one, 0 if there is none.
+};
+
+extern CDFileSystem *CDFS;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

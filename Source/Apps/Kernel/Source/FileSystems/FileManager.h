@@ -1,0 +1,57 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FILEMANAGER_H_
+#define _FILEMANAGER_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Files and folders on all disks. Passes each call on to the file system of that disk: CDFileSystem for the CD drive, and
+        SimpleFileSystem for everything else. These match the SYS_FILE_* and SYS_DIR_* calls in "Common/SysCall.H".
+
+    The disk drivers wait in the middle of their work, so only one thread at a time may use the disks: whoever uses
+        Files, SFS, CDFS, ATA or CD must have gStorageLock. The system calls take it for those calls.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/Types.H"
+#include "../../../../Common/SysCall.H"
+
+#include "../Core/Scheduler.h"
+
+extern MUTEX gStorageLock;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+class FileManager {
+public:
+	uint LastError(void); //SFSERROR_*
+
+	uint OpenFile(const char *sPath, uint uMode);
+	bool CloseFile(uint uHandle);
+	uint ReadFile(uint uHandle, void *pOut, uint uBytes);
+	uint WriteFile(uint uHandle, const void *pIn, uint uBytes);
+	bool SeekFile(uint uHandle, uint uPosition);
+	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
+	bool DeleteFile(const char *sPath);
+	bool CreateFolder(const char *sPath);
+	bool DeleteFolder(const char *sPath);
+	uint ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
+	bool GetFreeSpace(const char *sPath, uint *uBytes);
+	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes);
+	bool Rename(const char *sFrom, const char *sTo);
+	bool SetFileTime(const char *sPath, const SYSFILETIME *pModified);
+	uint ListDisks(SYSDISKINFO *pOut, uint uMaxCount);
+
+	//Each program can only use its own files. 0 is the kernel.
+	void CloseAllFiles(uint uProcess); //That the process opened.
+
+private:
+	bool IsCD(const char *sPath);
+	uint Result(uint uResult, bool bIsCD);
+	bool ReadOnly(void);
+
+	uint uLastError;
+};
+
+extern FileManager *Files;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

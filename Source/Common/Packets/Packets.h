@@ -1,0 +1,30 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _PACKETS_PACKETS_H_
+#define _PACKETS_PACKETS_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The Packets library: messages over TCP, for programs that talk to each other over the network. A program names it in
+        its Build.bat, with SHA1 if it uses PacketAuth:
+
+            CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" FILESERV Packets SHA1
+
+    Packet          One message: a type, an id and data, see Packet.h.
+    PacketConnection Sends and receives whole packets over a TcpConnection.
+    PacketServer    Listens on a port, each client gets a PacketSession on a thread of its own.
+    PacketAuth      A password that is checked without being sent.
+
+    The format on the wire is in Documentation/Libraries/Packets.md, for programs on other systems.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "Packet.h"
+#include "PacketConnection.h"
+#include "PacketServer.h"
+#include "PacketAuth.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

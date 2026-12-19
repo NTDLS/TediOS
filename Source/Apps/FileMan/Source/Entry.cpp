@@ -1,0 +1,57 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FILEMAN_ENTRY_CPP_
+#define _FILEMAN_ENTRY_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    A graphical file manager, laid out like the Explorer of Windows.
+
+        FILEMAN             Starts on the first hard disk.
+        FILEMAN <folder>    Starts in that folder, like "FILEMAN C:\Games".
+
+    The test picture that used to be here is in VidTest.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../Common/STDLib.H"
+#include "../../../Common/Program/API.h"
+
+#include "FileManager.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static FileManager gFileManager; //Too large for the stack.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+extern "C" int ProgramMain(void)
+{
+	int iWidth;
+	int iHeight;
+	if(!Canvas::PickMode(&iWidth, &iHeight))
+	{
+		printf("\nFile Manager needs a graphics mode of at least 640 x 480.\n");
+		return 1;
+	}
+
+	if(!gFileManager.Initialize(iWidth, iHeight, GetArguments()))
+	{
+		printf("\nThere is not enough memory.\n");
+		gFileManager.Destroy();
+		return 1;
+	}
+	if(!Graphics::Start(iWidth, iHeight))
+	{
+		printf("\nThe graphics mode could not be started.\n");
+		gFileManager.Destroy();
+		return 1;
+	}
+
+	gFileManager.Run();
+
+	Graphics::Stop();
+	gFileManager.Destroy();
+	return 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

@@ -1,0 +1,105 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _CONSOLES_H_
+#define _CONSOLES_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Virtual consoles: screens with a keyboard. SYS_PROGRAM_SHOW brings the console of a program to the front ("Switch Id"
+        in the shell), Alt+F1 the first one, of the shell.
+
+    Every process has a console. The shell has the first one, a program that another one runs shares its console, and
+        a program that is started (SYS_PROGRAM_START) gets a new console of its own, as many as memory allows.
+    When a started program ends or crashes, its console stays, so that its last text can still be read: SYS_PROGRAM_LIST
+        shows it as ended, and SYS_PROGRAM_SHOW still finds it by the id of the program. It is freed when it leaves the
+        front after that, or by SYS_PROGRAM_KILL. A program that was killed does not keep its console. Only the console in front gets keys,
+        mouse events and CTRL+C, and only it can draw in graphics mode: a program in the background waits in those
+        system calls until its console comes to the front. Text works in the background too, see Console.h.
+
+    A program can also host the console of a program that it starts (SYS_CONSOLE_START), like Cmd, which shows it in a
+        window: it reads the text, and sends the keys. Then the keyboard and the mouse are not for that console, except
+        when a program on it uses graphics: it comes to the front meanwhile, and the console that the host is seen on
+        comes back when the graphics end.
+
+    Switching happens in a thread of its own, because it can take a while: a console in graphics mode keeps a copy of the
+        screen while it is in the background, and the video BIOS has to change the mode.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/Types.H"
+
+#include "Console.h"
+#include "../Core/Scheduler.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define HOSTED_KEYS		32	//That were not read yet, more are dropped.
+
+typedef struct _tag_Virtual_Console {
+	TextConsole Text;
+	uint uIndex;				//In the table of consoles, 0 for the shell. Used again after it was freed.
+	bool bInUse;				//Its program runs. The first one always belongs to the shell.
+	uint uProgramId;			//Of the started program, also after it ended.
+	uint uParentId;				//The program that started it.
+	char sPath[PROGRAMINFO_PATH]; //Of that program, for SYS_PROGRAM_LIST after it ended.
+	struct _tag_Process *pForeground; //The program that gets CTRL+C: the last one that was run on it.
+	volatile bool bBreak;		//CTRL+C has been pressed, see KBD->KillCommand().
+
+	//Graphics mode, 0 in text mode. In the background, the screen is in Saved.
+	uint uGraphicsWidth;
+	uint uGraphicsHeight;
+	bool bPointer;				//The mouse pointer is shown.
+	byte *pSaved;
+
+	//A desktop, see "Desktop/Desktops.h". Its keys and mouse events belong to it, not to the programs of the console, and
+	//	it draws itself again when it comes to the front, instead of saving the screen.
+	struct _tag_Desktop *pDesktop;
+
+	//Hosted by a program, see above.
+	bool bHosted;				//Also after its host ended.
+	uint uHostId;				//The program that shows it, 0 when that ended.
+	uint uHome;					//The console with the desktop of the host.
+	uint uResult;				//PROGRAM_RUNNING, or how its program ended.
+	KEYPRESS Keys[HOSTED_KEYS];	//From the host, the oldest first.
+	uint uKeyCount;
+} VCONSOLE;
+
+namespace Consoles {
+	bool Initialize(void);		//The first console, before anything else.
+	bool StartSwitching(void);	//After the scheduler: the thread that switches.
+
+	VCONSOLE *Current(void);	//Of the current process.
+	VCONSOLE *Front(void);
+	VCONSOLE *Get(uint uIndex);	//NULL if there is no such console (anymore).
+	bool IsFront(void);			//Is the console of the current process in front, and not a desktop? Always on the blue screen.
+	bool WaitForFront(void);	//Waits until it is. Returns false if CTRL+C or the end of the program stopped it.
+
+	VCONSOLE *Allocate(void);	//A new console for a program that is started, NULL without memory.
+	void Release(VCONSOLE *pConsole, bool bKeep); //Its program ended. Without bKeep, freed once it is not in front.
+	VCONSOLE *FindEnded(uint uProgramId); //The console that a started program left, NULL if there is none.
+	void Dismiss(VCONSOLE *pConsole); //Frees the console of an ended program, or once it is not in front.
+	uint TableSize(void);		//Get() works for every index below this.
+
+	void RequestSwitch(uint uIndex); //Also from the keyboard interrupt.
+	//CTRL+C, from the keyboard interrupt: for the program in front, which on a desktop is the program of the active
+	//	window.
+	void Break(void);
+
+	//Back to text mode, for the console of a program that ended or crashed. Also for consoles in the background.
+	//	A hosted one leaves the front.
+	void StopGraphics(VCONSOLE *pConsole);
+	bool WaitForGraphics(void); //Like WaitForFront(), before graphics start. Brings a hosted console to the front.
+	void GraphicsStarted(uint uWidth, uint uHeight); //For the console of the current process, which is in front.
+	//Hosted consoles:
+	void StartHosting(VCONSOLE *pConsole); //The current process is the host.
+	VCONSOLE *FindHosted(uint uProgramId); //Started and hosted by the current process, NULL if there is no such console.
+	bool SendKey(VCONSOLE *pConsole, const KEYPRESS *pKey);
+	bool TakeHostedKey(VCONSOLE *pConsole, KEYPRESS *pKey);
+	void BreakHosted(VCONSOLE *pConsole); //CTRL+C
+	void TellHost(uint uIndex);	//It changed: WINDOWEVENT_CONSOLE.
+	void CloseHost(uint uProgramId); //The host ended: so do the programs on its consoles.
+	void ShowHome(VCONSOLE *pConsole); //Brings the desktop of the host to the front.
+
+	void Panic(void);			//The blue screen: the console of the current thread comes to the front at once.
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

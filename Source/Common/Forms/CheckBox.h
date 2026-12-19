@@ -1,0 +1,42 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FORMS_CHECKBOX_H_
+#define _FORMS_CHECKBOX_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    CheckBox: a box with a text, that a click or Space checks and unchecks. CheckedChanged tells when it changed, also
+        by SetChecked(). It is as wide as its text, unless SetAutoSize(false).
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "Control.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+class CheckBox : public Control {
+public:
+	CheckBox(void);
+
+	void SetChecked(bool bChecked);
+	bool Checked(void) { return this->bChecked; }
+	void SetAutoSize(bool bAutoSize);
+
+	EventHandler CheckedChanged;
+
+protected:
+	virtual void OnPaint(Painter *pPainter);
+	virtual void OnClick(void);
+	virtual bool OnKeyDown(const KEYPRESS *pKey);
+	virtual void OnMouseEnter(void);
+	virtual void OnMouseLeave(void);
+	virtual void OnMouseDown(const MOUSEEVENT *pMouse);
+	virtual void OnTextChanged(void);
+
+private:
+	void Fit(void);
+
+	bool bChecked;
+	bool bAutoSize;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

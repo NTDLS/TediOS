@@ -1,0 +1,386 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FORMS_APPLICATION_CPP_
+#define _FORMS_APPLICATION_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The functions of Application.h: the loop that draws, waits for events and runs the timers.
+    The lists are plain pointers, because a program runs no constructors of globals.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../STDLib.H"
+#include "../sprintf.H"
+#include "Application.h"
+#include "Form.h"
+#include "Timer.h"
+#include "Menu.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define MAX_DESKTOP_WIDTH	1024
+#define MAX_DESKTOP_HEIGHT	768
+#define MAX_TIMER_TICKS		64		//Ticks in one go, so that timers can not keep the events away.
+
+static Form *gForms;
+static Timer *gTimers;
+static ContextMenu *gOpenMenu;
+static Form *gOpenMenuOwner;
+static Form *gPopupOwner;
+static bool gExit;
+static bool gKeepOnCtrlC;		//Zero at first: CTRL+C ends the program.
+static bool gInitialized;
+static bool gToldNoDesktop;		//The message is shown once.
+static int gDesktopWidth;
+static int gDesktopHeight;
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Application::CreateDesktop(void)
+{
+	SYSDESKTOPINFO Info;
+	if(Desktop::GetInfo(&Info))
+	{
+		return false; //On one already.
+	}
+	{
+		//The largest mode up to 1024 x 768.
+		GRAPHICSMODE Mode;
+		uint uWidth = 0;
+		uint uHeight = 0;
+		for(uint uIndex = 0; Graphics::GetMode(uIndex, &Mode); uIndex++)
+		{
+			if(Mode.uWidth <= MAX_DESKTOP_WIDTH && Mode.uHeight <= MAX_DESKTOP_HEIGHT && Mode.uWidth * Mode.uHeight > uWidth * uHeight)
+			{
+				uWidth = Mode.uWidth;
+				uHeight = Mode.uHeight;
+			}
+		}
+		if(!uWidth || !Desktop::Create(uWidth, uHeight, COLOR_DESKTOP))
+		{
+			printf("There is no graphics mode for a desktop.\n");
+			return false;
+		}
+	}
+	return Initialize();
+}
+
+bool Application::Initialize(void)
+{
+	if(gInitialized)
+	{
+		return true;
+	}
+
+	SYSDESKTOPINFO Info;
+	if(!Desktop::GetInfo(&Info))
+	{
+		if(!gToldNoDesktop)
+		{
+			printf("This program runs on Desktop: type desktop, then start it with Task, Run...\n");
+			gToldNoDesktop = true;
+		}
+		return false;
+	}
+	if(!Painter::LoadFont())
+	{
+		printf("The font could not be loaded.\n");
+		return false;
+	}
+	gDesktopWidth = Info.uWidth;
+	gDesktopHeight = Info.uHeight;
+	Keyboard::KillCommand(false);
+	gInitialized = true;
+	return true;
+}
+
+int Application::DesktopWidth(void)
+{
+	return gDesktopWidth;
+}
+
+int Application::DesktopHeight(void)
+{
+	return gDesktopHeight;
+}
+
+Rect Application::WorkArea(void)
+{
+	SYSDESKTOPINFO Info;
+	if(!Desktop::GetInfo(&Info))
+	{
+		return Rect(0, 0, gDesktopWidth, gDesktopHeight);
+	}
+	return Rect(Info.iWorkX, Info.iWorkY, Info.uWorkWidth, Info.uWorkHeight);
+}
+
+int Application::Run(Form *pMainForm)
+{
+	return ApplicationLoop::Run(pMainForm);
+}
+
+int Application::Run(void)
+{
+	return ApplicationLoop::Run(NULL);
+}
+
+void Application::Exit(void)
+{
+	gExit = true;
+}
+
+void Application::SetExitOnCtrlC(bool bExit)
+{
+	gKeepOnCtrlC = !bExit;
+}
+
+void Application::Update(void)
+{
+	ApplicationLoop::PaintAll();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+int ApplicationLoop::Run(Form *pMainForm)
+{
+	if(pMainForm ? !pMainForm->Show() : !Application::Initialize())
+	{
+		return 1;
+	}
+	gExit = false;
+	for(;;)
+	{
+		if(gExit)
+		{
+			gExit = false;
+			return 0;
+		}
+
+		bool bOpen = false;
+		for(Form *pForm = gForms; pForm && !bOpen; pForm = pForm->pNextForm)
+		{
+			bOpen = pMainForm ? (pForm == pMainForm && pForm->IsOpen()) : pForm->IsOpen();
+		}
+		if(!bOpen)
+		{
+			return 0;
+		}
+		if(!HandleOne())
+		{
+			return 1;
+		}
+	}
+}
+
+void ApplicationLoop::PaintAll(void)
+{
+	for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
+	{
+		pForm->Paint();
+	}
+}
+
+bool ApplicationLoop::HandleOne(void)
+{
+	RunTimers();
+	PaintAll();
+
+	WINDOWEVENT Event;
+	if(!Desktop::WaitEvent(&Event, TimeToNextTimer()))
+	{
+		if(Keyboard::KillCommand() && gKeepOnCtrlC)
+		{
+			//The kernel does not send CTRL+C as a key: the active form gets it as one, for Copy.
+			Keyboard::KillCommand(false);
+			for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
+			{
+				if(pForm->IsOpen() && pForm->IsActive())
+				{
+					memset(&Event, 0, sizeof(Event));
+					Event.uType = WINDOWEVENT_KEY;
+					Event.uWindow = pForm->Win.Handle();
+					Event.Key.uKey = KEY_C;
+					Event.Key.uModifiers = KEYMOD_CTRL;
+					Event.Key.cCharacter = 0;
+					pForm->HandleEvent(&Event);
+					break;
+				}
+			}
+			return true;
+		}
+		return !Keyboard::KillCommand(); //Else the time was up, for a timer.
+	}
+	if(Event.uType == WINDOWEVENT_DESKTOP)
+	{
+		for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
+		{
+			if(pForm->IsOpen())
+			{
+				pForm->OnDesktopChanged(Event.uWindow);
+			}
+		}
+		return true;
+	}
+	if(Event.uType == WINDOWEVENT_CONSOLE)
+	{
+		for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
+		{
+			if(pForm->IsOpen())
+			{
+				pForm->OnConsoleChanged(Event.uData);
+			}
+		}
+		return true;
+	}
+	for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
+	{
+		if(pForm->IsOpen() && pForm->Win.Handle() == Event.uWindow)
+		{
+			pForm->HandleEvent(&Event);
+			break;
+		}
+	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void ApplicationLoop::AddForm(Form *pForm)
+{
+	Form **ppLast = &gForms;
+	while(*ppLast)
+	{
+		ppLast = &(*ppLast)->pNextForm;
+	}
+	*ppLast = pForm;
+	pForm->pNextForm = NULL;
+}
+
+void ApplicationLoop::RemoveForm(Form *pForm)
+{
+	if(gOpenMenuOwner == pForm)
+	{
+		ContextMenu::CloseAll();
+	}
+	if(gPopupOwner == pForm)
+	{
+		gPopupOwner = NULL;
+	}
+	for(Form **ppForm = &gForms; *ppForm; ppForm = &(*ppForm)->pNextForm)
+	{
+		if(*ppForm == pForm)
+		{
+			*ppForm = pForm->pNextForm;
+			break;
+		}
+	}
+}
+
+//Down and to the right of the last one, also of other programs: by the number of windows on the desktop.
+void ApplicationLoop::NextPlace(int *pX, int *pY)
+{
+	SYSWINDOWINFO Info;
+	const uint uPlace = Desktop::List(&Info, 1);
+	*pX = 40 + (uPlace % 8) * 30;
+	*pY = 30 + (uPlace % 8) * 30;
+}
+
+void ApplicationLoop::SetOpenMenu(ContextMenu *pMenu, Form *pOwner)
+{
+	gOpenMenu = pMenu;
+	gOpenMenuOwner = pMenu ? pOwner : NULL;
+}
+
+ContextMenu *ApplicationLoop::OpenMenu(void)
+{
+	return gOpenMenu;
+}
+
+Form *ApplicationLoop::OpenMenuOwner(void)
+{
+	return gOpenMenuOwner;
+}
+
+void ApplicationLoop::SetPopupOwner(Form *pOwner)
+{
+	Form *pOld = gPopupOwner;
+	gPopupOwner = pOwner;
+	if(pOld && pOld != pOwner)
+	{
+		pOld->Invalidate(); //The title and the focus are drawn as they are now.
+	}
+	if(pOwner)
+	{
+		pOwner->Invalidate();
+	}
+}
+
+Form *ApplicationLoop::PopupOwner(void)
+{
+	return gPopupOwner;
+}
+
+bool ApplicationLoop::IsExiting(void)
+{
+	return gExit;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void ApplicationLoop::AddTimer(Timer *pTimer)
+{
+	pTimer->pNext = gTimers;
+	gTimers = pTimer;
+}
+
+void ApplicationLoop::RemoveTimer(Timer *pTimer)
+{
+	for(Timer **ppTimer = &gTimers; *ppTimer; ppTimer = &(*ppTimer)->pNext)
+	{
+		if(*ppTimer == pTimer)
+		{
+			*ppTimer = pTimer->pNext;
+			break;
+		}
+	}
+}
+
+void ApplicationLoop::RunTimers(void)
+{
+	const uint uNow = GetTickCount();
+	//One at a time, from the start of the list again: a Tick can stop or destroy any timer.
+	for(int iTick = 0; iTick < MAX_TIMER_TICKS; iTick++)
+	{
+		Timer *pDue = NULL;
+		for(Timer *pTimer = gTimers; pTimer && !pDue; pTimer = pTimer->pNext)
+		{
+			pDue = ((int)(uNow - pTimer->uDue) >= 0) ? pTimer : NULL;
+		}
+		if(!pDue)
+		{
+			break;
+		}
+		pDue->uDue = uNow + pDue->uInterval;
+		pDue->Tick.Raise(pDue);
+	}
+}
+
+uint ApplicationLoop::TimeToNextTimer(void)
+{
+	if(!gTimers)
+	{
+		return WAIT_FOREVER;
+	}
+	const uint uNow = GetTickCount();
+	uint uWait = WAIT_FOREVER;
+	for(Timer *pTimer = gTimers; pTimer; pTimer = pTimer->pNext)
+	{
+		const int iLeft = (int)(pTimer->uDue - uNow);
+		const uint uLeft = (iLeft > 1) ? (uint)iLeft : 1;
+		uWait = (uLeft < uWait) ? uLeft : uWait;
+	}
+	return uWait;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

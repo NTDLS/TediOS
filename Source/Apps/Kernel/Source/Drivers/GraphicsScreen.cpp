@@ -1,0 +1,540 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _GRAPHICSSCREEN_CPP_
+#define _GRAPHICSSCREEN_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Graphics mode, with the VESA functions of the video BIOS (VBE 2.0 or newer). It is only used to find and set the mode,
+        after that the screen is simply a range of memory with the color of each pixel.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/STDLib.H"
+
+#include "GraphicsScreen.h"
+#include "Consoles.h"
+#include "Mouse.h"
+#include "SerialPort.h"
+
+#include "../Core/BIOS.H"
+#include "../Core/Paging.H"
+#include "../Core/System.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define VBE_SUCCESS				0x004F
+#define VBE_USE_LINEAR_MEMORY	0x4000
+#define VBE_LIST_END			0xFFFF
+
+//Supported by this monitor and card, graphics, and all pixels are in one range of memory.
+#define VBE_MODE_REQUIRED		(0x0001 | 0x0010 | 0x0080)
+#define VBE_MODEL_DIRECT_COLOR	6
+
+#define MODE_INFO_ADDRESS		(BIOS_BUFFER_ADDRESS + 0x800ul) //The list of modes can be in the first part.
+
+#define MAX_LISTED_MODES		256
+
+typedef struct _tag_VBE_Info {
+	char sSignature[4];
+	ushort uVersion;
+	uint uOEMText;
+	uint uCapabilities;
+	ushort uModesOffset;
+	ushort uModesSegment;
+	ushort uMemory;
+} __attribute__((packed)) VBEINFO;
+
+typedef struct _tag_VBE_Mode_Info {
+	ushort uAttributes;
+	byte uWindows[14];
+	ushort uBytesPerLine;
+	ushort uWidth;
+	ushort uHeight;
+	byte uCharacterWidth;
+	byte uCharacterHeight;
+	byte uPlanes;
+	byte uBitsPerPixel;
+	byte uBanks;
+	byte uMemoryModel;
+	byte uUnused[3];
+	VBECOLOR Red;
+	VBECOLOR Green;
+	VBECOLOR Blue;
+	VBECOLOR Reserved;
+	byte uDirectColor;
+	uint uMemoryAddress;
+	uint uUnused2;
+	ushort uUnused3;
+	//VBE 3.0, for linear memory:
+	ushort uLinearBytesPerLine;
+	byte uLinearPages[2];
+	VBECOLOR LinearRed;
+	VBECOLOR LinearGreen;
+	VBECOLOR LinearBlue;
+} __attribute__((packed)) VBEMODEINFO;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The top left is the pixel that it points at. X is the border, and the dots are the inside.
+static const char sPointer[POINTER_HEIGHT][POINTER_WIDTH + 1] = {
+	"X           ",
+	"XX          ",
+	"X.X         ",
+	"X..X        ",
+	"X...X       ",
+	"X....X      ",
+	"X.....X     ",
+	"X......X    ",
+	"X.......X   ",
+	"X........X  ",
+	"X.........X ",
+	"X......XXXXX",
+	"X...X..X    ",
+	"X..X X..X   ",
+	"X.X  X..X   ",
+	"XX    X..X  ",
+	"X     X..X  ",
+	"       X..X ",
+	"       XXX  "
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static GraphicsScreen gGraphics;
+GraphicsScreen *Graphics = &gGraphics;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static bool CallVBE(uint uFunction, uint uBX, uint uCX, uint uBufferAddress)
+{
+	BIOSREGS Regs;
+	memset(&Regs, 0, sizeof(Regs));
+	Regs.eax = uFunction;
+	Regs.ebx = uBX;
+	Regs.ecx = uCX;
+	Regs.es = BIOS_SEGMENT(uBufferAddress);
+	CallBIOS(BIOS_INT_VIDEO, &Regs);
+	return (Regs.eax & 0xFFFF) == VBE_SUCCESS;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Keeps one mode for each size, the one with the most colors.
+void GraphicsScreen::AddMode(const VIDEOMODE *pMode)
+{
+	uint uIndex = 0;
+	while(uIndex < this->uModeCount
+		&& (this->Modes[uIndex].Size.uWidth != pMode->Size.uWidth || this->Modes[uIndex].Size.uHeight != pMode->Size.uHeight))
+	{
+		uIndex++;
+	}
+
+	if(uIndex == MAX_GRAPHICS_MODES || (uIndex < this->uModeCount && this->Modes[uIndex].Size.uBitsPerPixel >= pMode->Size.uBitsPerPixel))
+	{
+		return;
+	}
+	if(uIndex == this->uModeCount)
+	{
+		this->uModeCount++;
+	}
+	memcpy(&this->Modes[uIndex], pMode, sizeof(VIDEOMODE));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static bool IsValidColor(const VBECOLOR *pColor, uint uBitsPerPixel)
+{
+	return pColor->uBits >= 1 && pColor->uBits <= 8 && pColor->uPosition + pColor->uBits <= uBitsPerPixel;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void GraphicsScreen::FindModes(void)
+{
+	if(this->bModesKnown)
+	{
+		return;
+	}
+	this->bModesKnown = true;
+
+	VBEINFO *pInfo = (VBEINFO *)BIOS_BUFFER_ADDRESS;
+	memset(pInfo, 0, BIOS_BUFFER_SIZE);
+	memcpy(pInfo->sSignature, "VBE2", 4); //Asks for the information of version 2.0 and newer.
+
+	if(!CallVBE(0x4F00, 0, 0, BIOS_BUFFER_ADDRESS) || strncmp(pInfo->sSignature, "VESA", 4) != 0 || pInfo->uVersion < 0x0200)
+	{
+		return;
+	}
+
+	//Copy the list, the BIOS is allowed to reuse its memory in the next call.
+	static ushort uNumbers[MAX_LISTED_MODES];
+	const ushort *pList = (const ushort *)BIOS_LINEAR(pInfo->uModesSegment, pInfo->uModesOffset);
+	const ushort uVersion = pInfo->uVersion;
+	uint uCount = 0;
+
+	if((uint)pList < MEMORY_PAGE_SIZE)
+	{
+		return; //Not a valid address, and it is not mapped.
+	}
+	while(uCount < MAX_LISTED_MODES && pList[uCount] != VBE_LIST_END)
+	{
+		uNumbers[uCount] = pList[uCount];
+		uCount++;
+	}
+
+	for(uint uIndex = 0; uIndex < uCount; uIndex++)
+	{
+		VBEMODEINFO *pMode = (VBEMODEINFO *)MODE_INFO_ADDRESS;
+		memset(pMode, 0, 256);
+
+		if(!CallVBE(0x4F01, 0, uNumbers[uIndex], MODE_INFO_ADDRESS)
+			|| (pMode->uAttributes & VBE_MODE_REQUIRED) != VBE_MODE_REQUIRED
+			|| pMode->uMemoryModel != VBE_MODEL_DIRECT_COLOR
+			|| pMode->uBitsPerPixel < 15 || pMode->uBitsPerPixel > 32
+			|| !pMode->uMemoryAddress)
+		{
+			continue;
+		}
+
+		VIDEOMODE Mode;
+		memset(&Mode, 0, sizeof(Mode));
+		Mode.Size.uWidth = pMode->uWidth;
+		Mode.Size.uHeight = pMode->uHeight;
+		Mode.Size.uBitsPerPixel = pMode->uBitsPerPixel;
+		Mode.uNumber = uNumbers[uIndex];
+		Mode.uMemoryAddress = pMode->uMemoryAddress;
+		Mode.uBytesPerLine = pMode->uBytesPerLine;
+		Mode.Red = pMode->Red;
+		Mode.Green = pMode->Green;
+		Mode.Blue = pMode->Blue;
+
+		if(uVersion >= 0x0300 && pMode->uLinearBytesPerLine && pMode->LinearRed.uBits)
+		{
+			Mode.uBytesPerLine = pMode->uLinearBytesPerLine;
+			Mode.Red = pMode->LinearRed;
+			Mode.Green = pMode->LinearGreen;
+			Mode.Blue = pMode->LinearBlue;
+		}
+
+		if(Mode.Size.uWidth < 1 || Mode.Size.uHeight < 1
+			|| Mode.uBytesPerLine < Mode.Size.uWidth * ((Mode.Size.uBitsPerPixel + 7) / 8)
+			|| Mode.uBytesPerLine * Mode.Size.uHeight > DEVICE_MAX_BYTES
+			|| !IsValidColor(&Mode.Red, Mode.Size.uBitsPerPixel)
+			|| !IsValidColor(&Mode.Green, Mode.Size.uBitsPerPixel)
+			|| !IsValidColor(&Mode.Blue, Mode.Size.uBitsPerPixel))
+		{
+			continue;
+		}
+
+		this->AddMode(&Mode);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool GraphicsScreen::GetMode(uint uIndex, GRAPHICSMODE *pOut)
+{
+	this->FindModes();
+	if(uIndex >= this->uModeCount)
+	{
+		return false;
+	}
+	memcpy(pOut, &this->Modes[uIndex].Size, sizeof(GRAPHICSMODE));
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void GraphicsScreen::SetTextMode(void)
+{
+	Mouse->Stop();
+	this->bPointerVisible = false;
+	this->bPointerDrawn = false; //It disappears together with everything else.
+
+	BIOSREGS Regs;
+	memset(&Regs, 0, sizeof(Regs));
+	Regs.eax = Consoles::Get(0)->Text.GetTextMode(); //AH = 0, set the mode. Every console has the same.
+	CallBIOS(BIOS_INT_VIDEO, &Regs);
+
+	this->pCurrent = NULL;
+	Serial->Log("Text mode");
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool GraphicsScreen::Start(uint uWidth, uint uHeight)
+{
+	this->FindModes();
+
+	for(uint uIndex = 0; uIndex < this->uModeCount; uIndex++)
+	{
+		VIDEOMODE *pMode = &this->Modes[uIndex];
+		if(pMode->Size.uWidth != uWidth || pMode->Size.uHeight != uHeight)
+		{
+			continue;
+		}
+
+		this->ShowPointer(false);
+
+		byte *pMemory = (byte *)Paging_MapDevice(pMode->uMemoryAddress, pMode->uBytesPerLine * uHeight);
+		if(!pMemory)
+		{
+			//The memory of the previous mode may no longer be mapped.
+			if(this->pCurrent)
+			{
+				this->SetTextMode();
+			}
+			return false;
+		}
+
+		if(!CallVBE(0x4F02, pMode->uNumber | VBE_USE_LINEAR_MEMORY, 0, BIOS_BUFFER_ADDRESS))
+		{
+			this->SetTextMode(); //There is no way to know what state the failed call has left.
+			return false;
+		}
+
+		this->pCurrent = pMode;
+		this->pVideoMemory = pMemory;
+		Mouse->Start(uWidth, uHeight);
+		Serial->Log("Graphics mode: %u x %u, %u bits per pixel", uWidth, uHeight, pMode->Size.uBitsPerPixel);
+		return true;
+	}
+
+	return false;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void GraphicsScreen::Stop(void)
+{
+	Consoles::StopGraphics(Consoles::Current());
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint GraphicsScreen::ScreenBytes(void)
+{
+	return this->pCurrent ? this->pCurrent->uBytesPerLine * this->pCurrent->Size.uHeight : 0;
+}
+
+//The pointer must be hidden.
+void GraphicsScreen::SaveScreen(byte *pOut)
+{
+	memcpy(pOut, this->pVideoMemory, this->ScreenBytes());
+}
+
+void GraphicsScreen::RestoreScreen(const byte *pIn)
+{
+	memcpy(this->pVideoMemory, pIn, this->ScreenBytes());
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool GraphicsScreen::GetCurrentMode(GRAPHICSMODE *pOut)
+{
+	if(!this->pCurrent)
+	{
+		return false;
+	}
+	memcpy(pOut, &this->pCurrent->Size, sizeof(GRAPHICSMODE));
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool GraphicsScreen::IsValid(const GRAPHICSIMAGE *pImage)
+{
+	return this->pCurrent
+		&& pImage->uWidth > 0 && pImage->uWidth <= this->pCurrent->Size.uWidth
+		&& pImage->uHeight > 0 && pImage->uHeight <= this->pCurrent->Size.uHeight
+		&& pImage->uX <= this->pCurrent->Size.uWidth - pImage->uWidth
+		&& pImage->uY <= this->pCurrent->Size.uHeight - pImage->uHeight;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Takes the highest bits of a color, and puts them where the card wants them.
+static inline uint ConvertColor(uint uColor, const VBECOLOR *pColor)
+{
+	return ((uColor & 0xFF) >> (8 - pColor->uBits)) << pColor->uPosition;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint GraphicsScreen::GetPixelValue(uint uColor)
+{
+	return ConvertColor(uColor >> 16, &this->pCurrent->Red)
+		| ConvertColor(uColor >> 8, &this->pCurrent->Green)
+		| ConvertColor(uColor, &this->pCurrent->Blue);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void GraphicsScreen::ErasePointer(void)
+{
+	if(!this->bPointerDrawn)
+	{
+		return;
+	}
+	this->bPointerDrawn = false;
+
+	const uint uPixelBytes = (this->pCurrent->Size.uBitsPerPixel + 7) / 8;
+	for(uint uLine = 0; uLine < this->uDrawnHeight; uLine++)
+	{
+		byte *pOut = this->pVideoMemory + ((this->uDrawnY + uLine) * this->pCurrent->uBytesPerLine) + (this->uDrawnX * uPixelBytes);
+		memcpy(pOut, this->uSavedPixels + (uLine * POINTER_WIDTH * uPixelBytes), this->uDrawnWidth * uPixelBytes);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void GraphicsScreen::DrawPointer(void)
+{
+	const uint uPixelBytes = (this->pCurrent->Size.uBitsPerPixel + 7) / 8;
+	const uint uBorder = this->GetPixelValue(0x00000000);
+	const uint uInside = this->GetPixelValue(0x00FFFFFF);
+
+	this->uDrawnX = this->iPointerX;
+	this->uDrawnY = this->iPointerY;
+	this->uDrawnWidth = this->pCurrent->Size.uWidth - this->uDrawnX;
+	this->uDrawnHeight = this->pCurrent->Size.uHeight - this->uDrawnY;
+	if(this->uDrawnWidth > POINTER_WIDTH)
+	{
+		this->uDrawnWidth = POINTER_WIDTH;
+	}
+	if(this->uDrawnHeight > POINTER_HEIGHT)
+	{
+		this->uDrawnHeight = POINTER_HEIGHT;
+	}
+
+	for(uint uLine = 0; uLine < this->uDrawnHeight; uLine++)
+	{
+		byte *pOut = this->pVideoMemory + ((this->uDrawnY + uLine) * this->pCurrent->uBytesPerLine) + (this->uDrawnX * uPixelBytes);
+		memcpy(this->uSavedPixels + (uLine * POINTER_WIDTH * uPixelBytes), pOut, this->uDrawnWidth * uPixelBytes);
+
+		for(uint uPixel = 0; uPixel < this->uDrawnWidth; uPixel++)
+		{
+			const char cPixel = sPointer[uLine][uPixel];
+			if(cPixel != ' ')
+			{
+				memcpy(pOut + (uPixel * uPixelBytes), (cPixel == 'X') ? &uBorder : &uInside, uPixelBytes);
+			}
+		}
+	}
+	this->bPointerDrawn = true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void GraphicsScreen::MovePointer(int iX, int iY)
+{
+	this->iPointerX = iX;
+	this->iPointerY = iY;
+
+	if(this->bPointerVisible && !this->bDrawing)
+	{
+		this->ErasePointer();
+		this->DrawPointer();
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void GraphicsScreen::ShowPointer(bool bShow)
+{
+	if(!this->pCurrent || bShow == this->bPointerVisible)
+	{
+		return;
+	}
+
+	StopInterrupts();
+	this->bPointerVisible = bShow;
+	if(bShow)
+	{
+		this->DrawPointer();
+	}
+	else{
+		this->ErasePointer();
+	}
+	StartInterrupts();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool GraphicsScreen::IsUnderPointer(const GRAPHICSIMAGE *pImage)
+{
+	return this->bPointerDrawn
+		&& pImage->uX < this->uDrawnX + this->uDrawnWidth && this->uDrawnX < pImage->uX + pImage->uWidth
+		&& pImage->uY < this->uDrawnY + this->uDrawnHeight && this->uDrawnY < pImage->uY + pImage->uHeight;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void GraphicsScreen::Draw(const GRAPHICSIMAGE *pImage)
+{
+	//The pointer stays where it is until this is done, so that it does not save or overwrite half finished pixels.
+	StopInterrupts();
+	this->bDrawing = true;
+	if(this->IsUnderPointer(pImage))
+	{
+		this->ErasePointer();
+	}
+	StartInterrupts();
+
+	const uint uPixelBytes = (this->pCurrent->Size.uBitsPerPixel + 7) / 8;
+	const bool bSameFormat = uPixelBytes == 4
+		&& this->pCurrent->Red.uBits == 8 && this->pCurrent->Red.uPosition == 16
+		&& this->pCurrent->Green.uBits == 8 && this->pCurrent->Green.uPosition == 8
+		&& this->pCurrent->Blue.uBits == 8 && this->pCurrent->Blue.uPosition == 0;
+
+	for(uint uLine = pImage->uY; uLine < pImage->uY + pImage->uHeight; uLine++)
+	{
+		const uint *pIn = pImage->pPixels + (uLine * this->pCurrent->Size.uWidth) + pImage->uX;
+		byte *pOut = this->pVideoMemory + (uLine * this->pCurrent->uBytesPerLine) + (pImage->uX * uPixelBytes);
+
+		if(bSameFormat)
+		{
+			memcpy(pOut, pIn, pImage->uWidth * sizeof(uint));
+			continue;
+		}
+
+		for(uint uPixel = 0; uPixel < pImage->uWidth; uPixel++)
+		{
+			uint uValue = this->GetPixelValue(*pIn++);
+
+			for(uint uByte = 0; uByte < uPixelBytes; uByte++)
+			{
+				*pOut++ = (byte)uValue;
+				uValue >>= 8;
+			}
+		}
+	}
+
+	StopInterrupts();
+	this->bDrawing = false;
+	if(this->bPointerVisible && (!this->bPointerDrawn
+		|| this->uDrawnX != (uint)this->iPointerX || this->uDrawnY != (uint)this->iPointerY))
+	{
+		this->MovePointer(this->iPointerX, this->iPointerY);
+	}
+	StartInterrupts();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool GraphicsScreen::GetFont(void *pOut)
+{
+	BIOSREGS Regs;
+	memset(&Regs, 0, sizeof(Regs));
+	Regs.eax = 0x1130;	//Get information about a font,
+	Regs.ebx = 0x0600;	//	the one of 8 x 16 pixels.
+	CallBIOS(BIOS_INT_VIDEO, &Regs);
+
+	const uint uAddress = BIOS_LINEAR(Regs.es, Regs.ebp & 0xFFFF);
+	if(uAddress < MEMORY_PAGE_SIZE || uAddress > 0x100000ul - GRAPHICS_FONT_BYTES)
+	{
+		return false;
+	}
+	memcpy(pOut, (const void *)uAddress, GRAPHICS_FONT_BYTES);
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

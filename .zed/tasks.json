@@ -1,0 +1,43 @@
+[
+  {
+    "label": "TediOS: Build",
+    "command": "cmd",
+    "args": ["/c", ".\\Build.bat"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  },
+  {
+    "label": "TediOS: Build kernel only",
+    "command": "cmd",
+    "args": ["/c", ".\\Build.bat"],
+    "cwd": "$ZED_WORKTREE_ROOT/Source/Apps/Kernel",
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  },
+  {
+    "label": "TediOS: Build shell only",
+    "command": "cmd",
+    "args": ["/c", ".\\Build.bat"],
+    "cwd": "$ZED_WORKTREE_ROOT/Source/Apps/Shell",
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  },
+  {
+    "label": "TediOS: Build and run in Hyper-V",
+    "command": "cmd",
+    "args": ["/c", ".\\BuildAndRunHyperV.bat"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    // It runs until the virtual machine is turned off, and starting it again does that.
+    "allow_concurrent_runs": true,
+    "reveal": "always"
+  },
+  {
+    "label": "TediOS: Build and run in Bochs",
+    "command": "cmd",
+    "args": ["/c", ".\\BuildAndRunBOCHS.bat"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  }
+]

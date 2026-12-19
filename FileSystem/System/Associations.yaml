@@ -1,0 +1,15 @@
+# Which programs open which files, for Desktop and Explore. It is read each time a file is opened, so a change works at once.
+#
+# extensions: the ends of the names, without the dot. Capitals do not matter. The first association that fits is used.
+# programs:   names found like the shell finds them (PATH, .BXE added), or complete paths. The first one opens the file, all of them are
+#             in the menu "Open with". The program gets the path of the file.
+# The form "Open with" writes this file again when it remembers a choice, without the comments.
+
+associations:
+  # Pictures
+  - extensions: [png, bmp]
+    programs: [ImageView, Paint]
+
+  # Text files
+  - extensions: [txt, log, md, ini, csv, json, yaml, xml, bat, lnk]
+    programs: [Notepad]

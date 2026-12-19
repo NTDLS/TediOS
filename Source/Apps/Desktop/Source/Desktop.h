@@ -1,0 +1,246 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _DESKTOP_APP_H_
+#define _DESKTOP_APP_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Desktop: the desktop, with icons and a taskbar. The taskbar shows the windows of the programs that Desktop started,
+        and those that they started, like from the command line of Cmd. "Task" at its left opens a menu with the shortcuts of AppData\Desktop\Menu, "Run..." to
+        start a program by its name, and "Exit" to end Desktop and the programs on it. CTRL+C does not end it.
+        See Documentation/Guide/Desktop.md.
+
+    Background  The whole screen above the taskbar, below every other window, with the icons of
+                AppData\Desktop\Contents: an IconView.
+    IconView    The icons: a double click opens one, the right button shows its menu, and they can be dragged to another place of the grid, which is
+                kept in AppData\Desktop\Layout.yaml.
+    Taskbar     Always on top, and a click on it leaves the keys with the active window: a click on the button of a
+                window activates it, minimizes it when it is active, and shows it again when it is minimized.
+    RunForm     Asks for the name of a program, and starts it.
+    Shortcut.cpp  The files that Desktop shows, shortcuts (*.lnk), and opening them.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../Common/Forms/Forms.h"
+#include "../../../Common/Imaging/Icons.h"
+#include "../../../Common/Associations/OpenWith.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define TASKBAR_HEIGHT		34
+#define MAX_PROGRAMS		32		//Started by Desktop and still running.
+#define MAX_TASK_BUTTONS	32
+#define MAX_MENU_DEPTH		8		//Folders in folders of Menu.
+
+#define SHORTCUT_EXTENSION	".lnk"
+#define DESKTOP_CONTENTS	"Contents"
+#define DESKTOP_MENU		"Menu"
+#define DESKTOP_LAYOUT		"Layout.yaml"
+
+class Taskbar;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//  Shortcut.cpp
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//What a .lnk file says. Only the program is needed.
+struct Shortcut {
+	char sName[FILE_MAX_NAME];				//name: what is shown, "" for the name of the file.
+	char sProgram[PROGRAM_MAX_PATH];		//program: a name found like the shell finds it, or a path.
+	char sArguments[PROGRAM_MAX_ARGUMENTS];	//arguments
+	char sFolder[PROGRAM_MAX_PATH];			//folder: the current folder of the program, "" for Desktop's.
+	char sIcon[PROGRAM_MAX_PATH];			//icon: the name of an icon of System\Icons, or the path of a PNG file.
+};
+
+#define ENTRY_SHORTCUT		0
+#define ENTRY_FOLDER		1
+#define ENTRY_PROGRAM		2	//A .BXE
+#define ENTRY_FILE			3	//Anything else: System\Associations.yaml says what opens it.
+
+//A file or a folder of Contents or Menu, as Desktop shows it.
+struct DesktopEntry {
+	char sPath[PROGRAM_MAX_PATH];
+	char sFile[FILE_MAX_NAME];		//The name of the file, which Layout.yaml uses.
+	char sLabel[FILE_MAX_NAME];		//What is shown.
+	uint uKind;						//ENTRY_*
+	const Image *pIcon;				//NULL if there is none.
+	Image *pOwnIcon;				//A PNG file that a shortcut names, freed with the entry.
+	int iColumn;					//The place on the desktop, -1 when it has none yet.
+	int iRow;
+};
+
+namespace DesktopFiles {
+	//A folder of AppData\Desktop, like "C:\AppData\Desktop\Menu": next to the folder of Desktop, or on C:.
+	//sSub NULL for AppData\Desktop itself.
+	void Folder(const char *sSub, char *sOut);
+
+	//False with the reason in sError when it can not be read or names no program.
+	bool LoadShortcut(const char *sPath, Shortcut *pOut, char *sError, uint uErrorSize);
+
+	//The files and folders in sFolder, folders first, each in the order of its label. Icons of iIconSize pixels.
+	//NULL and 0 when there are none. FreeEntries() frees them.
+	DesktopEntry *ReadEntries(const char *sFolder, int iIconSize, uint *pCount);
+	void FreeEntries(DesktopEntry *pEntries, uint uCount);
+
+	//Starts what the entry is for: the program of a shortcut, a program, Explore for a folder, or the program for a file.
+	//Shows a message on pOwner when it fails. Programs that start get a button on the taskbar.
+	bool Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTaskbar);
+	//Starts sProgram, a complete path, with the file sFile. A shortcut is a file too: that opens the shortcut itself.
+	bool OpenWith(const char *sProgram, const char *sFile, Form *pOwner, Taskbar *pTaskbar);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+class RunForm : public Form {
+public:
+	RunForm(Taskbar *pTaskbar);
+	void Open(void);			//Empty, in the middle of the screen.
+
+private:
+	void OnOk(Component *pSender);
+	void OnCancel(Component *pSender);
+
+	Taskbar *pTaskbar;
+	Label Prompt;
+	TextBox Command;
+	Label Error;
+	Button Ok;
+	Button Cancel;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The button of one window on the taskbar.
+class TaskButton : public Button {
+public:
+	TaskButton(void);
+	void Update(const SYSWINDOWINFO *pInfo);
+
+	uint uWindow;
+	uint uState;
+	bool bActive;		//The window has the keys.
+
+protected:
+	virtual void OnPaint(Painter *pPainter);
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+class Taskbar : public Form {
+public:
+	Taskbar(void);
+	virtual ~Taskbar(void);
+
+	void Started(uint uProgramId);	//A program that Desktop started: its windows get buttons.
+
+protected:
+	virtual void OnPaint(Painter *pPainter);
+	virtual void OnDesktopChanged(uint uWindow);
+
+private:
+	void Refresh(void);				//The buttons, from the windows on the desktop.
+
+	void SetButtonCount(uint uCount);
+	bool IsStarted(uint uProgramId);
+	void UpdateClock(void);
+
+	//The menu, from AppData\Desktop\Menu, read again each time it opens.
+	void BuildMenu(void);
+	void AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth);
+	void FreeMenuEntries(void);
+
+	void OnTask(Component *pSender);
+	void OnMenuEntry(Component *pSender);
+	void OnRun(Component *pSender);
+	void OnExit(Component *pSender);
+	void OnWindowButton(Component *pSender);
+	void OnTick(Component *pSender);
+
+	Button Task;
+	ContextMenu Menu;
+	Label Clock;
+	Timer Ticker;
+	RunForm Run;
+
+	TaskButton *pButtons[MAX_TASK_BUTTONS];
+	uint uButtonCount;
+	bool IsDescendant(uint uProgramId);	//Started by a program in uPrograms, or by one that it started, and so on.
+	uint uPrograms[MAX_PROGRAMS];
+	uint uProgramCount;
+
+	//The entries that the items of the menu point to, a block for each folder.
+	struct MenuBlock {
+		DesktopEntry *pEntries;
+		uint uCount;
+		MenuBlock *pNext;
+	};
+	MenuBlock *pMenuBlocks;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The icons of the desktop, on a grid of cells. Drawn on the color of the desktop.
+class IconView : public Control {
+public:
+	IconView(Taskbar *pTaskbar);
+	virtual ~IconView(void);
+
+	void Reload(void);				//From Contents and Layout.yaml.
+
+protected:
+	virtual void OnPaint(Painter *pPainter);
+	virtual void OnMouseDown(const MOUSEEVENT *pMouse);
+	virtual void OnMouseMove(const MOUSEEVENT *pMouse);
+	virtual void OnMouseUp(const MOUSEEVENT *pMouse);
+	virtual void OnDoubleClick(void);
+	virtual bool OnKeyDown(const KEYPRESS *pKey);
+
+private:
+	int Columns(void);
+	int Rows(void);
+	Rect CellRect(int iColumn, int iRow);
+	int EntryAt(int iX, int iY);				//-1 if there is none.
+	int EntryInCell(int iColumn, int iRow);		//-1 if the cell is free.
+	void Place(void);							//Gives the entries without a place the first free cells.
+	void LoadLayout(void);
+	bool SaveLayout(void);
+	uint FolderSignature(void);					//Changes when the files of Contents change.
+	void DrawEntry(Painter *pPainter, const DesktopEntry *pEntry, int iX, int iY, bool bSelected, uint uOpacity);
+	void OnCheck(Component *pSender);
+	void OnOpen(Component *pSender);
+	void OnOpenWith(Component *pSender);
+
+	Taskbar *pTaskbar;
+	DesktopEntry *pEntries;
+	uint uCount;
+	int iSelected;			//-1 for none.
+	uint uSignature;
+	Timer Checker;			//Looks for new files in Contents.
+	ContextMenu Menu;		//Of the icon that is selected.
+	OpenWithMenu OpenWith;
+
+	//Dragging an icon.
+	bool bPressed;
+	bool bDragging;
+	int iPressX;
+	int iPressY;
+	int iMouseX;
+	int iMouseY;
+	int iGrabX;				//Where the icon was taken, in its cell.
+	int iGrabY;
+	int iPressedEntry;		//Of the last press, for the double click.
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+class Background : public Form {
+public:
+	Background(Taskbar *pTaskbar);
+
+	IconView View;
+
+protected:
+	virtual void OnPaint(Painter *pPainter);
+	virtual void OnResize(void);
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

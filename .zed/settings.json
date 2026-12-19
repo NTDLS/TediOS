@@ -1,0 +1,21 @@
+{
+  // Files that Zed does not show or search. This replaces the default list of Zed,
+  // so the first part repeats those defaults.
+  "file_scan_exclusions": [
+    "**/.git",
+    "**/.svn",
+    "**/.hg",
+    "**/.jj",
+    "**/.sl",
+    "**/.repo",
+    "**/CVS",
+    "**/.DS_Store",
+    "**/Thumbs.db",
+    "**/.classpath",
+    "**/.settings",
+
+    // Temporary files of the build.
+    "**/*.o",
+    "**/*.obj"
+  ]
+}

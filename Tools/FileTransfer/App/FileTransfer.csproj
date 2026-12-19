@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net10.0-windows</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<UseWindowsForms>true</UseWindowsForms>
+		<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+		<RootNamespace>FileTransfer</RootNamespace>
+		<AssemblyTitle>FileTransfer</AssemblyTitle>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Protocol\FileTransfer.Protocol.csproj" />
+	</ItemGroup>
+
+</Project>

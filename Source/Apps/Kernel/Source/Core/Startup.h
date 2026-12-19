@@ -1,0 +1,32 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _STARTUP_H_
+#define _STARTUP_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The messages that are shown while the kernel starts, such as "Initializing [Memory]: OK".
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/Types.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+typedef struct _tag_Initialize_Status_Text {
+    ushort ibX;
+    ushort ibY;
+    ushort iaX;
+    ushort iaY;
+} INITSTATTEXT, *LPINITSTATTEXT;
+
+void BeginInitText(INITSTATTEXT *pIST, const char *sText);
+bool EndInitText(INITSTATTEXT *pIST, bool bResult);
+bool EndInitText(INITSTATTEXT *pIST, bool bResult, bool bCritical); //Stops if it is critical and failed.
+
+//Shows the Blue Screen of Death if a part that can not be missed has failed.
+#define CriticalInit(sText, bResult) CriticalInitEx(__FILE__, __FUNCTION__, __LINE__, sText, bResult)
+void CriticalInitEx(const char *sFile, const char *sProc, uint ulLine, const char *sText, bool bResult);
+
+bool VisualSpin(int iCount); //A short animation.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

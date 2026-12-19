@@ -1,0 +1,234 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FILEMANAGER_CPP_
+#define _FILEMANAGER_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Files and folders on all disks. Passes each call on to the file system of that disk: CDFileSystem for the CD drive, and
+        SimpleFileSystem for everything else.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/STDLib.H"
+#include "../../../../Common/String.H"
+
+#include "CDFileSystem.h"
+#include "FileManager.h"
+#include "SimpleFileSystem.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define CD_HANDLE	0x10000ul	//Added to the handles of CDFileSystem, to tell them apart.
+
+FileManager *Files = NULL;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::IsCD(const char *sPath)
+{
+	return CD->IsPresent() && ToUpper(sPath[0]) == CD_DISK_LETTER && sPath[1] == ':';
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Remembers the error of the file system that was used last.
+uint FileManager::Result(uint uResult, bool bIsCD)
+{
+	this->uLastError = bIsCD ? CDFS->LastError() : SFS->LastError();
+	return uResult;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::ReadOnly(void)
+{
+	this->uLastError = SFSERROR_READ_ONLY;
+	return false;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint FileManager::LastError(void)
+{
+	return this->uLastError;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint FileManager::OpenFile(const char *sPath, uint uMode)
+{
+	if(this->IsCD(sPath))
+	{
+		const uint uHandle = this->Result(CDFS->OpenFile(sPath, uMode), true);
+		return uHandle ? (uHandle | CD_HANDLE) : 0;
+	}
+	return this->Result(SFS->OpenFile(sPath, uMode), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Keeps the last error, to be able to close a file after one.
+bool FileManager::CloseFile(uint uHandle)
+{
+	const bool bIsCD = (uHandle & CD_HANDLE) != 0;
+	const bool bResult = bIsCD ? CDFS->CloseFile(uHandle & ~CD_HANDLE) : SFS->CloseFile(uHandle);
+	return bResult || this->Result(false, bIsCD);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint FileManager::ReadFile(uint uHandle, void *pOut, uint uBytes)
+{
+	if(uHandle & CD_HANDLE)
+	{
+		return this->Result(CDFS->ReadFile(uHandle & ~CD_HANDLE, pOut, uBytes), true);
+	}
+	return this->Result(SFS->ReadFile(uHandle, pOut, uBytes), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint FileManager::WriteFile(uint uHandle, const void *pIn, uint uBytes)
+{
+	if(uHandle & CD_HANDLE)
+	{
+		return this->ReadOnly();
+	}
+	return this->Result(SFS->WriteFile(uHandle, pIn, uBytes), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::SeekFile(uint uHandle, uint uPosition)
+{
+	if(uHandle & CD_HANDLE)
+	{
+		return this->Result(CDFS->SeekFile(uHandle & ~CD_HANDLE, uPosition), true);
+	}
+	return this->Result(SFS->SeekFile(uHandle, uPosition), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::GetFileInfo(const char *sPath, SYSFILEINFO *pOut)
+{
+	if(this->IsCD(sPath))
+	{
+		return this->Result(CDFS->GetFileInfo(sPath, pOut), true);
+	}
+	return this->Result(SFS->GetFileInfo(sPath, pOut), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::DeleteFile(const char *sPath)
+{
+	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->DeleteFile(sPath), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::CreateFolder(const char *sPath)
+{
+	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->CreateFolder(sPath), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::DeleteFolder(const char *sPath)
+{
+	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->DeleteFolder(sPath), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint FileManager::ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
+{
+	if(this->IsCD(sPath))
+	{
+		return this->Result(CDFS->ReadFolder(sPath, uPosition, pOut, uMaxCount), true);
+	}
+	return this->Result(SFS->ReadFolder(sPath, uPosition, pOut, uMaxCount), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::GetFreeSpace(const char *sPath, uint *uBytes)
+{
+	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->GetFreeSpace(sPath, uBytes), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::WriteBootCode(const char *sPath, const byte *pCode, uint uBytes)
+{
+	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->WriteBootCode(sPath, pCode, uBytes), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::Rename(const char *sFrom, const char *sTo)
+{
+	if(this->IsCD(sFrom))
+	{
+		return this->ReadOnly();
+	}
+	if(this->IsCD(sTo))
+	{
+		this->uLastError = SFSERROR_NOT_SAME_DISK;
+		return false;
+	}
+	return this->Result(SFS->Rename(sFrom, sTo), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::SetFileTime(const char *sPath, const SYSFILETIME *pModified)
+{
+	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->SetFileTime(sPath, pModified), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The disks of SimpleFileSystem and the CD drive, by letter.
+uint FileManager::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
+{
+	uint uCount = SFS->ListDisks(pOut, uMaxCount);
+
+	if(CD->IsPresent() && uCount < uMaxCount)
+	{
+		SYSDISKINFO *pInfo = &pOut[uCount++];
+		memset(pInfo, 0, sizeof(SYSDISKINFO));
+		pInfo->cLetter = CD_DISK_LETTER;
+		pInfo->uType = DISKTYPE_CD;
+		pInfo->bReadOnly = true;
+	}
+
+	//Only a few, so sorting them like this is fast enough.
+	for(uint uFirst = 0; uFirst < uCount; uFirst++)
+	{
+		for(uint uOther = uFirst + 1; uOther < uCount; uOther++)
+		{
+			if(pOut[uOther].cLetter < pOut[uFirst].cLetter)
+			{
+				SYSDISKINFO Swap = pOut[uFirst];
+				pOut[uFirst] = pOut[uOther];
+				pOut[uOther] = Swap;
+			}
+		}
+	}
+
+	this->uLastError = SFSERROR_NONE;
+	return uCount;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+MUTEX gStorageLock;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void FileManager::CloseAllFiles(uint uProcess)
+{
+	CDFS->CloseAllFiles(uProcess);
+	SFS->CloseAllFiles(uProcess);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

@@ -1,0 +1,31 @@
+namespace ProgramBuilder
+{
+    /// <summary>The compilers, linker and assembler, with the full path of each.</summary>
+    internal sealed record Toolchain(
+        string Compiler, string CompilerOptions, string CCompiler, string CCompilerOptions, string Linker, string Assembler)
+    {
+        /// <summary>From the variables that Source\Common\Toolchain.bat sets.</summary>
+        public static Toolchain FromEnvironment()
+        {
+            return new Toolchain(
+                FindProgram("GXX"), GetVariable("CFLAGS"),
+                FindProgram("GCC"), GetVariable("C_FLAGS"),
+                FindProgram("LD"), FindProgram("NASM_EXE"));
+        }
+
+        private static string GetVariable(string name)
+        {
+            return Environment.GetEnvironmentVariable(name)
+                ?? throw new BuildException($"The variable {name} is missing, call Source\\Common\\Toolchain.bat first.");
+        }
+
+        /// <summary>The variable has the full path, or a name that is in one of the folders of PATH.</summary>
+        private static string FindProgram(string variable)
+        {
+            string name = GetVariable(variable);
+            string[] folders = GetVariable("PATH").Split(';', StringSplitOptions.RemoveEmptyEntries);
+            return folders.Select(folder => Path.Combine(folder.Trim('"'), name)).FirstOrDefault(File.Exists)
+                ?? throw new BuildException($"{name} was not found. Source\\Common\\Toolchain.bat says where it should be.");
+        }
+    }
+}

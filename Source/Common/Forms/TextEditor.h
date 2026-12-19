@@ -1,0 +1,126 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FORMS_TEXTEDITOR_H_
+#define _FORMS_TEXTEDITOR_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    TextEditor: text of many lines, with a cursor, a selection, scroll bars, undo and redo. The text is a TextDocument.
+        The clipboard is shared by every TextEditor of the program.
+
+    The keys: the arrows, Home, End, Page Up and Page Down, with Shift to select and with Ctrl by words or to the
+        start and end. Ctrl+Z undo, Ctrl+Y redo, Ctrl+X, Ctrl+C and Ctrl+V the clipboard (and Shift+Delete,
+        Ctrl+Insert, Shift+Insert), Ctrl+A selects all, Insert toggles overwrite. Tab and Shift+Tab with lines
+        selected indent them. A double click selects a word.
+
+        Editor.Document()->LineCount() ...
+        Editor.CursorMoved.Add(this, &EditForm::OnCursorMoved);
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "Control.h"
+#include "ScrollBar.h"
+#include "TextDocument.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define TEXTEDITOR_TAB_SIZE		4
+
+class TextEditor : public Control {
+public:
+	TextEditor(void);
+	virtual ~TextEditor(void);
+
+	//Replaces the text, and forgets the steps to undo. False without memory.
+	bool LoadText(const char *pText, int iLength);
+	TextDocument *Document(void) { return &this->Doc; }
+	bool IsModified(void) { return this->Doc.IsModified(); }
+	void SetSaved(void);		//It is as on the disk now.
+
+	TEXTPOS CursorPosition(void) { return this->Cursor; }
+	bool HasSelection(void) { return TextDocument::Compare(this->Cursor, this->Anchor) != 0; }
+	void SelectAll(void);
+	void GoToLine(int iLine);	//From 1, in the middle of the view.
+
+	bool CanUndo(void) { return this->Doc.CanUndo(); }
+	bool CanRedo(void) { return this->Doc.CanRedo(); }
+	void Undo(void);
+	void Redo(void);
+	void Cut(void);
+	void Copy(void);
+	void Paste(void);
+	void Delete(void);			//The selection, or the character after the cursor.
+	static bool CanPaste(void);
+
+	//Finds the text after the selection, ignoring upper and lower case, and selects it. pWrapped: it started again at
+	//	the top.
+	bool Find(const char *sText, bool *pWrapped);
+	int ReplaceAll(const char *sFind, const char *sReplace);	//How many, one step to undo.
+
+	void SetOverwrite(bool bOverwrite);
+	bool Overwrite(void) { return this->bOverwrite; }
+	void SetLineNumbers(bool bShow);
+	bool LineNumbers(void) { return this->bLineNumbers; }
+
+	EventHandler CursorMoved;	//Or the selection.
+	EventHandler Changed;		//The text, or whether it is modified.
+
+protected:
+	virtual void OnPaint(Painter *pPainter);
+	virtual void OnMouseDown(const MOUSEEVENT *pMouse);
+	virtual void OnMouseMove(const MOUSEEVENT *pMouse);
+	virtual void OnMouseUp(const MOUSEEVENT *pMouse);
+	virtual bool OnMouseWheel(const MOUSEEVENT *pMouse);
+	virtual void OnDoubleClick(void);
+	virtual bool OnKeyDown(const KEYPRESS *pKey);
+	virtual void OnResize(void);
+	virtual void OnGotFocus(void);
+	virtual void OnLostFocus(void);
+
+private:
+	void Layout(void);
+	void OnScroll(Component *pSender);
+	void PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelStart, TEXTPOS SelEnd);
+
+	int ScreenColumn(int iLine, int iColumn);		//Where a byte is on the screen, with the tabs.
+	int ColumnAt(int iLine, int iScreenColumn);		//The byte at a screen column.
+	TEXTPOS PositionAt(int iX, int iY);
+	void GetSelection(TEXTPOS *pStart, TEXTPOS *pEnd);
+	void MoveCursor(TEXTPOS To, bool bExtend, bool bKeepWanted = false);
+	void ScrollToCursor(void);
+	void ScrollTo(int iTopLine, int iLeftColumn);
+	TEXTPOS WordLeft(TEXTPOS Pos);
+	TEXTPOS WordRight(TEXTPOS Pos);
+	void SelectWord(TEXTPOS Pos);
+
+	void TypeText(const char *pText, int iLength, bool bTyping);
+	bool DeleteSelection(void);	//The caller starts the group to undo.
+	void Backspace(void);
+	void DeleteForward(void);
+	void NewLine(void);
+	void Indent(bool bOut);
+	void AfterChange(bool bRecount);
+	void OutOfMemory(void);
+
+	TextDocument Doc;
+	ScrollBar VBar;
+	ScrollBar HBar;
+
+	Rect rText;				//Where the text is, without the gutter and the scroll bars.
+	int iGutterWidth;		//The line numbers, 0 when they are hidden.
+	int iRows;				//Lines that fit.
+	int iColumns;			//Characters that fit.
+	int iTopLine;
+	int iLeftColumn;		//In screen columns.
+	int iLongest;			//The longest line, in bytes.
+	bool bRecount;			//iLongest has to be counted again.
+
+	TEXTPOS Cursor;
+	TEXTPOS Anchor;			//The other end of the selection, the same as Cursor without one.
+	int iWantedColumn;		//The screen column that up and down try to keep.
+	int iLastEdit;			//What the last key did, so that a word typed is one step to undo.
+	bool bOverwrite;
+	bool bLineNumbers;
+	bool bDragging;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

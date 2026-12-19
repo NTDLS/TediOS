@@ -1,0 +1,707 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _COMMON_SYSCALL_H_
+#define _COMMON_SYSCALL_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The contract between the kernel and the programs it runs.
+
+    A program calls the kernel with "int 0x80":
+        EAX = SYS_* number, EBX/ECX/EDX/ESI/EDI = parameters, result is returned in EAX.
+
+    Programs run in user mode (ring 3), which gives these rules:
+        - The kernel never calls back into a program.
+        - The kernel never returns pointers to its own data, it fills in a buffer supplied by the caller.
+        - Programs cannot use privileged instructions or I/O ports, or touch memory that is not theirs.
+            The kernel ends a program that tries.
+
+    Increment SYSCALL_VERSION when changing any number, parameter or structure in this file.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "Types.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define SYSCALL_VERSION			27
+#define SYSCALL_INTERRUPT		0x80
+#define SYSCALL_INVALID			0xFFFFFFFFul //Returned for an unknown SYS_* number.
+#define WAIT_FOREVER			0xFFFFFFFFul //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+enum SYSCALLNUMBER {
+	//Memory:
+	SYS_MEM_GROWHEAP = 1,		//(uint uPages) -> address of the new zeroed pages or NULL
+								//	The first call returns PROGRAM_HEAP_ADDRESS, every next call continues where the last one ended.
+	SYS_MEM_GETINFO,			//(SYSMEMORYINFO *pOut)
+
+	//Screen:
+	SYS_SCREEN_PUTCH,			//(uchar cCharacter, bool bScroll)
+	SYS_SCREEN_PUTS,			//(const char *sText)
+	SYS_SCREEN_GOTOXY,			//(ushort uX, ushort uY)
+	SYS_SCREEN_SETATTRIB,		//(ushort uAttrib)
+	SYS_SCREEN_CLS,				//()
+	SYS_SCREEN_SHOWCURSOR,		//(bool bShow)
+	SYS_SCREEN_GETINFO,			//(SYSSCREENINFO *pOut)
+	SYS_SCREEN_READ,			//(void *pOut, uint uBytes) -> bool
+	SYS_SCREEN_WRITE,			//(const void *pIn, uint uBytes) -> bool
+
+	//Graphics. Every program starts in text mode, and the kernel returns to it when the program ends or starts another one.
+	//	Text that is printed in graphics mode becomes visible after that.
+	SYS_GRAPHICS_GETMODE,		//(uint uIndex, GRAPHICSMODE *pOut) -> bool, false if there are no more modes
+	SYS_GRAPHICS_START,			//(uint uWidth, uint uHeight) -> bool, only the sizes of SYS_GRAPHICS_GETMODE
+	SYS_GRAPHICS_STOP,			//()
+	SYS_GRAPHICS_DRAW,			//(const GRAPHICSIMAGE *pImage) -> bool, false in text mode or if it does not fit on the screen
+	SYS_GRAPHICS_GETFONT,		//(void *pOut) -> bool, the font of the BIOS, GRAPHICS_FONT_BYTES in size
+
+	//Desktops and windows, see "Documentation/Forms/Design.md". A program belongs to the desktop of the program that
+	//	started it. Programs use the Forms library, not these.
+	SYS_DESKTOP_CREATE,			//(uint uWidth, uint uHeight, uint uColor) -> bool. Turns the console of this program into a
+								//	desktop, in a size of SYS_GRAPHICS_GETMODE. False if it is on a desktop already.
+	SYS_DESKTOP_GETINFO,		//(SYSDESKTOPINFO *pOut) -> bool, false if this program is on no desktop.
+	SYS_DESKTOP_LIST,			//(SYSWINDOWINFO *pOut, uint uMaxCount) -> number of windows on the desktop of this program,
+								//	from the top down, also those that did not fit.
+	SYS_DESKTOP_SETWORKAREA,	//(int iX, int iY, uint uWidth, uint uHeight) -> bool. For the owner of the desktop: the
+								//	part of the screen that maximized windows get, all but the taskbar.
+	SYS_WINDOW_CREATE,			//(const WINDOWCREATE *pIn) -> the handle of a new window, 0 if it failed. It is hidden.
+	SYS_WINDOW_DESTROY,			//(uint uWindow) -> bool
+	SYS_WINDOW_SETBOUNDS,		//(uint uWindow, int iX, int iY, uint uWidth, uint uHeight) -> bool. A new size keeps the
+								//	pixels at the top left, and it is shown in that size when it is drawn.
+	SYS_WINDOW_SETSTATE,		//(uint uWindow, uint uState) -> bool, WINDOWSTATE_*. Also for the owner of the desktop.
+	SYS_WINDOW_SETTITLE,		//(uint uWindow, const char *sTitle) -> bool
+	SYS_WINDOW_ACTIVATE,		//(uint uWindow) -> bool. To the top of its layer, it gets the keys. Also for the owner of the
+								//	desktop.
+	SYS_WINDOW_DRAW,			//(uint uWindow, const GRAPHICSIMAGE *pImage) -> bool. The image has the size of the window.
+	SYS_WINDOW_WAITEVENT,		//(WINDOWEVENT *pOut, uint uTimeout) -> bool, false if the time was up or CTRL+C came.
+								//	For all windows of this program.
+
+	//Keyboard:
+	SYS_KBD_GETTEXT,			//(char *sOut, int iMaxSize, int *iOutSize) -> bool, false if CTRL+C cancelled it
+	SYS_KBD_GETKEY,				//(KEYPRESS *pOut, bool bWait) -> bool, false if no key has been pressed and bWait is false
+	SYS_KBD_GETBREAK,			//() -> bool, CTRL+C has been pressed
+	SYS_KBD_SETBREAK,			//(bool bValue) -> previous value
+
+	//Mouse, only in graphics mode:
+	SYS_MOUSE_SHOWPOINTER,		//(bool bShow) -> bool, false if there is no mouse. Every program starts without the pointer.
+	SYS_MOUSE_GETEVENT,			//(MOUSEEVENT *pOut) -> bool, false if nothing has happened. Does not wait.
+
+	SYS_INPUT_WAIT,				//() Waits for a key or a mouse event, which the program can then get without waiting.
+								//	Also returns when CTRL+C has been pressed, see SYS_KBD_GETBREAK.
+
+	//Serial ports, 0 is COM1. The log of the kernel stops while a program uses COM1. The kernel closes the ports when the
+	//	program ends or starts another one.
+	SYS_SERIAL_OPEN,			//(uint uPort) -> bool, false if there is no such port
+	SYS_SERIAL_CLOSE,			//(uint uPort)
+	SYS_SERIAL_READ,			//(uint uPort, void *pOut, uint uBytes) -> bytes read. Does not wait.
+	SYS_SERIAL_WRITE,			//(uint uPort, const void *pIn, uint uBytes) -> bool
+	SYS_SERIAL_WAIT,			//(uint uMilliseconds) Waits until there is something to read, or CTRL+C has been pressed.
+
+	//Time:
+	SYS_TIME_GETTIME,			//(SystemTime *pOut)
+	SYS_TIME_GETDATE,			//(SystemDate *pOut)
+	SYS_TIME_GETTICKS,			//() -> milliseconds since boot
+	SYS_TIME_SLEEP,				//(milliseconds) -> 1, or 0 when CTRL+C ended it early. Uses no CPU meanwhile.
+
+	//Physical disks:
+	SYS_ATA_GETCHANNELCOUNT,	//() -> count
+	SYS_ATA_GETCHANNEL,			//(ushort uChannel, SYSCHANNELINFO *pOut) -> bool
+	SYS_ATA_GETDISK,			//(ushort uChannel, ushort uDisk, ATADISKINFO *pOut) -> bool
+	SYS_ATA_ZEROSECTORS,		//(ushort uChannel, ushort uDisk, uint uStartSector, uint uCount) -> bool, uCount <= 255
+	SYS_ATA_DEBUG,				//()
+
+	//File system:
+	SYS_SFS_GETDISK,			//(const char *sPath, SYSSFSDISKINFO *pOut) -> bool
+	SYS_SFS_FORMATSTEP,			//(ushort uChannel, ushort uDisk, uint uStep, uint *uTotalSteps) -> bool
+								//	Call with uStep from 0 to (uTotalSteps - 1) to format a disk.
+	SYS_SFS_GETFREE,			//(const char *sPath, uint *uBytes) -> bool, free space on the disk
+	SYS_SFS_GETERROR,			//() -> SFSERROR_*, the reason that the last of the calls below failed
+	SYS_SFS_LISTDISKS,			//(SYSDISKINFO *pOut, uint uMaxCount) -> count, all disks with a letter, by letter
+	SYS_SFS_WRITEBOOT,			//(const char *sPath, const void *pCode, uint uBytes) -> bool, writes the boot loader
+								//	"boot\diskboot.bin" to the disk of the path, so that the BIOS can start TediOS from it
+
+	//Files and folders. Paths look like "C:\Folder\File.txt", and always start at the root folder.
+	SYS_FILE_OPEN,				//(const char *sPath, uint uMode) -> handle, or 0 if it failed
+	SYS_FILE_CLOSE,				//(uint uHandle) -> bool
+	SYS_FILE_READ,				//(uint uHandle, void *pOut, uint uBytes) -> bytes read, 0 at the end of the file, or FILE_ERROR
+	SYS_FILE_WRITE,				//(uint uHandle, const void *pIn, uint uBytes) -> bytes written, less than uBytes if it failed
+	SYS_FILE_SEEK,				//(uint uHandle, uint uPosition) -> bool, not past the end of the file
+	SYS_FILE_GETINFO,			//(const char *sPath, SYSFILEINFO *pOut) -> bool, also for folders
+	SYS_FILE_DELETE,			//(const char *sPath) -> bool
+	SYS_DIR_CREATE,				//(const char *sPath) -> bool
+	SYS_DIR_DELETE,				//(const char *sPath) -> bool, only if it is empty
+	SYS_FILE_RENAME,			//(const char *sFrom, const char *sTo) -> bool, renames or moves a file or folder
+								//	Only on the same disk, and never into a file that exists.
+	SYS_FILE_SETTIME,			//(const char *sPath, const SYSFILETIME *pModified) -> bool, when a file or folder was changed
+	SYS_DIR_READ,				//(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount) -> count, 0 at the end
+								//	Start with *uPosition = 0, the kernel updates it. Returns FILE_ERROR if it failed.
+
+	//Programs:
+	SYS_PROGRAM_RUN,			//(const char *sPath, const char *sArguments) -> PROGRAMRESULT, returns when the program ends
+	SYS_PROGRAM_GETARGUMENTS,	//(char *sOut, uint uMaxSize), the text that SYS_PROGRAM_RUN was called with
+	SYS_PROGRAM_GETPATH,		//(char *sOut, uint uMaxSize), the file of the running program, like "C:\APPS\FILEMAN.BXE".
+	SYS_PROGRAM_GETFOLDER,		//(char *sOut, uint uMaxSize), the current folder, like "C:\Folder". Empty if it has none.
+	SYS_PROGRAM_SETFOLDER,		//(const char *sPath) -> bool, a complete path of a folder that exists.
+								//	A program starts in the current folder of the program that started it.
+	SYS_PROGRAM_START,			//(const char *sPath, const char *sArguments, uint *pId) -> PROGRAMRESULT, PROGRAM_EXITED
+								//	if it started. It runs at the same time, on a console of its own: see SYS_PROGRAM_SHOW.
+	SYS_PROGRAM_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROGRAMRESULT of the program when it ended,
+								//	PROGRAM_RUNNING if the time was up or CTRL+C came first. PROGRAM_NOT_FOUND once the
+								//	kernel has freed a started program: wait before it ends to get its result.
+	SYS_PROGRAM_KILL,			//(uint uId) -> bool. Ends the program, and the programs that it runs and waits for. For a
+								//	started program that ended: throws its console away.
+	SYS_PROGRAM_SHOW,			//(uint uId) -> bool. Brings the console of the program to the front, false if there is no
+								//	such program. Alt+F1 goes back to the console of the shell. A started program that
+								//	ended keeps its console until it was shown, see SYS_PROGRAM_LIST.
+	SYS_PROGRAM_LIST,			//(PROGRAMINFO *pOut, uint uMaxCount) -> number of programs, also those that did not fit.
+								//	Started programs that ended and whose console was not shown yet are PROGRAMSTATE_ENDED.
+	SYS_PROGRAM_GETID,			//() -> the id of this program.
+
+	//Hosted consoles: a program that shows the console of another one in its window, like Cmd. Programs use the
+	//	ConsoleView of the Forms library, not these. uId is the program that SYS_CONSOLE_START started, only its host can
+	//	use these. When the host ends, so does that program.
+	SYS_CONSOLE_START,			//(const char *sPath, const char *sArguments, uint *pId) -> PROGRAMRESULT, like
+								//	SYS_PROGRAM_START, but this program is the host of its console. A program on it that
+								//	uses graphics gets the whole screen until it stops.
+	SYS_CONSOLE_GETINFO,		//(uint uId, SYSCONSOLEINFO *pOut) -> bool. After this, the next change of the console posts
+								//	a WINDOWEVENT_CONSOLE. False once it was killed, its text is gone then.
+	SYS_CONSOLE_READ,			//(uint uId, uint uLine, uint uCount, ushort *pOut) -> bool. Lines as SYSCONSOLEINFO counts
+								//	them, uWidth characters each: the low byte is the character, the high one its colors.
+	SYS_CONSOLE_SENDKEY,		//(uint uId, const KEYPRESS *pKey) -> bool, false if it ended or does not read its keys.
+	SYS_CONSOLE_BREAK,			//(uint uId) -> bool. CTRL+C, for the program that runs on the console now.
+
+	//Threads of a program. They share its memory, files and console, and run on all CPUs at once. Use CreateThread()
+	//	and the MUTEX and EVENT of "Common/Program/API.h", which only make these calls when a thread has to wait.
+	SYS_THREAD_CREATE,			//(uint uEntryAddress, uint uStackAddress, uint *pId) -> bool. The thread starts at the
+								//	entry address with esp at the stack address. The program provides the stack.
+	SYS_THREAD_EXIT,			//(int iExitCode), ends this thread. The program ends when its last thread did, or when
+								//	any thread calls SYS_PROGRAM_EXIT or crashes.
+	SYS_THREAD_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROGRAMRESULT: PROGRAM_EXITED once the
+								//	thread ended, then its id is gone. PROGRAM_RUNNING if the time was up or CTRL+C came,
+								//	PROGRAM_NOT_FOUND if this program has no such thread.
+	SYS_THREAD_GETID,			//() -> the id of this thread, unique in the whole system.
+	SYS_THREAD_WAITON,			//(const uint *pAddress, uint uExpected, uint uTimeout) -> WAITON_*. Waits until
+								//	SYS_THREAD_WAKE for the address, if it still holds uExpected. A wake can also come
+								//	for another address: check again.
+	SYS_THREAD_WAKE,			//(const uint *pAddress), wakes every thread of this program that waits on the address.
+	SYS_THREAD_YIELD,			//(), gives the rest of the time slice to another thread that is ready.
+	SYS_THREAD_CPUCOUNT,		//() -> the number of CPUs that run threads, 1 or more. That many threads can run at once.
+
+	//Environment variables, like PATH. Each program has its own, and starts with a copy of those of the program that
+	//	started it. Names are not case sensitive.
+	SYS_ENV_GET,				//(const char *sName, char *sOut, uint uMaxSize) -> bool, false if there is no such variable
+	SYS_ENV_SET,				//(const char *sName, const char *sValue) -> bool, an empty value removes it
+								//	False if the name is not valid (letters, digits and _) or there is no room.
+	SYS_ENV_ENUM,				//(uint uIndex, char *sOut, uint uMaxSize) -> bool, "NAME=value" of each, false after the last
+
+	//Network: TCP/IP over the first network card that is found. An IP address is a uint with its 4 numbers as the bytes
+	//	in memory order, so 10.0.0.1 is 0x0100000A. Ports are normal numbers. A timeout is in milliseconds, and every
+	//	wait also stops when CTRL+C is pressed. Connections are closed when the program that opened them ends.
+	SYS_NET_GETINFO,			//(SYSNETINFO *pOut) -> bool, false if there is no network card
+	SYS_NET_CONFIGURE,			//(const SYSNETINFO *pIn) -> bool, sets uIp, uMask, uGateway and uDns
+								//	With uIp 0, asks DHCP and waits up to 10 seconds for an address. False if none came.
+	SYS_NET_PING,				//(uint uIp, uint uTimeout, uint uSequence) -> round trip in milliseconds, or NET_TIMEOUT
+	SYS_NET_RESOLVE,			//(const char *sName, uint *pIp) -> bool, a name like "example.com", or "10.0.0.1"
+	SYS_NET_CONNECT,			//(uint uIp, uint uPort, uint uTimeout) -> handle of a TCP connection, 0 if it failed
+	SYS_NET_LISTEN,				//(uint uPort) -> handle that waits for TCP connections, 0 if it failed
+	SYS_NET_ACCEPT,				//(uint uHandle, uint uTimeout) -> handle of the next connection, 0 if none came in time
+	SYS_NET_SEND,				//(uint uHandle, const void *pIn, uint uBytes) -> uBytes, or NET_ERROR
+								//	Returns when the data is in the send buffer, which can mean waiting for the other side.
+	SYS_NET_RECEIVE,			//(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout) -> bytes, 0 when the other side
+								//	has closed the connection and everything was read, NET_TIMEOUT or NET_ERROR
+	SYS_NET_CLOSE,				//(uint uHandle) -> bool, sends what is left and closes the connection, does not wait
+	SYS_NET_GETPEER,			//(uint uHandle, SYSNETPEER *pOut) -> bool, both ends of a connection
+								//	For UDP: the local port, and where the last datagram came from.
+	SYS_NET_UDP_OPEN,			//(uint uPort) -> handle for UDP on this local port, 0 picks a free one. 0 if it failed.
+								//	SYS_NET_CLOSE closes it.
+	SYS_NET_UDP_SEND,			//(uint uHandle, uint uIp, uint uPort, const void *pIn, uint uBytes) -> uBytes, NET_TIMEOUT
+								//	if the receiver was not found, or NET_ERROR. At most NET_UDP_MAX_DATA bytes.
+	SYS_NET_UDP_RECEIVE,		//(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout, SYSNETPEER *pFrom) -> bytes of
+								//	one datagram, cut off at uMaxBytes, or NET_TIMEOUT / NET_ERROR. pFrom can be NULL.
+
+	//System:
+	SYS_REBOOT,					//() Does not return.
+	SYS_EXIT,					//(int iExitCode) Ends the program, does not return.
+	SYS_ABORT					//(const char *sReason) Ends the program as crashed, does not return.
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Program image header. Every program file starts with this, see Start.asm of the program.
+
+#define PROGRAM_MAGIC			0x49444554ul	//"TEDI"
+#define PROGRAM_LOAD_ADDRESS	0x00180000ul	//Must match link.ld of the program.
+#define PROGRAM_LIMIT_ADDRESS	0x00200000ul	//The memory manager owns everything from here up.
+#define PROGRAM_STACK_SIZE		0x00010000ul	//The stack is at the top of the program area, below PROGRAM_LIMIT_ADDRESS.
+
+#define MEMORY_PAGE_SIZE		4096ul
+#define PROGRAM_HEAP_ADDRESS	0xC0000000ul	//Physical memory is mapped below this address.
+#define PROGRAM_HEAP_LIMIT		0xE0000000ul
+
+typedef struct _tag_Program_Header {
+	uint uMagic;		//PROGRAM_MAGIC
+	uint uVersion;		//SYSCALL_VERSION the program was built with.
+	uint uLoadAddress;	//PROGRAM_LOAD_ADDRESS
+	uint uBSSAddress;	//End of the data in the file, start of the memory to clear.
+	uint uEndAddress;	//End of the memory used by the program.
+	uint uEntryAddress;	//void Entry(void), must end with SYS_EXIT.
+	uint uFlags;		//PROGRAMFLAG_*
+} PROGRAMHEADER, *LPPROGRAMHEADER;
+
+#define PROGRAMFLAG_WINDOWS		0x0001	//It uses the Forms library: it has windows on a desktop, and no text to show.
+
+#define PROGRAM_EXTENSION		".BXE" //Binary executable: the programs of TediOS.
+#define PROGRAM_MAX_ARGUMENTS	512	//Including the terminating null.
+#define PROGRAM_MAX_PATH		512	//Including the terminating null, for paths and the current folder.
+#define ENV_MAX_SIZE			2048	//All the variables of a program together, as "NAME=value" and a null for each.
+#define ENV_MAX_NAME			32		//Including the terminating null.
+
+enum PROGRAMRESULT {
+	PROGRAM_EXITED = 0,
+	PROGRAM_CRASHED,			//The kernel has already shown why.
+
+	//The program was not started:
+	PROGRAM_FILE_ERROR,			//See SYS_SFS_GETERROR.
+	PROGRAM_INVALID,			//The file is not a program, or it is damaged.
+	PROGRAM_WRONG_VERSION,		//It was built with another SYSCALL_VERSION.
+	PROGRAM_NO_MEMORY,
+
+
+	PROGRAM_KILLED,				//SYS_PROGRAM_KILL ended it.
+	PROGRAM_RUNNING,			//SYS_PROGRAM_WAIT: it has not ended yet.
+	PROGRAM_NOT_FOUND			//SYS_PROGRAM_WAIT and SYS_PROGRAM_KILL: there is no program with that id.
+};
+
+enum WAITONRESULT {
+	WAITON_WOKEN = 0,			//Or the value was not uExpected anymore.
+	WAITON_TIMEOUT,
+	WAITON_INTERRUPTED			//CTRL+C, or the program is ending.
+};
+
+#define PROGRAMINFO_PATH		128	//The path is cut off at this size, including the terminating null.
+
+enum PROGRAMSTATE {
+	PROGRAMSTATE_RUNNING = 0,	//Or ready to run.
+	PROGRAMSTATE_WAITING,		//For input, the network, a disk, time, or a program that it runs.
+	PROGRAMSTATE_ENDED			//The kernel frees it soon, or it waits until its console was shown.
+};
+
+typedef struct _tag_Program_Info {
+	uint uId;
+	uint uParentId;				//The program that started it, 0 for the kernel.
+
+	uint uState;				//PROGRAMSTATE_*
+	uint uCpu;					//The CPU that runs it, or ran it last. 0 is the first one.
+	uint uCpuTime;				//Milliseconds it has run, all of its threads together.
+	uint uThreads;
+	uint uMemory;				//Bytes of the program, its stack and its heap.
+	char sPath[PROGRAMINFO_PATH];
+} PROGRAMINFO;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Text colors:
+
+#define BLACK		  0
+#define BLUE  	      1
+#define GREEN		  2
+#define CYAN		  3
+#define RED		      4
+#define MAGENTA	      5
+#define BROWN 	      6
+#define LIGHTGRAY	  7
+#define DARKGRAY	  8
+#define LIGHTBLUE 	  9
+#define LIGHTGREEN	  10
+#define LIGHTCYAN	  11
+#define PINK		  12
+#define LIGHTMAGENTA  13
+#define YELLOW	      14
+#define WHITE		  15
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Memory:
+
+typedef struct _tag_Memory_Physical_Information{
+    uint uBase;
+    uint uExtended;
+    uint uTotal;
+    uint uShadow;
+    uint uUnreserved;
+} MEMORYPHYSICALINFO, *LPMEMORYPHYSICALINFO;
+
+typedef struct _tag_Memory_Status_Information {
+	uint uBytesTotal;
+	uint uBytesUsed;
+	uint uBytesFree;
+} MEMORYSTATUSINFO, *LPMEMORYSTATUSINFO;
+
+typedef struct _tag_Sys_Memory_Info {
+	MEMORYPHYSICALINFO Physical;
+	MEMORYSTATUSINFO Status;
+	uint uPageCount;		//The total number of memory manager pages.
+	uint uManagerPages;		//Pages used by the memory manager itself.
+	uint uUsedPages;
+	uint uPageSize;			//In bytes.
+} SYSMEMORYINFO, *LPSYSMEMORYINFO;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Screen:
+
+typedef struct _tag_Sys_Screen_Info {
+	ushort uWidth;		//Number of text columns.
+	ushort uHeight;		//Number of text lines.
+	ushort uX;			//Cursor position.
+	ushort uY;
+	ushort uAttrib;		//Current text color.
+	uint uPageBytes;	//Buffer size for SYS_SCREEN_READ and SYS_SCREEN_WRITE.
+} SYSSCREENINFO, *LPSYSSCREENINFO;
+
+//A hosted console, see SYS_CONSOLE_START. Its lines are counted from the start, also those that scrolled off its screen,
+//	of which the last CONSOLE_HISTORY_LINES are kept.
+typedef struct _tag_Sys_Console_Info {
+	ushort uWidth;		//Number of text columns.
+	ushort uHeight;		//Number of text lines of its screen.
+	ushort uX;			//Cursor position on its screen.
+	ushort uY;
+	uint uFirstLine;	//The oldest line that can still be read.
+	uint uTopLine;		//The first line of its screen, the last one is uTopLine + uHeight - 1.
+	bool bCursor;		//The cursor is shown.
+	bool bGraphics;		//A program on it uses graphics: it has the whole screen. SYS_PROGRAM_SHOW goes back to it.
+	uint uResult;		//PROGRAM_RUNNING, or how the program ended: PROGRAMRESULT.
+} SYSCONSOLEINFO, *LPSYSCONSOLEINFO;
+
+#define CONSOLE_HISTORY_LINES	500
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Keyboard:
+
+typedef struct _tag_Key_Press {
+	uchar cCharacter;	//The text that the key types, or 0 if there is none. Always 0 while Ctrl or Alt is down.
+	ushort uKey;		//KEY_*
+	ushort uModifiers;	//KEYMOD_* that were down.
+} KEYPRESS, *LPKEYPRESS;
+
+#define KEYMOD_SHIFT	 0x0001
+#define KEYMOD_CTRL		 0x0002
+#define KEYMOD_ALT		 0x0004
+
+//The kernel does not pass on Shift, Ctrl, Alt and the lock keys themselves, and not CTRL+C (see SYS_KBD_GETBREAK).
+//	The numeric keypad types numbers. Without Num Lock, or with Shift, it has the arrows and the keys around them.
+#define KEY_ESCAPE        1
+#define KEY_BACKSPACE    14
+#define KEY_TAB          15
+#define KEY_RETURN       28 // Also on the numeric keypad.
+#define KEY_SPACE        57
+
+#define KEY_HOME        199
+#define KEY_ARROWUP     200
+#define KEY_PAGEUP      201
+#define KEY_ARROWLEFT   203
+#define KEY_ARROWRIGHT  205
+#define KEY_END         207
+#define KEY_ARROWDOWN   208
+#define KEY_PAGEDOWN    209
+#define KEY_INSERT      210
+#define KEY_DELETE      211
+
+#define KEY_F1           59
+#define KEY_F2           60
+#define KEY_F3           61
+#define KEY_F4           62
+#define KEY_F5           63
+#define KEY_F6           64
+#define KEY_F7           65
+#define KEY_F8           66
+#define KEY_F9           67
+#define KEY_F10          68
+#define KEY_F11          87
+#define KEY_F12          88
+
+#define KEY_A            30
+#define KEY_B            48
+#define KEY_C            46
+#define KEY_D            32
+#define KEY_E            18
+#define KEY_F            33
+#define KEY_G            34
+#define KEY_H            35
+#define KEY_I            23
+#define KEY_J            36
+#define KEY_K            37
+#define KEY_L            38
+#define KEY_M            50
+#define KEY_N            49
+#define KEY_O            24
+#define KEY_P            25
+#define KEY_Q            16
+#define KEY_R            19
+#define KEY_S            31
+#define KEY_T            20
+#define KEY_U            22
+#define KEY_V            47
+#define KEY_W            17
+#define KEY_X            45
+#define KEY_Y            21
+#define KEY_Z            44
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Mouse:
+
+#define MOUSEBUTTON_LEFT	0x0001
+#define MOUSEBUTTON_RIGHT	0x0002
+#define MOUSEBUTTON_MIDDLE	0x0004
+
+typedef struct _tag_Mouse_Event {
+	int iX;				//Position on the screen, in pixels.
+	int iY;
+	int iWheel;			//Number of steps since the previous event, negative is away from the user.
+	ushort uButtons;	//MOUSEBUTTON_* that are down now.
+	ushort uChanged;	//MOUSEBUTTON_* that have just been pressed or released. 0 if it only moved.
+	ushort uModifiers;	//KEYMOD_* that were down, for Ctrl+click and Shift+click.
+	ushort uReserved;
+} MOUSEEVENT, *LPMOUSEEVENT;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Graphics:
+
+typedef struct _tag_Graphics_Mode {
+	uint uWidth;		//In pixels.
+	uint uHeight;
+	uint uBitsPerPixel;	//Of the video card, the kernel converts the colors.
+} GRAPHICSMODE, *LPGRAPHICSMODE;
+
+typedef struct _tag_Graphics_Image {
+	const uint *pPixels;	//An image of the whole screen, line by line. Each pixel is 0x00RRGGBB.
+	uint uX;				//The part of it to draw.
+	uint uY;
+	uint uWidth;
+	uint uHeight;
+} GRAPHICSIMAGE, *LPGRAPHICSIMAGE;
+
+//The font has 256 characters. Each one has a byte for every line, the highest bit is the pixel on the left.
+#define GRAPHICS_FONT_WIDTH		8
+#define GRAPHICS_FONT_HEIGHT	16
+#define GRAPHICS_FONT_BYTES		(256 * GRAPHICS_FONT_HEIGHT)
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Desktops and windows:
+
+#define WINDOW_TITLE_SIZE		64
+
+//Flags of a window.
+#define WINDOW_BOTTOM			0x0001	//Always below the others, like the background of Desktop.
+#define WINDOW_TOPMOST			0x0002	//Always above the others, like the taskbar.
+#define WINDOW_NOTASKBAR		0x0004	//Not shown on the taskbar, for dialogs and menus.
+#define WINDOW_NOACTIVATE		0x0008	//A click does not take the keys from the active window, like the taskbar.
+
+//States of a window. Only normal and maximized ones can be seen.
+#define WINDOWSTATE_HIDDEN		0
+#define WINDOWSTATE_NORMAL		1
+#define WINDOWSTATE_MINIMIZED	2
+#define WINDOWSTATE_MAXIMIZED	3
+
+typedef struct _tag_Desktop_Info {
+	uint uWidth;		//Of the screen, in pixels.
+	uint uHeight;
+	uint uOwnerId;		//The program that created it.
+	int iWorkX;			//The work area: what a maximized window gets, see SYS_DESKTOP_SETWORKAREA.
+	int iWorkY;
+	uint uWorkWidth;
+	uint uWorkHeight;
+} SYSDESKTOPINFO, *LPSYSDESKTOPINFO;
+
+typedef struct _tag_Window_Create {
+	int iX;				//On the screen.
+	int iY;
+	uint uWidth;		//At least 1.
+	uint uHeight;
+	uint uFlags;		//WINDOW_*
+	char sTitle[WINDOW_TITLE_SIZE];
+} WINDOWCREATE, *LPWINDOWCREATE;
+
+typedef struct _tag_Window_Info {
+	uint uWindow;		//Its handle.
+	uint uProgramId;	//The program it belongs to.
+	int iX;
+	int iY;
+	uint uWidth;
+	uint uHeight;
+	uint uFlags;		//WINDOW_*
+	uint uState;		//WINDOWSTATE_*
+	bool bActive;		//It gets the keys.
+	char sTitle[WINDOW_TITLE_SIZE];
+} SYSWINDOWINFO, *LPSYSWINDOWINFO;
+
+#define WINDOWEVENT_MOUSE		1	//Mouse is valid. Its position is relative to the window.
+#define WINDOWEVENT_MOUSELEAVE	2	//The pointer has left the window.
+#define WINDOWEVENT_KEY			3	//Key is valid.
+#define WINDOWEVENT_ACTIVATED	4	//It gets the keys now.
+#define WINDOWEVENT_DEACTIVATED	5
+#define WINDOWEVENT_STATE		6	//The owner of the desktop changed its state, uData is the new one.
+#define WINDOWEVENT_DESKTOP		7	//Only for the owner of the desktop: a window was created, closed, changed its title
+									//	or state, or was activated. uWindow is that window, see SYS_DESKTOP_LIST.
+#define WINDOWEVENT_CONSOLE		8	//A console that this program hosts changed, uData is the id of its program.
+
+typedef struct _tag_Window_Event {
+	uint uType;			//WINDOWEVENT_*
+	uint uWindow;		//The window it is for.
+	uint uData;
+	MOUSEEVENT Mouse;	//The position in the window.
+	int iScreenX;		//And on the screen, for moving a window: an event can be older than the last move.
+	int iScreenY;
+	KEYPRESS Key;
+} WINDOWEVENT, *LPWINDOWEVENT;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Time:
+
+typedef struct SystemTime_Tag{
+	int Hour;
+	int Minute;
+	int Second;
+} SystemTime;
+
+typedef struct SystemDate_Tag{
+	int Year;
+	int Month;
+	int Date;
+	int Day;	//0 = Sunday.
+} SystemDate;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Serial ports:
+
+#define SERIAL_PORTS			2	//COM1 and COM2, at 115,200 bits per second.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Disks:
+
+#define ATA_DISKS_PER_CHANNEL	2
+
+typedef struct _tag_Hard_Drive_Information {
+	char sModel[40];
+	char sSerialNumber[24];
+	char sFirmwareRev[12];
+
+	uint uHeads;
+	uint uSectorsPerTrack;
+	uint uBytesPerSector;
+	uint uCylinders;
+	uint uSectors;
+	uint uCapacity;
+
+	bool bPresent;
+} ATADISKINFO, *LPATADISKINFO;
+
+typedef struct _tag_Sys_Channel_Info {
+	ushort uDisks;
+	ushort uMaxDisks;
+	bool bPresent;
+} SYSCHANNELINFO, *LPSYSCHANNELINFO;
+
+typedef struct _tag_Sys_SFS_Disk_Info {
+	unsigned char cIdentifier;	//Drive letter.
+	ushort uChannel;
+	ushort uDisk;
+	uint uCapacity;
+} SYSSFSDISKINFO, *LPSYSSFSDISKINFO;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Files:
+
+#define BOOT_DISK_LETTER		'X' //Read-only disk in memory, with the files that the boot loader has loaded.
+#define CD_DISK_LETTER			'D' //Only if there is a CD drive, otherwise a hard disk can have this letter.
+
+#define FILE_ERROR				0xFFFFFFFFul
+
+//Modes of SYS_FILE_OPEN. A file can be open several times for reading, or once for writing.
+#define FILE_READ				0x0001ul
+#define FILE_WRITE				0x0002ul
+#define FILE_CREATE				0x0004ul //Create the file if it does not exist.
+#define FILE_TRUNCATE			0x0008ul //Remove the current contents. Requires FILE_WRITE.
+#define FILE_APPEND				0x0010ul //Start at the end of the file.
+
+#define FILE_MAX_NAME			96 //Including the terminating null.
+
+#define FILEATTRIB_USED			0x0001
+#define FILEATTRIB_FOLDER		0x0002
+#define FILEATTRIB_READONLY		0x0004
+
+enum SFSERROR {
+	SFSERROR_NONE = 0,
+	SFSERROR_NO_DISK,			//There is no formatted disk with that letter.
+	SFSERROR_NOT_FOUND,
+	SFSERROR_PATH_NOT_FOUND,	//One of the folders in the path does not exist.
+	SFSERROR_INVALID_NAME,
+	SFSERROR_EXISTS,
+	SFSERROR_IS_FOLDER,
+	SFSERROR_NOT_FOLDER,
+	SFSERROR_NOT_EMPTY,
+	SFSERROR_IN_USE,
+	SFSERROR_READ_ONLY,
+	SFSERROR_DISK_FULL,
+	SFSERROR_DISK_ERROR,		//The disk could not be read or written.
+	SFSERROR_DAMAGED,			//The file system on the disk is damaged.
+	SFSERROR_TOO_MANY_FILES,	//No more files can be open at the same time.
+	SFSERROR_INVALID_PARAMETER,
+	SFSERROR_NO_DISC,			//The CD drive is empty.
+	SFSERROR_NOT_SUPPORTED,		//The disc has another kind of contents, like music.
+	SFSERROR_NOT_SAME_DISK,		//Moving to another disk: copy and delete instead.
+	SFSERROR_INTO_ITSELF		//Moving a folder into itself, or into one of its subfolders.
+};
+
+typedef struct _tag_File_Time { //Also the format on the disk, must be 8 bytes.
+	ushort uYear;
+	byte uMonth;
+	byte uDay;
+	byte uHour;
+	byte uMinute;
+	byte uSecond;
+	byte uReserved;
+} SYSFILETIME, *LPSYSFILETIME;
+
+#define DISKTYPE_HARD			1
+#define DISKTYPE_CD				2
+#define DISKTYPE_BOOT			3 //BOOT_DISK_LETTER
+
+typedef struct _tag_Disk_Info {
+	char cLetter;
+	byte uType;			//DISKTYPE_*
+	bool bReadOnly;
+	byte uReserved;
+	uint uCapacity;		//In bytes, 0 if it is not known, like for a CD.
+	uint uFree;			//In bytes.
+} SYSDISKINFO, *LPSYSDISKINFO;
+
+#define NET_ERROR				0xFFFFFFFFul
+#define NET_TIMEOUT				0xFFFFFFFEul
+#define NET_UDP_MAX_DATA		1472 //The most that fits in one Ethernet frame.
+
+typedef struct _tag_Net_Info {
+	char sCard[32];		//The name of the network card.
+	byte uMac[6];
+	bool bDhcp;			//The address came from DHCP.
+	bool bConfigured;	//Has an address.
+	uint uIp;
+	uint uMask;
+	uint uGateway;
+	uint uDns;
+	uint uFramesIn;
+	uint uFramesOut;
+} SYSNETINFO, *LPSYSNETINFO;
+
+typedef struct _tag_Net_Peer {
+	uint uLocalIp;
+	uint uLocalPort;
+	uint uRemoteIp;
+	uint uRemotePort;
+} SYSNETPEER, *LPSYSNETPEER;
+
+typedef struct _tag_File_Info {
+	char sName[FILE_MAX_NAME];
+	uint uAttributes;	//FILEATTRIB_*
+	uint uSize;			//In bytes, 0 for folders.
+	SYSFILETIME Created;
+	SYSFILETIME Modified;
+} SYSFILEINFO, *LPSYSFILEINFO;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

@@ -1,0 +1,1296 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FORMS_FORM_CPP_
+#define _FORMS_FORM_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The functions of Form.h: the frame, and sending the events of the window to the controls.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../STDLib.H"
+#include "Form.h"
+#include "MainMenu.h"
+#include "StatusBar.h"
+
+char MenuKeyLetter(uint uKey); //In Menu.cpp.
+#include "Application.h"
+#include "Menu.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//What is at a place in the window.
+#define HIT_NONE		0
+#define HIT_CLIENT		1
+#define HIT_CAPTION		2
+#define HIT_MINIMIZE	3
+#define HIT_MAXIMIZE	4
+#define HIT_CLOSE		5
+#define HIT_FRAME		6		//The frame of a form that can not be resized.
+#define HIT_RESIZE		0x100	//With the sides that move: ANCHOR_*.
+
+#define TITLE_BUTTON_WIDTH	34
+#define SIZABLE_BORDER		4
+#define CORNER_SIZE			16	//A corner of the frame resizes both ways.
+#define DOUBLE_CLICK_TIME	500
+#define DRAG_DISTANCE		5		//Pixels that an item moves before it is dragged.
+
+//For SendMouse().
+#define MOUSE_DOWN		1
+#define MOUSE_UP		2
+#define MOUSE_MOVE		3
+#define MOUSE_WHEEL		4
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+Form::Form(void)
+{
+	this->bForm = true;
+	this->iWidth = 400;
+	this->iHeight = 300;
+	this->pPixels = NULL;
+
+	this->uBorder = FORMBORDER_SIZABLE;
+	this->uLayer = 0;
+	this->bCanMinimize = true;
+	this->bCanMaximize = true;
+	this->bCanClose = true;
+	this->bShowInTaskbar = true;
+	this->bCanActivate = true;
+	this->bPlaced = false;
+	this->iMinWidth = 3 * TITLE_BUTTON_WIDTH + 60;
+	this->iMinHeight = FORM_TITLE_HEIGHT + 2 * SIZABLE_BORDER;
+
+	this->uState = WINDOWSTATE_NORMAL;
+	this->uStateBeforeMinimize = WINDOWSTATE_NORMAL;
+	this->bActive = false;
+
+	this->pFocus = NULL;
+	this->pHover = NULL;
+	this->pCapture = NULL;
+	this->bCaptureLeft = false;
+	this->bCaptureInside = false;
+	this->iPressX = 0;
+	this->iPressY = 0;
+	this->bDragging = false;
+	this->uDragButton = MOUSEBUTTON_LEFT;
+	this->iDragX = 0;
+	this->iDragY = 0;
+	this->pDragSource = NULL;
+	this->pDragTarget = NULL;
+	this->uDragModifiers = 0;
+	this->uDragEffect = DRAG_NONE;
+	this->pAccept = NULL;
+	this->pCancel = NULL;
+	this->pLastClick = NULL;
+	this->uLastClick = 0;
+	this->pMainMenu = NULL;
+	this->pStatusBar = NULL;
+	this->pModal = NULL;
+	this->iDialogResult = DIALOG_NONE;
+
+	this->uFrameAction = HIT_NONE;
+	this->uHotButton = HIT_NONE;
+	this->uPressedButton = HIT_NONE;
+	this->iGrabX = 0;
+	this->iGrabY = 0;
+	this->uLastTitleClick = 0;
+	this->pNextForm = NULL;
+
+	ApplicationLoop::AddForm(this);
+}
+
+Form::~Form(void)
+{
+	ApplicationLoop::RemoveForm(this);
+	this->Win.Destroy();
+	free(this->pPixels);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Form::SetMinimumSize(int iWidth, int iHeight)
+{
+	this->iMinWidth = iWidth;
+	this->iMinHeight = iHeight;
+	if(this->iWidth < iWidth || this->iHeight < iHeight)
+	{
+		this->SetSize(this->iWidth, this->iHeight); //SetBounds() makes it large enough.
+	}
+}
+
+void Form::SetSize(int iWidth, int iHeight)
+{
+	const bool bPlaced = this->bPlaced;
+	this->SetBounds(this->iX, this->iY, iWidth, iHeight);
+	this->bPlaced = bPlaced;
+}
+
+void Form::SetClientSize(int iWidth, int iHeight)
+{
+	this->SetSize(iWidth + 2 * this->Border(), iHeight + 2 * this->Border() + this->TitleHeight());
+}
+
+void Form::CenterToScreen(void)
+{
+	if(Application::Initialize())
+	{
+		const int iX = (Application::DesktopWidth() - this->iWidth) / 2;
+		const int iY = (Application::DesktopHeight() - this->iHeight) / 2;
+		this->SetLocation((iX > 0) ? iX : 0, (iY > 0) ? iY : 0);
+	}
+}
+
+int Form::Border(void)
+{
+	return (this->uBorder == FORMBORDER_SIZABLE) ? SIZABLE_BORDER : (this->uBorder == FORMBORDER_FIXED) ? 1 : 0;
+}
+
+int Form::TitleHeight(void)
+{
+	return (this->uBorder == FORMBORDER_NONE) ? 0 : FORM_TITLE_HEIGHT;
+}
+
+Rect Form::ClientRect(void)
+{
+	const int iBorder = this->Border();
+	const int iTop = iBorder + this->TitleHeight();
+	const int iWidth = this->iWidth - 2 * iBorder;
+	const int iHeight = this->iHeight - iTop - iBorder;
+	return Rect(iBorder, iTop, (iWidth > 0) ? iWidth : 0, (iHeight > 0) ? iHeight : 0);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Form::SetBounds(int iX, int iY, int iWidth, int iHeight)
+{
+	iWidth = (iWidth < this->iMinWidth) ? this->iMinWidth : iWidth;
+	iHeight = (iHeight < this->iMinHeight) ? this->iMinHeight : iHeight;
+	this->bPlaced = true; //Also at 0, 0. SetSize() keeps it as it was.
+	if(iX == this->iX && iY == this->iY && iWidth == this->iWidth && iHeight == this->iHeight)
+	{
+		return;
+	}
+	const bool bResized = (iWidth != this->iWidth || iHeight != this->iHeight);
+
+	if(!this->IsOpen())
+	{
+		this->MoveTo(iX, iY, iWidth, iHeight);
+		if(bResized)
+		{
+			this->OnResize();
+		}
+		return;
+	}
+
+	if(!bResized)
+	{
+		if(this->Win.SetBounds(iX, iY, iWidth, iHeight))
+		{
+			this->MoveTo(iX, iY, iWidth, iHeight);
+		}
+		return;
+	}
+
+	uint *pPixels = (uint *)malloc(iWidth * iHeight * sizeof(uint));
+	if(!pPixels)
+	{
+		return;
+	}
+	if(!this->Win.SetBounds(iX, iY, iWidth, iHeight))
+	{
+		free(pPixels);
+		return;
+	}
+	free(this->pPixels);
+	this->pPixels = pPixels;
+	this->MoveTo(iX, iY, iWidth, iHeight);
+	this->OnResize();
+	this->rDirty = Rect(0, 0, iWidth, iHeight);
+	this->Paint(); //At once: the kernel shows the new size when it is drawn.
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Form::Show(void)
+{
+	if(this->IsOpen())
+	{
+		this->Activate();
+		return true;
+	}
+	if(!Application::Initialize())
+	{
+		return false;
+	}
+	if(!this->bPlaced)
+	{
+		int iX;
+		int iY;
+		ApplicationLoop::NextPlace(&iX, &iY);
+		this->MoveTo(iX, iY, this->iWidth, this->iHeight);
+		this->bPlaced = true;
+	}
+	if(this->iWidth < this->iMinWidth || this->iHeight < this->iMinHeight)
+	{
+		this->SetSize(this->iWidth, this->iHeight);
+	}
+
+	this->pPixels = (uint *)malloc(this->iWidth * this->iHeight * sizeof(uint));
+	if(!this->pPixels)
+	{
+		return false;
+	}
+	const uint uFlags = this->uLayer | (this->bShowInTaskbar ? 0 : WINDOW_NOTASKBAR) | (this->bCanActivate ? 0 : WINDOW_NOACTIVATE);
+	if(!this->Win.Create(this->iX, this->iY, this->iWidth, this->iHeight, this->Text(), uFlags))
+	{
+		free(this->pPixels);
+		this->pPixels = NULL;
+		return false;
+	}
+
+	this->uState = WINDOWSTATE_NORMAL;
+	if(!this->pFocus)
+	{
+		Control *pFirst = this->NextTabStop(NULL, true);
+		if(pFirst)
+		{
+			this->SetFocusTo(pFirst);
+		}
+	}
+	this->rDirty = Rect(0, 0, this->iWidth, this->iHeight);
+	this->Paint();
+	this->Win.SetState(WINDOWSTATE_NORMAL); //Visible now, and active.
+	return true;
+}
+
+void Form::Close(void)
+{
+	if(!this->IsOpen() || !this->OnClosing())
+	{
+		return;
+	}
+	ContextMenu::CloseAll(); //A menu belongs to the active form.
+
+	this->pHover = NULL;
+	this->pCapture = NULL;
+	this->bDragging = false;
+	this->pDragSource = NULL;
+	this->pDragTarget = NULL;
+	this->uFrameAction = HIT_NONE;
+	this->uHotButton = HIT_NONE;
+	this->uPressedButton = HIT_NONE;
+	this->bActive = false;
+	this->Win.Destroy();
+	free(this->pPixels);
+	this->pPixels = NULL;
+	this->rDirty = Rect();
+	this->OnClosed();
+}
+
+void Form::Activate(void)
+{
+	if(this->IsOpen())
+	{
+		if(this->uState == WINDOWSTATE_MINIMIZED)
+		{
+			this->Restore();
+		}
+		this->Win.Activate();
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Form::Minimize(void)
+{
+	if(!this->IsOpen() || this->uState == WINDOWSTATE_MINIMIZED)
+	{
+		return;
+	}
+	this->uStateBeforeMinimize = this->uState;
+	this->uState = WINDOWSTATE_MINIMIZED;
+	this->Win.SetState(WINDOWSTATE_MINIMIZED);
+}
+
+void Form::Maximize(void)
+{
+	if(!this->IsOpen() || this->uState == WINDOWSTATE_MAXIMIZED)
+	{
+		return;
+	}
+	if(this->uState == WINDOWSTATE_NORMAL)
+	{
+		this->rRestore = this->Bounds();
+	}
+	this->uState = WINDOWSTATE_MAXIMIZED;
+	this->Win.SetState(WINDOWSTATE_MAXIMIZED);
+	const Rect rWork = Application::WorkArea();
+	this->SetBounds(rWork.iX, rWork.iY, rWork.iWidth, rWork.iHeight);
+	this->Invalidate();
+}
+
+void Form::Restore(void)
+{
+	if(!this->IsOpen())
+	{
+		return;
+	}
+	if(this->uState == WINDOWSTATE_MINIMIZED)
+	{
+		this->uState = this->uStateBeforeMinimize;
+		this->Win.SetState(this->uState);
+	}
+	else if(this->uState == WINDOWSTATE_MAXIMIZED)
+	{
+		this->uState = WINDOWSTATE_NORMAL;
+		this->Win.SetState(WINDOWSTATE_NORMAL);
+		this->SetBounds(this->rRestore.iX, this->rRestore.iY, this->rRestore.iWidth, this->rRestore.iHeight);
+		this->Invalidate();
+	}
+}
+
+//The owner of the desktop changed the state, for example the taskbar: the kernel already did.
+void Form::HandleState(uint uState)
+{
+	if(uState == this->uState)
+	{
+		return;
+	}
+	if(uState == WINDOWSTATE_MINIMIZED)
+	{
+		this->uStateBeforeMinimize = this->uState;
+		this->uState = WINDOWSTATE_MINIMIZED;
+	}
+	else if(uState == WINDOWSTATE_NORMAL && this->uState == WINDOWSTATE_MINIMIZED)
+	{
+		this->uState = WINDOWSTATE_NORMAL;
+		if(this->uStateBeforeMinimize == WINDOWSTATE_MAXIMIZED)
+		{
+			this->uState = WINDOWSTATE_MAXIMIZED;
+			this->Win.SetState(WINDOWSTATE_MAXIMIZED);
+		}
+	}
+	else if(uState == WINDOWSTATE_NORMAL)
+	{
+		this->uState = WINDOWSTATE_NORMAL;
+		this->SetBounds(this->rRestore.iX, this->rRestore.iY, this->rRestore.iWidth, this->rRestore.iHeight);
+	}
+	else if(uState == WINDOWSTATE_MAXIMIZED)
+	{
+		if(this->uState == WINDOWSTATE_NORMAL)
+		{
+			this->rRestore = this->Bounds();
+		}
+		this->uState = WINDOWSTATE_MAXIMIZED;
+		const Rect rWork = Application::WorkArea();
+		this->SetBounds(rWork.iX, rWork.iY, rWork.iWidth, rWork.iHeight);
+	}
+	this->Invalidate();
+}
+
+void Form::SetActive(bool bActive)
+{
+	if(bActive == this->bActive)
+	{
+		return;
+	}
+	this->bActive = bActive;
+	this->Invalidate(Rect(0, 0, this->iWidth, this->Border() + this->TitleHeight()));
+	if(this->pFocus)
+	{
+		this->pFocus->Invalidate(); //It shows the focus only while the form is active.
+	}
+	if(bActive)
+	{
+		this->Activated.Raise(this);
+	}
+	else{
+		this->Deactivated.Raise(this);
+	}
+}
+
+bool Form::IsDrawnActive(void)
+{
+	return this->bActive || ApplicationLoop::OpenMenuOwner() == this || ApplicationLoop::PopupOwner() == this;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Form::SetMainMenu(MainMenu *pMenu)
+{
+	this->pMainMenu = pMenu;
+	if(pMenu)
+	{
+		if(pMenu->Parent() != this)
+		{
+			this->Add(pMenu);
+		}
+		pMenu->SetBounds(0, 0, this->ClientWidth(), pMenu->Height());
+		pMenu->SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT);
+	}
+}
+
+void Form::SetStatusBar(StatusBar *pBar)
+{
+	this->pStatusBar = pBar;
+	if(pBar)
+	{
+		if(pBar->Parent() != this)
+		{
+			this->Add(pBar);
+		}
+		pBar->SetBounds(0, this->ClientHeight() - pBar->Height(), this->ClientWidth(), pBar->Height());
+		pBar->SetAnchor(ANCHOR_LEFT | ANCHOR_RIGHT | ANCHOR_BOTTOM);
+	}
+}
+
+Rect Form::ContentRect(void)
+{
+	const int iTop = (this->pMainMenu && this->pMainMenu->Visible()) ? this->pMainMenu->Height() : 0;
+	const int iBottom = (this->pStatusBar && this->pStatusBar->Visible()) ? this->pStatusBar->Height() : 0;
+	const int iHeight = this->ClientHeight() - iTop - iBottom;
+	return Rect(0, iTop, this->ClientWidth(), (iHeight > 0) ? iHeight : 0);
+}
+
+int Form::ShowDialog(Form *pOwner)
+{
+	this->iDialogResult = DIALOG_CANCEL;
+	if(pOwner && pOwner->IsOpen() && !this->IsOpen())
+	{
+		int iX = pOwner->iX + (pOwner->iWidth - this->iWidth) / 2;
+		int iY = pOwner->iY + (pOwner->iHeight - this->iHeight) / 3;
+		const Rect rWork = Application::WorkArea();
+		iX = (iX + this->iWidth > rWork.Right()) ? rWork.Right() - this->iWidth : iX;
+		iY = (iY + this->iHeight > rWork.Bottom()) ? rWork.Bottom() - this->iHeight : iY;
+		this->SetLocation((iX > rWork.iX) ? iX : rWork.iX, (iY > rWork.iY) ? iY : rWork.iY);
+	}
+	if(!this->Show())
+	{
+		return DIALOG_CANCEL;
+	}
+	Form *pOldModal = pOwner ? pOwner->pModal : NULL;
+	if(pOwner)
+	{
+		pOwner->pModal = this;
+	}
+	while(this->IsOpen())
+	{
+		if(!ApplicationLoop::HandleOne() || ApplicationLoop::IsExiting())
+		{
+			Application::Exit(); //CTRL+C or Exit(): the program ends, after this dialog.
+			this->Close();
+			this->iDialogResult = DIALOG_CANCEL;
+			break;
+		}
+	}
+	if(pOwner)
+	{
+		pOwner->pModal = pOldModal;
+		if(pOwner->IsOpen() && !ApplicationLoop::IsExiting())
+		{
+			pOwner->Activate();
+		}
+	}
+	return this->iDialogResult;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Form::OnClosing(void)
+{
+	return true;
+}
+
+void Form::OnClosed(void)
+{
+	this->Closed.Raise(this);
+}
+
+void Form::OnDesktopChanged(uint uWindow)
+{
+}
+
+void Form::OnConsoleChanged(uint uProgramId)
+{
+}
+
+void Form::OnTextChanged(void)
+{
+	if(this->IsOpen())
+	{
+		this->Win.SetTitle(this->Text());
+	}
+	Control::OnTextChanged();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Form::InvalidateWindow(const Rect &rArea)
+{
+	this->rDirty = this->rDirty.Union(rArea.Intersect(Rect(0, 0, this->iWidth, this->iHeight)));
+}
+
+void Form::Paint(void)
+{
+	const Rect rArea = this->rDirty.Intersect(Rect(0, 0, this->iWidth, this->iHeight));
+	this->rDirty = Rect();
+	if(!this->IsOpen() || !this->pPixels || rArea.IsEmpty())
+	{
+		return;
+	}
+	Painter Paint(this->pPixels, this->iWidth, this->iHeight);
+	Control::Paint(&Paint, rArea);
+	this->Win.Draw(this->pPixels, rArea.iX, rArea.iY, rArea.iWidth, rArea.iHeight);
+}
+
+void Form::OnPaint(Painter *pPainter)
+{
+	pPainter->FillRect(this->ClientRect(), this->BackColor());
+	this->PaintFrame(pPainter);
+}
+
+void Form::PaintFrame(Painter *pPainter)
+{
+	if(this->uBorder == FORMBORDER_NONE)
+	{
+		return;
+	}
+	const int iBorder = this->Border();
+	const bool bActive = this->IsDrawnActive();
+
+	pPainter->DrawRect(0, 0, this->iWidth, this->iHeight, COLOR_FRAME);
+	if(iBorder > 1)
+	{
+		pPainter->FillRect(1, 1, this->iWidth - 2, iBorder - 1, COLOR_FACE);
+		pPainter->FillRect(1, this->iHeight - iBorder, this->iWidth - 2, iBorder - 1, COLOR_FACE);
+		pPainter->FillRect(1, 1, iBorder - 1, this->iHeight - 2, COLOR_FACE);
+		pPainter->FillRect(this->iWidth - iBorder, 1, iBorder - 1, this->iHeight - 2, COLOR_FACE);
+	}
+
+	const Rect rTitle(iBorder, iBorder, this->iWidth - 2 * iBorder, FORM_TITLE_HEIGHT);
+	pPainter->FillRect(rTitle, bActive ? COLOR_TITLE : COLOR_TITLE_INACTIVE);
+
+	int iTextRight = rTitle.Right();
+	const uint uButtons[] = { HIT_CLOSE, HIT_MAXIMIZE, HIT_MINIMIZE };
+	for(int iButton = 0; iButton < 3; iButton++)
+	{
+		const Rect rButton = this->TitleButton(uButtons[iButton]);
+		if(!rButton.IsEmpty())
+		{
+			this->PaintTitleButton(pPainter, uButtons[iButton]);
+			iTextRight = rButton.iX;
+		}
+	}
+	pPainter->DrawTextFit(rTitle.iX + 8, rTitle.iY + (FORM_TITLE_HEIGHT - LINE_HEIGHT) / 2, this->Text(),
+		bActive ? COLOR_TITLE_TEXT : COLOR_TITLE_INACTIVE_TEXT, iTextRight - rTitle.iX - 16);
+}
+
+Rect Form::TitleButton(uint uHit)
+{
+	if(this->uBorder == FORMBORDER_NONE)
+	{
+		return Rect();
+	}
+	const int iBorder = this->Border();
+	int iRight = this->iWidth - iBorder;
+	const uint uButtons[] = { HIT_CLOSE, HIT_MAXIMIZE, HIT_MINIMIZE };
+	const bool bShown[] = { this->bCanClose, this->bCanMaximize, this->bCanMinimize };
+	for(int iButton = 0; iButton < 3; iButton++)
+	{
+		if(!bShown[iButton])
+		{
+			continue;
+		}
+		if(uButtons[iButton] == uHit)
+		{
+			return Rect(iRight - TITLE_BUTTON_WIDTH, iBorder, TITLE_BUTTON_WIDTH, FORM_TITLE_HEIGHT);
+		}
+		iRight -= TITLE_BUTTON_WIDTH;
+	}
+	return Rect();
+}
+
+void Form::PaintTitleButton(Painter *pPainter, uint uHit)
+{
+	const Rect rButton = this->TitleButton(uHit);
+	const bool bActive = this->IsDrawnActive();
+	const bool bHot = (this->uHotButton == uHit);
+	const bool bPressed = bHot && (this->uPressedButton == uHit);
+
+	uint uBack = bActive ? COLOR_TITLE : COLOR_TITLE_INACTIVE;
+	if(bPressed)
+	{
+		uBack = (uHit == HIT_CLOSE) ? COLOR_CLOSE_PRESSED : COLOR_TITLE_PRESSED;
+	}
+	else if(bHot)
+	{
+		uBack = (uHit == HIT_CLOSE) ? COLOR_CLOSE_HOT : COLOR_TITLE_HOT;
+	}
+	const uint uGlyph = (bActive || bHot) ? COLOR_TITLE_TEXT : COLOR_TITLE_INACTIVE_TEXT;
+	pPainter->FillRect(rButton, uBack);
+
+	const int iX = rButton.iX + rButton.iWidth / 2;
+	const int iY = rButton.iY + rButton.iHeight / 2;
+	if(uHit == HIT_MINIMIZE)
+	{
+		pPainter->FillRect(iX - 5, iY + 3, 10, 1, uGlyph);
+	}
+	else if(uHit == HIT_MAXIMIZE && this->uState == WINDOWSTATE_MAXIMIZED)
+	{
+		pPainter->DrawRect(iX - 3, iY - 5, 8, 8, uGlyph);
+		pPainter->FillRect(iX - 5, iY - 3, 8, 8, uBack);
+		pPainter->DrawRect(iX - 5, iY - 3, 8, 8, uGlyph);
+	}
+	else if(uHit == HIT_MAXIMIZE)
+	{
+		pPainter->DrawRect(iX - 5, iY - 5, 10, 10, uGlyph);
+	}
+	else if(uHit == HIT_CLOSE)
+	{
+		pPainter->DrawLine(iX - 5, iY - 5, iX + 4, iY + 4, uGlyph);
+		pPainter->DrawLine(iX + 4, iY - 5, iX - 5, iY + 4, uGlyph);
+	}
+}
+
+void Form::SetHotButton(uint uHit)
+{
+	if(uHit != this->uHotButton)
+	{
+		this->Invalidate(this->TitleButton(this->uHotButton));
+		this->uHotButton = uHit;
+		this->Invalidate(this->TitleButton(uHit));
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint Form::HitTest(int iX, int iY)
+{
+	if(this->uBorder == FORMBORDER_NONE)
+	{
+		return HIT_CLIENT;
+	}
+	const int iBorder = this->Border();
+
+	if(this->uBorder == FORMBORDER_SIZABLE && this->uState != WINDOWSTATE_MAXIMIZED)
+	{
+		uint uSides = 0;
+		uSides |= (iX < iBorder) ? ANCHOR_LEFT : 0;
+		uSides |= (iX >= this->iWidth - iBorder) ? ANCHOR_RIGHT : 0;
+		uSides |= (iY < iBorder) ? ANCHOR_TOP : 0;
+		uSides |= (iY >= this->iHeight - iBorder) ? ANCHOR_BOTTOM : 0;
+		if(uSides & (ANCHOR_LEFT | ANCHOR_RIGHT))
+		{
+			uSides |= (iY < CORNER_SIZE) ? ANCHOR_TOP : (iY >= this->iHeight - CORNER_SIZE) ? ANCHOR_BOTTOM : 0;
+		}
+		if(uSides & (ANCHOR_TOP | ANCHOR_BOTTOM))
+		{
+			uSides |= (iX < CORNER_SIZE) ? ANCHOR_LEFT : (iX >= this->iWidth - CORNER_SIZE) ? ANCHOR_RIGHT : 0;
+		}
+		if(uSides)
+		{
+			return HIT_RESIZE | uSides;
+		}
+	}
+
+	const uint uButtons[] = { HIT_CLOSE, HIT_MAXIMIZE, HIT_MINIMIZE };
+	for(int iButton = 0; iButton < 3; iButton++)
+	{
+		if(this->TitleButton(uButtons[iButton]).Contains(iX, iY))
+		{
+			return uButtons[iButton];
+		}
+	}
+	if(Rect(iBorder, iBorder, this->iWidth - 2 * iBorder, FORM_TITLE_HEIGHT).Contains(iX, iY))
+	{
+		return HIT_CAPTION;
+	}
+	return this->ClientRect().Contains(iX, iY) ? HIT_CLIENT : HIT_FRAME;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Form::HandleEvent(const WINDOWEVENT *pEvent)
+{
+	//While a dialog of it is open, a click or a key brings the dialog to the front instead.
+	if(this->pModal && this->pModal->IsOpen() && (pEvent->uType == WINDOWEVENT_MOUSE || pEvent->uType == WINDOWEVENT_KEY))
+	{
+		if(pEvent->uType == WINDOWEVENT_KEY || (pEvent->Mouse.uChanged & pEvent->Mouse.uButtons))
+		{
+			this->pModal->Activate();
+		}
+		return;
+	}
+	switch(pEvent->uType)
+	{
+		case WINDOWEVENT_MOUSE:
+			this->HandleMouse(pEvent);
+			break;
+		case WINDOWEVENT_MOUSELEAVE:
+			if(!this->pCapture && this->pHover)
+			{
+				Control *pOld = this->pHover;
+				this->pHover = NULL;
+				pOld->OnMouseLeave();
+			}
+			if(this->uFrameAction == HIT_NONE)
+			{
+				this->SetHotButton(HIT_NONE);
+			}
+			break;
+		case WINDOWEVENT_KEY:
+			this->HandleKey(&pEvent->Key);
+			break;
+		case WINDOWEVENT_ACTIVATED:
+			this->SetActive(true);
+			break;
+		case WINDOWEVENT_DEACTIVATED:
+			this->SetActive(false);
+			break;
+		case WINDOWEVENT_STATE:
+			this->HandleState(pEvent->uData);
+			break;
+	}
+}
+
+void Form::DoDragDrop(Control *pSource)
+{
+	if(!this->pCapture || !pSource || pSource->FindForm() != this)
+	{
+		return; //Only while a button is down.
+	}
+	ContextMenu::CloseAll();
+	this->bDragging = true;
+	this->pDragSource = pSource;
+	this->pDragTarget = NULL;
+	this->uDragEffect = DRAG_NONE;
+}
+
+void Form::DragTo(const MOUSEEVENT *pMouse)
+{
+	this->uDragModifiers = pMouse->uModifiers;
+	Control *pUnder = (this->HitTest(pMouse->iX, pMouse->iY) == HIT_CLIENT) ? this->ChildAt(pMouse->iX, pMouse->iY) : NULL;
+	while(pUnder && !(pUnder->bAllowDrop && pUnder->Enabled()))
+	{
+		pUnder = pUnder->pParent;
+	}
+	if(pUnder != this->pDragTarget && this->pDragTarget)
+	{
+		Control *pOld = this->pDragTarget;
+		this->pDragTarget = NULL;
+		this->uDragEffect = DRAG_NONE;
+		pOld->OnDragLeave();
+		pOld->Invalidate();
+		pOld->DragLeave.Raise(pOld);
+	}
+	this->pDragTarget = pUnder;
+	this->uDragEffect = DRAG_NONE;
+	if(pUnder)
+	{
+		this->iDragX = pMouse->iX - pUnder->WindowX();
+		this->iDragY = pMouse->iY - pUnder->WindowY();
+		pUnder->OnDragOver(this->iDragX, this->iDragY);
+		pUnder->DragOver.Raise(pUnder);
+		pUnder->Invalidate();
+	}
+}
+
+void Form::EndDrag(bool bDrop)
+{
+	Control *pTarget = this->pDragTarget;
+	Control *pSource = this->pDragSource;
+	const uint uEffect = bDrop ? this->uDragEffect : DRAG_NONE;
+
+	//The button is up: the source gets it, but no click.
+	this->bDragging = false;
+	if(this->pCapture)
+	{
+		MOUSEEVENT Mouse;
+		memset(&Mouse, 0, sizeof(Mouse));
+		Mouse.iX = this->iPressX;
+		Mouse.iY = this->iPressY;
+		Mouse.uChanged = this->uDragButton;
+		Control *pControl = this->pCapture;
+		this->pCapture = NULL;
+		this->bCaptureLeft = false;
+		this->SendMouse(pControl, &Mouse, MOUSE_UP);
+		pControl->Invalidate();
+	}
+	if(pTarget)
+	{
+		//DragDrop first: the target still knows the item under the mouse.
+		if(uEffect != DRAG_NONE)
+		{
+			this->uDragEffect = uEffect;
+			pTarget->DragDrop.Raise(pTarget);
+		}
+		if(this->pDragTarget == pTarget && this->pDragSource == pSource) //A handler may have removed them.
+		{
+			this->pDragTarget = NULL;
+			pTarget->OnDragLeave();
+			pTarget->Invalidate();
+			pTarget->DragLeave.Raise(pTarget);
+		}
+	}
+	this->pDragSource = NULL;
+	this->uDragEffect = DRAG_NONE;
+}
+
+bool Form::SendMouse(Control *pControl, const MOUSEEVENT *pMouse, uint uWhat)
+{
+	MOUSEEVENT Mouse = *pMouse;
+	Mouse.iX -= pControl->WindowX();
+	Mouse.iY -= pControl->WindowY();
+	switch(uWhat)
+	{
+		case MOUSE_DOWN:
+			pControl->OnMouseDown(&Mouse);
+			break;
+		case MOUSE_UP:
+			pControl->OnMouseUp(&Mouse);
+			break;
+		case MOUSE_MOVE:
+			pControl->OnMouseMove(&Mouse);
+			break;
+		case MOUSE_WHEEL:
+			return pControl->OnMouseWheel(&Mouse);
+	}
+	return true;
+}
+
+void Form::HandleMouse(const WINDOWEVENT *pEvent)
+{
+	const MOUSEEVENT *pMouse = &pEvent->Mouse;
+	const uint uPressed = pMouse->uChanged & pMouse->uButtons;
+	const uint uReleased = pMouse->uChanged & ~pMouse->uButtons;
+
+	//The title bar or the frame is being dragged, or a title bar button is held down.
+	if(this->uFrameAction != HIT_NONE)
+	{
+		const int iDeltaX = pEvent->iScreenX - this->iGrabX;
+		const int iDeltaY = pEvent->iScreenY - this->iGrabY;
+		if(this->uFrameAction == HIT_CAPTION)
+		{
+			this->SetLocation(this->rGrab.iX + iDeltaX, this->rGrab.iY + iDeltaY);
+		}
+		else if(this->uFrameAction & HIT_RESIZE)
+		{
+			Rect rNew = this->rGrab;
+			if(this->uFrameAction & ANCHOR_LEFT)
+			{
+				rNew.iWidth = this->rGrab.iWidth - iDeltaX;
+				rNew.iWidth = (rNew.iWidth < this->iMinWidth) ? this->iMinWidth : rNew.iWidth;
+				rNew.iX = this->rGrab.Right() - rNew.iWidth;
+			}
+			if(this->uFrameAction & ANCHOR_RIGHT)
+			{
+				rNew.iWidth = this->rGrab.iWidth + iDeltaX;
+			}
+			if(this->uFrameAction & ANCHOR_TOP)
+			{
+				rNew.iHeight = this->rGrab.iHeight - iDeltaY;
+				rNew.iHeight = (rNew.iHeight < this->iMinHeight) ? this->iMinHeight : rNew.iHeight;
+				rNew.iY = this->rGrab.Bottom() - rNew.iHeight;
+			}
+			if(this->uFrameAction & ANCHOR_BOTTOM)
+			{
+				rNew.iHeight = this->rGrab.iHeight + iDeltaY;
+			}
+			this->SetBounds(rNew.iX, rNew.iY, rNew.iWidth, rNew.iHeight);
+		}
+		else{
+			const bool bInside = this->TitleButton(this->uFrameAction).Contains(pMouse->iX, pMouse->iY);
+			this->SetHotButton(bInside ? this->uFrameAction : HIT_NONE);
+			if(uReleased & MOUSEBUTTON_LEFT)
+			{
+				const uint uButton = this->uFrameAction;
+				this->uFrameAction = HIT_NONE;
+				this->uPressedButton = HIT_NONE;
+				this->Invalidate(this->TitleButton(uButton));
+				if(bInside && uButton == HIT_CLOSE)
+				{
+					this->Close();
+				}
+				else if(bInside && uButton == HIT_MINIMIZE)
+				{
+					this->SetHotButton(HIT_NONE);
+					this->Minimize();
+				}
+				else if(bInside && uButton == HIT_MAXIMIZE)
+				{
+					this->SetHotButton(HIT_NONE);
+					(this->uState == WINDOWSTATE_MAXIMIZED) ? this->Restore() : this->Maximize();
+				}
+				return;
+			}
+		}
+		if(uReleased & MOUSEBUTTON_LEFT)
+		{
+			this->uFrameAction = HIT_NONE;
+		}
+		return;
+	}
+
+	//Dragging: the control under the mouse gets DragOver, and DragDrop when the button is released.
+	if(this->bDragging)
+	{
+		if(uReleased & this->uDragButton)
+		{
+			this->EndDrag(true);
+		}
+		else{
+			this->DragTo(pMouse);
+		}
+		return;
+	}
+
+	const uint uHit = this->pCapture ? HIT_CLIENT : this->HitTest(pMouse->iX, pMouse->iY);
+
+	//A press on the title bar or the frame.
+	if(uPressed && uHit != HIT_CLIENT)
+	{
+		if(!(uPressed & MOUSEBUTTON_LEFT))
+		{
+			return;
+		}
+		if(uHit == HIT_CAPTION)
+		{
+			const uint uNow = GetTickCount();
+			if(this->bCanMaximize && this->uLastTitleClick && uNow - this->uLastTitleClick < DOUBLE_CLICK_TIME)
+			{
+				this->uLastTitleClick = 0;
+				(this->uState == WINDOWSTATE_MAXIMIZED) ? this->Restore() : this->Maximize();
+				return;
+			}
+			this->uLastTitleClick = uNow;
+			if(this->uState == WINDOWSTATE_MAXIMIZED)
+			{
+				return;
+			}
+		}
+		if(uHit == HIT_CAPTION || (uHit & HIT_RESIZE))
+		{
+			this->uFrameAction = uHit;
+			this->iGrabX = pEvent->iScreenX;
+			this->iGrabY = pEvent->iScreenY;
+			this->rGrab = this->Bounds();
+		}
+		else if(uHit == HIT_MINIMIZE || uHit == HIT_MAXIMIZE || uHit == HIT_CLOSE)
+		{
+			this->uFrameAction = uHit;
+			this->uPressedButton = uHit;
+			this->SetHotButton(uHit);
+			this->Invalidate(this->TitleButton(uHit));
+		}
+		return;
+	}
+	if(!this->pCapture)
+	{
+		this->SetHotButton((uHit == HIT_MINIMIZE || uHit == HIT_MAXIMIZE || uHit == HIT_CLOSE) ? uHit : HIT_NONE);
+	}
+
+	Control *pUnder = (uHit == HIT_CLIENT) ? this->ChildAt(pMouse->iX, pMouse->iY) : NULL;
+
+	//A press in the client area: that control gets the mouse until the buttons are released.
+	if(uPressed && !this->pCapture && pUnder)
+	{
+		this->pCapture = pUnder;
+		this->bCaptureLeft = (uPressed & MOUSEBUTTON_LEFT) != 0;
+		this->bCaptureInside = true;
+		this->iPressX = pMouse->iX;
+		this->iPressY = pMouse->iY;
+		pUnder->bItemPressed = false;
+		if(this->bCaptureLeft && pUnder->CanFocus())
+		{
+			this->SetFocusTo(pUnder);
+		}
+		if(pUnder->Enabled())
+		{
+			this->SendMouse(pUnder, pMouse, MOUSE_DOWN);
+		}
+	}
+
+	//Hover.
+	if(!this->pCapture && this->pHover != pUnder)
+	{
+		Control *pOld = this->pHover;
+		this->pHover = pUnder;
+		if(pOld)
+		{
+			pOld->OnMouseLeave();
+		}
+		if(pUnder)
+		{
+			pUnder->OnMouseEnter();
+		}
+	}
+	if(this->pCapture)
+	{
+		const bool bInside = Rect(this->pCapture->WindowX(), this->pCapture->WindowY(), this->pCapture->iWidth,
+			this->pCapture->iHeight).Contains(pMouse->iX, pMouse->iY);
+		if(bInside != this->bCaptureInside)
+		{
+			this->bCaptureInside = bInside;
+			this->pCapture->Invalidate();
+		}
+	}
+
+	//An item that is moved a few pixels with a button down starts to be dragged.
+	const uint uCaptureButton = this->bCaptureLeft ? MOUSEBUTTON_LEFT : MOUSEBUTTON_RIGHT;
+	if(this->pCapture && this->pCapture->bItemPressed && !this->pCapture->ItemDrag.IsEmpty() &&
+		(pMouse->uButtons & uCaptureButton) && pMouse->uChanged == 0)
+	{
+		const int iDeltaX = pMouse->iX - this->iPressX;
+		const int iDeltaY = pMouse->iY - this->iPressY;
+		if(iDeltaX * iDeltaX + iDeltaY * iDeltaY >= DRAG_DISTANCE * DRAG_DISTANCE)
+		{
+			Control *pSource = this->pCapture;
+			pSource->bItemPressed = false;
+			this->uDragButton = uCaptureButton;
+			pSource->ItemDrag.Raise(pSource);
+			if(this->bDragging)
+			{
+				this->DragTo(pMouse);
+				return;
+			}
+		}
+	}
+
+	Control *pTarget = this->pCapture ? this->pCapture : pUnder;
+	if(pTarget && pTarget->Enabled() && pMouse->uChanged == 0 && pMouse->iWheel == 0)
+	{
+		this->SendMouse(pTarget, pMouse, MOUSE_MOVE);
+	}
+	if(pMouse->iWheel)
+	{
+		for(Control *pControl = pTarget; pControl; pControl = pControl->pParent)
+		{
+			if(pControl->Enabled() && this->SendMouse(pControl, pMouse, MOUSE_WHEEL))
+			{
+				break;
+			}
+		}
+	}
+
+	//A release: the click, or the context menu.
+	if(uReleased && this->pCapture)
+	{
+		Control *pControl = this->pCapture;
+		const bool bInside = this->bCaptureInside;
+		const bool bLeft = this->bCaptureLeft;
+		if(pMouse->uButtons == 0)
+		{
+			this->pCapture = NULL;
+			this->bCaptureLeft = false;
+		}
+		if(!pControl->Enabled())
+		{
+			return;
+		}
+		this->SendMouse(pControl, pMouse, MOUSE_UP);
+		pControl->Invalidate();
+		if(bInside && bLeft && (uReleased & MOUSEBUTTON_LEFT))
+		{
+			const uint uNow = GetTickCount();
+			const bool bDouble = (this->pLastClick == pControl && uNow - this->uLastClick < DOUBLE_CLICK_TIME);
+			this->pLastClick = bDouble ? NULL : pControl;
+			this->uLastClick = uNow;
+			pControl->PerformClick();
+			if(bDouble && pControl->FindForm() == this) //The click may have removed it.
+			{
+				pControl->OnDoubleClick();
+			}
+		}
+		else if(bInside && !bLeft && (uReleased & MOUSEBUTTON_RIGHT))
+		{
+			for(Control *pOwner = pControl; pOwner; pOwner = pOwner->pParent)
+			{
+				if(pOwner->pContextMenu)
+				{
+					pOwner->pContextMenu->Show(pOwner, pMouse->iX - pOwner->WindowX(), pMouse->iY - pOwner->WindowY());
+					break;
+				}
+			}
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Form::HandleKey(const KEYPRESS *pKey)
+{
+	const uint uModifiers = pKey->uModifiers;
+	if(this->bDragging)
+	{
+		if(pKey->uKey == KEY_ESCAPE)
+		{
+			this->EndDrag(false);
+		}
+		return; //No keys while dragging.
+	}
+	if((uModifiers & KEYMOD_ALT) && pKey->uKey == KEY_F4)
+	{
+		if(this->bCanClose)
+		{
+			this->Close();
+		}
+		return;
+	}
+	if(this->pMainMenu && this->pMainMenu->IsShown() && this->pMainMenu->HandleKey(pKey))
+	{
+		return; //Alt with a letter, F10, or the shortcut of a menu item.
+	}
+	if(this->pFocus && this->pFocus->Enabled() && this->pFocus->OnKeyDown(pKey))
+	{
+		return;
+	}
+	if(pKey->uKey == KEY_TAB && !(uModifiers & (KEYMOD_CTRL | KEYMOD_ALT)))
+	{
+		this->MoveFocus(!(uModifiers & KEYMOD_SHIFT));
+		return;
+	}
+	if(this->OnKeyDown(pKey))
+	{
+		return;
+	}
+	//Alt with a letter: the button with that letter after the "&" in its text.
+	if((uModifiers & (KEYMOD_CTRL | KEYMOD_ALT)) == KEYMOD_ALT)
+	{
+		const char cLetter = MenuKeyLetter(pKey->uKey);
+		for(Control *pControl = this->NextInTree(this); cLetter && pControl && pControl != this; pControl = this->NextInTree(pControl))
+		{
+			if(pControl->IsShown() && pControl->Enabled() && pControl->OnMnemonic(cLetter))
+			{
+				return;
+			}
+		}
+	}
+	if(pKey->uKey == KEY_RETURN && this->pAccept)
+	{
+		this->pAccept->PerformClick();
+	}
+	else if(pKey->uKey == KEY_ESCAPE && this->pCancel)
+	{
+		this->pCancel->PerformClick();
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Form::SetFocusTo(Control *pControl)
+{
+	if(pControl == this->pFocus)
+	{
+		return true;
+	}
+	Control *pOld = this->pFocus;
+	this->pFocus = pControl;
+	if(pOld)
+	{
+		pOld->OnLostFocus();
+	}
+	if(pControl)
+	{
+		pControl->OnGotFocus();
+	}
+	return true;
+}
+
+void Form::MoveFocus(bool bForward)
+{
+	Control *pNext = this->NextTabStop(this->pFocus, bForward);
+	if(pNext)
+	{
+		this->SetFocusTo(pNext);
+	}
+}
+
+Control *Form::NextInTree(Control *pControl)
+{
+	if(pControl->pFirstChild)
+	{
+		return pControl->pFirstChild;
+	}
+	for(; pControl && pControl != this; pControl = pControl->pParent)
+	{
+		if(pControl->pNext)
+		{
+			return pControl->pNext;
+		}
+	}
+	return NULL;
+}
+
+Control *Form::NextTabStop(Control *pFrom, bool bForward)
+{
+	Control *pFirst = NULL;
+	Control *pLast = NULL;
+	Control *pBefore = NULL;
+	Control *pAfter = NULL;
+	bool bSeen = false;
+	for(Control *pControl = this->NextInTree(this); pControl; pControl = this->NextInTree(pControl))
+	{
+		if(pControl == pFrom)
+		{
+			bSeen = true;
+			continue;
+		}
+		if(!pControl->CanFocus())
+		{
+			continue;
+		}
+		pFirst = pFirst ? pFirst : pControl;
+		pLast = pControl;
+		if(!bSeen)
+		{
+			pBefore = pControl;
+		}
+		else if(!pAfter)
+		{
+			pAfter = pControl;
+		}
+	}
+	if(bForward)
+	{
+		return pAfter ? pAfter : pFirst;
+	}
+	return (bSeen && pBefore) ? pBefore : pLast;
+}
+
+void Form::Forget(Control *pControl)
+{
+	if(this->pFocus && pControl->Contains(this->pFocus))
+	{
+		this->pFocus = NULL;
+	}
+	if(this->pHover && pControl->Contains(this->pHover))
+	{
+		this->pHover = NULL;
+	}
+	if(this->pCapture && pControl->Contains(this->pCapture))
+	{
+		this->pCapture = NULL;
+	}
+	if((this->pDragSource && pControl->Contains(this->pDragSource)) ||
+		(this->pDragTarget && pControl->Contains(this->pDragTarget)))
+	{
+		this->bDragging = false;
+		this->pDragSource = NULL;
+		this->pDragTarget = NULL;
+	}
+	if(this->pAccept && pControl->Contains(this->pAccept))
+	{
+		this->pAccept = NULL;
+	}
+	if(this->pCancel && pControl->Contains(this->pCancel))
+	{
+		this->pCancel = NULL;
+	}
+	if(this->pLastClick && pControl->Contains(this->pLastClick))
+	{
+		this->pLastClick = NULL;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

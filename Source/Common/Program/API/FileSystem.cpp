@@ -1,0 +1,190 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _API_FILESYSTEM_CPP_
+#define _API_FILESYSTEM_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The functions of FileSystem.h.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../STDLib.H"
+#include "../../String.H"
+#include "../../sprintf.H"
+#include "Time.h"
+#include "FileSystem.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::GetDisk(const char *sPath, SYSSFSDISKINFO *pOut)
+{
+	return SysCall(SYS_SFS_GETDISK, (uint)sPath, (uint)pOut) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::FormatDisk(ushort uChannel, ushort uDisk, DISKPROGRESSCALLBACK pCallback, void *pUserData)
+{
+	uint uTotalSteps = 1; //The first step returns the real number.
+
+	for(uint uStep = 0; uStep < uTotalSteps; uStep++)
+	{
+		if(!SysCall(SYS_SFS_FORMATSTEP, uChannel, uDisk, uStep, (uint)&uTotalSteps))
+		{
+			return false;
+		}
+		if(pCallback)
+		{
+			pCallback(((float)uStep / (float)uTotalSteps) * 100.0f, pUserData);
+		}
+	}
+
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::GetFreeSpace(const char *sPath, uint *uBytes)
+{
+	return SysCall(SYS_SFS_GETFREE, (uint)sPath, (uint)uBytes) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::WriteBootCode(const char *sPath, const void *pCode, uint uBytes)
+{
+	return SysCall(SYS_SFS_WRITEBOOT, (uint)sPath, (uint)pCode, uBytes) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint FileSystem::LastError(void)
+{
+	return SysCall(SYS_SFS_GETERROR);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::Rename(const char *sFrom, const char *sTo)
+{
+	return SysCall(SYS_FILE_RENAME, (uint)sFrom, (uint)sTo) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::SetFileTime(const char *sPath, const SYSFILETIME *pModified)
+{
+	return SysCall(SYS_FILE_SETTIME, (uint)sPath, (uint)pModified) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint FileSystem::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
+{
+	return SysCall(SYS_SFS_LISTDISKS, (uint)pOut, uMaxCount);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+const char *FileSystem::LastErrorText(void)
+{
+	switch(LastError())
+	{
+		case SFSERROR_NONE:				return "No error";
+		case SFSERROR_NO_DISK:			return "No formatted disk with that letter, use DiskMan to format one";
+		case SFSERROR_NOT_FOUND:		return "File or folder not found";
+		case SFSERROR_PATH_NOT_FOUND:	return "Path not found";
+		case SFSERROR_INVALID_NAME:		return "Invalid name";
+		case SFSERROR_EXISTS:			return "It already exists";
+		case SFSERROR_IS_FOLDER:		return "That is a folder";
+		case SFSERROR_NOT_FOLDER:		return "That is not a folder";
+		case SFSERROR_NOT_EMPTY:		return "The folder is not empty";
+		case SFSERROR_IN_USE:			return "It is in use";
+		case SFSERROR_READ_ONLY:		return "It is read-only";
+		case SFSERROR_DISK_FULL:		return "The disk is full";
+		case SFSERROR_DISK_ERROR:		return "The disk could not be read or written";
+		case SFSERROR_DAMAGED:			return "The file system on the disk is damaged";
+		case SFSERROR_TOO_MANY_FILES:	return "Too many open files";
+		case SFSERROR_INVALID_PARAMETER:return "Invalid parameter";
+		case SFSERROR_NO_DISC:			return "There is no CD in the drive";
+		case SFSERROR_NOT_SUPPORTED:	return "This kind of CD is not supported";
+		case SFSERROR_NOT_SAME_DISK:	return "It can only be moved on the same disk";
+		case SFSERROR_INTO_ITSELF:		return "A folder can not be moved into itself";
+	}
+	return "Unknown error";
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::GetFileInfo(const char *sPath, SYSFILEINFO *pOut)
+{
+	return SysCall(SYS_FILE_GETINFO, (uint)sPath, (uint)pOut) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::DeleteFile(const char *sPath)
+{
+	return SysCall(SYS_FILE_DELETE, (uint)sPath) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::CreateFolder(const char *sPath)
+{
+	return SysCall(SYS_DIR_CREATE, (uint)sPath) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::DeleteFolder(const char *sPath)
+{
+	return SysCall(SYS_DIR_DELETE, (uint)sPath) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint FileSystem::ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
+{
+	return SysCall(SYS_DIR_READ, (uint)sPath, (uint)uPosition, (uint)pOut, uMaxCount);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::MakeTemporary(const char *sPath, char *sOut)
+{
+	uint uFolder = 0;
+	for(uint uPos = 0; sPath[uPos]; uPos++)
+	{
+		if(sPath[uPos] == '\\')
+		{
+			uFolder = uPos + 1;
+		}
+	}
+
+	SYSFILEINFO Info;
+	uint uNumber = GetTickCount();
+	do {
+		char sName[24];
+		snprintf(sName, sizeof(sName), "NEW%u.TMP", uNumber++);
+		if(uFolder + strlen(sName) >= PROGRAM_MAX_PATH)
+		{
+			return false;
+		}
+		memcpy(sOut, sPath, uFolder);
+		strcpy(sOut + uFolder, sName);
+	} while(FileSystem::GetFileInfo(sOut, &Info));
+	return true;
+}
+
+bool FileSystem::Replace(const char *sTemporary, const char *sPath)
+{
+	SYSFILEINFO Info;
+	if(FileSystem::GetFileInfo(sPath, &Info) && !FileSystem::DeleteFile(sPath))
+	{
+		return false;
+	}
+	return FileSystem::Rename(sTemporary, sPath);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

@@ -1,0 +1,39 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _API_FILE_H_
+#define _API_FILE_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    A file that is open for reading or writing. See "Common/SysCall.H" for the modes and results.
+    An object closes what it holds when it is destroyed, or when the program ends. Make them on the stack, with new,
+        or as members, not as globals: a program runs no constructors or destructors of globals.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "SystemCall.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+class File {
+public:
+	File(void);
+	File(const char *sPath, uint uMode);	//Use IsOpen() to see if it worked.
+	~File(void);
+
+	bool Open(const char *sPath, uint uMode); //Closes the file that was open. Paths must be complete, like "C:\Folder\File.txt".
+	void Close(void);
+	bool IsOpen(void);
+
+	uint Read(void *pOut, uint uBytes);			//The bytes read, 0 at the end, or FILE_ERROR.
+	uint Write(const void *pIn, uint uBytes);	//The bytes written, or FILE_ERROR.
+	bool Seek(uint uPosition);
+
+private:
+	//Not copied: two objects would close the same handle.
+	File(const File &);
+	File &operator=(const File &);
+
+	uint uHandle; //0 when closed.
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

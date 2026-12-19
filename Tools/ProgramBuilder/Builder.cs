@@ -1,0 +1,204 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+namespace ProgramBuilder
+{
+    /// <summary>
+    /// Compiles and links the programs. Each file is compiled once, also when many programs use it, and only when something has
+    /// changed (see ObjectState). The objects stay in the folder Obj, which can always be deleted. Assembling and linking take no
+    /// time, so they are always done.
+    /// </summary>
+    internal sealed partial class Builder
+    {
+        private static readonly string[] KernelFolders = ["Core", "Drivers", "FileSystems", "Network", "Desktop"];
+
+        private readonly Toolchain _tools;
+        private readonly string _commonFolder;
+        private readonly string _objectsFolder;
+        private readonly string _systemFolder;
+        private readonly string _appsFolder;
+        private readonly Dictionary<string, Job> _compile = new(StringComparer.OrdinalIgnoreCase);      //By the path of the object.
+        private readonly List<Job> _assemble = [];
+
+        /// <param name="root">The folder of TediOS.</param>
+        public Builder(string root, Toolchain tools)
+        {
+            _tools = tools;
+            _commonFolder = Path.Combine(root, @"Source\Common");
+            _objectsFolder = Path.Combine(root, "Obj");
+            _systemFolder = Path.Combine(root, "FileSystem");
+            _appsFolder = Path.Combine(_systemFolder, "Apps");
+        }
+
+        /// <param name="all">The targets are all programs that exist, others in FileSystem\Apps are deleted.</param>
+        /// <param name="clean">Compiles everything again.</param>
+        public void Build(List<BuildTarget> targets, bool all, bool clean)
+        {
+            var timer = Stopwatch.StartNew();
+            DeletePrograms(targets, all);
+
+            string version = GetSystemCallVersion();
+            foreach (var target in targets)
+            {
+                AddTarget(target, version);
+            }
+
+            var state = new ObjectState();
+            var changed = _compile.Values.Where(job => clean || !state.IsCurrent(job)).OrderBy(job => job.Name).ToList();
+            if (changed.Count > 0)
+            {
+                Console.WriteLine($"Compiling {changed.Count} of {_compile.Count} files...");
+            }
+            changed.ForEach(ObjectState.Remove);
+            Job.RunAll(changed, ObjectState.Save);
+            Job.RunAll(_assemble);
+
+            Console.WriteLine("Linking...");
+            Job.RunAll(targets.Select(GetLinkJob));
+
+            string what = targets.Count == 1 ? Path.GetFileName(GetOutput(targets[0])) : $"the kernel and {targets.Count - 1} programs";
+            Console.WriteLine($"Build succeeded: {what}, {timer.Elapsed.TotalSeconds:0.0} seconds");
+        }
+
+        /// <summary>Never leave a stale program behind to be mistaken for a good build.</summary>
+        private void DeletePrograms(List<BuildTarget> targets, bool all)
+        {
+            Directory.CreateDirectory(_appsFolder);
+            if (all)
+            {
+                foreach (string program in Directory.GetFiles(_appsFolder, "*.BXE"))
+                {
+                    File.Delete(program);
+                }
+            }
+            foreach (var target in targets)
+            {
+                File.Delete(GetOutput(target));
+            }
+        }
+
+        private string GetOutput(BuildTarget target)
+        {
+            return target.IsKernel ? Path.Combine(_systemFolder, "KERNEL.BIN") : Path.Combine(_appsFolder, target.Name + ".BXE");
+        }
+
+        /// <summary>The version comes from SysCall.H, so that Start.asm cannot get out of step with it.</summary>
+        private string GetSystemCallVersion()
+        {
+            var match = SystemCallVersion().Match(File.ReadAllText(Path.Combine(_commonFolder, "SysCall.H")));
+            return match.Success ? match.Groups[1].Value : throw new BuildException("SysCall.H has no SYSCALL_VERSION.");
+        }
+
+        /// <summary>
+        /// Finds all sources of a target. The objects with the start come first: they contain the header of the kernel or program.
+        /// The others are by name, so that the same files always give exactly the same program.
+        /// </summary>
+        private void AddTarget(BuildTarget target, string version)
+        {
+            string folder = Path.Combine(_objectsFolder, target.Name);
+            Directory.CreateDirectory(folder);
+
+            if (target.IsKernel)
+            {
+                AddAssembly(target, folder, "start", Path.Combine(target.SourceFolder, @"Core\Start.asm"));
+                AddAssembly(target, folder, "setjmp", Path.Combine(_commonFolder, "setjmp.asm"));
+                AddAssembly(target, folder, "bios", Path.Combine(target.SourceFolder, @"Core\BIOS.asm"));
+                AddAssembly(target, folder, "apstart", Path.Combine(target.SourceFolder, @"Core\ApStart.asm"));
+
+                var objects = KernelFolders.SelectMany(name => AddSources(target.SourceFolder, name, folder));
+                target.Objects.AddRange(SortByName(objects.Concat(AddLibrary(""))));
+            }
+            else
+            {
+                //PROGRAMFLAG_WINDOWS for a program with forms.
+                int flags = target.Libraries.Contains("Forms", StringComparer.OrdinalIgnoreCase) ? 1 : 0;
+                AddAssembly(target, folder, "start", Path.Combine(_commonFolder, @"Program\Start.asm"),
+                    $"-DSYSCALL_VERSION={version} -DPROGRAM_FLAGS={flags} ");
+
+                //From the folder Apps, so that errors say which program they are in.
+                string apps = Path.GetDirectoryName(target.Folder)!;
+                target.Objects.AddRange(SortByName(AddSources(apps, Path.GetRelativePath(apps, target.SourceFolder), folder)));
+
+                string[] libraries = ["", @"Program\API", .. target.Libraries];
+                target.Objects.AddRange(SortByName(libraries.SelectMany(AddLibrary)));
+            }
+        }
+
+        private static IEnumerable<string> SortByName(IEnumerable<string> paths)
+        {
+            return paths.OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase);
+        }
+
+        private void AddAssembly(BuildTarget target, string folder, string name, string source, string defines = "")
+        {
+            string output = Path.Combine(folder, name + ".obj");
+            _assemble.Add(new Job
+            {
+                Name = source,
+                Program = _tools.Assembler,
+                Arguments = $"-f coff {defines}-o \"{output}\" \"{source}\"",
+                Folder = target.SourceFolder,
+                Output = output
+            });
+            target.Objects.Add(output);
+        }
+
+        /// <summary>A folder in Common, or Common itself without a name. All programs share its objects.</summary>
+        private IEnumerable<string> AddLibrary(string name)
+        {
+            string folder = Path.Combine(_objectsFolder, "Common", name);
+            Directory.CreateDirectory(folder);
+            return AddSources(_commonFolder, name, folder);
+        }
+
+        /// <summary>Adds the sources in a folder, and returns their objects.</summary>
+        /// <param name="baseFolder">Where the compiler runs: __FILE__ and errors have the path from there.</param>
+        private List<string> AddSources(string baseFolder, string subFolder, string objectFolder)
+        {
+            var objects = new List<string>();
+            foreach (string path in Directory.GetFiles(Path.Combine(baseFolder, subFolder)))
+            {
+                string extension = Path.GetExtension(path);
+                bool isC = extension == ".c";
+                if (!extension.Equals(".cpp", StringComparison.OrdinalIgnoreCase) && extension != ".S" && !isC)
+                {
+                    continue;
+                }
+                string source = Path.GetRelativePath(baseFolder, path);
+                string output = Path.Combine(objectFolder, Path.GetFileNameWithoutExtension(path) + ".o");
+                if (_compile.TryGetValue(output, out var existing) && existing.Name != source)
+                {
+                    throw new BuildException($"Two files make the same object: {existing.Name} and {source}");
+                }
+                _compile[output] = new Job
+                {
+                    Name = source,
+                    Program = isC ? _tools.CCompiler : _tools.Compiler,
+                    Arguments = $"-c \"{source}\" {(isC ? _tools.CCompilerOptions : _tools.CompilerOptions)} -MMD -MF \"{ObjectState.GetListPath(output)}\" -o \"{output}\"",
+                    Folder = baseFolder,
+                    Output = output
+                };
+                objects.Add(output);
+            }
+            return objects;
+        }
+
+        private Job GetLinkJob(BuildTarget target)
+        {
+            string script = target.IsKernel ? Path.Combine(target.SourceFolder, "link.ld") : Path.Combine(_commonFolder, @"Program\link.ld");
+            string output = GetOutput(target);
+            var objects = target.Objects.Select(path => $"\"{Path.GetRelativePath(_objectsFolder, path)}\"");
+            return new Job
+            {
+                Name = target.Name,
+                Program = _tools.Linker,
+                Arguments = $"-T \"{script}\" -o \"{output}\" {string.Join(' ', objects)}",
+                Folder = _objectsFolder,
+                Output = output
+            };
+        }
+
+        [GeneratedRegex(@"^#define SYSCALL_VERSION\s+(\w+)", RegexOptions.Multiline)]
+        private static partial Regex SystemCallVersion();
+    }
+}

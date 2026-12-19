@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="ImageBuilder/ImageBuilder.csproj" />
+  <Project Path="ProgramBuilder/ProgramBuilder.csproj" />
+  <Project Path="RunHyperV/RunHyperV.csproj" />
+  <Project Path="SendFile/SendFile.csproj" />
+  <Project Path="FileTransfer/Protocol/FileTransfer.Protocol.csproj" />
+  <Project Path="FileTransfer/App/FileTransfer.csproj" />
+  <Project Path="FileTransfer/Cli/FileTransfer.Cli.csproj" />
+  <Project Path="FileTransfer/Test/FileTransfer.Test.csproj" />
+</Solution>

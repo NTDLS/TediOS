@@ -1,0 +1,82 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FORMS_COMPONENT_CPP_
+#define _FORMS_COMPONENT_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The functions of Component.h.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "Component.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+EventHandler::EventHandler(void)
+{
+	this->pFirst = NULL;
+}
+
+EventHandler::~EventHandler(void)
+{
+	this->Clear();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void EventHandler::Add(void (*pFunction)(Component *pSender))
+{
+	this->Append(new FunctionTarget(pFunction));
+}
+
+void EventHandler::Append(Target *pTarget)
+{
+	Target **ppLast = &this->pFirst;
+	while(*ppLast)
+	{
+		ppLast = &(*ppLast)->pNext;
+	}
+	*ppLast = pTarget;
+}
+
+void EventHandler::RemoveAll(const void *pObject)
+{
+	Target **ppTarget = &this->pFirst;
+	while(*ppTarget)
+	{
+		if((*ppTarget)->Object() == pObject)
+		{
+			Target *pRemove = *ppTarget;
+			*ppTarget = pRemove->pNext;
+			delete pRemove;
+		}
+		else{
+			ppTarget = &(*ppTarget)->pNext;
+		}
+	}
+}
+
+void EventHandler::Clear(void)
+{
+	while(this->pFirst)
+	{
+		Target *pRemove = this->pFirst;
+		this->pFirst = pRemove->pNext;
+		delete pRemove;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void EventHandler::Raise(Component *pSender)
+{
+	//The next one is taken first, so that a handler can remove itself.
+	for(Target *pTarget = this->pFirst; pTarget; )
+	{
+		Target *pNext = pTarget->pNext;
+		pTarget->Invoke(pSender);
+		pTarget = pNext;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

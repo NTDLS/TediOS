@@ -1,0 +1,41 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _NETDEVICE_H_
+#define _NETDEVICE_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    What the network stack needs from a network card: send a frame, and take the next received one.
+
+    The card interrupts when a frame arrives. The interrupt handler of the stack only masks the line and wakes the network
+        thread, so drivers never run in an interrupt. The thread calls Acknowledge(), takes all received frames, and
+        unmasks the line again. A card without an interrupt (uIrq is NO_IRQ) is polled by the thread instead.
+
+    Each driver has a Probe function that finds its card and starts it. The first card that is found is used.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/Types.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define ETH_MAX_FRAME		1514	//Without the CRC, which the cards add and remove.
+#define ETH_MIN_FRAME		60		//Shorter frames are padded with zeros.
+#define NO_IRQ				0xFF
+
+typedef struct _tag_Net_Device {
+	const char *sName;				//Like "DEC 21140 (Tulip)".
+	byte uMac[6];
+	uint uIOBase;					//For the log.
+	byte uIrq;						//NO_IRQ if it has none or it is not known.
+	void (*EnableInterrupts)(void);	//Lets the card interrupt for received frames. Called once, after the handler is in place.
+	void (*Acknowledge)(void);		//Clears the reasons for an interrupt, before the frames are taken.
+	bool (*Send)(const byte *pFrame, uint uLength);
+	uint (*Receive)(byte *pOut);	//Copies one frame of up to ETH_MAX_FRAME bytes. Returns 0 if there is none.
+} NETDEVICE;
+
+bool Tulip_Probe(NETDEVICE *pDevice);
+bool NE2000_Probe(NETDEVICE *pDevice);
+bool E1000_Probe(NETDEVICE *pDevice);
+bool RTL8139_Probe(NETDEVICE *pDevice);
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

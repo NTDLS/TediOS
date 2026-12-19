@@ -1,0 +1,47 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _PCI_H_
+#define _PCI_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Finds devices on the PCI bus, with configuration mechanism 1 (ports 0xCF8 and 0xCFC).
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/Types.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define PCI_COMMAND_IO			0x0001
+#define PCI_COMMAND_MEMORY		0x0002
+#define PCI_COMMAND_BUSMASTER	0x0004
+
+typedef struct _tag_PCI_Device {
+	byte uBus;
+	byte uDevice;
+	byte uFunction;
+	byte uInterrupt;		//The IRQ that the BIOS assigned, 0xFF if none.
+	ushort uVendor;
+	ushort uDeviceId;
+	byte uClass;
+	byte uSubClass;
+	ushort uReserved;
+	uint uBars[6];
+} PCIDEVICE;
+
+namespace PCI {
+	uint Read(const PCIDEVICE *pDevice, byte uOffset);	//32 bits, uOffset must be a multiple of 4.
+	void Write(const PCIDEVICE *pDevice, byte uOffset, uint uValue);
+
+	//Finds the first device with this vendor and one of the device ids, which ends with 0. Returns false if there is none.
+	bool Find(ushort uVendor, const ushort *pDeviceIds, PCIDEVICE *pOut);
+	//Finds the first device of a kind, like 0x01 0x01 for an IDE controller. Returns false if there is none.
+	bool FindClass(byte uClass, byte uSubClass, PCIDEVICE *pOut);
+	byte Interface(const PCIDEVICE *pDevice); //The "programming interface", which says more about the kind.
+
+	uint IOBase(const PCIDEVICE *pDevice);	//The first I/O port range, or 0.
+	byte Irq(const PCIDEVICE *pDevice);		//The interrupt line that the BIOS assigned, or 0xFF.
+	void Enable(const PCIDEVICE *pDevice, ushort uCommandBits);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

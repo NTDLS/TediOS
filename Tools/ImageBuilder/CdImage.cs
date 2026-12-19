@@ -1,0 +1,272 @@
+using System.Buffers.Binary;
+using System.Text;
+
+namespace ImageBuilder
+{
+    /// <summary>
+    /// Creates a bootable CD: ISO 9660 with an El Torito boot record. File names are ISO 9660 level 2, but in lower case,
+    /// which TediOS also shows. The standard asks for upper case, but the CD driver of TediOS ignores the case.
+    /// </summary>
+    internal sealed class CdImage
+    {
+        private const int SectorSize = 2048;
+        private const string VolumeName = "TEDIOS";
+        private const string BootFilePath = @"boot\cdboot.bin";
+
+        //Sectors 0 - 15 are not used.
+        private const int VolumeSector = 16;
+        private const int BootRecordSector = 17;
+        private const int EndSector = 18;
+        private const int CatalogSector = 19;
+        private const int LittleTableSector = 20;
+        private const int BigTableSector = 21;
+        private const int FirstFreeSector = 22;
+
+        private readonly ImageFiles _files;
+        private readonly ImageFile _bootFile;
+        private readonly int _sectorCount;
+        private readonly byte[] _image;
+
+        public static void Create(string imagePath, string[] sourceFolders)
+        {
+            var cd = new CdImage(new ImageFiles(sourceFolders));
+            cd.WriteFiles();
+            int tableSize = cd.WritePathTables();
+            cd.WriteVolume(tableSize);
+            cd.WriteBootRecord();
+            cd.WriteBootInformation();
+
+            try
+            {
+                File.WriteAllBytes(imagePath, cd._image);
+            }
+            catch (IOException ex)
+            {
+                throw new ImageException($"{ex.Message} Close Bochs first if it is running.");
+            }
+        }
+
+        private CdImage(ImageFiles files)
+        {
+            _files = files;
+            _bootFile = files.GetFile(BootFilePath);
+            _sectorCount = PlaceFiles();
+            _image = new byte[_sectorCount * SectorSize];
+            BootLoader.SetFiles(_bootFile, SectorSize, files.GetFile(ImageFiles.KernelPath), files.GetFile(ImageFiles.ShellPath));
+        }
+
+        /// <summary>Gives every folder and then every file its sectors. Returns how many the CD has.</summary>
+        private int PlaceFiles()
+        {
+            int next = FirstFreeSector;
+            foreach (var folder in _files.Folders)
+            {
+                //What is in it does not matter yet, only how large it is.
+                folder.Size = GetFolderData(folder).Length;
+                folder.Start = next;
+                next += GetSectorCount(folder.Size);
+            }
+            foreach (var file in _files.Files)
+            {
+                file.Start = next;
+                next += GetSectorCount(file.Data.Length);
+            }
+            return next;
+        }
+
+        private void WriteFiles()
+        {
+            foreach (var file in _files.Files)
+            {
+                file.Data.CopyTo(GetSector(file.Start));
+            }
+            foreach (var folder in _files.Folders)
+            {
+                GetFolderData(folder).CopyTo(GetSector(folder.Start));
+            }
+        }
+
+        /// <summary>The list of all folders, once in each byte order. Returns the size of one.</summary>
+        private int WritePathTables()
+        {
+            var little = new List<byte>();
+            var big = new List<byte>();
+            byte[] sector = new byte[4];
+            byte[] parent = new byte[2];
+            foreach (var folder in _files.Folders)
+            {
+                short parentNumber = (short)(folder.Parent ?? folder).Number;
+                byte[] name = folder.Parent == null ? [0] : Encoding.ASCII.GetBytes(folder.Name);
+                byte[] padding = name.Length % 2 != 0 ? [0] : [];
+
+                BinaryPrimitives.WriteInt32LittleEndian(sector, folder.Start);
+                BinaryPrimitives.WriteInt16LittleEndian(parent, parentNumber);
+                little.AddRange([(byte)name.Length, 0, .. sector, .. parent, .. name, .. padding]);
+
+                BinaryPrimitives.WriteInt32BigEndian(sector, folder.Start);
+                BinaryPrimitives.WriteInt16BigEndian(parent, parentNumber);
+                big.AddRange([(byte)name.Length, 0, .. sector, .. parent, .. name, .. padding]);
+            }
+            if (little.Count > SectorSize)
+            {
+                throw new ImageException("There are too many folders.");
+            }
+            little.CopyTo(_image, LittleTableSector * SectorSize);
+            big.CopyTo(_image, BigTableSector * SectorSize);
+            return little.Count;
+        }
+
+        /// <summary>The primary volume descriptor, and the end of the descriptors.</summary>
+        private void WriteVolume(int tableSize)
+        {
+            var volume = GetSector(VolumeSector);
+            WriteDescriptor(volume, 1);
+            WriteText(volume[8..], "", 32);
+            WriteText(volume[40..], VolumeName, 32);
+            WriteBoth32(volume[80..], _sectorCount);
+            WriteBoth16(volume[120..], 1);
+            WriteBoth16(volume[124..], 1);
+            WriteBoth16(volume[128..], SectorSize);
+            WriteBoth32(volume[132..], tableSize);
+            BinaryPrimitives.WriteInt32LittleEndian(volume[140..], LittleTableSector);
+            BinaryPrimitives.WriteInt32BigEndian(volume[148..], BigTableSector);
+            GetRecord([0], _files.Root.Start, _files.Root.Size, true).CopyTo(volume[156..]);
+            WriteText(volume[190..], "", 623);                  //Publisher, copyright and so on.
+            for (int date = 0; date < 4; date++)
+            {
+                volume.Slice(813 + date * 17, 16).Fill((byte)'0');      //Not set.
+            }
+            volume[881] = 1;
+
+            WriteDescriptor(GetSector(EndSector), 255);
+        }
+
+        /// <summary>The boot record, which points to the boot catalog, which points to the boot file.</summary>
+        private void WriteBootRecord()
+        {
+            var record = GetSector(BootRecordSector);
+            WriteDescriptor(record, 0);
+            WriteText(record[7..], "EL TORITO SPECIFICATION", 23);
+            BinaryPrimitives.WriteInt32LittleEndian(record[71..], CatalogSector);
+
+            //The words of the first entry must add up to 0.
+            var catalog = GetSector(CatalogSector);
+            catalog[0] = 1;
+            new byte[] { 0xAA, 0x55, 0x55, 0xAA }.CopyTo(catalog[28..]);
+            catalog[32] = 0x88;                                             //Bootable, without pretending to be another disk.
+            BinaryPrimitives.WriteInt16LittleEndian(catalog[38..], 4);      //Load 4 * 512 bytes.
+            BinaryPrimitives.WriteInt32LittleEndian(catalog[40..], _bootFile.Start);
+        }
+
+        /// <summary>The boot information table in the boot file, see CDBoot.asm.</summary>
+        private void WriteBootInformation()
+        {
+            byte[] data = _bootFile.Data;
+            byte[] word = new byte[4];
+            uint checksum = 0;
+            for (int offset = 64; offset < data.Length; offset += 4)
+            {
+                Array.Clear(word);
+                data.AsSpan(offset, Math.Min(4, data.Length - offset)).CopyTo(word);
+                checksum += BinaryPrimitives.ReadUInt32LittleEndian(word);
+            }
+
+            var table = GetSector(_bootFile.Start)[8..];
+            BinaryPrimitives.WriteInt32LittleEndian(table, VolumeSector);
+            BinaryPrimitives.WriteInt32LittleEndian(table[4..], _bootFile.Start);
+            BinaryPrimitives.WriteInt32LittleEndian(table[8..], data.Length);
+            BinaryPrimitives.WriteUInt32LittleEndian(table[12..], checksum);
+        }
+
+        /// <summary>The entries of a folder, in whole sectors. An entry must not cross the end of a sector.</summary>
+        private static byte[] GetFolderData(ImageFolder folder)
+        {
+            //A name of 0 is the folder itself, and 1 the folder that contains it.
+            var parent = folder.Parent ?? folder;
+            var data = new List<byte>();
+            data.AddRange(GetRecord([0], folder.Start, folder.Size, true));
+            data.AddRange(GetRecord([1], parent.Start, parent.Size, true));
+
+            foreach (var item in folder.Items)
+            {
+                byte[] record = GetRecord(item);
+                int left = SectorSize - data.Count % SectorSize;
+                if (record.Length > left)
+                {
+                    data.AddRange(new byte[left]);
+                }
+                data.AddRange(record);
+            }
+
+            byte[] sectors = new byte[GetSectorCount(data.Count) * SectorSize];
+            data.CopyTo(sectors);
+            return sectors;
+        }
+
+        private static byte[] GetRecord(ImageItem item)
+        {
+            if (item is ImageFolder folder)
+            {
+                return GetRecord(Encoding.ASCII.GetBytes(folder.Name), folder.Start, folder.Size, true);
+            }
+
+            //The standard wants a dot and a version in every file name.
+            var file = (ImageFile)item;
+            string name = file.Name.Contains('.') ? $"{file.Name};1" : $"{file.Name}.;1";
+            return GetRecord(Encoding.ASCII.GetBytes(name), file.Start, file.Data.Length, false);
+        }
+
+        /// <summary>An entry in a folder.</summary>
+        private static byte[] GetRecord(byte[] name, int sector, int size, bool isFolder)
+        {
+            int length = 33 + name.Length;
+            byte[] record = new byte[length + length % 2];
+            record[0] = (byte)record.Length;
+            WriteBoth32(record.AsSpan(2), sector);
+            WriteBoth32(record.AsSpan(10), size);
+            new byte[] { 100, 1, 1 }.CopyTo(record, 18);        //The date: 2000-01-01.
+            record[25] = (byte)(isFolder ? 2 : 0);
+            WriteBoth16(record.AsSpan(28), 1);
+            record[32] = (byte)name.Length;
+            name.CopyTo(record, 33);
+            return record;
+        }
+
+        private Span<byte> GetSector(int sector)
+        {
+            return _image.AsSpan(sector * SectorSize);
+        }
+
+        private static int GetSectorCount(int bytes)
+        {
+            return (bytes + SectorSize - 1) / SectorSize;
+        }
+
+        private static void WriteDescriptor(Span<byte> sector, byte type)
+        {
+            sector[0] = type;
+            WriteText(sector[1..], "CD001", 5);
+            sector[6] = 1;
+        }
+
+        /// <summary>Text with spaces up to a fixed length.</summary>
+        private static void WriteText(Span<byte> target, string text, int length)
+        {
+            Encoding.ASCII.GetBytes(text.PadRight(length), target);
+        }
+
+        //ISO 9660 stores most numbers twice, once in each byte order.
+
+        private static void WriteBoth16(Span<byte> target, short value)
+        {
+            BinaryPrimitives.WriteInt16LittleEndian(target, value);
+            BinaryPrimitives.WriteInt16BigEndian(target[2..], value);
+        }
+
+        private static void WriteBoth32(Span<byte> target, int value)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(target, value);
+            BinaryPrimitives.WriteInt32BigEndian(target[4..], value);
+        }
+    }
+}

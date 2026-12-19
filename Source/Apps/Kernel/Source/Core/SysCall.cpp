@@ -1,0 +1,797 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _KERNEL_SYSCALL_CPP_
+#define _KERNEL_SYSCALL_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Handles the system calls that programs make with "int 0x80".
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/STDLib.H"
+
+#include "SysCall.H"
+#include "IDT.H"
+#include "LineEditor.h"
+#include "Loader.H"
+#include "MemoryManager.h"
+#include "Paging.H"
+#include "Processor.h"
+#include "Scheduler.h"
+#include "System.h"
+
+#include "../Drivers/ATADisks.h"
+#include "../Drivers/Clock.h"
+#include "../Drivers/Consoles.h"
+#include "../Drivers/GraphicsScreen.h"
+#include "../Drivers/Keyboard.h"
+#include "../Drivers/Mouse.h"
+#include "../Drivers/PS2Controller.h"
+#include "../Drivers/SerialPort.h"
+#include "../Drivers/Timer.H"
+
+#include "../FileSystems/FileManager.h"
+#include "../FileSystems/SimpleFileSystem.h"
+
+#include "../Network/Network.h"
+#include "../Desktop/Desktops.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Ping, DNS and DHCP each remember one question at a time, so one program at a time may ask.
+static MUTEX gNetQuestionLock;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+	0xEF = present, callable from ring 3, 32-bit TRAP gate. Unlike the interrupt gates used for the ISRs and IRQs,
+		a trap gate leaves interrupts enabled, which the keyboard and disk calls need to be able to wait.
+*/
+bool SysCall_Install(void)
+{
+	IDT_Set_Gate(SYSCALL_INTERRUPT, (unsigned)syscall_entry, 0x08, 0xEF);
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static void GetMemoryInfo(SYSMEMORYINFO *pOut)
+{
+	MEMORYMANAGERPAGES Pages;
+
+	Mem->GetPhysicalInfo(&pOut->Physical);
+	Mem->GetStatusInfo(&pOut->Status);
+	Mem->GetPageInfo(&Pages);
+
+	pOut->uPageCount = Pages.uCount;
+	pOut->uManagerPages = Pages.uManagerPages;
+	pOut->uUsedPages = Pages.uUsed;
+	pOut->uPageSize = Pages.uSize;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static bool GetATADisk(ushort uChannel, ushort uDisk, ATADISKINFO *pOut)
+{
+	ATADISKINFO *pDisk = ATA->Disk(uChannel, uDisk);
+	if(!pDisk)
+	{
+		return false;
+	}
+	memcpy(pOut, pDisk, sizeof(ATADISKINFO));
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static bool ZeroATASectors(ushort uChannel, ushort uDisk, uint uStartSector, uint uCount)
+{
+	ATADISKINFO *pDisk = ATA->Disk(uChannel, uDisk);
+	if(!pDisk || uCount < 1 || uCount > 255
+		|| uStartSector >= pDisk->uSectors || uCount > pDisk->uSectors - uStartSector)
+	{
+		return false;
+	}
+
+	bool bResult = ATA->ZeroSectors(uChannel, uDisk, uStartSector, uCount);
+	SFS->DiskChanged(uChannel, uDisk); //This can destroy its file system.
+	return bResult;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static bool GetSFSDisk(const char *sPath, SYSSFSDISKINFO *pOut)
+{
+	SFSENUMDISK *pDisk = SFS->GetDisk(sPath);
+	if(!pDisk)
+	{
+		return false;
+	}
+	pOut->cIdentifier = pDisk->cIdentifier;
+	pOut->uChannel = pDisk->uChannel;
+	pOut->uDisk = pDisk->uDisk;
+	pOut->uCapacity = pDisk->uSectors * SECTOR_SIZE;
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static bool GetConsoleInfo(uint uId, SYSCONSOLEINFO *pOut)
+{
+	VCONSOLE *pConsole = Consoles::FindHosted(uId);
+	if(!pConsole)
+	{
+		return false;
+	}
+	pConsole->Text.GetHostInfo(pOut);
+	pOut->bGraphics = pConsole->uGraphicsWidth != 0;
+	pOut->uResult = pConsole->uResult;
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static void WaitForInput(void)
+{
+	(void)PS2Controller::WaitForInput(true, true);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+	Never trust a pointer from a program. These end the program if the pointer is not valid, and then do not return.
+*/
+static void RequireBuffer(struct regs *r, uint uAddress, uint uBytes)
+{
+	if(!IsProgramRange(uAddress, uBytes))
+	{
+		CrashProgram("Invalid pointer passed to the kernel", r, 0);
+	}
+}
+
+static bool DrawGraphics(struct regs *r, uint uAddress)
+{
+	GRAPHICSIMAGE Image;
+	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE));
+	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE));
+
+	GRAPHICSMODE Mode;
+	if(!Graphics->IsValid(&Image) || !Graphics->GetCurrentMode(&Mode))
+	{
+		return false;
+	}
+
+	//From the first line of the image to the last line that is drawn. This can not overflow, the screen is too small.
+	RequireBuffer(r, (uint)Image.pPixels, (Image.uY + Image.uHeight) * Mode.uWidth * sizeof(uint));
+	Graphics->Draw(&Image);
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static void RequireText(struct regs *r, uint uAddress)
+{
+	do {
+		RequireBuffer(r, uAddress, 1);
+	} while(*(const char *)uAddress++);
+}
+
+//Like DrawGraphics(), but the image has the size of the window.
+static bool DrawWindow(struct regs *r, uint uWindow, uint uAddress)
+{
+	GRAPHICSIMAGE Image;
+	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE));
+	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE));
+
+	uint uWidth;
+	uint uHeight;
+	if(!Desktops::GetDrawSize(uWindow, &uWidth, &uHeight) || Image.uX > uWidth || Image.uWidth > uWidth - Image.uX
+		|| Image.uY > uHeight || Image.uHeight > uHeight - Image.uY)
+	{
+		return false;
+	}
+
+	//Windows are at most 4096 pixels wide and high, this can not overflow.
+	RequireBuffer(r, (uint)Image.pPixels, (Image.uY + Image.uHeight) * uWidth * sizeof(uint));
+	return Desktops::Draw(uWindow, &Image);
+}
+
+static uint CreateWindow(struct regs *r, uint uAddress)
+{
+	WINDOWCREATE Create;
+	RequireBuffer(r, uAddress, sizeof(WINDOWCREATE));
+	memcpy(&Create, (const void *)uAddress, sizeof(WINDOWCREATE));
+	Create.sTitle[WINDOW_TITLE_SIZE - 1] = '\0';
+	return Desktops::CreateWindow(&Create);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+	Called by "syscall_entry" in "Start.asm". Whatever is left in r->eax is returned to the program.
+*/
+static uint Dispatch(struct regs *r);
+
+extern "C" void SysCall_Handler(struct regs *r)
+{
+	//Calls that only read a value run on any CPU, so that a program that asks often, like for CTRL+C in a loop, does not
+	//	have to wait for the first CPU each time. All other kernel code only runs there, see Scheduler.h.
+	switch(r->eax)
+	{
+		case SYS_KBD_GETBREAK:
+			r->eax = KBD->KillCommand();
+			break;
+		case SYS_TIME_GETTICKS:
+			r->eax = GetTickCount();
+			break;
+		case SYS_PROGRAM_GETID:
+			r->eax = CurrentProcessId();
+			break;
+		case SYS_THREAD_GETID:
+			r->eax = Scheduler::Current()->uId;
+			break;
+		case SYS_THREAD_CPUCOUNT:
+			r->eax = Scheduler::CpuCount();
+			break;
+		case SYS_THREAD_YIELD:
+			Scheduler::Yield(); //ReturnToProgram() below switches.
+			r->eax = 0;
+			break;
+		default:
+			Scheduler::MoveToFirstCpu();
+			r->eax = Dispatch(r);
+			break;
+	}
+
+	//A thread that was woken meanwhile can run now, on the way back to the program.
+	Scheduler::ReturnToProgram();
+	EndIfKilled();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The system calls that run on the first CPU.
+static uint Dispatch(struct regs *r)
+{
+	const uint uP1 = r->ebx;
+	const uint uP2 = r->ecx;
+	const uint uP3 = r->edx;
+	const uint uP4 = r->esi;
+	const uint uP5 = r->edi;
+
+	THREAD *pThread = Scheduler::Current();
+	pThread->uSysCall = r->eax;
+	uint uResult = 0;
+
+	//The disk drivers wait in the middle of their work. A program that crashes in the call gives the lock back.
+	const bool bStorage = r->eax >= SYS_ATA_GETCHANNELCOUNT && r->eax <= SYS_DIR_READ;
+	if(bStorage)
+	{
+		Scheduler::Lock(&gStorageLock);
+	}
+
+	switch(r->eax)
+	{
+		//Memory:
+		case SYS_MEM_GROWHEAP:
+			uResult = GrowProgramHeap(uP1);
+			break;
+		case SYS_MEM_GETINFO:
+			RequireBuffer(r, uP1, sizeof(SYSMEMORYINFO));
+			GetMemoryInfo((SYSMEMORYINFO *)uP1);
+			break;
+
+		//Screen:
+		case SYS_SCREEN_PUTCH:
+			Console->PutCh((uchar)uP1, uP2 != 0);
+			break;
+		case SYS_SCREEN_PUTS:
+			RequireText(r, uP1);
+			Console->PutS((const char *)uP1);
+			break;
+		case SYS_SCREEN_GOTOXY:
+			Console->GotoXY(uP1, uP2);
+			break;
+		case SYS_SCREEN_SETATTRIB:
+			Console->SetAttributes(uP1);
+			break;
+		case SYS_SCREEN_CLS:
+			Console->Clear();
+			break;
+		case SYS_SCREEN_SHOWCURSOR:
+			if(uP1)
+			{
+				Console->ShowCursor();
+			}
+			else{
+				Console->HideCursor();
+			}
+			break;
+		case SYS_SCREEN_GETINFO:
+			RequireBuffer(r, uP1, sizeof(SYSSCREENINFO));
+			Console->GetInfo((SYSSCREENINFO *)uP1);
+			break;
+		case SYS_SCREEN_READ:
+			RequireBuffer(r, uP1, uP2);
+			uResult = Console->ReadPage((void *)uP1, uP2);
+			break;
+		case SYS_SCREEN_WRITE:
+			RequireBuffer(r, uP1, uP2);
+			uResult = Console->WritePage((const void *)uP1, uP2);
+			break;
+
+		//Graphics:
+		case SYS_GRAPHICS_GETMODE:
+			RequireBuffer(r, uP2, sizeof(GRAPHICSMODE));
+			uResult = Graphics->GetMode(uP1, (GRAPHICSMODE *)uP2);
+			break;
+		case SYS_GRAPHICS_START:
+			if(Consoles::WaitForGraphics())
+			{
+				//Its text continues in memory while it is in graphics mode.
+				Console->Detach();
+				uResult = Graphics->Start(uP1, uP2);
+				GRAPHICSMODE Mode;
+				if(uResult)
+				{
+					Consoles::GraphicsStarted(uP1, uP2);
+				}
+				else if(!Graphics->GetCurrentMode(&Mode))
+				{
+					Consoles::Current()->uGraphicsWidth = 0;
+					Console->Attach();
+					if(Consoles::Current()->bHosted)
+					{
+						Consoles::ShowHome(Consoles::Current());
+					}
+				}
+			}
+			break;
+		case SYS_GRAPHICS_STOP:
+			Graphics->Stop();
+			break;
+		case SYS_GRAPHICS_DRAW:
+			uResult = Consoles::WaitForFront() && DrawGraphics(r, uP1);
+			break;
+		case SYS_GRAPHICS_GETFONT:
+			RequireBuffer(r, uP1, GRAPHICS_FONT_BYTES);
+			uResult = Graphics->GetFont((void *)uP1);
+			break;
+
+		//Desktops and windows:
+		case SYS_DESKTOP_CREATE:
+			uResult = Desktops::Create(uP1, uP2, uP3);
+			break;
+		case SYS_DESKTOP_GETINFO:
+			RequireBuffer(r, uP1, sizeof(SYSDESKTOPINFO));
+			uResult = Desktops::GetInfo((SYSDESKTOPINFO *)uP1);
+			break;
+		case SYS_DESKTOP_SETWORKAREA:
+			uResult = Desktops::SetWorkArea((int)uP1, (int)uP2, uP3, uP4);
+			break;
+		case SYS_DESKTOP_LIST:
+			if(uP2 > 0xFFFFFFFFul / sizeof(SYSWINDOWINFO))
+			{
+				CrashProgram("Invalid pointer passed to the kernel", r, 0);
+			}
+			RequireBuffer(r, uP1, uP2 * sizeof(SYSWINDOWINFO));
+			uResult = Desktops::List((SYSWINDOWINFO *)uP1, uP2);
+			break;
+		case SYS_WINDOW_CREATE:
+			uResult = CreateWindow(r, uP1);
+			break;
+		case SYS_WINDOW_DESTROY:
+			uResult = Desktops::DestroyWindow(uP1);
+			break;
+		case SYS_WINDOW_SETBOUNDS:
+			uResult = Desktops::SetBounds(uP1, (int)uP2, (int)uP3, uP4, uP5);
+			break;
+		case SYS_WINDOW_SETSTATE:
+			uResult = Desktops::SetState(uP1, uP2);
+			break;
+		case SYS_WINDOW_SETTITLE:
+			RequireText(r, uP2);
+			uResult = Desktops::SetTitle(uP1, (const char *)uP2);
+			break;
+		case SYS_WINDOW_ACTIVATE:
+			uResult = Desktops::Activate(uP1);
+			break;
+		case SYS_WINDOW_DRAW:
+			uResult = DrawWindow(r, uP1, uP2);
+			break;
+		case SYS_WINDOW_WAITEVENT:
+			RequireBuffer(r, uP1, sizeof(WINDOWEVENT));
+			uResult = Desktops::WaitEvent((WINDOWEVENT *)uP1, uP2);
+			break;
+
+		//Keyboard:
+		case SYS_KBD_GETTEXT:
+			RequireBuffer(r, uP1, uP2);
+			RequireBuffer(r, uP3, sizeof(int));
+			uResult = (Editor->GetText((char *)uP1, uP2, (int *)uP3) != NULL);
+			break;
+		case SYS_KBD_GETKEY:
+			RequireBuffer(r, uP1, sizeof(KEYPRESS));
+			uResult = KBD->GetLastKey((KEYPRESS *)uP1);
+			if(!uResult && uP2)
+			{
+				uResult = KBD->GetNextKey((KEYPRESS *)uP1);
+			}
+			break;
+		case SYS_KBD_GETBREAK:
+			uResult = KBD->KillCommand();
+			break;
+		case SYS_KBD_SETBREAK:
+			uResult = KBD->KillCommand(uP1 != 0);
+			break;
+
+		//Mouse:
+		case SYS_MOUSE_SHOWPOINTER:
+			uResult = Mouse->IsPresent() && Consoles::WaitForFront();
+			if(uResult)
+			{
+				Graphics->ShowPointer(uP1 != 0);
+			}
+			break;
+		case SYS_MOUSE_GETEVENT:
+			RequireBuffer(r, uP1, sizeof(MOUSEEVENT));
+			uResult = Mouse->GetEvent((MOUSEEVENT *)uP1);
+			break;
+
+		case SYS_INPUT_WAIT:
+			WaitForInput();
+			break;
+
+		//Serial ports:
+		case SYS_SERIAL_OPEN:
+			uResult = uP1 < SERIAL_PORTS && SerialPorts[uP1].Open();
+			break;
+		case SYS_SERIAL_CLOSE:
+			if(uP1 < SERIAL_PORTS && SerialPorts[uP1].IsOpenBy(CurrentProcessId()))
+			{
+				SerialPorts[uP1].Close();
+			}
+			break;
+		case SYS_SERIAL_READ:
+			RequireBuffer(r, uP2, uP3);
+			uResult = (uP1 < SERIAL_PORTS && SerialPorts[uP1].IsOpenBy(CurrentProcessId()))
+				? SerialPorts[uP1].Read((void *)uP2, uP3) : 0;
+			break;
+		case SYS_SERIAL_WRITE:
+			RequireBuffer(r, uP2, uP3);
+			uResult = uP1 < SERIAL_PORTS && SerialPorts[uP1].IsOpenBy(CurrentProcessId())
+				&& SerialPorts[uP1].Write((const void *)uP2, uP3);
+			break;
+		case SYS_SERIAL_WAIT:
+			SerialPort::WaitForData(uP1);
+			break;
+
+		//Time:
+		case SYS_TIME_GETTIME:
+			RequireBuffer(r, uP1, sizeof(SystemTime));
+			GetTime((SystemTime *)uP1);
+			break;
+		case SYS_TIME_GETDATE:
+			RequireBuffer(r, uP1, sizeof(SystemDate));
+			GetDate((SystemDate *)uP1);
+			break;
+		case SYS_TIME_GETTICKS:
+			uResult = GetTickCount();
+			break;
+
+		case SYS_TIME_SLEEP:
+			uResult = (!KBD->KillCommand() && Scheduler::Sleep(uP1, true)) ? 1 : 0;
+			break;
+
+		//Physical disks:
+		case SYS_ATA_GETCHANNELCOUNT:
+			uResult = ATA->ChannelCount();
+			break;
+		case SYS_ATA_GETCHANNEL:
+			RequireBuffer(r, uP2, sizeof(SYSCHANNELINFO));
+			uResult = ATA->GetChannelInfo(uP1, (SYSCHANNELINFO *)uP2);
+			break;
+		case SYS_ATA_GETDISK:
+			RequireBuffer(r, uP3, sizeof(ATADISKINFO));
+			uResult = GetATADisk(uP1, uP2, (ATADISKINFO *)uP3);
+			break;
+		case SYS_ATA_ZEROSECTORS:
+			uResult = ZeroATASectors(uP1, uP2, uP3, uP4);
+			break;
+		case SYS_ATA_DEBUG:
+			ATA->Debug();
+			break;
+
+		//File system:
+		case SYS_SFS_GETDISK:
+			RequireText(r, uP1);
+			RequireBuffer(r, uP2, sizeof(SYSSFSDISKINFO));
+			uResult = GetSFSDisk((const char *)uP1, (SYSSFSDISKINFO *)uP2);
+			break;
+		case SYS_SFS_FORMATSTEP:
+			RequireBuffer(r, uP4, sizeof(uint));
+			uResult = SFS->FormatStep(uP1, uP2, uP3, (uint *)uP4);
+			break;
+		case SYS_SFS_LISTDISKS:
+			RequireBuffer(r, uP1, ((uP2 > 32) ? 32 : uP2) * sizeof(SYSDISKINFO));
+			uResult = Files->ListDisks((SYSDISKINFO *)uP1, (uP2 > 32) ? 32 : uP2);
+			break;
+		case SYS_SFS_GETFREE:
+			RequireText(r, uP1);
+			RequireBuffer(r, uP2, sizeof(uint));
+			uResult = Files->GetFreeSpace((const char *)uP1, (uint *)uP2);
+			break;
+		case SYS_SFS_GETERROR:
+			uResult = Files->LastError();
+			break;
+		case SYS_SFS_WRITEBOOT:
+			RequireText(r, uP1);
+			RequireBuffer(r, uP2, uP3);
+			uResult = Files->WriteBootCode((const char *)uP1, (const byte *)uP2, uP3);
+			break;
+
+		//Files and folders:
+		case SYS_FILE_OPEN:
+			RequireText(r, uP1);
+			uResult = Files->OpenFile((const char *)uP1, uP2);
+			break;
+		case SYS_FILE_CLOSE:
+			uResult = Files->CloseFile(uP1);
+			break;
+		case SYS_FILE_READ:
+			RequireBuffer(r, uP2, uP3);
+			uResult = Files->ReadFile(uP1, (void *)uP2, uP3);
+			break;
+		case SYS_FILE_WRITE:
+			RequireBuffer(r, uP2, uP3);
+			uResult = Files->WriteFile(uP1, (const void *)uP2, uP3);
+			break;
+		case SYS_FILE_SEEK:
+			uResult = Files->SeekFile(uP1, uP2);
+			break;
+		case SYS_FILE_GETINFO:
+			RequireText(r, uP1);
+			RequireBuffer(r, uP2, sizeof(SYSFILEINFO));
+			uResult = Files->GetFileInfo((const char *)uP1, (SYSFILEINFO *)uP2);
+			break;
+		case SYS_FILE_DELETE:
+			RequireText(r, uP1);
+			uResult = Files->DeleteFile((const char *)uP1);
+			break;
+		case SYS_DIR_CREATE:
+			RequireText(r, uP1);
+			uResult = Files->CreateFolder((const char *)uP1);
+			break;
+		case SYS_DIR_DELETE:
+			RequireText(r, uP1);
+			uResult = Files->DeleteFolder((const char *)uP1);
+			break;
+		case SYS_FILE_RENAME:
+			RequireText(r, uP1);
+			RequireText(r, uP2);
+			uResult = Files->Rename((const char *)uP1, (const char *)uP2);
+			break;
+		case SYS_FILE_SETTIME:
+			RequireText(r, uP1);
+			RequireBuffer(r, uP2, sizeof(SYSFILETIME));
+			uResult = Files->SetFileTime((const char *)uP1, (const SYSFILETIME *)uP2);
+			break;
+		case SYS_DIR_READ:
+		{
+			const uint uMaxCount = (uP4 < 1024) ? uP4 : 1024; //The size of the buffer must not overflow.
+			RequireText(r, uP1);
+			RequireBuffer(r, uP2, sizeof(uint));
+			RequireBuffer(r, uP3, uMaxCount * sizeof(SYSFILEINFO));
+			uResult = Files->ReadFolder((const char *)uP1, (uint *)uP2, (SYSFILEINFO *)uP3, uMaxCount);
+			break;
+		}
+
+		//Programs:
+		case SYS_PROGRAM_RUN:
+			RequireText(r, uP1);
+			RequireText(r, uP2);
+			uResult = RunProgram((const char *)uP1, (const char *)uP2);
+			break;
+		case SYS_PROGRAM_GETARGUMENTS:
+			RequireBuffer(r, uP1, uP2);
+			GetProgramArguments((char *)uP1, uP2);
+			break;
+		case SYS_ENV_GET:
+			RequireText(r, uP1);
+			RequireBuffer(r, uP2, uP3);
+			uResult = GetProgramEnv((const char *)uP1, (char *)uP2, uP3);
+			break;
+		case SYS_ENV_SET:
+			RequireText(r, uP1);
+			RequireText(r, uP2);
+			uResult = SetProgramEnv((const char *)uP1, (const char *)uP2);
+			break;
+		case SYS_ENV_ENUM:
+			RequireBuffer(r, uP2, uP3);
+			uResult = EnumProgramEnv(uP1, (char *)uP2, uP3);
+			break;
+		//Network:
+		case SYS_NET_GETINFO:
+			RequireBuffer(r, uP1, sizeof(SYSNETINFO));
+			uResult = Network::GetInfo((SYSNETINFO *)uP1);
+			break;
+		case SYS_NET_CONFIGURE:
+		{
+			RequireBuffer(r, uP1, sizeof(SYSNETINFO));
+			MutexGuard Guard(&gNetQuestionLock);
+			uResult = Network::Configure((const SYSNETINFO *)uP1);
+			break;
+		}
+		case SYS_NET_PING:
+		{
+			MutexGuard Guard(&gNetQuestionLock);
+			uResult = Network::Ping(uP1, uP2, uP3);
+			break;
+		}
+		case SYS_NET_RESOLVE:
+		{
+			RequireText(r, uP1);
+			RequireBuffer(r, uP2, sizeof(uint));
+			MutexGuard Guard(&gNetQuestionLock);
+			uResult = Network::Resolve((const char *)uP1, (uint *)uP2);
+			break;
+		}
+		case SYS_NET_CONNECT:
+			uResult = Network::Connect(uP1, uP2, uP3, CurrentProcessId());
+			break;
+		case SYS_NET_LISTEN:
+			uResult = Network::Listen(uP1, CurrentProcessId());
+			break;
+		case SYS_NET_ACCEPT:
+			uResult = Network::Accept(uP1, uP2, CurrentProcessId());
+			break;
+		case SYS_NET_SEND:
+			RequireBuffer(r, uP2, uP3);
+			uResult = Network::Send(uP1, (const void *)uP2, uP3, CurrentProcessId());
+			break;
+		case SYS_NET_RECEIVE:
+			RequireBuffer(r, uP2, uP3);
+			uResult = Network::Receive(uP1, (void *)uP2, uP3, uP4, CurrentProcessId());
+			break;
+		case SYS_NET_CLOSE:
+			uResult = Network::Close(uP1, CurrentProcessId());
+			break;
+		case SYS_NET_GETPEER:
+			RequireBuffer(r, uP2, sizeof(SYSNETPEER));
+			uResult = Network::GetPeer(uP1, (SYSNETPEER *)uP2, CurrentProcessId());
+			break;
+		case SYS_NET_UDP_OPEN:
+			uResult = Network::UdpOpen(uP1, CurrentProcessId());
+			break;
+		case SYS_NET_UDP_SEND:
+			RequireBuffer(r, uP4, uP5);
+			uResult = Network::UdpSend(uP1, uP2, uP3, (const void *)uP4, uP5, CurrentProcessId());
+			break;
+		case SYS_NET_UDP_RECEIVE:
+			RequireBuffer(r, uP2, uP3);
+			if(uP5)
+			{
+				RequireBuffer(r, uP5, sizeof(SYSNETPEER));
+			}
+			uResult = Network::UdpReceive(uP1, (void *)uP2, uP3, uP4, (SYSNETPEER *)uP5, CurrentProcessId());
+			break;
+
+		case SYS_PROGRAM_GETPATH:
+			RequireBuffer(r, uP1, uP2);
+			GetProgramPath((char *)uP1, uP2);
+			break;
+		case SYS_PROGRAM_GETFOLDER:
+			RequireBuffer(r, uP1, uP2);
+			GetProgramFolder((char *)uP1, uP2);
+			break;
+		case SYS_PROGRAM_SETFOLDER:
+			RequireText(r, uP1);
+			uResult = SetProgramFolder((const char *)uP1);
+			break;
+		case SYS_PROGRAM_START:
+		case SYS_CONSOLE_START:
+			RequireText(r, uP1);
+			RequireText(r, uP2);
+			RequireBuffer(r, uP3, sizeof(uint));
+			uResult = StartProgram((const char *)uP1, (const char *)uP2, (uint *)uP3, r->eax == SYS_CONSOLE_START);
+			break;
+		case SYS_CONSOLE_GETINFO:
+			RequireBuffer(r, uP2, sizeof(SYSCONSOLEINFO));
+			uResult = GetConsoleInfo(uP1, (SYSCONSOLEINFO *)uP2);
+			break;
+		case SYS_CONSOLE_READ:
+		{
+			VCONSOLE *pConsole = Consoles::FindHosted(uP1);
+			SYSSCREENINFO Info;
+			if(pConsole && uP3 <= CONSOLE_HISTORY_LINES + TEXT_MAX_CELLS) //The size can not overflow.
+			{
+				pConsole->Text.GetInfo(&Info);
+				RequireBuffer(r, uP4, uP3 * Info.uWidth * sizeof(ushort));
+				uResult = pConsole->Text.ReadLines(uP2, uP3, (ushort *)uP4);
+			}
+			break;
+		}
+		case SYS_CONSOLE_SENDKEY:
+		{
+			RequireBuffer(r, uP2, sizeof(KEYPRESS));
+			VCONSOLE *pConsole = Consoles::FindHosted(uP1);
+			uResult = pConsole && Consoles::SendKey(pConsole, (const KEYPRESS *)uP2);
+			break;
+		}
+		case SYS_CONSOLE_BREAK:
+		{
+			VCONSOLE *pConsole = Consoles::FindHosted(uP1);
+			if(pConsole)
+			{
+				Consoles::BreakHosted(pConsole);
+			}
+			uResult = (pConsole != NULL);
+			break;
+		}
+		case SYS_PROGRAM_WAIT:
+			RequireBuffer(r, uP3, sizeof(int));
+			uResult = WaitProgram(uP1, uP2, (int *)uP3);
+			break;
+		case SYS_PROGRAM_KILL:
+			uResult = KillProgram(uP1);
+			break;
+		case SYS_PROGRAM_SHOW:
+			uResult = ShowProgram(uP1);
+			break;
+		case SYS_PROGRAM_LIST:
+		{
+			const uint uMaxCount = (uP2 > 1024) ? 1024 : uP2; //So that the size can not overflow.
+			if(uMaxCount > 0)
+			{
+				RequireBuffer(r, uP1, uMaxCount * sizeof(PROGRAMINFO));
+			}
+			uResult = ListPrograms((PROGRAMINFO *)uP1, uMaxCount);
+			break;
+		}
+		case SYS_PROGRAM_GETID:
+			uResult = CurrentProcessId();
+			break;
+
+		//Threads:
+		case SYS_THREAD_CREATE:
+			RequireBuffer(r, uP3, sizeof(uint));
+			uResult = CreateProgramThread(uP1, uP2, (uint *)uP3);
+			break;
+		case SYS_THREAD_EXIT:
+			ExitProgramThread((int)uP1);
+			break;
+		case SYS_THREAD_WAIT:
+			RequireBuffer(r, uP3, sizeof(int));
+			uResult = WaitProgramThread(uP1, uP2, (int *)uP3);
+			break;
+		case SYS_THREAD_WAITON:
+			RequireBuffer(r, uP1, sizeof(uint));
+			uResult = (uP1 % 4 == 0) ? WaitOnAddress(uP1, uP2, uP3) : WAITON_WOKEN;
+			break;
+		case SYS_THREAD_WAKE:
+			WakeAddress(uP1);
+			break;
+
+		//System:
+		case SYS_REBOOT:
+			Reboot();
+			Hang();
+			break;
+		case SYS_EXIT:
+			ExitProgram(uP1); //Does not return.
+			break;
+		case SYS_ABORT:
+			RequireText(r, uP1);
+			CrashProgram((const char *)uP1, r, 0); //Does not return.
+			break;
+
+		default:
+			uResult = SYSCALL_INVALID;
+			break;
+	}
+
+	if(bStorage)
+	{
+		Scheduler::Unlock(&gStorageLock);
+	}
+	pThread->uSysCall = NO_SYSCALL;
+	return uResult;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

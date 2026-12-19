@@ -1,0 +1,104 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _GRAPHICSSCREEN_H_
+#define _GRAPHICSSCREEN_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Graphics mode. The screen is normally in text mode, a program can ask for graphics while it runs. Only the program on
+        the console in front can, see Consoles.h.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/Types.H"
+#include "../../../../Common/SysCall.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define MAX_GRAPHICS_MODES		48
+
+#define POINTER_WIDTH			12
+#define POINTER_HEIGHT			19
+
+//Where one of the three colors is in the value of a pixel.
+typedef struct _tag_VBE_Color {
+	byte uBits;
+	byte uPosition;
+} __attribute__((packed)) VBECOLOR;
+
+typedef struct _tag_Video_Mode {
+	GRAPHICSMODE Size;
+	ushort uNumber;
+	uint uMemoryAddress; //Physical.
+	uint uBytesPerLine;
+	VBECOLOR Red;
+	VBECOLOR Green;
+	VBECOLOR Blue;
+} VIDEOMODE;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+class GraphicsScreen {
+public:
+	bool GetMode(uint uIndex, GRAPHICSMODE *pOut);	//Returns false if there are no more modes.
+
+	//Only for the console in front, see Consoles.h: it takes the text console off and on the screen. Start() also
+	//	changes the size, it returns false if the size is not available.
+	bool Start(uint uWidth, uint uHeight);
+	void SetTextMode(void);
+
+	//Returns the console of the current process to text mode, with everything that was printed in the meantime. Does
+	//	nothing in text mode.
+	void Stop(void);
+
+	//For a console that goes to the background: the whole screen, as the card has it.
+	uint ScreenBytes(void);
+	void SaveScreen(byte *pOut);
+	void RestoreScreen(const byte *pIn);
+	bool IsPointerShown(void) { return this->bPointerVisible; }
+
+	bool GetCurrentMode(GRAPHICSMODE *pOut);		//Returns false in text mode.
+	bool IsValid(const GRAPHICSIMAGE *pImage);		//Is this a part of the screen, and are we in graphics mode?
+
+	//Copies a part of an image to the same place on the screen. Check it with IsValid() first.
+	void Draw(const GRAPHICSIMAGE *pImage);
+
+	//The pointer of the mouse. Every program starts without it.
+	void ShowPointer(bool bShow);
+	void MovePointer(int iX, int iY);				//Interrupts must be disabled if the pointer is visible.
+
+	bool GetFont(void *pOut);						//Gets the font of the BIOS, GRAPHICS_FONT_BYTES in size.
+
+private:
+	void FindModes(void);
+	void AddMode(const VIDEOMODE *pMode);
+
+	VIDEOMODE Modes[MAX_GRAPHICS_MODES];
+	uint uModeCount;
+	bool bModesKnown;
+
+	uint GetPixelValue(uint uColor);				//Translates 0x00RRGGBB to what the card wants.
+	void DrawPointer(void);
+	void ErasePointer(void);
+	bool IsUnderPointer(const GRAPHICSIMAGE *pImage);
+
+	//The interrupt of the mouse also uses these. It only remembers the new position while Draw() is busy.
+	volatile bool bPointerVisible;
+	volatile bool bDrawing;
+	int iPointerX;
+	int iPointerY;
+
+	//The pointer that is on the screen now, and the pixels that were there before.
+	volatile bool bPointerDrawn;
+	uint uDrawnX;
+	uint uDrawnY;
+	uint uDrawnWidth;		//Less than the whole pointer at the edges of the screen.
+	uint uDrawnHeight;
+	byte uSavedPixels[POINTER_WIDTH * POINTER_HEIGHT * sizeof(uint)];
+
+	VIDEOMODE *pCurrent;	//NULL in text mode.
+	byte *pVideoMemory;
+};
+
+extern GraphicsScreen *Graphics;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

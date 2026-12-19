@@ -1,0 +1,53 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _CDDRIVE_H_
+#define _CDDRIVE_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    CD and DVD drive driver (ATAPI). Finds the first drive on the two IDE controllers, and reads its sectors with
+        programmed I/O like ATADisks.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/Types.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define CD_SECTOR_SIZE		2048
+
+enum CDSTATUS {
+	CD_READY = 0,
+	CD_NO_DISC,
+	CD_FAILED
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+class CDDrive {
+public:
+	bool Initialize(void);	//Returns false if there is no drive.
+	bool IsPresent(void);
+
+	CDSTATUS Check(void);	//Is there a disc? Waits while the drive is still starting.
+	CDSTATUS Read(uint uSector, uint uCount, void *pOut);
+
+	//The disc could have been replaced since the last call of ClearChanged().
+	bool HasChanged(void);
+	void ClearChanged(void);
+
+private:
+	bool Identify(ushort uChannel, ushort uDisk);
+	bool Select(void);
+	bool Wait(uchar uMask);
+	bool SendPacket(const byte *pPacket, void *pOut, uint uBytes);
+	CDSTATUS Execute(const byte *pPacket, void *pOut, uint uBytes);
+
+	bool bPresent;
+	bool bChanged;
+	ushort uBase;	//First port of the controller.
+	uchar uDevice;	//The first or second drive of the controller.
+};
+
+extern CDDrive *CD;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

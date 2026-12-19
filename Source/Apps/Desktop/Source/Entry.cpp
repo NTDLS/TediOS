@@ -1,0 +1,148 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _DESKTOP_ENTRY_CPP_
+#define _DESKTOP_ENTRY_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Desktop: the desktop with icons and a taskbar, see Desktop.h. Start it from the shell: "desktop". Task, Exit ends it,
+        and the programs on its desktop with it.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../Common/STDLib.H"
+#include "../../../Common/sprintf.H"
+#include "Desktop.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+RunForm::RunForm(Taskbar *pTaskbar)
+{
+	this->pTaskbar = pTaskbar;
+	this->SetText("Run");
+	this->SetBorderStyle(FORMBORDER_FIXED);
+	this->SetCanMinimize(false);
+	this->SetCanMaximize(false);
+	this->SetShowInTaskbar(false);
+	this->SetClientSize(380, 128);
+
+	this->Prompt.SetText("The name of a program, and what it needs:");
+	this->Prompt.SetLocation(12, 12);
+	this->Command.SetBounds(12, 36, 356, 24);
+	this->Error.SetForeColor(COLOR_ERROR);
+	this->Error.SetLocation(12, 66);
+	this->Ok.SetText("OK");
+	this->Ok.SetLocation(184, 92);
+	this->Ok.Click.Add(this, &RunForm::OnOk);
+	this->Cancel.SetText("Cancel");
+	this->Cancel.SetLocation(280, 92);
+	this->Cancel.Click.Add(this, &RunForm::OnCancel);
+
+	this->Add(&this->Prompt);
+	this->Add(&this->Command);
+	this->Add(&this->Error);
+	this->Add(&this->Ok);
+	this->Add(&this->Cancel);
+	this->SetAcceptButton(&this->Ok);
+	this->SetCancelButton(&this->Cancel);
+}
+
+void RunForm::Open(void)
+{
+	if(!this->IsOpen())
+	{
+		this->Command.SetText("");
+		this->Error.SetText("");
+		this->CenterToScreen();
+	}
+	this->Show();
+	this->Command.Focus();
+}
+
+void RunForm::OnOk(Component *pSender)
+{
+	//The first word is the program, the rest is for it.
+	const char *sCommand = this->Command.Text();
+	while(*sCommand == ' ')
+	{
+		sCommand++;
+	}
+	char sName[PROGRAM_MAX_PATH];
+	uint uLength = 0;
+	while(sCommand[uLength] && sCommand[uLength] != ' ' && uLength < sizeof(sName) - 1)
+	{
+		sName[uLength] = sCommand[uLength];
+		uLength++;
+	}
+	sName[uLength] = 0;
+	const char *sArguments = sCommand + uLength;
+	while(*sArguments == ' ')
+	{
+		sArguments++;
+	}
+	if(!uLength)
+	{
+		return;
+	}
+
+	char sPath[PROGRAM_MAX_PATH];
+	if(!FindProgram(sName, sPath))
+	{
+		char sError[PROGRAM_MAX_PATH + 32];
+		snprintf(sError, sizeof(sError), "There is no program \"%s\".", sName);
+		this->Error.SetText(sError);
+		return;
+	}
+
+	uint uId = 0;
+	const uint uResult = StartProgram(sPath, sArguments, &uId);
+	if(uResult != PROGRAM_EXITED)
+	{
+		this->Error.SetText((uResult == PROGRAM_WRONG_VERSION) ? "It was built for another version of TediOS."
+			: (uResult == PROGRAM_NO_MEMORY) ? "There is not enough memory for it." : "It could not be started.");
+		return;
+	}
+	printf("Desktop: started %s, program %u\n", sPath, uId);
+	this->Close();
+	this->pTaskbar->Started(uId);
+}
+
+void RunForm::OnCancel(Component *pSender)
+{
+	this->Close();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+extern "C" int ProgramMain(void)
+{
+	SYSDESKTOPINFO Info;
+	if(Desktop::GetInfo(&Info))
+	{
+		printf("Desktop is running already: start programs with Task, Run...\n");
+		return 1;
+	}
+	if(!Application::CreateDesktop())
+	{
+		return 1;
+	}
+	Application::SetExitOnCtrlC(false); //Only Task, Exit ends Desktop.
+
+	const int iWidth = Application::DesktopWidth();
+	const int iHeight = Application::DesktopHeight();
+	Desktop::SetWorkArea(0, 0, iWidth, iHeight - TASKBAR_HEIGHT);
+
+	Taskbar Bar;
+	Background Back(&Bar);
+	Bar.SetBounds(0, iHeight - TASKBAR_HEIGHT, iWidth, TASKBAR_HEIGHT);
+	Back.SetBounds(0, 0, iWidth, iHeight - TASKBAR_HEIGHT);
+	Back.View.Reload();
+	if(!Bar.Show())
+	{
+		return 1;
+	}
+	const int iResult = Application::Run(&Back);
+	printf("Desktop: ended\n");
+	return iResult;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif
