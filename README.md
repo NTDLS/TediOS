@@ -1,6 +1,6 @@
 # TediOS
 
-TedioOS (pronounced tedious, because it was a pain in the a$$ to write taking me over 26 years), is a hybrid GUI/console-based operating system that is so simple that you can literally read the source-code, in its entirety, inside of a few hours.
+TediOS (pronounced tedious, because it was a pain in the a$$ to write taking me over 26 years), is a hybrid GUI/console-based operating system that is so simple that you can literally read the source-code, in its entirety, inside of a few hours.
 
 __Desktop Environment__
 
