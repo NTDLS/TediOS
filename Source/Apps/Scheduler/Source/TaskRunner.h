@@ -1,0 +1,61 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _SCHEDULER_TASKRUNNER_H_
+#define _SCHEDULER_TASKRUNNER_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Runs the programs of the tasks, each on a console of its own, and writes what happens on the screen and in
+        AppData\Scheduler\Log.txt. A thread for each program waits until it ends: the kernel only tells the exit code
+        to a program that already waits for it.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "Tasks.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define MAX_RUNS		32		//Programs at the same time.
+
+class TaskRunner {
+
+public:
+	TaskRunner(void);
+
+	void SetLog(bool bLog) { this->bLog = bLog; }
+	void Write(const char *sText);			//A line with the time in front.
+
+	//False if it could not be started now, but has to be tried again: it has windows, and there is no desktop yet.
+	bool Run(const TASK *pTask);
+	void Collect(void);						//Frees what the programs that ended used.
+	uint Running(void);						//How many programs run.
+
+private:
+	TaskRunner(const TaskRunner &);
+	TaskRunner &operator=(const TaskRunner &);
+
+	enum STATE { STATE_FREE, STATE_RUNNING, STATE_DONE };
+
+	struct RUN {
+		TaskRunner *pRunner;
+		volatile STATE State;
+		char sName[TASK_NAME_SIZE];
+		char sPath[PROGRAM_MAX_PATH];
+		char sArguments[PROGRAM_MAX_ARGUMENTS];
+		char sFolder[PROGRAM_MAX_PATH];
+		uint uTimeout;
+		uint uThread;
+		volatile uint uProgram;				//0 until it was started.
+	};
+
+	static int RunThread(void *pArgument);
+	void RunAndWait(RUN *pRun);
+
+	bool bLog;
+	char sLogPath[PROGRAM_MAX_PATH];
+	char sStartFolder[PROGRAM_MAX_PATH];
+	Mutex LogLock;
+	Mutex FolderLock;						//A program starts in the current folder, all threads have the same one.
+	RUN *pRuns;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif
