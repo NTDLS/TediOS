@@ -14,6 +14,7 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Game/Game.h"
 #include "MinesView.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -57,6 +58,8 @@ public:
 		pGame->Add("E&xit", this, &MinesForm::OnExit);
 		ContextMenu *pHelp = this->Bar.Add("&Help");
 		pHelp->Add("&How to play", this, &MinesForm::OnHelp)->SetShortcut(KEY_F1, 0);
+		pHelp->AddSeparator();
+		pHelp->Add("&About " TOS_APP_NAME, this, &MinesForm::OnAbout);
 		this->SetMainMenu(&this->Bar);
 
 		this->View.NewGame.Add(this, &MinesForm::OnNew);
@@ -138,6 +141,17 @@ private:
 				(iBest < 0) ? "none yet" : sTime);
 		}
 		MessageBox::Show(this, sText, "Best times");
+	}
+
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
 	}
 
 	void OnHelp(Component *pSender)

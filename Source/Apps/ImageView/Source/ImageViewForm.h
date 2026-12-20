@@ -49,6 +49,7 @@ private:
 	void OnActual(Component *pSender);
 	void OnFit(Component *pSender);
 	void OnKeys(Component *pSender);
+	void OnAbout(Component *pSender);
 	void OnZoomChanged(Component *pSender);
 	void OnActivated(Component *pSender);
 

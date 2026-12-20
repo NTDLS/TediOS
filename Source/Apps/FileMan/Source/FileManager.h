@@ -59,6 +59,7 @@ enum FILEMANAGERACTION {
 	ACTION_CUT,
 	ACTION_PASTE,
 	ACTION_REFRESH,
+	ACTION_ABOUT,
 	ACTION_EXIT,
 	ACTION_COPYHERE,	//Only in the menu after dragging with the right button.
 	ACTION_MOVEHERE
@@ -166,6 +167,7 @@ private:
 
 	//Operations.cpp:
 	void DoAction(FILEMANAGERACTION Action, int iListItem); //iListItem: what was right-clicked, or -1.
+	void ShowAbout(void);
 	void ShowContextMenu(int iX, int iY, int iListItem);
 	void Open(int iItem);
 	//In the current folder of File Manager. Text programs get a moment to be read before File Manager comes back.

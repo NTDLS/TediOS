@@ -11,6 +11,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Game3D/Game3D.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -169,6 +170,9 @@ public:
 		this->bOneCpu = false;
 		this->bNoLimit = false;
 
+		ContextMenu *pHelp = this->Bar.Add("&Help");
+		pHelp->Add("&About " TOS_APP_NAME, this, &MainForm::OnAbout);
+
 		this->SetMainMenu(&this->Bar);
 		this->SetStatusBar(&this->Status);
 		this->Status.SetText("Click to look around. W A S D walk.");
@@ -207,6 +211,17 @@ private:
 	{
 		this->bNoLimit = !this->bNoLimit;
 		this->View.SetFrameRate(this->bNoLimit ? 0 : 60);
+	}
+
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
 	}
 
 	void OnSecond(Component *pSender)

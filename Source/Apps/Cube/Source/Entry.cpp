@@ -8,7 +8,9 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
+#include "../../../Common/sprintf.H"
 #include "../../../Common/Game3D/Game3D.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -53,14 +55,28 @@ public:
 	CubeForm(void)
 	{
 		this->SetText("Cube");
-		this->SetClientSize(VIEW_WIDTH, VIEW_HEIGHT);
-		this->View.SetBounds(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+		this->SetClientSize(VIEW_WIDTH, MAINMENU_HEIGHT + VIEW_HEIGHT);
+		this->Bar.Add("&Help")->Add("&About " TOS_APP_NAME, this, &CubeForm::OnAbout);
+		this->SetMainMenu(&this->Bar);
+		this->View.SetBounds(0, MAINMENU_HEIGHT, VIEW_WIDTH, VIEW_HEIGHT);
 		this->View.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 		this->Add(&this->View);
 		this->View.Start();
 	}
 
 private:
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
+
+	MainMenu Bar;
 	CubeView View;
 };
 

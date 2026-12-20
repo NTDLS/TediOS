@@ -16,6 +16,7 @@
 #include "../../../Common/Forms/Forms.h"
 #include "Controls.h"
 #include "Pictures.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -130,6 +131,7 @@ public:
 		this->Menu.AddSeparator();
 		this->Disable = this->Menu.Add("Disable the buttons", this, &MainForm::OnDisable);
 		this->Menu.AddSeparator();
+		this->Menu.Add("About " TOS_APP_NAME, this, &MainForm::OnAbout);
 		this->Menu.Add("Close", this, &MainForm::OnQuit);
 		this->SetContextMenu(&this->Menu);
 
@@ -216,6 +218,17 @@ private:
 		uint uId = 0;
 		const uint uResult = StartProgram(GetProgramPath(), "", &uId);
 		printf("FormTest %u: started another one: %s %u\n", GetProgramId(), (uResult == PROGRAM_EXITED) ? "id" : "failed", uId);
+	}
+
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
 	}
 
 	void OnQuit(Component *pSender)

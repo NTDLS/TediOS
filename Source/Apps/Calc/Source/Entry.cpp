@@ -11,10 +11,12 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Forms/Forms.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define MARGIN			10
+#define TOP				(MAINMENU_HEIGHT + MARGIN)
 #define KEY_WIDTH		52
 #define KEY_HEIGHT		36
 #define KEY_GAP			6
@@ -62,9 +64,11 @@ public:
 		this->SetBorderStyle(FORMBORDER_FIXED);
 		this->SetCanMaximize(false);
 		this->SetClientSize(2 * MARGIN + 4 * KEY_WIDTH + 3 * KEY_GAP,
-			3 * MARGIN + DISPLAY_HEIGHT + 5 * KEY_HEIGHT + 4 * KEY_GAP);
+			TOP + 2 * MARGIN + DISPLAY_HEIGHT + 5 * KEY_HEIGHT + 4 * KEY_GAP);
+		this->Bar.Add("&Help")->Add("&About " TOS_APP_NAME, this, &CalcForm::OnAbout);
+		this->SetMainMenu(&this->Bar);
 
-		this->Screen.SetBounds(MARGIN, MARGIN, 4 * KEY_WIDTH + 3 * KEY_GAP, DISPLAY_HEIGHT);
+		this->Screen.SetBounds(MARGIN, TOP, 4 * KEY_WIDTH + 3 * KEY_GAP, DISPLAY_HEIGHT);
 		this->Add(&this->Screen);
 		for(int iKey = 0; iKey < KEY_COUNT; iKey++)
 		{
@@ -74,7 +78,7 @@ public:
 			pButton->SetTabStop(false); //The keys of the keyboard go to the form.
 			pButton->SetTag((void *)pKey);
 			pButton->SetBounds(MARGIN + pKey->iColumn * (KEY_WIDTH + KEY_GAP),
-				2 * MARGIN + DISPLAY_HEIGHT + pKey->iRow * (KEY_HEIGHT + KEY_GAP),
+				TOP + MARGIN + DISPLAY_HEIGHT + pKey->iRow * (KEY_HEIGHT + KEY_GAP),
 				pKey->iColumns * KEY_WIDTH + (pKey->iColumns - 1) * KEY_GAP,
 				pKey->iRows * KEY_HEIGHT + (pKey->iRows - 1) * KEY_GAP);
 			pButton->Click.Add(this, &CalcForm::OnKey);
@@ -109,6 +113,17 @@ protected:
 	}
 
 private:
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
+
 	void OnKey(Component *pSender)
 	{
 		this->Press(((const CALCKEY *)static_cast<Button *>(pSender)->Tag())->cKey);
@@ -214,6 +229,7 @@ private:
 		this->Screen.SetText(sValue);
 	}
 
+	MainMenu Bar;
 	Display Screen;
 	Button Keys[KEY_COUNT];
 	int iTotal;

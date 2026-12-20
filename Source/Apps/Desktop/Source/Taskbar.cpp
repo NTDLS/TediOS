@@ -10,6 +10,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 #include "Desktop.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -238,7 +239,7 @@ void Taskbar::FreeMenuEntries(void)
 	}
 }
 
-//The shortcuts and the other files of AppData\Desktop\Menu, its folders as submenus, then Run... and Exit.
+//The shortcuts and the other files of AppData\Desktop\Menu, its folders as submenus, then Run..., About and Exit.
 void Taskbar::BuildMenu(void)
 {
 	this->Menu.Clear();
@@ -252,6 +253,7 @@ void Taskbar::BuildMenu(void)
 	}
 	this->Menu.Add("Run...", this, &Taskbar::OnRun);
 	this->Menu.AddSeparator();
+	this->Menu.Add("About " TOS_APP_NAME, this, &Taskbar::OnAbout);
 	this->Menu.Add("Exit", this, &Taskbar::OnExit);
 }
 
@@ -305,6 +307,17 @@ void Taskbar::OnMenuEntry(Component *pSender)
 void Taskbar::OnRun(Component *pSender)
 {
 	this->Run.Open();
+}
+
+void Taskbar::OnAbout(Component *pSender)
+{
+	char sVerBlurb[255];
+	char sVerTitle[255];
+
+	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+	MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
 }
 
 void Taskbar::OnExit(Component *pSender)

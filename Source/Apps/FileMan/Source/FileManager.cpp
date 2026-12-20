@@ -210,7 +210,8 @@ void FileManager::Layout(void)
 
 	static const struct { const char *sText; FILEMANAGERACTION Action; } Toolbar[] = {
 		{"Up", ACTION_UP}, {"New folder", ACTION_NEWFOLDER}, {"Rename", ACTION_RENAME}, {"Delete", ACTION_DELETE},
-		{"Copy", ACTION_COPY}, {"Cut", ACTION_CUT}, {"Paste", ACTION_PASTE}, {"Refresh", ACTION_REFRESH}, {"Exit", ACTION_EXIT}
+		{"Copy", ACTION_COPY}, {"Cut", ACTION_CUT}, {"Paste", ACTION_PASTE}, {"Refresh", ACTION_REFRESH},
+		{"About", ACTION_ABOUT}, {"Exit", ACTION_EXIT}
 	};
 
 	int iX = 6;
@@ -220,8 +221,8 @@ void FileManager::Layout(void)
 		this->Buttons[iButton].sText = Toolbar[iButton].sText;
 		this->Buttons[iButton].Action = Toolbar[iButton].Action;
 		this->Buttons[iButton].iX = iX;
-		this->Buttons[iButton].iWidth = strlen(Toolbar[iButton].sText) * GRAPHICS_FONT_WIDTH + 20;
-		iX += this->Buttons[iButton].iWidth + 4;
+		this->Buttons[iButton].iWidth = strlen(Toolbar[iButton].sText) * GRAPHICS_FONT_WIDTH + 18; //All of them fit in 640 pixels.
+		iX += this->Buttons[iButton].iWidth + 3;
 	}
 }
 

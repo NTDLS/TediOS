@@ -16,16 +16,18 @@
 #include "../../../Common/Program/API.h"
 
 #include "../../../Common/UI/Canvas.h"
+#include "../../../Common/UI/Dialogs.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define SPEED_TEST_TIME		2000 //In milliseconds. The timer only ticks 18 times per second, so short times are not accurate.
 
-#define COLOR_BACKGROUND	RGB(0, 0, 96)
-#define COLOR_TITLE			RGB(0, 128, 128)
-#define COLOR_TEXT			RGB(255, 255, 255)
-#define COLOR_HINT			RGB(255, 255, 0)
-#define COLOR_FRAME			RGB(192, 192, 192)
+#define PICTURE_BACKGROUND		RGB(0, 0, 96)
+#define PICTURE_TITLE			RGB(0, 128, 128)
+#define PICTURE_TEXT			RGB(255, 255, 255)
+#define PICTURE_HINT			RGB(255, 255, 0)
+#define PICTURE_FRAME			RGB(192, 192, 192)
 
 static Canvas Screen; //Too large for the stack.
 
@@ -72,15 +74,15 @@ static void DrawTestPicture(const GRAPHICSMODE *pMode)
 	const int iHeight = Screen.Height();
 	char sText[128];
 
-	Screen.FillRect(0, 0, iWidth, iHeight, COLOR_BACKGROUND);
+	Screen.FillRect(0, 0, iWidth, iHeight, PICTURE_BACKGROUND);
 
 	//A missing line on one of the sides means that the size or the position is wrong.
-	Screen.DrawRect(0, 0, iWidth, iHeight, COLOR_TEXT);
+	Screen.DrawRect(0, 0, iWidth, iHeight, PICTURE_TEXT);
 
-	Screen.FillRect(4, 4, iWidth - 8, 40, COLOR_TITLE);
-	Screen.DrawText(16, 8, "TediOS VidTest", COLOR_TEXT, 2);
+	Screen.FillRect(4, 4, iWidth - 8, 40, PICTURE_TITLE);
+	Screen.DrawText(16, 8, "TediOS VidTest", PICTURE_TEXT, 2);
 	snprintf(sText, sizeof(sText), "%u x %u, %u bits per pixel", pMode->uWidth, pMode->uHeight, pMode->uBitsPerPixel);
-	Screen.DrawText(16, 56, sText, COLOR_TEXT, 1);
+	Screen.DrawText(16, 56, sText, PICTURE_TEXT, 1);
 
 	//Solid colors. The order shows if red and blue are swapped.
 	static const struct { const char *sName; uint uColor; } Colors[] = {
@@ -92,7 +94,7 @@ static void DrawTestPicture(const GRAPHICSMODE *pMode)
 	for(int iColor = 0; iColor < iColors; iColor++)
 	{
 		Screen.FillRect(16 + iColor * iColorWidth, 84, iColorWidth, 48, Colors[iColor].uColor);
-		Screen.DrawText(16 + iColor * iColorWidth, 136, Colors[iColor].sName, COLOR_TEXT, 1);
+		Screen.DrawText(16 + iColor * iColorWidth, 136, Colors[iColor].sName, PICTURE_TEXT, 1);
 	}
 
 	//Smooth shades of red, green, blue and gray.
@@ -110,7 +112,7 @@ static void DrawTestPicture(const GRAPHICSMODE *pMode)
 	const int iBoxHeight = iHeight - iTop - 40;
 	const int iBoxWidth = iWidth - (32 * GRAPHICS_FONT_WIDTH) - 64;
 
-	Screen.DrawRect(16, iTop, iBoxWidth, iBoxHeight, COLOR_FRAME);
+	Screen.DrawRect(16, iTop, iBoxWidth, iBoxHeight, PICTURE_FRAME);
 	for(int iStep = 0; iStep <= 16; iStep++)
 	{
 		Screen.DrawLine(16 + (iBoxWidth - 1) * iStep / 16, iTop, 16 + (iBoxWidth - 1) * (16 - iStep) / 16,
@@ -118,17 +120,33 @@ static void DrawTestPicture(const GRAPHICSMODE *pMode)
 	}
 	for(int iRadius = 8; iRadius < iBoxHeight / 2; iRadius += 12)
 	{
-		Screen.DrawCircle(16 + iBoxWidth / 2, iTop + iBoxHeight / 2, iRadius, COLOR_HINT);
+		Screen.DrawCircle(16 + iBoxWidth / 2, iTop + iBoxHeight / 2, iRadius, PICTURE_HINT);
 	}
 
 	const int iTextX = iBoxWidth + 40;
 	for(int iCharacter = 0; iCharacter < 256; iCharacter++)
 	{
 		Screen.DrawChar(iTextX + (iCharacter % 32) * GRAPHICS_FONT_WIDTH, iTop + (iCharacter / 32) * (GRAPHICS_FONT_HEIGHT + 2),
-			(unsigned char)iCharacter, COLOR_TEXT, 1);
+			(unsigned char)iCharacter, PICTURE_TEXT, 1);
 	}
 
-	Screen.DrawText(16, iHeight - 28, "Draw: mouse, Speed: S, Exit: Esc", COLOR_HINT, 1);
+	Screen.DrawText(16, iHeight - 28, "Draw: mouse, Speed: S, About: A, Exit: Esc", PICTURE_HINT, 1);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+static void ShowAbout(const GRAPHICSMODE *pMode)
+{
+	char sVerBlurb[255];
+	char sVerTitle[255];
+
+	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+	Dialogs Box;
+	Box.Initialize(&Screen);
+	Box.Message(sVerTitle, sVerBlurb);
+	DrawTestPicture(pMode);
+	Screen.Show();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -147,7 +165,7 @@ static void TestSpeed(const GRAPHICSMODE *pMode)
 	do {
 		const int iX = (iRange * uMilliSeconds) / SPEED_TEST_TIME;
 		Screen.FillRect(0, iY, Screen.Width(), iSize, RGB(0, 0, 0));
-		Screen.FillRect(iX, iY, iSize, iSize, COLOR_HINT);
+		Screen.FillRect(iX, iY, iSize, iSize, PICTURE_HINT);
 		Screen.Show();
 		uFrames++;
 		uMilliSeconds = GetTickCount() - uStart;
@@ -155,7 +173,7 @@ static void TestSpeed(const GRAPHICSMODE *pMode)
 
 	DrawTestPicture(pMode);
 	snprintf(sText, sizeof(sText), "Speed: %u full screens per second", (uFrames * 1000) / uMilliSeconds);
-	Screen.DrawText(Screen.Width() - 16 - strlen(sText) * GRAPHICS_FONT_WIDTH, 56, sText, COLOR_HINT, 1);
+	Screen.DrawText(Screen.Width() - 16 - strlen(sText) * GRAPHICS_FONT_WIDTH, 56, sText, PICTURE_HINT, 1);
 	Screen.Show();
 }
 
@@ -167,8 +185,8 @@ static void ShowStatus(const char *sText)
 	const int iX = Screen.Width() / 2;
 	const int iY = Screen.Height() - 28;
 
-	Screen.FillRect(iX, iY, iX - 16, GRAPHICS_FONT_HEIGHT, COLOR_BACKGROUND);
-	Screen.DrawText(iX, iY, sText, COLOR_HINT, 1);
+	Screen.FillRect(iX, iY, iX - 16, GRAPHICS_FONT_HEIGHT, PICTURE_BACKGROUND);
+	Screen.DrawText(iX, iY, sText, PICTURE_HINT, 1);
 	Screen.Show(iX, iY, iX - 16, GRAPHICS_FONT_HEIGHT);
 }
 
@@ -309,6 +327,10 @@ extern "C" int ProgramMain(void)
 			if(KeyPress.uKey == KEY_S)
 			{
 				TestSpeed(&Mode);
+			}
+			else if(KeyPress.uKey == KEY_A)
+			{
+				ShowAbout(&Mode);
 			}
 		}
 		while(Mouse::TryGetEvent(&Event))

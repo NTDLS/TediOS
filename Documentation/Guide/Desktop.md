@@ -65,7 +65,7 @@ copied there, renamed or deleted shows at once; F5 reads everything again.
 
 ## The Task menu
 
-Task opens the shortcuts of Menu, read again each time, then `Run...` to start a program by its name, and `Exit` to
+Task opens the shortcuts of Menu, read again each time, then `Run...` to start a program by its name, `About Desktop`, and `Exit` to
 end Desktop and the programs on it. One click on an item opens it. A folder opens its submenu when the mouse is on it,
 on a click, or with the right arrow; the left arrow or Escape closes it again.
 

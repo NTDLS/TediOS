@@ -63,8 +63,8 @@ CardForm::CardForm(const CARDFORM *pInfo, CardGame *pRules) : Table(pRules, pInf
 	}
 	pMove->Opening.Add(this, &CardForm::OnMoveOpening);
 
-	ContextMenu *pHelp = this->Bar.Add("&Help");
-	pHelp->Add("&How to play", this, &CardForm::OnHelp)->SetShortcut(KEY_F1, 0);
+	this->pHelpMenu = this->Bar.Add("&Help");
+	this->pHelpMenu->Add("&How to play", this, &CardForm::OnHelp)->SetShortcut(KEY_F1, 0);
 
 	this->SetMainMenu(&this->Bar);
 	this->SetStatusBar(&this->Status);

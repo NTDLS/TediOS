@@ -14,6 +14,7 @@
 #include "../../../Common/ImageWriter/ImageWriter.h"
 
 #include "PaintForm.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -76,6 +77,8 @@ PaintForm::PaintForm(void)
 
 	ContextMenu *pHelp = this->Menu.Add("&Help");
 	pHelp->Add("&Keys", this, &PaintForm::OnKeys)->SetShortcut(KEY_F1, 0);
+	pHelp->AddSeparator();
+	pHelp->Add("&About " TOS_APP_NAME, this, &PaintForm::OnAbout);
 	this->SetMainMenu(&this->Menu);
 
 	this->iPlacePanel = this->Status.AddPanel(100);
@@ -383,6 +386,17 @@ void PaintForm::OnActual(Component *pSender)
 void PaintForm::OnKeys(Component *pSender)
 {
 	MessageBox::Show(this, sKeysText, "Keys", MB_OK, ICON_INFORMATION);
+}
+
+void PaintForm::OnAbout(Component *pSender)
+{
+	char sVerBlurb[255];
+	char sVerTitle[255];
+
+	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+	MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

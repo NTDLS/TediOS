@@ -12,6 +12,7 @@
 #include "../../../Common/sprintf.H"
 
 #include "BrowserForm.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -104,7 +105,7 @@ BrowserForm::BrowserForm(void) : Marks("Bookmarks.yaml", 1000), History("History
 	pView->Add("Page s&ource", this, &BrowserForm::OnSource)->SetShortcut(KEY_U, KEYMOD_CTRL);
 
 	ContextMenu *pHelp = this->Menu.Add("&Help");
-	pHelp->Add("&About Browser", this, &BrowserForm::OnAbout);
+	pHelp->Add("&About " TOS_APP_NAME, this, &BrowserForm::OnAbout);
 	this->SetMainMenu(&this->Menu);
 	this->SetStatusBar(&this->Status);
 
@@ -854,7 +855,13 @@ void BrowserForm::OnStyles(Component *pSender)
 
 void BrowserForm::OnAbout(Component *pSender)
 {
-    MessageBox::Show(this, "Web browser for TediOS\n\nHTTP only, HTML with tables, forms and simple styles.\n\nKeepin' it simple!", "About Browser", MB_OK, ICON_INFORMATION);
+	char sVerBlurb[255];
+	char sVerTitle[255];
+
+	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+	MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

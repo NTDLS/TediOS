@@ -49,6 +49,7 @@ private:
 	void OnToolsOpening(Component *pSender);
 	void OnToolItem(Component *pSender);
 	void OnKeys(Component *pSender);
+	void OnAbout(Component *pSender);
 
 	void OnToolChanged(Component *pSender);
 	void OnWidthChanged(Component *pSender);
