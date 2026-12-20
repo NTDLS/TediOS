@@ -23,7 +23,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define COPY_BUFFER_SIZE	32768
 #define ZIP_EXTENSION		".zip"
 #define ZIP_SHOW_TIME		100		//Milliseconds between two updates of the progress.
 
@@ -57,6 +56,13 @@ static bool IsInside(const char *sPath, const char *sFolder)
 static bool Exists(const char *sPath, SYSFILEINFO *pInfo)
 {
 	return FileSystem::GetFileInfo(sPath, pInfo);
+}
+
+bool ExploreForm::CopyProgress(FILEOPERATION *pOperation)
+{
+	ExploreForm *pForm = (ExploreForm *)pOperation->pUserData;
+	pForm->ShowProgress("Copying", NameOf(pOperation->sPath), pOperation->uDone, pOperation->uTotal);
+	return true;
 }
 
 static bool IsValidName(const char *sName)
@@ -551,14 +557,16 @@ void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, boo
 	const bool bRename = bMove && bSameDisk;
 
 	//The total size, to show the progress of copying.
-	uint uTotal = 0;
-	uint uDone = 0;
+	FILEOPERATION Operation;
+	memset(&Operation, 0, sizeof(Operation));
+	Operation.OnProgress = CopyProgress;
+	Operation.pUserData = this;
 	if(!bRename)
 	{
 		this->ShowProgress(bMove ? "Moving" : "Copying", "Counting the files...", 0, 1);
 		for(int iSource = 0; iSource < iCount; iSource++)
 		{
-			this->CountTree(sSources[iSource], &uTotal);
+			(void)FileSystem::CountTree(sSources[iSource], &Operation); //A failure comes again when it is copied.
 		}
 	}
 
@@ -659,8 +667,12 @@ void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, boo
 			}
 		}
 		else{
-			bResult = this->CopyTree(sSource, sTarget, &uDone, uTotal);
-			if(bResult && bMove)
+			bResult = FileSystem::CopyTree(sSource, sTarget, &Operation);
+			if(!bResult)
+			{
+				this->Fail(&Operation);
+			}
+			else if(bMove)
 			{
 				bResult = this->DeleteTree(sSource);
 			}
@@ -762,200 +774,17 @@ char **ExploreForm::ReadNames(const char *sFolder, int *iCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Uses the sizes that come with the names: looking up each file again is slow in a large folder.
-void ExploreForm::CountTree(const char *sPath, uint *uBytes)
-{
-	SYSFILEINFO Info;
-	if(!Exists(sPath, &Info))
-	{
-		return;
-	}
-	if(!(Info.uAttributes & FILEATTRIB_FOLDER))
-	{
-		*uBytes += Info.uSize;
-		return;
-	}
-
-	SYSFILEINFO *pBatch = (SYSFILEINFO *)malloc(8 * sizeof(SYSFILEINFO));
-	char *sChild = (char *)malloc(MAX_PATH_SIZE);
-	uint uPosition = 0;
-	while(pBatch && sChild)
-	{
-		const uint uCount = FileSystem::ReadFolder(sPath, &uPosition, pBatch, 8);
-		if(uCount == 0 || uCount == FILE_ERROR)
-		{
-			break;
-		}
-		for(uint uItem = 0; uItem < uCount; uItem++)
-		{
-			if(pBatch[uItem].uAttributes & FILEATTRIB_FOLDER)
-			{
-				JoinPath(sChild, sPath, pBatch[uItem].sName);
-				this->CountTree(sChild, uBytes);
-			}
-			else{
-				*uBytes += pBatch[uItem].uSize;
-			}
-		}
-	}
-	free(sChild);
-	free(pBatch);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool ExploreForm::CopyTree(const char *sSource, const char *sTarget, uint *uDone, uint uTotal)
-{
-	SYSFILEINFO Info;
-	if(!Exists(sSource, &Info))
-	{
-		this->Fail("Could not find", sSource);
-		return false;
-	}
-	if(!(Info.uAttributes & FILEATTRIB_FOLDER))
-	{
-		return this->CopyFile(sSource, sTarget, uDone, uTotal);
-	}
-
-	SYSFILEINFO TargetInfo;
-	if(!(Exists(sTarget, &TargetInfo) && (TargetInfo.uAttributes & FILEATTRIB_FOLDER)) && !FileSystem::CreateFolder(sTarget))
-	{
-		this->Fail("Could not create", sTarget);
-		return false;
-	}
-
-	int iCount = 0;
-	char **sNames = this->ReadNames(sSource, &iCount);
-	if(!sNames)
-	{
-		this->Fail("Could not read", sSource);
-		return false;
-	}
-
-	char *sFrom = (char *)malloc(MAX_PATH_SIZE);
-	char *sTo = (char *)malloc(MAX_PATH_SIZE);
-	bool bResult = (sFrom && sTo);
-	for(int iName = 0; bResult && iName < iCount; iName++)
-	{
-		const int iLength = strlen(sNames[iName]);
-		if(sNames[iName][iLength - 1] == '\\')
-		{
-			sNames[iName][iLength - 1] = '\0';
-		}
-		JoinPath(sFrom, sSource, sNames[iName]);
-		JoinPath(sTo, sTarget, sNames[iName]);
-		bResult = this->CopyTree(sFrom, sTo, uDone, uTotal);
-	}
-
-	free(sFrom);
-	free(sTo);
-	this->FreePaths(sNames, iCount);
-	return bResult;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool ExploreForm::CopyFile(const char *sSource, const char *sTarget, uint *uDone, uint uTotal)
-{
-	File Source(sSource, FILE_READ);
-	if(!Source.IsOpen())
-	{
-		this->Fail("Could not open", sSource);
-		return false;
-	}
-	File Target(sTarget, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE);
-	if(!Target.IsOpen())
-	{
-		this->Fail("Could not create", sTarget);
-		return false;
-	}
-
-	byte *pBuffer = (byte *)malloc(COPY_BUFFER_SIZE);
-	bool bResult = (pBuffer != NULL);
-	while(bResult)
-	{
-		this->ShowProgress("Copying", NameOf(sSource), *uDone, uTotal);
-
-		const uint uBytes = Source.Read(pBuffer, COPY_BUFFER_SIZE);
-		if(uBytes == 0)
-		{
-			break;
-		}
-		if(uBytes == FILE_ERROR)
-		{
-			this->Fail("Could not read", sSource);
-			bResult = false;
-		}
-		else if(Target.Write(pBuffer, uBytes) != uBytes)
-		{
-			this->Fail("Could not write", sTarget);
-			bResult = false;
-		}
-		else{
-			*uDone += uBytes;
-		}
-	}
-
-	free(pBuffer);
-	Source.Close();
-	Target.Close(); //Before it can be deleted.
-
-	if(!bResult)
-	{
-		FileSystem::DeleteFile(sTarget); //Do not leave half of a file behind.
-	}
-	return bResult;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
+//Shows the error if it failed.
 bool ExploreForm::DeleteTree(const char *sPath)
 {
-	SYSFILEINFO Info;
-	if(!Exists(sPath, &Info))
+	FILEOPERATION Operation;
+	memset(&Operation, 0, sizeof(Operation));
+	if(!FileSystem::DeleteTree(sPath, &Operation))
 	{
-		this->Fail("Could not find", sPath);
+		this->Fail(&Operation);
 		return false;
 	}
-	if(!(Info.uAttributes & FILEATTRIB_FOLDER))
-	{
-		if(!FileSystem::DeleteFile(sPath))
-		{
-			this->Fail("Could not delete", sPath);
-			return false;
-		}
-		return true;
-	}
-
-	int iCount = 0;
-	char **sNames = this->ReadNames(sPath, &iCount);
-	if(!sNames)
-	{
-		this->Fail("Could not read", sPath);
-		return false;
-	}
-
-	char *sChild = (char *)malloc(MAX_PATH_SIZE);
-	bool bResult = (sChild != NULL);
-	for(int iName = 0; bResult && iName < iCount; iName++)
-	{
-		const int iLength = strlen(sNames[iName]);
-		if(sNames[iName][iLength - 1] == '\\')
-		{
-			sNames[iName][iLength - 1] = '\0';
-		}
-		JoinPath(sChild, sPath, sNames[iName]);
-		bResult = this->DeleteTree(sChild);
-	}
-	free(sChild);
-	this->FreePaths(sNames, iCount);
-
-	if(bResult && !FileSystem::DeleteFolder(sPath))
-	{
-		this->Fail("Could not delete", sPath);
-		bResult = false;
-	}
-	return bResult;
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1180,14 +1009,16 @@ void ExploreForm::AddToZip(void)
 	this->sZipWhat = "Zipping";
 	this->uZipDone = 0;
 	this->uZipFile = 0;
-	this->uZipTotal = 0;
 	this->Status.SetText("Counting the files...");
 	Application::Update();
 	Keyboard::KillCommand(false);
+	FILEOPERATION Count;
+	memset(&Count, 0, sizeof(Count));
 	for(int iSource = 0; iSource < iCount; iSource++)
 	{
-		this->CountTree(sSources[iSource], &this->uZipTotal);
+		(void)FileSystem::CountTree(sSources[iSource], &Count);
 	}
+	this->uZipTotal = Count.uTotal;
 
 	ZipWriter Zip;
 	uint uError = Zip.Create(sPath);
@@ -1233,6 +1064,16 @@ void ExploreForm::Fail(const char *sWhat, const char *sPath)
 	char sText[MAX_PATH_SIZE + 128];
 	snprintf(sText, sizeof(sText), "%s %s:\n%s.", sWhat, sPath, FileSystem::LastErrorText());
 	MessageBox::Show(this, sText, "Explore", MB_OK, ICON_ERROR);
+}
+
+void ExploreForm::Fail(const FILEOPERATION *pOperation)
+{
+	if(pOperation->uError != SFSERROR_CANCELED)
+	{
+		char sText[MAX_PATH_SIZE + 128];
+		snprintf(sText, sizeof(sText), "%s %s:\n%s.", pOperation->sFailed, pOperation->sPath, FileSystem::ErrorText(pOperation->uError));
+		this->Message("Error", sText);
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

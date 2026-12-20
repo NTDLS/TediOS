@@ -706,7 +706,10 @@ enum SFSERROR {
 	SFSERROR_NO_DISC,			//The CD drive is empty.
 	SFSERROR_NOT_SUPPORTED,		//The disc has another kind of contents, like music.
 	SFSERROR_NOT_SAME_DISK,		//Moving to another disk: copy and delete instead.
-	SFSERROR_INTO_ITSELF		//Moving a folder into itself, or into one of its subfolders.
+	SFSERROR_INTO_ITSELF,		//Moving a folder into itself, or into one of its subfolders.
+	//The kernel does not use these, they are for copying and deleting with FileSystem.h.
+	SFSERROR_NO_MEMORY,
+	SFSERROR_CANCELED
 };
 
 typedef struct _tag_File_Time { //Also the format on the disk, must be 8 bytes.

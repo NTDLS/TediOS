@@ -58,7 +58,7 @@ a connection that ends, deletes it. There is no message for the time of a file, 
 
 ## Errors
 
-The codes up to 19 are those of the file system (`SFSERROR_*` in `Source/Common/SysCall.H`): 2 not found, 3 path not found,
+The codes up to 20 are those of the file system (`SFSERROR_*` in `Source/Common/SysCall.H`): 2 not found, 3 path not found,
 4 invalid name, 5 exists, 6 is a folder, 7 not a folder, 8 not empty, 9 in use, 10 read-only, 11 disk full, 19 into
 itself, and so on. FILESERV adds:
 

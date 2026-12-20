@@ -182,12 +182,10 @@ private:
 	void Transfer(char **sSources, int iCount, const char *sFolder, bool bMove);
 	int GetSources(char ***sOut);	//The selected items as full paths. Free them with FreePaths().
 	void FreePaths(char **sPaths, int iCount);
-	bool CopyTree(const char *sSource, const char *sTarget, uint *uDone, uint uTotal);
-	bool CopyFile(const char *sSource, const char *sTarget, uint *uDone, uint uTotal);
-	bool DeleteTree(const char *sPath);
-	void CountTree(const char *sPath, uint *uBytes);
+	bool DeleteTree(const char *sPath);	//Shows the error if it failed.
 	char **ReadNames(const char *sFolder, int *iCount);	//The names in a folder, NULL if it failed.
 	void Fail(const char *sWhat, const char *sPath);	//Shows the last error of the file system.
+	void Fail(const FILEOPERATION *pOperation);			//Shows why copying or deleting failed, nothing if it was stopped.
 
 	//Prompts.cpp, using "Common/UI/Dialogs.h":
 	FILEMANAGERACTION ContextMenu(int iX, int iY, const FILEMANAGERACTION *pActions, int iCount);

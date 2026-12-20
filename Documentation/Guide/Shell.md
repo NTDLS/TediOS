@@ -22,7 +22,7 @@ program somewhere else: `d:\apps\hashcol abc`. A program starts in the current f
 | `type <file>` | Shows a text file |
 | `write <file>` | Makes a text file from what you type |
 | `copy <from> <to>` | Copies a file |
-| `move <from> <to>` | Moves or renames a file or folder, on the same disk |
+| `move <from> <to>` | Moves or renames a file or folder, also to another disk. Ctrl+C stops it |
 | `ren <name> <new name>` | Renames a file or folder |
 | `del <file>` | Deletes a file |
 

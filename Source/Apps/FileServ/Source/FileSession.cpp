@@ -48,12 +48,6 @@ static void JoinPath(char *sOut, const char *sFolder, const char *sName)
 	snprintf(sOut, FILESERV_PATH_SIZE, "%s%s%s", sFolder, (uLength > 0 && sFolder[uLength - 1] == '\\') ? "" : "\\", sName);
 }
 
-static bool IsInside(const char *sPath, const char *sFolder) //The same, or below it.
-{
-	const uint uLength = strlen(sFolder);
-	return strnicmp(sPath, sFolder, uLength) == 0 && (sPath[uLength] == '\0' || sPath[uLength] == '\\');
-}
-
 FileSession::FileSession(FileServer *pOwner)
 {
 	this->pOwner = pOwner;
@@ -129,6 +123,14 @@ bool FileSession::FileError(Packet *pIn, const char *sWhat, const char *sPath)
 	char sText[FILESERV_PATH_SIZE + 128];
 	snprintf(sText, sizeof(sText), "%s %s: %s", sWhat, sPath, FileSystem::LastErrorText());
 	return this->Error(pIn, FileSystem::LastError(), sText);
+}
+
+//The same for copying, moving and deleting.
+bool FileSession::FileError(Packet *pIn, const FILEOPERATION *pOperation)
+{
+	char sText[FILESERV_PATH_SIZE + 128];
+	snprintf(sText, sizeof(sText), "%s %s: %s", pOperation->sFailed, pOperation->sPath, FileSystem::ErrorText(pOperation->uError));
+	return this->Error(pIn, pOperation->uError, sText);
 }
 
 bool FileSession::GetPath(Packet *pIn, char *sOut)
@@ -342,9 +344,11 @@ bool FileSession::OnDelete(Packet *pIn)
 	{
 		return this->Error(pIn, FSERROR_BAD_REQUEST, "MSG_DELETE needs a complete path, not a disk.");
 	}
-	if(!this->DeleteTree(sPath))
+	FILEOPERATION Operation;
+	memset(&Operation, 0, sizeof(Operation));
+	if(!FileSystem::DeleteTree(sPath, &Operation))
 	{
-		return this->FileError(pIn, "Could not delete", sPath);
+		return this->FileError(pIn, &Operation);
 	}
 	char sText[FILESERV_PATH_SIZE + 32];
 	snprintf(sText, sizeof(sText), "deleted %s", sPath);
@@ -360,30 +364,11 @@ bool FileSession::OnMove(Packet *pIn)
 	{
 		return this->Error(pIn, FSERROR_BAD_REQUEST, "MSG_MOVE needs two complete paths.");
 	}
-	if(!FileSystem::Rename(sFrom, sTo))
+	FILEOPERATION Operation;
+	memset(&Operation, 0, sizeof(Operation));
+	if(!FileSystem::Move(sFrom, sTo, &Operation))
 	{
-		if(FileSystem::LastError() != SFSERROR_NOT_SAME_DISK)
-		{
-			return this->FileError(pIn, "Could not move", sFrom);
-		}
-		//To another disk: a copy, then the old one goes.
-		SYSFILEINFO Info;
-		if(FileSystem::GetFileInfo(sTo, &Info))
-		{
-			return this->Error(pIn, SFSERROR_EXISTS, "There is something with that name already.");
-		}
-		if(!this->CopyTree(sFrom, sTo))
-		{
-			const uint uError = FileSystem::LastError();
-			char sText[FILESERV_PATH_SIZE + 128];
-			snprintf(sText, sizeof(sText), "Could not copy %s: %s", sFrom, FileSystem::LastErrorText());
-			this->DeleteTree(sTo); //What was copied of it.
-			return this->Error(pIn, uError, sText);
-		}
-		if(!this->DeleteTree(sFrom))
-		{
-			return this->FileError(pIn, "It was copied, but could not delete", sFrom);
-		}
+		return this->FileError(pIn, &Operation);
 	}
 	char sText[2 * FILESERV_PATH_SIZE + 32];
 	snprintf(sText, sizeof(sText), "moved %s to %s", sFrom, sTo);
@@ -404,17 +389,15 @@ bool FileSession::OnCopy(Packet *pIn)
 	{
 		return this->Error(pIn, SFSERROR_EXISTS, "There is something with that name already.");
 	}
-	if(IsInside(sTo, sFrom))
+	FILEOPERATION Operation;
+	memset(&Operation, 0, sizeof(Operation));
+	if(!FileSystem::CopyTree(sFrom, sTo, &Operation))
 	{
-		return this->Error(pIn, SFSERROR_INTO_ITSELF, "A folder can not be copied into itself.");
-	}
-	if(!this->CopyTree(sFrom, sTo))
-	{
-		const uint uError = FileSystem::LastError();
-		char sText[FILESERV_PATH_SIZE + 128];
-		snprintf(sText, sizeof(sText), "Could not copy %s: %s", sFrom, FileSystem::LastErrorText());
-		this->DeleteTree(sTo);
-		return this->Error(pIn, uError, sText);
+		if(Operation.uError != SFSERROR_INTO_ITSELF)
+		{
+			(void)FileSystem::DeleteTree(sTo); //What was copied of it.
+		}
+		return this->FileError(pIn, &Operation);
 	}
 	char sText[2 * FILESERV_PATH_SIZE + 32];
 	snprintf(sText, sizeof(sText), "copied %s to %s", sFrom, sTo);
@@ -700,156 +683,6 @@ bool FileSession::OnSystem(Packet *pIn)
 	Out.PutUInt(GetTickCount());
 	Out.PutUInt(this->pOwner->ClientCount());
 	return this->Send(pIn, &Out);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Folders with everything in them.
-
-char **FileSession::ReadNames(const char *sFolder, uint *uCount)
-{
-	*uCount = 0;
-	uint uSpace = 16;
-	char **sNames = (char **)malloc(uSpace * sizeof(char *));
-	if(!sNames)
-	{
-		return NULL;
-	}
-	uint uPosition = 0;
-	SYSFILEINFO Info;
-	for(;;)
-	{
-		const uint uGot = FileSystem::ReadFolder(sFolder, &uPosition, &Info, 1);
-		if(uGot == FILE_ERROR)
-		{
-			FreeNames(sNames, *uCount);
-			return NULL;
-		}
-		if(uGot == 0)
-		{
-			return sNames;
-		}
-		if(*uCount == uSpace)
-		{
-			char **sMore = (char **)realloc(sNames, uSpace * 2 * sizeof(char *));
-			if(!sMore)
-			{
-				FreeNames(sNames, *uCount);
-				return NULL;
-			}
-			sNames = sMore;
-			uSpace *= 2;
-		}
-		sNames[*uCount] = (char *)malloc(strlen(Info.sName) + 1);
-		if(!sNames[*uCount])
-		{
-			FreeNames(sNames, *uCount);
-			return NULL;
-		}
-		strcpy(sNames[(*uCount)++], Info.sName);
-	}
-}
-
-void FileSession::FreeNames(char **sNames, uint uCount)
-{
-	for(uint uName = 0; uName < uCount; uName++)
-	{
-		free(sNames[uName]);
-	}
-	free(sNames);
-}
-
-bool FileSession::DeleteTree(const char *sPath)
-{
-	SYSFILEINFO Info;
-	if(!FileSystem::GetFileInfo(sPath, &Info))
-	{
-		return false;
-	}
-	if(!(Info.uAttributes & FILEATTRIB_FOLDER))
-	{
-		return FileSystem::DeleteFile(sPath);
-	}
-	//The names first: deleting while reading the folder would skip some.
-	uint uCount;
-	char **sNames = this->ReadNames(sPath, &uCount);
-	if(!sNames)
-	{
-		return false;
-	}
-	bool bResult = true;
-	char *sChild = (char *)malloc(FILESERV_PATH_SIZE);
-	for(uint uName = 0; uName < uCount && bResult && sChild; uName++)
-	{
-		JoinPath(sChild, sPath, sNames[uName]);
-		bResult = this->DeleteTree(sChild);
-	}
-	bResult = bResult && sChild != NULL;
-	free(sChild);
-	FreeNames(sNames, uCount);
-	return bResult && FileSystem::DeleteFolder(sPath);
-}
-
-bool FileSession::CopyTree(const char *sFrom, const char *sTo)
-{
-	SYSFILEINFO Info;
-	if(!FileSystem::GetFileInfo(sFrom, &Info))
-	{
-		return false;
-	}
-	if(!(Info.uAttributes & FILEATTRIB_FOLDER))
-	{
-		return this->CopyFile(sFrom, sTo);
-	}
-	if(!FileSystem::CreateFolder(sTo))
-	{
-		return false;
-	}
-	uint uCount;
-	char **sNames = this->ReadNames(sFrom, &uCount);
-	if(!sNames)
-	{
-		return false;
-	}
-	bool bResult = true;
-	char *sChildFrom = (char *)malloc(FILESERV_PATH_SIZE);
-	char *sChildTo = (char *)malloc(FILESERV_PATH_SIZE);
-	for(uint uName = 0; uName < uCount && bResult && sChildFrom && sChildTo; uName++)
-	{
-		JoinPath(sChildFrom, sFrom, sNames[uName]);
-		JoinPath(sChildTo, sTo, sNames[uName]);
-		bResult = this->CopyTree(sChildFrom, sChildTo);
-	}
-	bResult = bResult && sChildFrom && sChildTo;
-	free(sChildFrom);
-	free(sChildTo);
-	FreeNames(sNames, uCount);
-	return bResult;
-}
-
-bool FileSession::CopyFile(const char *sFrom, const char *sTo)
-{
-	File Source;
-	File Target;
-	if(!Source.Open(sFrom, FILE_READ) || !Target.Open(sTo, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE))
-	{
-		return false;
-	}
-	for(;;)
-	{
-		const uint uRead = Source.Read(this->pBuffer, FILESERV_MAX_READ);
-		if(uRead == FILE_ERROR)
-		{
-			return false;
-		}
-		if(uRead == 0)
-		{
-			return true;
-		}
-		if(Target.Write(this->pBuffer, uRead) != uRead)
-		{
-			return false;
-		}
-	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

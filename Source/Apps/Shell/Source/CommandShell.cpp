@@ -42,7 +42,7 @@ void CommandShell::DisplayHelp(void)
     printf("\t Type        : Displays a file.\n");
     printf("\t Write       : Creates a text file.\n");
     printf("\t Copy        : Copies a file.\n");
-    printf("\t Move        : Moves or renames a file or folder, on the same disk.\n");
+    printf("\t Move        : Moves or renames a file or folder.\n");
     printf("\t Ren         : Renames a file or folder.\n");
     printf("\t Del         : Deletes a file.\n");
 

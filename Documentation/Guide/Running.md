@@ -113,7 +113,7 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 | `formtest` | Every control and dialog of the Forms library |
 | `wintest` | The desktops of the kernel, without the library |
 | `vidtest` | Graphics, the keyboard and the mouse |
-| `datatest` | The readers for JSON, YAML and XML, and `setjmp()` |
+| `datatest` | The readers for JSON, YAML and XML, `setjmp()`, and copying, moving and deleting in a folder on `C:` |
 | `hashcol abc` | Threads on every CPU |
 
 `@Crash` and `@Crash2` in the shell crash it on purpose, the second one on another CPU. The kernel shows why and starts the shell again.

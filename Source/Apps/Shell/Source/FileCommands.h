@@ -28,6 +28,7 @@ private:
 	bool FullPath(const char *sPath, char *sOut);
 	bool NextWord(const char **sText, char *sOut);
 	void PrintError(const char *sPath);
+	bool MayReplace(const char *sPath);
 	bool Confirm(const char *sQuestion, const char *sPath);
 	bool CreateFile(const char *sPath, File *pFile);
 

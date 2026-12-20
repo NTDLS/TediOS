@@ -87,7 +87,12 @@ uint FileSystem::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
 
 const char *FileSystem::LastErrorText(void)
 {
-	switch(LastError())
+	return ErrorText(LastError());
+}
+
+const char *FileSystem::ErrorText(uint uError)
+{
+	switch(uError)
 	{
 		case SFSERROR_NONE:				return "No error";
 		case SFSERROR_NO_DISK:			return "No formatted disk with that letter, use DiskMan to format one";
@@ -108,7 +113,9 @@ const char *FileSystem::LastErrorText(void)
 		case SFSERROR_NO_DISC:			return "There is no CD in the drive";
 		case SFSERROR_NOT_SUPPORTED:	return "This kind of CD is not supported";
 		case SFSERROR_NOT_SAME_DISK:	return "It can only be moved on the same disk";
-		case SFSERROR_INTO_ITSELF:		return "A folder can not be moved into itself";
+		case SFSERROR_INTO_ITSELF:		return "A folder can not be moved or copied into itself";
+		case SFSERROR_NO_MEMORY:		return "There is not enough memory";
+		case SFSERROR_CANCELED:			return "It was stopped";
 	}
 	return "Unknown error";
 }

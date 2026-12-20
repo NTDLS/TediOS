@@ -40,6 +40,7 @@ private:
 	bool Ok(Packet *pIn);
 	bool Error(Packet *pIn, uint uCode, const char *sText);
 	bool FileError(Packet *pIn, const char *sWhat, const char *sPath);	//With the last error of the file system.
+	bool FileError(Packet *pIn, const FILEOPERATION *pOperation);
 	bool GetPath(Packet *pIn, char *sOut);	//A complete path, like "C:\Folder". False if it is not.
 	void Log(const char *sText);
 	void PutEntry(Packet *pOut, const SYSFILEINFO *pInfo);
@@ -63,11 +64,6 @@ private:
 
 	OPENFILE *GetFile(Packet *pIn);			//From the handle in the packet, NULL if there is no such file.
 	void CloseFile(OPENFILE *pOpen, bool bKeep);
-	bool DeleteTree(const char *sPath);
-	bool CopyTree(const char *sFrom, const char *sTo);
-	bool CopyFile(const char *sFrom, const char *sTo);
-	char **ReadNames(const char *sFolder, uint *uCount);	//NULL if it failed. Free with FreeNames().
-	static void FreeNames(char **sNames, uint uCount);
 
 	FileServer *pOwner;
 	bool bHello;
@@ -75,7 +71,7 @@ private:
 	byte Challenge[PACKET_CHALLENGE_SIZE];
 	char sClient[64];
 	char sAddress[IP_TEXT_SIZE];
-	byte *pBuffer;			//FILESERV_MAX_READ bytes, to read and copy: too large for the stack.
+	byte *pBuffer;			//FILESERV_MAX_READ bytes, to read: too large for the stack.
 	OPENFILE Files[FILESERV_MAX_FILES];
 };
 
