@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"DiskMan"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"DiskMan"
+#define TOS_APP_DESCRIPTION	"Disk and partiton manager."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

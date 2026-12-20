@@ -40,6 +40,10 @@ namespace Desktops {
 	bool Draw(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight);
 	bool WaitEvent(WINDOWEVENT *pOut, uint uTimeout);
 
+	//For shutting down: asks every window but those of the owner of its desktop to close, with WINDOWEVENT_CLOSE.
+	void AskToClose(void);
+	bool HasProgramWindows(void);	//Is one of them still there?
+
 	//A program has ended: closes its windows and its queue, and the desktop that it owns.
 	void CloseProgram(uint uProgramId);
 

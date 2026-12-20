@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"GuestBook"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"GuestBook"
+#define TOS_APP_DESCRIPTION	"Simple example CGI for the web-server."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

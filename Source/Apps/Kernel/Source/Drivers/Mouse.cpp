@@ -20,6 +20,7 @@
 #include "../Core/Loader.H"
 #include "../Core/Processor.h"
 #include "../Core/System.h"
+#include "../HyperV/VMBus.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -114,6 +115,7 @@ void Mouse::Start(uint uWidth, uint uHeight)
 void Mouse::Stop(void)
 {
 	this->uCaptor = 0;
+	VMBus::SetWanted(&gMouseService, true);
 	this->bActive = false;
 	this->uEvents = 0;
 }
@@ -172,6 +174,7 @@ bool Mouse::Capture(bool bCapture)
 		this->iMotionX = 0;
 		this->iMotionY = 0;
 		this->uCaptor = uProgramId;
+		VMBus::SetWanted(&gMouseService, false); //It sends positions, the PS/2 mouse movements.
 	}
 	return true;
 }
@@ -181,6 +184,7 @@ void Mouse::EndCapture(void)
 	if(this->uCaptor)
 	{
 		this->uCaptor = 0;
+		VMBus::SetWanted(&gMouseService, true);
 		Graphics->ShowPointer(this->bPointerBefore);
 	}
 }
@@ -236,17 +240,10 @@ static int Limit(int iValue, int iMax)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
+//Interrupts are off.
 void Mouse::HandlePacket(void)
 {
 	const byte uFlags = this->uPacket[0];
-	const ushort uChanged = (uFlags & PACKET_BUTTONS) ^ this->uButtons;
-	this->uButtons = uFlags & PACKET_BUTTONS;
-
-	if(!this->bActive)
-	{
-		return;
-	}
-
 	int iNewX = this->iX;
 	int iNewY = this->iY;
 	if(!(uFlags & PACKET_OVERFLOW)) //The movement is not valid then.
@@ -262,6 +259,26 @@ void Mouse::HandlePacket(void)
 		iNewX = this->iX;
 		iNewY = this->iY;
 	}
+	this->Update(iNewX, iNewY, uFlags & PACKET_BUTTONS, (this->uPacketSize == 4) ? (signed char)this->uPacket[3] : 0);
+}
+
+void Mouse::HandlePosition(uint uX, uint uY, byte uButtons, int iWheel)
+{
+	this->bPresent = true;
+	const bool bMove = !this->uCaptor; //While it is captured, the last positions can still arrive.
+	this->Update(bMove ? (int)(uX * (this->iWidth - 1) / MOUSE_MAX_POSITION) : this->iX,
+		bMove ? (int)(uY * (this->iHeight - 1) / MOUSE_MAX_POSITION) : this->iY, uButtons & PACKET_BUTTONS, iWheel);
+}
+
+//Moves the pointer, and remembers what happened for the program.
+void Mouse::Update(int iNewX, int iNewY, ushort uNewButtons, int iWheel)
+{
+	const ushort uChanged = uNewButtons ^ this->uButtons;
+	this->uButtons = uNewButtons;
+	if(!this->bActive)
+	{
+		return;
+	}
 	iNewX = Limit(iNewX, this->iWidth - 1);
 	iNewY = Limit(iNewY, this->iHeight - 1);
 
@@ -272,8 +289,6 @@ void Mouse::HandlePacket(void)
 		this->iY = iNewY;
 		Graphics->MovePointer(iNewX, iNewY);
 	}
-
-	const int iWheel = (this->uPacketSize == 4) ? (signed char)this->uPacket[3] : 0;
 	if(bMoved || uChanged || iWheel)
 	{
 		this->AddEvent(iWheel, uChanged);

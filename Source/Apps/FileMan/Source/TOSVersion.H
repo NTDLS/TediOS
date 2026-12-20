@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"FileMan"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"FileMan"
+#define TOS_APP_DESCRIPTION	"Video mode file manager for the console. Rememebr DOSShell?"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

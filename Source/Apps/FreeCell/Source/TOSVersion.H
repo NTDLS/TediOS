@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"FreeCell"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"FreeCell"
+#define TOS_APP_DESCRIPTION	"Simple game of free cell."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

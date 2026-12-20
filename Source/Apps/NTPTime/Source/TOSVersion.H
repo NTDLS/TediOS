@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"NTPTime"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"NTPTime"
+#define TOS_APP_DESCRIPTION	"Network time protocol utility."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

@@ -335,6 +335,7 @@ APIC_STUB apic_timer,    0xF0
 APIC_STUB apic_wake,     0xF1
 APIC_STUB apic_stop,     0xF2
 APIC_STUB apic_flush,    0xF3
+APIC_STUB apic_vmbus,    0xF4
 APIC_STUB apic_spurious, 0xFF
 
 ;--------------------------------------------------------------------------------------------------------------

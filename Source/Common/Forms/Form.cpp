@@ -747,6 +747,12 @@ void Form::HandleEvent(const WINDOWEVENT *pEvent)
 		case WINDOWEVENT_STATE:
 			this->HandleState(pEvent->uData);
 			break;
+		case WINDOWEVENT_CLOSE:
+			if(!(this->pModal && this->pModal->IsOpen())) //Its dialog got one too.
+			{
+				this->Close();
+			}
+			break;
 	}
 }
 

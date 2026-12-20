@@ -919,6 +919,35 @@ void Desktops::ConsoleChanged(uint uHostId, uint uProgramId)
 	}
 }
 
+void Desktops::AskToClose(void)
+{
+	for(const DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
+	{
+		for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+		{
+			if(pWindow->uProgramId != pDesktop->uOwnerId)
+			{
+				PostSimple(pWindow, WINDOWEVENT_CLOSE, 0);
+			}
+		}
+	}
+}
+
+bool Desktops::HasProgramWindows(void)
+{
+	for(const DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
+	{
+		for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+		{
+			if(pWindow->uProgramId != pDesktop->uOwnerId)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 void Desktops::ConsoleShown(VCONSOLE *pConsole)
 {
 	DESKTOP *pDesktop = pConsole->pDesktop;

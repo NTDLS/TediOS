@@ -310,6 +310,8 @@ extern "C" int ProgramMain(void)
 					Paint(pTest);
 				}
 				break;
+			case WINDOWEVENT_CLOSE:
+				return 0;
 			case WINDOWEVENT_STATE:
 				printf("WinTest %u: window %u state %u\n", uId, Event.uWindow, Event.uData);
 				break;

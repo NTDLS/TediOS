@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"Edit"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"Edit"
+#define TOS_APP_DESCRIPTION	"Video mode text edit for the console. Remember msedit?"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

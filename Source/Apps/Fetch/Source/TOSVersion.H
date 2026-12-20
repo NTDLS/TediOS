@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"Fetch"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"Fetch"
+#define TOS_APP_DESCRIPTION	"HTTP fetch utility."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

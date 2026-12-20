@@ -12,6 +12,7 @@
 #include "../../../../Common/STDLib.H"
 #include "../../../../Common/String.H"
 
+#include "Acpi.h"
 #include "BootInfo.h"
 #include "BSOD.h"
 #include "GDT.H"
@@ -22,6 +23,7 @@
 #include "Loader.H"
 #include "MemoryManager.h"
 #include "Paging.H"
+#include "Power.h"
 #include "Processor.h"
 #include "Scheduler.h"
 #include "Smp.h"
@@ -42,6 +44,7 @@
 #include "../FileSystems/FileManager.h"
 #include "../FileSystems/SimpleFileSystem.h"
 
+#include "../HyperV/VMBus.h"
 #include "../Network/Network.h"
 #include "../Desktop/Desktops.h"
 
@@ -81,7 +84,8 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		CriticalInit("GDT", GDT_Install());
 		CriticalInit("IDT", IDT_Install());
 		CriticalInit("ISR", ISR_Install());
-		Smp::FindCpus(); //Before paging, which does not map the ACPI tables.
+		Acpi::Initialize(); //Before paging, which does not map the ACPI tables.
+		Smp::FindCpus();
 		Smp::DropBiosInterrupts(); //Also before paging, and after the IDT.
 		CriticalInit("Paging", Paging_Install()); //After the ISRs, so that mistakes are reported.
 		CriticalInit("IRQ", IRQ_Install());
@@ -132,6 +136,8 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		const uint uCpus = Smp::Start();
 		printf("         (%u running)\n", uCpus);
 		EndInitText(&IST, true, false);
+		CriticalInit("Power", Power::Initialize());
+		(void)VMBus::Initialize(); //Only in a virtual machine of Hyper-V.
 		BeginInitText(&IST, "Network");
 		if(Network::Initialize())
 		{

@@ -1,0 +1,119 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _POWER_CPP_
+#define _POWER_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The thread that shuts down, see Power.h.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/STDLib.H"
+#include "../../../../Common/sprintf.H"
+
+#include "Acpi.h"
+#include "Loader.H"
+#include "Power.h"
+#include "Scheduler.h"
+#include "System.h"
+
+#include "../Desktop/Desktops.h"
+#include "../Drivers/Consoles.h"
+#include "../Drivers/SerialPort.h"
+#include "../Drivers/Timer.H"
+#include "../FileSystems/FileManager.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define POWER_STACK_SIZE	8192
+#define BUTTON_TIME			200		//Milliseconds between two looks at the power button.
+#define CLOSE_TIME			15000	//That the windows get to close, someone may have to answer a question.
+#define KILL_TIME			3000	//That the programs get to end after that.
+
+static WAITQUEUE gPowerQueue;
+static volatile bool gRequested;
+static volatile bool gRestart;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Waits until bRunning() is false. Returns false if that took too long.
+static bool WaitWhile(bool (*bRunning)(void), uint uTime)
+{
+	const uint uStart = GetTickCount();
+	while(bRunning())
+	{
+		if(GetTickCount() - uStart > uTime)
+		{
+			return false;
+		}
+		(void)Scheduler::Sleep(50, false);
+	}
+	return true;
+}
+
+static void ShutDownNow(void)
+{
+	Serial->Log("%s: closing the programs", gRestart ? "Restart" : "Shutdown");
+	Desktops::AskToClose();
+	if(!WaitWhile(Desktops::HasProgramWindows, CLOSE_TIME))
+	{
+		Serial->Log("Some windows did not close");
+	}
+	KillAllPrograms();
+	if(!WaitWhile(AreProgramsRunning, KILL_TIME))
+	{
+		Serial->Log("Some programs did not end");
+	}
+
+	Scheduler::Lock(&gStorageLock); //Nothing is being written now, and nothing will be.
+	Serial->Log("%s", gRestart ? "Restarting" : "Turning off");
+	if(gRestart)
+	{
+		Reboot();
+		Delay(1000);
+	}
+	else{
+		Acpi::PowerOff();
+	}
+
+	Serial->Log("That is not possible on this computer");
+	Consoles::RequestSwitch(0);
+	(void)Scheduler::Sleep(500, false);
+	Console->Clear();
+	printf("It is now safe to turn off your computer.\n");
+	StopInterrupts();
+	Hang();
+}
+
+static void PowerThread(void *pArgument)
+{
+	const bool bButton = Acpi::StartPowerButton();
+	uint uSeen = gPowerQueue.uGeneration;
+	while(!gRequested)
+	{
+		if(bButton && Acpi::PowerButtonPressed())
+		{
+			Serial->Log("The power button was pressed");
+			break;
+		}
+		(void)Scheduler::Wait(&gPowerQueue, uSeen, bButton ? BUTTON_TIME : WAIT_FOREVER, false);
+		uSeen = gPowerQueue.uGeneration;
+	}
+	ShutDownNow();
+}
+
+bool Power::Initialize(void)
+{
+	return Scheduler::CreateThread("Power", PowerThread, NULL, POWER_STACK_SIZE) != NULL;
+}
+
+void Power::ShutDown(bool bRestart)
+{
+	if(!gRequested)
+	{
+		gRestart = bRestart;
+		gRequested = true;
+		Scheduler::WakeAll(&gPowerQueue);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

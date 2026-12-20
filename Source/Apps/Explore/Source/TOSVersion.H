@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"Explore"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"Explore"
+#define TOS_APP_DESCRIPTION	"Defacto TediOS file explorer."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

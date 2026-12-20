@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"ComRecv"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"ComRecv"
+#define TOS_APP_DESCRIPTION	"Utility to receive remote data via com port."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

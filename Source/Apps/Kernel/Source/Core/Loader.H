@@ -68,6 +68,8 @@ bool StartReaper(void);					//The thread that frees them, after the scheduler.
 uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHosted, struct _tag_Pipe *pPipe = NULL);
 uint WaitProgram(uint uId, uint uTimeout, int *pExitCode);
 bool KillProgram(uint uId);
+void KillAllPrograms(void);	//All but the shell that the kernel started, for shutting down.
+bool AreProgramsRunning(void);	//Those that KillAllPrograms() ends.
 void KillDesktopPrograms(uint uDesktop); //The owner of the desktop has ended: so do the programs on it.
 bool ShowProgram(uint uId);	//Brings its console to the front. False if there is no such program.
 uint ListPrograms(PROGRAMINFO *pOut, uint uMaxCount);

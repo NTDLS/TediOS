@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"Scheduler"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"Scheduler"
+#define TOS_APP_DESCRIPTION	"Task scheduler service."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif
