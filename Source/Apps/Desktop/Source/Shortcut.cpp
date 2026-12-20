@@ -98,6 +98,13 @@ bool DesktopFiles::LoadShortcut(const char *sPath, Shortcut *pOut, char *sError,
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//An icon of System\Icons. Not all have every size: then it is the large one, and who draws it makes it fit.
+static const Image *FindIcon(const char *sName, int iSize)
+{
+	const Image *pIcon = Icons::Get(sName, iSize);
+	return pIcon ? pIcon : Icons::Get(sName, ICONS_LARGE);
+}
+
 //The icon that a shortcut names: one of System\Icons, or a PNG file, complete or next to the shortcut.
 static void ShortcutIcon(DesktopEntry *pEntry, const char *sIcon, int iSize)
 {
@@ -107,7 +114,7 @@ static void ShortcutIcon(DesktopEntry *pEntry, const char *sIcon, int iSize)
 	}
 	if(!HasExtension(sIcon, ".png")) //A name can have a folder of System\Icons before it.
 	{
-		pEntry->pIcon = Icons::Get(sIcon, iSize);
+		pEntry->pIcon = FindIcon(sIcon, iSize);
 		return;
 	}
 	char sPath[PROGRAM_MAX_PATH];
@@ -173,7 +180,7 @@ static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSi
 	}
 	if(!pEntry->pIcon)
 	{
-		pEntry->pIcon = Icons::Get(sDefaultIcon, iIconSize);
+		pEntry->pIcon = FindIcon(sDefaultIcon, iIconSize);
 	}
 }
 
@@ -233,6 +240,29 @@ DesktopEntry *DesktopFiles::ReadEntries(const char *sFolder, int iIconSize, uint
 	return pEntries;
 }
 
+uint DesktopFiles::Signature(const char *sSub)
+{
+	char sFolder[PROGRAM_MAX_PATH];
+	DesktopFiles::Folder(sSub, sFolder);
+	uint uHash = 5381;
+	SYSFILEINFO Info;
+	uint uPosition = 0;
+	while(FileSystem::ReadFolder(sFolder, &uPosition, &Info, 1) == 1)
+	{
+		for(const char *p = Info.sName; *p; p++)
+		{
+			uHash = uHash * 33 + (byte)*p;
+		}
+		uHash = uHash * 33 + Info.uSize;
+		const byte *pTime = (const byte *)&Info.Modified;
+		for(uint i = 0; i < sizeof(Info.Modified); i++)
+		{
+			uHash = uHash * 33 + pTime[i];
+		}
+	}
+	return uHash;
+}
+
 void DesktopFiles::FreeEntries(DesktopEntry *pEntries, uint uCount)
 {
 	for(uint i = 0; i < uCount; i++)
@@ -278,7 +308,7 @@ static bool StartIn(const char *sProgram, const char *sArguments, const char *sF
 		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
 		return false;
 	}
-	printf("Desktop: started %s, program %u\n", sPath, uId);
+	//printf("Desktop: started %s, program %u\n", sPath, uId);
 	pTaskbar->Started(uId);
 	return true;
 }

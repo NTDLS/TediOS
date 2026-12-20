@@ -243,29 +243,6 @@ bool IconView::SaveLayout(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint IconView::FolderSignature(void)
-{
-	char sFolder[PROGRAM_MAX_PATH];
-	DesktopFiles::Folder(DESKTOP_CONTENTS, sFolder);
-	uint uHash = 5381;
-	SYSFILEINFO Info;
-	uint uPosition = 0;
-	while(FileSystem::ReadFolder(sFolder, &uPosition, &Info, 1) == 1)
-	{
-		for(const char *p = Info.sName; *p; p++)
-		{
-			uHash = uHash * 33 + (byte)*p;
-		}
-		uHash = uHash * 33 + Info.uSize;
-		const byte *pTime = (const byte *)&Info.Modified;
-		for(uint i = 0; i < sizeof(Info.Modified); i++)
-		{
-			uHash = uHash * 33 + pTime[i];
-		}
-	}
-	return uHash;
-}
-
 void IconView::Reload(void)
 {
 	//The selection stays on the same file.
@@ -280,7 +257,7 @@ void IconView::Reload(void)
 	char sFolder[PROGRAM_MAX_PATH];
 	DesktopFiles::Folder(DESKTOP_CONTENTS, sFolder);
 	this->pEntries = DesktopFiles::ReadEntries(sFolder, ICONS_LARGE, &this->uCount);
-	this->uSignature = this->FolderSignature();
+	this->uSignature = DesktopFiles::Signature(DESKTOP_CONTENTS);
 	this->LoadLayout();
 
 	bool bNew = false;
@@ -306,7 +283,7 @@ void IconView::Reload(void)
 
 void IconView::OnCheck(Component *pSender)
 {
-	if(!this->bPressed && this->FolderSignature() != this->uSignature)
+	if(!this->bPressed && DesktopFiles::Signature(DESKTOP_CONTENTS) != this->uSignature)
 	{
 		this->Reload();
 	}

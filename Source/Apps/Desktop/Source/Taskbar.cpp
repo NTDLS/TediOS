@@ -23,7 +23,8 @@
 #define COLOR_TASKBAR_PRESSED	RGB(84, 102, 128)
 #define TASK_WIDTH			40
 #define TASK_ICON			"Taskbar\\TaskButton"	//In System\Icons, see Icons::Get().
-#define TASK_ICON_SIZE		24
+#define TASKBAR_ICON_SIZE	24
+#define SHORTCUT_WIDTH		32
 #define CLOCK_WIDTH			80
 #define MAX_BUTTON_WIDTH	180
 #define GAP					4
@@ -31,17 +32,29 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void MenuButton::OnPaint(Painter *pPainter)
+IconButton::IconButton(void)
 {
-	const Image *pIcon = Icons::Get(TASK_ICON, TASK_ICON_SIZE);
-	if(!pIcon)
+	this->pIcon = NULL;
+	this->SetTabStop(false);
+}
+
+void IconButton::SetIcon(const Image *pIcon)
+{
+	this->pIcon = pIcon;
+	this->Invalidate();
+}
+
+void IconButton::OnPaint(Painter *pPainter)
+{
+	if(!this->pIcon)
 	{
 		Button::OnPaint(pPainter);
 		return;
 	}
 	pPainter->FillRect(0, 0, this->iWidth, this->iHeight,
 		this->IsPressed() ? COLOR_TASKBAR_PRESSED : this->IsMouseOver() ? COLOR_TASKBAR_HOT : COLOR_TASKBAR);
-	pPainter->DrawImage((this->iWidth - pIcon->Width()) / 2, (this->iHeight - pIcon->Height()) / 2, pIcon);
+	pPainter->DrawImage(Rect((this->iWidth - TASKBAR_ICON_SIZE) / 2, (this->iHeight - TASKBAR_ICON_SIZE) / 2, TASKBAR_ICON_SIZE,
+		TASKBAR_ICON_SIZE), this->pIcon);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -88,6 +101,11 @@ Taskbar::Taskbar(void)
 	this->uButtonCount = 0;
 	this->uProgramCount = 0;
 	this->pMenuBlocks = NULL;
+	this->uShortcutCount = 0;
+	this->pShortcutEntries = NULL;
+	this->uShortcutEntries = 0;
+	this->uShortcutSignature = 0;
+	this->bOpening = false;
 
 	this->SetBorderStyle(FORMBORDER_NONE);
 	this->SetLayer(WINDOW_TOPMOST);
@@ -99,7 +117,7 @@ Taskbar::Taskbar(void)
 	this->SetBackColor(COLOR_TASKBAR);
 
 	this->Task.SetText("Task");
-	this->Task.SetTabStop(false);
+	this->Task.SetIcon(Icons::Get(TASK_ICON, TASKBAR_ICON_SIZE));
 	this->Task.SetBounds(GAP, BUTTON_TOP, TASK_WIDTH, BUTTON_HEIGHT);
 	this->Task.Click.Add(this, &Taskbar::OnTask);
 	this->Add(&this->Task);
@@ -110,8 +128,7 @@ Taskbar::Taskbar(void)
 	this->Clock.SetBounds(this->Width() - CLOCK_WIDTH, (TASKBAR_HEIGHT - LINE_HEIGHT) / 2, CLOCK_WIDTH, LINE_HEIGHT);
 	this->Clock.SetAnchor(ANCHOR_TOP | ANCHOR_RIGHT);
 	this->Add(&this->Clock);
-
-
+	this->LoadShortcuts();
 
 	this->Ticker.Tick.Add(this, &Taskbar::OnTick);
 	this->Ticker.Start();
@@ -122,6 +139,7 @@ Taskbar::~Taskbar(void)
 {
 	this->Menu.Clear();
 	this->FreeMenuEntries();
+	this->FreeShortcuts();
 	this->SetButtonCount(0);
 }
 
@@ -211,7 +229,7 @@ void Taskbar::Refresh(void)
 
 	this->SetButtonCount(uShown);
 	const int iLeft = GAP + TASK_WIDTH + 2 * GAP;
-	const int iRoom = this->Width() - CLOCK_WIDTH - GAP - iLeft;
+	const int iRoom = this->Width() - CLOCK_WIDTH - (int)this->uShortcutCount * SHORTCUT_WIDTH - GAP - iLeft;
 	int iWidth = uShown ? (iRoom / (int)uShown) - GAP : 0;
 	iWidth = (iWidth > MAX_BUTTON_WIDTH) ? MAX_BUTTON_WIDTH : iWidth;
 	for(uint uIndex = 0; uIndex < uShown; uIndex++)
@@ -219,6 +237,78 @@ void Taskbar::Refresh(void)
 		this->pButtons[uIndex]->Update(pShown[uIndex]);
 		this->pButtons[uIndex]->SetBounds(iLeft + (int)uIndex * (iWidth + GAP), BUTTON_TOP, iWidth, BUTTON_HEIGHT);
 	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//An icon for each file of AppData\Desktop\Taskbar, at the left of the clock in the order of their names.
+void Taskbar::LoadShortcuts(void)
+{
+	this->FreeShortcuts();
+	char sFolder[PROGRAM_MAX_PATH];
+	DesktopFiles::Folder(DESKTOP_TASKBAR, sFolder);
+	this->uShortcutSignature = DesktopFiles::Signature(DESKTOP_TASKBAR);
+	this->pShortcutEntries = DesktopFiles::ReadEntries(sFolder, TASKBAR_ICON_SIZE, &this->uShortcutEntries);
+
+	const uint uCount = (this->uShortcutEntries > MAX_SHORTCUTS) ? MAX_SHORTCUTS : this->uShortcutEntries;
+	const int iLeft = this->Width() - CLOCK_WIDTH - (int)uCount * SHORTCUT_WIDTH;
+	while(this->uShortcutCount < uCount)
+	{
+		DesktopEntry *pEntry = &this->pShortcutEntries[this->uShortcutCount];
+		IconButton *pButton = new IconButton();
+		pButton->SetText(pEntry->sLabel);
+		pButton->SetIcon(pEntry->pIcon);
+		pButton->SetTag(pEntry);
+		pButton->SetBounds(iLeft + (int)this->uShortcutCount * SHORTCUT_WIDTH, BUTTON_TOP, SHORTCUT_WIDTH, BUTTON_HEIGHT);
+		pButton->SetAnchor(ANCHOR_TOP | ANCHOR_RIGHT);
+		pButton->Click.Add(this, &Taskbar::OnShortcut);
+		this->pShortcuts[this->uShortcutCount++] = pButton;
+		this->Add(pButton);
+	}
+}
+
+void Taskbar::FreeShortcuts(void)
+{
+	while(this->uShortcutCount > 0)
+	{
+		IconButton *pButton = this->pShortcuts[--this->uShortcutCount];
+		this->Remove(pButton);
+		delete pButton;
+	}
+	DesktopFiles::FreeEntries(this->pShortcutEntries, this->uShortcutEntries);
+	this->pShortcutEntries = NULL;
+	this->uShortcutEntries = 0;
+}
+
+void Taskbar::CheckShortcuts(void)
+{
+	if(this->bOpening)
+	{
+		return;
+	}
+	for(uint uIndex = 0; uIndex < this->uShortcutCount; uIndex++)
+	{
+		if(this->pShortcuts[uIndex]->IsHeld())
+		{
+			return;
+		}
+	}
+	if(DesktopFiles::Signature(DESKTOP_TASKBAR) != this->uShortcutSignature)
+	{
+		this->LoadShortcuts();
+		this->Refresh(); //The buttons of the windows have more room now, or less.
+	}
+}
+
+void Taskbar::OnShortcut(Component *pSender)
+{
+	if(this->bOpening)
+	{
+		return;
+	}
+	this->bOpening = true;
+	DesktopFiles::Open((const DesktopEntry *)static_cast<IconButton *>(pSender)->Tag(), this, this);
+	this->bOpening = false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -364,6 +454,7 @@ void Taskbar::OnWindowButton(Component *pSender)
 void Taskbar::OnTick(Component *pSender)
 {
 	this->UpdateClock();
+	this->CheckShortcuts();
 
 	//Programs that ended are forgotten, which also frees what the kernel keeps of them.
 	bool bEnded = false;
