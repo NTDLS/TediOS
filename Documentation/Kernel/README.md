@@ -73,7 +73,8 @@ The kernel uses these everywhere:
 
 ## Memory
 
-Physical memory is mapped at its own address, for the kernel only. Every process has its own page tables, with the same kernel part.
+Physical memory is mapped at its own address, for the kernel only: up to 512 GB of it (`MAX_MEMORY`). Every process has its own page tables,
+with the same kernel part.
 
 | Address | What is there |
 |---|---|
@@ -81,13 +82,25 @@ Physical memory is mapped at its own address, for the kernel only. Every process
 | 0x00100000 | The kernel. It must end before 0x00200000 |
 | 0x00200000 | The program, different for each process (`PROGRAM_LOAD_ADDRESS`) |
 | 0x003F0000 | Its stack, until 0x00400000 |
-| 0x00400000 | Memory that the memory manager gives out (`BASE_MEMORY_ADDRESS`) |
-| 0xC0000000 | The heap of the program (`PROGRAM_HEAP_ADDRESS`) |
-| 0xD8000000 | The pixels of its windows (`PROGRAM_WINDOWS_ADDRESS`). The kernel uses the same memory |
-| 0xE0000000 | The memory of the video card (`DEVICE_ADDRESS`), up to 32 MB (`DEVICE_MAX_BYTES`) |
+| 0x00400000 | Memory that the memory manager gives out (`BASE_MEMORY_ADDRESS`), up to the end of the memory of the PC |
+| 0x8000000000 | The heap of the program (`PROGRAM_HEAP_ADDRESS`) |
+| 0xC000000000 | The pixels of its windows (`PROGRAM_WINDOWS_ADDRESS`). The kernel uses the same memory |
+| 0x10000000000 | The memory of the video card (`DEVICE_ADDRESS`), up to 32 MB (`DEVICE_MAX_BYTES`) |
 
 There are four levels of page tables. The memory of the PC is mapped with pages of 2 MB, the first 2 MB and everything of a program with pages of
-4 KB. All addresses are still below 4 GB.
+4 KB.
+
+A PC with more than about 3 GB has a hole in its memory: the addresses below 4 GB are for its devices, and the rest of the memory is above that. The
+memory manager takes every range of the memory map of the BIOS. It has an attribute for each of its pages, also in the hole, where they are
+marked with `MEMORY_PAGE_ATTRIB_HARDWARE`. These are never given out, not mapped, and not counted. The attributes take 1/128 of the memory.
+
+Some things must be below 4 GB, because they have only 32 bits:
+
+| What | Why it is |
+|---|---|
+| The buffers of disk controllers and network cards (`DeviceAddress()`) | Drivers allocate them while the kernel starts, and `malloc()` gives out the lowest memory first. If one is not, the kernel stops with a message |
+| The page tables while the BIOS is called, or another CPU starts | These are the tables of the kernel. `BIOS.asm` changes to them, as those of a program can be anywhere |
+| The attributes of the memory manager | Until `Paging_Install()`, only the first 4 GB are mapped |
 
 The space between the program and its stack is not mapped, so a stack that grows too large is caught. `malloc()` in the kernel gives out
 multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`), always the lowest free place that is large enough (`MemoryManager::FindFree()`).

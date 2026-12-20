@@ -678,8 +678,8 @@ bool FileSession::OnSystem(Packet *pIn)
 	Out.PutUInt(SYSCALL_VERSION);
 	Out.PutString(sIp);
 	Out.PutUInt(GetCpuCount());
-	Out.PutUInt(Memory.uPageCount * Memory.uPageSize);
-	Out.PutUInt(Memory.uUsedPages * Memory.uPageSize);
+	Out.PutUInt64((ui64)Memory.uPageCount * Memory.uPageSize);
+	Out.PutUInt64((ui64)Memory.uUsedPages * Memory.uPageSize);
 	Out.PutUInt(GetTickCount());
 	Out.PutUInt(this->pOwner->ClientCount());
 	return this->Send(pIn, &Out);

@@ -46,7 +46,7 @@ static Heap gHeap;
 
 #define BLOCK_USED			0x44455355u //"USED"
 #define BLOCK_FREE			0x45455246u //"FREE"
-#define BLOCK_ALIGNMENT		16u
+#define BLOCK_ALIGNMENT		((size_t)16) //As wide as the sizes: they are rounded with ~(BLOCK_ALIGNMENT - 1).
 #define MAX_ALLOCATION		(PROGRAM_HEAP_LIMIT - PROGRAM_HEAP_ADDRESS)
 #define MIN_GROW_PAGES		16u //Ask the kernel for at least this much.
 
@@ -131,7 +131,7 @@ HEAPBLOCK *Heap::GetBlock(void *pAddress)
 //Adds a free block of at least uBytes to the end of the heap.
 bool Heap::Grow(size_t uBytes)
 {
-	uint uPages = (uBytes + sizeof(HEAPBLOCK) + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
+	size_t uPages = (uBytes + sizeof(HEAPBLOCK) + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
 
 	uintptr_t uAddress = 0;
 	if(uPages < MIN_GROW_PAGES && (uAddress = SysCall(SYS_MEM_GROWHEAP, MIN_GROW_PAGES)))

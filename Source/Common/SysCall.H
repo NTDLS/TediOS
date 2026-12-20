@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			37
+#define SYSCALL_VERSION			38
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -270,10 +270,10 @@ enum SYSCALLNUMBER {
 #define PROGRAM_STACK_SIZE		0x00010000u	//The stack is at the top of the program area, below PROGRAM_LIMIT_ADDRESS.
 
 #define MEMORY_PAGE_SIZE		4096u
-#define PROGRAM_HEAP_ADDRESS	0xC0000000u	//Physical memory is mapped below this address.
-#define PROGRAM_HEAP_LIMIT		0xD8000000u
+#define PROGRAM_HEAP_ADDRESS	0x8000000000ull	//512 GB. Physical memory is mapped below this address.
+#define PROGRAM_HEAP_LIMIT		0xC000000000ull
 #define PROGRAM_WINDOWS_ADDRESS	PROGRAM_HEAP_LIMIT	//The pixels of its windows, see SYS_WINDOW_GETPIXELS.
-#define PROGRAM_WINDOWS_LIMIT	0xE0000000u
+#define PROGRAM_WINDOWS_LIMIT	0x10000000000ull
 
 typedef struct _tag_Program_Header {
 	uint uMagic;				//PROGRAM_MAGIC. This and the version stay at the start, also when the rest changes.
@@ -331,7 +331,7 @@ typedef struct _tag_Program_Info {
 	uint uCpu;					//The CPU that runs it, or ran it last. 0 is the first one.
 	uint uCpuTime;				//Milliseconds it has run, all of its threads together.
 	uint uThreads;
-	uint uMemory;				//Bytes of the program, its stack and its heap.
+	ui64 uMemory;				//Bytes of the program, its stack and its heap.
 	char sPath[PROGRAMINFO_PATH];
 } PROGRAMINFO;
 
@@ -365,18 +365,18 @@ typedef struct _tag_Cpu_Info {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Memory:
 
-typedef struct _tag_Memory_Physical_Information{
-    uint uBase;
-    uint uExtended;
-    uint uTotal;
-    uint uShadow;
-    uint uUnreserved;
+typedef struct _tag_Memory_Physical_Information{ //In bytes.
+    ui64 uBase;				//Below 640 KB.
+    ui64 uExtended;			//Above 1 MB, without the holes that the PC has for its devices.
+    ui64 uTotal;
+    ui64 uShadow;
+    ui64 uUnreserved;		//What the memory manager gives out, and uses itself.
 } MEMORYPHYSICALINFO, *LPMEMORYPHYSICALINFO;
 
 typedef struct _tag_Memory_Status_Information {
-	uint uBytesTotal;
-	uint uBytesUsed;
-	uint uBytesFree;
+	ui64 uBytesTotal;
+	ui64 uBytesUsed;
+	ui64 uBytesFree;
 } MEMORYSTATUSINFO, *LPMEMORYSTATUSINFO;
 
 typedef struct _tag_Sys_Memory_Info {

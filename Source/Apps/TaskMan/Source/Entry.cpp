@@ -225,11 +225,11 @@ private:
 		{
 			this->EachCpu[iCpu].AddValue(this->Running.CpuLoad(iCpu));
 		}
-		const uint uUsed = this->Running.MemoryUsed() >> 10;
-		const uint uTotal = this->Running.MemoryTotal() >> 10;
+		const uint uUsed = (uint)(this->Running.MemoryUsed() >> 10);
+		const uint uTotal = (uint)(this->Running.MemoryTotal() >> 10);
 		char sText[48];
 		this->Memory.AddValue(uTotal ? (int)(uUsed / (uTotal / LINECHART_FULL + 1)) : 0);
-		snprintf(sText, sizeof(sText), "%u of %u MB", uUsed >> 10, uTotal >> 10);
+		snprintf(sText, sizeof(sText), "%u of %u MB", (uUsed + 512) >> 10, (uTotal + 512) >> 10);
 		this->Memory.SetValueText(sText);
 		this->Status.SetPanelText(this->iMemoryPanel, sText);
 		snprintf(sText, sizeof(sText), "CPU %d%%", (this->Running.Load() + 5) / 10);
@@ -273,7 +273,7 @@ private:
 			this->List.SetCell(iRow, TASKFIELD_TIME, sText);
 			snprintf(sText, sizeof(sText), "%u", pInfo->uThreads);
 			this->List.SetCell(iRow, TASKFIELD_THREADS, sText);
-			snprintf(sText, sizeof(sText), "%u KB", pInfo->uMemory >> 10);
+			snprintf(sText, sizeof(sText), "%u KB", (uint)(pInfo->uMemory >> 10));
 			this->List.SetCell(iRow, TASKFIELD_MEMORY, sText);
 			iRow++;
 		}

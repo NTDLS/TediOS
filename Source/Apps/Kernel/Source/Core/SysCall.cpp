@@ -90,7 +90,7 @@ static void GetMemoryInfo(SYSMEMORYINFO *pOut)
 	Mem->GetStatusInfo(&pOut->Status);
 	Mem->GetPageInfo(&Pages);
 
-	pOut->uPageCount = Pages.uCount;
+	pOut->uPageCount = Pages.uCount - Pages.uHardware;
 	pOut->uManagerPages = Pages.uManagerPages;
 	pOut->uUsedPages = Pages.uUsed;
 	pOut->uPageSize = Pages.uSize;

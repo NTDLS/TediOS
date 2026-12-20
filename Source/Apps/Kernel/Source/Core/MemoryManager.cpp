@@ -21,6 +21,8 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#define ALL_EIGHT_USED	(0x0101010101010101ull * MEMORY_PAGE_ATTRIB_USED) //The attributes of eight pages at once.
+
 MemoryManager gMem;
 MemoryManager *Mem = (MemoryManager *) &gMem;
 
@@ -59,35 +61,56 @@ void MemoryManager::GetPageInfo(MEMORYMANAGERPAGES *pMMP)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The memory that can be used without a gap from an address up, from the memory map of the BIOS. Only below 4 GB.
-static uint UsableFrom(const BOOTINFO *pBoot, uint uAddress)
+//Where a range of the memory map ends.
+static ui64 RangeEnd(const BOOTMEMORY *pRange)
 {
-	uint uEnd = uAddress;
+	const ui64 uStart = ((ui64)pRange->uBaseHigh << 32) | pRange->uBaseLow;
+	const ui64 uLength = ((ui64)pRange->uLengthHigh << 32) | pRange->uLengthLow;
+	return (uLength > ~(ui64)0 - uStart) ? ~(ui64)0 : uStart + uLength;
+}
+
+static ui64 RangeStart(const BOOTMEMORY *pRange)
+{
+	return ((ui64)pRange->uBaseHigh << 32) | pRange->uBaseLow;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Where the memory ends that can be used without a gap from uAddress up, from the memory map of the BIOS. Its ranges can be in
+//	any order.
+static ui64 UsableTo(const BOOTINFO *pBoot, ui64 uAddress)
+{
+	ui64 uEnd = uAddress;
 	for(bool bGrown = true; bGrown; )
 	{
 		bGrown = false;
 		for(uint uRange = 0; uRange < pBoot->uMemoryCount; uRange++)
 		{
 			const BOOTMEMORY *pRange = &pBoot->Memory[uRange];
-			if(pRange->uType != BOOT_MEMORY_USABLE || pRange->uBaseHigh)
+			if(pRange->uType == BOOT_MEMORY_USABLE && RangeStart(pRange) <= uEnd && RangeEnd(pRange) > uEnd)
 			{
-				continue;
-			}
-			const uint uRangeEnd = (pRange->uLengthHigh || pRange->uLengthLow > 0xFFFFFFFFu - pRange->uBaseLow)
-				? 0xFFFFFFFFu : pRange->uBaseLow + pRange->uLengthLow;
-			if(pRange->uBaseLow <= uEnd && uRangeEnd > uEnd)
-			{
-				uEnd = uRangeEnd;
+				uEnd = RangeEnd(pRange);
 				bGrown = true;
 			}
 		}
 	}
-	return uEnd - uAddress;
+
+	//Some maps have the same memory twice. Then it is not for us.
+	for(uint uRange = 0; uRange < pBoot->uMemoryCount; uRange++)
+	{
+		const BOOTMEMORY *pRange = &pBoot->Memory[uRange];
+		if(pRange->uType != BOOT_MEMORY_USABLE && RangeStart(pRange) < uEnd && RangeEnd(pRange) > uAddress)
+		{
+			uEnd = (RangeStart(pRange) > uAddress) ? RangeStart(pRange) : uAddress;
+		}
+	}
+	return uEnd;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Initialize the memory manager.
+	Initialize the memory manager. It has one attribute for each of its pages, from the base up to the end of the memory. Most
+		PCs with more than 3 GB have a hole in their memory, for the devices below 4 GB: the rest of the memory is above that.
+		The pages in such a hole are marked, and never given out.
 */
 bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 {
@@ -98,21 +121,28 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 	pKernelEndAddress = (byte *) &_end;
 
 	memset(&this->MPI, 0, sizeof(MEMORYPHYSICALINFO));
+	MPI.uShadow = SHADOW_RAM;
 
-	if(pBoot && pBoot->uMemoryCount)
+	const bool bHaveMap = pBoot && pBoot->uMemoryCount;
+	ui64 uFirstEnd = 0; //Where the memory at the base ends, and where all of it ends.
+	ui64 uEnd = 0;
+	if(bHaveMap)
 	{
 		MPI.uBase = pBoot->uLowMemory;
-		MPI.uExtended = UsableFrom(pBoot, ONEMEGABYTE);
-		MPI.uShadow = SHADOW_RAM; 
-		MPI.uTotal = (MPI.uBase + MPI.uExtended + MPI.uShadow);
-		MPI.uUnreserved = (MPI.uTotal - ((uintptr_t)pBaseMemAddress));
+		uFirstEnd = UsableTo(pBoot, BASE_MEMORY_ADDRESS);
+		for(uint uRange = 0; uRange < pBoot->uMemoryCount; uRange++)
+		{
+			const BOOTMEMORY *pRange = &pBoot->Memory[uRange];
+			if(pRange->uType == BOOT_MEMORY_USABLE && RangeEnd(pRange) > uEnd)
+			{
+				uEnd = RangeEnd(pRange);
+			}
+		}
 	}
 	else{
 		MPI.uBase = (this->PortByteExch(BASELO) + (this->PortByteExch(BASEHI) << 8)) * 1024u; //the memory up to 640 kB
 		MPI.uExtended = (this->PortByteExch(EXTLO) + (this->PortByteExch(EXTHI) << 8)) * 1024u;
-		MPI.uShadow = SHADOW_RAM; 
 		MPI.uTotal = (MPI.uBase + MPI.uExtended + MPI.uShadow);
-		MPI.uUnreserved = (MPI.uTotal - ((uintptr_t)pBaseMemAddress));
 
 		if(MPI.uTotal <= BASE_MEMORY_ADDRESS + ONEMEGABYTE) //Too little above the base to manage.
 		{
@@ -122,8 +152,6 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 		if(MPI.uTotal >= 16777216u)
 		{
 			MPI.uTotal = this->SearchForUpperLimit();
-			MPI.uExtended = MPI.uTotal - (MPI.uBase + MPI.uShadow);
-			MPI.uUnreserved = (MPI.uTotal - ((uintptr_t)pBaseMemAddress));
 		}
 		else {
 			INITSTATTEXT IST;
@@ -133,21 +161,25 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 				return false;
 			}
 		}
+		uFirstEnd = uEnd = MPI.uTotal;
 	}
 
-	//The addresses from here up are used for the heap of programs.
-	if(MPI.uTotal > PROGRAM_HEAP_ADDRESS)
+	uFirstEnd = (uFirstEnd < BOOT_MAPPED_MEMORY) ? uFirstEnd : BOOT_MAPPED_MEMORY;
+	if(uFirstEnd < BASE_MEMORY_ADDRESS + ONEMEGABYTE)
 	{
-		MPI.uTotal = PROGRAM_HEAP_ADDRESS;
-		MPI.uUnreserved = (MPI.uTotal - ((uintptr_t)pBaseMemAddress));
+		return false;
 	}
 
-	printf("     (%s)\n", FriendlySize(MPI.uTotal, sText, sizeof(sText), 0));
+	//The attributes are at the base. They may take half of the memory there, which is enough for 100 times as much.
+	const ui64 uMost = BASE_MEMORY_ADDRESS + ((uFirstEnd - BASE_MEMORY_ADDRESS) / 2) * MEMORY_MANAGER_PAGE_SIZE;
+	uEnd = (uEnd < uMost) ? uEnd : uMost;
+	uEnd = (uEnd < MAX_MEMORY) ? uEnd : MAX_MEMORY;
+	uEnd -= uEnd % MEMORY_PAGE_SIZE;
 
 	//Initialize the global memory manager structure.
 	memset(&this->Pages, 0, sizeof(MEMORYMANAGERPAGES));
 	Pages.uSize = MEMORY_MANAGER_PAGE_SIZE;
-	Pages.uCount = MPI.uUnreserved / Pages.uSize;
+	Pages.uCount = (uEnd - BASE_MEMORY_ADDRESS) / Pages.uSize;
 	Pages.uBaseAddress = (uintptr_t)pBaseMemAddress;
 	Pages.uAttribs = (byte *)Pages.uBaseAddress;
 	Pages.uManagerPages = ((sizeof(byte) * Pages.uCount) / Pages.uSize);
@@ -156,8 +188,32 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 		Pages.uManagerPages++;
 	}
 
-	//Initialize all of the page attribs to zero.
-	memset(Pages.uAttribs, 0, sizeof(byte) * Pages.uCount);
+	//Only what the map says is memory can be used, and what it also has as something else is not.
+	this->SetRange(BASE_MEMORY_ADDRESS, uEnd, !bHaveMap);
+	for(uint uPass = 0; bHaveMap && uPass < 2; uPass++)
+	{
+		for(uint uRange = 0; uRange < pBoot->uMemoryCount; uRange++)
+		{
+			const BOOTMEMORY *pRange = &pBoot->Memory[uRange];
+			const bool bUsable = pRange->uType == BOOT_MEMORY_USABLE;
+			if(bUsable == (uPass == 0))
+			{
+				this->SetRange(RangeStart(pRange), RangeEnd(pRange), bUsable);
+			}
+		}
+	}
+	for(uint uPage = 0; uPage < Pages.uCount; uPage += MEMORY_PAGE_SIZE / MEMORY_MANAGER_PAGE_SIZE) //SetRange() marks whole ones.
+	{
+		if(Pages.uAttribs[uPage] & MEMORY_PAGE_ATTRIB_HARDWARE)
+		{
+			Pages.uHardware += MEMORY_PAGE_SIZE / MEMORY_MANAGER_PAGE_SIZE;
+		}
+	}
+
+	MPI.uUnreserved = (Pages.uCount - Pages.uHardware) * Pages.uSize;
+	MPI.uExtended = (BASE_MEMORY_ADDRESS - ONEMEGABYTE) + MPI.uUnreserved;
+	MPI.uTotal = (MPI.uBase + MPI.uExtended + MPI.uShadow);
+	printf("     (%s)\n", FriendlySize(MPI.uTotal, sText, sizeof(sText), 0));
 
 	//Reserve memory for internal use by the manager.
 	for(uint uPage = 0; uPage < Pages.uManagerPages; uPage++)
@@ -173,33 +229,44 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 	//Mark the last block in a chain of pages as the "End of Chain".
 	Pages.uAttribs[Pages.uManagerPages - 1] |= MEMORY_PAGE_ATTRIB_ENDOFCHAIN;
 
-	//Memory above 4 GB is never used.
-	for(uint uRange = 0; pBoot && uRange < pBoot->uMemoryCount; uRange++)
-	{
-		const BOOTMEMORY *pRange = &pBoot->Memory[uRange];
-		if(pRange->uType != BOOT_MEMORY_USABLE && !pRange->uBaseHigh)
-		{
-			ProtectRange(pRange->uBaseLow, (pRange->uLengthHigh || pRange->uLengthLow > 0xFFFFFFFFu - pRange->uBaseLow)
-				? 0xFFFFFFFFu - pRange->uBaseLow : pRange->uLengthLow);
-		}
-	}
-
     return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-void *MemoryManager::ProtectRange(uint uStartAddress, uint uLength)
+//Marks the memory from uStart up to uEnd as free or as not usable. Whole pages of MEMORY_PAGE_SIZE only: one that is partly
+//	usable is not.
+void MemoryManager::SetRange(ui64 uStart, ui64 uEnd, bool bUsable)
 {
-	//Only ranges that overlap the managed region [Pages.uBaseAddress, MPI.uTotal) need protecting.
-	//Ranges entirely below the base (e.g. low BIOS/video memory) are outside the manager's domain.
-	uint uEndAddress = uStartAddress + uLength;
-	if((uStartAddress < MPI.uTotal) && (uEndAddress > Pages.uBaseAddress))
+	const ui64 uLimit = this->EndAddress();
+	const ui64 uRound = MEMORY_PAGE_SIZE - 1;
+	uStart = (uStart < Pages.uBaseAddress) ? Pages.uBaseAddress : (uStart < uLimit) ? uStart : uLimit;
+	uEnd = (uEnd < Pages.uBaseAddress) ? Pages.uBaseAddress : (uEnd < uLimit) ? uEnd : uLimit;
+	uStart = (bUsable ? uStart + uRound : uStart) & ~uRound;
+	uEnd = (bUsable ? uEnd : uEnd + uRound) & ~uRound;
+	if(uStart < uEnd)
 	{
-		BSOD("Memory protection is not implemented!");
+		//Like something that is in use, so the searches need not know about it. Each page is a block of its own.
+		memset(&Pages.uAttribs[(uStart - Pages.uBaseAddress) / Pages.uSize],
+			bUsable ? 0 : (MEMORY_PAGE_ATTRIB_USED | MEMORY_PAGE_ATTRIB_ENDOFCHAIN | MEMORY_PAGE_ATTRIB_HARDWARE),
+			(uEnd - uStart) / Pages.uSize);
 	}
+}
 
-	return 0;
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool MemoryManager::IsMemory(uintptr_t uPhysicalAddress) const
+{
+	if(uPhysicalAddress < Pages.uBaseAddress)
+	{
+		return true; //The kernel, and the first megabyte.
+	}
+	return uPhysicalAddress < this->EndAddress()
+		&& !(Pages.uAttribs[(uPhysicalAddress - Pages.uBaseAddress) / Pages.uSize] & MEMORY_PAGE_ATTRIB_HARDWARE);
+}
+
+uintptr_t MemoryManager::EndAddress(void) const
+{
+	return Pages.uBaseAddress + (Pages.uCount * Pages.uSize);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -409,6 +476,14 @@ uint MemoryManager::FindFree(uint uRequired, uint uAlignment)
 	uint uFree = 0; //Free pages in a row, up to this one.
 	for(uint uPage = this->uSearchFrom[uSize]; uPage < Pages.uCount; uPage++)
 	{
+		//Eight at a time through what is in use: with a lot of memory that can be millions.
+		if(uPage % 8 == 0 && uPage + 8 <= Pages.uCount
+			&& (*(const ui64 *)&Pages.uAttribs[uPage] & ALL_EIGHT_USED) == ALL_EIGHT_USED)
+		{
+			uFree = 0;
+			uPage += 7;
+			continue;
+		}
 		if(Pages.uAttribs[uPage] &MEMORY_PAGE_ATTRIB_USED)
 		{
 			uFree = 0;
@@ -492,9 +567,9 @@ void *MemoryManager::AllocZ(size_t uElementCount, size_t uElementSize)
 */
 void *MemoryManager::AllocZ(size_t uElementCount, size_t uElementSize, uint uAttributes)
 {
-	if(uElementSize > 0 && uElementCount > 0xFFFFFFFFu / uElementSize)
+	if(uElementSize > 0 && uElementCount > ~(size_t)0 / uElementSize)
 	{
-		return NULL; //More than 4 GB, the product would not fit.
+		return NULL; //The product would not fit.
 	}
 
 	const size_t uBytes = uElementCount * uElementSize;
@@ -595,7 +670,7 @@ uint MemoryManager::SearchForUpperLimit(void)
 
     uint iAddr = 0;
 
-    for(iAddr = 0; iAddr < MAX_MEMORY; iAddr++)
+    for(iAddr = 0; iAddr < SEARCH_LIMIT - BASE_MEMORY_ADDRESS; iAddr++)
     {
         (*(pBaseMemAddress + iAddr)) = (unsigned char)iAddr;
         if((*(pBaseMemAddress + iAddr)) != (unsigned char)iAddr)

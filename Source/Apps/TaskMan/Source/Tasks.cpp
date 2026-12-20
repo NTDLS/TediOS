@@ -143,7 +143,7 @@ void Tasks::Update(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static int CompareNumbers(uint uA, uint uB)
+static int CompareNumbers(ui64 uA, ui64 uB)
 {
 	return (uA < uB) ? -1 : (uA > uB) ? 1 : 0;
 }

@@ -123,6 +123,11 @@ bool Packet::PutUInt(uint uValue)
 	return this->PutBytes(&uValue, 4);
 }
 
+bool Packet::PutUInt64(ui64 uValue)
+{
+	return this->PutBytes(&uValue, 8);
+}
+
 bool Packet::PutString(const char *sText)
 {
 	sText = sText ? sText : "";
