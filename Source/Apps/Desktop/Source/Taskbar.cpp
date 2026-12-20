@@ -22,7 +22,10 @@
 #define COLOR_TASKBAR_HOT	RGB(58, 72, 92)		//Behind the icon, with the mouse on it.
 #define COLOR_TASKBAR_PRESSED	RGB(84, 102, 128)
 #define TASK_WIDTH			40
-#define TASK_ICON_SIZE		24
+#define TASK_ICON			"Taskbar\\TaskButton"	//In System\Icons, see Icons::Get().
+#define TASKBAR_ICON_SIZE	24
+#define SHORTCUT_WIDTH		32
+#define MENU_INTERVAL		2000	//Milliseconds between looks at the files of the menu.
 #define CLOCK_WIDTH			80
 #define MAX_BUTTON_WIDTH	180
 #define GAP					4
@@ -30,17 +33,38 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void MenuButton::OnPaint(Painter *pPainter)
+IconButton::IconButton(void)
 {
-	const Image *pIcon = Icons::Get("TaskButton", TASK_ICON_SIZE);
-	if(!pIcon)
+	this->pIcon = NULL;
+	this->SetTabStop(false);
+}
+
+void IconButton::SetIcon(const Image *pIcon)
+{
+	this->pIcon = pIcon;
+	this->Invalidate();
+}
+
+void IconButton::OnMouseDown(const MOUSEEVENT *pMouse)
+{
+	Button::OnMouseDown(pMouse);
+	if(pMouse->uChanged & MOUSEBUTTON_LEFT)
+	{
+		this->Press.Raise(this);
+	}
+}
+
+void IconButton::OnPaint(Painter *pPainter)
+{
+	if(!this->pIcon)
 	{
 		Button::OnPaint(pPainter);
 		return;
 	}
 	pPainter->FillRect(0, 0, this->iWidth, this->iHeight,
 		this->IsPressed() ? COLOR_TASKBAR_PRESSED : this->IsMouseOver() ? COLOR_TASKBAR_HOT : COLOR_TASKBAR);
-	pPainter->DrawImage((this->iWidth - pIcon->Width()) / 2, (this->iHeight - pIcon->Height()) / 2, pIcon);
+	pPainter->DrawImage(Rect((this->iWidth - TASKBAR_ICON_SIZE) / 2, (this->iHeight - TASKBAR_ICON_SIZE) / 2, TASKBAR_ICON_SIZE,
+		TASKBAR_ICON_SIZE), this->pIcon);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -87,6 +111,12 @@ Taskbar::Taskbar(void)
 	this->uButtonCount = 0;
 	this->uProgramCount = 0;
 	this->pMenuBlocks = NULL;
+	this->uMenuSignature = 0;
+	this->uShortcutCount = 0;
+	this->pShortcutEntries = NULL;
+	this->uShortcutEntries = 0;
+	this->uShortcutSignature = 0;
+	this->bOpening = false;
 
 	this->SetBorderStyle(FORMBORDER_NONE);
 	this->SetLayer(WINDOW_TOPMOST);
@@ -98,9 +128,9 @@ Taskbar::Taskbar(void)
 	this->SetBackColor(COLOR_TASKBAR);
 
 	this->Task.SetText("Task");
-	this->Task.SetTabStop(false);
+	this->Task.SetIcon(Icons::Get(TASK_ICON, TASKBAR_ICON_SIZE));
 	this->Task.SetBounds(GAP, BUTTON_TOP, TASK_WIDTH, BUTTON_HEIGHT);
-	this->Task.Click.Add(this, &Taskbar::OnTask);
+	this->Task.Press.Add(this, &Taskbar::OnTask);
 	this->Add(&this->Task);
 
 	this->Clock.SetAutoSize(false);
@@ -109,11 +139,13 @@ Taskbar::Taskbar(void)
 	this->Clock.SetBounds(this->Width() - CLOCK_WIDTH, (TASKBAR_HEIGHT - LINE_HEIGHT) / 2, CLOCK_WIDTH, LINE_HEIGHT);
 	this->Clock.SetAnchor(ANCHOR_TOP | ANCHOR_RIGHT);
 	this->Add(&this->Clock);
-
-
+	this->LoadShortcuts();
 
 	this->Ticker.Tick.Add(this, &Taskbar::OnTick);
 	this->Ticker.Start();
+	this->MenuChecker.SetInterval(0); //The first time as soon as the desktop is on the screen.
+	this->MenuChecker.Tick.Add(this, &Taskbar::OnCheckMenu);
+	this->MenuChecker.Start();
 	this->UpdateClock();
 }
 
@@ -121,6 +153,7 @@ Taskbar::~Taskbar(void)
 {
 	this->Menu.Clear();
 	this->FreeMenuEntries();
+	this->FreeShortcuts();
 	this->SetButtonCount(0);
 }
 
@@ -210,7 +243,7 @@ void Taskbar::Refresh(void)
 
 	this->SetButtonCount(uShown);
 	const int iLeft = GAP + TASK_WIDTH + 2 * GAP;
-	const int iRoom = this->Width() - CLOCK_WIDTH - GAP - iLeft;
+	const int iRoom = this->Width() - CLOCK_WIDTH - (int)this->uShortcutCount * SHORTCUT_WIDTH - GAP - iLeft;
 	int iWidth = uShown ? (iRoom / (int)uShown) - GAP : 0;
 	iWidth = (iWidth > MAX_BUTTON_WIDTH) ? MAX_BUTTON_WIDTH : iWidth;
 	for(uint uIndex = 0; uIndex < uShown; uIndex++)
@@ -222,16 +255,98 @@ void Taskbar::Refresh(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//An icon for each file of AppData\Desktop\Taskbar, at the left of the clock in the order of their names.
+void Taskbar::LoadShortcuts(void)
+{
+	this->FreeShortcuts();
+	char sFolder[PROGRAM_MAX_PATH];
+	DesktopFiles::Folder(DESKTOP_TASKBAR, sFolder);
+	this->uShortcutSignature = DesktopFiles::Signature(DESKTOP_TASKBAR);
+	this->pShortcutEntries = DesktopFiles::ReadEntries(sFolder, TASKBAR_ICON_SIZE, &this->uShortcutEntries);
+
+	const uint uCount = (this->uShortcutEntries > MAX_SHORTCUTS) ? MAX_SHORTCUTS : this->uShortcutEntries;
+	const int iLeft = this->Width() - CLOCK_WIDTH - (int)uCount * SHORTCUT_WIDTH;
+	while(this->uShortcutCount < uCount)
+	{
+		DesktopEntry *pEntry = &this->pShortcutEntries[this->uShortcutCount];
+		IconButton *pButton = new IconButton();
+		pButton->SetText(pEntry->sLabel);
+		pButton->SetIcon(pEntry->pIcon);
+		pButton->SetTag(pEntry);
+		pButton->SetBounds(iLeft + (int)this->uShortcutCount * SHORTCUT_WIDTH, BUTTON_TOP, SHORTCUT_WIDTH, BUTTON_HEIGHT);
+		pButton->SetAnchor(ANCHOR_TOP | ANCHOR_RIGHT);
+		pButton->Click.Add(this, &Taskbar::OnShortcut);
+		this->pShortcuts[this->uShortcutCount++] = pButton;
+		this->Add(pButton);
+	}
+}
+
+void Taskbar::FreeShortcuts(void)
+{
+	while(this->uShortcutCount > 0)
+	{
+		IconButton *pButton = this->pShortcuts[--this->uShortcutCount];
+		this->Remove(pButton);
+		delete pButton;
+	}
+	DesktopFiles::FreeEntries(this->pShortcutEntries, this->uShortcutEntries);
+	this->pShortcutEntries = NULL;
+	this->uShortcutEntries = 0;
+}
+
+void Taskbar::CheckShortcuts(void)
+{
+	if(this->bOpening)
+	{
+		return;
+	}
+	for(uint uIndex = 0; uIndex < this->uShortcutCount; uIndex++)
+	{
+		if(this->pShortcuts[uIndex]->IsHeld())
+		{
+			return;
+		}
+	}
+	if(DesktopFiles::Signature(DESKTOP_TASKBAR) != this->uShortcutSignature)
+	{
+		this->LoadShortcuts();
+		this->Refresh(); //The buttons of the windows have more room now, or less.
+	}
+}
+
+void Taskbar::OnShortcut(Component *pSender)
+{
+	if(this->bOpening)
+	{
+		return;
+	}
+	this->bOpening = true;
+	DesktopFiles::Open((const DesktopEntry *)static_cast<IconButton *>(pSender)->Tag(), this, this);
+	this->bOpening = false;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void Taskbar::OpenMenu(bool bSelectFirst)
 {
 	//At the top of the button: there is no room below it, so the menu opens above it.
-	this->BuildMenu();
+	if(!this->Menu.First())
+	{
+		this->BuildMenu();
+	}
 	this->Menu.Show(&this->Task, 0, 0, bSelectFirst);
 }
 
 void Taskbar::OnTask(Component *pSender)
 {
-	this->OpenMenu(false);
+	if(this->Menu.IsOpen())
+	{
+		this->Menu.Close();
+	}
+	else if(!this->Menu.WasJustClosed()) //By this press.
+	{
+		this->OpenMenu(false);
+	}
 }
 
 void Taskbar::OnMenuKey(void)
@@ -263,6 +378,7 @@ void Taskbar::BuildMenu(void)
 {
 	this->Menu.Clear();
 	this->FreeMenuEntries();
+	this->uMenuSignature = DesktopFiles::Signature(DESKTOP_MENU, true);
 	char sFolder[PROGRAM_MAX_PATH];
 	DesktopFiles::Folder(DESKTOP_MENU, sFolder);
 	this->AddFolder(&this->Menu, sFolder, 0);
@@ -274,6 +390,20 @@ void Taskbar::BuildMenu(void)
 	this->Menu.AddSeparator();
 	this->Menu.Add("About " TOS_APP_NAME, this, &Taskbar::OnAbout);
 	this->Menu.Add("Exit", this, &Taskbar::OnExit);
+}
+
+//Builds the menu at the start and when its files have changed, but not while it is used.
+void Taskbar::OnCheckMenu(Component *pSender)
+{
+	this->MenuChecker.SetInterval(MENU_INTERVAL);
+	if(this->bOpening || this->Menu.IsOpen())
+	{
+		return;
+	}
+	if(!this->Menu.First() || DesktopFiles::Signature(DESKTOP_MENU, true) != this->uMenuSignature)
+	{
+		this->BuildMenu();
+	}
 }
 
 void Taskbar::AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth)
@@ -320,7 +450,10 @@ void Taskbar::AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth)
 void Taskbar::OnMenuEntry(Component *pSender)
 {
 	MenuItem *pItem = static_cast<MenuItem *>(pSender);
+	const bool bBefore = this->bOpening;
+	this->bOpening = true;
 	DesktopFiles::Open((const DesktopEntry *)pItem->Tag(), this, this);
+	this->bOpening = bBefore;
 }
 
 void Taskbar::OnRun(Component *pSender)
@@ -336,7 +469,10 @@ void Taskbar::OnAbout(Component *pSender)
 	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
 	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
 
+	const bool bBefore = this->bOpening;
+	this->bOpening = true; //The item that was chosen has to stay until this is done.
 	MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	this->bOpening = bBefore;
 }
 
 void Taskbar::OnExit(Component *pSender)
@@ -363,6 +499,7 @@ void Taskbar::OnWindowButton(Component *pSender)
 void Taskbar::OnTick(Component *pSender)
 {
 	this->UpdateClock();
+	this->CheckShortcuts();
 
 	//Programs that ended are forgotten, which also frees what the kernel keeps of them.
 	bool bEnded = false;

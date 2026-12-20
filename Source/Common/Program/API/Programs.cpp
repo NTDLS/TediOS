@@ -16,9 +16,15 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint RunProgram(const char *sPath, const char *sArguments)
+uint RunProgram(const char *sPath, const char *sArguments, int *pExitCode)
 {
-	return SysCall(SYS_PROGRAM_RUN, (uintptr_t)sPath, (uintptr_t)sArguments);
+	int iExitCode = 0;
+	const uint uResult = SysCall(SYS_PROGRAM_RUN, (uintptr_t)sPath, (uintptr_t)sArguments, (uintptr_t)&iExitCode);
+	if(pExitCode)
+	{
+		*pExitCode = iExitCode;
+	}
+	return uResult;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

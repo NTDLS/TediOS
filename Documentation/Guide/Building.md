@@ -102,6 +102,7 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" NOTEPAD Forms Imaging
 | Card games | `Forms Imaging Game Cards` | [Cards](../Libraries/Cards.md) |
 | Messages over TCP | `Packets SHA1` | [Packets](../Libraries/Packets.md) |
 | SHA1 | `SHA1` | [Hashes](../Libraries/Hashes.md) |
+| Cryptography | `TweetNaCl Crypto` | [Crypto](../Libraries/Crypto.md) |
 | "Open with" | `Forms Imaging Data Associations` | [Associations](../Libraries/Associations.md) |
 | The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |
 

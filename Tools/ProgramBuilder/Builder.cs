@@ -11,6 +11,7 @@ namespace ProgramBuilder
     internal sealed partial class Builder
     {
         private static readonly string[] KernelFolders = ["Core", "Drivers", "FileSystems", "HyperV", "Network", "Desktop"];
+        private static readonly string[] KernelLibraries = ["", "Crypto"];
 
         private readonly Toolchain _programTools;
         private readonly Toolchain _kernelTools;
@@ -107,7 +108,7 @@ namespace ProgramBuilder
                 AddAssembly(target, folder, "apstart", Path.Combine(target.SourceFolder, @"Core\ApStart.asm"));
 
                 var objects = KernelFolders.SelectMany(name => AddSources(_kernelTools, target.SourceFolder, name, folder));
-                target.Objects.AddRange(SortByName(objects.Concat(AddLibrary(_kernelTools, "KernelCommon", ""))));
+                target.Objects.AddRange(SortByName(objects.Concat(KernelLibraries.SelectMany(name => AddLibrary(_kernelTools, "KernelCommon", name)))));
             }
             else
             {

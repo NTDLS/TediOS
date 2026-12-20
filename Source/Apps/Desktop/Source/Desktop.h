@@ -13,7 +13,8 @@
                 AppData\Desktop\Contents: an IconView.
     IconView    The icons: a double click opens one, the right button shows its menu, and they can be dragged to another place of the grid, which is
                 kept in AppData\Desktop\Layout.yaml.
-    Taskbar     Always on top, and a click on it leaves the keys with the active window: a click on the button of a
+    Taskbar     The shortcuts of AppData\Desktop\Taskbar are icons beside the clock.
+                Always on top, and a click on it leaves the keys with the active window: a click on the button of a
                 window activates it, minimizes it when it is active, and shows it again when it is minimized.
     RunForm     Asks for the name of a program, and starts it.
     Shortcut.cpp  The files that Desktop shows, shortcuts (*.lnk), and opening them.
@@ -30,10 +31,12 @@
 #define MAX_PROGRAMS		32		//Started by Desktop and still running.
 #define MAX_TASK_BUTTONS	32
 #define MAX_MENU_DEPTH		8		//Folders in folders of Menu.
+#define MAX_SHORTCUTS		16		//Beside the clock.
 
 #define SHORTCUT_EXTENSION	".lnk"
 #define DESKTOP_CONTENTS	"Contents"
 #define DESKTOP_MENU		"Menu"
+#define DESKTOP_TASKBAR		"Taskbar"
 #define DESKTOP_LAYOUT		"Layout.yaml"
 
 class Taskbar;
@@ -56,7 +59,7 @@ struct Shortcut {
 #define ENTRY_PROGRAM		2	//A .BXE
 #define ENTRY_FILE			3	//Anything else: System\Associations.yaml says what opens it.
 
-//A file or a folder of Contents or Menu, as Desktop shows it.
+//A file or a folder of Contents, Menu or Taskbar, as Desktop shows it.
 struct DesktopEntry {
 	char sPath[PROGRAM_MAX_PATH];
 	char sFile[FILE_MAX_NAME];		//The name of the file, which Layout.yaml uses.
@@ -80,6 +83,9 @@ namespace DesktopFiles {
 	//NULL and 0 when there are none. FreeEntries() frees them.
 	DesktopEntry *ReadEntries(const char *sFolder, int iIconSize, uint *pCount);
 	void FreeEntries(DesktopEntry *pEntries, uint uCount);
+	//Changes when the files in a folder of AppData\Desktop change, and with bSubFolders those in its folders. To see that
+	//without reading all of them again.
+	uint Signature(const char *sSub, bool bSubFolders = false);
 
 	//Starts what the entry is for: the program of a shortcut, a program, Explore for a folder, or the program for a file.
 	//Shows a message on pOwner when it fails. Programs that start get a button on the taskbar.
@@ -109,10 +115,20 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The button that opens the menu: the icon TaskButton, without a frame. With its text if the icon is not there.
-class MenuButton : public Button {
+//A button of the taskbar that is an icon without a frame: Task, and the shortcuts. With its text if there is no icon.
+class IconButton : public Button {
+public:
+	IconButton(void);
+	bool IsHeld(void) { return this->IsPressed(); }	//In the middle of a click.
+	EventHandler Press;					//When the button of the mouse goes down. Click comes when it is released.
+	void SetIcon(const Image *pIcon);	//It does not own the icon. Another size is made TASKBAR_ICON_SIZE.
+
 protected:
 	virtual void OnPaint(Painter *pPainter);
+	virtual void OnMouseDown(const MOUSEEVENT *pMouse);
+
+private:
+	const Image *pIcon;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -152,8 +168,16 @@ private:
 	bool IsStarted(uint uProgramId);
 	void UpdateClock(void);
 
-	//The menu, from AppData\Desktop\Menu, read again each time it opens.
+	//The shortcuts of AppData\Desktop\Taskbar.
+	void LoadShortcuts(void);
+	void FreeShortcuts(void);
+	void CheckShortcuts(void);		//Loads them again when the folder has changed.
+	void OnShortcut(Component *pSender);
+
+	//The menu, from AppData\Desktop\Menu. Reading that takes a while, so it is done before the menu is needed, and again when the
+	//files have changed.
 	void BuildMenu(void);
+	void OnCheckMenu(Component *pSender);
 	void AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth);
 	void FreeMenuEntries(void);
 
@@ -166,7 +190,7 @@ private:
 	void OnWindowButton(Component *pSender);
 	void OnTick(Component *pSender);
 
-	MenuButton Task;
+	IconButton Task;
 	ContextMenu Menu;
 	Label Clock;
 	Timer Ticker;
@@ -174,6 +198,12 @@ private:
 
 	TaskButton *pButtons[MAX_TASK_BUTTONS];
 	uint uButtonCount;
+	IconButton *pShortcuts[MAX_SHORTCUTS];	//Each has its entry as its Tag().
+	uint uShortcutCount;
+	DesktopEntry *pShortcutEntries;
+	uint uShortcutEntries;
+	uint uShortcutSignature;
+	bool bOpening;							//One of them or of the menu, which can show a message: they have to stay.
 	uint uPrograms[MAX_PROGRAMS];
 	uint uProgramCount;
 
@@ -184,6 +214,8 @@ private:
 		MenuBlock *pNext;
 	};
 	MenuBlock *pMenuBlocks;
+	uint uMenuSignature;
+	Timer MenuChecker;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -213,7 +245,6 @@ private:
 	void Place(void);							//Gives the entries without a place the first free cells.
 	void LoadLayout(void);
 	bool SaveLayout(void);
-	uint FolderSignature(void);					//Changes when the files of Contents change.
 	void DrawEntry(Painter *pPainter, const DesktopEntry *pEntry, int iX, int iY, bool bSelected, uint uOpacity);
 	void OnCheck(Component *pSender);
 	void OnOpen(Component *pSender);

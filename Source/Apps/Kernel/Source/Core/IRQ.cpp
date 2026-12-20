@@ -16,6 +16,7 @@
 #include "ISR.H"
 #include "Loader.H"
 #include "Ports.h"
+#include "Random.h"
 #include "Scheduler.h"
 #include "Smp.h"
 #include "System.h"
@@ -129,6 +130,7 @@ extern "C" void IRQ_Handler(struct regs *r)
 {
     void (*handler)(struct regs *r); //This is a blank function pointer.
     Scheduler::EnterInterrupt();
+    Random::AddInterrupt(r->int_no);
 
     //From the local APIC, on any CPU. The PIC only interrupts the first CPU.
     if(r->int_no >= APIC_TIMER_VECTOR)

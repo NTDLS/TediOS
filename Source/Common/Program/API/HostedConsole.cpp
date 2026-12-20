@@ -11,9 +11,9 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint HostedConsole::Start(const char *sPath, const char *sArguments, uint *pId)
+uint HostedConsole::Start(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions)
 {
-	return SysCall(SYS_CONSOLE_START, (uintptr_t)sPath, (uintptr_t)sArguments, (uintptr_t)pId);
+	return SysCall(SYS_CONSOLE_START, (uintptr_t)sPath, (uintptr_t)sArguments, (uintptr_t)pId, (uintptr_t)pOptions);
 }
 
 bool HostedConsole::GetInfo(uint uId, SYSCONSOLEINFO *pOut)
@@ -34,6 +34,13 @@ bool HostedConsole::SendKey(uint uId, const KEYPRESS *pKey)
 bool HostedConsole::Break(uint uId)
 {
 	return SysCall(SYS_CONSOLE_BREAK, uId) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool HostedConsole::WaitForChange(uint uId, uint uTimeout)
+{
+	return SysCall(SYS_CONSOLE_WAIT, uId, uTimeout) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -19,6 +19,9 @@ namespace Network {
 	bool GetInfo(SYSNETINFO *pOut);			//False if there is no network card.
 	bool Configure(const SYSNETINFO *pIn);	//A fixed address, from uIp, uMask, uGateway and uDns.
 	bool UseDhcp(void);						//Asks DHCP for an address, waits up to 10 seconds.
+	//For a server, which can start before the cable is plugged in: asks DHCP until there is an address, and says so. False if
+	//	there is no network card, which it says too, or CTRL+C came.
+	bool WaitForAddress(SYSNETINFO *pOut);
 	uint Ping(uint uIp, uint uTimeout, uint uSequence); //Milliseconds, or NET_TIMEOUT / NET_ERROR.
 	bool Resolve(const char *sName, uint *pIp);	//A name like "example.com", or "10.0.0.1".
 

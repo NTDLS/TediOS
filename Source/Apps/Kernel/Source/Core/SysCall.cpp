@@ -17,6 +17,7 @@
 #include "Paging.H"
 #include "Pipes.h"
 #include "Processor.h"
+#include "Random.h"
 #include "Scheduler.h"
 #include "System.h"
 
@@ -153,6 +154,7 @@ static bool GetConsoleInfo(uint uId, SYSCONSOLEINFO *pOut)
 	pConsole->Text.GetHostInfo(pOut);
 	pOut->bGraphics = pConsole->uGraphicsWidth != 0;
 	pOut->uResult = pConsole->uResult;
+	pOut->iExitCode = pConsole->iExitCode;
 	return true;
 }
 
@@ -384,7 +386,7 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Graphics->GetMode(uP1, (GRAPHICSMODE *)uP2);
 			break;
 		case SYS_GRAPHICS_START:
-			if(Consoles::WaitForGraphics())
+			if(Consoles::CanUseGraphics() && Consoles::WaitForGraphics())
 			{
 				//Its text continues in memory while it is in graphics mode.
 				Console->Detach();
@@ -688,7 +690,8 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_PROGRAM_RUN:
 			RequireText(r, uP1);
 			RequireText(r, uP2);
-			uResult = RunProgram((const char *)uP1, (const char *)uP2);
+			RequireBuffer(r, uP3, sizeof(int));
+			uResult = RunProgram((const char *)uP1, (const char *)uP2, (int *)uP3);
 			break;
 		case SYS_PROGRAM_GETARGUMENTS:
 			RequireBuffer(r, uP1, uP2);
@@ -791,7 +794,12 @@ static uintptr_t Dispatch(struct regs *r)
 			RequireText(r, uP1);
 			RequireText(r, uP2);
 			RequireBuffer(r, uP3, sizeof(uint));
-			uResult = StartProgram((const char *)uP1, (const char *)uP2, (uint *)uP3, r->rax == SYS_CONSOLE_START);
+			if(r->rax == SYS_CONSOLE_START && uP4)
+			{
+				RequireBuffer(r, uP4, sizeof(SYSCONSOLESTART));
+			}
+			uResult = StartProgram((const char *)uP1, (const char *)uP2, (uint *)uP3, r->rax == SYS_CONSOLE_START,
+				(r->rax == SYS_CONSOLE_START) ? (const SYSCONSOLESTART *)uP4 : NULL);
 			break;
 		case SYS_PIPE_START:
 			RequireText(r, uP1);
@@ -853,6 +861,9 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = (pConsole != NULL);
 			break;
 		}
+		case SYS_CONSOLE_WAIT:
+			uResult = Consoles::WaitForChange(uP1, uP2);
+			break;
 		case SYS_PROGRAM_WAIT:
 			RequireBuffer(r, uP3, sizeof(int));
 			uResult = WaitProgram(uP1, uP2, (int *)uP3);
@@ -873,6 +884,10 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = ListPrograms((PROGRAMINFO *)uP1, uMaxCount);
 			break;
 		}
+		case SYS_RANDOM_GET:
+			RequireBuffer(r, uP1, uP2);
+			Random::Get((void *)uP1, uP2);
+			break;
 		case SYS_CPU_GETFEATURES:
 			uResult = CPUFEATURE_SSE2; //Every 64-bit processor has it.
 			break;

@@ -24,7 +24,7 @@ WebServer::WebServer(const WebSettings *pSettings)
 	this->pSessions = (WebSession **)calloc(pSettings->uMaxClients, sizeof(WebSession *));
 	this->uSessions = 0;
 	this->bStopping = false;
-	this->pLog = new WebLog(pSettings->bLogFile);
+	this->pLog = new ServiceLog(WEB_NAME, pSettings->bLogFile);
 }
 
 WebServer::~WebServer(void)

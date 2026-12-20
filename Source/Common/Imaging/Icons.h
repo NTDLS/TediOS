@@ -6,6 +6,7 @@
     Icons: the pictures that come with TediOS, in the folder System\Icons, by name and size. Each one is there in
         ICONS_SMALL and ICONS_LARGE pixels, as files like Folder_16.png and Folder_32.png. The folder Icons of the source
         has them all; the build puts them on the CD and the USB stick, and install copies them.
+    An icon in a folder of System\Icons has that in its name: "Taskbar\\TaskButton" with 24 is Taskbar\TaskButton_24.png.
 
             const Image *pIcon = Icons::Get("Folder", ICONS_LARGE);
             if(pIcon)
@@ -27,7 +28,7 @@
 
 #define ICONS_SMALL				16
 #define ICONS_LARGE				32
-#define ICONS_MAX_NAME			32		//Including the terminating null: letters, digits and "_".
+#define ICONS_MAX_NAME			64		//Including the terminating null: letters, digits, "_", and "\" after a folder.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

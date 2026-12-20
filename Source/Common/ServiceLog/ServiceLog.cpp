@@ -1,16 +1,15 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _WEBSERV_WEBLOG_CPP_
-#define _WEBSERV_WEBLOG_CPP_
+#ifndef _SERVICELOG_SERVICELOG_CPP_
+#define _SERVICELOG_SERVICELOG_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The functions of WebLog, see WebLog.h.
+    The functions of ServiceLog, see ServiceLog.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/STDLib.H"
-#include "../../../Common/sprintf.H"
-#include "WebLog.h"
-#include "WebSettings.h"
+#include "../STDLib.H"
+#include "../sprintf.H"
+#include "ServiceLog.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -19,8 +18,9 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-WebLog::WebLog(bool bFile)
+ServiceLog::ServiceLog(const char *sProgramName, bool bFile)
 {
+	this->sProgramName = sProgramName;
 	this->bFile = bFile;
 	this->bTold = false;
 	this->uWriting = 0;
@@ -31,7 +31,7 @@ WebLog::WebLog(bool bFile)
 	memset(&this->Lock, 0, sizeof(this->Lock));
 }
 
-void WebLog::Write(const char *sText, bool bShow)
+void ServiceLog::Write(const char *sText, bool bShow)
 {
 	SystemDate Date;
 	SystemTime Time;
@@ -65,7 +65,7 @@ void WebLog::Write(const char *sText, bool bShow)
 	this->uUsed += uLength;
 }
 
-void WebLog::Flush(bool bNow)
+void ServiceLog::Flush(bool bNow)
 {
 	if(!this->bFile || (!bNow && GetTickCount() - this->uFlushed < LOG_INTERVAL))
 	{
@@ -93,19 +93,19 @@ void WebLog::Flush(bool bNow)
 }
 
 //Writes what is in Writing. It stays there if that fails: only so many files can be open, so the next try can work.
-bool WebLog::WriteFile(void)
+bool ServiceLog::WriteFile(void)
 {
 	if(!this->uWriting)
 	{
 		return true;
 	}
 	char sPath[PROGRAM_MAX_PATH];
-	AppSettings::GetPath(WEB_NAME, "Log.txt", sPath);
+	AppSettings::GetPath(this->sProgramName, "Log.txt", sPath);
 	SYSFILEINFO Info;
 	if(FileSystem::GetFileInfo(sPath, &Info) && Info.uSize > LOG_MAX_FILE)
 	{
 		char sOld[PROGRAM_MAX_PATH];
-		AppSettings::GetPath(WEB_NAME, "LogOld.txt", sOld);
+		AppSettings::GetPath(this->sProgramName, "LogOld.txt", sOld);
 		FileSystem::DeleteFile(sOld);
 		FileSystem::Rename(sPath, sOld);
 	}

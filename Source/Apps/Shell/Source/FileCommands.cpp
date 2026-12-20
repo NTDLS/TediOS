@@ -264,7 +264,7 @@ bool FileCommands::Execute(const char *sCommand)
 
 	With bStart, it runs at the same time on a console of its own, and this returns at once.
 */
-bool FileCommands::RunProgram(const char *sCommand, bool bStart)
+bool FileCommands::RunProgram(const char *sCommand, bool bStart, int *pExitCode)
 {
 	char sName[MAX_PATH_SIZE];
 	char sPath[PROGRAM_MAX_PATH];
@@ -286,7 +286,11 @@ bool FileCommands::RunProgram(const char *sCommand, bool bStart)
 	bStart = bStart || bWindows;
 
 	uint uId = 0;
-	const uint uResult = bStart ? ::StartProgram(sPath, sArguments, &uId) : ::RunProgram(sPath, sArguments);
+	const uint uResult = bStart ? ::StartProgram(sPath, sArguments, &uId) : ::RunProgram(sPath, sArguments, pExitCode);
+	if(uResult != PROGRAM_EXITED)
+	{
+		*pExitCode = EXIT_FAILED;
+	}
 	switch(uResult)
 	{
 		case PROGRAM_EXITED:

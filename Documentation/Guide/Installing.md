@@ -83,5 +83,6 @@ Programs are in a folder `Apps` on each disk. The `PATH` starts as `C:\Apps;D:\A
 | `C:\AppData\Browser` | [The browser](Programs.md#browser): settings, bookmarks, history and downloads |
 | `C:\AppData\Scheduler` | [The scheduler](Programs.md#scheduler): the tasks and the log |
 | `C:\AppData\WebServ` | [The web server](Programs.md#webserv): its settings, the site and the log |
+| `C:\AppData\SshServ` | [The SSH server](Programs.md#sshserv): its settings, password, keys and log |
 | `C:\AppData\GuestBook` | [The guest book](Programs.md#webserv) of the web server: its messages |
 | `C:\AppData\Desktop` | [The icons of the desktop and its menu](Desktop.md) |

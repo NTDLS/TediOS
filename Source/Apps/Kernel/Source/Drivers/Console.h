@@ -17,7 +17,7 @@
 
 #define	VGA_MISC_READ	0x3CC
 #define	VGA_COLOR_TEXT	0xB8000u	//Address of the text on a color screen.
-#define TEXT_MAX_CELLS	(132 * 60)	//The largest text mode that is supported, in characters.
+#define TEXT_MAX_CELLS	CONSOLE_MAX_CELLS	//The largest text mode that is supported, in characters.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -25,6 +25,7 @@ class TextConsole {
 public:
 	bool Initialize(uint uIndex);					//The first one: finds out what the BIOS has set up. It is on the screen.
 	void InitializeLike(uint uIndex, const TextConsole *pFirst); //The others, the same size, not on the screen.
+	bool SetSize(uint uWidth, uint uHeight);		//Of one that is never on the screen. Clears it. False if that is too large.
 
 	void PutCh(uchar c, bool bScroll = true);
 	void PutS(const char *sText);
@@ -59,6 +60,7 @@ public:
 	void EndHosting(void);
 	void GetHostInfo(SYSCONSOLEINFO *pOut);	//Only the fields about the text. The next change is told again.
 	bool ReadLines(uint uLine, uint uCount, ushort *pOut);
+	bool HasChanged(void) { return this->bChangeTold; }	//Since GetHostInfo().
 	void Changed(void);						//Tells the host, once until it asked for the info.
 	ushort GetTextMode(void) { return this->uTextMode; } //For the BIOS.
 

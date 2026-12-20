@@ -287,6 +287,8 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `fileserv [port] [password]` | Lets other computers manage the files, up to 8 at once. Port 2424 if not given | [Packets](../Libraries/Packets.md), see the [protocol](../Protocols/FileServ-Protocol.md) |
 | `scheduler [list]`, `scheduler run <name>` | [Runs programs at set times](#scheduler) | Cron expressions, waiting for programs in threads |
 | `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what a program prints |
+| `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another computer | Cryptography, hosting a console without windows |
+| `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
 | `guestbook` | The guest book of the web server. Only `webserv` starts it | [A page made by a program](../Libraries/Web.md) |
 | `comrecv [name]` | Receives a file over a serial port | [Serial ports](../API/SerialPort.md), see the [protocol](../Protocols/Serial-Transfer.md) |
 
@@ -325,6 +327,75 @@ folder, with the exit codes, unless `log: false`. `scheduler list` shows when ea
 Each program has a console of its own, whose text is gone when it ends. A program with windows needs the desktop: without it the task is
 skipped, and one with `@startup` waits for it. Commands of the shell, like `copy`, are not programs and can not be tasks. Times that passed while the
 computer was off are not made up for.
+
+### sshserv
+
+Lets you work with TediOS from another computer, with the normal `ssh` of Windows, Linux or macOS. It runs until Ctrl+C.
+
+Choose a password first, then start it:
+
+```bat
+sshserv password
+start sshserv
+```
+
+To have it always, remove the `REM` of `start sshserv` in [AUTOEXEC.BAT](Shell.md#autoexecbat). On the other computer:
+
+| Command | What it does |
+|---|---|
+| `ssh tedios@10.0.0.5` | A shell in the terminal. `exit` ends it |
+| `ssh tedios@10.0.0.5 "dir C:\Apps"` | Runs one command and prints its text. `ssh` ends with its exit code |
+| `ssh -t tedios@10.0.0.5 defrag` | Runs one program that needs a screen and keys |
+
+TediOS has no users, so every name is accepted. Whoever logs in can do everything.
+
+The first time, `ssh` shows the fingerprint of the server and asks if it is right. `sshserv` prints the same one when it starts. It makes that
+key at its first start.
+
+**With a key instead of a password:** put the line in the `id_ed25519.pub` of the other computer in `AppData\SshServ\authorized_keys`, one line for
+each key. Only Ed25519 keys work, `ssh-keygen -t ed25519` makes one. The file is read at each login.
+
+The settings are in `AppData\SshServ\Settings.yaml`, and are read at the start:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `port` | 22 | With another one, the client needs it: `ssh -p 2222 ...` |
+| `passwordLogin`, `keyLogin` | `true` | How clients can log in |
+| `maxClients` | 8 | Connections at the same time, up to 64 |
+| `loginSeconds` | 60 | A client that has not logged in by then is disconnected |
+| `log` | `true` | Print who connects and what they run |
+| `logFile` | `true` | Write that to `AppData\SshServ\Log.txt` too |
+
+| Other file | What is in it |
+|---|---|
+| `HostKey.yaml`, `HostKey.pub` | The key of the server. Keep the first one secret. Without it a new one is made, and clients warn about that |
+| `Password.yaml` | The password, as a hash |
+
+What works in the terminal, and what does not:
+
+- All text programs work, with colors, arrows, function keys and Ctrl+C. The console gets the size of the window at the start, at least 80 x 25.
+  Making the window larger later does not make the console larger.
+- Programs with graphics do not work: `edit` and `fileman` say so. A program with windows, like `notepad`, opens on the screen of the TediOS PC if
+  there is a desktop, and not in the terminal.
+- Without `-t` a program gets no keys, so one that waits for a key does not end. Press Ctrl+C in the client.
+- When the connection is lost, its programs are ended.
+- There is no `scp` or `sftp`, and no forwarding of ports. Use [`fileserv`](../Protocols/FileServ-Protocol.md) for files.
+
+**Security.** It uses Curve25519, Ed25519 and ChaCha20-Poly1305, what current versions of OpenSSH use too. Each wrong password makes the next answer to that
+address slower, up to 10 seconds, and 6 end the connection. But nobody has checked this code the way OpenSSH is checked: use it in your own
+network, and do not open its port to the internet. Programs on TediOS can read every file, also the key of the server. So can everybody who uses `fileserv`, so give that a
+password too.
+
+In the source, `Source\Apps\SshServ\Source`:
+
+| File | What it does |
+|---|---|
+| `SshServer` | Waits for connections, and slows down guessing |
+| `SshTransport`, `SshPacket` | Encryption, the key exchange, and the messages |
+| `SshSession` | One connection: the login, and its channels |
+| `SshChannel` | One program of a connection, with or without a terminal |
+| `TerminalScreen`, `TerminalKeys` | A console as the sequences that terminals understand, and keys back |
+| `SshSettings` | The files in `AppData\SshServ` |
 
 ### webserv
 

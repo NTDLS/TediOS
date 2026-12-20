@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			38
+#define SYSCALL_VERSION			39
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -158,7 +158,8 @@ enum SYSCALLNUMBER {
 								//	Start with *uPosition = 0, the kernel updates it. Returns FILE_ERROR if it failed.
 
 	//Programs:
-	SYS_PROGRAM_RUN,			//(const char *sPath, const char *sArguments) -> PROGRAMRESULT, returns when the program ends
+	SYS_PROGRAM_RUN,			//(const char *sPath, const char *sArguments, int *pExitCode) -> PROGRAMRESULT, returns when the
+								//	program ends
 	SYS_PROGRAM_GETARGUMENTS,	//(char *sOut, uint uMaxSize), the text that SYS_PROGRAM_RUN was called with
 	SYS_PROGRAM_GETPATH,		//(char *sOut, uint uMaxSize), the file of the running program, like "C:\APPS\FILEMAN.BXE".
 	SYS_PROGRAM_GETFOLDER,		//(char *sOut, uint uMaxSize), the current folder, like "C:\Folder". Empty if it has none.
@@ -180,15 +181,17 @@ enum SYSCALLNUMBER {
 	//Hosted consoles: a program that shows the console of another one in its window, like Cmd. Programs use the
 	//	ConsoleView of the Forms library, not these. uId is the program that SYS_CONSOLE_START started, only its host can
 	//	use these. When the host ends, so does that program.
-	SYS_CONSOLE_START,			//(const char *sPath, const char *sArguments, uint *pId) -> PROGRAMRESULT, like
-								//	SYS_PROGRAM_START, but this program is the host of its console. A program on it that
-								//	uses graphics gets the whole screen until it stops.
+	SYS_CONSOLE_START,			//(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions) ->
+								//	PROGRAMRESULT, like SYS_PROGRAM_START, but this program is the host of its console. A program
+								//	on it that uses graphics gets the whole screen until it stops. pOptions can be NULL.
 	SYS_CONSOLE_GETINFO,		//(uint uId, SYSCONSOLEINFO *pOut) -> bool. After this, the next change of the console posts
 								//	a WINDOWEVENT_CONSOLE. False once it was killed, its text is gone then.
 	SYS_CONSOLE_READ,			//(uint uId, uint uLine, uint uCount, ushort *pOut) -> bool. Lines as SYSCONSOLEINFO counts
 								//	them, uWidth characters each: the low byte is the character, the high one its colors.
 	SYS_CONSOLE_SENDKEY,		//(uint uId, const KEYPRESS *pKey) -> bool, false if it ended or does not read its keys.
 	SYS_CONSOLE_BREAK,			//(uint uId) -> bool. CTRL+C, for the program that runs on the console now.
+	SYS_CONSOLE_WAIT,			//(uint uId, uint uTimeout) -> bool. Waits for the next change after SYS_CONSOLE_GETINFO, for a
+								//	host without windows. False if the time was up, CTRL+C came, or there is no such console.
 
 	//Threads of a program. They share its memory, files and console, and run on all CPUs at once. Use CreateThread()
 	//	and the MUTEX and EVENT of "Common/Program/API.h", which only make these calls when a thread has to wait.
@@ -244,6 +247,7 @@ enum SYSCALLNUMBER {
 								//	one datagram, cut off at uMaxBytes, or NET_TIMEOUT / NET_ERROR. pFrom can be NULL.
 
 	//System:
+	SYS_RANDOM_GET,				//(void *pOut, uint uBytes), random numbers that nobody can guess, for keys.
 	SYS_REBOOT,					//() Does not return.
 	SYS_EXIT,					//(int iExitCode) Ends the program, does not return.
 	SYS_ABORT,					//(const char *sReason) Ends the program as crashed, does not return.
@@ -412,9 +416,19 @@ typedef struct _tag_Sys_Console_Info {
 	bool bCursor;		//The cursor is shown.
 	bool bGraphics;		//A program on it uses graphics: it has the whole screen. SYS_PROGRAM_SHOW goes back to it.
 	uint uResult;		//PROGRAM_RUNNING, or how the program ended: PROGRAMRESULT.
+	int iExitCode;		//Once it ended.
 } SYSCONSOLEINFO, *LPSYSCONSOLEINFO;
 
 #define CONSOLE_HISTORY_LINES	500
+#define CONSOLE_MAX_CELLS		(132 * 60)	//The largest console, in characters.
+
+//For SYS_CONSOLE_START.
+typedef struct _tag_Sys_Console_Start {
+	ushort uWidth;		//The size of its screen, 0 for that of the first console. At most CONSOLE_MAX_CELLS together.
+	ushort uHeight;
+	bool bTextOnly;		//It is not on this computer, like over the network: programs on it can not start graphics. The host
+						//	gets no WINDOWEVENT_CONSOLE, use SYS_CONSOLE_WAIT.
+} SYSCONSOLESTART;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Keyboard:

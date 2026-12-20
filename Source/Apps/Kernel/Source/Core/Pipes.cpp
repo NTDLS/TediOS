@@ -83,7 +83,7 @@ uint Pipes::Start(const char *sPath, const char *sArguments, const void *pInput,
 	gPipes = pPipe;
 
 	uint uId = 0;
-	const uint uResult = StartProgram(sPath, sArguments, &uId, false, pPipe);
+	const uint uResult = StartProgram(sPath, sArguments, &uId, false, NULL, pPipe);
 	if(uResult != PROGRAM_EXITED)
 	{
 		Free(pPipe);

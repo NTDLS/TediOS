@@ -128,17 +128,26 @@ Shows the console of another program in this one, like *Cmd*. [ConsoleView](../C
 
 | Member | What it does |
 |---|---|
-| `Start(sPath, sArguments, &uId)` | Like `StartProgram()`, but this program shows its console |
+| `Start(sPath, sArguments, &uId, &Options)` | Like `StartProgram()`, but this program shows its console. Options can be left out |
 | `GetInfo(uId, &Info)` | A `SYSCONSOLEINFO`. `false` once it was killed. The next change after it sends a `WINDOWEVENT_CONSOLE` |
 | `ReadLines(uId, uLine, uCount, pOut)` | Lines of the console, `uWidth` values for each: the low byte is the character, the high one its colors |
 | `SendKey(uId, &Key)` | Gives it a key |
 | `Break(uId)` | Ctrl+C |
+| `WaitForChange(uId, uTimeout)` | For a program without windows: waits for the next change after `GetInfo()`. `false` if the time was up, or the console is gone |
+
+The options are a `SYSCONSOLESTART`. A member that is 0 keeps the normal value:
+
+| Member of `SYSCONSOLESTART` | Meaning |
+|---|---|
+| `uWidth`, `uHeight` | The size of the console, with at most `CONSOLE_MAX_CELLS` (7920) characters. It can not change later |
+| `bTextOnly` | Programs on it can not use graphics, and the host gets no `WINDOWEVENT_CONSOLE`: use `WaitForChange()`. `sshserv` does this |
 
 | Member of `SYSCONSOLEINFO` | Meaning |
 |---|---|
 | `uWidth`, `uHeight` | The size of its screen in characters |
 | `uX`, `uY`, `bCursor` | The cursor, and whether it is shown |
 | `uFirstLine`, `uTopLine` | Lines are counted from the start. The oldest one that is kept, and the first one of the screen |
+| `iExitCode` | The exit code, once it has ended |
 | `bGraphics` | A program on it uses graphics, and has the whole screen |
 | `uResult` | `PROGRAM_RUNNING`, or how it [ended](Programs.md#programresult) |
 

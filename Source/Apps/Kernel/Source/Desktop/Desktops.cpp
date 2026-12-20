@@ -682,7 +682,7 @@ bool Desktops::Initialize(void)
 bool Desktops::Create(uint uWidth, uint uHeight, uint uColor)
 {
 	PROCESS *pProcess = CurrentProcess();
-	if(pProcess->uDesktop || !Consoles::WaitForFront() || !ReserveParts())
+	if(pProcess->uDesktop || !Consoles::CanUseGraphics() || !Consoles::WaitForFront() || !ReserveParts())
 	{
 		return false;
 	}

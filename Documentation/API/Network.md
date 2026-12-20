@@ -83,6 +83,7 @@ extern "C" int ProgramMain(void)
 |---|---|
 | `GetInfo(&Info)` | The card and the addresses, a `SYSNETINFO`. `false` if there is no card |
 | `Configure(&Info)` | A fixed address, from `uIp`, `uMask`, `uGateway` and `uDns` |
+| `WaitForAddress(&Info)` | Waits until the PC has an address, for a server that starts with TediOS. `false` without a network card, or after Ctrl+C |
 | `UseDhcp()` | Asks DHCP for an address, for at most 10 seconds |
 | `Resolve(sName, &uIp)` | The address of a name like `example.com`. Also takes `10.0.0.1` |
 | `Ping(uIp, uTimeout, uSequence)` | Milliseconds, or `NET_TIMEOUT` or `NET_ERROR` |

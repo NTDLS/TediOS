@@ -80,6 +80,13 @@ int CommandShell::Run(void)
 		SetEnv("PATH", DEFAULT_PATH);
 	}
 
+	if(strnicmp(GetArguments(), ONE_COMMAND, strlen(ONE_COMMAND)) == 0)
+	{
+		(void)this->Execute(GetArguments() + strlen(ONE_COMMAND));
+		printf("\n");
+		return this->iExitCode;
+	}
+
 	printf("\n");
 	if(strcmpi(GetArguments(), NO_STARTUP_FILE) != 0)
 	{
@@ -100,7 +107,7 @@ int CommandShell::Run(void)
 		}
 	}
 
-	return true;
+	return 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -456,6 +463,7 @@ bool CommandShell::Execute(const char *sLine)
 {
 	char sCommand[CONSOLE_CMD_SIZE + 1];
 	const char *sArguments;
+	this->iExitCode = 0;
 	ExpandVariables(sLine, sCommand, sizeof(sCommand));
 	if(Trim(sCommand) == 0)
 	{
@@ -593,7 +601,7 @@ bool CommandShell::Execute(const char *sLine)
 		{
 			printf("\nWhich program? Start Program Arguments.");
 		}
-		else if(!this->Files.RunProgram(sArguments, true))
+		else if(!this->Files.RunProgram(sArguments, true, &this->iExitCode))
 		{
 			printf(" - [%s] is not a program.", sArguments);
 		}
@@ -602,8 +610,9 @@ bool CommandShell::Execute(const char *sLine)
 	{
 		DisplayHelp();
 	}
-	else if(!this->Files.Execute(sCommand) && !this->Files.RunProgram(sCommand, false))
+	else if(!this->Files.Execute(sCommand) && !this->Files.RunProgram(sCommand, false, &this->iExitCode))
 	{
+		this->iExitCode = EXIT_UNKNOWN;
 		printf(" - [%s] is an unknown command.", sCommand);
 	}
 

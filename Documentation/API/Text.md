@@ -34,6 +34,7 @@ extern "C" int ProgramMain(void)
 | Function | What it does |
 |---|---|
 | `printf(sFormat, ...)` | To the screen of the program, and the log |
+| `vsnprintf(sOut, uMaxSize, sFormat, args)` | `snprintf()` for a function that has a `...` itself |
 | `snprintf(sOut, uMaxSize, sFormat, ...)` | To a buffer, never more than `uMaxSize` with the 0. Returns the length of the whole text: it was cut off if that is `uMaxSize` or more |
 | `FormatText(Writer, pContext, sFormat, args)` | Calls `Writer(sText, pContext)`, a `TEXTWRITER`, with pieces of the text. For a `printf()` of your own |
 

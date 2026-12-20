@@ -1,7 +1,7 @@
 # Desktop
 
-`desktop` starts the desktop: icons on the background, and a taskbar with the round Task button, a button for each window
-and a clock. Its settings are files in `AppData\Desktop`, next to the folder `Apps` it was started from (`C:\AppData\Desktop`
+`desktop` starts the desktop: icons on the background, and a taskbar with the Task button, a button for each window,
+shortcuts and a clock. Its settings are files in `AppData\Desktop`, next to the folder `Apps` it was started from (`C:\AppData\Desktop`
 for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The folder `AppData` of the source goes to the CD and the USB stick, and
 `install` copies it, only the files that are not there yet: once installed they are yours to change.
 
@@ -9,6 +9,7 @@ for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The folder `AppData` of the sourc
 |---|---|
 | `AppData\Desktop\Contents` | Everything in it is an icon on the desktop. |
 | `AppData\Desktop\Menu` | Everything in it is an item of the Task menu, a folder is a submenu, also in folders (8 deep). |
+| `AppData\Desktop\Taskbar` | Everything in it is an icon on the taskbar, beside the clock. |
 | `AppData\Desktop\Layout.yaml` | Where each icon is. Desktop writes it. |
 
 ## Shortcuts
@@ -25,15 +26,15 @@ icon: Computer          # An icon of System\Icons by its name, or the path of a 
 ```
 
 `icon: Computer` is `System\Icons\Computer_32.png` on the desktop and `Computer_16.png` in the menu: the name is
-without the size. A path, complete or next to the shortcut like `icon: Mine.png`, is one picture, made 32 or 16
-pixels. Without an icon, or when it is not there, a shortcut shows `Window`.
+without the size. On the taskbar it is the one of 24 pixels, or the one of 32 made smaller. An icon in a folder of `System\Icons` has that folder before it: `icon: Games\Dice`. The path of a PNG file, complete or next to the shortcut like `icon: Mine.png`, is one picture, made as large
+as needed. Without an icon, or when it is not there, a shortcut shows `Window`.
 
 A shortcut is read again each time it is opened, so a change works at once. One that can not be read, or names no
 program, still shows, and says what is wrong when it is opened.
 
 ## What else can be there
 
-Contents and Menu can have more than shortcuts:
+These folders can have more than shortcuts:
 
 | | Icon | Opens |
 |---|---|---|
@@ -65,15 +66,20 @@ copied there, renamed or deleted shows at once; F5 reads everything again.
 
 ## The Task menu
 
-Task opens the shortcuts of Menu, read again each time, then `Run...` to start a program by its name, `About Desktop`, and `Exit` to
+Pressing Task opens the shortcuts of Menu, then `Run...` to start a program by its name, `About Desktop`, and `Exit` to
 end Desktop and the programs on it. One click on an item opens it. A folder opens its submenu when the mouse is on it,
 on a click, or with the right arrow; the left arrow or Escape closes it again.
+Pressing Task again closes the menu. Desktop reads the files of Menu when it starts, so that the menu opens at once, and looks every 2 seconds whether they
+have changed.
 
 The Windows key opens the menu from any window, with its first item selected for the arrow keys and Enter. Pressed again, it closes the menu.
 It works when it is released, and not together with another key.
 
 The taskbar has a button for each window of the programs that Desktop started, and of those that they started, like from
 the command line of Cmd. A click activates the window, minimizes it when it is active, and shows it again when it is minimized.
+
+At the left of the clock are the shortcuts of `AppData\Desktop\Taskbar`, up to 16, in the order of their names. One click opens one. Desktop looks at the
+folder every second, so a shortcut that is copied there or deleted shows at once. Task Manager comes with TediOS.
 
 Ctrl+C does not end Desktop. Alt+F1 goes to the shell, and `switch` there comes back.
 
@@ -92,5 +98,8 @@ menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::
 | `CHECK_INTERVAL` | `Background.cpp` | 2000 | Milliseconds between looking at Contents |
 | `TASKBAR_HEIGHT` | `Desktop.h` | 34 | Pixels |
 | `MAX_TASK_BUTTONS` | `Desktop.h` | 32 | Buttons of windows |
+| `MENU_INTERVAL` | `Taskbar.cpp` | 2000 | Milliseconds between looking at Menu |
+| `MAX_SHORTCUTS` | `Desktop.h` | 16 | Shortcuts on the taskbar |
+| `TASKBAR_ICON_SIZE`, `SHORTCUT_WIDTH` | `Taskbar.cpp` | 24, 32 | Pixels of an icon on the taskbar, and of its button |
 | `MAX_MENU_DEPTH` | `Desktop.h` | 8 | Folders in folders in the Task menu |
 | `MAX_PROGRAMS` | `Desktop.h` | 32 | Programs that Desktop started and that still run |

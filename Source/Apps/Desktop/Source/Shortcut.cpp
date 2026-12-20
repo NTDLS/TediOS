@@ -22,6 +22,10 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#define FILES_PER_READ	16	//Much faster than one at a time.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 static bool HasExtension(const char *sName, const char *sExtension)
 {
 	const uint uName = strlen(sName);
@@ -98,6 +102,13 @@ bool DesktopFiles::LoadShortcut(const char *sPath, Shortcut *pOut, char *sError,
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//An icon of System\Icons. Not all have every size: then it is the large one, and who draws it makes it fit.
+static const Image *FindIcon(const char *sName, int iSize)
+{
+	const Image *pIcon = Icons::Get(sName, iSize);
+	return pIcon ? pIcon : Icons::Get(sName, ICONS_LARGE);
+}
+
 //The icon that a shortcut names: one of System\Icons, or a PNG file, complete or next to the shortcut.
 static void ShortcutIcon(DesktopEntry *pEntry, const char *sIcon, int iSize)
 {
@@ -105,9 +116,9 @@ static void ShortcutIcon(DesktopEntry *pEntry, const char *sIcon, int iSize)
 	{
 		return;
 	}
-	if(IndexOf(sIcon, '\\') < 0 && !HasExtension(sIcon, ".png"))
+	if(!HasExtension(sIcon, ".png")) //A name can have a folder of System\Icons before it.
 	{
-		pEntry->pIcon = Icons::Get(sIcon, iSize);
+		pEntry->pIcon = FindIcon(sIcon, iSize);
 		return;
 	}
 	char sPath[PROGRAM_MAX_PATH];
@@ -173,7 +184,7 @@ static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSi
 	}
 	if(!pEntry->pIcon)
 	{
-		pEntry->pIcon = Icons::Get(sDefaultIcon, iIconSize);
+		pEntry->pIcon = FindIcon(sDefaultIcon, iIconSize);
 	}
 }
 
@@ -192,31 +203,36 @@ static bool Before(const DesktopEntry *pA, const DesktopEntry *pB)
 DesktopEntry *DesktopFiles::ReadEntries(const char *sFolder, int iIconSize, uint *pCount)
 {
 	*pCount = 0;
-	DesktopEntry *pEntries = NULL;
-	uint uSpace = 0;
-	SYSFILEINFO Info;
-	uint uPosition = 0;
-	while(FileSystem::ReadFolder(sFolder, &uPosition, &Info, 1) == 1)
+	SYSFILEINFO *pFiles = (SYSFILEINFO *)malloc(FILES_PER_READ * sizeof(SYSFILEINFO));
+	if(!pFiles)
 	{
-		if(*pCount == uSpace)
-		{
-			uSpace += 16;
-			DesktopEntry *pNew = (DesktopEntry *)realloc(pEntries, uSpace * sizeof(DesktopEntry));
-			if(!pNew)
-			{
-				break;
-			}
-			pEntries = pNew;
-		}
-		DesktopEntry *pEntry = &pEntries[*pCount];
-		memset(pEntry, 0, sizeof(DesktopEntry));
-		snprintf(pEntry->sPath, sizeof(pEntry->sPath), "%s\\%s", sFolder, Info.sName);
-		CopyText(pEntry->sFile, sizeof(pEntry->sFile), Info.sName);
-		pEntry->iColumn = -1;
-		pEntry->iRow = -1;
-		Describe(pEntry, &Info, iIconSize);
-		(*pCount)++;
+		return NULL;
 	}
+	DesktopEntry *pEntries = NULL;
+	uint uPosition = 0;
+	uint uFiles;
+	while((uFiles = FileSystem::ReadFolder(sFolder, &uPosition, pFiles, FILES_PER_READ)) != 0 && uFiles != FILE_ERROR)
+	{
+		DesktopEntry *pNew = (DesktopEntry *)realloc(pEntries, (*pCount + uFiles) * sizeof(DesktopEntry));
+		if(!pNew)
+		{
+			break;
+		}
+		pEntries = pNew;
+		for(uint uFile = 0; uFile < uFiles; uFile++)
+		{
+			const SYSFILEINFO *pInfo = &pFiles[uFile];
+			DesktopEntry *pEntry = &pEntries[*pCount];
+			memset(pEntry, 0, sizeof(DesktopEntry));
+			snprintf(pEntry->sPath, sizeof(pEntry->sPath), "%s\\%s", sFolder, pInfo->sName);
+			CopyText(pEntry->sFile, sizeof(pEntry->sFile), pInfo->sName);
+			pEntry->iColumn = -1;
+			pEntry->iRow = -1;
+			Describe(pEntry, pInfo, iIconSize);
+			(*pCount)++;
+		}
+	}
+	free(pFiles);
 
 	//Few entries: an insertion sort is enough.
 	for(uint i = 1; i < *pCount; i++)
@@ -231,6 +247,50 @@ DesktopEntry *DesktopFiles::ReadEntries(const char *sFolder, int iIconSize, uint
 		pEntries[j] = Moving;
 	}
 	return pEntries;
+}
+
+//Adds the files in a folder to the hash, and those in its folders down to uDepth.
+static uint AddSignature(const char *sFolder, uint uDepth, uint uHash)
+{
+	SYSFILEINFO *pFiles = (SYSFILEINFO *)malloc(FILES_PER_READ * sizeof(SYSFILEINFO));
+	if(!pFiles)
+	{
+		return uHash;
+	}
+	uint uPosition = 0;
+	uint uFiles;
+	while((uFiles = FileSystem::ReadFolder(sFolder, &uPosition, pFiles, FILES_PER_READ)) != 0 && uFiles != FILE_ERROR)
+	{
+		for(uint uFile = 0; uFile < uFiles; uFile++)
+		{
+			const SYSFILEINFO *pInfo = &pFiles[uFile];
+			for(const char *p = pInfo->sName; *p; p++)
+			{
+				uHash = uHash * 33 + (byte)*p;
+			}
+			uHash = uHash * 33 + pInfo->uSize;
+			const byte *pTime = (const byte *)&pInfo->Modified;
+			for(uint i = 0; i < sizeof(pInfo->Modified); i++)
+			{
+				uHash = uHash * 33 + pTime[i];
+			}
+			if(uDepth > 0 && (pInfo->uAttributes & FILEATTRIB_FOLDER))
+			{
+				char sPath[PROGRAM_MAX_PATH];
+				snprintf(sPath, sizeof(sPath), "%s\\%s", sFolder, pInfo->sName);
+				uHash = AddSignature(sPath, uDepth - 1, uHash * 33 + 1) * 33 + 2; //So that a file that moves to another folder counts.
+			}
+		}
+	}
+	free(pFiles);
+	return uHash;
+}
+
+uint DesktopFiles::Signature(const char *sSub, bool bSubFolders)
+{
+	char sFolder[PROGRAM_MAX_PATH];
+	DesktopFiles::Folder(sSub, sFolder);
+	return AddSignature(sFolder, bSubFolders ? MAX_MENU_DEPTH - 1 : 0, 5381);
 }
 
 void DesktopFiles::FreeEntries(DesktopEntry *pEntries, uint uCount)
@@ -278,7 +338,7 @@ static bool StartIn(const char *sProgram, const char *sArguments, const char *sF
 		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
 		return false;
 	}
-	printf("Desktop: started %s, program %u\n", sPath, uId);
+	//printf("Desktop: started %s, program %u\n", sPath, uId);
 	pTaskbar->Started(uId);
 	return true;
 }
