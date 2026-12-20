@@ -89,6 +89,7 @@ Everything about the kernel can be skipped when writing a program.
 | [Associations](../Libraries/Associations.md) | Which program opens a file, "Open with" |
 | [UI](../Libraries/UI.md) | Drawing the whole screen yourself |
 | [SHA1 and CRC-32](../Libraries/Hashes.md) | Hashes |
+| [Crypto](../Libraries/Crypto.md) | Keys, signatures and encryption |
 
 ### [Kernel](../Kernel/README.md)
 

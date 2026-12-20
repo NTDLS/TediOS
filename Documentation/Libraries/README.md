@@ -22,9 +22,25 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" MYAPP Forms Imaging Data
 | [Web](Web.md) | Programs that make a page of the web server | `Web` | `Web/WebRequest.h` |
 | [UI](UI.md) | The whole screen, without forms | `UI` | `UI/Canvas.h`, `UI/Dialogs.h` |
 | [SHA1](Hashes.md) | SHA1 hashes | `SHA1` | `SHA1/SHA1.h` |
+| [Crypto](Crypto.md) | Keys, signatures, encryption, SHA-256 and SHA-512 | `TweetNaCl Crypto` | `TweetNaCl/NaCl.h`, `Crypto/ChaCha20.h`, `Crypto/Sha256.h` |
+| [ServiceLog](#the-log-of-a-service) | The log of a program in the background | `ServiceLog` | `ServiceLog/ServiceLog.h` |
+| [Base64](Crypto.md#base64) | Bytes as text | Nothing | `Base64.h` |
 | [CRC-32](Hashes.md#crc-32) | Checksums | Nothing | `Crc32.h` |
 
 A program can name seven at most. Paths for `#include` start with `../../../Common/`.
+
+## The log of a service
+
+`ServiceLog` is for programs that run in the background, like `webserv` and `sshserv`:
+
+```cpp
+ServiceLog Log("MyServer", true);		//AppData\MyServer\Log.txt. With false, only the console.
+Log.Write("Started", true);				//Adds the time. With false, not on the console.
+Log.Flush(false);						//Call this often: it writes to the file about once a second.
+Log.Flush(true);						//At the end: everything, now.
+```
+
+Several threads can use it. At 1 MB (`LOG_MAX_FILE`) the file becomes `LogOld.txt`, and a new one starts.
 
 ## A library of your own
 

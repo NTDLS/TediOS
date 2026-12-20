@@ -47,6 +47,7 @@ Compiled into every program, and most of it into the kernel:
 | `STDLib`, `String`, `sprintf`, `float`, `Math`, `VAList.H`, `Types.h` | What a standard library would have | [Text and numbers](../API/Text.md) |
 | `setjmp`, `memcpy.S`, `memset.S`, `memmove.S` | Parts in assembly | |
 | `Crc32` | CRC-32 | [Hashes](../Libraries/Hashes.md) |
+| `Base64` | Bytes as text | [Base64](../Libraries/Crypto.md#base64) |
 | `OS.h` | `OS_NAME` and `OS_VERSION` | |
 | `Toolchain.bat`, `BuildProgram.bat` | For the build | [Building](Building.md) |
 
@@ -67,6 +68,9 @@ Libraries, which a program names in its `Build.bat`:
 | `Cards` | Card games for one player | [Cards](../Libraries/Cards.md) |
 | `Packets` | Messages over TCP | [Packets](../Libraries/Packets.md) |
 | `SHA1` | SHA1 hashes | [Hashes](../Libraries/Hashes.md) |
+| `TweetNaCl` | Keys, signatures and passwords. [TweetNaCl](https://tweetnacl.cr.yp.to/) is from others, unchanged | [Crypto](../Libraries/Crypto.md) |
+| `Crypto` | SHA-256 and ChaCha20, also in the kernel | [Crypto](../Libraries/Crypto.md) |
+| `ServiceLog` | The log of a program in the background | [ServiceLog](../Libraries/README.md#the-log-of-a-service) |
 | `Associations` | Which program opens a file | [Associations](../Libraries/Associations.md) |
 | `UI` | The whole screen, without forms | [UI](../Libraries/UI.md) |
 

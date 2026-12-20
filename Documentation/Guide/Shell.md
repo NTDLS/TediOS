@@ -90,18 +90,22 @@ skipped. This is what comes with TediOS:
 REM Commands that run when TediOS starts. Remove REM from a line to use it.
 path C:\Tools;%PATH%
 REM start webserv
+REM start sshserv
 start scheduler
 desktop
 ```
 
 So TediOS starts with the desktop. Remove the last line to start with the shell. Things to add: `ipconfig /static ...` for a fixed
-address, or `start fileserv`, before `desktop`.
+address, or `start fileserv`, before `desktop`. `sshserv` needs [a password or a key](Programs.md#sshserv) first.
 
 Use `start` for a program that keeps running, like a server: it gets a console of its own in the background, and the next line runs at
 once. Without `start`, the lines after it wait until it has ended. `ps` shows its id, `switch` its text, and `kill` ends it.
 
 The file comes from `FileSystem\System` of the source. `install` does not replace one that is there. Without a disk `C:` it does not run,
 and the `PATH` is `C:\Apps;D:\Apps;X:\Apps`. The shell in *Cmd* does not run it either: `shell NOSTARTUP` leaves it out.
+
+`shell /C <command>` runs one command and ends, with the exit code of the program. It is 127 for an unknown command, and 126 if the program
+could not be started or crashed. `sshserv` uses this.
 
 There are no batch files otherwise: no `if`, no `goto`, and a `.BAT` file can not be started.
 
@@ -114,6 +118,7 @@ There are no batch files otherwise: no `if`, no `goto`, and a `.BAT` file can no
 | `CONSOLE_CMD_SIZE` | 512 | The longest line |
 | `STARTUP_FILE` | `C:\System\AUTOEXEC.BAT` | What runs at the start |
 | `NO_STARTUP_FILE` | `NOSTARTUP` | The argument that leaves it out |
+| `ONE_COMMAND` | `/C ` | The argument to run one command |
 | `DEFAULT_PATH` | `C:\Apps;D:\Apps;X:\Apps` | The `PATH` before the startup file |
 | `DIR_ENTRIES_PER_CALL` | 16 | How many files `dir` asks for at once |
 | `COPY_BUFFER_SIZE` | 32768 | How much `copy` reads at once |

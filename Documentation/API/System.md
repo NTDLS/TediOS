@@ -27,6 +27,11 @@ not give memory back to the kernel until the program ends. It can use all the me
 | `Abort(sReason)` | Ends it as crashed, with a message |
 | `Reboot()` | Restarts the PC, at once. Save and close files first |
 
+## Random numbers
+
+`GetRandomBytes(pOut, uBytes)` gives random numbers that nobody can guess, for keys and passwords. The kernel makes them from the moments of
+interrupts and from the `rdrand` of the processor. For a game, `rand()` is enough and faster.
+
 ## The memory of the PC
 
 `GetMemoryInfo(&Info)` fills a `SYSMEMORYINFO`:

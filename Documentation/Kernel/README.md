@@ -22,6 +22,7 @@ network and the desktops are all in it. It is 64-bit, like the programs. These r
 | | `Scheduler`, `Smp`, `ApStart.asm` | Threads and waiting, and the other CPUs |
 | | `Loader` | Loads and runs programs: processes and their threads |
 | | `Pipes` | The text of a program, for the program that started it |
+| | `Random` | [Random numbers](../API/System.md#random-numbers) that nobody can guess |
 | | `SysCall` | Every system call |
 | | `Paging`, `MemoryManager` | Address spaces, and the memory of the PC |
 | | `GDT`, `IDT`, `ISR`, `IRQ` | Tables of the processor, errors of programs, interrupts |

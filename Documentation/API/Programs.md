@@ -42,7 +42,7 @@ extern "C" int ProgramMain(void)
 
 | Function | What it does |
 |---|---|
-| `RunProgram(sPath, sArguments)` | Runs it on the console of this program, and returns when it has ended, with a [result](#programresult) |
+| `RunProgram(sPath, sArguments, &iExitCode)` | Runs it on the console of this program, and returns when it has ended, with a [result](#programresult). The exit code can be left out |
 | `StartProgram(sPath, sArguments, &uId)` | Starts it at the same time, on a console of its own. `PROGRAM_EXITED` means that it started |
 | `WaitProgram(uId, uTimeout, &iExitCode)` | Waits until it has ended. `PROGRAM_RUNNING` if the time was up, or after Ctrl+C |
 | `KillProgram(uId)` | Ends it, and the programs that it runs |
