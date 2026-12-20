@@ -16,7 +16,8 @@
 
 #define COLOR_LINK			RGB(0, 0, 200)
 #define COLOR_LINK_HOVER	RGB(200, 60, 0)
-#define SCROLL_STEP			48		//Pixels of an arrow key or a step of the wheel.
+#define SCROLL_STEP			48		//Pixels of an arrow key.
+#define WHEEL_LINE			16		//Pixels of each line that a step of the wheel scrolls.
 #define MAX_SHEETS			32
 #define MAX_PICTURES		500
 
@@ -69,7 +70,7 @@ void PageCanvas::OnMouseLeave(void)
 
 bool PageCanvas::OnMouseWheel(const MOUSEEVENT *pMouse)
 {
-	const int iMove = pMouse->iWheel * SCROLL_STEP;
+	const int iMove = pMouse->iWheel * Application::Prefs()->WheelLines() * WHEEL_LINE;
 	const bool bAcross = (pMouse->uModifiers & KEYMOD_SHIFT) != 0;
 	this->pView->UserScroll(this->pView->iScrollX + (bAcross ? iMove : 0), this->pView->iScrollY + (bAcross ? 0 : iMove));
 	return true;

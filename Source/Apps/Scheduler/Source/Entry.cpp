@@ -53,23 +53,25 @@ static void PrintColumn(const char *sText, uint uWidth)
 	}
 }
 
-static void PrintTask(const char *sName, const char *sNext, const char *sCron)
+static void PrintTask(const char *sName, const char *sNext, uint uNextWidth, const char *sCron)
 {
 	PrintColumn(sName, 18);
-	PrintColumn(sNext, 16);
+	PrintColumn(sNext, uNextWidth);
 	PrintColumn(sCron, 16);
 }
 
 static void ShowTasks(TaskList *pTasks)
 {
 	const MINUTE Now = CurrentMinute();
-	PrintTask("Name", "Next", "Cron");
+	const Preferences Prefs;
+	const uint uNextWidth = Prefs.FileTimeWidth();
+	PrintTask("Name", "Next", uNextWidth, "Cron");
 	printf("Program\n");
 	for(uint uTask = 0; uTask < pTasks->Count(); uTask++)
 	{
 		const TASK *pTask = pTasks->Task(uTask);
 		MINUTE Next;
-		char sNext[24];
+		char sNext[PREFERENCES_TEXT_SIZE];
 		if(!pTask->bEnabled)
 		{
 			strcpy(sNext, "Off");
@@ -80,12 +82,13 @@ static void ShowTasks(TaskList *pTasks)
 		}
 		else if(pTask->Cron.Next(&Now, &Next))
 		{
-			snprintf(sNext, sizeof(sNext), "%04d-%02d-%02d %02d:%02d", Next.iYear, Next.iMonth, Next.iDay, Next.iHour, Next.iMinute);
+			const SYSFILETIME NextTime = { (ushort)Next.iYear, (byte)Next.iMonth, (byte)Next.iDay, (byte)Next.iHour, (byte)Next.iMinute, 0, 0 };
+			Prefs.FormatFileTime(&NextTime, sNext, sizeof(sNext));
 		}
 		else{
 			strcpy(sNext, "Never");
 		}
-		PrintTask(pTask->sName, sNext, pTask->sCron);
+		PrintTask(pTask->sName, sNext, uNextWidth, pTask->sCron);
 		printf("%s %s\n", pTask->sProgram, pTask->sArguments);
 	}
 	printf("%u tasks.\n", pTasks->Count());

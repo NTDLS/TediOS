@@ -1,0 +1,4 @@
+# The settings of Desktop. It sees a change within two seconds.
+
+# The color of the desktop: red, green and blue, each from 00 to FF. In quotes, because # starts a comment.
+color: "#306080"

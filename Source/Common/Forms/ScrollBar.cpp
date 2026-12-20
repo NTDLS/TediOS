@@ -9,6 +9,7 @@
 
 #include "../STDLib.H"
 #include "ScrollBar.h"
+#include "Application.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -201,7 +202,7 @@ bool ScrollBar::OnMouseWheel(const MOUSEEVENT *pMouse)
 	{
 		return false;
 	}
-	this->ScrollTo(this->iValue + pMouse->iWheel * 3 * this->iSmallChange);
+	this->ScrollTo(this->iValue + pMouse->iWheel * Application::Prefs()->WheelLines() * this->iSmallChange);
 	return true;
 }
 

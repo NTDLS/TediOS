@@ -31,7 +31,6 @@ char MenuKeyLetter(uint uKey); //In Menu.cpp.
 #define TITLE_BUTTON_WIDTH	34
 #define SIZABLE_BORDER		4
 #define CORNER_SIZE			16	//A corner of the frame resizes both ways.
-#define DOUBLE_CLICK_TIME	500
 #define DRAG_DISTANCE		5		//Pixels that an item moves before it is dragged.
 
 //For SendMouse().
@@ -959,7 +958,7 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 		if(uHit == HIT_CAPTION)
 		{
 			const uint uNow = GetTickCount();
-			if(this->bCanMaximize && this->uLastTitleClick && uNow - this->uLastTitleClick < DOUBLE_CLICK_TIME)
+			if(this->bCanMaximize && this->uLastTitleClick && uNow - this->uLastTitleClick < Application::Prefs()->DoubleClickTime())
 			{
 				this->uLastTitleClick = 0;
 				(this->uState == WINDOWSTATE_MAXIMIZED) ? this->Restore() : this->Maximize();
@@ -1095,7 +1094,7 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 		if(bInside && bLeft && (uReleased & MOUSEBUTTON_LEFT))
 		{
 			const uint uNow = GetTickCount();
-			const bool bDouble = (this->pLastClick == pControl && uNow - this->uLastClick < DOUBLE_CLICK_TIME);
+			const bool bDouble = (this->pLastClick == pControl && uNow - this->uLastClick < Application::Prefs()->DoubleClickTime());
 			this->pLastClick = bDouble ? NULL : pControl;
 			this->uLastClick = uNow;
 			pControl->PerformClick();

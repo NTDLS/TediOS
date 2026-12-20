@@ -10,6 +10,7 @@
 #include "../STDLib.H"
 #include "../String.H"
 #include "ConsoleView.h"
+#include "Application.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -216,7 +217,7 @@ void ConsoleView::OnScroll(Component *pSender)
 
 bool ConsoleView::OnMouseWheel(const MOUSEEVENT *pMouse)
 {
-	this->Bar.SetValue(this->Bar.Value() + pMouse->iWheel * 3);
+	this->Bar.SetValue(this->Bar.Value() + pMouse->iWheel * Application::Prefs()->WheelLines());
 	this->OnScroll(&this->Bar);
 	return true;
 }

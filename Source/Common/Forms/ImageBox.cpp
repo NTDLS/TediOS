@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "ImageBox.h"
+#include "Application.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -325,10 +326,10 @@ bool ImageBox::OnMouseWheel(const MOUSEEVENT *pMouse)
 	}
 	else if(pMouse->uModifiers & KEYMOD_SHIFT)
 	{
-		this->ScrollBy(pMouse->iWheel * 3 * SCROLL_STEP, 0);
+		this->ScrollBy(pMouse->iWheel * Application::Prefs()->WheelLines() * SCROLL_STEP, 0);
 	}
 	else{
-		this->ScrollBy(0, pMouse->iWheel * 3 * SCROLL_STEP);
+		this->ScrollBy(0, pMouse->iWheel * Application::Prefs()->WheelLines() * SCROLL_STEP);
 	}
 	return true;
 }

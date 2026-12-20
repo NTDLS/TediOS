@@ -32,11 +32,12 @@ static bool gInitialized;
 static bool gToldNoDesktop;		//The message is shown once.
 static int gDesktopWidth;
 static int gDesktopHeight;
+static Preferences *gPreferences;	//NULL until Prefs().
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Application::CreateDesktop(void)
+bool Application::CreateDesktop(uint uColor)
 {
 	SYSDESKTOPINFO Info;
 	if(Desktop::GetInfo(&Info))
@@ -56,7 +57,7 @@ bool Application::CreateDesktop(void)
 				uHeight = Mode.uHeight;
 			}
 		}
-		if(!uWidth || !Desktop::Create(uWidth, uHeight, COLOR_DESKTOP))
+		if(!uWidth || !Desktop::Create(uWidth, uHeight, uColor))
 		{
 			printf("There is no graphics mode for a desktop.\n");
 			return false;
@@ -92,6 +93,15 @@ bool Application::Initialize(void)
 	Keyboard::KillCommand(false);
 	gInitialized = true;
 	return true;
+}
+
+Preferences *Application::Prefs(void)
+{
+	if(!gPreferences)
+	{
+		gPreferences = new Preferences();
+	}
+	return gPreferences;
 }
 
 int Application::DesktopWidth(void)
@@ -209,6 +219,10 @@ bool ApplicationLoop::HandleOne(void)
 			return true;
 		}
 		return !Keyboard::KillCommand(); //Else the time was up, for a timer.
+	}
+	if(Event.uType == WINDOWEVENT_ACTIVATED)
+	{
+		Application::Prefs()->Refresh();
 	}
 	if(Event.uType == WINDOWEVENT_DESKTOP)
 	{

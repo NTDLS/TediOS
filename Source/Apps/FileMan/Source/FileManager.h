@@ -12,6 +12,7 @@
 
 #include "../../../Common/Types.H"
 #include "../../../Common/SysCall.H"
+#include "../../../Common/Program/API/Preferences.h"
 
 #include "../../../Common/UI/Canvas.h"
 #include "../../../Common/UI/Dialogs.h"
@@ -31,7 +32,6 @@
 #define TREE_INDENT			16
 #define LABEL_HEIGHT		20
 
-#define DOUBLE_CLICK_MS		500
 #define DRAG_DISTANCE		5
 
 //The other colors are in "Common/UI/Theme.h".
@@ -232,6 +232,7 @@ private:
 
 	//Mouse:
 	uint uLastClickTicks;
+	Preferences Prefs;
 	int iLastClickItem;
 	bool bLastClickTree;
 	bool bPressPending;		//A button is down on an item, which may become a drag.

@@ -1,0 +1,4 @@
+# The settings of ntptime, read each time that it runs.
+
+# The time server when none is given: ntptime time.windows.com
+server: pool.ntp.org

@@ -1,11 +1,23 @@
 # The settings of the user for all programs. The settings of one program are in AppData\<program>.
-# Programs see a change at once, or the next time that they start.
+# Programs see a change at once, when you click one of their windows, or the next time that they start.
 
-# How the time is shown, as in C#. Everything else is shown as it is here.
-#   hh or h    The hour from 1 to 12, with or without a zero in front
-#   HH or H    The hour from 0 to 23
-#   mm or m    The minutes
-#   ss or s    The seconds
+# How the time and the date are shown, as in C#. Everything else is shown as it is here, also what is between two '.
+#   hh or h    The hour from 1 to 12, with or without a zero in front. HH or H: from 0 to 23
+#   mm, ss     The minutes and the seconds. m, s: without a zero in front
 #   tt         AM or PM
+#   yyyy, yy   The year, with four or two digits
+#   MMMM, MMM  The name of the month, or its first three letters. MM or M: its number
+#   dddd, ddd  The name of the day, or its first three letters. dd or d: the day of the month
 shortTime: hh:mm tt
 longTime: hh:mm:ss tt
+shortDate: yyyy-MM-dd
+longDate: dddd, MMMM d, yyyy
+
+# How far the clock is ahead of UTC in winter, like -05:00 for New York and +01:00 for Berlin. The clock itself is not changed.
+timeZone: +00:00
+# When it is an hour more: us for the rules of the USA and Canada, eu for those of Europe, or none.
+summerTime: none
+
+# The mouse: the longest time between the clicks of a double click, in milliseconds, and the lines that a step of the wheel scrolls.
+doubleClickTime: 500
+wheelLines: 3

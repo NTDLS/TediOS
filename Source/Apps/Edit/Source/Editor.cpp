@@ -1095,7 +1095,7 @@ void Editor::HandleMouse(MOUSEEVENT *pEvent)
 
 	if(pEvent->iWheel)
 	{
-		this->ScrollTo(this->iTopLine + pEvent->iWheel * WHEEL_LINES, this->iLeftColumn);
+		this->ScrollTo(this->iTopLine + pEvent->iWheel * this->Prefs.WheelLines(), this->iLeftColumn);
 	}
 
 	const ushort uPressed = pEvent->uChanged & pEvent->uButtons;
@@ -1174,7 +1174,7 @@ void Editor::HandleTextPress(MOUSEEVENT *pEvent)
 	}
 
 	const uint uTicks = GetTickCount();
-	const bool bDouble = !bShift && uTicks - this->uLastClickTicks < DOUBLE_CLICK_MS
+	const bool bDouble = !bShift && uTicks - this->uLastClickTicks < this->Prefs.DoubleClickTime()
 		&& Document::Compare(Pos, this->LastClick) == 0;
 	this->uLastClickTicks = bDouble ? 0 : uTicks;
 	this->LastClick = Pos;

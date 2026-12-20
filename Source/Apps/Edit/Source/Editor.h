@@ -12,6 +12,7 @@
 
 #include "../../../Common/Types.H"
 #include "../../../Common/SysCall.H"
+#include "../../../Common/Program/API/Preferences.h"
 #include "../../../Common/UI/Canvas.h"
 #include "../../../Common/UI/Dialogs.h"
 
@@ -26,8 +27,6 @@
 #define STATUS_HEIGHT		20
 #define SCROLLBAR_SIZE		14
 #define TEXT_MARGIN			4	//Pixels between the gutter or the left edge and the text.
-#define DOUBLE_CLICK_MS		500
-#define WHEEL_LINES			3
 #define MAX_FILE_SIZE		(8 * 1024 * 1024)
 
 //The colors of the text are the blue of the old Edit, the rest is in "Common/UI/Theme.h".
@@ -182,6 +181,7 @@ private:
 	DRAGPART Drag;
 	int iDragOffset;		//Where in the thumb it was taken, in pixels.
 	uint uLastClickTicks;
+	Preferences Prefs;
 	TEXTPOS LastClick;
 	int iOpenMenu;			//The highlighted title in the menu bar, -1 for none.
 };

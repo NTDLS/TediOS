@@ -322,13 +322,6 @@ bool FileCommands::RunProgram(const char *sCommand, bool bStart, int *pExitCode)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Prints a number with zeros in front, to the width of two digits.
-static void PrintTwoDigits(uint uValue)
-{
-	printf("%s%u", uValue < 10 ? "0" : "", uValue);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void FileCommands::List(const char *sPath)
 {
@@ -344,6 +337,9 @@ void FileCommands::List(const char *sPath)
 	uint uBytes = 0;
 	uint uCount;
 	char sSize[64];
+	char sTime[PREFERENCES_TEXT_SIZE];
+	const Preferences Prefs;
+	const uint uTimeWidth = Prefs.FileTimeWidth();
 	bool bCancel = false;
 
 	Keyboard::KillCommand(false);
@@ -362,14 +358,12 @@ void FileCommands::List(const char *sPath)
 		{
 			SYSFILEINFO *pFile = &pInfo[uIndex];
 
-			printf("%u-", pFile->Modified.uYear);
-			PrintTwoDigits(pFile->Modified.uMonth);
-			Console::PutCh('-');
-			PrintTwoDigits(pFile->Modified.uDay);
-			Console::PutCh(' ');
-			PrintTwoDigits(pFile->Modified.uHour);
-			Console::PutCh(':');
-			PrintTwoDigits(pFile->Modified.uMinute);
+			Prefs.FormatFileTime(&pFile->Modified, sTime, sizeof(sTime));
+			Console::PutS(sTime);
+			for(uint uLength = strlen(sTime); uLength < uTimeWidth; uLength++)
+			{
+				Console::PutCh(' ');
+			}
 
 			if(pFile->uAttributes & FILEATTRIB_FOLDER)
 			{

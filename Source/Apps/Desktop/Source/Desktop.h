@@ -38,6 +38,7 @@
 #define DESKTOP_MENU		"Menu"
 #define DESKTOP_TASKBAR		"Taskbar"
 #define DESKTOP_LAYOUT		"Layout.yaml"
+#define DESKTOP_SETTINGS	"Settings.yaml"
 
 class Taskbar;
 
@@ -75,6 +76,9 @@ namespace DesktopFiles {
 	//A folder of AppData\Desktop, like "C:\AppData\Desktop\Menu": next to the folder of Desktop, or on C:.
 	//sSub NULL for AppData\Desktop itself.
 	void Folder(const char *sSub, char *sOut);
+
+	//The color of the desktop in Settings.yaml, COLOR_DESKTOP if there is none.
+	uint Color(void);
 
 	//False with the reason in sError when it can not be read or names no program.
 	bool LoadShortcut(const char *sPath, Shortcut *pOut, char *sError, uint uErrorSize);
@@ -195,7 +199,6 @@ private:
 	ContextMenu Menu;
 	Label Clock;
 	int iClockWidth;
-	Preferences Prefs;
 	Timer Ticker;
 	RunForm Run;
 
@@ -248,6 +251,7 @@ private:
 	void Place(void);							//Gives the entries without a place the first free cells.
 	void LoadLayout(void);
 	bool SaveLayout(void);
+	void CheckSettings(void);					//Reads Settings.yaml if it has changed.
 	void DrawEntry(Painter *pPainter, const DesktopEntry *pEntry, int iX, int iY, bool bSelected, uint uOpacity);
 	void OnCheck(Component *pSender);
 	void OnOpen(Component *pSender);
@@ -258,7 +262,9 @@ private:
 	uint uCount;
 	int iSelected;			//-1 for none.
 	uint uSignature;
-	Timer Checker;			//Looks for new files in Contents.
+	uint uSettingsSize;		//Of Settings.yaml when it was read, 0 without the file.
+	SYSFILETIME SettingsTime;
+	Timer Checker;			//Looks for new files in Contents, and at Settings.yaml.
 	ContextMenu Menu;		//Of the icon that is selected.
 	OpenWithMenu OpenWith;
 

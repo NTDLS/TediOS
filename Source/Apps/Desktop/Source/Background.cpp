@@ -37,7 +37,7 @@
 #define COLOR_LABEL			RGB(255, 255, 255)
 #define COLOR_LABEL_SHADOW	RGB(16, 32, 48)
 #define COLOR_DROP			RGB(200, 220, 240)
-#define COLOR_DESKTOP_NAME	RGB(120, 160, 192)
+#define NAME_CONTRAST		64		//How much lighter the name in the corner is than the desktop, or darker on a light one.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -54,7 +54,10 @@ IconView::IconView(Taskbar *pTaskbar)
 	this->iMouseX = this->iMouseY = 0;
 	this->iGrabX = this->iGrabY = 0;
 	this->iPressedEntry = -1;
+	this->uSettingsSize = 0;
+	memset(&this->SettingsTime, 0, sizeof(this->SettingsTime));
 	this->SetBackColor(COLOR_DESKTOP);
+	this->CheckSettings();
 	this->SetTabStop(true);
 
 	this->Menu.Add("&Open", this, &IconView::OnOpen);
@@ -283,6 +286,7 @@ void IconView::Reload(void)
 
 void IconView::OnCheck(Component *pSender)
 {
+	this->CheckSettings();
 	if(!this->bPressed && DesktopFiles::Signature(DESKTOP_CONTENTS) != this->uSignature)
 	{
 		this->Reload();
@@ -358,11 +362,44 @@ void IconView::DrawEntry(Painter *pPainter, const DesktopEntry *pEntry, int iX, 
 	}
 }
 
+//The color of the name in the corner.
+static uint NameColor(uint uBack)
+{
+	const bool bLight = ((uBack >> 16) & 0xFF) + ((uBack >> 8) & 0xFF) + (uBack & 0xFF) > 3 * 160;
+	uint uColor = 0;
+	for(int iShift = 0; iShift <= 16; iShift += 8)
+	{
+		int iPart = (int)((uBack >> iShift) & 0xFF) + (bLight ? -NAME_CONTRAST : NAME_CONTRAST);
+		iPart = (iPart < 0) ? 0 : (iPart > 255) ? 255 : iPart;
+		uColor |= (uint)iPart << iShift;
+	}
+	return uColor;
+}
+
+void IconView::CheckSettings(void)
+{
+	char sPath[PROGRAM_MAX_PATH];
+	SYSFILEINFO Info;
+	DesktopFiles::Folder(DESKTOP_SETTINGS, sPath);
+	if(!FileSystem::GetFileInfo(sPath, &Info))
+	{
+		memset(&Info, 0, sizeof(Info));
+	}
+	if(Info.uSize != this->uSettingsSize || memcmp(&Info.Modified, &this->SettingsTime, sizeof(this->SettingsTime)) != 0)
+	{
+		this->uSettingsSize = Info.uSize;
+		this->SettingsTime = Info.Modified;
+		this->SetBackColor(DesktopFiles::Color());
+		this->Invalidate();
+	}
+}
+
 void IconView::OnPaint(Painter *pPainter)
 {
-	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_DESKTOP);
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, this->BackColor());
 	const char *sName = "TediOS Desktop";
-	pPainter->DrawText(this->iWidth - Painter::TextWidth(sName) - 12, this->iHeight - LINE_HEIGHT - 8, sName, COLOR_DESKTOP_NAME);
+	pPainter->DrawText(this->iWidth - Painter::TextWidth(sName) - 12, this->iHeight - LINE_HEIGHT - 8, sName,
+		NameColor(this->BackColor()));
 
 	for(uint i = 0; i < this->uCount; i++)
 	{
@@ -544,13 +581,12 @@ Background::Background(Taskbar *pTaskbar)
 	this->SetShowInTaskbar(false);
 	this->SetCanClose(false);
 	this->SetMinimumSize(1, 1);
-	this->SetBackColor(COLOR_DESKTOP);
 	this->Add(&this->View);
 }
 
 void Background::OnPaint(Painter *pPainter)
 {
-	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_DESKTOP);
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, this->View.BackColor());
 }
 
 void Background::OnResize(void)

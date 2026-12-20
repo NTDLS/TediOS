@@ -120,7 +120,7 @@ extern "C" int ProgramMain(void)
 		printf("Desktop is running already: start programs with Task, Run...\n");
 		return 1;
 	}
-	if(!Application::CreateDesktop())
+	if(!Application::CreateDesktop(DesktopFiles::Color()))
 	{
 		return 1;
 	}

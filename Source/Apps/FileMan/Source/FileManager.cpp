@@ -204,7 +204,7 @@ void FileManager::Layout(void)
 	this->iListRows = (this->iPaneBottom - this->iListRowsTop - 4) / ROW_HEIGHT;
 
 	const int iListRight = this->iWidth - SCROLL_WIDTH;
-	this->iDateX = iListRight - 8 - 16 * GRAPHICS_FONT_WIDTH;
+	this->iDateX = iListRight - 8 - (int)this->Prefs.FileTimeWidth() * GRAPHICS_FONT_WIDTH;
 	this->iSizeRight = this->iDateX - 24;
 	this->iNameWidth = this->iSizeRight - 12 * GRAPHICS_FONT_WIDTH - (this->iListX + 26);
 
@@ -448,13 +448,9 @@ void FileManager::DrawList(void)
 			this->Screen.DrawText(this->iSizeRight - (int)strlen(sText) * GRAPHICS_FONT_WIDTH, iY + 1, sText, uText, 1);
 		}
 
-		const SYSFILETIME *pTime = &pItem->Info.Modified;
-		if(pTime->uYear)
-		{
-			snprintf(sText, sizeof(sText), "%04u-%02u-%02u %02u:%02u",
-				pTime->uYear, pTime->uMonth, pTime->uDay, pTime->uHour, pTime->uMinute);
-			this->Screen.DrawText(this->iDateX, iY + 1, sText, uText, 1);
-		}
+		char sModified[PREFERENCES_TEXT_SIZE];
+		this->Prefs.FormatFileTime(&pItem->Info.Modified, sModified, sizeof(sModified));
+		this->Screen.DrawText(this->iDateX, iY + 1, sModified, uText, 1);
 	}
 
 	this->DrawScrollBar(this->iWidth - SCROLL_WIDTH, this->iListRowsTop, this->iPaneBottom - this->iListRowsTop,
@@ -950,7 +946,7 @@ void FileManager::HandleLeftDown(const MOUSEEVENT *pEvent)
 		this->bDirty = true;
 
 		const int iArrowX = 4 + this->pNodes[iNode].uDepth * TREE_INDENT;
-		const bool bDouble = this->bLastClickTree && this->iLastClickItem == iNode && uTicks - this->uLastClickTicks < DOUBLE_CLICK_MS;
+		const bool bDouble = this->bLastClickTree && this->iLastClickItem == iNode && uTicks - this->uLastClickTicks < this->Prefs.DoubleClickTime();
 		this->bLastClickTree = true;
 		this->iLastClickItem = bDouble ? -1 : iNode;
 		this->uLastClickTicks = uTicks;
@@ -990,7 +986,7 @@ void FileManager::HandleLeftDown(const MOUSEEVENT *pEvent)
 		return;
 	}
 
-	const bool bDouble = !this->bLastClickTree && this->iLastClickItem == iItem && uTicks - this->uLastClickTicks < DOUBLE_CLICK_MS;
+	const bool bDouble = !this->bLastClickTree && this->iLastClickItem == iItem && uTicks - this->uLastClickTicks < this->Prefs.DoubleClickTime();
 	this->bLastClickTree = false;
 	this->iLastClickItem = bDouble ? -1 : iItem;
 	this->uLastClickTicks = uTicks;
@@ -1138,10 +1134,10 @@ void FileManager::HandleWheel(const MOUSEEVENT *pEvent)
 {
 	if(pEvent->iX < this->iTreeWidth)
 	{
-		this->ScrollTree(pEvent->iWheel * 3);
+		this->ScrollTree(pEvent->iWheel * this->Prefs.WheelLines());
 	}
 	else{
-		this->ScrollList(pEvent->iWheel * 3);
+		this->ScrollList(pEvent->iWheel * this->Prefs.WheelLines());
 	}
 }
 

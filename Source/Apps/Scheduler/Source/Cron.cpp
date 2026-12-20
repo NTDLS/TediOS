@@ -60,14 +60,6 @@ static int DaysInMonth(int iYear, int iMonth)
 	return (iMonth == 2 && IsLeapYear(iYear)) ? 29 : uDays[iMonth - 1];
 }
 
-//Days since 1970-01-01. The year is counted from March, so that the leap day is its last.
-static int DayNumber(int iYear, int iMonth, int iDay)
-{
-	iYear -= (iMonth <= 2) ? 1 : 0;
-	const int iMonths = (iMonth + 9) % 12;
-	return iYear * 365 + iYear / 4 - iYear / 100 + iYear / 400 + (iMonths * 153 + 2) / 5 + iDay - 1 - 719468;
-}
-
 int MinuteNumber(const MINUTE *pTime)
 {
 	return DayNumber(pTime->iYear, pTime->iMonth, pTime->iDay) * 1440 + pTime->iHour * 60 + pTime->iMinute;

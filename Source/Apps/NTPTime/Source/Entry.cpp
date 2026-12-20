@@ -3,8 +3,9 @@
 #define _NTPTIME_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Asks a time server for the time, over UDP with NTP: "NTPTIME [server]", pool.ntp.org by default. Shows it in UTC,
-        next to the clock of this computer.
+    Asks a time server for the time, over UDP with NTP: "NTPTIME [server]". Without one, it is the server of
+        AppData\NTPTime\Settings.yaml. Shows it in the time zone of System\Preferences.yaml, next to the clock of this
+        computer.
 
     The question is 48 bytes, with the version and mode in the first one. The answer has the time at which the server
         sent it at byte 40: seconds since 1900, big endian.
@@ -13,6 +14,8 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
+#include "../../../Common/sprintf.H"
+#include "../../../Common/Data/Data.h"
 #include "../../../Common/Program/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -22,25 +25,52 @@
 #define NTP_TO_UNIX			2208988800u	//Seconds from 1900 to 1970.
 #define NTP_TIMEOUT			3000
 #define NTP_TRIES			3
+#define DEFAULT_SERVER		"pool.ntp.org"
+#define SERVER_SIZE			256
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The date of a day number since 1970-01-01, without 64-bit numbers.
-static void DaysToDate(uint uDays, uint *pYear, uint *pMonth, uint *pDay)
+//Copies the server of the settings. False after showing what is wrong in them.
+static bool ReadServer(char *sOut, uint uSize)
 {
-	const uint uEra = (uDays + 719468) / 146097;				//400-year periods since 0000-03-01.
-	const uint uDayOfEra = uDays + 719468 - uEra * 146097;
-	const uint uYearOfEra = (uDayOfEra - uDayOfEra / 1460 + uDayOfEra / 36524 - uDayOfEra / 146096) / 365;
-	const uint uDayOfYear = uDayOfEra - (365 * uYearOfEra + uYearOfEra / 4 - uYearOfEra / 100);
-	const uint uMonthIndex = (5 * uDayOfYear + 2) / 153;		//March is 0.
-	*pDay = uDayOfYear - (153 * uMonthIndex + 2) / 5 + 1;
-	*pMonth = (uMonthIndex < 10) ? uMonthIndex + 3 : uMonthIndex - 9;
-	*pYear = uYearOfEra + uEra * 400 + (*pMonth <= 2 ? 1 : 0);
+	DataDocument Settings;
+	char sPath[PROGRAM_MAX_PATH];
+	AppSettings::GetPath("NTPTime", "Settings.yaml", sPath);
+	if(!Settings.Load(sPath) && Settings.Error() != DATA_ERROR_FILE)
+	{
+		printf("%s, line %u: %s\n", sPath, Settings.ErrorLine(), Settings.ErrorText());
+		return false;
+	}
+	const char *sServer = Settings.GetText("server", DEFAULT_SERVER);
+	snprintf(sOut, uSize, "%s", *sServer ? sServer : DEFAULT_SERVER);
+	return true;
+}
+
+static void PrintServerTime(uint uUnix)
+{
+	const Preferences Prefs;
+	const int iOffset = Prefs.UtcOffset(uUnix);
+	const uint uLocal = uUnix + iOffset * 60;
+	SystemDate Date;
+	DateOfDay(uLocal / 86400, &Date);
+	const SystemTime Time = { (int)(uLocal / 3600 % 24), (int)(uLocal / 60 % 60), (int)(uLocal % 60) };
+
+	char sDate[PREFERENCES_TEXT_SIZE];
+	char sTime[PREFERENCES_TEXT_SIZE];
+	Prefs.FormatDate(&Date, true, sDate, sizeof(sDate));
+	Prefs.FormatTime(&Time, true, sTime, sizeof(sTime));
+	printf("%s %s UTC", sDate, sTime);
+	if(iOffset)
+	{
+		const int iMinutes = (iOffset < 0) ? -iOffset : iOffset;
+		printf("%c%02d:%02d", (iOffset < 0) ? '-' : '+', iMinutes / 60, iMinutes % 60);
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 extern "C" int ProgramMain(void)
 {
+	char sSaved[SERVER_SIZE];
 	const char *sServer = GetArguments();
 	while(*sServer == ' ')
 	{
@@ -48,7 +78,11 @@ extern "C" int ProgramMain(void)
 	}
 	if(!*sServer)
 	{
-		sServer = "pool.ntp.org";
+		if(!ReadServer(sSaved, sizeof(sSaved)))
+		{
+			return 1;
+		}
+		sServer = sSaved;
 	}
 
 	Keyboard::KillCommand(false);
@@ -109,13 +143,10 @@ extern "C" int ProgramMain(void)
 		printf("The server did not give the time.\n");
 		return 1;
 	}
-	const uint uUnix = uNtp - NTP_TO_UNIX;
-	const uint uSeconds = uUnix % 86400;
-	uint uYear, uMonth, uDay;
-	DaysToDate(uUnix / 86400, &uYear, &uMonth, &uDay);
 
-	printf("\nTime server : %u-%02u-%02u %02u:%02u:%02u UTC (stratum %u, %u ms round trip)\n", uYear, uMonth, uDay,
-		uSeconds / 3600, (uSeconds / 60) % 60, uSeconds % 60, Packet[1], uRoundTrip);
+	printf("\nTime server  : ");
+	PrintServerTime(uNtp - NTP_TO_UNIX);
+	printf(" (stratum %u, %u ms round trip)\n", Packet[1], uRoundTrip);
 	printf("This computer: ");
 	PrintDate();
 	printf(" ");

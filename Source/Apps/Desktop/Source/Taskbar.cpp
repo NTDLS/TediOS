@@ -536,9 +536,9 @@ void Taskbar::UpdateClock(void)
 {
 	SystemTime Time;
 	GetTime(&Time);
-	this->Prefs.Refresh();
-	char sClock[PREFERENCES_TIME_SIZE];
-	this->Prefs.FormatTime(&Time, false, sClock, sizeof(sClock));
+	Application::Prefs()->Refresh();
+	char sClock[PREFERENCES_TEXT_SIZE];
+	Application::Prefs()->FormatTime(&Time, false, sClock, sizeof(sClock));
 	this->Clock.SetText(sClock);
 
 	const int iNeeded = Painter::TextWidth(sClock) + 2 * CLOCK_MARGIN;

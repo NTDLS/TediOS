@@ -9,6 +9,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
+#include "../../../Common/String.H"
 #include "../../../Common/Program/API.h"
 #include "../../../Common/Zip/ZipReader.h"
 
@@ -32,11 +33,16 @@ static int List(ZipReader *pZip)
 	uint uFiles = 0;
 	ui64 uTotal = 0;
 
-	printf("      Size      Packed  Modified          Name\n");
+	const Preferences Prefs;
+	const uint uTimeWidth = (Prefs.FileTimeWidth() < 8) ? 8 : Prefs.FileTimeWidth();
+	char sTime[PREFERENCES_TEXT_SIZE] = "Modified";
+	PadRight(sTime, ' ', uTimeWidth);
+	printf("      Size      Packed  %s  Name\n", sTime);
 	for(uint uIndex = 0; uIndex < pZip->Count() && !Keyboard::KillCommand(); uIndex++)
 	{
 		pZip->GetEntry(uIndex, &Entry);
-		const SYSFILETIME *pTime = &Entry.Modified;
+		Prefs.FormatFileTime(&Entry.Modified, sTime, sizeof(sTime));
+		PadRight(sTime, ' ', uTimeWidth);
 		if(Entry.bFolder)
 		{
 			printf("  <Folder>            ");
@@ -46,8 +52,7 @@ static int List(ZipReader *pZip)
 			uFiles++;
 			uTotal += Entry.uSize;
 		}
-		printf("  %04u-%02u-%02u %02u:%02u  %s%s\n", pTime->uYear, pTime->uMonth, pTime->uDay, pTime->uHour, pTime->uMinute,
-			Entry.sName, Entry.bPassword ? " (password)" : "");
+		printf("  %s  %s%s\n", sTime, Entry.sName, Entry.bPassword ? " (password)" : "");
 	}
 	const bool bLarge = (uTotal > 0xFFFFFFFFu);
 	printf("%u files, %u %s\n", uFiles, (uint)(bLarge ? (uTotal >> 20) : uTotal), bLarge ? "MB" : "bytes");

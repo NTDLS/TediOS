@@ -9,6 +9,7 @@
 
 #include "../STDLib.H"
 #include "TreeView.h"
+#include "Application.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -754,7 +755,7 @@ bool TreeView::OnMouseWheel(const MOUSEEVENT *pMouse)
 	{
 		return false;
 	}
-	this->Bar.SetValue(this->iTop + pMouse->iWheel * 3);
+	this->Bar.SetValue(this->iTop + pMouse->iWheel * Application::Prefs()->WheelLines());
 	this->OnScroll(&this->Bar);
 	return true;
 }

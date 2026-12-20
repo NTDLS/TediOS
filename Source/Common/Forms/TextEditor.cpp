@@ -13,11 +13,11 @@
 #include "TextEditor.h"
 #include "Form.h"
 #include "MessageBox.h"
+#include "Application.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define TEXT_MARGIN			4		//Pixels between the gutter or the left edge and the text.
-#define WHEEL_LINES			3
 #define MAX_VISIBLE			512		//Screen columns drawn on one line.
 #define COLOR_GUTTER		COLOR_FACE
 #define COLOR_CURRENT_LINE	RGB(242, 247, 252)
@@ -949,7 +949,7 @@ void TextEditor::OnMouseUp(const MOUSEEVENT *pMouse)
 
 bool TextEditor::OnMouseWheel(const MOUSEEVENT *pMouse)
 {
-	this->ScrollTo(this->iTopLine + pMouse->iWheel * WHEEL_LINES, this->iLeftColumn);
+	this->ScrollTo(this->iTopLine + pMouse->iWheel * Application::Prefs()->WheelLines(), this->iLeftColumn);
 	return true;
 }
 

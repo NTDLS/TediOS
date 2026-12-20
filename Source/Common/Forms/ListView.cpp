@@ -9,6 +9,7 @@
 
 #include "../STDLib.H"
 #include "ListView.h"
+#include "Application.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -331,7 +332,7 @@ bool ListView::OnMouseWheel(const MOUSEEVENT *pMouse)
 	{
 		return false;
 	}
-	this->Bar.SetValue(this->iTop + pMouse->iWheel * 3);
+	this->Bar.SetValue(this->iTop + pMouse->iWheel * Application::Prefs()->WheelLines());
 	this->OnScroll(&this->Bar);
 	return true;
 }

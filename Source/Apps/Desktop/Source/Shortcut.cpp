@@ -47,6 +47,38 @@ static void ParentFolder(const char *sPath, char *sOut, uint uSize)
 	sOut[(iSlash >= 0) ? iSlash : 0] = '\0';
 }
 
+//"#306080" as RGB(0x30, 0x60, 0x80), or the default if it is something else.
+static uint ParseColor(const char *sText, uint uDefault)
+{
+	sText += (*sText == '#') ? 1 : 0;
+	uint uColor = 0;
+	for(uint uChar = 0; uChar < 6; uChar++)
+	{
+		const char cDigit = sText[uChar];
+		const char cLetter = cDigit | 0x20;
+		if(cDigit >= '0' && cDigit <= '9')
+		{
+			uColor = uColor * 16 + (cDigit - '0');
+		}
+		else if(cLetter >= 'a' && cLetter <= 'f')
+		{
+			uColor = uColor * 16 + (cLetter - 'a' + 10);
+		}
+		else{
+			return uDefault;
+		}
+	}
+	return sText[6] ? uDefault : uColor;
+}
+
+uint DesktopFiles::Color(void)
+{
+	char sPath[PROGRAM_MAX_PATH];
+	DesktopFiles::Folder(DESKTOP_SETTINGS, sPath);
+	DataDocument Settings;
+	return Settings.Load(sPath) ? ParseColor(Settings.GetText("color", ""), COLOR_DESKTOP) : COLOR_DESKTOP;
+}
+
 void DesktopFiles::Folder(const char *sSub, char *sOut)
 {
 	//The disk and folder above the folder of Desktop: "C:" of "C:\Apps\DESKTOP.BXE".

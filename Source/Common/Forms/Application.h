@@ -38,9 +38,13 @@ namespace Application {
 	//	programs are started from Desktop.
 	bool Initialize(void);
 	//For the Desktop program: a desktop of its own, then Initialize(). False if it is on one already.
-	bool CreateDesktop(void);
+	//	The color is only seen until Desktop draws its own background.
+	bool CreateDesktop(uint uColor = COLOR_DESKTOP);
 	int DesktopWidth(void);
 	int DesktopHeight(void);
+	//What the user prefers in all programs. It is read again when a window of the program is activated. A program that shows a
+	//	clock can call Refresh() more often.
+	Preferences *Prefs(void);
 	Rect WorkArea(void);		//What a maximized form gets: the desktop without the taskbar.
 }
 
