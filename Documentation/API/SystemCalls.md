@@ -40,7 +40,7 @@ The version now is 39. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 1 | `SYS_MEM_GROWHEAP` | `(uint uPages)` -> address of the new zeroed pages or 0. The first call returns `PROGRAM_HEAP_ADDRESS`, every next call continues where the last one ended. |
+| 1 | `SYS_MEM_GROWHEAP` | `(uint uPages)` -> address of the new zeroed pages or 0. The first call returns `PROCESS_HEAP_ADDRESS`, every next call continues where the last one ended. |
 | 2 | `SYS_MEM_GETINFO` | `(SYSMEMORYINFO *pOut)` |
 
 ### Screen
@@ -183,17 +183,17 @@ Paths look like "C:\Folder\File.txt", and always start at the root directory.
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 78 | `SYS_PROGRAM_RUN` | `(const char *sPath, const char *sArguments, int *pExitCode)` -> PROGRAMRESULT, returns when the process exits. pExitCode can be `NULL` |
-| 79 | `SYS_PROGRAM_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROGRAM_RUN` was called with |
-| 80 | `SYS_PROGRAM_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the process, like "C:\APPS\FILEMAN.BXE". |
-| 81 | `SYS_PROGRAM_GETFOLDER` | `(char *sOut, uint uMaxSize)` the current directory, like "C:\Folder". Empty if it has none. |
-| 82 | `SYS_PROGRAM_SETFOLDER` | `(const char *sPath)` -> bool, a complete path of a directory that exists. A process starts in the current directory of the process that started it. |
-| 83 | `SYS_PROGRAM_START` | `(const char *sPath, const char *sArguments, uint *pId)` -> PROGRAMRESULT, `PROGRAM_EXITED` if it started. It runs at the same time, on a console of its own: see `SYS_PROGRAM_SHOW`. |
-| 84 | `SYS_PROGRAM_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROGRAMRESULT of the process when it exited, `PROGRAM_RUNNING` if the time was up or CTRL+C came first. `PROGRAM_NOT_FOUND` once the kernel has freed a started process: wait before it exits to get its result. |
-| 85 | `SYS_PROGRAM_KILL` | `(uint uId)` -> bool. Terminates the process, and the processes that it runs and waits for. For a process that exited and whose console this one hosts: throws that away. |
-| 86 | `SYS_PROGRAM_SHOW` | `(uint uId)` -> bool. Brings the console of the process to the front, false if there is no such process. Alt+F1 goes back to the console of the shell. |
-| 87 | `SYS_PROGRAM_LIST` | `(PROGRAMINFO *pOut, uint uMaxCount)` -> number of processes, also those that did not fit. Nothing is kept of a process that has exited. |
-| 88 | `SYS_PROGRAM_GETID` | `()` -> the id of this process. |
+| 78 | `SYS_PROCESS_RUN` | `(const char *sPath, const char *sArguments, int *pExitCode)` -> PROCESSRESULT, returns when the process exits. pExitCode can be `NULL` |
+| 79 | `SYS_PROCESS_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROCESS_RUN` was called with |
+| 80 | `SYS_PROCESS_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the process, like "C:\APPS\FILEMAN.BXE". |
+| 81 | `SYS_PROCESS_GETDIRECTORY` | `(char *sOut, uint uMaxSize)` the current directory, like "C:\Folder". Empty if it has none. |
+| 82 | `SYS_PROCESS_SETDIRECTORY` | `(const char *sPath)` -> bool, a complete path of a directory that exists. A process starts in the current directory of the process that started it. |
+| 83 | `SYS_PROCESS_START` | `(const char *sPath, const char *sArguments, uint *pId)` -> PROCESSRESULT, `PROCESS_EXITED` if it started. It runs at the same time, on a console of its own: see `SYS_PROCESS_SHOW`. |
+| 84 | `SYS_PROCESS_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROCESSRESULT of the process when it exited, `PROCESS_RUNNING` if the time was up or CTRL+C came first. `PROCESS_NOT_FOUND` once the kernel has freed a started process: wait before it exits to get its result. |
+| 85 | `SYS_PROCESS_KILL` | `(uint uId)` -> bool. Terminates the process, and the processes that it runs and waits for. For a process that exited and whose console this one hosts: throws that away. |
+| 86 | `SYS_PROCESS_SHOW` | `(uint uId)` -> bool. Brings the console of the process to the front, false if there is no such process. Alt+F1 goes back to the console of the shell. |
+| 87 | `SYS_PROCESS_LIST` | `(PROCESSINFO *pOut, uint uMaxCount)` -> number of processes, also those that did not fit. Nothing is kept of a process that has exited. |
+| 88 | `SYS_PROCESS_GETID` | `()` -> the id of this process. |
 
 ### Hosted consoles
 
@@ -201,7 +201,7 @@ A process that displays the console of another one, see [HostedConsole](Desktop.
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 89 | `SYS_CONSOLE_START` | `(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions)` -> PROGRAMRESULT, like `SYS_PROGRAM_START`, but this process is the host of its console. A process on it that uses graphics gets the whole screen until it stops. |
+| 89 | `SYS_CONSOLE_START` | `(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions)` -> PROCESSRESULT, like `SYS_PROCESS_START`, but this process is the host of its console. A process on it that uses graphics gets the whole screen until it stops. |
 | 90 | `SYS_CONSOLE_GETINFO` | `(uint uId, SYSCONSOLEINFO *pOut)` -> bool. After this, the next change of the console posts a `WINDOWEVENT_CONSOLE`. False once it was killed, its text is gone then. |
 | 91 | `SYS_CONSOLE_READ` | `(uint uId, uint uLine, uint uCount, ushort *pOut)` -> bool. Lines as SYSCONSOLEINFO counts them, uWidth characters each: the low byte is the character, the high one its colors. |
 | 92 | `SYS_CONSOLE_SENDKEY` | `(uint uId, const KEYPRESS *pKey)` -> bool, false if it ended or does not read its keys. |
@@ -210,13 +210,13 @@ A process that displays the console of another one, see [HostedConsole](Desktop.
 
 ### Pipes
 
-A process whose text goes to the process that started it, instead of to the screen: see [PipedProgram](Programs.md#reading-what-an-application-prints). `uId` is the process that `SYS_PIPE_START` started. Only the process that started it can use these, except the last one. When that process exits, so does the other one.
+A process whose text goes to the process that started it, instead of to the screen: see [PipedProcess](Applications.md#reading-what-an-application-prints). `uId` is the process that `SYS_PIPE_START` started. Only the process that started it can use these, except the last one. When that process exits, so does the other one.
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 127 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)` -> PROGRAMRESULT, like `SYS_PROGRAM_START`. At most `PIPE_MAX_INPUT` bytes, for `SYS_PIPE_GETINPUT`. |
+| 127 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)` -> PROCESSRESULT, like `SYS_PROCESS_START`. At most `PIPE_MAX_INPUT` bytes, for `SYS_PIPE_GETINPUT`. |
 | 128 | `SYS_PIPE_READ` | `(uint uId, void *pOut, uint uBytes, uint uTimeout)` -> bytes read, 0 when the process exited and all was read, `PIPE_TIMEOUT` if the time was up or CTRL+C came, or `PIPE_ERROR`. |
-| 129 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROGRAMRESULT, `PROGRAM_RUNNING` if it had not ended: this ends it. |
+| 129 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROCESSRESULT, `PROCESS_RUNNING` if it had not ended: this ends it. |
 | 130 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end. For the process that was started. |
 
 ### Threads of a process
@@ -226,8 +226,8 @@ They share its memory, files and console, and run on all CPUs at once. The [func
 | Number | Call | Parameters, result and notes |
 |---|---|---|
 | 95 | `SYS_THREAD_CREATE` | `(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId)` -> bool. The thread starts at the entry address, with RSP at the stack address and the argument in RDI. The process provides the stack. |
-| 96 | `SYS_THREAD_EXIT` | `(int iExitCode)` ends this thread. The process exits when its last thread did, or when any thread calls `SYS_PROGRAM_EXIT` or crashes. |
-| 97 | `SYS_THREAD_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROGRAMRESULT: `PROGRAM_EXITED` once the thread ended, then its id is gone. `PROGRAM_RUNNING` if the time was up or CTRL+C came, `PROGRAM_NOT_FOUND` if this process has no such thread. |
+| 96 | `SYS_THREAD_EXIT` | `(int iExitCode)` ends this thread. The process exits when its last thread did, or when any thread calls `SYS_PROCESS_EXIT` or crashes. |
+| 97 | `SYS_THREAD_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROCESSRESULT: `PROCESS_EXITED` once the thread ended, then its id is gone. `PROCESS_RUNNING` if the time was up or CTRL+C came, `PROCESS_NOT_FOUND` if this process has no such thread. |
 | 98 | `SYS_THREAD_GETID` | `()` -> the id of this thread, unique in the whole system. |
 | 99 | `SYS_THREAD_WAITON` | `(const uint *pAddress, uint uExpected, uint uTimeout)` -> `WAITON_*`. Waits until `SYS_THREAD_WAKE` for the address, if it still holds uExpected. A wake can also come for another address: check again. |
 | 100 | `SYS_THREAD_WAKE` | `(const uint *pAddress)` wakes every thread of this process that waits on the address. |
@@ -278,15 +278,15 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 
 ## The header of an application
 
-Every `.BXE` file starts with a `PROGRAMHEADER`, from `Source/Common/Program/Start.asm`:
+Every `.BXE` file starts with an `APPLICATIONHEADER`, from `Source/Common/Application/Start.asm`:
 
 | Member | Meaning |
 |---|---|
-| `uMagic` | `PROGRAM_MAGIC` (0x49444554, the letters `TEDI`) |
+| `uMagic` | `APPLICATION_MAGIC` (0x49444554, the letters `TEDI`) |
 | `uVersion` | The `SYSCALL_VERSION` that it was built with |
-| `uFlags` | `PROGRAMFLAG_WINDOWS` (1): it uses forms, and has no text to display |
+| `uFlags` | `APPLICATIONFLAG_WINDOWS` (1): it uses forms, and has no text to display |
 | `uReserved` | 0 |
-| `uLoadAddress` | `PROGRAM_LOAD_ADDRESS` |
+| `uLoadAddress` | `PROCESS_LOAD_ADDRESS` |
 | `uBSSAddress` | The end of the data in the file, where the memory to clear starts |
 | `uEndAddress` | The end of the memory that the process uses |
 | `uEntryAddress` | Where it starts |
@@ -295,13 +295,13 @@ The addresses have 8 bytes, the others 4.
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `PROGRAM_LOAD_ADDRESS` | 0x00200000 | Where a process is in memory. The same as in `link.ld` |
-| `PROGRAM_LIMIT_ADDRESS` | 0x00400000 | Where its area ends |
-| `PROGRAM_STACK_SIZE` | 0x00010000 | The stack, at the top of that area |
-| `PROGRAM_HEAP_ADDRESS` | 0x8000000000 (512 GB) | Where the heap starts. Below it, the kernel has the memory of the PC |
-| `PROGRAM_HEAP_LIMIT` | 0xC000000000 | Where it ends |
-| `PROGRAM_WINDOWS_ADDRESS` | 0xC000000000 | Where the pixels of its windows start |
-| `PROGRAM_WINDOWS_LIMIT` | 0x10000000000 | Where they end |
+| `PROCESS_LOAD_ADDRESS` | 0x00200000 | Where a process is in memory. The same as in `link.ld` |
+| `PROCESS_LIMIT_ADDRESS` | 0x00400000 | Where its area ends |
+| `PROCESS_STACK_SIZE` | 0x00010000 | The stack, at the top of that area |
+| `PROCESS_HEAP_ADDRESS` | 0x8000000000 (512 GB) | Where the heap starts. Below it, the kernel has the memory of the PC |
+| `PROCESS_HEAP_LIMIT` | 0xC000000000 | Where it ends |
+| `PROCESS_WINDOWS_ADDRESS` | 0xC000000000 | Where the pixels of its windows start |
+| `PROCESS_WINDOWS_LIMIT` | 0x10000000000 | Where they end |
 | `MEMORY_PAGE_SIZE` | 4096 | |
 
 ## Structures and constants
@@ -315,7 +315,7 @@ They are on the page of the part that uses them:
 | `MOUSEEVENT`, `MOUSEMOTION`, `MOUSEBUTTON_*` | [Mouse](Mouse.md) |
 | `SYSFILEINFO`, `SYSFILETIME`, `SYSDISKINFO`, `FILE_*`, `FILEATTRIB_*`, `DISKTYPE_*`, `SFSERROR_*` | [Files](Files.md) |
 | `ATADISKINFO`, `SYSSFSDISKINFO` | [Disks](Disks.md) |
-| `PROGRAMINFO`, `PROGRAMRESULT`, `PROGRAMSTATE`, `PROGRAM_MAX_*`, `ENV_MAX_*` | [Processes](Programs.md) |
+| `PROCESSINFO`, `PROCESSRESULT`, `PROCESSSTATE`, `APPLICATION_MAX_*`, `ENV_MAX_*` | [Processes](Applications.md) |
 | `SYSMEMORYINFO` | [Memory and system](System.md) |
 | `SystemTime`, `SystemDate` | [Time](Time.md) |
 | `SYSNETINFO`, `SYSNETPEER`, `NET_*` | [Network](Network.md) |

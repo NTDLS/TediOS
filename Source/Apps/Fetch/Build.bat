@@ -1,2 +1,2 @@
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" FETCH
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" FETCH

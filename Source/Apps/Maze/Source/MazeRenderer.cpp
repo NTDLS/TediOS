@@ -24,7 +24,7 @@
 
 bool MazeRenderer::Load(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	Image Walls;
 	AppSettings::GetPath("Maze", "Walls.png", sPath);
 	if(!Walls.Load(sPath))

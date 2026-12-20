@@ -259,13 +259,13 @@ private:
 			{
 				continue;
 			}
-			const PROGRAMINFO *pInfo = &pTask->Info;
+			const PROCESSINFO *pInfo = &pTask->Info;
 			this->List.SetRowTag(iRow, pInfo->uId);
 			this->List.SetCell(iRow, TASKFIELD_NAME, pTask->uWindow ? pTask->sTitle : Tasks::FileName(pTask));
-			this->List.SetCell(iRow, TASKFIELD_PROGRAM, Tasks::FileName(pTask));
+			this->List.SetCell(iRow, TASKFIELD_APPLICATION, Tasks::FileName(pTask));
 			snprintf(sText, sizeof(sText), "%u", pInfo->uId);
 			this->List.SetCell(iRow, TASKFIELD_ID, sText);
-			this->List.SetCell(iRow, TASKFIELD_STATE, (pInfo->uState <= PROGRAMSTATE_WAITING) ? gStates[pInfo->uState] : "");
+			this->List.SetCell(iRow, TASKFIELD_STATE, (pInfo->uState <= PROCESSSTATE_WAITING) ? gStates[pInfo->uState] : "");
 			snprintf(sText, sizeof(sText), "%d.%d%%", pTask->iCpu / 10, pTask->iCpu % 10);
 			this->List.SetCell(iRow, TASKFIELD_CPU, sText);
 			const uint uSeconds = pInfo->uCpuTime / 1000;
@@ -323,7 +323,7 @@ private:
 		{
 			return;
 		}
-		if(uId == GetProgramId())
+		if(uId == GetProcessId())
 		{
 			this->Close(); //Itself: with the settings saved.
 			return;
@@ -403,7 +403,7 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	if(!Application::Initialize())
 	{

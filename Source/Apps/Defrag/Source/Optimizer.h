@@ -73,7 +73,7 @@ private:
 	void Free(void);
 	uint Fail(const char *sText);
 	bool IsFragmented(uint uItem);
-	void AddToOrder(bool bFolders);
+	void AddToOrder(bool bDirectories);
 
 	bool NextItem(void);
 	uint StepFull(void);

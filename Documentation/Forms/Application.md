@@ -3,7 +3,7 @@
 `Forms/Application.h`. Runs the forms of the application. There is no message loop to write:
 
 ```cpp
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	MainForm Main;
 	return Application::Run(&Main);
@@ -110,7 +110,7 @@ private:
 	uint uThread;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	ThreadForm Main;
 	return Application::Run(&Main);

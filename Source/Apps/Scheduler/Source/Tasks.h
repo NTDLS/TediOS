@@ -7,7 +7,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "Cron.h"
 
@@ -26,9 +26,9 @@ struct TASK {
 	char sName[TASK_NAME_SIZE];
 	char sCron[TASK_CRON_SIZE];
 	CronExpression Cron;
-	char sProgram[PROGRAM_MAX_PATH];
-	char sArguments[PROGRAM_MAX_ARGUMENTS];
-	char sFolder[PROGRAM_MAX_PATH];		//"" for the one of the scheduler.
+	char sApplication[APPLICATION_MAX_PATH];
+	char sArguments[APPLICATION_MAX_ARGUMENTS];
+	char sDirectory[APPLICATION_MAX_PATH];	//"" for the one of the scheduler.
 	bool bEnabled;
 	IFRUNNING IfRunning;
 	uint uTimeout;						//Seconds until it is ended, 0 for never.
@@ -52,7 +52,7 @@ private:
 	TaskList(const TaskList &);
 	TaskList &operator=(const TaskList &);
 
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	TASK *pTasks;
 	uint uCount;
 	bool bLog;

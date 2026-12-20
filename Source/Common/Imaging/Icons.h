@@ -34,7 +34,7 @@
 
 namespace Icons {
 	const Image *Get(const char *sName, int iSize = ICONS_SMALL);	//NULL if there is no such icon, or no directory.
-	const char *Folder(void);										//Like "D:\System\Icons", NULL if there is none.
+	const char *Directory(void);									//Like "D:\System\Icons", NULL if there is none.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

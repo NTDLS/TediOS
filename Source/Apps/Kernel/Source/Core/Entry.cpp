@@ -211,31 +211,31 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		BeginInitText(&IST, "Shell");
 		VisualSpin(2);
 
-		if((uintptr_t)&_end > PROGRAM_LOAD_ADDRESS)
+		if((uintptr_t)&_end > PROCESS_LOAD_ADDRESS)
 		{
 			BSOD("The kernel is too large, it overlaps the application area.");
 		}
 
-		const char *sShell = "X:\\APPS\\SHELL" PROGRAM_EXTENSION; //On the boot disk, see Documentation/Kernel/Boot.md.
-		uint uResult = CheckProgram(sShell);
-		if(uResult == PROGRAM_WRONG_VERSION)
+		const char *sShell = "X:\\APPS\\SHELL" APPLICATION_EXTENSION; //On the boot disk, see Documentation/Kernel/Boot.md.
+		uint uResult = CheckApplication(sShell);
+		if(uResult == PROCESS_WRONG_VERSION)
 		{
 			printf("\nThe shell was built for another version of the kernel. Rebuild both.\n");
 		}
 
-		if(EndInitText(&IST, uResult == PROGRAM_EXITED, true))
+		if(EndInitText(&IST, uResult == PROCESS_EXITED, true))
 		{
 			Console->PutCh('\n');
 			Console->DrawHRule();
 			Console->PutCh('\n');
 
-			while((uResult = RunProgram(sShell, "")) == PROGRAM_CRASHED || uResult == PROGRAM_KILLED)
+			while((uResult = RunApplication(sShell, "")) == PROCESS_CRASHED || uResult == PROCESS_KILLED)
 			{
 				KBD->Pause("Press any key to restart the shell...\n");
 				Console->PutCh('\n');
 			}
 
-			if(uResult != PROGRAM_EXITED)
+			if(uResult != PROCESS_EXITED)
 			{
 				BSOD("Failed to load the shell.");
 			}

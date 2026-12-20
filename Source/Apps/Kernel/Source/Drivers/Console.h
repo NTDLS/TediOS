@@ -6,7 +6,7 @@
     A text screen. Every virtual console has one (see Consoles.h), and the one in front is on the screen. The others write
         to their own copy of the screen in memory, and so does the one in front while it is in graphics mode.
 
-    "Console" is the text screen of the current process, like the class that processes have in "Common/Program/API.h".
+    "Console" is the text screen of the current process, like the class that processes have in "Common/Application/API.h".
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

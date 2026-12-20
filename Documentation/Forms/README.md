@@ -35,7 +35,7 @@ private:
 	Label Hello;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	MainForm Main;
 	return Application::Run(&Main);
@@ -46,7 +46,7 @@ Its `Build.bat` names the library, and Imaging, which Forms draws pictures with:
 
 ```bat
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" HELLO Forms Imaging
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" HELLO Forms Imaging
 ```
 
 [Your first app](../Guide/FirstApp.md) does this step by step.
@@ -62,7 +62,7 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" HELLO Forms Imaging
 
 ## Rules to remember
 
-- Forms and controls are never global objects: a process runs no constructors of globals. Make them in `ProgramMain()`, as members, or
+- Forms and controls are never global objects: a process runs no constructors of globals. Make them in `ApplicationMain()`, as members, or
   with `new`.
 - A Forms application only runs on the desktop. Type `desktop` in the shell, and start it there with the Task button, *Run...*. From the shell it
   says so, and ends.

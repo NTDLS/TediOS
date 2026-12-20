@@ -58,7 +58,7 @@ Y and N also click Yes and No. With `MB_OK` the result does not matter. With `MB
 char sName[64] = "New directory";
 if(InputBox::Show(this, "New directory", "The name of the directory:", sName, sizeof(sName)))
 {
-	this->CreateFolder(sName);
+	this->CreateDirectory(sName);
 }
 ```
 
@@ -71,7 +71,7 @@ if(InputBox::Show(this, "New directory", "The name of the directory:", sName, si
 
 ```cpp
 OpenFileDialog Dialog;
-Dialog.SetFolder("C:\\Docs");
+Dialog.SetDirectory("C:\\Docs");
 if(Dialog.ShowDialog(this) == DIALOG_OK)
 {
 	this->Load(Dialog.FileName());
@@ -91,7 +91,7 @@ Both derive from `FileDialog`:
 
 | Member | What it does |
 |---|---|
-| `SetFolder(sFolder)`, `Folder()` | Where it starts. A relative path is from the current directory, which is also the default |
+| `SetDirectory(sDirectory)`, `Directory()` | Where it starts. A relative path is from the current directory, which is also the default |
 | `SetFileName(sName)` | The name it suggests |
 | `SetExtension(sExtension)` | Only displays files that end in this, like `".BXE"`. `NULL`, the default, displays all. The text is not copied: use a literal |
 | `FileName()` | After `DIALOG_OK`: the complete path of the file |
@@ -185,7 +185,7 @@ private:
 	Button AddButton;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	PeopleForm Main;
 	return Application::Run(&Main);
@@ -209,5 +209,5 @@ Private ones, in the `.cpp` files:
 | `ICON_GAP` | `MessageBox.cpp` | 14 | Pixels between the icon and the text |
 | `CLIENT_WIDTH`, `CLIENT_HEIGHT` | `FileDialog.cpp` | 540, 390 | The size of a file dialog. It can be resized |
 | `MARGIN` | `FileDialog.cpp` | 12 | Pixels at the sides |
-| `TAG_FOLDER`, `TAG_FILE` | `FileDialog.cpp` | | The tags of the items in the list |
+| `TAG_DIRECTORY`, `TAG_FILE` | `FileDialog.cpp` | | The tags of the items in the list |
 | `FILEDIALOG_MAX_DISKS` | `FileDialog.h` | 26 | The most disks in the list, one for each letter |

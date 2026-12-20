@@ -9,7 +9,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "../../../Common/Crypto/ChaCha20.h"
 #include "../../../Common/Crypto/Sha256.h"
@@ -269,7 +269,7 @@ static void Measure(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	printf("\n");
 	TestHashes();

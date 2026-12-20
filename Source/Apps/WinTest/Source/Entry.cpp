@@ -24,7 +24,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -147,7 +147,7 @@ static void RestoreAll(void)
 	{
 		if(Info[uIndex].uState == WINDOWSTATE_MINIMIZED && !Desktop::SetState(Info[uIndex].uWindow, WINDOWSTATE_NORMAL))
 		{
-			printf("WinTest %u: window %u can not be restored by this application\n", GetProgramId(), Info[uIndex].uWindow);
+			printf("WinTest %u: window %u can not be restored by this application\n", GetProcessId(), Info[uIndex].uWindow);
 		}
 	}
 }
@@ -224,16 +224,16 @@ static void HandleKey(TESTWINDOW *pWindows, TESTWINDOW *pTest, const KEYPRESS *p
 	else if(cKey == 'N')
 	{
 		uint uId;
-		const uint uResult = StartProgram(GetProgramPath(), "", &uId);
-		printf("WinTest %u: started another one: %s %u\n", GetProgramId(), (uResult == PROGRAM_EXITED) ? "id" : "failed", uId);
+		const uint uResult = StartApplication(GetApplicationPath(), "", &uId);
+		printf("WinTest %u: started another one: %s %u\n", GetProcessId(), (uResult == PROCESS_EXITED) ? "id" : "failed", uId);
 	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
-	const uint uId = GetProgramId();
+	const uint uId = GetProcessId();
 	SYSDESKTOPINFO Info;
 	if(!Desktop::GetInfo(&Info) && (!MakeDesktop() || !Desktop::GetInfo(&Info)))
 	{

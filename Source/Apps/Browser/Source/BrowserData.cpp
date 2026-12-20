@@ -168,7 +168,7 @@ bool PageList::Save(void)
 		Out.Add("\r\n");
 	}
 
-	char sTemporary[PROGRAM_MAX_PATH];
+	char sTemporary[APPLICATION_MAX_PATH];
 	File Output;
 	if(!FileSystem::MakeTemporary(this->sPath, sTemporary) || !Output.Open(sTemporary, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE))
 	{
@@ -188,7 +188,7 @@ bool PageList::Save(void)
 
 bool BrowserSettings::Load(char *sError, uint uSize)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	DataDocument Data;
 	AppSettings::GetPath(BROWSER_NAME, "Settings.yaml", sPath);
 	const bool bRead = Data.Load(sPath) || Data.Error() == DATA_ERROR_FILE;

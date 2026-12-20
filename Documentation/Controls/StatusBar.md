@@ -44,7 +44,7 @@ private:
 	int iModePanel;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	StatusForm Main;
 	return Application::Run(&Main);

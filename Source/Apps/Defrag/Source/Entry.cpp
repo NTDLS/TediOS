@@ -12,7 +12,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "DefragRun.h"
 #include "DefragScreen.h"
@@ -129,11 +129,11 @@ static uint RunPrinted(DiskChecker *pChecker, Optimizer *pOptimizer, uint uMetho
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	const char *sArguments = GetArguments();
 	char sWord[16];
-	char cDrive = GetCurrentFolder()[0] ? GetCurrentFolder()[0] : 'C';
+	char cDrive = GetCurrentDirectory()[0] ? GetCurrentDirectory()[0] : 'C';
 	bool bPrint = false;
 	bool bAnalyze = false;
 	uint uMethod = METHOD_FULL;

@@ -131,7 +131,7 @@ static int RunServer(void)
 	return bStarted ? 0 : 1;
 }
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	const char *sArguments = GetArguments();
 	char sWord[16];

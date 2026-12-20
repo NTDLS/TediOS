@@ -12,7 +12,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "FileManager.h"
 #include "TOSVersion.H"
@@ -22,10 +22,10 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void JoinPath(char *sOut, const char *sFolder, const char *sName)
+static void JoinPath(char *sOut, const char *sDirectory, const char *sName)
 {
-	const uint uLength = strlen(sFolder);
-	snprintf(sOut, MAX_PATH_SIZE, "%s%s%s", sFolder, (uLength > 0 && sFolder[uLength - 1] == '\\') ? "" : "\\", sName);
+	const uint uLength = strlen(sDirectory);
+	snprintf(sOut, MAX_PATH_SIZE, "%s%s%s", sDirectory, (uLength > 0 && sDirectory[uLength - 1] == '\\') ? "" : "\\", sName);
 }
 
 static const char *NameOf(const char *sPath)
@@ -41,10 +41,10 @@ static void ParentOf(const char *sPath, char *sOut)
 	sOut[(iSlash > 2) ? iSlash : 3] = '\0';
 }
 
-static bool IsInside(const char *sPath, const char *sFolder)
+static bool IsInside(const char *sPath, const char *sDirectory)
 {
-	const uint uLength = strlen(sFolder);
-	return strnicmp(sPath, sFolder, uLength) == 0 && (sPath[uLength] == '\0' || sPath[uLength] == '\\');
+	const uint uLength = strlen(sDirectory);
+	return strnicmp(sPath, sDirectory, uLength) == 0 && (sPath[uLength] == '\0' || sPath[uLength] == '\\');
 }
 
 static bool Exists(const char *sPath, SYSFILEINFO *pInfo)
@@ -119,7 +119,7 @@ void FileManager::DoAction(FILEMANAGERACTION Action, int iListItem)
 			}
 			break;
 		case ACTION_UP:			this->GoUp(); break;
-		case ACTION_NEWFOLDER:	this->NewFolder(); break;
+		case ACTION_NEWDIRECTORY:	this->NewDirectory(); break;
 		case ACTION_RENAME:		this->Rename(); break;
 		case ACTION_DELETE:		this->Delete(); break;
 		case ACTION_COPY:		this->ToClipboard(false); break;
@@ -128,14 +128,14 @@ void FileManager::DoAction(FILEMANAGERACTION Action, int iListItem)
 		case ACTION_ABOUT:		this->ShowAbout(); break;
 		case ACTION_EXIT:		this->bExit = true; break;
 		case ACTION_PASTE:
-			if(iListItem >= 0 && iListItem < this->iItemCount && (this->pItems[iListItem].Info.uAttributes & FILEATTRIB_FOLDER))
+			if(iListItem >= 0 && iListItem < this->iItemCount && (this->pItems[iListItem].Info.uAttributes & FILEATTRIB_DIRECTORY))
 			{
 				char sTarget[MAX_PATH_SIZE];
-				JoinPath(sTarget, this->sFolder, this->pItems[iListItem].Info.sName);
+				JoinPath(sTarget, this->sDirectory, this->pItems[iListItem].Info.sName);
 				this->Paste(sTarget); //Into the directory that was right-clicked.
 			}
 			else{
-				this->Paste(this->sFolder);
+				this->Paste(this->sDirectory);
 			}
 			break;
 		default:
@@ -148,10 +148,10 @@ void FileManager::DoAction(FILEMANAGERACTION Action, int iListItem)
 void FileManager::ShowContextMenu(int iX, int iY, int iListItem)
 {
 	static const FILEMANAGERACTION TreeActions[] = { ACTION_OPEN, ACTION_COPY, ACTION_CUT, ACTION_PASTE, ACTION_RENAME,
-		ACTION_DELETE, ACTION_NEWFOLDER, ACTION_REFRESH };
+		ACTION_DELETE, ACTION_NEWDIRECTORY, ACTION_REFRESH };
 	static const FILEMANAGERACTION ItemActions[] = { ACTION_OPEN, ACTION_COPY, ACTION_CUT, ACTION_PASTE, ACTION_RENAME,
 		ACTION_DELETE };
-	static const FILEMANAGERACTION EmptyActions[] = { ACTION_PASTE, ACTION_NEWFOLDER, ACTION_REFRESH, ACTION_UP };
+	static const FILEMANAGERACTION EmptyActions[] = { ACTION_PASTE, ACTION_NEWDIRECTORY, ACTION_REFRESH, ACTION_UP };
 
 	const FILEMANAGERACTION *pAll = EmptyActions;
 	int iAll = sizeof(EmptyActions) / sizeof(EmptyActions[0]);
@@ -196,9 +196,9 @@ void FileManager::Open(int iItem)
 	}
 
 	char sPath[MAX_PATH_SIZE];
-	JoinPath(sPath, this->sFolder, this->pItems[iItem].Info.sName);
+	JoinPath(sPath, this->sDirectory, this->pItems[iItem].Info.sName);
 
-	if(this->pItems[iItem].Info.uAttributes & FILEATTRIB_FOLDER)
+	if(this->pItems[iItem].Info.uAttributes & FILEATTRIB_DIRECTORY)
 	{
 		this->Navigate(sPath);
 		return;
@@ -206,9 +206,9 @@ void FileManager::Open(int iItem)
 
 	const char *sName = this->pItems[iItem].Info.sName;
 	const int iDot = LastIndexOf(sName, '.');
-	if(iDot >= 0 && strcmpi(sName + iDot, PROGRAM_EXTENSION) == 0)
+	if(iDot >= 0 && strcmpi(sName + iDot, APPLICATION_EXTENSION) == 0)
 	{
-		this->RunProgram(sPath, "", false);
+		this->RunApplication(sPath, "", false);
 	}
 	else{
 		this->EditFile(sPath);
@@ -219,47 +219,47 @@ void FileManager::Open(int iItem)
 //Every other file opens in Edit, found in PATH like the shell finds it, or else next to File Manager.
 void FileManager::EditFile(const char *sPath)
 {
-	char sFolder[MAX_PATH_SIZE];
+	char sDirectory[MAX_PATH_SIZE];
 	char sEdit[MAX_PATH_SIZE];
 	char sArguments[MAX_PATH_SIZE + 2];
 	SYSFILEINFO Info;
 
-	if(!FindProgram("EDIT", sEdit))
+	if(!FindApplication("EDIT", sEdit))
 	{
-		ParentOf(GetProgramPath(), sFolder);
-		JoinPath(sEdit, sFolder, "EDIT" PROGRAM_EXTENSION);
+		ParentOf(GetApplicationPath(), sDirectory);
+		JoinPath(sEdit, sDirectory, "EDIT" APPLICATION_EXTENSION);
 		if(!FileSystem::GetFileInfo(sEdit, &Info))
 		{
-			this->Message("Open", "Files open in Edit, but EDIT" PROGRAM_EXTENSION " is not in PATH or next to File Manager.");
+			this->Message("Open", "Files open in Edit, but EDIT" APPLICATION_EXTENSION " is not in PATH or next to File Manager.");
 			return;
 		}
 	}
 
 	snprintf(sArguments, sizeof(sArguments), "\"%s\"", sPath);
-	this->RunProgram(sEdit, sArguments, true);
+	this->RunApplication(sEdit, sArguments, true);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The application starts in text mode, File Manager comes back when it exits.
-void FileManager::RunProgram(const char *sPath, const char *sArguments, bool bGraphical)
+void FileManager::RunApplication(const char *sPath, const char *sArguments, bool bGraphical)
 {
 	Mouse::HidePointer();
 	Graphics::Stop();
 	Console::Clear();
-	SetCurrentFolder(this->sFolder);
+	SetCurrentDirectory(this->sDirectory);
 
-	const uint uResult = ::RunProgram(sPath, sArguments);
+	const uint uResult = ::RunApplication(sPath, sArguments);
 	switch(uResult)
 	{
-		case PROGRAM_EXITED:		break;
-		case PROGRAM_CRASHED:		break; //The kernel has already displayed why.
-		case PROGRAM_FILE_ERROR:	printf("\n%s could not be read: %s.", sPath, FileSystem::LastErrorText()); break;
-		case PROGRAM_WRONG_VERSION:	printf("\n%s was built for another version of TediOS.", sPath); break;
+		case PROCESS_EXITED:		break;
+		case PROCESS_CRASHED:		break; //The kernel has already displayed why.
+		case PROCESS_FILE_ERROR:	printf("\n%s could not be read: %s.", sPath, FileSystem::LastErrorText()); break;
+		case PROCESS_WRONG_VERSION:	printf("\n%s was built for another version of TediOS.", sPath); break;
 		default:					printf("\n%s could not start.", sPath); break;
 	}
 
 	//A graphical application leaves nothing on the screen, unless it could not start.
-	if(!bGraphical || uResult != PROGRAM_EXITED)
+	if(!bGraphical || uResult != PROCESS_EXITED)
 	{
 		printf("\n\nPress any key to return to File Manager.");
 		Keyboard::GetKey();
@@ -276,16 +276,16 @@ void FileManager::RunProgram(const char *sPath, const char *sArguments, bool bGr
 
 void FileManager::GoUp(void)
 {
-	if(strlen(this->sFolder) <= 3)
+	if(strlen(this->sDirectory) <= 3)
 	{
 		return;
 	}
 
 	char sChild[FILE_MAX_NAME];
 	char sParent[MAX_PATH_SIZE];
-	strncpy(sChild, NameOf(this->sFolder), FILE_MAX_NAME - 1);
+	strncpy(sChild, NameOf(this->sDirectory), FILE_MAX_NAME - 1);
 	sChild[FILE_MAX_NAME - 1] = '\0';
-	ParentOf(this->sFolder, sParent);
+	ParentOf(this->sDirectory, sParent);
 	this->Navigate(sParent);
 
 	//Select the directory that we came from.
@@ -303,17 +303,17 @@ void FileManager::GoUp(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void FileManager::NewFolder(void)
+void FileManager::NewDirectory(void)
 {
 	char sName[FILE_MAX_NAME] = "New directory";
 	char sPath[MAX_PATH_SIZE];
 	SYSFILEINFO Info;
 
-	JoinPath(sPath, this->sFolder, sName);
+	JoinPath(sPath, this->sDirectory, sName);
 	for(int iNumber = 2; Exists(sPath, &Info) && iNumber < 100; iNumber++)
 	{
 		snprintf(sName, sizeof(sName), "New directory (%d)", iNumber);
-		JoinPath(sPath, this->sFolder, sName);
+		JoinPath(sPath, this->sDirectory, sName);
 	}
 
 	while(true)
@@ -329,8 +329,8 @@ void FileManager::NewFolder(void)
 		this->Message("New directory", "A name can not contain \\, / or :.");
 	}
 
-	JoinPath(sPath, this->sFolder, sName);
-	if(!FileSystem::CreateFolder(sPath))
+	JoinPath(sPath, this->sDirectory, sName);
+	if(!FileSystem::CreateDirectory(sPath))
 	{
 		this->Fail("Could not create", sPath);
 		return;
@@ -399,7 +399,7 @@ void FileManager::Rename(void)
 
 	if(this->iFocus == FOCUS_TREE)
 	{
-		strcpy(this->sFolder, sNew); //Keep displaying the same directory, under its new name.
+		strcpy(this->sDirectory, sNew); //Keep displaying the same directory, under its new name.
 		this->Refresh();
 		return;
 	}
@@ -432,8 +432,8 @@ void FileManager::Delete(void)
 	SYSFILEINFO Info;
 	if(iCount == 1)
 	{
-		const bool bFolder = Exists(sSources[0], &Info) && (Info.uAttributes & FILEATTRIB_FOLDER);
-		snprintf(sQuestion, sizeof(sQuestion), "Delete \"%s\"%s?", NameOf(sSources[0]), bFolder ? " and everything in it" : "");
+		const bool bDirectory = Exists(sSources[0], &Info) && (Info.uAttributes & FILEATTRIB_DIRECTORY);
+		snprintf(sQuestion, sizeof(sQuestion), "Delete \"%s\"%s?", NameOf(sSources[0]), bDirectory ? " and everything in it" : "");
 	}
 	else{
 		snprintf(sQuestion, sizeof(sQuestion), "Delete these %d items, and everything in the directories?", iCount);
@@ -468,14 +468,14 @@ void FileManager::ToClipboard(bool bCut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void FileManager::Paste(const char *sFolder)
+void FileManager::Paste(const char *sDirectory)
 {
 	if(this->iClipCount == 0)
 	{
 		return;
 	}
 
-	this->Transfer(this->sClipboard, this->iClipCount, sFolder, this->bClipCut);
+	this->Transfer(this->sClipboard, this->iClipCount, sDirectory, this->bClipCut);
 
 	//Like Windows: what was cut can only be pasted once, what was copied can be pasted again.
 	if(this->bClipCut)
@@ -488,12 +488,12 @@ void FileManager::Paste(const char *sFolder)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Copies or moves files and directories into sFolder. Moving on the same disk only changes the directories, which is instant.
+	Copies or moves files and directories into sDirectory. Moving on the same disk only changes the directories, which is instant.
 		Moving to another disk copies, and deletes the original only if the copy succeeded.
 */
-void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, bool bMove)
+void FileManager::Transfer(char **sSources, int iCount, const char *sDirectory, bool bMove)
 {
-	const bool bSameDisk = iCount > 0 && ToUpper(sSources[0][0]) == ToUpper(sFolder[0]);
+	const bool bSameDisk = iCount > 0 && ToUpper(sSources[0][0]) == ToUpper(sDirectory[0]);
 	const bool bRename = bMove && bSameDisk;
 	static const char *sReplaceButtons[] = { "Replace", "Skip", "Cancel" };
 
@@ -536,29 +536,29 @@ void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, boo
 			this->Fail("Could not find", sSource);
 			break;
 		}
-		if(IsInside(sFolder, sSource))
+		if(IsInside(sDirectory, sSource))
 		{
 			snprintf(sText, MAX_PATH_SIZE + 64, "\"%s\" can not be %s into itself.", sName, bMove ? "moved" : "copied");
 			this->Message(bMove ? "Move" : "Copy", sText);
 			break;
 		}
 
-		JoinPath(sTarget, sFolder, sName);
+		JoinPath(sTarget, sDirectory, sName);
 		ParentOf(sSource, sParent);
-		const bool bSameFolder = strcmpi(sParent, sFolder) == 0;
+		const bool bSameDirectory = strcmpi(sParent, sDirectory) == 0;
 
-		if(bSameFolder && bMove)
+		if(bSameDirectory && bMove)
 		{
 			continue; //It is already there.
 		}
-		if(bSameFolder)
+		if(bSameDirectory)
 		{
 			//A copy in the same directory gets another name, like Windows does.
 			char sBase[FILE_MAX_NAME];
 			char sExtension[FILE_MAX_NAME] = "";
 			strcpy(sBase, sName);
 			const int iDot = LastIndexOf(sBase, '.');
-			if(iDot > 0 && !(SourceInfo.uAttributes & FILEATTRIB_FOLDER))
+			if(iDot > 0 && !(SourceInfo.uAttributes & FILEATTRIB_DIRECTORY))
 			{
 				strcpy(sExtension, sBase + iDot);
 				sBase[iDot] = '\0';
@@ -573,7 +573,7 @@ void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, boo
 				else{
 					snprintf(sNew, sizeof(sNew), "%s - Copy (%d)%s", sBase, iNumber, sExtension);
 				}
-				JoinPath(sTarget, sFolder, sNew);
+				JoinPath(sTarget, sDirectory, sNew);
 				if(!Exists(sTarget, &TargetInfo))
 				{
 					break;
@@ -582,10 +582,10 @@ void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, boo
 		}
 		else if(Exists(sTarget, &TargetInfo))
 		{
-			const bool bBothFolders = (SourceInfo.uAttributes & TargetInfo.uAttributes & FILEATTRIB_FOLDER) != 0;
-			if(!bBothFolders || bRename)
+			const bool bBothDirectories = (SourceInfo.uAttributes & TargetInfo.uAttributes & FILEATTRIB_DIRECTORY) != 0;
+			if(!bBothDirectories || bRename)
 			{
-				snprintf(sText, MAX_PATH_SIZE + 64, "\"%s\" already exists in %s. Replace it?", sName, sFolder);
+				snprintf(sText, MAX_PATH_SIZE + 64, "\"%s\" already exists in %s. Replace it?", sName, sDirectory);
 				const int iAnswer = this->Ask("Replace", sText, sReplaceButtons, 3);
 				if(iAnswer == 1)
 				{
@@ -637,7 +637,7 @@ int FileManager::GetSources(char ***sOut)
 {
 	*sOut = NULL;
 	const bool bTree = (this->iFocus == FOCUS_TREE);
-	const int iCount = bTree ? ((strlen(this->sFolder) > 3) ? 1 : 0) : this->SelectedCount();
+	const int iCount = bTree ? ((strlen(this->sDirectory) > 3) ? 1 : 0) : this->SelectedCount();
 	if(iCount == 0 || !(*sOut = (char **)calloc(iCount, sizeof(char *))))
 	{
 		return 0;
@@ -648,7 +648,7 @@ int FileManager::GetSources(char ***sOut)
 	{
 		if(((*sOut)[0] = (char *)malloc(MAX_PATH_SIZE)) != NULL)
 		{
-			strcpy((*sOut)[iFound++], this->sFolder);
+			strcpy((*sOut)[iFound++], this->sDirectory);
 		}
 	}
 	else{
@@ -656,7 +656,7 @@ int FileManager::GetSources(char ***sOut)
 		{
 			if(this->pItems[iItem].bSelected && ((*sOut)[iFound] = (char *)malloc(MAX_PATH_SIZE)) != NULL)
 			{
-				JoinPath((*sOut)[iFound++], this->sFolder, this->pItems[iItem].Info.sName);
+				JoinPath((*sOut)[iFound++], this->sDirectory, this->pItems[iItem].Info.sName);
 			}
 		}
 	}
@@ -680,7 +680,7 @@ void FileManager::FreePaths(char **sPaths, int iCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The names in a directory, directories end with a '\'. Displays the error and returns NULL if it could not be read.
-char **FileManager::ReadNames(const char *sFolder, int *iCount)
+char **FileManager::ReadNames(const char *sDirectory, int *iCount)
 {
 	*iCount = 0;
 	int iSpace = 0;
@@ -690,7 +690,7 @@ char **FileManager::ReadNames(const char *sFolder, int *iCount)
 
 	while(true)
 	{
-		const uint uCount = FileSystem::ReadFolder(sFolder, &uPosition, Batch, 8);
+		const uint uCount = FileSystem::ReadDirectory(sDirectory, &uPosition, Batch, 8);
 		if(uCount == FILE_ERROR)
 		{
 			this->FreePaths(sNames, *iCount);
@@ -722,7 +722,7 @@ char **FileManager::ReadNames(const char *sFolder, int *iCount)
 				continue;
 			}
 			strcpy(sName, Batch[uItem].sName);
-			if(Batch[uItem].uAttributes & FILEATTRIB_FOLDER)
+			if(Batch[uItem].uAttributes & FILEATTRIB_DIRECTORY)
 			{
 				strcat(sName, "\\");
 			}

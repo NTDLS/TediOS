@@ -10,7 +10,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/ImageWriter/ImageWriter.h"
 
 #include "PaintForm.h"
@@ -112,7 +112,7 @@ PaintForm::PaintForm(void)
 
 void PaintForm::Start(const char *sPath)
 {
-	char sFull[PROGRAM_MAX_PATH];
+	char sFull[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
 	this->NewPicture();
 	if(!sPath[0] || !FullPath(sPath, sFull))
@@ -210,7 +210,7 @@ bool PaintForm::LoadFile(const char *sPath)
 {
 	if(!this->Work.Load(sPath))
 	{
-		char sText[PROGRAM_MAX_PATH + 96];
+		char sText[APPLICATION_MAX_PATH + 96];
 		snprintf(sText, sizeof(sText), "%s could not be opened. %s", sPath, this->Work.Error());
 		this->Error("Open", sText);
 		return false;
@@ -225,7 +225,7 @@ bool PaintForm::LoadFile(const char *sPath)
 
 bool PaintForm::SaveFile(const char *sPath)
 {
-	char sText[PROGRAM_MAX_PATH + 96];
+	char sText[APPLICATION_MAX_PATH + 96];
 	this->View.Stop();
 	this->Status.SetText("Saving...");
 	Application::Update();
@@ -253,12 +253,12 @@ bool PaintForm::SaveFile(const char *sPath)
 bool PaintForm::SaveAs(void)
 {
 	SaveFileDialog Dialog;
-	char sNew[PROGRAM_MAX_PATH];
+	char sNew[APPLICATION_MAX_PATH];
 	if(this->sPath[0])
 	{
 		strcpy(sNew, this->sPath);
 		sNew[LastIndexOf(sNew, '\\') + 1] = '\0';
-		Dialog.SetFolder(sNew);
+		Dialog.SetDirectory(sNew);
 	}
 	Dialog.SetFileName(this->sPath[0] ? this->FileName() : "Untitled.png");
 	if(Dialog.ShowDialog(this) != DIALOG_OK)
@@ -267,13 +267,13 @@ bool PaintForm::SaveAs(void)
 	}
 	strcpy(sNew, Dialog.FileName()); //The dialog asked before replacing a file.
 	SYSFILEINFO Info;
-	if(LastIndexOf(sNew, '.') <= LastIndexOf(sNew, '\\') && strlen(sNew) + 4 < PROGRAM_MAX_PATH)
+	if(LastIndexOf(sNew, '.') <= LastIndexOf(sNew, '\\') && strlen(sNew) + 4 < APPLICATION_MAX_PATH)
 	{
 		//PNG without an extension. That is another file, so it is asked again.
 		strcat(sNew, ".png");
 		if(FileSystem::GetFileInfo(sNew, &Info))
 		{
-			char sText[PROGRAM_MAX_PATH + 48];
+			char sText[APPLICATION_MAX_PATH + 48];
 			snprintf(sText, sizeof(sText), "%s already exists. Replace it?", sNew);
 			if(MessageBox::Show(this, sText, "Save", MB_YESNO, ICON_WARNING) != DIALOG_YES)
 			{

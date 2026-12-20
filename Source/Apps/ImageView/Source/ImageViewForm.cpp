@@ -10,7 +10,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "ImageViewForm.h"
 #include "TOSVersion.H"
@@ -107,7 +107,7 @@ ImageViewForm::ImageViewForm(void)
 
 void ImageViewForm::Start(const char *sPath)
 {
-	char sFull[PROGRAM_MAX_PATH];
+	char sFull[APPLICATION_MAX_PATH];
 	if(sPath[0] && FullPath(sPath, sFull))
 	{
 		this->Load(sFull);
@@ -137,7 +137,7 @@ void ImageViewForm::Load(const char *sPath)
 	memset(&this->Loaded, 0, sizeof(this->Loaded));
 	FileSystem::GetFileInfo(sPath, &this->Loaded);
 
-	char sText[PROGRAM_MAX_PATH + 64];
+	char sText[APPLICATION_MAX_PATH + 64];
 	if(this->Shown.Load(sPath))
 	{
 		this->View.SetMessage("");
@@ -166,20 +166,20 @@ void ImageViewForm::UpdateStatus(void)
 	//Which one of the directory it is.
 	uint uCount = 0;
 	uint uBefore = 0;
-	char sFolder[PROGRAM_MAX_PATH];
-	strcpy(sFolder, this->sPath);
-	const int iSlash = LastIndexOf(sFolder, '\\');
+	char sDirectory[APPLICATION_MAX_PATH];
+	strcpy(sDirectory, this->sPath);
+	const int iSlash = LastIndexOf(sDirectory, '\\');
 	SYSFILEINFO *pFiles = (iSlash >= 0) ? (SYSFILEINFO *)malloc(READ_AT_ONCE * sizeof(SYSFILEINFO)) : NULL;
 	if(pFiles)
 	{
-		sFolder[(iSlash == 2) ? 3 : iSlash] = '\0'; //"C:\" keeps its "\".
+		sDirectory[(iSlash == 2) ? 3 : iSlash] = '\0'; //"C:\" keeps its "\".
 		uint uPosition = 0;
 		uint uRead;
-		while((uRead = FileSystem::ReadFolder(sFolder, &uPosition, pFiles, READ_AT_ONCE)) != 0 && uRead != FILE_ERROR)
+		while((uRead = FileSystem::ReadDirectory(sDirectory, &uPosition, pFiles, READ_AT_ONCE)) != 0 && uRead != FILE_ERROR)
 		{
 			for(uint uFile = 0; uFile < uRead; uFile++)
 			{
-				if(!(pFiles[uFile].uAttributes & FILEATTRIB_FOLDER) && IsPictureName(pFiles[uFile].sName))
+				if(!(pFiles[uFile].uAttributes & FILEATTRIB_DIRECTORY) && IsPictureName(pFiles[uFile].sName))
 				{
 					uCount++;
 					uBefore += strcmpi(pFiles[uFile].sName, NameOf(this->sPath)) < 0 ? 1 : 0;
@@ -205,9 +205,9 @@ void ImageViewForm::ShowOther(int iStep)
 	{
 		return;
 	}
-	char sFolder[PROGRAM_MAX_PATH];
-	strcpy(sFolder, this->sPath);
-	sFolder[(iSlash == 2) ? 3 : iSlash] = '\0';
+	char sDirectory[APPLICATION_MAX_PATH];
+	strcpy(sDirectory, this->sPath);
+	sDirectory[(iSlash == 2) ? 3 : iSlash] = '\0';
 
 	//By name: the closest one after (or before) this one, and the first (or last) of all for the end.
 	char sClosest[FILE_MAX_NAME];
@@ -215,12 +215,12 @@ void ImageViewForm::ShowOther(int iStep)
 	sClosest[0] = sFirst[0] = '\0';
 	uint uPosition = 0;
 	uint uRead;
-	while((uRead = FileSystem::ReadFolder(sFolder, &uPosition, pFiles, READ_AT_ONCE)) != 0 && uRead != FILE_ERROR)
+	while((uRead = FileSystem::ReadDirectory(sDirectory, &uPosition, pFiles, READ_AT_ONCE)) != 0 && uRead != FILE_ERROR)
 	{
 		for(uint uFile = 0; uFile < uRead; uFile++)
 		{
 			const char *sName = pFiles[uFile].sName;
-			if((pFiles[uFile].uAttributes & FILEATTRIB_FOLDER) || !IsPictureName(sName))
+			if((pFiles[uFile].uAttributes & FILEATTRIB_DIRECTORY) || !IsPictureName(sName))
 			{
 				continue;
 			}
@@ -237,8 +237,8 @@ void ImageViewForm::ShowOther(int iStep)
 	free(pFiles);
 
 	const char *sNext = sClosest[0] ? sClosest : sFirst;
-	char sNew[PROGRAM_MAX_PATH];
-	if(sNext[0] && iSlash + 1 + strlen(sNext) < PROGRAM_MAX_PATH)
+	char sNew[APPLICATION_MAX_PATH];
+	if(sNext[0] && iSlash + 1 + strlen(sNext) < APPLICATION_MAX_PATH)
 	{
 		memcpy(sNew, this->sPath, iSlash + 1);
 		strcpy(sNew + iSlash + 1, sNext);
@@ -261,10 +261,10 @@ void ImageViewForm::OnOpen(Component *pSender)
 	OpenFileDialog Dialog;
 	if(this->sPath[0])
 	{
-		char sFolder[PROGRAM_MAX_PATH];
-		strcpy(sFolder, this->sPath);
-		sFolder[LastIndexOf(sFolder, '\\') + 1] = '\0';
-		Dialog.SetFolder(sFolder);
+		char sDirectory[APPLICATION_MAX_PATH];
+		strcpy(sDirectory, this->sPath);
+		sDirectory[LastIndexOf(sDirectory, '\\') + 1] = '\0';
+		Dialog.SetDirectory(sDirectory);
 	}
 	if(Dialog.ShowDialog(this) == DIALOG_OK)
 	{
@@ -284,11 +284,11 @@ void ImageViewForm::OnNext(Component *pSender)
 
 void ImageViewForm::OnEdit(Component *pSender)
 {
-	char sProgram[PROGRAM_MAX_PATH];
-	char sArguments[PROGRAM_MAX_PATH + 2];
+	char sApplication[APPLICATION_MAX_PATH];
+	char sArguments[APPLICATION_MAX_PATH + 2];
 	uint uId;
 	snprintf(sArguments, sizeof(sArguments), "\"%s\"", this->sPath);
-	if(!FindInstalledProgram("PAINT", sProgram) || StartProgram(sProgram, sArguments, &uId) != PROGRAM_EXITED)
+	if(!FindInstalledApplication("PAINT", sApplication) || StartApplication(sApplication, sArguments, &uId) != PROCESS_EXITED)
 	{
 		MessageBox::Show(this, "Paint could not be started.", "Edit in Paint", MB_OK, ICON_ERROR);
 	}

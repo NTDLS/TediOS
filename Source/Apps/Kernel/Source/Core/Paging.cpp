@@ -37,16 +37,16 @@
 #define KERNEL_RESERVE		ONEMEGABYTE
 
 //Devices can be at any physical address, also where processes have their heap. So they get an address of their own.
-#define DEVICE_ADDRESS		PROGRAM_WINDOWS_LIMIT
+#define DEVICE_ADDRESS		PROCESS_WINDOWS_LIMIT
 
-#define HEAP_ENTRY			(PROGRAM_HEAP_ADDRESS >> FIRST_LEVEL_SHIFT) //In the first table. Also has the windows.
-#define IMAGE_TABLE			(PROGRAM_LOAD_ADDRESS / TABLE_SPAN)
+#define HEAP_ENTRY			(PROCESS_HEAP_ADDRESS >> FIRST_LEVEL_SHIFT) //In the first table. Also has the windows.
+#define IMAGE_TABLE			(PROCESS_LOAD_ADDRESS / TABLE_SPAN)
 
-#if PROGRAM_LOAD_ADDRESS % TABLE_SPAN != 0 || PROGRAM_LIMIT_ADDRESS - PROGRAM_LOAD_ADDRESS != TABLE_SPAN || IMAGE_TABLE >= ENTRIES_PER_TABLE
+#if PROCESS_LOAD_ADDRESS % TABLE_SPAN != 0 || PROCESS_LIMIT_ADDRESS - PROCESS_LOAD_ADDRESS != TABLE_SPAN || IMAGE_TABLE >= ENTRIES_PER_TABLE
 	#error "The process image must have exactly one page table, in the first GB."
 #endif
 
-#if HEAP_ENTRY < 1 || HEAP_ENTRY != ((PROGRAM_WINDOWS_LIMIT - 1) >> FIRST_LEVEL_SHIFT) || PROGRAM_WINDOWS_LIMIT % (1ull << FIRST_LEVEL_SHIFT)
+#if HEAP_ENTRY < 1 || HEAP_ENTRY != ((PROCESS_WINDOWS_LIMIT - 1) >> FIRST_LEVEL_SHIFT) || PROCESS_WINDOWS_LIMIT % (1ull << FIRST_LEVEL_SHIFT)
 	#error "The heap and the windows must have an entry of the first table for themselves: nothing in it is shared."
 #endif
 
@@ -124,7 +124,7 @@ bool Paging_Install(void)
 		return false;
 	}
 
-	//MemoryManager keeps the physical memory below PROGRAM_HEAP_ADDRESS. Large pages where they fit, but not at the start:
+	//MemoryManager keeps the physical memory below PROCESS_HEAP_ADDRESS. Large pages where they fit, but not at the start:
 	//	the first page stays away, and the first 2 MB have the memory of the old video modes and the BIOS.
 	const uintptr_t uEnd = Mem->EndAddress();
 	for(uintptr_t uAddress = MEMORY_PAGE_SIZE; uAddress < uEnd; )
@@ -176,11 +176,11 @@ static ui64 GetFreeMemory(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool MapProgramPages(PAGEENTRY *pSpace, uintptr_t uStartAddress, uintptr_t uEndAddress)
+static bool MapProcessPages(PAGEENTRY *pSpace, uintptr_t uStartAddress, uintptr_t uEndAddress)
 {
 	for(uintptr_t uAddress = uStartAddress; uAddress < uEndAddress; uAddress += MEMORY_PAGE_SIZE)
 	{
-		void *pPage = Mem->AllocPage(MEMORY_PAGE_ATTRIB_PROGRAM);
+		void *pPage = Mem->AllocPage(MEMORY_PAGE_ATTRIB_PROCESS);
 		if(!pPage)
 		{
 			return false;
@@ -194,7 +194,7 @@ static bool MapProgramPages(PAGEENTRY *pSpace, uintptr_t uStartAddress, uintptr_
 
 PAGEENTRY *Paging_CreateSpace(uintptr_t uImageEndAddress)
 {
-	if(GetFreeMemory() < PROGRAM_LIMIT_ADDRESS - PROGRAM_LOAD_ADDRESS)
+	if(GetFreeMemory() < PROCESS_LIMIT_ADDRESS - PROCESS_LOAD_ADDRESS)
 	{
 		return NULL;
 	}
@@ -227,8 +227,8 @@ PAGEENTRY *Paging_CreateSpace(uintptr_t uImageEndAddress)
 	//The kernel memory under the process goes away in this copy, the process pages take its place.
 	pFirstGigabyte[IMAGE_TABLE] = PointerToPhysical(pTables[3]) | PAGE_TABLE;
 
-	if(!MapProgramPages(pSpace, PROGRAM_LOAD_ADDRESS, uImageEndAddress)
-		|| !MapProgramPages(pSpace, PROGRAM_LIMIT_ADDRESS - PROGRAM_STACK_SIZE, PROGRAM_LIMIT_ADDRESS))
+	if(!MapProcessPages(pSpace, PROCESS_LOAD_ADDRESS, uImageEndAddress)
+		|| !MapProcessPages(pSpace, PROCESS_LIMIT_ADDRESS - PROCESS_STACK_SIZE, PROCESS_LIMIT_ADDRESS))
 	{
 		Paging_FreeSpace(pSpace);
 		return NULL;
@@ -278,7 +278,7 @@ void Paging_FreeSpace(PAGEENTRY *pSpace)
 
 uintptr_t Paging_GrowHeap(PAGEENTRY *pSpace, uintptr_t *pHeapEnd, uint uPages)
 {
-	if(uPages < 1 || uPages > (PROGRAM_HEAP_LIMIT - *pHeapEnd) / MEMORY_PAGE_SIZE)
+	if(uPages < 1 || uPages > (PROCESS_HEAP_LIMIT - *pHeapEnd) / MEMORY_PAGE_SIZE)
 	{
 		return 0;
 	}
@@ -294,7 +294,7 @@ uintptr_t Paging_GrowHeap(PAGEENTRY *pSpace, uintptr_t *pHeapEnd, uint uPages)
 	for(uint uPage = 0; uPage < uPages; uPage++)
 	{
 		PAGEENTRY *pEntry = GetEntry(pSpace, *pHeapEnd, true);
-		void *pPage = pEntry ? Mem->AllocPage(MEMORY_PAGE_ATTRIB_PROGRAM) : NULL;
+		void *pPage = pEntry ? Mem->AllocPage(MEMORY_PAGE_ATTRIB_PROCESS) : NULL;
 		if(!pPage)
 		{
 			//Undo, the heap only grows by the full amount.
@@ -319,19 +319,19 @@ uintptr_t Paging_GrowHeap(PAGEENTRY *pSpace, uintptr_t *pHeapEnd, uint uPages)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void *Paging_MapShared(PAGEENTRY *pSpace, uint uBytes, uintptr_t *pProgramAddress)
+void *Paging_MapShared(PAGEENTRY *pSpace, uint uBytes, uintptr_t *pProcessAddress)
 {
 	const uint uPages = (uBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
-	if(uBytes < 1 || uBytes > PROGRAM_WINDOWS_LIMIT - PROGRAM_WINDOWS_ADDRESS || uPages * MEMORY_PAGE_SIZE > GetFreeMemory())
+	if(uBytes < 1 || uBytes > PROCESS_WINDOWS_LIMIT - PROCESS_WINDOWS_ADDRESS || uPages * MEMORY_PAGE_SIZE > GetFreeMemory())
 	{
 		return NULL;
 	}
 
 	//The first place in the address space that is large enough. The tables that are missing are made on the way.
-	uintptr_t uStart = PROGRAM_WINDOWS_ADDRESS;
+	uintptr_t uStart = PROCESS_WINDOWS_ADDRESS;
 	for(uintptr_t uAddress = uStart; uAddress < uStart + (uPages * MEMORY_PAGE_SIZE); uAddress += MEMORY_PAGE_SIZE)
 	{
-		PAGEENTRY *pEntry = (uAddress < PROGRAM_WINDOWS_LIMIT) ? GetEntry(pSpace, uAddress, true) : NULL;
+		PAGEENTRY *pEntry = (uAddress < PROCESS_WINDOWS_LIMIT) ? GetEntry(pSpace, uAddress, true) : NULL;
 		if(!pEntry)
 		{
 			return NULL;
@@ -342,7 +342,7 @@ void *Paging_MapShared(PAGEENTRY *pSpace, uint uBytes, uintptr_t *pProgramAddres
 		}
 	}
 
-	byte *pMemory = (byte *)Mem->AllocPages(uPages, MEMORY_PAGE_ATTRIB_PROGRAM);
+	byte *pMemory = (byte *)Mem->AllocPages(uPages, MEMORY_PAGE_ATTRIB_PROCESS);
 	if(!pMemory)
 	{
 		return NULL;
@@ -352,19 +352,19 @@ void *Paging_MapShared(PAGEENTRY *pSpace, uint uBytes, uintptr_t *pProgramAddres
 		*GetEntry(pSpace, uStart + (uPage * MEMORY_PAGE_SIZE), false)
 			= (PointerToPhysical(pMemory) + (uPage * MEMORY_PAGE_SIZE)) | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER;
 	}
-	*pProgramAddress = uStart;
+	*pProcessAddress = uStart;
 	return pMemory; //Nothing was there before, so no CPU can remember an old entry.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void Paging_UnmapShared(PAGEENTRY *pSpace, uintptr_t uProgramAddress, uint uBytes)
+void Paging_UnmapShared(PAGEENTRY *pSpace, uintptr_t uProcessAddress, uint uBytes)
 {
 	const uint uPages = (uBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
-	const uintptr_t uMemory = *GetEntry(pSpace, uProgramAddress, false) & PAGE_ADDRESS_MASK; //It is contiguous.
+	const uintptr_t uMemory = *GetEntry(pSpace, uProcessAddress, false) & PAGE_ADDRESS_MASK; //It is contiguous.
 	for(uint uPage = 0; uPage < uPages; uPage++)
 	{
-		*GetEntry(pSpace, uProgramAddress + (uPage * MEMORY_PAGE_SIZE), false) = 0;
+		*GetEntry(pSpace, uProcessAddress + (uPage * MEMORY_PAGE_SIZE), false) = 0;
 	}
 
 	//Other threads of the process can run on other CPUs, which remember the old entries. Only then it can be used again.
@@ -404,7 +404,7 @@ void *Paging_MapDevice(uintptr_t uPhysicalAddress, uint uBytes)
 void *Paging_MapRegisters(uintptr_t uPhysicalAddress)
 {
 	const uintptr_t uPage = uPhysicalAddress & PAGE_ADDRESS_MASK;
-	if(uPage >= PROGRAM_HEAP_ADDRESS || Mem->IsMemory(uPage))
+	if(uPage >= PROCESS_HEAP_ADDRESS || Mem->IsMemory(uPage))
 	{
 		return NULL; //Memory is there, or the heap of processes and the other devices.
 	}
@@ -420,7 +420,7 @@ void *Paging_MapRegisters(uintptr_t uPhysicalAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Paging_IsProgramRange(PAGEENTRY *pSpace, uintptr_t uAddress, uintptr_t uBytes)
+bool Paging_IsProcessRange(PAGEENTRY *pSpace, uintptr_t uAddress, uintptr_t uBytes)
 {
 	const uint uRequired = PAGE_PRESENT | PAGE_USER;
 

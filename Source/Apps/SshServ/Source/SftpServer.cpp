@@ -70,7 +70,7 @@
 
 //Files of TediOS have no owner or rights, but clients display them. This is how Unix says it: directory or file, and what each kind of
 //	user can do.
-#define MODE_FOLDER			040755
+#define MODE_DIRECTORY		040755
 #define MODE_FILE			0100644
 #define MODE_READONLY		0100444
 
@@ -147,11 +147,11 @@ void SftpServer::Handle(byte uType)
 		case SFTP_FSTAT:	this->OnStat(true); break;
 		case SFTP_SETSTAT:	this->OnSetStat(false); break;
 		case SFTP_FSETSTAT:	this->OnSetStat(true); break;
-		case SFTP_OPENDIR:	this->OnOpenFolder(); break;
-		case SFTP_READDIR:	this->OnReadFolder(); break;
+		case SFTP_OPENDIR:	this->OnOpenDirectory(); break;
+		case SFTP_READDIR:	this->OnReadDirectory(); break;
 		case SFTP_REMOVE:	this->OnRemove(false); break;
 		case SFTP_RMDIR:	this->OnRemove(true); break;
-		case SFTP_MKDIR:	this->OnMakeFolder(); break;
+		case SFTP_MKDIR:	this->OnMakeDirectory(); break;
 		case SFTP_REALPATH:	this->OnRealPath(); break;
 		case SFTP_RENAME:	this->OnRename(false); break;
 		case SFTP_EXTENDED:	this->OnExtended(); break;
@@ -250,13 +250,13 @@ void SftpServer::PutLong(ui64 uValue)
 
 void SftpServer::PutAttributes(const SYSFILEINFO *pInfo)
 {
-	const bool bFolder = (pInfo->uAttributes & FILEATTRIB_FOLDER) != 0;
+	const bool bDirectory = (pInfo->uAttributes & FILEATTRIB_DIRECTORY) != 0;
 	const uint uTime = this->ToUnix(&pInfo->Modified);
 	this->Writer.Number(ATTR_SIZE | ATTR_OWNER | ATTR_MODE | (uTime ? ATTR_TIME : 0));
 	this->PutLong(pInfo->uSize);
 	this->Writer.Number(0); //The user and the group.
 	this->Writer.Number(0);
-	this->Writer.Number(bFolder ? MODE_FOLDER : (pInfo->uAttributes & FILEATTRIB_READONLY) ? MODE_READONLY : MODE_FILE);
+	this->Writer.Number(bDirectory ? MODE_DIRECTORY : (pInfo->uAttributes & FILEATTRIB_READONLY) ? MODE_READONLY : MODE_FILE);
 	if(uTime)
 	{
 		this->Writer.Number(uTime); //When it was read, which TediOS does not know.
@@ -288,7 +288,7 @@ static bool IsDiskName(const char *sName)
 //From a path of SFTP to one of TediOS. "." and ".." are worked out here, and never get to the file system.
 static bool MakePath(const char *sIn, char *sOut)
 {
-	char sFull[PROGRAM_MAX_PATH + 8];
+	char sFull[APPLICATION_MAX_PATH + 8];
 	const bool bDisk = sIn[0] && sIn[1] == ':' && (IsSlash(sIn[2]) || !sIn[2]);
 	snprintf(sFull, sizeof(sFull), "%s/%s", (IsSlash(sIn[0]) || bDisk) ? "" : SFTP_START, sIn);
 
@@ -312,7 +312,7 @@ static bool MakePath(const char *sIn, char *sOut)
 		else if(*sPart && strcmp(sPart, ".") != 0)
 		{
 			const uint uPart = strlen(sPart);
-			if((uLength == 0 && !IsDiskName(sPart)) || uLength + uPart + 2 > PROGRAM_MAX_PATH)
+			if((uLength == 0 && !IsDiskName(sPart)) || uLength + uPart + 2 > APPLICATION_MAX_PATH)
 			{
 				return false;
 			}
@@ -335,7 +335,7 @@ static bool MakePath(const char *sIn, char *sOut)
 
 bool SftpServer::GetPath(char *sOut)
 {
-	char sText[PROGRAM_MAX_PATH];
+	char sText[APPLICATION_MAX_PATH];
 	const bool bText = this->Reader.Text(sText, sizeof(sText));
 	if(this->Reader.bBad)
 	{
@@ -462,15 +462,15 @@ static bool GetInfo(const char *sPath, SYSFILEINFO *pOut)
 		return FileSystem::GetFileInfo(sPath, pOut);
 	}
 	uint uPosition = 0;
-	const bool bFound = !*sPath || FileSystem::ReadFolder(sPath, &uPosition, pOut, 1) != FILE_ERROR;
+	const bool bFound = !*sPath || FileSystem::ReadDirectory(sPath, &uPosition, pOut, 1) != FILE_ERROR;
 	memset(pOut, 0, sizeof(SYSFILEINFO));
-	pOut->uAttributes = FILEATTRIB_USED | FILEATTRIB_FOLDER;
+	pOut->uAttributes = FILEATTRIB_USED | FILEATTRIB_DIRECTORY;
 	return bFound;
 }
 
 void SftpServer::OnOpen(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	if(!this->GetPath(sPath))
 	{
 		return;
@@ -479,9 +479,9 @@ void SftpServer::OnOpen(void)
 	const bool bWrite = (uHow & OPEN_WRITE) != 0;
 	SYSFILEINFO Info;
 	const bool bExists = GetInfo(sPath, &Info);
-	if(bExists && ((Info.uAttributes & FILEATTRIB_FOLDER) || ((uHow & OPEN_CREATE) && (uHow & OPEN_NEW))))
+	if(bExists && ((Info.uAttributes & FILEATTRIB_DIRECTORY) || ((uHow & OPEN_CREATE) && (uHow & OPEN_NEW))))
 	{
-		this->SendError((Info.uAttributes & FILEATTRIB_FOLDER) ? SFSERROR_IS_FOLDER : SFSERROR_EXISTS);
+		this->SendError((Info.uAttributes & FILEATTRIB_DIRECTORY) ? SFSERROR_IS_DIRECTORY : SFSERROR_EXISTS);
 		return;
 	}
 
@@ -669,7 +669,7 @@ void SftpServer::OnCopyData(void)
 
 void SftpServer::OnStat(bool bHandle)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	OPEN *pFile = bHandle ? this->GetHandle(false) : NULL;
 	if(bHandle ? !pFile : !this->GetPath(sPath))
 	{
@@ -694,7 +694,7 @@ void SftpServer::OnStat(bool bHandle)
 //	because clients always send them for what they upload.
 void SftpServer::OnSetStat(bool bHandle)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	OPEN *pFile = bHandle ? this->GetHandle(true) : NULL;
 	if(bHandle ? !pFile : !this->GetPath(sPath))
 	{
@@ -765,9 +765,9 @@ void SftpServer::OnSetStat(bool bHandle)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Directories:
 
-void SftpServer::OnOpenFolder(void)
+void SftpServer::OnOpenDirectory(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
 	if(!this->GetPath(sPath))
 	{
@@ -778,9 +778,9 @@ void SftpServer::OnOpenFolder(void)
 		this->SendResult(false);
 		return;
 	}
-	if(!(Info.uAttributes & FILEATTRIB_FOLDER))
+	if(!(Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
-		this->SendError(SFSERROR_NOT_FOLDER);
+		this->SendError(SFSERROR_NOT_DIRECTORY);
 		return;
 	}
 	OPEN *pNew = this->NewHandle(sPath);
@@ -800,7 +800,7 @@ static uint ReadDisks(uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
 	{
 		memset(&pOut[uCount], 0, sizeof(SYSFILEINFO));
 		snprintf(pOut[uCount].sName, FILE_MAX_NAME, "%c:", Disks[*uPosition].cLetter);
-		pOut[uCount].uAttributes = FILEATTRIB_USED | FILEATTRIB_FOLDER;
+		pOut[uCount].uAttributes = FILEATTRIB_USED | FILEATTRIB_DIRECTORY;
 		uCount++;
 		(*uPosition)++;
 	}
@@ -811,7 +811,7 @@ static uint ReadDisks(uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
 static void MakeLine(const SYSFILEINFO *pInfo, char *sOut, uint uSize)
 {
 	const SYSFILETIME *pTime = &pInfo->Modified;
-	const char *sMode = (pInfo->uAttributes & FILEATTRIB_FOLDER) ? "drwxr-xr-x"
+	const char *sMode = (pInfo->uAttributes & FILEATTRIB_DIRECTORY) ? "drwxr-xr-x"
 		: (pInfo->uAttributes & FILEATTRIB_READONLY) ? "-r--r--r--" : "-rw-r--r--";
 	char sSize[16];
 	char sSpaces[16];
@@ -822,22 +822,22 @@ static void MakeLine(const SYSFILEINFO *pInfo, char *sOut, uint uSize)
 		pTime->uMonth, pTime->uDay, pTime->uHour, pTime->uMinute, pInfo->sName);
 }
 
-void SftpServer::OnReadFolder(void)
+void SftpServer::OnReadDirectory(void)
 {
-	OPEN *pFolder = this->GetHandle(false);
-	if(!pFolder)
+	OPEN *pDirectory = this->GetHandle(false);
+	if(!pDirectory)
 	{
 		return;
 	}
 	SYSFILEINFO *pInfo = (SYSFILEINFO *)calloc(READDIR_COUNT, sizeof(SYSFILEINFO));
-	if(pFolder->pFile || !pInfo)
+	if(pDirectory->pFile || !pInfo)
 	{
-		this->SendError(pFolder->pFile ? SFSERROR_NOT_FOLDER : SFSERROR_NO_MEMORY);
+		this->SendError(pDirectory->pFile ? SFSERROR_NOT_DIRECTORY : SFSERROR_NO_MEMORY);
 		free(pInfo);
 		return;
 	}
-	const uint uCount = pFolder->sPath[0] ? FileSystem::ReadFolder(pFolder->sPath, &pFolder->uPosition, pInfo, READDIR_COUNT)
-		: ReadDisks(&pFolder->uPosition, pInfo, READDIR_COUNT);
+	const uint uCount = pDirectory->sPath[0] ? FileSystem::ReadDirectory(pDirectory->sPath, &pDirectory->uPosition, pInfo, READDIR_COUNT)
+		: ReadDisks(&pDirectory->uPosition, pInfo, READDIR_COUNT);
 	if(uCount == FILE_ERROR)
 	{
 		this->SendResult(false);
@@ -862,9 +862,9 @@ void SftpServer::OnReadFolder(void)
 	free(pInfo);
 }
 
-void SftpServer::OnMakeFolder(void)
+void SftpServer::OnMakeDirectory(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	if(!this->GetPath(sPath))
 	{
 		return;
@@ -874,7 +874,7 @@ void SftpServer::OnMakeFolder(void)
 		this->SendStatus(STATUS_FAILURE, "Only disks can be there");
 		return;
 	}
-	const bool bMade = FileSystem::CreateFolder(sPath);
+	const bool bMade = FileSystem::CreateDirectory(sPath);
 	if(bMade)
 	{
 		this->pStream->LogChange("makes the directory", sPath);
@@ -883,9 +883,9 @@ void SftpServer::OnMakeFolder(void)
 }
 
 //A directory has to be empty. Clients delete what is in it first.
-void SftpServer::OnRemove(bool bFolder)
+void SftpServer::OnRemove(bool bDirectory)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	if(!this->GetPath(sPath))
 	{
 		return;
@@ -895,7 +895,7 @@ void SftpServer::OnRemove(bool bFolder)
 		this->SendStatus(STATUS_DENIED, "A disk can not be deleted");
 		return;
 	}
-	const bool bGone = bFolder ? FileSystem::DeleteFolder(sPath) : FileSystem::DeleteFile(sPath);
+	const bool bGone = bDirectory ? FileSystem::DeleteDirectory(sPath) : FileSystem::DeleteFile(sPath);
 	if(bGone)
 	{
 		this->pStream->LogChange("deletes", sPath);
@@ -906,8 +906,8 @@ void SftpServer::OnRemove(bool bFolder)
 //The complete path, in the way of SFTP: "C:\Apps" is "/C:/Apps". A client asks for "." to know where it starts.
 void SftpServer::OnRealPath(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
-	char sOut[PROGRAM_MAX_PATH + 1];
+	char sPath[APPLICATION_MAX_PATH];
+	char sOut[APPLICATION_MAX_PATH + 1];
 	if(!this->GetPath(sPath))
 	{
 		return;
@@ -938,8 +938,8 @@ bool SftpServer::OnProgress(FILEOPERATION *pOperation)
 //bReplace: instead of a file that has the name already. Without it, that is an error. A directory is never replaced.
 void SftpServer::OnRename(bool bReplace)
 {
-	char sFrom[PROGRAM_MAX_PATH];
-	char sTo[PROGRAM_MAX_PATH];
+	char sFrom[APPLICATION_MAX_PATH];
+	char sTo[APPLICATION_MAX_PATH];
 	if(!this->GetPath(sFrom) || !this->GetPath(sTo))
 	{
 		return;
@@ -955,7 +955,7 @@ void SftpServer::OnRename(bool bReplace)
 	Operation.OnProgress = &SftpServer::OnProgress;
 	Operation.pUserData = this;
 	const bool bFileOverFile = bReplace && strcmpi(sFrom, sTo) != 0 && GetInfo(sFrom, &From) && GetInfo(sTo, &To)
-		&& !((From.uAttributes | To.uAttributes) & FILEATTRIB_FOLDER);
+		&& !((From.uAttributes | To.uAttributes) & FILEATTRIB_DIRECTORY);
 	bool bMoved;
 	if(!bFileOverFile)
 	{
@@ -1022,7 +1022,7 @@ void SftpServer::OnLimits(void)
 //For "df" of sftp.
 void SftpServer::OnFreeSpace(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	if(!this->GetPath(sPath))
 	{
 		return;

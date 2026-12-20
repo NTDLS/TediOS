@@ -12,9 +12,9 @@ The kernel keeps the windows, puts them on the screen, and sends the events. The
 `Source/Apps/WinTest` is a complete application with windows and without forms. This is the least that one needs:
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	SYSDESKTOPINFO Info;
 	if(!Desktop::GetInfo(&Info) && !Desktop::Create(640, 480, 0x00306080))
@@ -100,7 +100,7 @@ extern "C" int ProgramMain(void)
 | `WINDOWSTATE_MINIMIZED` | 2 | Not on the screen, but on the taskbar |
 | `WINDOWSTATE_MAXIMIZED` | 3 | The application sets its bounds to the work area itself |
 
-`WINDOWCREATE` is what `Create()` gives the kernel. `SYSWINDOWINFO` has `uWindow`, `uProgramId`, `iX`, `iY`, `uWidth`, `uHeight`, `uFlags`,
+`WINDOWCREATE` is what `Create()` gives the kernel. `SYSWINDOWINFO` has `uWindow`, `uProcessId`, `iX`, `iY`, `uWidth`, `uHeight`, `uFlags`,
 `uState`, `bActive` and `sTitle`, which is `WINDOW_TITLE_SIZE` (64) with the 0.
 
 ## WINDOWEVENT
@@ -128,7 +128,7 @@ Displays the console of another process in this one, like *Cmd*. [ConsoleView](.
 
 | Member | What it does |
 |---|---|
-| `Start(sPath, sArguments, &uId, &Options)` | Like `StartProgram()`, but this application displays its console. Options can be left out |
+| `Start(sPath, sArguments, &uId, &Options)` | Like `StartApplication()`, but this application displays its console. Options can be left out |
 | `GetInfo(uId, &Info)` | A `SYSCONSOLEINFO`. `false` once it was killed. The next change after it sends a `WINDOWEVENT_CONSOLE` |
 | `ReadLines(uId, uLine, uCount, pOut)` | Lines of the console, `uWidth` values for each: the low byte is the character, the high one its colors |
 | `SendKey(uId, &Key)` | Gives it a key |
@@ -149,6 +149,6 @@ The options are a `SYSCONSOLESTART`. A member that is 0 keeps the normal value:
 | `uFirstLine`, `uTopLine` | Lines are counted from the start. The oldest one that is kept, and the first one of the screen |
 | `iExitCode` | The exit code, once it has ended |
 | `bGraphics` | An application on it uses graphics, and has the whole screen |
-| `uResult` | `PROGRAM_RUNNING`, or how it [ended](Programs.md#programresult) |
+| `uResult` | `PROCESS_RUNNING`, or how it [ended](Applications.md#processresult) |
 
 `CONSOLE_HISTORY_LINES` (500) lines that scrolled off are kept. When the host ends, so does the other application.

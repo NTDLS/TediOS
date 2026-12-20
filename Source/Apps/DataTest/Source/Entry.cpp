@@ -11,7 +11,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/setjmp.h"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "../../../Common/Data/Data.h"
 
@@ -410,7 +410,7 @@ static int ShowFile(char *sArguments)
 		while(*sDataPath == ' ') sDataPath++;
 	}
 
-	char sFullPath[PROGRAM_MAX_PATH];
+	char sFullPath[APPLICATION_MAX_PATH];
 	DataDocument Document;
 	if(!FullPath(sPath, sFullPath) || !Document.Load(sFullPath))
 	{
@@ -444,7 +444,7 @@ static int ShowFile(char *sArguments)
 	return 0;
 }
 
-#define TEST_FOLDER		"C:\\DataTest.tmp"
+#define TEST_DIRECTORY	"C:\\DataTest.tmp"
 #define TEST_FILE_SIZE	100000	//More than one piece of a copy.
 
 static void Check(TESTS *pTests, const char *sWhat, uint uGot, uint uExpected)
@@ -502,65 +502,65 @@ static void TestFiles(TESTS *pTests)
 	pTests->sName = "files";
 	FILEOPERATION Operation;
 	memset(&Operation, 0, sizeof(Operation));
-	if(Exists(TEST_FOLDER))
+	if(Exists(TEST_DIRECTORY))
 	{
-		(void)FileSystem::DeleteTree(TEST_FOLDER); //From a test that was stopped.
+		(void)FileSystem::DeleteTree(TEST_DIRECTORY); //From a test that was stopped.
 	}
-	Check(pTests, "create", FileSystem::CreateFolder(TEST_FOLDER) && FileSystem::CreateFolder(TEST_FOLDER "\\A")
-		&& FileSystem::CreateFolder(TEST_FOLDER "\\A\\Sub") && FileSystem::CreateFolder(TEST_FOLDER "\\A\\Empty")
-		&& TestFile(TEST_FOLDER "\\A\\One.bin", true) && TestFile(TEST_FOLDER "\\A\\Sub\\Two.bin", true), true);
+	Check(pTests, "create", FileSystem::CreateDirectory(TEST_DIRECTORY) && FileSystem::CreateDirectory(TEST_DIRECTORY "\\A")
+		&& FileSystem::CreateDirectory(TEST_DIRECTORY "\\A\\Sub") && FileSystem::CreateDirectory(TEST_DIRECTORY "\\A\\Empty")
+		&& TestFile(TEST_DIRECTORY "\\A\\One.bin", true) && TestFile(TEST_DIRECTORY "\\A\\Sub\\Two.bin", true), true);
 
 	//More items than the first piece of memory for them.
 	bool bMany = true;
 	char sPath[64];
 	for(uint uFile = 0; uFile < 40; uFile++)
 	{
-		snprintf(sPath, sizeof(sPath), TEST_FOLDER "\\A\\Sub\\Small%u.txt", uFile);
+		snprintf(sPath, sizeof(sPath), TEST_DIRECTORY "\\A\\Sub\\Small%u.txt", uFile);
 		File Small(sPath, FILE_WRITE | FILE_CREATE);
 		bMany = bMany && Small.IsOpen();
 	}
 	Check(pTests, "many files", bMany, true);
 
-	Check(pTests, "CountTree()", FileSystem::CountTree(TEST_FOLDER "\\A", &Operation) ? Operation.uTotal : 0, 2 * TEST_FILE_SIZE);
-	Check(pTests, "CopyTree()", FileSystem::CopyTree(TEST_FOLDER "\\A", TEST_FOLDER "\\B", &Operation), true);
+	Check(pTests, "CountTree()", FileSystem::CountTree(TEST_DIRECTORY "\\A", &Operation) ? Operation.uTotal : 0, 2 * TEST_FILE_SIZE);
+	Check(pTests, "CopyTree()", FileSystem::CopyTree(TEST_DIRECTORY "\\A", TEST_DIRECTORY "\\B", &Operation), true);
 	Check(pTests, "uDone", Operation.uDone, 2 * TEST_FILE_SIZE);
-	Check(pTests, "the copies", TestFile(TEST_FOLDER "\\B\\One.bin", false) && TestFile(TEST_FOLDER "\\B\\Sub\\Two.bin", false)
-		&& Exists(TEST_FOLDER "\\B\\Sub\\Small39.txt") && Exists(TEST_FOLDER "\\B\\Empty"), true);
-	Check(pTests, "CopyTree() to a directory that exists", FileSystem::CopyTree(TEST_FOLDER "\\A", TEST_FOLDER "\\B"), true);
+	Check(pTests, "the copies", TestFile(TEST_DIRECTORY "\\B\\One.bin", false) && TestFile(TEST_DIRECTORY "\\B\\Sub\\Two.bin", false)
+		&& Exists(TEST_DIRECTORY "\\B\\Sub\\Small39.txt") && Exists(TEST_DIRECTORY "\\B\\Empty"), true);
+	Check(pTests, "CopyTree() to a directory that exists", FileSystem::CopyTree(TEST_DIRECTORY "\\A", TEST_DIRECTORY "\\B"), true);
 
-	Check(pTests, "CopyTree() into itself", FileSystem::CopyTree(TEST_FOLDER "\\A", TEST_FOLDER "\\a\\Sub\\C", &Operation), false);
+	Check(pTests, "CopyTree() into itself", FileSystem::CopyTree(TEST_DIRECTORY "\\A", TEST_DIRECTORY "\\a\\Sub\\C", &Operation), false);
 	Check(pTests, "its error", Operation.uError, SFSERROR_INTO_ITSELF);
-	Check(pTests, "CopyFile() to itself", FileSystem::CopyFile(TEST_FOLDER "\\A\\One.bin", TEST_FOLDER "\\A\\One.bin"), false);
-	Check(pTests, "the file after that", TestFile(TEST_FOLDER "\\A\\One.bin", false), true);
-	Check(pTests, "CopyFile() of a directory", FileSystem::CopyFile(TEST_FOLDER "\\A", TEST_FOLDER "\\C", &Operation), false);
-	Check(pTests, "its error", Operation.uError, SFSERROR_IS_FOLDER);
-	Check(pTests, "CopyTree() of nothing", FileSystem::CopyTree(TEST_FOLDER "\\None", TEST_FOLDER "\\C", &Operation), false);
+	Check(pTests, "CopyFile() to itself", FileSystem::CopyFile(TEST_DIRECTORY "\\A\\One.bin", TEST_DIRECTORY "\\A\\One.bin"), false);
+	Check(pTests, "the file after that", TestFile(TEST_DIRECTORY "\\A\\One.bin", false), true);
+	Check(pTests, "CopyFile() of a directory", FileSystem::CopyFile(TEST_DIRECTORY "\\A", TEST_DIRECTORY "\\C", &Operation), false);
+	Check(pTests, "its error", Operation.uError, SFSERROR_IS_DIRECTORY);
+	Check(pTests, "CopyTree() of nothing", FileSystem::CopyTree(TEST_DIRECTORY "\\None", TEST_DIRECTORY "\\C", &Operation), false);
 	Check(pTests, "its error", Operation.uError, SFSERROR_NOT_FOUND);
 
 	Operation.uDone = 0;
 	Operation.OnProgress = StopSoon;
-	Check(pTests, "stopping", FileSystem::CopyFile(TEST_FOLDER "\\A\\One.bin", TEST_FOLDER "\\Half.bin", &Operation), false);
+	Check(pTests, "stopping", FileSystem::CopyFile(TEST_DIRECTORY "\\A\\One.bin", TEST_DIRECTORY "\\Half.bin", &Operation), false);
 	Check(pTests, "its error", Operation.uError, SFSERROR_CANCELED);
-	Check(pTests, "half a file", Exists(TEST_FOLDER "\\Half.bin"), false);
+	Check(pTests, "half a file", Exists(TEST_DIRECTORY "\\Half.bin"), false);
 	Operation.OnProgress = NULL;
 
-	Check(pTests, "Move() to a directory that exists", FileSystem::Move(TEST_FOLDER "\\A", TEST_FOLDER "\\B", &Operation), false);
+	Check(pTests, "Move() to a directory that exists", FileSystem::Move(TEST_DIRECTORY "\\A", TEST_DIRECTORY "\\B", &Operation), false);
 	Check(pTests, "its error", Operation.uError, SFSERROR_EXISTS);
-	Check(pTests, "Move()", FileSystem::Move(TEST_FOLDER "\\A", TEST_FOLDER "\\D", &Operation), true);
-	Check(pTests, "the result", !Exists(TEST_FOLDER "\\A") && TestFile(TEST_FOLDER "\\D\\Sub\\Two.bin", false), true);
+	Check(pTests, "Move()", FileSystem::Move(TEST_DIRECTORY "\\A", TEST_DIRECTORY "\\D", &Operation), true);
+	Check(pTests, "the result", !Exists(TEST_DIRECTORY "\\A") && TestFile(TEST_DIRECTORY "\\D\\Sub\\Two.bin", false), true);
 
 	{
-		File Open(TEST_FOLDER "\\D\\One.bin", FILE_READ);
-		Check(pTests, "DeleteTree() of an open file", FileSystem::DeleteTree(TEST_FOLDER "\\D", &Operation), false);
+		File Open(TEST_DIRECTORY "\\D\\One.bin", FILE_READ);
+		Check(pTests, "DeleteTree() of an open file", FileSystem::DeleteTree(TEST_DIRECTORY "\\D", &Operation), false);
 		Check(pTests, "its error", Operation.uError, SFSERROR_IN_USE);
 	}
-	Check(pTests, "DeleteTree()", FileSystem::DeleteTree(TEST_FOLDER, &Operation), true);
-	Check(pTests, "what is left", Exists(TEST_FOLDER), false);
+	Check(pTests, "DeleteTree()", FileSystem::DeleteTree(TEST_DIRECTORY, &Operation), true);
+	Check(pTests, "what is left", Exists(TEST_DIRECTORY), false);
 }
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
-	char sArguments[PROGRAM_MAX_ARGUMENTS];
+	char sArguments[APPLICATION_MAX_ARGUMENTS];
 	strncpy(sArguments, GetArguments(), sizeof(sArguments) - 1);
 	sArguments[sizeof(sArguments) - 1] = '\0';
 	if(sArguments[0])

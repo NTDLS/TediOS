@@ -15,7 +15,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/NetworkSettings.h"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Copies the next word of the arguments, and moves past it. Returns false if there is none.
@@ -151,7 +151,7 @@ static int SetStatic(const char *sArguments)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	const char *sArguments = GetArguments();
 	char sCommand[16];

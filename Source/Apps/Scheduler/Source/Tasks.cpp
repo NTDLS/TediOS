@@ -81,19 +81,19 @@ static bool ReadArguments(const DataNode *pNode, char *sOut)
 {
 	if(pNode->Kind() != DATA_LIST)
 	{
-		CopyText(sOut, PROGRAM_MAX_ARGUMENTS, pNode->Text() ? pNode->Text() : "");
-		return !pNode->Text() || strlen(pNode->Text()) < PROGRAM_MAX_ARGUMENTS;
+		CopyText(sOut, APPLICATION_MAX_ARGUMENTS, pNode->Text() ? pNode->Text() : "");
+		return !pNode->Text() || strlen(pNode->Text()) < APPLICATION_MAX_ARGUMENTS;
 	}
 	uint uLength = 0;
 	for(const DataNode *pItem = pNode->First(); pItem; pItem = pItem->Next())
 	{
 		const char *sItem = pItem->Text() ? pItem->Text() : "";
 		const bool bQuotes = !*sItem || IndexOf(sItem, ' ') >= 0;
-		if(uLength + strlen(sItem) + 4 > PROGRAM_MAX_ARGUMENTS)
+		if(uLength + strlen(sItem) + 4 > APPLICATION_MAX_ARGUMENTS)
 		{
 			return false;
 		}
-		uLength += snprintf(sOut + uLength, PROGRAM_MAX_ARGUMENTS - uLength, "%s%s%s%s", uLength ? " " : "", bQuotes ? "\"" : "", sItem, bQuotes ? "\"" : "");
+		uLength += snprintf(sOut + uLength, APPLICATION_MAX_ARGUMENTS - uLength, "%s%s%s%s", uLength ? " " : "", bQuotes ? "\"" : "", sItem, bQuotes ? "\"" : "");
 	}
 	return true;
 }
@@ -103,9 +103,9 @@ static bool ReadTask(const DataNode *pNode, TASK *pTask, char *sError, uint uErr
 {
 	pTask->sName[0] = '\0';
 	pTask->sCron[0] = '\0';
-	pTask->sProgram[0] = '\0';
+	pTask->sApplication[0] = '\0';
 	pTask->sArguments[0] = '\0';
-	pTask->sFolder[0] = '\0';
+	pTask->sDirectory[0] = '\0';
 	pTask->bEnabled = true;
 	pTask->IfRunning = IFRUNNING_SKIP;
 	pTask->uTimeout = 0;
@@ -126,7 +126,7 @@ static bool ReadTask(const DataNode *pNode, TASK *pTask, char *sError, uint uErr
 		}
 		else if(strcmpi(sName, "program") == 0)
 		{
-			CopyText(pTask->sProgram, sizeof(pTask->sProgram), sText);
+			CopyText(pTask->sApplication, sizeof(pTask->sApplication), sText);
 		}
 		else if(strcmpi(sName, "arguments") == 0)
 		{
@@ -134,7 +134,7 @@ static bool ReadTask(const DataNode *pNode, TASK *pTask, char *sError, uint uErr
 		}
 		else if(strcmpi(sName, "folder") == 0)
 		{
-			CopyText(pTask->sFolder, sizeof(pTask->sFolder), sText);
+			CopyText(pTask->sDirectory, sizeof(pTask->sDirectory), sText);
 		}
 		else if(strcmpi(sName, "enabled") == 0)
 		{
@@ -162,7 +162,7 @@ static bool ReadTask(const DataNode *pNode, TASK *pTask, char *sError, uint uErr
 			return false;
 		}
 	}
-	if(!pTask->sName[0] || !pTask->sCron[0] || !pTask->sProgram[0])
+	if(!pTask->sName[0] || !pTask->sCron[0] || !pTask->sApplication[0])
 	{
 		snprintf(sError, uErrorSize, "task \"%s\" needs a name, cron and program", pTask->sName);
 		return false;

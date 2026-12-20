@@ -158,8 +158,8 @@ void IconView::Place(void)
 
 void IconView::LoadLayout(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
-	DesktopFiles::Folder(DESKTOP_LAYOUT, sPath);
+	char sPath[APPLICATION_MAX_PATH];
+	DesktopFiles::Directory(DESKTOP_LAYOUT, sPath);
 	DataDocument Layout;
 	if(!Layout.Load(sPath))
 	{
@@ -212,8 +212,8 @@ static void AddQuoted(char *sOut, uint uSize, const char *sText)
 
 bool IconView::SaveLayout(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
-	DesktopFiles::Folder(DESKTOP_LAYOUT, sPath);
+	char sPath[APPLICATION_MAX_PATH];
+	DesktopFiles::Directory(DESKTOP_LAYOUT, sPath);
 
 	const uint uSize = 256 + this->uCount * (FILE_MAX_NAME * 2 + 64);
 	char *sText = (char *)malloc(uSize);
@@ -257,9 +257,9 @@ void IconView::Reload(void)
 	}
 
 	DesktopFiles::FreeEntries(this->pEntries, this->uCount);
-	char sFolder[PROGRAM_MAX_PATH];
-	DesktopFiles::Folder(DESKTOP_CONTENTS, sFolder);
-	this->pEntries = DesktopFiles::ReadEntries(sFolder, ICONS_LARGE, &this->uCount);
+	char sDirectory[APPLICATION_MAX_PATH];
+	DesktopFiles::Directory(DESKTOP_CONTENTS, sDirectory);
+	this->pEntries = DesktopFiles::ReadEntries(sDirectory, ICONS_LARGE, &this->uCount);
 	this->uSignature = DesktopFiles::Signature(DESKTOP_CONTENTS);
 	this->LoadLayout();
 
@@ -378,9 +378,9 @@ static uint NameColor(uint uBack)
 
 void IconView::CheckSettings(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
-	DesktopFiles::Folder(DESKTOP_SETTINGS, sPath);
+	DesktopFiles::Directory(DESKTOP_SETTINGS, sPath);
 	if(!FileSystem::GetFileInfo(sPath, &Info))
 	{
 		memset(&Info, 0, sizeof(Info));
@@ -482,7 +482,7 @@ void IconView::OnMouseUp(const MOUSEEVENT *pMouse)
 		&& this->EntryAt(pMouse->iX, pMouse->iY) == this->iSelected)
 	{
 		const DesktopEntry *pEntry = &this->pEntries[this->iSelected];
-		this->OpenWith.SetFile(this->FindForm(), (pEntry->uKind == ENTRY_FOLDER) ? NULL : pEntry->sPath);
+		this->OpenWith.SetFile(this->FindForm(), (pEntry->uKind == ENTRY_DIRECTORY) ? NULL : pEntry->sPath);
 		this->Menu.Show(this, pMouse->iX, pMouse->iY);
 		return;
 	}
@@ -531,7 +531,7 @@ void IconView::OnOpen(Component *pSender)
 
 void IconView::OnOpenWith(Component *pSender)
 {
-	DesktopFiles::OpenWith(this->OpenWith.Program(), this->OpenWith.File(), this->FindForm(), this->pTaskbar);
+	DesktopFiles::OpenWith(this->OpenWith.ApplicationPath(), this->OpenWith.File(), this->FindForm(), this->pTaskbar);
 }
 
 void IconView::OnDoubleClick(void)

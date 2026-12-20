@@ -8,15 +8,15 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "../../../Common/SHA1/SHA1.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
-	unsigned char sText[PROGRAM_MAX_ARGUMENTS];
+	unsigned char sText[APPLICATION_MAX_ARGUMENTS];
 	unsigned char sHash[41];
 	int iLength = 0;
 

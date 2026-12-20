@@ -53,12 +53,12 @@ static void ShutDownNow(void)
 {
 	Serial->Log("%s: closing the processes", gRestart ? "Restart" : "Shutdown");
 	Desktops::AskToClose();
-	if(!WaitWhile(Desktops::HasProgramWindows, CLOSE_TIME))
+	if(!WaitWhile(Desktops::HasProcessWindows, CLOSE_TIME))
 	{
 		Serial->Log("Some windows did not close");
 	}
-	KillAllPrograms();
-	if(!WaitWhile(AreProgramsRunning, KILL_TIME))
+	KillAllProcesses();
+	if(!WaitWhile(AreProcessesRunning, KILL_TIME))
 	{
 		Serial->Log("Some processes did not exit");
 	}

@@ -191,7 +191,7 @@ void Consoles::Break(void)
 	//On a desktop, the process that is looked at: the one of the active window, which may have a console of its own.
 	VCONSOLE *pConsole = gFront;
 	PROCESS *pProcess = gFront->pForeground;
-	const uint uActive = Desktops::ActiveProgram(gFront);
+	const uint uActive = Desktops::ActiveProcess(gFront);
 	PROCESS *pActive = uActive ? FindProcess(uActive) : NULL;
 	VCONSOLE *pActiveConsole = pActive ? Get(pActive->uConsole) : NULL;
 	if(pActiveConsole)
@@ -200,7 +200,7 @@ void Consoles::Break(void)
 		pProcess = pActive;
 	}
 	pConsole->bBreak = true;
-	InterruptProgram(pProcess); //Ends the waits of its threads for the network, a key or a timeout.
+	InterruptProcess(pProcess); //Ends the waits of its threads for the network, a key or a timeout.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -269,17 +269,17 @@ void Consoles::StartHosting(VCONSOLE *pConsole, const SYSCONSOLESTART *pOptions)
 	pConsole->bHosted = true;
 	pConsole->uHostId = CurrentProcessId();
 	pConsole->uHome = Desktops::CurrentConsole();
-	pConsole->uResult = PROGRAM_RUNNING;
+	pConsole->uResult = PROCESS_RUNNING;
 	pConsole->Text.StartHosting();
 }
 
-VCONSOLE *Consoles::FindHosted(uint uProgramId)
+VCONSOLE *Consoles::FindHosted(uint uProcessId)
 {
 	const uint uHostId = CurrentProcessId();
 	for(uint uIndex = 1; uIndex < gTableSize; uIndex++)
 	{
 		VCONSOLE *pConsole = gConsoles[uIndex];
-		if(pConsole && pConsole->uHostId == uHostId && pConsole->uProgramId == uProgramId && uHostId)
+		if(pConsole && pConsole->uHostId == uHostId && pConsole->uProcessId == uProcessId && uHostId)
 		{
 			return pConsole;
 		}
@@ -314,7 +314,7 @@ void Consoles::BreakHosted(VCONSOLE *pConsole)
 {
 	pConsole->bBreak = true;
 	pConsole->uKeyCount = 0; //What was typed before it is not wanted any more.
-	InterruptProgram(pConsole->pForeground);
+	InterruptProcess(pConsole->pForeground);
 }
 
 void Consoles::TellHost(uint uIndex)
@@ -324,25 +324,25 @@ void Consoles::TellHost(uint uIndex)
 	{
 		if(!pConsole->bTextOnly)
 		{
-			Desktops::ConsoleChanged(pConsole->uHostId, pConsole->uProgramId);
+			Desktops::ConsoleChanged(pConsole->uHostId, pConsole->uProcessId);
 		}
 		Scheduler::WakeAll(&gHostQueue);
 	}
 }
 
 //The console can be freed while it waits, so it is looked up each time.
-bool Consoles::WaitForChange(uint uProgramId, uint uTimeout)
+bool Consoles::WaitForChange(uint uProcessId, uint uTimeout)
 {
 	const uint uStart = GetTickCount();
 	for(;;)
 	{
 		const uint uSeen = gHostQueue.uGeneration;
-		VCONSOLE *pConsole = FindHosted(uProgramId);
+		VCONSOLE *pConsole = FindHosted(uProcessId);
 		if(!pConsole)
 		{
 			return false;
 		}
-		if(pConsole->Text.HasChanged() || pConsole->uResult != PROGRAM_RUNNING)
+		if(pConsole->Text.HasChanged() || pConsole->uResult != PROCESS_RUNNING)
 		{
 			return true;
 		}
@@ -363,17 +363,17 @@ bool Consoles::CanUseGraphics(void)
 	return !Current()->bTextOnly && !Current()->pPipe;
 }
 
-void Consoles::CloseHost(uint uProgramId)
+void Consoles::CloseHost(uint uProcessId)
 {
 	for(uint uIndex = 1; uIndex < gTableSize; uIndex++)
 	{
 		VCONSOLE *pConsole = gConsoles[uIndex];
-		if(pConsole && pConsole->uHostId == uProgramId)
+		if(pConsole && pConsole->uHostId == uProcessId)
 		{
 			pConsole->uHostId = 0;
 			if(pConsole->bInUse)
 			{
-				(void)KillProgram(pConsole->uProgramId);
+				(void)KillProcess(pConsole->uProcessId);
 			}
 			else{
 				Dismiss(pConsole);

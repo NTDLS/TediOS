@@ -39,12 +39,12 @@ A `THREAD` is something that runs. Each has its own kernel stack, for its system
 
 A `PROCESS` describes a process: its address space, its threads and everything it has open. There is no limit but memory. Process 0 is the kernel.
 
-- `SYS_PROGRAM_RUN` makes a child process and waits for it. The child shares the console of its parent, and the parent frees it.
-- `SYS_PROGRAM_START` gives the process a console of its own, and returns. The Reaper frees both when it has ended.
+- `SYS_PROCESS_RUN` makes a child process and waits for it. The child shares the console of its parent, and the parent frees it.
+- `SYS_PROCESS_START` gives the process a console of its own, and returns. The Reaper frees both when it has ended.
 - A process starts with a copy of the variables of the process that started it, in the same directory, and on the same desktop.
 - Files, ports, connections and windows belong to the process, and are closed when it exits.
 
-**How one ends.** When `ProgramMain()` returns, a thread exits or crashes, or the process is killed, the first reason is kept and every thread is
+**How one ends.** When `ApplicationMain()` returns, a thread exits or crashes, or the process is killed, the first reason is kept and every thread is
 marked and interrupted. Each ends on its way back to the process, never in the middle of a system call, so that locks and buffers of the kernel
 stay whole. The last one wakes whoever waits for the process. This also works for a process that never makes a system call.
 
@@ -120,7 +120,7 @@ to the first one (`MoveToFirstCpu()`). Interrupts of devices also only go to the
 turning interrupts off keeps everything else out, and no driver needs locks against other CPUs. Processes that calculate hardly use the kernel,
 and get nearly all of every CPU.
 
-Three calls that only read a value run where the process is: `SYS_KBD_GETBREAK`, `SYS_TIME_GETTICKS` and `SYS_PROGRAM_GETID`. Processes ask for
+Three calls that only read a value run where the process is: `SYS_KBD_GETBREAK`, `SYS_TIME_GETTICKS` and `SYS_PROCESS_GETID`. Processes ask for
 Ctrl+C in their inner loops, and that would crowd the first CPU.
 
 - **Two queues** of threads that are ready, with one spin lock. The kernel queue has threads that go on in the kernel, for the first CPU. The process
@@ -154,7 +154,7 @@ their text in memory. `Drivers/Consoles.h` has the details.
 - Reading keys or the mouse waits until the console is in front. Writing text does not.
 - A process in graphics mode keeps its picture. Its drawing waits while it is in the background.
 - Keys that were not read yet are dropped at a switch: they were meant for the old console.
-- Alt+F1 goes to the console of the first shell, `SYS_PROGRAM_SHOW` to any other.
+- Alt+F1 goes to the console of the first shell, `SYS_PROCESS_SHOW` to any other.
 - A started process that has exited keeps its console only while that is in front, or while its host displays it.
 - The log says which console text comes from.
 
@@ -163,12 +163,12 @@ their text in memory. `Drivers/Consoles.h` has the details.
 In Hyper-V with 4 CPUs, `hashcol zzzz` takes 60.5 seconds with one thread and 19.1 seconds with four. The shell and editing stay quick meanwhile.
 Wiping a disk of 256 MB takes 3.5 seconds with DMA.
 
-In the same VM, a picture of [Racer](../Guide/Programs.md#racer) takes 16 ms with one thread, 8 with two and 5 with four.
+In the same VM, a picture of [Racer](../Guide/Applications.md#racer) takes 16 ms with one thread, 8 with two and 5 with four.
 
 ## Looking at it
 
 Scroll Lock writes all threads to the [log](../Guide/Running.md#the-log): the process, the state, the system call, and what each waits for. `ps` displays
-the processes, and [Task Manager](../Guide/Programs.md#taskman) how busy each CPU is. `Scheduler::IdleTime()` is the time that the idle thread of a CPU has run.
+the processes, and [Task Manager](../Guide/Applications.md#taskman) how busy each CPU is. `Scheduler::IdleTime()` is the time that the idle thread of a CPU has run.
 
 ## Known limits
 

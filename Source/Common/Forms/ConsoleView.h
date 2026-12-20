@@ -8,7 +8,7 @@
             this->View.Ended.Add(this, &MyForm::OnEnded);
             this->View.Start(sPath, sArguments);
 
-            virtual void OnConsoleChanged(uint uProgramId) { this->View.ConsoleChanged(uProgramId); }	//Of the form.
+            virtual void OnConsoleChanged(uint uProcessId) { this->View.ConsoleChanged(uProcessId); }	//Of the form.
 
     The application works as on a screen of its own: it gets the keys, also CTRL+C when the form gets that as a key, see
         Application::SetExitOnCtrlC(). The last lines that scrolled off can be seen with the scroll bar, the wheel, or
@@ -28,13 +28,13 @@ public:
 	ConsoleView(void);
 	virtual ~ConsoleView(void);
 
-	uint Start(const char *sPath, const char *sArguments);	//Once. Returns PROGRAM_EXITED if it started.
-	void ConsoleChanged(uint uProgramId);	//From Form::OnConsoleChanged().
+	uint Start(const char *sPath, const char *sArguments);	//Once. Returns PROCESS_EXITED if it started.
+	void ConsoleChanged(uint uProcessId);	//From Form::OnConsoleChanged().
 	int FullWidth(void);			//The size that displays the whole screen of the application, after Start().
 	int FullHeight(void);
 
-	bool IsRunning(void) { return this->Info.uResult == PROGRAM_RUNNING; }
-	uint Result(void) { return this->Info.uResult; }	//How it ended: PROGRAMRESULT.
+	bool IsRunning(void) { return this->Info.uResult == PROCESS_RUNNING; }
+	uint Result(void) { return this->Info.uResult; }	//How it ended: PROCESSRESULT.
 
 	EventHandler Ended;				//The process has exited. Its last text is still displayed.
 
@@ -59,7 +59,7 @@ private:
 
 	ScrollBar Bar;
 	Timer Blink;
-	uint uProgramId;				//0 before Start().
+	uint uProcessId;				//0 before Start().
 	SYSCONSOLEINFO Info;
 	uint uTop;						//The line at the top.
 	bool bFollow;					//It moves along with new text.

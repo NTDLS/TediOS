@@ -68,17 +68,17 @@ WebSettings::WebSettings(void)
 	this->uIdleTime = WEB_DEFAULT_IDLE * 1000;
 	this->bLog = true;
 	this->bLogFile = true;
-	this->uProgramTime = WEB_DEFAULT_SECONDS * 1000;
+	this->uApplicationTime = WEB_DEFAULT_SECONDS * 1000;
 	this->uMaxUpload = WEB_DEFAULT_UPLOAD * 1024;
 	this->uTypeCount = 0;
-	this->uProgramCount = 0;
+	this->uApplicationCount = 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool WebSettings::Load(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	AppSettings::GetPath(WEB_NAME, "Settings.yaml", sPath);
 
 	DataDocument Data;
@@ -103,7 +103,7 @@ bool WebSettings::Load(void)
 		printf("%s: programSeconds is 1 to 3600, and maxUploadKB 1 to %u.\n", sPath, WEB_MAX_UPLOAD);
 		return false;
 	}
-	this->uProgramTime = iSeconds * 1000;
+	this->uApplicationTime = iSeconds * 1000;
 	this->uMaxUpload = iUpload * 1024;
 	this->uPort = iPort;
 	this->uMaxClients = iClients;
@@ -140,10 +140,10 @@ bool WebSettings::Load(void)
 		}
 	}
 
-	const DataNode *pPrograms = Data.Find("programs");
-	for(const DataNode *pProgram = pPrograms ? pPrograms->First() : NULL; pProgram; pProgram = pProgram->Next())
+	const DataNode *pApplications = Data.Find("programs");
+	for(const DataNode *pApplication = pApplications ? pApplications->First() : NULL; pApplication; pApplication = pApplication->Next())
 	{
-		if(!this->AddProgram(pProgram->Name(), pProgram->Text()))
+		if(!this->AddApplication(pApplication->Name(), pApplication->Text()))
 		{
 			return false;
 		}
@@ -152,15 +152,15 @@ bool WebSettings::Load(void)
 }
 
 //sUrl is like "/guestbook", sCommand is the application and its arguments.
-bool WebSettings::AddProgram(const char *sUrl, const char *sCommand)
+bool WebSettings::AddApplication(const char *sUrl, const char *sCommand)
 {
-	if(!sUrl || !sCommand || this->uProgramCount == WEB_MAX_PROGRAMS)
+	if(!sUrl || !sCommand || this->uApplicationCount == WEB_MAX_APPLICATIONS)
 	{
 		printf("programs: each line is an address and an application, like \"/guestbook: GuestBook\", and there are at most %u.\n",
-			WEB_MAX_PROGRAMS);
+			WEB_MAX_APPLICATIONS);
 		return false;
 	}
-	WEBPROGRAM *pNew = &this->Programs[this->uProgramCount];
+	WEBAPPLICATION *pNew = &this->Applications[this->uApplicationCount];
 	while(*sUrl == '/')
 	{
 		sUrl++;
@@ -180,15 +180,15 @@ bool WebSettings::AddProgram(const char *sUrl, const char *sCommand)
 		pNew->sUrl[--uUrl] = '\0';
 	}
 
-	char sProgram[PROGRAM_MAX_PATH] = "";
-	if(!NextArgument(&sCommand, sProgram, sizeof(sProgram)) || !FindInstalledProgram(sProgram, pNew->sPath))
+	char sApplication[APPLICATION_MAX_PATH] = "";
+	if(!NextArgument(&sCommand, sApplication, sizeof(sApplication)) || !FindInstalledApplication(sApplication, pNew->sPath))
 	{
-		printf("programs: there is no application %s for /%s.\n", sProgram, sUrl);
+		printf("programs: there is no application %s for /%s.\n", sApplication, sUrl);
 		return false;
 	}
-	if(IsWindowProgram(pNew->sPath))
+	if(IsWindowApplication(pNew->sPath))
 	{
-		printf("programs: %s has a window, so it can not make a page.\n", sProgram);
+		printf("programs: %s has a window, so it can not make a page.\n", sApplication);
 		return false;
 	}
 	while(*sCommand == ' ')
@@ -196,19 +196,19 @@ bool WebSettings::AddProgram(const char *sUrl, const char *sCommand)
 		sCommand++;
 	}
 	CopyText(pNew->sArguments, sizeof(pNew->sArguments), sCommand);
-	this->uProgramCount++;
+	this->uApplicationCount++;
 	return true;
 }
 
-const WEBPROGRAM *WebSettings::ProgramOf(const char *sName) const
+const WEBAPPLICATION *WebSettings::ApplicationOf(const char *sName) const
 {
-	for(uint uProgram = 0; uProgram < this->uProgramCount; uProgram++)
+	for(uint uApplication = 0; uApplication < this->uApplicationCount; uApplication++)
 	{
-		const WEBPROGRAM *pProgram = &this->Programs[uProgram];
-		const uint uLength = strlen(pProgram->sUrl);
-		if(strnicmp(sName, pProgram->sUrl, uLength) == 0 && (!sName[uLength] || (uLength && sName[uLength] == '\\')))
+		const WEBAPPLICATION *pApplication = &this->Applications[uApplication];
+		const uint uLength = strlen(pApplication->sUrl);
+		if(strnicmp(sName, pApplication->sUrl, uLength) == 0 && (!sName[uLength] || (uLength && sName[uLength] == '\\')))
 		{
-			return pProgram;
+			return pApplication;
 		}
 	}
 	return NULL;
@@ -225,7 +225,7 @@ void WebSettings::AddIndex(const char *sName)
 //A complete path like "C:\Site", or a directory in AppData\WebServ.
 bool WebSettings::SetRoot(const char *sText)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	if(sText[0] && sText[1] == ':')
 	{
 		CopyText(sPath, sizeof(sPath), sText);
@@ -245,7 +245,7 @@ bool WebSettings::SetRoot(const char *sText)
 	}
 	SYSFILEINFO Info;
 	const bool bWholeDisk = strlen(this->sRoot) == 2;
-	if(!bWholeDisk && (!FileSystem::GetFileInfo(this->sRoot, &Info) || !(Info.uAttributes & FILEATTRIB_FOLDER)))
+	if(!bWholeDisk && (!FileSystem::GetFileInfo(this->sRoot, &Info) || !(Info.uAttributes & FILEATTRIB_DIRECTORY)))
 	{
 		printf("There is no directory %s, see root in AppData\\%s\\Settings.yaml.\n", this->sRoot, WEB_NAME);
 		return false;

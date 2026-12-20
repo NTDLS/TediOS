@@ -83,7 +83,7 @@ Two lines:
 
 ```bat
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" NOTEPAD Forms Imaging
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
 ```
 
 | Part | Meaning |
@@ -108,21 +108,21 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" NOTEPAD Forms Imaging
 | "Open with" | `Forms Imaging Data Associations` | [Associations](../Libraries/Associations.md) |
 | The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |
 
-Every application gets `Source\Common` itself and `Source\Common\Program\API` without naming them. All `.cpp`, `.c` and `.S` files in the
+Every application gets `Source\Common` itself and `Source\Common\Application\API` without naming them. All `.cpp`, `.c` and `.S` files in the
 directory `Source` of the application and in these directories are compiled, so a new file needs no list. Directories in `Source` are not looked at.
 
-Naming `Forms` also sets a flag in the application, `PROGRAMFLAG_WINDOWS`: the shell then does not wait for it when it is on the desktop.
+Naming `Forms` also sets a flag in the application, `APPLICATIONFLAG_WINDOWS`: the shell then does not wait for it when it is on the desktop.
 
 ## How it works
 
-`BuildProgram.bat` gives the application to `Tools\Bin\ProgramBuilder.exe`. In a full build, each `Build.bat` only adds its application to a list
+`BuildApplication.bat` gives the application to `Tools\Bin\ApplicationBuilder.exe`. In a full build, each `Build.bat` only adds its application to a list
 (the file in `BUILD_LIST`), and they are built together.
 
 The objects are in the directory `Obj`, which can always be deleted. Next to each object is a list of the headers it was made from and the
 command that made it. It is compiled again when one of them has changed.
 
-An application is linked with `Source\Common\Program\link.ld`, as plain binary data at the address 0x200000, and starts with the code in
-`Source\Common\Program\Start.asm`. That has the header of the application, clears its memory and calls `ProgramMain()`.
+An application is linked with `Source\Common\Application\link.ld`, as plain binary data at the address 0x200000, and starts with the code in
+`Source\Common\Application\Start.asm`. That has the header of the application, clears its memory and calls `ApplicationMain()`.
 
 The compiler settings are in `Source\Common\Toolchain.bat`:
 
@@ -145,11 +145,11 @@ In C#, in `Tools\TOSTools.slnx`:
 
 | Tool | What it does |
 |---|---|
-| `ProgramBuilder <folder> <list> [--all] [--clean]` | Compiles and links the applications in the list |
-| `ImageBuilder cd <iso> <folder>...` | Makes the CD |
-| `ImageBuilder usb <img> <MB> <folder>...` | Makes the USB image, with the [Simple File System](../Kernel/SFS-Format.md) |
+| `ApplicationBuilder <directory> <list> [--all] [--clean]` | Compiles and links the applications in the list |
+| `ImageBuilder cd <iso> <directory>...` | Makes the CD |
+| `ImageBuilder usb <img> <MB> <directory>...` | Makes the USB image, with the [Simple File System](../Kernel/SFS-Format.md) |
 | `ImageBuilder bochs <img> <cylinders> <heads> <sectors>` | Makes an empty disk for Bochs |
-| `RunHyperV <folder> [options]` | Starts the virtual machine, see [Running](Running.md#hyper-v) |
+| `RunHyperV <directory> [options]` | Starts the virtual machine, see [Running](Running.md#hyper-v) |
 | `SendFile <file> [port]` | Sends a file over a serial port |
 | `tft [options] <command>` | Files over the network, from the command line |
 | `FileTransfer` | The same, with windows |

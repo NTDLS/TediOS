@@ -38,22 +38,22 @@ private:
 		TaskRunner *pRunner;
 		volatile STATE State;
 		char sName[TASK_NAME_SIZE];
-		char sPath[PROGRAM_MAX_PATH];
-		char sArguments[PROGRAM_MAX_ARGUMENTS];
-		char sFolder[PROGRAM_MAX_PATH];
+		char sPath[APPLICATION_MAX_PATH];
+		char sArguments[APPLICATION_MAX_ARGUMENTS];
+		char sDirectory[APPLICATION_MAX_PATH];
 		uint uTimeout;
 		uint uThread;
-		volatile uint uProgram;				//0 until it was started.
+		volatile uint uProcess;				//0 until it was started.
 	};
 
 	static int RunThread(void *pArgument);
 	void RunAndWait(RUN *pRun);
 
 	bool bLog;
-	char sLogPath[PROGRAM_MAX_PATH];
-	char sStartFolder[PROGRAM_MAX_PATH];
+	char sLogPath[APPLICATION_MAX_PATH];
+	char sStartDirectory[APPLICATION_MAX_PATH];
 	Mutex LogLock;
-	Mutex FolderLock;						//An application starts in the current directory, all threads have the same one.
+	Mutex DirectoryLock;					//An application starts in the current directory, all threads have the same one.
 	RUN *pRuns;
 };
 

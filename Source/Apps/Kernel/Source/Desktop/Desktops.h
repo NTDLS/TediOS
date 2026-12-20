@@ -42,19 +42,19 @@ namespace Desktops {
 
 	//For shutting down: asks every window but those of the owner of its desktop to close, with WINDOWEVENT_CLOSE.
 	void AskToClose(void);
-	bool HasProgramWindows(void);	//Is one of them still there?
+	bool HasProcessWindows(void);	//Is one of them still there?
 
 	//A process has exited: closes its windows and its queue, and the desktop that it owns.
-	void CloseProgram(uint uProgramId);
+	void CloseProcess(uint uProcessId);
 
 	//The process of the active window on the desktop of the console, 0 if there is none. For CTRL+C.
-	uint ActiveProgram(struct _tag_Virtual_Console *pConsole);
+	uint ActiveProcess(struct _tag_Virtual_Console *pConsole);
 
 	//The index of the console with the desktop of the current process, 0 if it is on none.
 	uint CurrentConsole(void);
 
 	//Tells a process that a console it hosts changed, see Consoles.h: WINDOWEVENT_CONSOLE.
-	void ConsoleChanged(uint uHostId, uint uProgramId);
+	void ConsoleChanged(uint uHostId, uint uProcessId);
 
 	//The console of a desktop came to the front: draws all of it.
 	void ConsoleShown(struct _tag_Virtual_Console *pConsole);

@@ -75,23 +75,23 @@ private:
 
 	void OnActivated(Component *pSender)
 	{
-		char sProgram[PROGRAM_MAX_PATH];
-		if(this->Selected() && OpenWithDialog::Find(this, this->Selected(), sProgram))
+		char sApplication[APPLICATION_MAX_PATH];
+		if(this->Selected() && OpenWithDialog::Find(this, this->Selected(), sApplication))
 		{
-			this->Start(sProgram, this->Selected());
+			this->Start(sApplication, this->Selected());
 		}
 	}
 
 	void OnOpening(Component *pSender) { this->OpenWith.SetFile(this, this->Selected()); }
 
-	void OnOpenWith(Component *pSender) { this->Start(this->OpenWith.Program(), this->OpenWith.File()); }
+	void OnOpenWith(Component *pSender) { this->Start(this->OpenWith.Process(), this->OpenWith.File()); }
 
-	void Start(const char *sProgram, const char *sFile)
+	void Start(const char *sApplication, const char *sFile)
 	{
-		char sArguments[PROGRAM_MAX_ARGUMENTS];
+		char sArguments[APPLICATION_MAX_ARGUMENTS];
 		uint uId;
 		snprintf(sArguments, sizeof(sArguments), "\"%s\"", sFile);
-		if(StartProgram(sProgram, sArguments, &uId) != PROGRAM_EXITED)
+		if(StartApplication(sApplication, sArguments, &uId) != PROCESS_EXITED)
 		{
 			MessageBox::Show(this, "It could not be started.", "Files", MB_OK, ICON_ERROR);
 		}
@@ -102,7 +102,7 @@ private:
 	OpenWithMenu OpenWith;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	FilesForm Main;
 	return Application::Run(&Main);
@@ -116,7 +116,7 @@ extern "C" int ProgramMain(void)
 | `OpenWithDialog::Find(pOwner, sFile, sOut)` | The application for a file: the one of `Associations.yaml`, or else the one that the user chooses. `false` if the user cancels |
 | `OpenWithDialog::Ask(pOwner, sFile, sOut)` | Always displays the form |
 
-`sOut` gets a complete path, and needs room for `PROGRAM_MAX_PATH` characters.
+`sOut` gets a complete path, and needs room for `APPLICATION_MAX_PATH` characters.
 
 ### OpenWithMenu
 
@@ -125,9 +125,9 @@ extern "C" int ProgramMain(void)
 | `AddTo(pMenu)` | Adds the two items to a menu |
 | `SetFile(pOwner, sFile)` | Which file it is for, in `Opening` of the menu. `NULL` makes the items gray |
 | `Chosen` | Event: the user chose an application |
-| `Program()`, `File()` | During `Chosen`: the complete path of the application, and the file |
+| `ApplicationPath()`, `File()` | During `Chosen`: the complete path of the application, and the file |
 
-The submenu has up to `OPENWITH_MAX_PROGRAMS` (16) applications.
+The submenu has up to `OPENWITH_MAX_APPLICATIONS` (16) applications.
 
 ### FileAssociations
 
@@ -136,12 +136,12 @@ Reads and changes the file, without asking anything. `FileAssociations.h` only n
 | Function | What it does |
 |---|---|
 | `Find(sFile, sOut, sWhy)` | The application that a file opens with, as a complete path. `false` if there is none: `sWhy` has what is wrong, or is empty if there is just no application |
-| `SetDefault(sFile, sProgram, sWhy)` | From now on this application opens all files with this extension. `false` with the reason in `sWhy` |
+| `SetDefault(sFile, sApplication, sWhy)` | From now on this application opens all files with this extension. `false` with the reason in `sWhy` |
 | `Load(&Document, sWhy)` | The whole file, as a [DataDocument](Data.md). Empty when there is no file |
-| `ProgramsFor(&Document, sFile)` | The applications for a file, `NULL` if there are none |
+| `ApplicationsFor(&Document, sFile)` | The applications for a file, `NULL` if there are none |
 | `FirstValue(pNode)`, `NextValue(pNode, pValue)` | Goes through them, whether it is one value or a list |
 | `ExtensionOf(sFile)` | `txt` of `C:\Notes.txt` |
-| `SameProgram(s1, s2)` | `Paint` and `C:\Apps\PAINT.BXE` are the same |
+| `SameApplication(s1, s2)` | `Paint` and `C:\Apps\PAINT.BXE` are the same |
 
 `sWhy` needs `ASSOCIATIONS_WHY_SIZE` (512) characters.
 

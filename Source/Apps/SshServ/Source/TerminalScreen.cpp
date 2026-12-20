@@ -224,7 +224,7 @@ void TerminalScreen::PlaceCursor(const SYSCONSOLEINFO *pInfo)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool TerminalScreen::Update(uint uProgramId, const SYSCONSOLEINFO *pInfo, bool *pAgain)
+bool TerminalScreen::Update(uint uProcessId, const SYSCONSOLEINFO *pInfo, bool *pAgain)
 {
 	*pAgain = false;
 	const uint uNewTop = this->FindTop(pInfo);
@@ -237,7 +237,7 @@ bool TerminalScreen::Update(uint uProgramId, const SYSCONSOLEINFO *pInfo, bool *
 	const uint uLines = uEnd - uFrom;
 	const uint uWidth = pInfo->uWidth;
 	ushort *pLines = (ushort *)malloc(uLines * uWidth * sizeof(ushort));
-	if(!pLines || !HostedConsole::ReadLines(uProgramId, uFrom, uLines, pLines))
+	if(!pLines || !HostedConsole::ReadLines(uProcessId, uFrom, uLines, pLines))
 	{
 		//The first of them can be gone meanwhile, when an application prints a lot.
 		*pAgain = pLines != NULL;

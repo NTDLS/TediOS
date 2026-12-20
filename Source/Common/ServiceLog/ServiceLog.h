@@ -7,11 +7,11 @@
         The file is written about once a second, with the lines that came meanwhile, so that nothing waits for the disk. When it
         gets too large, it becomes LogOld.txt and a new one starts.
 
-    An application that uses it names the directory in its Build.bat: BuildProgram.bat "%~dp0" NAME ServiceLog
+    An application that uses it names the directory in its Build.bat: BuildApplication.bat "%~dp0" NAME ServiceLog
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../Program/API.h"
+#include "../Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -21,7 +21,7 @@
 
 class ServiceLog {
 public:
-	ServiceLog(const char *sProgramName, bool bFile);	//The directory in AppData, a text that stays.
+	ServiceLog(const char *sApplicationName, bool bFile);	//The directory in AppData, a text that stays.
 
 	void Write(const char *sText, bool bShow);	//Adds the time. bShow: on the console too.
 	void Flush(bool bNow);						//To the file. Without bNow, only once the interval has passed.
@@ -29,7 +29,7 @@ public:
 private:
 	bool WriteFile(void);
 
-	const char *sProgramName;
+	const char *sApplicationName;
 	bool bFile;
 	bool bTold;					//That the file can not be written.
 	Mutex FileLock;				//For the file and Writing. Taken before Lock.

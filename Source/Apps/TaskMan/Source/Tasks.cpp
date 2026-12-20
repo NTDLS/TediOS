@@ -85,7 +85,7 @@ void Tasks::FindWindows(void)
 		for(uint uWindow = 0; uWindow < uWindows && !pTask->uWindow && pTask->Info.uId != uOwner; uWindow++)
 		{
 			const SYSWINDOWINFO *pWindow = &this->Windows[uWindow];
-			if(pWindow->uProgramId == pTask->Info.uId && !(pWindow->uFlags & WINDOW_NOTASKBAR) && pWindow->uState != WINDOWSTATE_HIDDEN)
+			if(pWindow->uProcessId == pTask->Info.uId && !(pWindow->uFlags & WINDOW_NOTASKBAR) && pWindow->uState != WINDOWSTATE_HIDDEN)
 			{
 				pTask->uWindow = pWindow->uWindow;
 				strcpy(pTask->sTitle, pWindow->sTitle);
@@ -110,17 +110,17 @@ void Tasks::FindWindows(void)
 
 void Tasks::Update(void)
 {
-	uint uPrograms = ListPrograms(this->Programs, TASKS_MAX);
-	uPrograms = (uPrograms > TASKS_MAX) ? TASKS_MAX : uPrograms;
+	uint uProcesses = ListProcesses(this->Processes, TASKS_MAX);
+	uProcesses = (uProcesses > TASKS_MAX) ? TASKS_MAX : uProcesses;
 	const uint uNow = GetTickCount();
 	const uint uPassed = (uNow - this->uLastTick) * (uint)(this->iCpus ? this->iCpus : 1);
 	this->uLastTick = uNow;
 	memset(this->List, 0, sizeof(this->List));
-	this->iCount = (int)uPrograms;
+	this->iCount = (int)uProcesses;
 	for(int iTask = 0; iTask < this->iCount; iTask++)
 	{
 		TASK *pTask = &this->List[iTask];
-		pTask->Info = this->Programs[iTask];
+		pTask->Info = this->Processes[iTask];
 		for(int iLast = 0; iLast < this->iLastCount; iLast++)
 		{
 			const uint uUsed = pTask->Info.uCpuTime - this->uLastTimes[iLast][1];
@@ -153,7 +153,7 @@ int Tasks::Compare(const TASK *pA, const TASK *pB, int iField)
 	switch(iField)
 	{
 		case TASKFIELD_NAME: return strcmpi(pA->uWindow ? pA->sTitle : FileName(pA), pB->uWindow ? pB->sTitle : FileName(pB));
-		case TASKFIELD_PROGRAM: return strcmpi(FileName(pA), FileName(pB));
+		case TASKFIELD_APPLICATION: return strcmpi(FileName(pA), FileName(pB));
 		case TASKFIELD_STATE: return CompareNumbers(pA->Info.uState, pB->Info.uState);
 		case TASKFIELD_CPU: return CompareNumbers((uint)pA->iCpu, (uint)pB->iCpu);
 		case TASKFIELD_TIME: return CompareNumbers(pA->Info.uCpuTime, pB->Info.uCpuTime);
@@ -198,12 +198,12 @@ void Tasks::Sort(int iField, bool bDown)
 //An application without windows has a console of its own, or shares the one of the application that started it.
 bool Tasks::BringToFront(const TASK *pTask)
 {
-	return pTask->uWindow ? Desktop::Activate(pTask->uWindow) : ShowProgram(pTask->Info.uId);
+	return pTask->uWindow ? Desktop::Activate(pTask->uWindow) : ShowProcess(pTask->Info.uId);
 }
 
 bool Tasks::End(const TASK *pTask)
 {
-	return !pTask->bSystem && KillProgram(pTask->Info.uId);
+	return !pTask->bSystem && KillProcess(pTask->Info.uId);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

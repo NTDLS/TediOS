@@ -22,8 +22,8 @@ public:
 
 	bool Start(void)
 	{
-		char sPath[PROGRAM_MAX_PATH];
-		if(!FindInstalledProgram("SHELL", sPath) || this->View.Start(sPath, "NOSTARTUP") != PROGRAM_EXITED)
+		char sPath[APPLICATION_MAX_PATH];
+		if(!FindInstalledApplication("SHELL", sPath) || this->View.Start(sPath, "NOSTARTUP") != PROCESS_EXITED)
 		{
 			return false;
 		}
@@ -33,7 +33,7 @@ public:
 
 protected:
 	//The kernel tells the form that the console changed, and the form tells the control.
-	virtual void OnConsoleChanged(uint uProgramId) { this->View.ConsoleChanged(uProgramId); }
+	virtual void OnConsoleChanged(uint uProcessId) { this->View.ConsoleChanged(uProcessId); }
 
 private:
 	void OnEnded(Component *pSender) { this->Close(); }
@@ -41,7 +41,7 @@ private:
 	ConsoleView View;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	Application::SetExitOnCtrlC(false);		//Ctrl+C goes to the application in the view.
 	ConsoleForm Main;
@@ -58,11 +58,11 @@ extern "C" int ProgramMain(void)
 
 | Member | What it does |
 |---|---|
-| `Start(sPath, sArguments)` | Starts an application on a console that this control displays. Only once. Returns `PROGRAM_EXITED` if it started, otherwise another [PROGRAMRESULT](../API/Programs.md#programresult) |
-| `ConsoleChanged(uProgramId)` | Call it from `OnConsoleChanged()` of the form. Without it, nothing is drawn |
+| `Start(sPath, sArguments)` | Starts an application on a console that this control displays. Only once. Returns `PROCESS_EXITED` if it started, otherwise another [PROCESSRESULT](../API/Applications.md#processresult) |
+| `ConsoleChanged(uProcessId)` | Call it from `OnConsoleChanged()` of the form. Without it, nothing is drawn |
 | `FullWidth()`, `FullHeight()` | The size that displays the whole screen of the application, after `Start()` |
 | `IsRunning()` | The process has not exited |
-| `Result()` | How it ended, a `PROGRAMRESULT` |
+| `Result()` | How it ended, a `PROCESSRESULT` |
 | `Ended` | Event: the process has exited. Its last text is still displayed |
 
 The process is terminated when the control is destroyed.

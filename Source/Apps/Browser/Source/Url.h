@@ -23,7 +23,7 @@ namespace Url {
 	//	of a search with %s where the words go, "" for none.
 	bool FromTyped(const char *sText, const char *sSearch, char *sOut);
 	bool FromPath(const char *sPath, char *sOut);	//"C:\Folder\Page.html" to "file:///C:/Folder/Page.html".
-	bool ToPath(const char *sUrl, char *sOut);		//Back, without ? and #. sOut needs PROGRAM_MAX_PATH.
+	bool ToPath(const char *sUrl, char *sOut);		//Back, without ? and #. sOut needs APPLICATION_MAX_PATH.
 
 	bool Is(const char *sUrl, const char *sScheme);	//Is(sUrl, "http").
 	bool Split(const char *sUrl, char *sHost, uint *pPort, char *sPath);	//Of http. sPath has the query, not the #. URL_MAX_HOST and URL_MAX.

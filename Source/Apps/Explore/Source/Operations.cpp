@@ -13,7 +13,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Zip/ZipReader.h"
@@ -28,10 +28,10 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void JoinPath(char *sOut, const char *sFolder, const char *sName)
+static void JoinPath(char *sOut, const char *sDirectory, const char *sName)
 {
-	const uint uLength = strlen(sFolder);
-	snprintf(sOut, MAX_PATH_SIZE, "%s%s%s", sFolder, (uLength > 0 && sFolder[uLength - 1] == '\\') ? "" : "\\", sName);
+	const uint uLength = strlen(sDirectory);
+	snprintf(sOut, MAX_PATH_SIZE, "%s%s%s", sDirectory, (uLength > 0 && sDirectory[uLength - 1] == '\\') ? "" : "\\", sName);
 }
 
 static const char *NameOf(const char *sPath)
@@ -47,10 +47,10 @@ static void ParentOf(const char *sPath, char *sOut)
 	sOut[(iSlash > 2) ? iSlash : 3] = '\0';
 }
 
-static bool IsInside(const char *sPath, const char *sFolder)
+static bool IsInside(const char *sPath, const char *sDirectory)
 {
-	const uint uLength = strlen(sFolder);
-	return strnicmp(sPath, sFolder, uLength) == 0 && (sPath[uLength] == '\0' || sPath[uLength] == '\\');
+	const uint uLength = strlen(sDirectory);
+	return strnicmp(sPath, sDirectory, uLength) == 0 && (sPath[uLength] == '\0' || sPath[uLength] == '\\');
 }
 
 static bool Exists(const char *sPath, SYSFILEINFO *pInfo)
@@ -120,8 +120,8 @@ void ExploreForm::Open(int iItem)
 		return;
 	}
 	char sPath[MAX_PATH_SIZE];
-	JoinPath(sPath, this->sFolder, this->pItems[iItem].sName);
-	if(this->pItems[iItem].uAttributes & FILEATTRIB_FOLDER)
+	JoinPath(sPath, this->sDirectory, this->pItems[iItem].sName);
+	if(this->pItems[iItem].uAttributes & FILEATTRIB_DIRECTORY)
 	{
 		this->Navigate(sPath);
 		this->List.Focus();
@@ -130,7 +130,7 @@ void ExploreForm::Open(int iItem)
 
 	const char *sName = this->pItems[iItem].sName;
 	const int iDot = LastIndexOf(sName, '.');
-	if(iDot >= 0 && strcmpi(sName + iDot, PROGRAM_EXTENSION) == 0)
+	if(iDot >= 0 && strcmpi(sName + iDot, APPLICATION_EXTENSION) == 0)
 	{
 		this->StartWith(sPath, "");
 	}
@@ -140,26 +140,26 @@ void ExploreForm::Open(int iItem)
 }
 
 //Runs at the same time: a Forms application opens its windows on this desktop, a text application gets a console of its own.
-void ExploreForm::StartWith(const char *sProgram, const char *sArguments)
+void ExploreForm::StartWith(const char *sApplication, const char *sArguments)
 {
-	SetCurrentFolder(this->sFolder);
+	SetCurrentDirectory(this->sDirectory);
 	uint uId = 0;
-	const uint uResult = StartProgram(sProgram, sArguments, &uId);
+	const uint uResult = StartApplication(sApplication, sArguments, &uId);
 	char sText[MAX_PATH_SIZE + 96];
 	switch(uResult)
 	{
-		case PROGRAM_EXITED:
-			snprintf(sText, sizeof(sText), "Started %s.", NameOf(sProgram));
+		case PROCESS_EXITED:
+			snprintf(sText, sizeof(sText), "Started %s.", NameOf(sApplication));
 			this->Status.SetText(sText);
 			return;
-		case PROGRAM_FILE_ERROR:
-			snprintf(sText, sizeof(sText), "%s could not be read: %s.", sProgram, FileSystem::LastErrorText());
+		case PROCESS_FILE_ERROR:
+			snprintf(sText, sizeof(sText), "%s could not be read: %s.", sApplication, FileSystem::LastErrorText());
 			break;
-		case PROGRAM_WRONG_VERSION:
-			snprintf(sText, sizeof(sText), "%s was built for another version of TediOS.", sProgram);
+		case PROCESS_WRONG_VERSION:
+			snprintf(sText, sizeof(sText), "%s was built for another version of TediOS.", sApplication);
 			break;
 		default:
-			snprintf(sText, sizeof(sText), "%s could not start.", sProgram);
+			snprintf(sText, sizeof(sText), "%s could not start.", sApplication);
 			break;
 	}
 	MessageBox::Show(this, sText, "Open", MB_OK, ICON_ERROR);
@@ -168,12 +168,12 @@ void ExploreForm::StartWith(const char *sProgram, const char *sArguments)
 //Every other file opens in the application that System\Associations.yaml has for it, or else in the one that the user chooses.
 void ExploreForm::OpenFile(const char *sPath)
 {
-	char sProgram[PROGRAM_MAX_PATH];
+	char sApplication[APPLICATION_MAX_PATH];
 	char sArguments[MAX_PATH_SIZE + 2];
-	if(OpenWithDialog::Find(this, sPath, sProgram))
+	if(OpenWithDialog::Find(this, sPath, sApplication))
 	{
 		snprintf(sArguments, sizeof(sArguments), "\"%s\"", sPath);
-		this->StartWith(sProgram, sArguments);
+		this->StartWith(sApplication, sArguments);
 	}
 }
 
@@ -181,15 +181,15 @@ void ExploreForm::OpenFile(const char *sPath)
 
 void ExploreForm::GoUp(void)
 {
-	if(strlen(this->sFolder) <= 3)
+	if(strlen(this->sDirectory) <= 3)
 	{
 		return;
 	}
 	char sChild[FILE_MAX_NAME];
 	char sParent[MAX_PATH_SIZE];
-	strncpy(sChild, NameOf(this->sFolder), FILE_MAX_NAME - 1);
+	strncpy(sChild, NameOf(this->sDirectory), FILE_MAX_NAME - 1);
 	sChild[FILE_MAX_NAME - 1] = '\0';
-	ParentOf(this->sFolder, sParent);
+	ParentOf(this->sDirectory, sParent);
 	if(this->Navigate(sParent))
 	{
 		this->SelectName(sChild); //The directory that we came from.
@@ -197,23 +197,23 @@ void ExploreForm::GoUp(void)
 	}
 }
 
-void ExploreForm::NewFolder(void)
+void ExploreForm::NewDirectory(void)
 {
 	char sName[FILE_MAX_NAME] = "New directory";
 	char sPath[MAX_PATH_SIZE];
 	SYSFILEINFO Info;
-	JoinPath(sPath, this->sFolder, sName);
+	JoinPath(sPath, this->sDirectory, sName);
 	for(int iNumber = 2; Exists(sPath, &Info) && iNumber < 100; iNumber++)
 	{
 		snprintf(sName, sizeof(sName), "New directory (%d)", iNumber);
-		JoinPath(sPath, this->sFolder, sName);
+		JoinPath(sPath, this->sDirectory, sName);
 	}
 	if(!this->InputName("New directory", "The name of the new directory:", sName, sizeof(sName)))
 	{
 		return;
 	}
-	JoinPath(sPath, this->sFolder, sName);
-	if(!FileSystem::CreateFolder(sPath))
+	JoinPath(sPath, this->sDirectory, sName);
+	if(!FileSystem::CreateDirectory(sPath))
 	{
 		this->Fail("Could not create", sPath);
 		return;
@@ -254,7 +254,7 @@ void ExploreForm::Rename(void)
 	}
 	if(this->TreeIsSource())
 	{
-		strcpy(this->sFolder, sNew); //Keep displaying the same directory, under its new name.
+		strcpy(this->sDirectory, sNew); //Keep displaying the same directory, under its new name.
 		this->Refresh();
 		return;
 	}
@@ -272,17 +272,17 @@ void ExploreForm::Delete(void)
 	}
 	char sQuestion[FILE_MAX_NAME + 64];
 	SYSFILEINFO Info;
-	bool bFolder = false; //Any of them.
-	for(int iSource = 0; iSource < iCount && !bFolder; iSource++)
+	bool bDirectory = false; //Any of them.
+	for(int iSource = 0; iSource < iCount && !bDirectory; iSource++)
 	{
-		bFolder = Exists(sSources[iSource], &Info) && (Info.uAttributes & FILEATTRIB_FOLDER);
+		bDirectory = Exists(sSources[iSource], &Info) && (Info.uAttributes & FILEATTRIB_DIRECTORY);
 	}
 	if(iCount > 1)
 	{
-		snprintf(sQuestion, sizeof(sQuestion), "Delete these %d items%s?", iCount, bFolder ? ", and everything in the directories" : "");
+		snprintf(sQuestion, sizeof(sQuestion), "Delete these %d items%s?", iCount, bDirectory ? ", and everything in the directories" : "");
 	}
 	else{
-		snprintf(sQuestion, sizeof(sQuestion), "Delete \"%s\"%s?", NameOf(sSources[0]), bFolder ? " and everything in it" : "");
+		snprintf(sQuestion, sizeof(sQuestion), "Delete \"%s\"%s?", NameOf(sSources[0]), bDirectory ? " and everything in it" : "");
 	}
 	if(MessageBox::Show(this, sQuestion, "Delete", MB_YESNO, ICON_WARNING) == DIALOG_YES)
 	{
@@ -298,7 +298,7 @@ void ExploreForm::Delete(void)
 		this->Status.SetText("");
 		if(bTree)
 		{
-			ParentOf(sSources[0], this->sFolder); //The directory that was displayed is gone.
+			ParentOf(sSources[0], this->sDirectory); //The directory that was displayed is gone.
 		}
 		this->Refresh();
 	}
@@ -361,7 +361,7 @@ int ExploreForm::GetSources(char ***sOut)
 		if(this->List.IsSelected(iItem))
 		{
 			(*sOut)[iSource] = (char *)malloc(MAX_PATH_SIZE);
-			JoinPath((*sOut)[iSource], this->sFolder, this->pItems[iItem].sName);
+			JoinPath((*sOut)[iSource], this->sDirectory, this->pItems[iItem].sName);
 			iSource++;
 		}
 	}
@@ -381,14 +381,14 @@ void ExploreForm::Describe(char **sPaths, int iCount, char *sOut, int iSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void ExploreForm::Paste(const char *sFolder)
+void ExploreForm::Paste(const char *sDirectory)
 {
 	if(this->iClipCount == 0)
 	{
 		return;
 	}
 
-	this->Transfer(this->sClipboard, this->iClipCount, sFolder, this->bClipCut);
+	this->Transfer(this->sClipboard, this->iClipCount, sDirectory, this->bClipCut);
 
 	//Like Windows: what was cut can only be pasted once, what was copied can be pasted again.
 	if(this->bClipCut)
@@ -401,7 +401,7 @@ void ExploreForm::Paste(const char *sFolder)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Copies or moves files and directories into sFolder. Moving on the same disk only changes the directories, which is instant.
+	Copies or moves files and directories into sDirectory. Moving on the same disk only changes the directories, which is instant.
 		Moving to another disk copies, and deletes the original only if the copy succeeded.
 */
 //Drag and drop: like Windows, a drop on the same disk moves and on another disk copies. Ctrl copies, Shift moves.
@@ -417,7 +417,7 @@ void ExploreForm::OnItemDrag(Component *pSender)
 }
 
 //On a directory of the list it goes into that directory, anywhere else in the list into the current directory.
-bool ExploreForm::DropFolder(Component *pTarget, char *sOut)
+bool ExploreForm::DropDirectory(Component *pTarget, char *sOut)
 {
 	if(pTarget == &this->Tree)
 	{
@@ -430,17 +430,17 @@ bool ExploreForm::DropFolder(Component *pTarget, char *sOut)
 		return true;
 	}
 	const int iIndex = this->List.DropIndex();
-	if(iIndex >= 0 && iIndex < this->iItemCount && (this->pItems[iIndex].uAttributes & FILEATTRIB_FOLDER))
+	if(iIndex >= 0 && iIndex < this->iItemCount && (this->pItems[iIndex].uAttributes & FILEATTRIB_DIRECTORY))
 	{
-		JoinPath(sOut, this->sFolder, this->pItems[iIndex].sName);
+		JoinPath(sOut, this->sDirectory, this->pItems[iIndex].sName);
 	}
 	else{
-		strcpy(sOut, this->sFolder);
+		strcpy(sOut, this->sDirectory);
 	}
 	return sOut[0] != '\0';
 }
 
-uint ExploreForm::DropEffect(const char *sFolder)
+uint ExploreForm::DropEffect(const char *sDirectory)
 {
 	if(this->iDragCount == 0)
 	{
@@ -448,17 +448,17 @@ uint ExploreForm::DropEffect(const char *sFolder)
 	}
 	if(this->DragButton() == MOUSEBUTTON_RIGHT)
 	{
-		return (this->CanDrop(sFolder, true) || this->CanDrop(sFolder, false)) ? DRAG_COPY : DRAG_NONE; //The menu asks.
+		return (this->CanDrop(sDirectory, true) || this->CanDrop(sDirectory, false)) ? DRAG_COPY : DRAG_NONE; //The menu asks.
 	}
 	const uint uModifiers = this->DragModifiers();
-	bool bMove = (ToUpper(this->sDragged[0][0]) == ToUpper(sFolder[0]));
+	bool bMove = (ToUpper(this->sDragged[0][0]) == ToUpper(sDirectory[0]));
 	bMove = (uModifiers & KEYMOD_CTRL) ? false : ((uModifiers & KEYMOD_SHIFT) ? true : bMove);
-	return this->CanDrop(sFolder, bMove) ? (bMove ? DRAG_MOVE : DRAG_COPY) : DRAG_NONE;
+	return this->CanDrop(sDirectory, bMove) ? (bMove ? DRAG_MOVE : DRAG_COPY) : DRAG_NONE;
 }
 
-bool ExploreForm::CanDrop(const char *sFolder, bool bMove)
+bool ExploreForm::CanDrop(const char *sDirectory, bool bMove)
 {
-	const SYSDISKINFO *pDisk = this->DiskOf(sFolder);
+	const SYSDISKINFO *pDisk = this->DiskOf(sDirectory);
 	const SYSDISKINFO *pSourceDisk = this->DiskOf(this->sDragged[0]);
 	if(!pDisk || pDisk->bReadOnly || (bMove && (!pSourceDisk || pSourceDisk->bReadOnly)))
 	{
@@ -468,12 +468,12 @@ bool ExploreForm::CanDrop(const char *sFolder, bool bMove)
 	char sParent[MAX_PATH_SIZE];
 	for(int iSource = 0; iSource < this->iDragCount; iSource++)
 	{
-		if(IsInside(sFolder, this->sDragged[iSource]))
+		if(IsInside(sDirectory, this->sDragged[iSource]))
 		{
 			return false; //Into itself.
 		}
 		ParentOf(this->sDragged[iSource], sParent);
-		if(bMove && strcmpi(sParent, sFolder) == 0)
+		if(bMove && strcmpi(sParent, sDirectory) == 0)
 		{
 			return false; //It is there already.
 		}
@@ -483,8 +483,8 @@ bool ExploreForm::CanDrop(const char *sFolder, bool bMove)
 
 void ExploreForm::OnDragOver(Component *pSender)
 {
-	char sFolder[MAX_PATH_SIZE];
-	const uint uEffect = this->DropFolder(pSender, sFolder) ? this->DropEffect(sFolder) : DRAG_NONE;
+	char sDirectory[MAX_PATH_SIZE];
+	const uint uEffect = this->DropDirectory(pSender, sDirectory) ? this->DropEffect(sDirectory) : DRAG_NONE;
 	this->SetDragEffect(uEffect);
 	if(uEffect == DRAG_NONE)
 	{
@@ -493,7 +493,7 @@ void ExploreForm::OnDragOver(Component *pSender)
 	}
 	char sWhat[FILE_MAX_NAME];
 	char sText[MAX_PATH_SIZE + 64];
-	const char *sName = (strlen(sFolder) <= 3) ? sFolder : NameOf(sFolder);
+	const char *sName = (strlen(sDirectory) <= 3) ? sDirectory : NameOf(sDirectory);
 	const char *sVerb = (this->DragButton() == MOUSEBUTTON_RIGHT) ? "Move or copy" : (uEffect == DRAG_MOVE) ? "Move" : "Copy";
 	Describe(this->sDragged, this->iDragCount, sWhat, sizeof(sWhat));
 	snprintf(sText, sizeof(sText), "%s %s to %s", sVerb, sWhat, sName);
@@ -507,8 +507,8 @@ void ExploreForm::OnDragLeave(Component *pSender)
 
 void ExploreForm::OnDragDrop(Component *pSender)
 {
-	char sFolder[MAX_PATH_SIZE];
-	if(!this->iDragCount || !this->DropFolder(pSender, sFolder))
+	char sDirectory[MAX_PATH_SIZE];
+	if(!this->iDragCount || !this->DropDirectory(pSender, sDirectory))
 	{
 		this->DropDone();
 		return;
@@ -516,13 +516,13 @@ void ExploreForm::OnDragDrop(Component *pSender)
 	if(this->DragButton() == MOUSEBUTTON_RIGHT)
 	{
 		//The menu asks, what was dragged is kept until an item is chosen.
-		strcpy(this->sDropFolder, sFolder);
-		this->DropMoveItem->SetEnabled(this->CanDrop(sFolder, true));
-		this->DropCopyItem->SetEnabled(this->CanDrop(sFolder, false));
+		strcpy(this->sDropDirectory, sDirectory);
+		this->DropMoveItem->SetEnabled(this->CanDrop(sDirectory, true));
+		this->DropCopyItem->SetEnabled(this->CanDrop(sDirectory, false));
 		this->DropMenu.Show((Control *)pSender, this->DragX(), this->DragY());
 		return;
 	}
-	this->Transfer(this->sDragged, this->iDragCount, sFolder, this->DragEffect() == DRAG_MOVE);
+	this->Transfer(this->sDragged, this->iDragCount, sDirectory, this->DragEffect() == DRAG_MOVE);
 	this->DropDone();
 }
 
@@ -530,7 +530,7 @@ void ExploreForm::OnDropMove(Component *pSender)
 {
 	if(this->iDragCount)
 	{
-		this->Transfer(this->sDragged, this->iDragCount, this->sDropFolder, true);
+		this->Transfer(this->sDragged, this->iDragCount, this->sDropDirectory, true);
 	}
 	this->DropDone();
 }
@@ -539,7 +539,7 @@ void ExploreForm::OnDropCopy(Component *pSender)
 {
 	if(this->iDragCount)
 	{
-		this->Transfer(this->sDragged, this->iDragCount, this->sDropFolder, false);
+		this->Transfer(this->sDragged, this->iDragCount, this->sDropDirectory, false);
 	}
 	this->DropDone();
 }
@@ -551,9 +551,9 @@ void ExploreForm::DropDone(void)
 	this->iDragCount = 0;
 }
 
-void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, bool bMove)
+void ExploreForm::Transfer(char **sSources, int iCount, const char *sDirectory, bool bMove)
 {
-	const bool bSameDisk = iCount > 0 && ToUpper(sSources[0][0]) == ToUpper(sFolder[0]);
+	const bool bSameDisk = iCount > 0 && ToUpper(sSources[0][0]) == ToUpper(sDirectory[0]);
 	const bool bRename = bMove && bSameDisk;
 
 	//The total size, to display the progress of copying.
@@ -593,29 +593,29 @@ void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, boo
 			this->Fail("Could not find", sSource);
 			break;
 		}
-		if(IsInside(sFolder, sSource))
+		if(IsInside(sDirectory, sSource))
 		{
 			snprintf(sText, MAX_PATH_SIZE + 64, "\"%s\" can not be %s into itself.", sName, bMove ? "moved" : "copied");
 			this->Message(bMove ? "Move" : "Copy", sText);
 			break;
 		}
 
-		JoinPath(sTarget, sFolder, sName);
+		JoinPath(sTarget, sDirectory, sName);
 		ParentOf(sSource, sParent);
-		const bool bSameFolder = strcmpi(sParent, sFolder) == 0;
+		const bool bSameDirectory = strcmpi(sParent, sDirectory) == 0;
 
-		if(bSameFolder && bMove)
+		if(bSameDirectory && bMove)
 		{
 			continue; //It is already there.
 		}
-		if(bSameFolder)
+		if(bSameDirectory)
 		{
 			//A copy in the same directory gets another name, like Windows does.
 			char sBase[FILE_MAX_NAME];
 			char sExtension[FILE_MAX_NAME] = "";
 			strcpy(sBase, sName);
 			const int iDot = LastIndexOf(sBase, '.');
-			if(iDot > 0 && !(SourceInfo.uAttributes & FILEATTRIB_FOLDER))
+			if(iDot > 0 && !(SourceInfo.uAttributes & FILEATTRIB_DIRECTORY))
 			{
 				strcpy(sExtension, sBase + iDot);
 				sBase[iDot] = '\0';
@@ -630,7 +630,7 @@ void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, boo
 				else{
 					snprintf(sNew, sizeof(sNew), "%s - Copy (%d)%s", sBase, iNumber, sExtension);
 				}
-				JoinPath(sTarget, sFolder, sNew);
+				JoinPath(sTarget, sDirectory, sNew);
 				if(!Exists(sTarget, &TargetInfo))
 				{
 					break;
@@ -639,10 +639,10 @@ void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, boo
 		}
 		else if(Exists(sTarget, &TargetInfo))
 		{
-			const bool bBothFolders = (SourceInfo.uAttributes & TargetInfo.uAttributes & FILEATTRIB_FOLDER) != 0;
-			if(!bBothFolders || bRename)
+			const bool bBothDirectories = (SourceInfo.uAttributes & TargetInfo.uAttributes & FILEATTRIB_DIRECTORY) != 0;
+			if(!bBothDirectories || bRename)
 			{
-				snprintf(sText, MAX_PATH_SIZE + 64, "\"%s\" already exists in %s. Replace it?", sName, sFolder);
+				snprintf(sText, MAX_PATH_SIZE + 64, "\"%s\" already exists in %s. Replace it?", sName, sDirectory);
 				strcat(sText, " No skips it.");
 				const int iAnswer = MessageBox::Show(this, sText, "Replace", MB_YESNOCANCEL, ICON_QUESTION);
 				if(iAnswer == DIALOG_NO)
@@ -677,12 +677,12 @@ void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, boo
 				bResult = this->DeleteTree(sSource);
 			}
 		}
-		if(bResult && bMove && IsInside(this->sFolder, sSource))
+		if(bResult && bMove && IsInside(this->sDirectory, sSource))
 		{
 			//The directory that is displayed moved: display it where it is now.
 			char sMoved[MAX_PATH_SIZE];
-			snprintf(sMoved, sizeof(sMoved), "%s%s", sTarget, this->sFolder + strlen(sSource));
-			strcpy(this->sFolder, sMoved);
+			snprintf(sMoved, sizeof(sMoved), "%s%s", sTarget, this->sDirectory + strlen(sSource));
+			strcpy(this->sDirectory, sMoved);
 		}
 		if(!bResult)
 		{
@@ -715,7 +715,7 @@ void ExploreForm::FreePaths(char **sPaths, int iCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The names in a directory, directories end with a '\'. Displays the error and returns NULL if it could not be read.
-char **ExploreForm::ReadNames(const char *sFolder, int *iCount)
+char **ExploreForm::ReadNames(const char *sDirectory, int *iCount)
 {
 	*iCount = 0;
 	int iSpace = 0;
@@ -725,7 +725,7 @@ char **ExploreForm::ReadNames(const char *sFolder, int *iCount)
 
 	while(true)
 	{
-		const uint uCount = FileSystem::ReadFolder(sFolder, &uPosition, Batch, 8);
+		const uint uCount = FileSystem::ReadDirectory(sDirectory, &uPosition, Batch, 8);
 		if(uCount == FILE_ERROR)
 		{
 			this->FreePaths(sNames, *iCount);
@@ -757,7 +757,7 @@ char **ExploreForm::ReadNames(const char *sFolder, int *iCount)
 				continue;
 			}
 			strcpy(sName, Batch[uItem].sName);
-			if(Batch[uItem].uAttributes & FILEATTRIB_FOLDER)
+			if(Batch[uItem].uAttributes & FILEATTRIB_DIRECTORY)
 			{
 				strcat(sName, "\\");
 			}
@@ -799,7 +799,7 @@ bool ExploreForm::AreZips(char **sPaths, int iCount)
 	{
 		const int iDot = LastIndexOf(NameOf(sPaths[iPath]), '.');
 		if(iDot < 0 || strcmpi(NameOf(sPaths[iPath]) + iDot, ZIP_EXTENSION) != 0
-			|| !Exists(sPaths[iPath], &Info) || (Info.uAttributes & FILEATTRIB_FOLDER))
+			|| !Exists(sPaths[iPath], &Info) || (Info.uAttributes & FILEATTRIB_DIRECTORY))
 		{
 			return false;
 		}
@@ -883,8 +883,8 @@ uint ExploreForm::Extract(const char *sZip, uint *uFailed, char *sError, int iSi
 	{
 		Zip.GetEntry(uIndex, &Entry);
 		this->uZipTotal += Entry.uSize;
-		if(!Entry.bFolder && Zip.GetTarget(&Entry, this->sFolder, sTarget) && Exists(sTarget, &Info)
-			&& !(Info.uAttributes & FILEATTRIB_FOLDER) && uExisting++ == 0)
+		if(!Entry.bDirectory && Zip.GetTarget(&Entry, this->sDirectory, sTarget) && Exists(sTarget, &Info)
+			&& !(Info.uAttributes & FILEATTRIB_DIRECTORY) && uExisting++ == 0)
 		{
 			snprintf(sText, sizeof(sText), "\"%s\" already exists. Replace it? No skips it.", Entry.sName);
 		}
@@ -912,12 +912,12 @@ uint ExploreForm::Extract(const char *sZip, uint *uFailed, char *sError, int iSi
 	for(uint uIndex = 0; uIndex < Zip.Count(); uIndex++)
 	{
 		Zip.GetEntry(uIndex, &Entry);
-		if(!bReplace && !Entry.bFolder && Zip.GetTarget(&Entry, this->sFolder, sTarget) && Exists(sTarget, &Info))
+		if(!bReplace && !Entry.bDirectory && Zip.GetTarget(&Entry, this->sDirectory, sTarget) && Exists(sTarget, &Info))
 		{
 			this->uZipDone += Entry.uSize;
 			continue;
 		}
-		const uint uError = Zip.Extract(uIndex, this->sFolder, ZipProgress, this);
+		const uint uError = Zip.Extract(uIndex, this->sDirectory, ZipProgress, this);
 		if(uError == ZIP_CANCELLED)
 		{
 			break;
@@ -929,7 +929,7 @@ uint ExploreForm::Extract(const char *sZip, uint *uFailed, char *sError, int iSi
 				snprintf(sError, iSize, "%s: %s", Entry.sName, Zip.ErrorText());
 			}
 		}
-		else if(!Entry.bFolder)
+		else if(!Entry.bDirectory)
 		{
 			uFiles++;
 		}
@@ -957,7 +957,7 @@ void ExploreForm::AddToZip(void)
 	strncpy(sBase, NameOf((iCount == 1) ? sSources[0] : sParent), sizeof(sBase) - 1);
 	sBase[sizeof(sBase) - 1] = '\0';
 	const int iDot = LastIndexOf(sBase, '.');
-	if(iCount == 1 && iDot > 0 && Exists(sSources[0], &Info) && !(Info.uAttributes & FILEATTRIB_FOLDER))
+	if(iCount == 1 && iDot > 0 && Exists(sSources[0], &Info) && !(Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		sBase[iDot] = '\0';
 	}
@@ -993,7 +993,7 @@ void ExploreForm::AddToZip(void)
 		{
 			break;
 		}
-		if(Info.uAttributes & FILEATTRIB_FOLDER)
+		if(Info.uAttributes & FILEATTRIB_DIRECTORY)
 		{
 			MessageBox::Show(this, "There is a directory with that name.", "Add to zip", MB_OK, ICON_WARNING);
 			continue;

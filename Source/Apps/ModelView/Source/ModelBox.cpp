@@ -52,10 +52,10 @@ bool ModelBox::Load(const char *sPath)
 	if(bLoaded)
 	{
 		this->Model.Fit(MODEL_SIZE);
-		char sPicture[PROGRAM_MAX_PATH];
+		char sPicture[APPLICATION_MAX_PATH];
 		strcpy(sPicture, sPath);
 		const int iDot = LastIndexOf(sPicture, '.');
-		if(iDot >= 0 && iDot + 5 <= PROGRAM_MAX_PATH)
+		if(iDot >= 0 && iDot + 5 <= APPLICATION_MAX_PATH)
 		{
 			strcpy(sPicture + iDot, ".png");
 			this->bLoadedPicture = this->Picture.Load(sPicture);

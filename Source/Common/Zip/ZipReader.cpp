@@ -193,13 +193,13 @@ uint ZipReader::Count(void)
 
 //Copies a name from the zip file: with "\" between directories, and without what has no meaning, like "/" at the start and ".".
 //	Returns false if a disk of TediOS can not have it.
-static bool CopyName(const byte *pName, uint uLength, char *sOut, bool *pFolder)
+static bool CopyName(const byte *pName, uint uLength, char *sOut, bool *pDirectory)
 {
 	bool bValid = true;
 	uint uOut = 0;
 	uint uPos = 0;
 
-	*pFolder = uLength > 0 && (pName[uLength - 1] == '/' || pName[uLength - 1] == '\\');
+	*pDirectory = uLength > 0 && (pName[uLength - 1] == '/' || pName[uLength - 1] == '\\');
 	while(uPos < uLength)
 	{
 		const uint uPart = uPos;
@@ -235,7 +235,7 @@ static bool CopyName(const byte *pName, uint uLength, char *sOut, bool *pFolder)
 		}
 	}
 	sOut[uOut] = '\0';
-	return bValid && (uOut > 0 || *pFolder); //The directory itself, like "./", is fine. A file needs a name.
+	return bValid && (uOut > 0 || *pDirectory); //The directory itself, like "./", is fine. A file needs a name.
 }
 
 bool ZipReader::GetEntry(uint uIndex, ZIPENTRY *pEntry)
@@ -249,7 +249,7 @@ bool ZipReader::GetEntry(uint uIndex, ZIPENTRY *pEntry)
 	const byte *pSource = this->pDirectory + this->pOffsets[uIndex];
 	memcpy(&Entry, pSource, sizeof(Entry));
 
-	pEntry->bValidName = CopyName(pSource + sizeof(Entry), Entry.uNameLength, pEntry->sName, &pEntry->bFolder);
+	pEntry->bValidName = CopyName(pSource + sizeof(Entry), Entry.uNameLength, pEntry->sName, &pEntry->bDirectory);
 	pEntry->bPassword = (Entry.uFlags & ZIP_FLAG_ENCRYPTED) != 0;
 	pEntry->bSupported = (Entry.uMethod == ZIP_METHOD_STORED || Entry.uMethod == ZIP_METHOD_DEFLATED)
 		&& Entry.uSize != ZIP_IS_ZIP64 && Entry.uPackedSize != ZIP_IS_ZIP64 && Entry.uLocalOffset != ZIP_IS_ZIP64;
@@ -260,18 +260,18 @@ bool ZipReader::GetEntry(uint uIndex, ZIPENTRY *pEntry)
 	return true;
 }
 
-bool ZipReader::GetTarget(const ZIPENTRY *pEntry, const char *sFolder, char *sOut)
+bool ZipReader::GetTarget(const ZIPENTRY *pEntry, const char *sDirectory, char *sOut)
 {
-	uint uLength = strlen(sFolder);
-	while(uLength > 0 && sFolder[uLength - 1] == '\\')
+	uint uLength = strlen(sDirectory);
+	while(uLength > 0 && sDirectory[uLength - 1] == '\\')
 	{
 		uLength--;
 	}
-	if(!pEntry->bValidName || uLength + 1 + strlen(pEntry->sName) >= PROGRAM_MAX_PATH)
+	if(!pEntry->bValidName || uLength + 1 + strlen(pEntry->sName) >= APPLICATION_MAX_PATH)
 	{
 		return false;
 	}
-	memcpy(sOut, sFolder, uLength);
+	memcpy(sOut, sDirectory, uLength);
 	sOut[uLength] = '\\';
 	strcpy(sOut + uLength + 1, pEntry->sName);
 	return true;
@@ -280,7 +280,7 @@ bool ZipReader::GetTarget(const ZIPENTRY *pEntry, const char *sFolder, char *sOu
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Creates the directories in a complete path that do not exist, up to the last "\". The path only changes while it works.
-uint ZipReader::MakeFolders(char *sPath)
+uint ZipReader::MakeDirectories(char *sPath)
 {
 	for(uint uPos = 3; sPath[uPos]; uPos++) //After "C:\".
 	{
@@ -291,8 +291,8 @@ uint ZipReader::MakeFolders(char *sPath)
 		sPath[uPos] = '\0';
 		SYSFILEINFO Info;
 		//If it is a file, creating the directory fails, with an error that says so.
-		const bool bReady = (FileSystem::GetFileInfo(sPath, &Info) && (Info.uAttributes & FILEATTRIB_FOLDER))
-			|| FileSystem::CreateFolder(sPath);
+		const bool bReady = (FileSystem::GetFileInfo(sPath, &Info) && (Info.uAttributes & FILEATTRIB_DIRECTORY))
+			|| FileSystem::CreateDirectory(sPath);
 		sPath[uPos] = '\\';
 		if(!bReady)
 		{
@@ -302,28 +302,28 @@ uint ZipReader::MakeFolders(char *sPath)
 	return ZIP_OK;
 }
 
-uint ZipReader::Extract(uint uIndex, const char *sFolder, ZIPPROGRESS Progress, void *pUser)
+uint ZipReader::Extract(uint uIndex, const char *sDirectory, ZIPPROGRESS Progress, void *pUser)
 {
 	ZIPENTRY Entry;
 	if(!this->GetEntry(uIndex, &Entry))
 	{
 		return this->Fail(ZIP_DAMAGED);
 	}
-	if(!sFolder)
+	if(!sDirectory)
 	{
-		return Entry.bFolder ? ZIP_OK : this->Unpack(uIndex, &Entry, NULL, Progress, pUser);
+		return Entry.bDirectory ? ZIP_OK : this->Unpack(uIndex, &Entry, NULL, Progress, pUser);
 	}
 
-	char sTarget[PROGRAM_MAX_PATH + 1]; //One more for a "\" after a directory.
-	if(!this->GetTarget(&Entry, sFolder, sTarget))
+	char sTarget[APPLICATION_MAX_PATH + 1]; //One more for a "\" after a directory.
+	if(!this->GetTarget(&Entry, sDirectory, sTarget))
 	{
 		return this->Fail(ZIP_BAD_NAME);
 	}
-	if(Entry.bFolder)
+	if(Entry.bDirectory)
 	{
 		const uint uLength = strlen(sTarget);
 		strcpy(sTarget + uLength, Entry.sName[0] ? "\\" : "");
-		const uint uError = this->MakeFolders(sTarget);
+		const uint uError = this->MakeDirectories(sTarget);
 		if(uError == ZIP_OK && Entry.sName[0])
 		{
 			sTarget[uLength] = '\0';
@@ -332,12 +332,12 @@ uint ZipReader::Extract(uint uIndex, const char *sFolder, ZIPPROGRESS Progress, 
 		return uError;
 	}
 
-	uint uError = this->MakeFolders(sTarget);
+	uint uError = this->MakeDirectories(sTarget);
 	if(uError != ZIP_OK)
 	{
 		return uError;
 	}
-	char sTemporary[PROGRAM_MAX_PATH];
+	char sTemporary[APPLICATION_MAX_PATH];
 	if(!FileSystem::MakeTemporary(sTarget, sTemporary))
 	{
 		return this->Fail(ZIP_BAD_NAME);

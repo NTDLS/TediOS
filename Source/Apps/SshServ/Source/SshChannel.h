@@ -14,7 +14,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "SftpServer.h"
 #include "SshTransport.h"
 #include "TerminalKeys.h"
@@ -24,7 +24,7 @@
 
 #define CHANNEL_WINDOW		4096	//Bytes that the client can send, and the keys that fit in Keys: a byte is at most one key.
 #define CHANNEL_SFTP_WINDOW	262144	//The same with SFTP, as bytes.
-#define CHANNEL_COMMAND		(PROGRAM_MAX_ARGUMENTS - 8)
+#define CHANNEL_COMMAND		(APPLICATION_MAX_ARGUMENTS - 8)
 
 class SshSession;
 
@@ -52,7 +52,7 @@ public:
 
 private:
 	static int ThreadProc(void *pArgument);
-	bool StartProgram(const char *sCommand);		//"" for a shell.
+	bool StartApplication(const char *sCommand);	//"" for a shell.
 	bool StartSftp(void);
 	void RunCommand(void);							//The thread of the channel, one of these three.
 	void RunTerminal(void);
@@ -79,7 +79,7 @@ private:
 	uint uThread;				//0 before the application started.
 	char sCommand[CHANNEL_COMMAND];
 	bool bTerminal;				//The client asked for one.
-	volatile uint uProgramId;	//On the terminal, 0 if there is none.
+	volatile uint uProcessId;	//On the terminal, 0 if there is none.
 
 	//The size of the terminal of the client. The thread takes a new one over.
 	volatile uint uColumns;

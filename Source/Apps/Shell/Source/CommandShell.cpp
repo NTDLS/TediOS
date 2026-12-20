@@ -15,7 +15,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "FileCommands.h"
 
 #include "CommandShell.h"
@@ -73,7 +73,7 @@ int CommandShell::Run(void)
 	char sLine[CONSOLE_CMD_SIZE + 1];
 	int iLength = 0;
 
-	//Where Install puts the programs, then those on the CD and the boot disk, until AUTOEXEC.BAT says otherwise.
+	//Where Install puts the applications, then those on the CD and the boot disk, until AUTOEXEC.BAT says otherwise.
 	char sPath[8];
 	if(!GetEnv("PATH", sPath, sizeof(sPath)))
 	{
@@ -115,7 +115,7 @@ int CommandShell::Run(void)
 void CommandShell::RunStartupFile(void)
 {
 	SYSFILEINFO Info;
-	if(!FileSystem::GetFileInfo(STARTUP_FILE, &Info) || (Info.uAttributes & FILEATTRIB_FOLDER) || Info.uSize == 0)
+	if(!FileSystem::GetFileInfo(STARTUP_FILE, &Info) || (Info.uAttributes & FILEATTRIB_DIRECTORY) || Info.uSize == 0)
 	{
 		return;
 	}
@@ -282,7 +282,7 @@ void CommandShell::PathCommand(const char *sArguments)
 			Console::PutS(sPath);
 		}
 		else{
-			printf("\nThere is no PATH, programs are only found in the current directory.");
+			printf("\nThere is no PATH, applications are only found in the current directory.");
 		}
 		return;
 	}
@@ -330,32 +330,32 @@ static void PrintPadded(const char *sText, int iWidth, bool bRight)
 static void ListCommand(void)
 {
 	static const char *sStates[] = { "running", "waiting" };
-	static PROGRAMINFO Programs[64];
-	const uint uCount = ListPrograms(Programs, 64);
-	const uint uSelf = GetProgramId();
+	static PROCESSINFO Processes[64];
+	const uint uCount = ListProcesses(Processes, 64);
+	const uint uSelf = GetProcessId();
 
 	//Oldest first: by id.
 	const uint uShown = (uCount < 64) ? uCount : 64;
 	for(uint uSorted = 1; uSorted < uShown; uSorted++)
 	{
-		const PROGRAMINFO Next = Programs[uSorted];
+		const PROCESSINFO Next = Processes[uSorted];
 		uint uAt = uSorted;
-		for(; uAt > 0 && Programs[uAt - 1].uId > Next.uId; uAt--)
+		for(; uAt > 0 && Processes[uAt - 1].uId > Next.uId; uAt--)
 		{
-			Programs[uAt] = Programs[uAt - 1];
+			Processes[uAt] = Processes[uAt - 1];
 		}
-		Programs[uAt] = Next;
+		Processes[uAt] = Next;
 	}
 
 	printf("\n   Id  Parent  State    Cpu  Thr      Time     Memory  Application\n");
-	for(uint uProgram = 0; uProgram < uShown; uProgram++)
+	for(uint uProcess = 0; uProcess < uShown; uProcess++)
 	{
-		const PROGRAMINFO *pInfo = &Programs[uProgram];
+		const PROCESSINFO *pInfo = &Processes[uProcess];
 		char sMemory[32];
 		FriendlySize(pInfo->uMemory, sMemory, sizeof(sMemory), 0);
 		printf("%c%4u  %6u  ", (pInfo->uId == uSelf) ? '*' : ' ', pInfo->uId, pInfo->uParentId);
-		PrintPadded(sStates[(pInfo->uState <= PROGRAMSTATE_WAITING) ? pInfo->uState : 0], 8, false);
-		if(pInfo->uState == PROGRAMSTATE_RUNNING)
+		PrintPadded(sStates[(pInfo->uState <= PROCESSSTATE_WAITING) ? pInfo->uState : 0], 8, false);
+		if(pInfo->uState == PROCESSSTATE_RUNNING)
 		{
 			printf("%4u", pInfo->uCpu);
 		}
@@ -383,7 +383,7 @@ static void KillCommand(const char *sArguments)
 	{
 		printf("\nUsage: Kill <processId>");
 	}
-	else if(KillProgram(uId))
+	else if(KillProcess(uId))
 	{
 		printf(" - Process %u terminated.", uId);
 	}
@@ -401,7 +401,7 @@ static void SwitchCommand(const char *sArguments)
 	{
 		printf("\nUsage: Switch <processId>.");
 	}
-	else if(!ShowProgram(uId))
+	else if(!ShowProcess(uId))
 	{
 	    printf("\nInvalid process %u.", uId);
 	}
@@ -420,18 +420,18 @@ static void WaitCommand(const char *sArguments)
 
 	Keyboard::KillCommand(false);
 	int iExitCode = 0;
-	switch(WaitProgram(uId, WAIT_FOREVER, &iExitCode))
+	switch(WaitProcess(uId, WAIT_FOREVER, &iExitCode))
 	{
-		case PROGRAM_EXITED:
+		case PROCESS_EXITED:
 			printf("\nProcess %u exited with code %d.", uId, iExitCode);
 			break;
-		case PROGRAM_CRASHED:
+		case PROCESS_CRASHED:
 			printf("\nProcess %u has terminated unexpectedly.", uId);
 			break;
-		case PROGRAM_KILLED:
+		case PROCESS_KILLED:
 			printf("\nProcess %u has been killed.", uId);
 			break;
-		case PROGRAM_RUNNING:
+		case PROCESS_RUNNING:
 			printf("\nStopped waiting, process %u is still running.", uId);
 			break;
 		default:
@@ -518,7 +518,7 @@ bool CommandShell::Execute(const char *sLine)
 	}
 	else if(strcmpi(sCommand, "@Crash2") == 0)
 	{
-		//A program that calculates moves to an idle CPU. Its crash must be reported with the right address.
+		//A process that calculates moves to an idle CPU. Its crash must be reported with the right address.
 		const uint uStart = GetTickCount();
 		while(GetTickCount() - uStart < 500);
 		*(volatile uint *)0x12345678 = 0;
@@ -601,16 +601,16 @@ bool CommandShell::Execute(const char *sLine)
 		{
 		    printf("\nUsage: Start <applicationName> <arguments>");
 		}
-		else if(!this->Files.RunProgram(sArguments, true, &this->iExitCode))
+		else if(!this->Files.RunApplication(sArguments, true, &this->iExitCode))
 		{
-			printf(" - [%s] is not a program.", sArguments);
+			printf(" - [%s] is not an application.", sArguments);
 		}
 	}
 	else if(strcmpi(sCommand, "Help") == 0)
 	{
 		DisplayHelp();
 	}
-	else if(!this->Files.Execute(sCommand) && !this->Files.RunProgram(sCommand, false, &this->iExitCode))
+	else if(!this->Files.Execute(sCommand) && !this->Files.RunApplication(sCommand, false, &this->iExitCode))
 	{
 		this->iExitCode = EXIT_UNKNOWN;
 		printf(" - [%s] is an unknown command.", sCommand);

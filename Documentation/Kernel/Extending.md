@@ -39,7 +39,7 @@
 
    Calls for disks and files are behind `gStorageLock`, with the others.
 
-3. **`Source/Common/Program/API`**: add a function to the header where a programmer would look for it, and its source:
+3. **`Source/Common/Application/API`**: add a function to the header where a programmer would look for it, and its source:
 
    ```cpp
    bool GetUptime(SYSUPTIME *pOut)

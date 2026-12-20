@@ -192,7 +192,7 @@ bool SimpleFileSystem::MoveBlocks(SFSENUMDISK *pDisk, SFSMOVE *pMove)
 			bResult = this->WriteEntry(pDisk, &Location, &Entry);
 		}
 	}
-	this->pFolderDisk = NULL; //It can be one of the blocks.
+	this->pDirectoryDisk = NULL; //It can be one of the blocks.
 	bResult = bResult && this->SetChain(pDisk, pMove->uFrom, pMove->uCount, SFSMAP_FREE);
 
 	//New files go into the space at the start of the disk again.
@@ -501,7 +501,7 @@ bool SimpleFileSystem::IsLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB)
 			uLength++;
 		}
 		const bool bGood = (pEntry->uAttributes & FILEATTRIB_USED)
-			&& !(pEntry->uAttributes & ~(FILEATTRIB_USED | FILEATTRIB_FOLDER | FILEATTRIB_READONLY))
+			&& !(pEntry->uAttributes & ~(FILEATTRIB_USED | FILEATTRIB_DIRECTORY | FILEATTRIB_READONLY))
 			&& uLength > 0 && uLength < FILE_MAX_NAME && pEntry->sName[uLength] == '\0' && pEntry->uFirstBlock < pSB->uTotalBlocks;
 		uGood += bGood;
 		uDamaged += !bGood;

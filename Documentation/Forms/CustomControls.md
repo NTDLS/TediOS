@@ -125,7 +125,7 @@ private:
 	Label Text;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	RatingForm Main;
 	return Application::Run(&Main);

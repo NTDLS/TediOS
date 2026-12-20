@@ -22,7 +22,7 @@ protected:
 	virtual void OnPaint(Painter *pPainter);
 
 private:
-	char sMessage[PROGRAM_MAX_PATH + 64];
+	char sMessage[APPLICATION_MAX_PATH + 64];
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -66,7 +66,7 @@ private:
 	int iZoomPanel;
 
 	Image Shown;
-	char sPath[PROGRAM_MAX_PATH];	//"" for none.
+	char sPath[APPLICATION_MAX_PATH];	//"" for none.
 	SYSFILEINFO Loaded;				//Of the file when it was read, to see that it changed.
 };
 

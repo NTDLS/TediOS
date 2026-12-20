@@ -63,7 +63,7 @@ private:
 	Label Hint;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	DragForm Main;
 	return Application::Run(&Main);

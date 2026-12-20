@@ -10,7 +10,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/Zip/ZipReader.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -43,7 +43,7 @@ static int List(ZipReader *pZip)
 		pZip->GetEntry(uIndex, &Entry);
 		Prefs.FormatFileTime(&Entry.Modified, sTime, sizeof(sTime));
 		PadRight(sTime, ' ', uTimeWidth);
-		if(Entry.bFolder)
+		if(Entry.bDirectory)
 		{
 			printf("  <Directory>         ");
 		}
@@ -70,11 +70,11 @@ static bool CheckCancel(void *pUser, const char *sName, uint uDone, uint uTotal)
 	return !Keyboard::KillCommand();
 }
 
-//sFolder is NULL to only test the files.
-static int Extract(ZipReader *pZip, const char *sFolder, bool bReplace)
+//sDirectory is NULL to only test the files.
+static int Extract(ZipReader *pZip, const char *sDirectory, bool bReplace)
 {
 	static ZIPENTRY Entry;
-	static char sTarget[PROGRAM_MAX_PATH];
+	static char sTarget[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
 	uint uFiles = 0;
 	uint uFailed = 0;
@@ -83,8 +83,8 @@ static int Extract(ZipReader *pZip, const char *sFolder, bool bReplace)
 	for(uint uIndex = 0; uIndex < pZip->Count() && !bCancelled; uIndex++)
 	{
 		pZip->GetEntry(uIndex, &Entry);
-		if(sFolder && !Entry.bFolder && !bReplace && pZip->GetTarget(&Entry, sFolder, sTarget)
-			&& FileSystem::GetFileInfo(sTarget, &Info) && !(Info.uAttributes & FILEATTRIB_FOLDER))
+		if(sDirectory && !Entry.bDirectory && !bReplace && pZip->GetTarget(&Entry, sDirectory, sTarget)
+			&& FileSystem::GetFileInfo(sTarget, &Info) && !(Info.uAttributes & FILEATTRIB_DIRECTORY))
 		{
 			printf("Replace %s? (Y)es, (N)o, (A)ll, (Q)uit ", sTarget);
 			const char cAnswer = Keyboard::GetAnswer("YNAQ");
@@ -100,7 +100,7 @@ static int Extract(ZipReader *pZip, const char *sFolder, bool bReplace)
 			bReplace = (cAnswer == 'A');
 		}
 
-		const uint uError = pZip->Extract(uIndex, sFolder, CheckCancel);
+		const uint uError = pZip->Extract(uIndex, sDirectory, CheckCancel);
 		if(uError == ZIP_CANCELLED)
 		{
 			bCancelled = true;
@@ -110,7 +110,7 @@ static int Extract(ZipReader *pZip, const char *sFolder, bool bReplace)
 			printf("Failed: %s: %s\n", Entry.sName, pZip->ErrorText());
 			uFailed++;
 		}
-		else if(!Entry.bFolder)
+		else if(!Entry.bDirectory)
 		{
 			printf("%s\n", Entry.sName);
 			uFiles++;
@@ -121,7 +121,7 @@ static int Extract(ZipReader *pZip, const char *sFolder, bool bReplace)
 	{
 		printf("Cancelled.\n");
 	}
-	printf(sFolder ? "Extracted %u files" : "%u files are good", uFiles);
+	printf(sDirectory ? "Extracted %u files" : "%u files are good", uFiles);
 	if(uFailed)
 	{
 		printf(", %u failed", uFailed);
@@ -132,18 +132,18 @@ static int Extract(ZipReader *pZip, const char *sFolder, bool bReplace)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
-	static char sArgument[PROGRAM_MAX_PATH];
-	static char sZip[PROGRAM_MAX_PATH];
-	static char sFolder[PROGRAM_MAX_PATH];
+	static char sArgument[APPLICATION_MAX_PATH];
+	static char sZip[APPLICATION_MAX_PATH];
+	static char sDirectory[APPLICATION_MAX_PATH];
 	const char *sArguments = GetArguments();
 	bool bList = false;
 	bool bTest = false;
 	bool bReplace = false;
 	uint uNames = 0;
 
-	FullPath(".", sFolder);
+	FullPath(".", sDirectory);
 	while(NextArgument(&sArguments, sArgument, sizeof(sArgument)))
 	{
 		if(strcmpi(sArgument, "-l") == 0)
@@ -164,7 +164,7 @@ extern "C" int ProgramMain(void)
 			ShowUsage();
 			return 1;
 		}
-		else if(!FullPath(sArgument, uNames++ ? sFolder : sZip))
+		else if(!FullPath(sArgument, uNames++ ? sDirectory : sZip))
 		{
 			printf("\nThe path is too long: %s\n", sArgument);
 			return 1;
@@ -183,7 +183,7 @@ extern "C" int ProgramMain(void)
 		printf("%s could not be opened: %s\n", sZip, Zip.ErrorText());
 		return 1;
 	}
-	const int iResult = bList ? List(&Zip) : Extract(&Zip, bTest ? NULL : sFolder, bReplace);
+	const int iResult = bList ? List(&Zip) : Extract(&Zip, bTest ? NULL : sDirectory, bReplace);
 	Keyboard::KillCommand(false); //Or the shell would see it too.
 	return iResult;
 }

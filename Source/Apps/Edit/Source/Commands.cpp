@@ -9,7 +9,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "Editor.h"
 #include "TOSVersion.H"
@@ -207,7 +207,7 @@ void Editor::Execute(EDITCOMMAND Command)
 			if(this->AskToSave())
 			{
 				char sName[UI_MAX_TEXT] = "";
-				char sFull[PROGRAM_MAX_PATH];
+				char sFull[APPLICATION_MAX_PATH];
 				if(this->UI.InputText("Open", "The file to open:", sName, sizeof(sName)))
 				{
 					if(FullPath(sName, sFull))
@@ -373,7 +373,7 @@ bool Editor::AskToSave(void)
 
 bool Editor::LoadFile(const char *sPath, bool bNewIfMissing)
 {
-	char sText[PROGRAM_MAX_PATH + 96];
+	char sText[APPLICATION_MAX_PATH + 96];
 	SYSFILEINFO Info;
 	this->bDirty = true;
 
@@ -391,7 +391,7 @@ bool Editor::LoadFile(const char *sPath, bool bNewIfMissing)
 		this->UI.Message("Open", sText);
 		return false;
 	}
-	if(Info.uAttributes & FILEATTRIB_FOLDER)
+	if(Info.uAttributes & FILEATTRIB_DIRECTORY)
 	{
 		snprintf(sText, sizeof(sText), "%s is a directory.", sPath);
 		this->UI.Message("Open", sText);
@@ -460,7 +460,7 @@ bool Editor::LoadFile(const char *sPath, bool bNewIfMissing)
 //Writes all lines, with the line breaks that the file had.
 bool Editor::SaveFile(const char *sPath)
 {
-	char sText[PROGRAM_MAX_PATH + 96];
+	char sText[APPLICATION_MAX_PATH + 96];
 	this->bDirty = true;
 
 	char *pBuffer = (char *)malloc(WRITE_BUFFER_SIZE);
@@ -539,7 +539,7 @@ bool Editor::SaveFile(const char *sPath)
 bool Editor::SaveAs(void)
 {
 	char sName[UI_MAX_TEXT];
-	char sFull[PROGRAM_MAX_PATH];
+	char sFull[APPLICATION_MAX_PATH];
 	strcpy(sName, this->sPath);
 
 	this->bDirty = true;
@@ -556,8 +556,8 @@ bool Editor::SaveAs(void)
 	SYSFILEINFO Info;
 	if(FileSystem::GetFileInfo(sFull, &Info))
 	{
-		char sText[PROGRAM_MAX_PATH + 64];
-		if(Info.uAttributes & FILEATTRIB_FOLDER)
+		char sText[APPLICATION_MAX_PATH + 64];
+		if(Info.uAttributes & FILEATTRIB_DIRECTORY)
 		{
 			snprintf(sText, sizeof(sText), "%s is a directory.", sFull);
 			this->UI.Message("Save as", sText);

@@ -11,42 +11,42 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "ExploreForm.h"
 #include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void JoinPath(char *sOut, const char *sFolder, const char *sName)
+static void JoinPath(char *sOut, const char *sDirectory, const char *sName)
 {
-	const uint uLength = strlen(sFolder);
-	snprintf(sOut, MAX_PATH_SIZE, "%s%s%s", sFolder, (uLength > 0 && sFolder[uLength - 1] == '\\') ? "" : "\\", sName);
+	const uint uLength = strlen(sDirectory);
+	snprintf(sOut, MAX_PATH_SIZE, "%s%s%s", sDirectory, (uLength > 0 && sDirectory[uLength - 1] == '\\') ? "" : "\\", sName);
 }
 
 //Directories first, then by name.
 static bool Before(const SYSFILEINFO *pA, const SYSFILEINFO *pB)
 {
-	const bool bFolderA = (pA->uAttributes & FILEATTRIB_FOLDER) != 0;
-	const bool bFolderB = (pB->uAttributes & FILEATTRIB_FOLDER) != 0;
-	if(bFolderA != bFolderB)
+	const bool bDirectoryA = (pA->uAttributes & FILEATTRIB_DIRECTORY) != 0;
+	const bool bDirectoryB = (pB->uAttributes & FILEATTRIB_DIRECTORY) != 0;
+	if(bDirectoryA != bDirectoryB)
 	{
-		return bFolderA;
+		return bDirectoryA;
 	}
 	return strcmpi(pA->sName, pB->sName) < 0;
 }
 
-static bool IsProgram(const char *sName)
+static bool IsApplication(const char *sName)
 {
 	const int iDot = LastIndexOf(sName, '.');
-	return iDot >= 0 && strcmpi(sName + iDot, PROGRAM_EXTENSION) == 0;
+	return iDot >= 0 && strcmpi(sName + iDot, APPLICATION_EXTENSION) == 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 ExploreForm::ExploreForm(void)
 {
-	this->sFolder[0] = '\0';
+	this->sDirectory[0] = '\0';
 	this->pItems = NULL;
 	this->iItemCount = 0;
 	this->iDiskCount = 0;
@@ -62,7 +62,7 @@ ExploreForm::ExploreForm(void)
 	this->bZipStop = false;
 	this->sDragged = NULL;
 	this->iDragCount = 0;
-	this->sDropFolder[0] = '\0';
+	this->sDropDirectory[0] = '\0';
 	this->SetText("Explore");
 	this->SetSize(800, 540);
 	this->SetMinimumSize(480, 300);
@@ -73,7 +73,7 @@ ExploreForm::ExploreForm(void)
 	this->OpenItem[0] = pFile->Add("&Open", this, &ExploreForm::OnOpen);
 	this->OpenWith[0].AddTo(pFile);
 	pFile->AddSeparator();
-	this->NewFolderItem[0] = pFile->Add("&New directory...", this, &ExploreForm::OnNewFolder);
+	this->NewDirectoryItem[0] = pFile->Add("&New directory...", this, &ExploreForm::OnNewDirectory);
 	this->RenameItem[0] = pFile->Add("&Rename...", this, &ExploreForm::OnRename);
 	this->RenameItem[0]->SetShortcut(KEY_F2, 0);
 	this->DeleteItem[0] = pFile->Add("&Delete", this, &ExploreForm::OnDelete);
@@ -117,7 +117,7 @@ ExploreForm::ExploreForm(void)
 	this->ExtractItem[1] = this->ItemMenu.Add("&Extract here", this, &ExploreForm::OnExtract);
 	this->AddToZipItem[1] = this->ItemMenu.Add("Add to &zip...", this, &ExploreForm::OnAddToZip);
 	this->ItemMenu.AddSeparator();
-	this->NewFolderItem[1] = this->ItemMenu.Add("&New directory...", this, &ExploreForm::OnNewFolder);
+	this->NewDirectoryItem[1] = this->ItemMenu.Add("&New directory...", this, &ExploreForm::OnNewDirectory);
 
 	for(int iMenu = 0; iMenu < 2; iMenu++)
 	{
@@ -256,7 +256,7 @@ const SYSDISKINFO *ExploreForm::DiskOf(const char *sPath)
 
 bool ExploreForm::IsReadOnly(void)
 {
-	const SYSDISKINFO *pDisk = this->DiskOf(this->sFolder);
+	const SYSDISKINFO *pDisk = this->DiskOf(this->sDirectory);
 	return !pDisk || pDisk->bReadOnly;
 }
 
@@ -273,7 +273,7 @@ void ExploreForm::NodePath(TreeNode *pNode, char *sOut)
 	free(sParent);
 }
 
-void ExploreForm::AddFolders(TreeNode *pNode)
+void ExploreForm::AddDirectories(TreeNode *pNode)
 {
 	if(pNode->FirstChild())
 	{
@@ -303,7 +303,7 @@ void ExploreForm::AddFolders(TreeNode *pNode)
 		if(iLength > 0 && sNames[iName][iLength - 1] == '\\')
 		{
 			sNames[iName][iLength - 1] = '\0';
-			pNode->Add(sNames[iName], NULL, ICON_FOLDER)->SetHasChildren(true);
+			pNode->Add(sNames[iName], NULL, ICON_DIRECTORY)->SetHasChildren(true);
 			bAny = true;
 		}
 	}
@@ -336,7 +336,7 @@ TreeNode *ExploreForm::FindNode(const char *sPath)
 		sName[iLength] = '\0';
 		sRest += (*sRest == '\\') ? 1 : 0;
 
-		this->AddFolders(pNode);
+		this->AddDirectories(pNode);
 		TreeNode *pChild = pNode->FirstChild();
 		while(pChild && strcmpi(pChild->Text(), sName) != 0)
 		{
@@ -352,7 +352,7 @@ void ExploreForm::OnTreeExpand(Component *pSender)
 	TreeNode *pNode = this->Tree.ExpandingNode();
 	if(pNode)
 	{
-		this->AddFolders(pNode);
+		this->AddDirectories(pNode);
 	}
 }
 
@@ -365,7 +365,7 @@ void ExploreForm::OnTreeSelect(Component *pSender)
 	}
 	char sPath[MAX_PATH_SIZE];
 	this->NodePath(pNode, sPath);
-	if(strcmpi(sPath, this->sFolder) != 0)
+	if(strcmpi(sPath, this->sDirectory) != 0)
 	{
 		this->Navigate(sPath);
 	}
@@ -397,19 +397,19 @@ bool ExploreForm::Navigate(const char *sPath)
 
 	uint uPosition = 0;
 	SYSFILEINFO Probe;
-	if(FileSystem::ReadFolder(sNew, &uPosition, &Probe, 1) == FILE_ERROR)
+	if(FileSystem::ReadDirectory(sNew, &uPosition, &Probe, 1) == FILE_ERROR)
 	{
 		this->Fail("Could not open", sNew);
 		return false;
 	}
 
-	strcpy(this->sFolder, sNew);
-	this->PathLabel.SetText(this->sFolder);
-	this->Up.SetEnabled(strlen(this->sFolder) > 3);
+	strcpy(this->sDirectory, sNew);
+	this->PathLabel.SetText(this->sDirectory);
+	this->Up.SetEnabled(strlen(this->sDirectory) > 3);
 	this->LoadList();
 
 	this->bSyncing = true;
-	TreeNode *pNode = this->FindNode(this->sFolder);
+	TreeNode *pNode = this->FindNode(this->sDirectory);
 	if(pNode)
 	{
 		if(this->Tree.SelectedNode() != pNode) //Else a Ctrl+click in the tree would lose the others.
@@ -417,7 +417,7 @@ bool ExploreForm::Navigate(const char *sPath)
 			this->Tree.SetSelectedNode(pNode);
 		}
 		//It does not open here: closing a directory selects it, which comes here too, and a double click would close it again.
-		this->AddFolders(pNode); //For the "+", which it only has with directories in it.
+		this->AddDirectories(pNode); //For the "+", which it only has with directories in it.
 		this->Tree.EnsureVisible(pNode);
 	}
 	this->bSyncing = false;
@@ -436,7 +436,7 @@ void ExploreForm::LoadList(void)
 	uint uPosition = 0;
 	while(true)
 	{
-		const uint uCount = FileSystem::ReadFolder(this->sFolder, &uPosition, Batch, 8);
+		const uint uCount = FileSystem::ReadDirectory(this->sDirectory, &uPosition, Batch, 8);
 		if(uCount == 0 || uCount == FILE_ERROR)
 		{
 			break;
@@ -469,9 +469,9 @@ void ExploreForm::LoadList(void)
 	for(int iItem = 0; iItem < this->iItemCount; iItem++)
 	{
 		const SYSFILEINFO *pInfo = &this->pItems[iItem];
-		const bool bFolder = (pInfo->uAttributes & FILEATTRIB_FOLDER) != 0;
-		const int iIndex = this->List.Add(pInfo->sName, NULL, bFolder ? ICON_FOLDER : IsProgram(pInfo->sName) ? ICON_PROGRAM : ICON_FILE);
-		if(!bFolder)
+		const bool bDirectory = (pInfo->uAttributes & FILEATTRIB_DIRECTORY) != 0;
+		const int iIndex = this->List.Add(pInfo->sName, NULL, bDirectory ? ICON_DIRECTORY : IsApplication(pInfo->sName) ? ICON_APPLICATION : ICON_FILE);
+		if(!bDirectory)
 		{
 			char sSize[24];
 			this->FormatSize(pInfo->uSize, sSize, sizeof(sSize));
@@ -501,16 +501,16 @@ void ExploreForm::Refresh(void)
 	sSelected[sizeof(sSelected) - 1] = '\0';
 	const bool bTree = this->TreeIsSource();
 
-	char sFolder[MAX_PATH_SIZE];
-	strcpy(sFolder, this->sFolder);
-	TreeNode *pOpen = this->FindNode(sFolder);
+	char sDirectory[MAX_PATH_SIZE];
+	strcpy(sDirectory, this->sDirectory);
+	TreeNode *pOpen = this->FindNode(sDirectory);
 	const bool bOpen = pOpen && pOpen->Expanded();
 	this->LoadDisks();
-	while(!this->Navigate(sFolder) && strlen(sFolder) > 3)
+	while(!this->Navigate(sDirectory) && strlen(sDirectory) > 3)
 	{
 		//It is gone: the directory that held it.
-		const int iSlash = LastIndexOf(sFolder, '\\');
-		sFolder[(iSlash > 2) ? iSlash : 3] = '\0';
+		const int iSlash = LastIndexOf(sDirectory, '\\');
+		sDirectory[(iSlash > 2) ? iSlash : 3] = '\0';
 	}
 	if(bOpen && this->Tree.SelectedNode())
 	{
@@ -551,7 +551,7 @@ void ExploreForm::UpdateStatus(void)
 	else if(iCount == 1 && iSelected >= 0 && iSelected < this->iItemCount && this->List.IsSelected(iSelected))
 	{
 		const SYSFILEINFO *pInfo = &this->pItems[iSelected];
-		if(pInfo->uAttributes & FILEATTRIB_FOLDER)
+		if(pInfo->uAttributes & FILEATTRIB_DIRECTORY)
 		{
 			snprintf(sText, sizeof(sText), "%s, a directory", pInfo->sName);
 		}
@@ -569,7 +569,7 @@ void ExploreForm::UpdateStatus(void)
 	snprintf(sText, sizeof(sText), (this->iItemCount == 1) ? "%d item" : "%d items", this->iItemCount);
 	this->Status.SetPanelText(this->iCountPanel, sText);
 
-	const SYSDISKINFO *pDisk = this->DiskOf(this->sFolder);
+	const SYSDISKINFO *pDisk = this->DiskOf(this->sDirectory);
 	if(!pDisk)
 	{
 		sText[0] = '\0';
@@ -618,17 +618,17 @@ void ExploreForm::OnFileOpening(Component *pSender)
 	//One file, not a directory.
 	const int iItem = this->List.SelectedIndex();
 	const bool bFile = !bTree && bOne && this->List.SelectedCount() == 1 && iItem >= 0 && iItem < this->iItemCount
-		&& !(this->pItems[iItem].uAttributes & FILEATTRIB_FOLDER);
+		&& !(this->pItems[iItem].uAttributes & FILEATTRIB_DIRECTORY);
 	char sFile[MAX_PATH_SIZE];
 	if(bFile)
 	{
-		JoinPath(sFile, this->sFolder, this->pItems[iItem].sName);
+		JoinPath(sFile, this->sDirectory, this->pItems[iItem].sName);
 	}
 	for(int iMenu = 0; iMenu < 2; iMenu++)
 	{
 		this->OpenWith[iMenu].SetFile(this, bFile ? sFile : NULL);
 		this->OpenItem[iMenu]->SetEnabled(bTree || (bOne && this->List.SelectedCount() == 1));
-		this->NewFolderItem[iMenu]->SetEnabled(!bReadOnly);
+		this->NewDirectoryItem[iMenu]->SetEnabled(!bReadOnly);
 		this->RenameItem[iMenu]->SetEnabled(!bReadOnly && bOne);
 		this->DeleteItem[iMenu]->SetEnabled(!bReadOnly && bHasSource);
 		this->CopyItem[iMenu]->SetEnabled(bHasSource);
@@ -663,14 +663,14 @@ void ExploreForm::OnOpenWith(Component *pSender)
 	OpenWithMenu *pChosen = (OpenWithMenu *)pSender;
 	char sArguments[MAX_PATH_SIZE + 2];
 	snprintf(sArguments, sizeof(sArguments), "\"%s\"", pChosen->File());
-	this->StartWith(pChosen->Program(), sArguments);
+	this->StartWith(pChosen->ApplicationPath(), sArguments);
 }
 
-void ExploreForm::OnNewFolder(Component *pSender)
+void ExploreForm::OnNewDirectory(Component *pSender)
 {
 	if(!this->IsReadOnly())
 	{
-		this->NewFolder();
+		this->NewDirectory();
 	}
 }
 
@@ -712,7 +712,7 @@ void ExploreForm::OnPaste(Component *pSender)
 {
 	if(!this->IsReadOnly())
 	{
-		this->Paste(this->sFolder);
+		this->Paste(this->sDirectory);
 	}
 }
 

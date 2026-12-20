@@ -8,10 +8,10 @@
     CreateProcess() checks the application, and creates its address space and its first thread. The new thread loads the
         application itself, because only then is its address space in use, and drops to user mode. A process can make more
         threads (SYS_THREAD_CREATE), which share all of it.
-    When a thread terminates the process (it returns from ProgramMain(), crashes or is killed), the other threads are marked
+    When a thread terminates the process (it returns from ApplicationMain(), crashes or is killed), the other threads are marked
         and end on their way back to the process, or when their wait is interrupted: never in the middle of a system
         call. The last thread to end wakes those that wait for the process. Then FreeProcess() closes what the process
-        left open and frees all of its memory: in the parent for RunProgram(), in the reaper thread for StartProgram().
+        left open and frees all of its memory: in the parent for RunApplication(), in the reaper thread for StartApplication().
 
     A thread can not free the stack it runs on, which is why someone else frees the process.
 */
@@ -43,7 +43,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#if PROGRAM_LIMIT_ADDRESS > BASE_MEMORY_ADDRESS
+#if PROCESS_LIMIT_ADDRESS > BASE_MEMORY_ADDRESS
 	#error "Applications must stay below the memory managed by MemoryManager."
 #endif
 
@@ -75,43 +75,43 @@ uint CurrentProcessId(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Opens an application and reads its header. Only leaves the file open if it returns PROGRAM_EXITED.
-static uint OpenProgram(const char *sPath, uint *uHandle, PROGRAMHEADER *pHeader)
+//Opens an application and reads its header. Only leaves the file open if it returns PROCESS_EXITED.
+static uint OpenApplication(const char *sPath, uint *uHandle, APPLICATIONHEADER *pHeader)
 {
 	MutexGuard Guard(&gStorageLock);
 	SYSFILEINFO Info;
 	if(!Files->GetFileInfo(sPath, &Info) || !(*uHandle = Files->OpenFile(sPath, FILE_READ)))
 	{
-		return PROGRAM_FILE_ERROR;
+		return PROCESS_FILE_ERROR;
 	}
 
-	uint uResult = PROGRAM_EXITED;
-	uint uBytes = Files->ReadFile(*uHandle, pHeader, sizeof(PROGRAMHEADER));
+	uint uResult = PROCESS_EXITED;
+	uint uBytes = Files->ReadFile(*uHandle, pHeader, sizeof(APPLICATIONHEADER));
 
 	if(uBytes == FILE_ERROR)
 	{
-		uResult = PROGRAM_FILE_ERROR;
+		uResult = PROCESS_FILE_ERROR;
 	}
-	else if(uBytes < sizeof(PROGRAMHEADER) || pHeader->uMagic != PROGRAM_MAGIC)
+	else if(uBytes < sizeof(APPLICATIONHEADER) || pHeader->uMagic != APPLICATION_MAGIC)
 	{
-		uResult = PROGRAM_INVALID;
+		uResult = PROCESS_INVALID;
 	}
 	else if(pHeader->uVersion != SYSCALL_VERSION) //The rest of the header can be different then.
 	{
-		uResult = PROGRAM_WRONG_VERSION;
+		uResult = PROCESS_WRONG_VERSION;
 	}
-	else if(pHeader->uLoadAddress != PROGRAM_LOAD_ADDRESS
-		|| pHeader->uBSSAddress < PROGRAM_LOAD_ADDRESS
+	else if(pHeader->uLoadAddress != PROCESS_LOAD_ADDRESS
+		|| pHeader->uBSSAddress < PROCESS_LOAD_ADDRESS
 		|| pHeader->uEndAddress < pHeader->uBSSAddress
-		|| pHeader->uEndAddress > PROGRAM_LIMIT_ADDRESS - PROGRAM_STACK_SIZE
-		|| pHeader->uBSSAddress - PROGRAM_LOAD_ADDRESS > Info.uSize
-		|| pHeader->uEntryAddress < PROGRAM_LOAD_ADDRESS
+		|| pHeader->uEndAddress > PROCESS_LIMIT_ADDRESS - PROCESS_STACK_SIZE
+		|| pHeader->uBSSAddress - PROCESS_LOAD_ADDRESS > Info.uSize
+		|| pHeader->uEntryAddress < PROCESS_LOAD_ADDRESS
 		|| pHeader->uEntryAddress >= pHeader->uBSSAddress)
 	{
-		uResult = PROGRAM_INVALID;
+		uResult = PROCESS_INVALID;
 	}
 
-	if(uResult != PROGRAM_EXITED)
+	if(uResult != PROCESS_EXITED)
 	{
 		Files->CloseFile(*uHandle);
 	}
@@ -120,13 +120,13 @@ static uint OpenProgram(const char *sPath, uint *uHandle, PROGRAMHEADER *pHeader
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint CheckProgram(const char *sPath)
+uint CheckApplication(const char *sPath)
 {
 	uint uHandle;
-	PROGRAMHEADER Header;
+	APPLICATIONHEADER Header;
 
-	uint uResult = OpenProgram(sPath, &uHandle, &Header);
-	if(uResult == PROGRAM_EXITED)
+	uint uResult = OpenApplication(sPath, &uHandle, &Header);
+	if(uResult == PROCESS_EXITED)
 	{
 		MutexGuard Guard(&gStorageLock);
 		Files->CloseFile(uHandle);
@@ -145,37 +145,37 @@ static void CopyText(char *sOut, const char *sIn, uint uSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The first code of the thread of a new process, in its own address space: loads the application and starts it.
-static void ProgramThread(void *pArgument)
+static void ProcessThread(void *pArgument)
 {
 	PROCESS *pProcess = (PROCESS *)pArgument;
 
 	uint uHandle;
-	PROGRAMHEADER Header;
-	uint uResult = OpenProgram(pProcess->sPath, &uHandle, &Header);
-	if(uResult == PROGRAM_EXITED)
+	APPLICATIONHEADER Header;
+	uint uResult = OpenApplication(pProcess->sPath, &uHandle, &Header);
+	if(uResult == PROCESS_EXITED)
 	{
 		//The file could have changed since CreateProcess() looked at it.
 		MutexGuard Guard(&gStorageLock);
-		const uint uBytes = Header.uBSSAddress - PROGRAM_LOAD_ADDRESS;
+		const uint uBytes = Header.uBSSAddress - PROCESS_LOAD_ADDRESS;
 		const bool bLoaded = Header.uEndAddress == pProcess->uImageEndAddress && Files->SeekFile(uHandle, 0)
-			&& Files->ReadFile(uHandle, (void *)PROGRAM_LOAD_ADDRESS, uBytes) == uBytes;
+			&& Files->ReadFile(uHandle, (void *)PROCESS_LOAD_ADDRESS, uBytes) == uBytes;
 		Files->CloseFile(uHandle);
-		uResult = bLoaded ? PROGRAM_EXITED : PROGRAM_FILE_ERROR;
+		uResult = bLoaded ? PROCESS_EXITED : PROCESS_FILE_ERROR;
 	}
 
-	if(uResult != PROGRAM_EXITED)
+	if(uResult != PROCESS_EXITED)
 	{
 		pProcess->bEnding = true;
 		pProcess->uResult = uResult;
-		ExitProgramThread(0);
+		ExitProcessThread(0);
 	}
 
-	StartUserMode(Header.uEntryAddress, PROGRAM_LIMIT_ADDRESS, 0);
+	StartUserMode(Header.uEntryAddress, PROCESS_LIMIT_ADDRESS, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void InterruptProgram(PROCESS *pProcess)
+void InterruptProcess(PROCESS *pProcess)
 {
 	if(pProcess)
 	{
@@ -208,7 +208,7 @@ static void Kill(PROCESS *pProcess)
 		return;
 	}
 	pProcess->bKilled = true;
-	InterruptProgram(pProcess);
+	InterruptProcess(pProcess);
 	for(PROCESS *pChild = gProcesses; pChild; pChild = pChild->pNext)
 	{
 		if(pChild->pParent == pProcess)
@@ -220,7 +220,7 @@ static void Kill(PROCESS *pProcess)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Ends the current thread. The last thread of a process exits the process: its parent or the reaper frees it.
-void ExitProgramThread(int iExitCode)
+void ExitProcessThread(int iExitCode)
 {
 	__asm__ __volatile__ ("sti"); //Also when a fault ended it: the code that failed never continues.
 	PROCESS *pProcess = CurrentProcess();
@@ -236,7 +236,7 @@ void ExitProgramThread(int iExitCode)
 		if(!pProcess->bEnding)
 		{
 			pProcess->bEnding = true;
-			pProcess->uResult = PROGRAM_EXITED;
+			pProcess->uResult = PROCESS_EXITED;
 			pProcess->iExitCode = iExitCode;
 		}
 		pProcess->bExited = true;
@@ -264,7 +264,7 @@ static void EndProcess(uint uResult, int iExitCode)
 		}
 		Kill(pProcess);
 	}
-	ExitProgramThread(iExitCode);
+	ExitProcessThread(iExitCode);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -275,7 +275,7 @@ void EndIfKilled(void)
 	if(pProcess->bKilled && pProcess != &gKernelProcess)
 	{
 		Scheduler::MoveToFirstCpu();
-		EndProcess(PROGRAM_KILLED, -1);
+		EndProcess(PROCESS_KILLED, -1);
 	}
 }
 
@@ -297,9 +297,9 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	PROCESS **ppOut)
 {
 	uint uHandle;
-	PROGRAMHEADER Header;
-	uint uResult = OpenProgram(sPath, &uHandle, &Header);
-	if(uResult != PROGRAM_EXITED)
+	APPLICATIONHEADER Header;
+	uint uResult = OpenApplication(sPath, &uHandle, &Header);
+	if(uResult != PROCESS_EXITED)
 	{
 		return uResult;
 	}
@@ -313,18 +313,18 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	PROCESS *pProcess = (PROCESS *)calloc(1, sizeof(PROCESS));
 	if(!pProcess)
 	{
-		return PROGRAM_NO_MEMORY;
+		return PROCESS_NO_MEMORY;
 	}
 	pProcess->pParent = pParent;
 	pProcess->uParentId = pCreator->uId;
 	pProcess->bStarted = (pParent == NULL);
 	pProcess->uConsole = pConsole->uIndex;
 	pProcess->uDesktop = pCreator->uDesktop;
-	CopyText(pProcess->sPath, sPath, PROGRAM_MAX_PATH);
-	CopyText(pProcess->sArguments, sArguments, PROGRAM_MAX_ARGUMENTS);
-	strcpy(pProcess->sFolder, pCreator->sFolder);
+	CopyText(pProcess->sPath, sPath, APPLICATION_MAX_PATH);
+	CopyText(pProcess->sArguments, sArguments, APPLICATION_MAX_ARGUMENTS);
+	strcpy(pProcess->sDirectory, pCreator->sDirectory);
 	memcpy(pProcess->sEnvironment, pCreator->sEnvironment, ENV_MAX_SIZE);
-	pProcess->uHeapEnd = PROGRAM_HEAP_ADDRESS;
+	pProcess->uHeapEnd = PROCESS_HEAP_ADDRESS;
 	pProcess->uEntryAddress = Header.uEntryAddress;
 	pProcess->uImageEndAddress = Header.uEndAddress;
 
@@ -332,18 +332,18 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	if(!pProcess->pDirectory)
 	{
 		free(pProcess);
-		return PROGRAM_NO_MEMORY;
+		return PROCESS_NO_MEMORY;
 	}
 
 	//The thread starts at the next switch, so the process is complete before it runs.
-	pProcess->pThreads = Scheduler::CreateThread("Process", ProgramThread, pProcess, KERNEL_STACK_SIZE,
+	pProcess->pThreads = Scheduler::CreateThread("Process", ProcessThread, pProcess, KERNEL_STACK_SIZE,
 		pProcess, pProcess->pDirectory);
 	pProcess->uLiveThreads = 1;
 	if(!pProcess->pThreads)
 	{
 		Paging_FreeSpace(pProcess->pDirectory);
 		free(pProcess);
-		return PROGRAM_NO_MEMORY;
+		return PROCESS_NO_MEMORY;
 	}
 	pProcess->uId = gNextId++;
 	pProcess->pNext = gProcesses;
@@ -351,7 +351,7 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 
 	Serial->Log("Starting %u: %s %s", pProcess->uId, pProcess->sPath, pProcess->sArguments);
 	*ppOut = pProcess;
-	return PROGRAM_EXITED;
+	return PROCESS_EXITED;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -367,7 +367,7 @@ static void FreeProcess(PROCESS *pProcess)
 	VCONSOLE *pConsole = Consoles::Get(pProcess->uConsole);
 	Consoles::CloseHost(pProcess->uId);
 	Pipes::CloseReader(pProcess->uId);
-	Desktops::CloseProgram(pProcess->uId);
+	Desktops::CloseProcess(pProcess->uId);
 	Consoles::StopGraphics(pConsole);
 	pConsole->Text.SetColor(WHITE, BLACK);
 	pConsole->Text.ShowCursor();
@@ -376,7 +376,7 @@ static void FreeProcess(PROCESS *pProcess)
 		MutexGuard Guard(&gStorageLock);
 		Files->CloseAllFiles(pProcess->uId);
 	}
-	Network::CloseProgram(pProcess->uId);
+	Network::CloseProcess(pProcess->uId);
 	while(pProcess->pThreads)
 	{
 		THREAD *pThread = pProcess->pThreads;
@@ -394,20 +394,20 @@ static void FreeProcess(PROCESS *pProcess)
 		}
 	}
 
-	const char *sHow = (pProcess->uResult == PROGRAM_CRASHED) ? "crashed" : (pProcess->uResult == PROGRAM_KILLED) ? "been killed" : "exited";
+	const char *sHow = (pProcess->uResult == PROCESS_CRASHED) ? "crashed" : (pProcess->uResult == PROCESS_KILLED) ? "been killed" : "exited";
 	Serial->Log("%u: %s has %s", pProcess->uId, pProcess->sPath, sHow);
 	free(pProcess);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint RunProgram(const char *sPath, const char *sArguments, int *pExitCode)
+uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode)
 {
 	PROCESS *pParent = CurrentProcess();
 	VCONSOLE *pConsole = Consoles::Current();
 	PROCESS *pProcess;
 	uint uResult = CreateProcess(sPath, sArguments, pParent, pConsole, &pProcess);
-	if(uResult != PROGRAM_EXITED)
+	if(uResult != PROCESS_EXITED)
 	{
 		return uResult;
 	}
@@ -436,30 +436,30 @@ uint RunProgram(const char *sPath, const char *sArguments, int *pExitCode)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHosted, const SYSCONSOLESTART *pOptions, PIPE *pPipe)
+uint StartApplication(const char *sPath, const char *sArguments, uint *pId, bool bHosted, const SYSCONSOLESTART *pOptions, PIPE *pPipe)
 {
 	VCONSOLE *pConsole = Consoles::Allocate();
 	if(!pConsole)
 	{
-		return PROGRAM_NO_MEMORY;
+		return PROCESS_NO_MEMORY;
 	}
 
 	PROCESS *pProcess;
 	const uint uResult = CreateProcess(sPath, sArguments, NULL, pConsole, &pProcess);
-	if(uResult != PROGRAM_EXITED)
+	if(uResult != PROCESS_EXITED)
 	{
 		Consoles::Release(pConsole, false);
 		return uResult;
 	}
 	pConsole->pForeground = pProcess;
-	pConsole->uProgramId = pProcess->uId;
+	pConsole->uProcessId = pProcess->uId;
 	pConsole->pPipe = pPipe;
 	if(bHosted)
 	{
 		Consoles::StartHosting(pConsole, pOptions); //The process did not run yet.
 	}
 	*pId = pProcess->uId;
-	return PROGRAM_EXITED;
+	return PROCESS_EXITED;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -482,12 +482,12 @@ static void ReaperThread(void *pArgument)
 		}
 
 		VCONSOLE *pConsole = Consoles::Get(pProcess->uConsole);
-		char sText[PROGRAMINFO_PATH + 96];
+		char sText[PROCESSINFO_PATH + 96];
 		snprintf(sText, sizeof(sText), "\n\n%s has %s.%s\n", pProcess->sPath,
-			(pProcess->uResult == PROGRAM_CRASHED) ? "crashed" : (pProcess->uResult == PROGRAM_KILLED) ? "been killed" : "exited",
+			(pProcess->uResult == PROCESS_CRASHED) ? "crashed" : (pProcess->uResult == PROCESS_KILLED) ? "been killed" : "exited",
 			pConsole->bHosted ? "" : " Alt+F1 goes back to the shell.");
 		//Nothing is kept of a process that exited, except while its host displays the last text.
-		const bool bKeep = pConsole->uHostId && pProcess->uResult != PROGRAM_KILLED;
+		const bool bKeep = pConsole->uHostId && pProcess->uResult != PROCESS_KILLED;
 		const uint uResult = pProcess->uResult;
 		const int iExitCode = pProcess->iExitCode;
 		FreeProcess(pProcess);
@@ -497,7 +497,7 @@ static void ReaperThread(void *pArgument)
 			pConsole->pPipe = NULL;
 		}
 		//The host of one that is text only tells it itself.
-		const bool bTell = !pConsole->bTextOnly || uResult != PROGRAM_EXITED;
+		const bool bTell = !pConsole->bTextOnly || uResult != PROCESS_EXITED;
 		if(bTell && (bKeep || pConsole == Consoles::Front()))
 		{
 			pConsole->Text.PutS(sText);
@@ -516,12 +516,12 @@ bool StartReaper(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint WaitProgram(uint uId, uint uTimeout, int *pExitCode)
+uint WaitProcess(uint uId, uint uTimeout, int *pExitCode)
 {
 	PROCESS *pProcess = FindProcess(uId);
 	if(!pProcess || pProcess == CurrentProcess())
 	{
-		return PROGRAM_NOT_FOUND;
+		return PROCESS_NOT_FOUND;
 	}
 
 	pProcess->uWaiters++;
@@ -542,7 +542,7 @@ uint WaitProgram(uint uId, uint uTimeout, int *pExitCode)
 		uSeen = pProcess->Exited.uGeneration;
 	}
 
-	const uint uResult = pProcess->bExited ? pProcess->uResult : PROGRAM_RUNNING;
+	const uint uResult = pProcess->bExited ? pProcess->uResult : PROCESS_RUNNING;
 	*pExitCode = pProcess->iExitCode;
 	if(--pProcess->uWaiters == 0 && pProcess->bExited)
 	{
@@ -555,7 +555,7 @@ uint WaitProgram(uint uId, uint uTimeout, int *pExitCode)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-bool ShowProgram(uint uId)
+bool ShowProcess(uint uId)
 {
 	PROCESS *pProcess = FindProcess(uId);
 	VCONSOLE *pCurrent = pProcess ? Consoles::Get(pProcess->uConsole) : NULL;
@@ -575,7 +575,7 @@ bool ShowProgram(uint uId)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //A hosted process that exited leaves its console to its host, killing it frees that.
-bool KillProgram(uint uId)
+bool KillProcess(uint uId)
 {
 	PROCESS *pProcess = FindProcess(uId);
 	if(!pProcess || pProcess->bExited)
@@ -599,7 +599,7 @@ static bool IsFirstShell(const PROCESS *pProcess)
 	return !pProcess->bStarted && (!pProcess->pParent || pProcess->pParent == &gKernelProcess);
 }
 
-void KillAllPrograms(void)
+void KillAllProcesses(void)
 {
 	for(PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
 	{
@@ -610,7 +610,7 @@ void KillAllPrograms(void)
 	}
 }
 
-bool AreProgramsRunning(void)
+bool AreProcessesRunning(void)
 {
 	for(const PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
 	{
@@ -622,7 +622,7 @@ bool AreProgramsRunning(void)
 	return false;
 }
 
-void KillDesktopPrograms(uint uDesktop)
+void KillDesktopProcesses(uint uDesktop)
 {
 	for(PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
 	{
@@ -639,7 +639,7 @@ void KillDesktopPrograms(uint uDesktop)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint ListPrograms(PROGRAMINFO *pOut, uint uMaxCount)
+uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 {
 	uint uCount = 0;
 	for(PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
@@ -652,11 +652,11 @@ uint ListPrograms(PROGRAMINFO *pOut, uint uMaxCount)
 		{
 			continue;
 		}
-		PROGRAMINFO *pInfo = &pOut[uCount - 1];
+		PROCESSINFO *pInfo = &pOut[uCount - 1];
 		pInfo->uId = pProcess->uId;
 		pInfo->uParentId = pProcess->uParentId;
 
-		pInfo->uState = PROGRAMSTATE_WAITING;
+		pInfo->uState = PROCESSSTATE_WAITING;
 		pInfo->uCpu = 0;
 		pInfo->uCpuTime = 0;
 		pInfo->uThreads = 0;
@@ -672,22 +672,22 @@ uint ListPrograms(PROGRAMINFO *pOut, uint uMaxCount)
 				pInfo->uThreads++;
 			}
 			if((pThread->uState == THREAD_RUNNING || pThread->uState == THREAD_READY)
-				&& pInfo->uState != PROGRAMSTATE_RUNNING)
+				&& pInfo->uState != PROCESSSTATE_RUNNING)
 			{
-				pInfo->uState = PROGRAMSTATE_RUNNING;
+				pInfo->uState = PROCESSSTATE_RUNNING;
 				pInfo->uCpu = pThread->uCpu;
 			}
 		}
-		pInfo->uMemory = (pProcess->uImageEndAddress - PROGRAM_LOAD_ADDRESS) + PROGRAM_STACK_SIZE
-			+ (pProcess->uHeapEnd - PROGRAM_HEAP_ADDRESS) + pProcess->uWindowBytes;
-		CopyText(pInfo->sPath, pProcess->sPath, PROGRAMINFO_PATH);
+		pInfo->uMemory = (pProcess->uImageEndAddress - PROCESS_LOAD_ADDRESS) + PROCESS_STACK_SIZE
+			+ (pProcess->uHeapEnd - PROCESS_HEAP_ADDRESS) + pProcess->uWindowBytes;
+		CopyText(pInfo->sPath, pProcess->sPath, PROCESSINFO_PATH);
 	}
 	return uCount;
 }
 
 ////
 
-void GetProgramArguments(char *sOut, uint uMaxSize)
+void GetProcessArguments(char *sOut, uint uMaxSize)
 {
 	if(uMaxSize > 0)
 	{
@@ -739,7 +739,7 @@ static char *FindEnv(const char *sName, uint uNameLength, char **pEnd)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool GetProgramEnv(const char *sName, char *sOut, uint uMaxSize)
+bool GetProcessEnv(const char *sName, char *sOut, uint uMaxSize)
 {
 	char *sEnd;
 	const uint uNameLength = EnvNameLength(sName);
@@ -755,7 +755,7 @@ bool GetProgramEnv(const char *sName, char *sOut, uint uMaxSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SetProgramEnv(const char *sName, const char *sValue)
+bool SetProcessEnv(const char *sName, const char *sValue)
 {
 	char *sEnd;
 	const uint uNameLength = EnvNameLength(sName);
@@ -795,7 +795,7 @@ bool SetProgramEnv(const char *sName, const char *sValue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool EnumProgramEnv(uint uIndex, char *sOut, uint uMaxSize)
+bool EnumProcessEnv(uint uIndex, char *sOut, uint uMaxSize)
 {
 	const char *sEntry = CurrentProcess()->sEnvironment;
 	for(; *sEntry && uIndex > 0; uIndex--)
@@ -813,21 +813,21 @@ bool EnumProgramEnv(uint uIndex, char *sOut, uint uMaxSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uintptr_t GrowProgramHeap(uint uPages)
+uintptr_t GrowProcessHeap(uint uPages)
 {
 	PROCESS *pProcess = CurrentProcess();
 	return (pProcess == &gKernelProcess) ? 0 : Paging_GrowHeap(pProcess->pDirectory, &pProcess->uHeapEnd, uPages);
 }
 
-bool IsProgramRange(uintptr_t uAddress, uintptr_t uBytes)
+bool IsProcessRange(uintptr_t uAddress, uintptr_t uBytes)
 {
 	PROCESS *pProcess = CurrentProcess();
-	return pProcess != &gKernelProcess && Paging_IsProgramRange(pProcess->pDirectory, uAddress, uBytes);
+	return pProcess != &gKernelProcess && Paging_IsProcessRange(pProcess->pDirectory, uAddress, uBytes);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void GetProgramPath(char *sOut, uint uMaxSize)
+void GetProcessPath(char *sOut, uint uMaxSize)
 {
 	if(uMaxSize > 0)
 	{
@@ -838,27 +838,27 @@ void GetProgramPath(char *sOut, uint uMaxSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void GetProgramFolder(char *sOut, uint uMaxSize)
+void GetProcessDirectory(char *sOut, uint uMaxSize)
 {
 	if(uMaxSize > 0)
 	{
-		strncpy(sOut, CurrentProcess()->sFolder, uMaxSize - 1);
+		strncpy(sOut, CurrentProcess()->sDirectory, uMaxSize - 1);
 		sOut[uMaxSize - 1] = '\0';
 	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SetProgramFolder(const char *sPath)
+bool SetProcessDirectory(const char *sPath)
 {
 	SYSFILEINFO Info;
-	if(strlen(sPath) >= PROGRAM_MAX_PATH || sPath[0] == '\0' || sPath[1] != ':' || sPath[2] != '\\'
-		|| !Files->GetFileInfo(sPath, &Info) || !(Info.uAttributes & FILEATTRIB_FOLDER))
+	if(strlen(sPath) >= APPLICATION_MAX_PATH || sPath[0] == '\0' || sPath[1] != ':' || sPath[2] != '\\'
+		|| !Files->GetFileInfo(sPath, &Info) || !(Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		return false;
 	}
-	strcpy(CurrentProcess()->sFolder, sPath);
-	CurrentProcess()->sFolder[0] = ToUpper(sPath[0]);
+	strcpy(CurrentProcess()->sDirectory, sPath);
+	CurrentProcess()->sDirectory[0] = ToUpper(sPath[0]);
 	return true;
 }
 
@@ -866,7 +866,7 @@ bool SetProgramFolder(const char *sPath)
 /*
 	Only call this while handling an interrupt or system call of the process.
 */
-void CrashProgram(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
+void CrashProcess(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 {
 	SerialPort::CloseAll(CurrentProcessId()); //The reason belongs in the log.
 	Graphics->Stop();
@@ -883,35 +883,35 @@ void CrashProgram(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 	printf("\tR9:  %p  R10: %p  R11: %p  R12: %p\n", (void *)r->r9, (void *)r->r10, (void *)r->r11, (void *)r->r12);
 	printf("\tR13: %p  R14: %p  R15: %p\n\n", (void *)r->r13, (void *)r->r14, (void *)r->r15);
 
-	EndProcess(PROGRAM_CRASHED, -1);
+	EndProcess(PROCESS_CRASHED, -1);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void ExitProgram(int iExitCode)
+void ExitProcess(int iExitCode)
 {
-	EndProcess(PROGRAM_EXITED, iExitCode); //See SYS_PROGRAM_WAIT.
+	EndProcess(PROCESS_EXITED, iExitCode); //See SYS_PROCESS_WAIT.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The first code of another thread of a process. CreateProgramThread() gave it the place to start.
-static void ProgramThreadStart(void *pArgument)
+//The first code of another thread of a process. CreateProcessThread() gave it the place to start.
+static void ProcessThreadStart(void *pArgument)
 {
 	THREAD *pThread = Scheduler::Current();
 	StartUserMode(pThread->uStartAddress, pThread->uStartStack, pThread->uStartArgument);
 }
 
-bool CreateProgramThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId)
+bool CreateProcessThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId)
 {
 	PROCESS *pProcess = CurrentProcess();
 	if(pProcess == &gKernelProcess || pProcess->bKilled
-		|| uEntryAddress < PROGRAM_LOAD_ADDRESS || uEntryAddress >= pProcess->uImageEndAddress
-		|| uStackAddress % sizeof(uintptr_t) != 0 || !IsProgramRange(uStackAddress - sizeof(uintptr_t), sizeof(uintptr_t)))
+		|| uEntryAddress < PROCESS_LOAD_ADDRESS || uEntryAddress >= pProcess->uImageEndAddress
+		|| uStackAddress % sizeof(uintptr_t) != 0 || !IsProcessRange(uStackAddress - sizeof(uintptr_t), sizeof(uintptr_t)))
 	{
 		return false;
 	}
 	//It only starts at the next switch of this CPU, which is after these are set.
-	THREAD *pThread = Scheduler::CreateThread("Thread", ProgramThreadStart, NULL, KERNEL_STACK_SIZE, pProcess,
+	THREAD *pThread = Scheduler::CreateThread("Thread", ProcessThreadStart, NULL, KERNEL_STACK_SIZE, pProcess,
 		pProcess->pDirectory);
 	if(!pThread)
 	{
@@ -929,7 +929,7 @@ bool CreateProgramThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintp
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Looks the thread up again after each wait: another thread may have waited for it too, and freed it.
-uint WaitProgramThread(uint uId, uint uTimeout, int *pExitCode)
+uint WaitProcessThread(uint uId, uint uTimeout, int *pExitCode)
 {
 	PROCESS *pProcess = CurrentProcess();
 	const uint uStart = GetTickCount();
@@ -944,25 +944,25 @@ uint WaitProgramThread(uint uId, uint uTimeout, int *pExitCode)
 		THREAD *pThread = *ppLink;
 		if(!pThread || pThread == Scheduler::Current())
 		{
-			return PROGRAM_NOT_FOUND;
+			return PROCESS_NOT_FOUND;
 		}
 		if(pThread->uState == THREAD_DEAD)
 		{
 			*pExitCode = pThread->iExitCode;
 			*ppLink = pThread->pNextInProcess;
 			Scheduler::FreeThread(pThread);
-			return PROGRAM_EXITED;
+			return PROCESS_EXITED;
 		}
 
 		const uint uPassed = GetTickCount() - uStart;
 		if(uTimeout != WAIT_FOREVER && uPassed >= uTimeout)
 		{
-			return PROGRAM_RUNNING;
+			return PROCESS_RUNNING;
 		}
 		if(Scheduler::Wait(&pProcess->ThreadEnded, uSeen, (uTimeout == WAIT_FOREVER) ? WAIT_FOREVER : uTimeout - uPassed,
 			true) == WAKE_KILLED)
 		{
-			return PROGRAM_RUNNING;
+			return PROCESS_RUNNING;
 		}
 	}
 }

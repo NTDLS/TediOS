@@ -19,10 +19,10 @@ public:
 		this->List.SetBounds(12, 12, 276, 160);
 		this->List.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 		this->List.SetMultiSelect(true);
-		this->List.Add("Games", NULL, ICON_FOLDER);
+		this->List.Add("Games", NULL, ICON_DIRECTORY);
 		int iItem = this->List.Add("Readme.txt", NULL, ICON_FILE);
 		this->List.SetItemDetail(iItem, "12 KB");
-		iItem = this->List.Add("CALC.BXE", NULL, ICON_PROGRAM);
+		iItem = this->List.Add("CALC.BXE", NULL, ICON_APPLICATION);
 		this->List.SetItemDetail(iItem, "96 KB");
 		this->List.SelectedIndexChanged.Add(this, &ListForm::OnSelected);
 		this->List.ItemActivated.Add(this, &ListForm::OnOpen);		//A double click, or Enter.
@@ -51,7 +51,7 @@ private:
 	Label Info;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	ListForm Main;
 	return Application::Run(&Main);
@@ -69,7 +69,7 @@ extern "C" int ProgramMain(void)
 | `ItemText(iIndex)`, `SetItemText(iIndex, sText)` | The text. `""` if there is no such item |
 | `SetItemDetail(iIndex, sDetail)` | A text at the right, like the size of a file. `NULL` for none |
 | `ItemTag(iIndex)`, `SetItemTag(iIndex, pTag)` | Any pointer, for the application |
-| `SetItemIcon(iIndex, uIcon)` | `ICON_NONE`, `ICON_FOLDER`, `ICON_FILE`, `ICON_PROGRAM`, `ICON_DISK` or `ICON_CD` |
+| `SetItemIcon(iIndex, uIcon)` | `ICON_NONE`, `ICON_DIRECTORY`, `ICON_FILE`, `ICON_APPLICATION`, `ICON_DISK` or `ICON_CD` |
 | `IndexOf(sText)` | The index of the item with this text, -1 if there is none. Capitals do not matter |
 
 `LISTITEM` is how the list keeps an item. Applications use the functions above instead.

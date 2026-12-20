@@ -3,10 +3,10 @@
 `API/Time.h`.
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/sprintf.H"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	const uint uStart = GetTickCount();
 	do {

@@ -81,11 +81,11 @@ with the same kernel part.
 |---|---|
 | 0x00000000 | Not mapped, to catch `NULL` pointers |
 | 0x00100000 | The kernel. It must end before 0x00200000 |
-| 0x00200000 | The process, different for each process (`PROGRAM_LOAD_ADDRESS`) |
+| 0x00200000 | The process, different for each process (`PROCESS_LOAD_ADDRESS`) |
 | 0x003F0000 | Its stack, until 0x00400000 |
 | 0x00400000 | Memory that the memory manager gives out (`BASE_MEMORY_ADDRESS`), up to the end of the memory of the PC |
-| 0x8000000000 | The heap of the process (`PROGRAM_HEAP_ADDRESS`) |
-| 0xC000000000 | The pixels of its windows (`PROGRAM_WINDOWS_ADDRESS`). The kernel uses the same memory |
+| 0x8000000000 | The heap of the process (`PROCESS_HEAP_ADDRESS`) |
+| 0xC000000000 | The pixels of its windows (`PROCESS_WINDOWS_ADDRESS`). The kernel uses the same memory |
 | 0x10000000000 | The memory of the video card (`DEVICE_ADDRESS`), up to 32 MB (`DEVICE_MAX_BYTES`) |
 
 There are four levels of page tables. The memory of the PC is mapped with pages of 2 MB, the first 2 MB and everything of a process with pages of
@@ -153,7 +153,7 @@ read last. `BIOSDISK_INSTEAD_OF_ATA` in `BiosDisks.h` uses the BIOS for every di
 
 ## When something goes wrong
 
-A process that does something wrong is terminated with `CrashProgram()`, and everything goes on. The same in the kernel is `BSOD()`: the blue screen,
+A process that does something wrong is terminated with `CrashProcess()`, and everything goes on. The same in the kernel is `BSOD()`: the blue screen,
 with the registers and the return addresses of the last functions, also in the log. The other CPUs are stopped, and the PC has to be restarted.
 
 To find the function of an address of the kernel:

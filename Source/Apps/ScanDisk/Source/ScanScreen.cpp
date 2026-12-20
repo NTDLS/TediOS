@@ -5,7 +5,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "ScanScreen.h"
 
@@ -457,7 +457,7 @@ uint ScanScreen::DrawDetails(uint uTop, uint uRows)
 	if(pTotals->uTotalBlocks)
 	{
 		FriendlySize(pTotals->uFreeBlocks * pTotals->uBlockSize, sSize, sizeof(sSize), 1);
-		snprintf(sText, sizeof(sText), "%u files and %u directories. %s free.", pTotals->uFiles, pTotals->uFolders, sSize);
+		snprintf(sText, sizeof(sText), "%u files and %u directories. %s free.", pTotals->uFiles, pTotals->uDirectories, sSize);
 		uLine = this->DrawWrapped(sText, uLine, uTop, uRows);
 		snprintf(sText, sizeof(sText), "%u blocks of %u bytes: %u in use, %u free, %u bad, %u lost.", pTotals->uTotalBlocks,
 			pTotals->uBlockSize, pTotals->uUsedBlocks, pTotals->uFreeBlocks, pTotals->uBadBlocks, pTotals->uLostBlocks);

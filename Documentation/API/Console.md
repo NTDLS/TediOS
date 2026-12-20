@@ -3,10 +3,10 @@
 `API/Console.h`. The text screen of the application. Every application has one, also when it runs in *Cmd* or in the background.
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/sprintf.H"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	VIDEOSNAPSHOT *pBefore = Console::TakeSnapshot();
 	const ushort uLine = Console::Height() - 1;

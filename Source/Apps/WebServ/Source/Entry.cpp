@@ -14,7 +14,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	WebSettings *pSettings = new WebSettings(); //Too large for the stack.
 	SYSNETINFO Info;

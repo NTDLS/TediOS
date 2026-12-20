@@ -8,7 +8,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define ICONS_FOLDER		"System\\Icons"
+#define ICONS_DIRECTORY		"System\\Icons"
 
 typedef struct _tag_Icon_Entry {
 	char sName[ICONS_MAX_NAME];
@@ -20,18 +20,18 @@ typedef struct _tag_Icon_Entry {
 //All zero at the start: no constructors.
 static Mutex IconsLock;
 static ICONENTRY *pIconList;
-static bool bFolderSearched;
-static char sIconFolder[PROGRAM_MAX_PATH];		//Empty if there is none.
+static bool bDirectorySearched;
+static char sIconDirectory[APPLICATION_MAX_PATH];	//Empty if there is none.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Sets sIconFolder. The lock must be held.
-static void FindFolder(void)
+//Sets sIconDirectory. The lock must be held.
+static void FindDirectory(void)
 {
-	bFolderSearched = true;
-	if(!FindSystemFile(ICONS_FOLDER, sIconFolder))
+	bDirectorySearched = true;
+	if(!FindSystemFile(ICONS_DIRECTORY, sIconDirectory))
 	{
-		sIconFolder[0] = '\0';
+		sIconDirectory[0] = '\0';
 	}
 }
 
@@ -61,14 +61,14 @@ static bool IsValidName(const char *sName)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-const char *Icons::Folder(void)
+const char *Icons::Directory(void)
 {
 	MutexGuard Guard(&IconsLock);
-	if(!bFolderSearched)
+	if(!bDirectorySearched)
 	{
-		FindFolder();
+		FindDirectory();
 	}
-	return sIconFolder[0] ? sIconFolder : NULL;
+	return sIconDirectory[0] ? sIconDirectory : NULL;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -99,14 +99,14 @@ const Image *Icons::Get(const char *sName, int iSize)
 	pEntry->iSize = iSize;
 	pEntry->pImage = NULL;
 
-	if(!bFolderSearched)
+	if(!bDirectorySearched)
 	{
-		FindFolder();
+		FindDirectory();
 	}
-	if(sIconFolder[0])
+	if(sIconDirectory[0])
 	{
-		char sPath[PROGRAM_MAX_PATH];
-		snprintf(sPath, sizeof(sPath), "%s\\%s_%d.png", sIconFolder, sName, iSize);
+		char sPath[APPLICATION_MAX_PATH];
+		snprintf(sPath, sizeof(sPath), "%s\\%s_%d.png", sIconDirectory, sName, iSize);
 
 		Image *pImage = new Image();
 		if(pImage->Load(sPath))

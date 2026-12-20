@@ -7,7 +7,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/Packets/Packets.h"
 #include "Protocol.h"
 
@@ -50,7 +50,7 @@ private:
 	bool OnDisks(Packet *pIn);
 	bool OnList(Packet *pIn);
 	bool OnInfo(Packet *pIn);
-	bool OnCreateFolder(Packet *pIn);
+	bool OnCreateDirectory(Packet *pIn);
 	bool OnDelete(Packet *pIn);
 	bool OnMove(Packet *pIn);
 	bool OnCopy(Packet *pIn);

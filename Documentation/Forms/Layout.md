@@ -62,7 +62,7 @@ private:
 	Button Go;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	LayoutForm Main;
 	return Application::Run(&Main);

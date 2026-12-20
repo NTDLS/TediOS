@@ -198,7 +198,7 @@ namespace Scheduler {
 	void Tick(void);
 	void AlarmRang(void);
 	void TickCpu(void);
-	void ReturnToProgram(void);	//Switches if a thread waits. Only on the way back to a process.
+	void ReturnToProcess(void);	//Switches if a thread waits. Only on the way back to a process.
 }
 
 extern "C" void SwitchTo(THREAD *pFrom, THREAD *pTo); //Exists in "Start.asm".

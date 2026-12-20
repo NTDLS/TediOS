@@ -156,27 +156,27 @@ bool FileManager::DeleteFile(const char *sPath)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool FileManager::CreateFolder(const char *sPath)
+bool FileManager::CreateDirectory(const char *sPath)
 {
-	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->CreateFolder(sPath), false);
+	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->CreateDirectory(sPath), false);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool FileManager::DeleteFolder(const char *sPath)
+bool FileManager::DeleteDirectory(const char *sPath)
 {
-	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->DeleteFolder(sPath), false);
+	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->DeleteDirectory(sPath), false);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint FileManager::ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
+uint FileManager::ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
 {
 	if(this->IsCD(sPath))
 	{
-		return this->Result(CDFS->ReadFolder(sPath, uPosition, pOut, uMaxCount), true);
+		return this->Result(CDFS->ReadDirectory(sPath, uPosition, pOut, uMaxCount), true);
 	}
-	return this->Result(SFS->ReadFolder(sPath, uPosition, pOut, uMaxCount), false);
+	return this->Result(SFS->ReadDirectory(sPath, uPosition, pOut, uMaxCount), false);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

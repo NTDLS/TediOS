@@ -37,7 +37,7 @@ WorkerPool::~WorkerPool(void)
 	this->Go[this->uRound % 2].Set();
 	for(int iWorker = 0; iWorker < this->iWorkers; iWorker++)
 	{
-		while(WaitThread(this->Workers[iWorker].uThread, WAIT_FOREVER, NULL) == PROGRAM_RUNNING)
+		while(WaitThread(this->Workers[iWorker].uThread, WAIT_FOREVER, NULL) == PROCESS_RUNNING)
 		{
 			YieldThread(); //CTRL+C ended the wait, but the thread still uses this object.
 		}

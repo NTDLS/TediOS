@@ -28,7 +28,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define TASKBAR_HEIGHT		34
-#define MAX_PROGRAMS		32		//Started by Desktop and still running.
+#define MAX_PROCESSES		32		//Started by Desktop and still running.
 #define MAX_TASK_BUTTONS	32
 #define MAX_MENU_DEPTH		8		//Directories in directories of Menu.
 #define MAX_SHORTCUTS		16		//Beside the clock.
@@ -49,20 +49,20 @@ class Taskbar;
 //What a .lnk file says. Only the application is needed.
 struct Shortcut {
 	char sName[FILE_MAX_NAME];				//name: what is displayed, "" for the name of the file.
-	char sProgram[PROGRAM_MAX_PATH];		//program: a name found like the shell finds it, or a path.
-	char sArguments[PROGRAM_MAX_ARGUMENTS];	//arguments
-	char sFolder[PROGRAM_MAX_PATH];			//folder: the current directory of the application, "" for Desktop's.
-	char sIcon[PROGRAM_MAX_PATH];			//icon: the name of an icon of System\Icons, or the path of a PNG file.
+	char sApplication[APPLICATION_MAX_PATH];	//program: a name found like the shell finds it, or a path.
+	char sArguments[APPLICATION_MAX_ARGUMENTS];	//arguments
+	char sDirectory[APPLICATION_MAX_PATH];	//folder: the current directory of the application, "" for Desktop's.
+	char sIcon[APPLICATION_MAX_PATH];		//icon: the name of an icon of System\Icons, or the path of a PNG file.
 };
 
 #define ENTRY_SHORTCUT		0
-#define ENTRY_FOLDER		1
-#define ENTRY_PROGRAM		2	//A .BXE
+#define ENTRY_DIRECTORY		1
+#define ENTRY_APPLICATION	2	//A .BXE
 #define ENTRY_FILE			3	//Anything else: System\Associations.yaml says what opens it.
 
 //A file or a directory of Contents, Menu or Taskbar, as Desktop displays it.
 struct DesktopEntry {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	char sFile[FILE_MAX_NAME];		//The name of the file, which Layout.yaml uses.
 	char sLabel[FILE_MAX_NAME];		//What is displayed.
 	uint uKind;						//ENTRY_*
@@ -75,7 +75,7 @@ struct DesktopEntry {
 namespace DesktopFiles {
 	//A directory of AppData\Desktop, like "C:\AppData\Desktop\Menu": next to the directory of Desktop, or on C:.
 	//sSub NULL for AppData\Desktop itself.
-	void Folder(const char *sSub, char *sOut);
+	void Directory(const char *sSub, char *sOut);
 
 	//The color of the desktop in Settings.yaml, COLOR_DESKTOP if there is none.
 	uint Color(void);
@@ -83,19 +83,19 @@ namespace DesktopFiles {
 	//False with the reason in sError when it can not be read or names no application.
 	bool LoadShortcut(const char *sPath, Shortcut *pOut, char *sError, uint uErrorSize);
 
-	//The files and directories in sFolder, directories first, each in the order of its label. Icons of iIconSize pixels.
+	//The files and directories in sDirectory, directories first, each in the order of its label. Icons of iIconSize pixels.
 	//NULL and 0 when there are none. FreeEntries() frees them.
-	DesktopEntry *ReadEntries(const char *sFolder, int iIconSize, uint *pCount);
+	DesktopEntry *ReadEntries(const char *sDirectory, int iIconSize, uint *pCount);
 	void FreeEntries(DesktopEntry *pEntries, uint uCount);
-	//Changes when the files in a directory of AppData\Desktop change, and with bSubFolders those in its directories. To see that
+	//Changes when the files in a directory of AppData\Desktop change, and with bSubDirectories those in its directories. To see that
 	//without reading all of them again.
-	uint Signature(const char *sSub, bool bSubFolders = false);
+	uint Signature(const char *sSub, bool bSubDirectories = false);
 
 	//Starts what the entry is for: the application of a shortcut, an application, Explore for a directory, or the application for a file.
 	//Displays a message on pOwner when it fails. Applications that start get a button on the taskbar.
 	bool Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTaskbar);
-	//Starts sProgram, a complete path, with the file sFile. A shortcut is a file too: that opens the shortcut itself.
-	bool OpenWith(const char *sProgram, const char *sFile, Form *pOwner, Taskbar *pTaskbar);
+	//Starts sApplication, a complete path, with the file sFile. A shortcut is a file too: that opens the shortcut itself.
+	bool OpenWith(const char *sApplication, const char *sFile, Form *pOwner, Taskbar *pTaskbar);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -158,7 +158,7 @@ public:
 	Taskbar(void);
 	virtual ~Taskbar(void);
 
-	void Started(uint uProgramId);	//An application that Desktop started: its windows get buttons.
+	void Started(uint uProcessId);	//An application that Desktop started: its windows get buttons.
 
 protected:
 	virtual void OnPaint(Painter *pPainter);
@@ -169,7 +169,7 @@ private:
 	void Refresh(void);				//The buttons, from the windows on the desktop.
 
 	void SetButtonCount(uint uCount);
-	bool IsStarted(uint uProgramId);
+	bool IsStarted(uint uProcessId);
 	void UpdateClock(void);
 	void PlaceRight(void);			//The clock, and the shortcuts at its left.
 
@@ -183,7 +183,7 @@ private:
 	//files have changed.
 	void BuildMenu(void);
 	void OnCheckMenu(Component *pSender);
-	void AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth);
+	void AddDirectory(ContextMenu *pMenu, const char *sDirectory, uint uDepth);
 	void FreeMenuEntries(void);
 
 	void OpenMenu(bool bSelectFirst);
@@ -210,8 +210,8 @@ private:
 	uint uShortcutEntries;
 	uint uShortcutSignature;
 	bool bOpening;							//One of them or of the menu, which can display a message: they have to stay.
-	uint uPrograms[MAX_PROGRAMS];
-	uint uProgramCount;
+	uint uProcesses[MAX_PROCESSES];
+	uint uProcessCount;
 
 	//The entries that the items of the menu point to, a block for each directory.
 	struct MenuBlock {

@@ -177,7 +177,7 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	MinesForm Main((uint)atoi(GetArguments()));
 	return Application::Run(&Main);

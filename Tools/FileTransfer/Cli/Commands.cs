@@ -107,7 +107,7 @@ namespace FileTransfer.Cli
                     Need(line, 1);
                     foreach (string path in args.Select(RemotePaths.Normalize).ToList())
                     {
-                        await MakeFolderAsync(path);
+                        await MakeDirectoryAsync(path);
                     }
                     break;
                 case "rm":
@@ -167,17 +167,17 @@ namespace FileTransfer.Cli
             else
             {
                 var info = RemotePath.IsRoot(path) ? null : await WithPath(path, () => _connection.GetInfoAsync(path, _cancel));
-                entries = info == null || info.IsFolder ? await WithPath(path, () => _connection.ListAsync(path, _cancel)) : new[] { info };
+                entries = info == null || info.IsDirectory ? await WithPath(path, () => _connection.ListAsync(path, _cancel)) : new[] { info };
             }
 
-            var sorted = entries.OrderBy(e => !e.IsFolder).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            var sorted = entries.OrderBy(e => !e.IsDirectory).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
             foreach (var entry in sorted)
             {
-                string size = entry.IsFolder ? "<DIR>" : entry.Size.ToString();
+                string size = entry.IsDirectory ? "<DIR>" : entry.Size.ToString();
                 _output.Data($"{entry.Modified?.ToString("yyyy-MM-dd HH:mm") ?? "",-16}  {size,12}  {entry.Name}");
             }
-            var files = sorted.Where(e => !e.IsFolder).ToList();
-            _output.Info($"{Format.Count(files.Count, "file")} ({Format.Size(files.Sum(e => (long)e.Size))}), {Format.Count(sorted.Count - files.Count, "folder")}");
+            var files = sorted.Where(e => !e.IsDirectory).ToList();
+            _output.Info($"{Format.Count(files.Count, "file")} ({Format.Size(files.Sum(e => (long)e.Size))}), {Format.Count(sorted.Count - files.Count, "directory")}");
         }
 
         private async Task InfoAsync(string raw)
@@ -196,8 +196,8 @@ namespace FileTransfer.Cli
             }
             var info = await WithPath(path, () => _connection.GetInfoAsync(path, _cancel));
             _output.Data($"Path:      {path}");
-            _output.Data($"Type:      {(info.IsFolder ? "Folder" : "File")}");
-            if (!info.IsFolder)
+            _output.Data($"Type:      {(info.IsDirectory ? "Directory" : "File")}");
+            if (!info.IsDirectory)
             {
                 _output.Data($"Size:      {Format.Bytes(info.Size)}");
             }
@@ -207,7 +207,7 @@ namespace FileTransfer.Cli
         }
 
         /// <summary>Creates a directory and the directories it is in, as needed. A directory that is there is fine.</summary>
-        private async Task MakeFolderAsync(string path)
+        private async Task MakeDirectoryAsync(string path)
         {
             if (RemotePath.IsRoot(path))
             {
@@ -216,14 +216,14 @@ namespace FileTransfer.Cli
             var info = await _connection.TryGetInfoAsync(path, _cancel);
             if (info != null)
             {
-                if (!info.IsFolder)
+                if (!info.IsDirectory)
                 {
-                    throw new RemoteException(RemoteError.NotFolder, $"{path} is a file, not a directory.");
+                    throw new RemoteException(RemoteError.NotDirectory, $"{path} is a file, not a directory.");
                 }
                 return;
             }
-            await MakeFolderAsync(RemotePath.GetParent(path));
-            await WithPath(path, () => _connection.CreateFolderAsync(path, _cancel));
+            await MakeDirectoryAsync(RemotePath.GetParent(path));
+            await WithPath(path, () => _connection.CreateDirectoryAsync(path, _cancel));
             _output.Info($"Created {path}");
         }
 
@@ -242,9 +242,9 @@ namespace FileTransfer.Cli
                 }
                 foreach (var item in items)
                 {
-                    if (item.Entry.IsFolder && !line.Recursive)
+                    if (item.Entry.IsDirectory && !line.Recursive)
                     {
-                        throw new RemoteException(RemoteError.IsFolder, $"{item.Path} is a folder: rm -r deletes it with everything in it.");
+                        throw new RemoteException(RemoteError.IsDirectory, $"{item.Path} is a directory: rm -r deletes it with everything in it.");
                     }
                     await WithPath(item.Path, () => _connection.DeleteAsync(item.Path, _cancel));
                     _output.Info($"Deleted {item.Path}");
@@ -268,22 +268,22 @@ namespace FileTransfer.Cli
                 many |= Wildcard.Has(raw);
             }
             var destInfo = RemotePath.IsRoot(dest) ? null : await _connection.TryGetInfoAsync(dest, _cancel);
-            bool into = RemotePath.IsRoot(dest) || destInfo?.IsFolder == true || many || RemotePaths.EndsWithSeparator(args[^1]);
+            bool into = RemotePath.IsRoot(dest) || destInfo?.IsDirectory == true || many || RemotePaths.EndsWithSeparator(args[^1]);
             if (into)
             {
-                await MakeFolderAsync(dest);
+                await MakeDirectoryAsync(dest);
             }
             else
             {
-                await MakeFolderAsync(RemotePath.GetParent(dest));
+                await MakeDirectoryAsync(RemotePath.GetParent(dest));
             }
 
             foreach (var item in sources)
             {
                 string target = into ? RemotePath.Combine(dest, item.Entry.Name) : dest;
-                if (copy && item.Entry.IsFolder && !line.Recursive)
+                if (copy && item.Entry.IsDirectory && !line.Recursive)
                 {
-                    throw new RemoteException(RemoteError.IsFolder, $"{item.Path} is a folder: cp -r copies it with everything in it.");
+                    throw new RemoteException(RemoteError.IsDirectory, $"{item.Path} is a directory: cp -r copies it with everything in it.");
                 }
                 bool sameName = string.Equals(item.Path, target, StringComparison.OrdinalIgnoreCase);
                 if (sameName && copy)
@@ -336,13 +336,13 @@ namespace FileTransfer.Cli
             {
                 foreach (var item in await ExpandRemoteAsync(raw))
                 {
-                    if (item.Entry.IsFolder)
+                    if (item.Entry.IsDirectory)
                     {
                         if (Wildcard.Has(raw))
                         {
                             continue;
                         }
-                        throw new RemoteException(RemoteError.IsFolder, $"{item.Path} is a directory.");
+                        throw new RemoteException(RemoteError.IsDirectory, $"{item.Path} is a directory.");
                     }
                     byte[] hash = await WithPath(item.Path, () => _connection.HashAsync(item.Path, _cancel));
                     _output.Data($"{Convert.ToHexStringLower(hash)}  {item.Path}");
@@ -415,11 +415,11 @@ namespace FileTransfer.Cli
             string path = RemotePaths.Normalize(raw);
             if (RemotePath.IsRoot(path))
             {
-                return new[] { new RemoteItem(path, new RemoteEntry(path[..1], RemoteAttributes.Used | RemoteAttributes.Folder, 0, null, null)) };
+                return new[] { new RemoteItem(path, new RemoteEntry(path[..1], RemoteAttributes.Used | RemoteAttributes.Directory, 0, null, null)) };
             }
             string name = RemotePath.GetName(path);
-            string folder = RemotePath.GetParent(path);
-            if (Wildcard.Has(folder))
+            string directory = RemotePath.GetParent(path);
+            if (Wildcard.Has(directory))
             {
                 throw new UsageException($"{raw}: * and ? only work in the last part of a path.");
             }
@@ -427,10 +427,10 @@ namespace FileTransfer.Cli
             {
                 return new[] { new RemoteItem(path, await WithPath(path, () => _connection.GetInfoAsync(path, _cancel))) };
             }
-            var items = (await WithPath(folder, () => _connection.ListAsync(folder, _cancel)))
+            var items = (await WithPath(directory, () => _connection.ListAsync(directory, _cancel)))
                 .Where(e => Wildcard.Matches(name, e.Name))
                 .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(e => new RemoteItem(RemotePath.Combine(folder, e.Name), e))
+                .Select(e => new RemoteItem(RemotePath.Combine(directory, e.Name), e))
                 .ToList();
             if (items.Count == 0)
             {

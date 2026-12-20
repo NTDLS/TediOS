@@ -14,11 +14,11 @@
 | `Debug()` | Prints what the driver knows about the controller |
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	ATAATTACHEDINFO All;
 	ATADisks::GetADI(&All);

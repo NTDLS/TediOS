@@ -16,10 +16,10 @@ also stops after Ctrl+C. To send whole messages, and to serve several clients, s
 ## Example: a page over HTTP
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/sprintf.H"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	uint uIp;
 	TcpConnection Connection;
@@ -51,10 +51,10 @@ extern "C" int ProgramMain(void)
 ## Example: a server
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/sprintf.H"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	TcpListener Listener;
 	if(!Listener.Listen(8080))

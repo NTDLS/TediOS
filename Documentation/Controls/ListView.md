@@ -35,7 +35,7 @@ private:
 	ListView List;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	FruitForm Main;
 	return Application::Run(&Main);

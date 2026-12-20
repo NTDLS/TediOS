@@ -1,0 +1,163 @@
+# Applications
+
+`API/Applications.h`. What an application knows about itself, and starting other ones.
+
+## Arguments
+
+| Function | What it does |
+|---|---|
+| `GetArguments()` | All that was typed after the name, as one text |
+| `NextArgument(&sArguments, sOut, uMaxSize)` | Takes the next word of it, or the text between double quotes. `false` if there is none |
+
+```cpp
+#include "../../../Common/Application/API.h"
+#include "../../../Common/STDLib.H"
+#include "../../../Common/sprintf.H"
+
+extern "C" int ApplicationMain(void)
+{
+	bool bQuiet = false;
+	char sWord[APPLICATION_MAX_PATH];
+	const char *sArguments = GetArguments();
+	while(NextArgument(&sArguments, sWord, sizeof(sWord)))
+	{
+		if(strcmpi(sWord, "-q") == 0)
+		{
+			bQuiet = true;
+			continue;
+		}
+		char sPath[APPLICATION_MAX_PATH];
+		if(FullPath(sWord, sPath) && !bQuiet)
+		{
+			printf("\n%s", sPath);
+		}
+	}
+	return 0;
+}
+```
+
+`APPLICATION_MAX_ARGUMENTS` is 512 characters, with the 0. There is no way to have a `"` in an argument.
+
+## Starting applications
+
+| Function | What it does |
+|---|---|
+| `RunApplication(sPath, sArguments, &iExitCode)` | Runs it on the console of this process, and returns when it has ended, with a [result](#processresult). The exit code can be left out |
+| `StartApplication(sPath, sArguments, &uId)` | Starts it at the same time, on a console of its own. `PROCESS_EXITED` means that it started |
+| `WaitProcess(uId, uTimeout, &iExitCode)` | Waits until it has ended. `PROCESS_RUNNING` if the time was up, or after Ctrl+C |
+| `KillProcess(uId)` | Terminates it, and the applications that it runs |
+| `ShowProcess(uId)` | Brings its console to the front. Alt+F1 goes back to the shell |
+| `ListProcesses(pOut, uMaxCount)` | All running processes, as `PROCESSINFO`. Returns how many there are, also those that did not fit |
+| `GetProcessId()` | The id of this process |
+| `IsWindowApplication(sPath)` | It uses forms, so it needs a desktop |
+| `HostedConsole::Start()` | Starts it and displays its console yourself, see [Desktop](Desktop.md#hostedconsole) |
+| `PipedProcess` | Starts it and [reads what it prints](#reading-what-an-application-prints) |
+
+The path is complete: `FindApplication()` finds it. A name with spaces goes in quotes in the arguments:
+
+```cpp
+static bool OpenInNotepad(const char *sFile)
+{
+	char sApplication[APPLICATION_MAX_PATH];
+	char sArguments[APPLICATION_MAX_ARGUMENTS];
+	uint uId;
+	snprintf(sArguments, sizeof(sArguments), "\"%s\"", sFile);
+	return FindInstalledApplication("notepad", sApplication) && StartApplication(sApplication, sArguments, &uId) == PROCESS_EXITED;
+}
+```
+
+An application on a desktop that starts another one gives it the same desktop. In an application with forms, use `StartApplication()`: `RunApplication()`
+would stop the forms until it ends. It starts in the current directory of this application, with a copy of its variables.
+
+To get the exit code of a started application, call `WaitProcess()` before it exits. Once it has ended, the kernel can free it, and the result is
+`PROCESS_NOT_FOUND`.
+
+## Reading what an application prints
+
+`PipedProcess` starts an application whose text does not go to a screen, but to this application:
+
+```cpp
+static void ShowPing(const char *sPath)
+{
+	PipedProcess Process;
+	char sText[513];
+	uint uBytes;
+	int iExitCode;
+	if(Process.Start(sPath, "127.0.0.1 1") != PROCESS_EXITED)
+	{
+		return;
+	}
+	while((uBytes = Process.Read(sText, sizeof(sText) - 1)) != 0 && uBytes != PIPE_TIMEOUT && uBytes != PIPE_ERROR)
+	{
+		sText[uBytes] = '\0';
+		printf("%s", sText);
+	}
+	if(Process.Close(&iExitCode) == PROCESS_EXITED)
+	{
+		printf("\nExit code %d", iExitCode);
+	}
+}
+```
+
+| Function | What it does |
+|---|---|
+| `Start(sPath, sArguments, pInput, uInputBytes)` | Like `StartApplication()`. The input is optional, up to `PIPE_MAX_INPUT` (16 MB) |
+| `Read(pOut, uBytes, uTimeout)` | Waits for text, and returns the bytes. 0 when the process has exited and all was read, `PIPE_TIMEOUT` if the time was up or after Ctrl+C, or `PIPE_ERROR` |
+| `Close(&iExitCode)` | How it ended, a [result](#processresult). If it still runs, this ends it and returns `PROCESS_RUNNING`. The destructor does the same |
+| `Id()` | Its id, 0 if there is none |
+| `GetPipeInput(pOut, uBytes)` | For the application that was started: the next bytes of its input. 0 at the end, or if there is none |
+
+It also gets the text of the applications that this one runs with `RunApplication()`. Colors and positions on the screen are lost. An application that
+prints more than 16 KB waits until that is read. When this process exits, so does the other one.
+
+## PROCESSRESULT
+
+| Result | Value | Meaning |
+|---|---|---|
+| `PROCESS_EXITED` | 0 | It ended by itself. From `StartApplication()`: it was started |
+| `PROCESS_CRASHED` | 1 | It did something wrong, and the kernel terminated it. Its console and the log display why |
+| `PROCESS_FILE_ERROR` | 2 | The file could not be read, see `FileSystem::LastErrorText()` |
+| `PROCESS_INVALID` | 3 | The file is not an application, or it is damaged |
+| `PROCESS_WRONG_VERSION` | 4 | It was built for another version of TediOS |
+| `PROCESS_NO_MEMORY` | 5 | There is not enough memory |
+| `PROCESS_KILLED` | 6 | `KillProcess()` ended it |
+| `PROCESS_RUNNING` | 7 | It has not ended yet |
+| `PROCESS_NOT_FOUND` | 8 | There is no application with that id |
+
+## PROCESSINFO
+
+| Member | Meaning |
+|---|---|
+| `uId`, `uParentId` | Its id, and the one of the application that started it. 0 is the kernel |
+| `uState` | `PROCESSSTATE_RUNNING` (0) or `PROCESSSTATE_WAITING` (1) |
+| `uCpu` | The CPU that it is on, or was on last, from 0 |
+| `uCpuTime` | Milliseconds that it has used, all threads together |
+| `uThreads`, `uMemory` | How many threads, and how many bytes |
+| `sPath` | Its file, cut off at `PROCESSINFO_PATH` (128) |
+
+## Paths
+
+| Function | What it does |
+|---|---|
+| `GetApplicationPath()` | The file of this application, like `C:\APPS\EDIT.BXE` |
+| `GetCurrentDirectory()` | The current directory. Empty if there is none |
+| `SetCurrentDirectory(sPath)` | Changes it, for this application only. A complete path |
+| `FullPath(sPath, sOut)` | Makes a complete path of one that can be relative to the current directory, with `.` and `..`. Does not look if it exists |
+| `FindApplication(sName, sOut)` | Finds an application like the shell: a path, or a name in the current directory and in the `PATH`. Adds `.BXE` |
+| `FindInstalledApplication(sName, sOut)` | The same, and then next to this application: for one that comes with TediOS |
+| `FindSystemFile(sName, sOut)` | A file or directory that comes with TediOS, like `System\Icons`: on the disk of this application, or else on `C:`, the CD or `X:` |
+
+`sOut` needs room for `APPLICATION_MAX_PATH` (512) characters. `APPLICATION_EXTENSION` is `".BXE"`.
+
+`GetArguments()`, `GetApplicationPath()` and `GetCurrentDirectory()` return the same memory every time: copy it to keep it.
+
+## Environment variables
+
+| Function | What it does |
+|---|---|
+| `GetEnv(sName, sOut, uMaxSize)` | The value. `false` if there is no such variable |
+| `SetEnv(sName, sValue)` | Sets it, and an empty value removes it. `false` if the name is not valid, or there is no room |
+| `GetEnvAt(uIndex, sOut, uMaxSize)` | `NAME=value` of each, from 0. `false` after the last |
+
+Names are letters, digits and `_`, up to `ENV_MAX_NAME` (32) with the 0. Capitals do not matter. All together can be `ENV_MAX_SIZE` (2048)
+characters. An application has its own copy: changes are only seen by applications that it starts afterwards.

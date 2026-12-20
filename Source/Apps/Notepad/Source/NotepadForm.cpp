@@ -10,7 +10,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "NotepadForm.h"
 #include "TOSVersion.H"
@@ -111,7 +111,7 @@ NotepadForm::NotepadForm(void)
 
 void NotepadForm::Start(const char *sPath)
 {
-	char sFull[PROGRAM_MAX_PATH];
+	char sFull[APPLICATION_MAX_PATH];
 	if(sPath[0] && FullPath(sPath, sFull))
 	{
 		this->LoadFile(sFull, true);
@@ -199,7 +199,7 @@ bool NotepadForm::AskToSave(void)
 
 bool NotepadForm::LoadFile(const char *sPath, bool bNewIfMissing)
 {
-	char sText[PROGRAM_MAX_PATH + 96];
+	char sText[APPLICATION_MAX_PATH + 96];
 	SYSFILEINFO Info;
 	if(!FileSystem::GetFileInfo(sPath, &Info))
 	{
@@ -216,7 +216,7 @@ bool NotepadForm::LoadFile(const char *sPath, bool bNewIfMissing)
 		this->Error("Open", sText);
 		return false;
 	}
-	if(Info.uAttributes & FILEATTRIB_FOLDER)
+	if(Info.uAttributes & FILEATTRIB_DIRECTORY)
 	{
 		snprintf(sText, sizeof(sText), "%s is a directory.", sPath);
 		this->Error("Open", sText);
@@ -275,7 +275,7 @@ bool NotepadForm::LoadFile(const char *sPath, bool bNewIfMissing)
 //Writes all lines, with the line breaks that the file had.
 bool NotepadForm::SaveFile(const char *sPath)
 {
-	char sText[PROGRAM_MAX_PATH + 96];
+	char sText[APPLICATION_MAX_PATH + 96];
 	TextDocument *pDoc = this->Editor.Document();
 	char *pBuffer = (char *)malloc(WRITE_BUFFER_SIZE);
 	if(!pBuffer)
@@ -350,17 +350,17 @@ bool NotepadForm::SaveAs(void)
 	SaveFileDialog Dialog;
 	if(this->sPath[0])
 	{
-		char sFolder[PROGRAM_MAX_PATH];
-		strcpy(sFolder, this->sPath);
+		char sDirectory[APPLICATION_MAX_PATH];
+		strcpy(sDirectory, this->sPath);
 		char *pLast = NULL;
-		for(char *pPos = sFolder; *pPos; pPos++)
+		for(char *pPos = sDirectory; *pPos; pPos++)
 		{
 			pLast = (*pPos == '\\') ? pPos : pLast;
 		}
 		if(pLast)
 		{
 			pLast[1] = '\0';
-			Dialog.SetFolder(sFolder);
+			Dialog.SetDirectory(sDirectory);
 		}
 	}
 	Dialog.SetFileName(this->sPath[0] ? this->FileName() : "Untitled.txt");

@@ -29,7 +29,7 @@
 #define RECORD_NAME_LENGTH	32
 #define RECORD_NAME			33
 
-#define RECORDFLAG_FOLDER	0x02
+#define RECORDFLAG_DIRECTORY	0x02
 #define RECORDFLAG_SPECIAL	0x04	//Extra data of another file.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -91,7 +91,7 @@ bool CDFileSystem::Mount(void)
 	}
 	if(this->Sector[0] != 1 || strncmp((const char *)this->Sector + 1, "CD001", 5) != 0
 		|| !this->ParseEntry(this->Sector + CD_ROOT_OFFSET, CD_SECTOR_SIZE - CD_ROOT_OFFSET, &this->Root)
-		|| !(this->Root.Info.uAttributes & FILEATTRIB_FOLDER))
+		|| !(this->Root.Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		return this->Fail(SFSERROR_NOT_SUPPORTED); //A music CD, for example.
 	}
@@ -143,9 +143,9 @@ bool CDFileSystem::ParseEntry(const byte *pRecord, uint uMaxBytes, CDENTRY *pOut
 	pOut->uBytes = GetNumber(pRecord + RECORD_BYTES);
 
 	pOut->Info.uAttributes = FILEATTRIB_USED | FILEATTRIB_READONLY;
-	if(pRecord[RECORD_FLAGS] & RECORDFLAG_FOLDER)
+	if(pRecord[RECORD_FLAGS] & RECORDFLAG_DIRECTORY)
 	{
-		pOut->Info.uAttributes |= FILEATTRIB_FOLDER;
+		pOut->Info.uAttributes |= FILEATTRIB_DIRECTORY;
 	}
 	else{
 		pOut->Info.uSize = pOut->uBytes;
@@ -177,12 +177,12 @@ bool CDFileSystem::ParseEntry(const byte *pRecord, uint uMaxBytes, CDENTRY *pOut
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Returns false at the end of the directory, or if it failed. *uPosition is the offset of the next entry, in bytes.
-bool CDFileSystem::ReadNextEntry(const CDENTRY *pFolder, uint *uPosition, CDENTRY *pOut)
+bool CDFileSystem::ReadNextEntry(const CDENTRY *pDirectory, uint *uPosition, CDENTRY *pOut)
 {
-	while(*uPosition < pFolder->uBytes)
+	while(*uPosition < pDirectory->uBytes)
 	{
 		const uint uOffset = *uPosition % CD_SECTOR_SIZE;
-		if(!this->LoadSector(pFolder->uSector + (*uPosition / CD_SECTOR_SIZE)))
+		if(!this->LoadSector(pDirectory->uSector + (*uPosition / CD_SECTOR_SIZE)))
 		{
 			return false;
 		}
@@ -240,15 +240,15 @@ bool CDFileSystem::FindPath(const char *sPath, CDENTRY *pOut)
 		}
 		const bool bIsLast = (sPath[uLength] == '\0');
 
-		if(!(pOut->Info.uAttributes & FILEATTRIB_FOLDER))
+		if(!(pOut->Info.uAttributes & FILEATTRIB_DIRECTORY))
 		{
 			return this->Fail(SFSERROR_PATH_NOT_FOUND);
 		}
 
-		const CDENTRY Folder = *pOut;
+		const CDENTRY Directory = *pOut;
 		uint uPosition = 0;
 		bool bFound = false;
-		while(!bFound && this->ReadNextEntry(&Folder, &uPosition, pOut))
+		while(!bFound && this->ReadNextEntry(&Directory, &uPosition, pOut))
 		{
 			bFound = (strlen(pOut->Info.sName) == uLength && strnicmp(pOut->Info.sName, sPath, uLength) == 0);
 		}
@@ -279,23 +279,23 @@ bool CDFileSystem::GetFileInfo(const char *sPath, SYSFILEINFO *pOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint CDFileSystem::ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
+uint CDFileSystem::ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
 {
-	CDENTRY Folder;
+	CDENTRY Directory;
 	CDENTRY Entry;
 	uint uCount = 0;
 
-	if(!this->FindPath(sPath, &Folder))
+	if(!this->FindPath(sPath, &Directory))
 	{
 		return FILE_ERROR;
 	}
-	if(!(Folder.Info.uAttributes & FILEATTRIB_FOLDER))
+	if(!(Directory.Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
-		this->Fail(SFSERROR_NOT_FOLDER);
+		this->Fail(SFSERROR_NOT_DIRECTORY);
 		return FILE_ERROR;
 	}
 
-	while(uCount < uMaxCount && this->ReadNextEntry(&Folder, uPosition, &Entry))
+	while(uCount < uMaxCount && this->ReadNextEntry(&Directory, uPosition, &Entry))
 	{
 		pOut[uCount++] = Entry.Info;
 	}
@@ -316,9 +316,9 @@ uint CDFileSystem::OpenFile(const char *sPath, uint uMode)
 	{
 		return 0;
 	}
-	if(Entry.Info.uAttributes & FILEATTRIB_FOLDER)
+	if(Entry.Info.uAttributes & FILEATTRIB_DIRECTORY)
 	{
-		return this->Fail(SFSERROR_IS_FOLDER);
+		return this->Fail(SFSERROR_IS_DIRECTORY);
 	}
 
 	uint uFile = 0;
@@ -332,7 +332,7 @@ uint CDFileSystem::OpenFile(const char *sPath, uint uMode)
 	}
 	CDFILEHANDLE *pFile = &this->Files[uFile];
 	pFile->bUsed = true;
-	pFile->uProgram = CurrentProcessId();
+	pFile->uProcess = CurrentProcessId();
 	pFile->uSector = Entry.uSector;
 	pFile->uSize = Entry.uBytes;
 	pFile->uPosition = 0;
@@ -344,7 +344,7 @@ uint CDFileSystem::OpenFile(const char *sPath, uint uMode)
 CDFILEHANDLE *CDFileSystem::GetHandle(uint uHandle)
 {
 	if(uHandle < 1 || uHandle > this->uFileCount || !this->Files[uHandle - 1].bUsed
-		|| this->Files[uHandle - 1].uProgram != CurrentProcessId())
+		|| this->Files[uHandle - 1].uProcess != CurrentProcessId())
 	{
 		this->Fail(SFSERROR_INVALID_PARAMETER);
 		return NULL;
@@ -371,7 +371,7 @@ void CDFileSystem::CloseAllFiles(uint uProcess)
 {
 	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{
-		if(this->Files[uFile].uProgram == uProcess)
+		if(this->Files[uFile].uProcess == uProcess)
 		{
 			this->Files[uFile].bUsed = false;
 		}

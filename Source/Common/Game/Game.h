@@ -6,7 +6,7 @@
     The Game library: what games need on top of the Forms library. An application that uses it names the directory in its
         Build.bat, with the ones that it needs itself:
 
-        BuildProgram.bat "%~dp0" NAME Forms Imaging Game
+        BuildApplication.bat "%~dp0" NAME Forms Imaging Game
 
         GameMath.h     Sines, square roots, vectors and random numbers.
         GameView.h     A control that draws a frame at a time, and knows which keys are down and how the mouse moved.

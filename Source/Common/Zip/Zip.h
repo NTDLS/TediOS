@@ -15,7 +15,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../Types.H"
-#include "../Program/API.h"
+#include "../Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -31,7 +31,7 @@
 #define ZIP_NO_MEMORY		9
 #define ZIP_CANCELLED		10	//ZIPPROGRESS returned false.
 
-#define ZIP_MAX_NAME		PROGRAM_MAX_PATH
+#define ZIP_MAX_NAME		APPLICATION_MAX_PATH
 
 //Called at the start of each file with uDone = 0, and after each piece of it. Return false to stop.
 typedef bool (*ZIPPROGRESS)(void *pUser, const char *sName, uint uDone, uint uTotal);

@@ -12,7 +12,7 @@
 
 #include "../../../Common/Types.H"
 #include "../../../Common/SysCall.H"
-#include "../../../Common/Program/API/Preferences.h"
+#include "../../../Common/Application/API/Preferences.h"
 #include "../../../Common/UI/Canvas.h"
 #include "../../../Common/UI/Dialogs.h"
 
@@ -170,7 +170,7 @@ private:
 	bool bLineNumbers;
 	EDITKIND LastEdit;
 
-	char sPath[PROGRAM_MAX_PATH];	//Empty for a new file that was never saved.
+	char sPath[APPLICATION_MAX_PATH];	//Empty for a new file that was never saved.
 	char sStatus[128];				//A message in the status bar, until the next key.
 	char sFind[UI_MAX_TEXT];
 	char sReplace[UI_MAX_TEXT];

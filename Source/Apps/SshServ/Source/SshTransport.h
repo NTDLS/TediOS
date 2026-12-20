@@ -14,7 +14,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/Crypto/Sha256.h"
 #include "../../../Common/TweetNaCl/NaCl.h"
 #include "SshPacket.h"

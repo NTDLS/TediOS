@@ -93,7 +93,7 @@ directory every second, so a shortcut that is copied there or deleted displays a
 Ctrl+C does not end Desktop. Alt+F1 goes to the shell, and `switch` there comes back.
 
 What ships in `AppData\Desktop\Menu`, from `FileSystem\AppData` of the source: Cmd, Explore and Notepad, Task Manager, `Accessories` with Calculator, Clock, ImageView, ModelView and Paint, `Games` with
-all the [games](Programs.md#games) and Cube, and `Tests` with the form test and the 3D demo.
+all the [games](Applications.md#games) and Cube, and `Tests` with the form test and the 3D demo.
 
 ## The code
 
@@ -111,4 +111,4 @@ menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::
 | `MAX_SHORTCUTS` | `Desktop.h` | 16 | Shortcuts on the taskbar |
 | `TASKBAR_ICON_SIZE`, `SHORTCUT_WIDTH` | `Taskbar.cpp` | 24, 32 | Pixels of an icon on the taskbar, and of its button |
 | `MAX_MENU_DEPTH` | `Desktop.h` | 8 | Directories in directories in the Task menu |
-| `MAX_PROGRAMS` | `Desktop.h` | 32 | Applications that Desktop started and that still run |
+| `MAX_PROCESSES` | `Desktop.h` | 32 | Applications that Desktop started and that still run |

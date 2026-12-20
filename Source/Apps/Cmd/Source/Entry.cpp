@@ -38,12 +38,12 @@ public:
 	//False, with a message, if the shell could not start.
 	bool Start(void)
 	{
-		char sPath[PROGRAM_MAX_PATH];
-		const uint uResult = FindProgram(SHELL_NAME, sPath) ? this->View.Start(sPath, SHELL_ARGUMENTS) : (uint)PROGRAM_FILE_ERROR;
-		if(uResult != PROGRAM_EXITED)
+		char sPath[APPLICATION_MAX_PATH];
+		const uint uResult = FindApplication(SHELL_NAME, sPath) ? this->View.Start(sPath, SHELL_ARGUMENTS) : (uint)PROCESS_FILE_ERROR;
+		if(uResult != PROCESS_EXITED)
 		{
-			MessageBox::Show(NULL, (uResult == PROGRAM_NO_MEMORY) ? "There is not enough memory."
-				: "The shell, " SHELL_NAME PROGRAM_EXTENSION ", could not be started. Is it in PATH?", "Cmd", MB_OK, ICON_ERROR);
+			MessageBox::Show(NULL, (uResult == PROCESS_NO_MEMORY) ? "There is not enough memory."
+				: "The shell, " SHELL_NAME APPLICATION_EXTENSION ", could not be started. Is it in PATH?", "Cmd", MB_OK, ICON_ERROR);
 			return false;
 		}
 		this->SetClientSize(this->View.FullWidth(), MAINMENU_HEIGHT + this->View.FullHeight());
@@ -54,9 +54,9 @@ public:
 	}
 
 protected:
-	virtual void OnConsoleChanged(uint uProgramId)
+	virtual void OnConsoleChanged(uint uProcessId)
 	{
-		this->View.ConsoleChanged(uProgramId);
+		this->View.ConsoleChanged(uProcessId);
 	}
 
 	virtual bool OnKeyDown(const KEYPRESS *pKey)
@@ -83,7 +83,7 @@ private:
 
 	void OnEnded(Component *pSender)
 	{
-		if(this->View.Result() == PROGRAM_EXITED)
+		if(this->View.Result() == PROCESS_EXITED)
 		{
 			this->Close(); //"Exit"
 		}
@@ -98,7 +98,7 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	if(!Application::Initialize())
 	{

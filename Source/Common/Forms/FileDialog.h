@@ -7,7 +7,7 @@
         then FileName() is its complete path:
 
             OpenFileDialog Dialog;
-            Dialog.SetFolder("C:\\Docs");
+            Dialog.SetDirectory("C:\\Docs");
             if(Dialog.ShowDialog(this) == DIALOG_OK)
             {
                 this->Load(Dialog.FileName());
@@ -31,11 +31,11 @@
 
 class FileDialog : public Form {
 public:
-	void SetFolder(const char *sFolder);	//Where it starts. A relative path is from the current directory.
+	void SetDirectory(const char *sDirectory);	//Where it starts. A relative path is from the current directory.
 	void SetFileName(const char *sName);	//The name it suggests, for Save.
 	void SetExtension(const char *sExtension) { this->sExtension = sExtension; }	//Only displays files that end in it, like ".BXE". NULL for all.
 	const char *FileName(void) { return this->sResult; }	//After DIALOG_OK.
-	const char *Folder(void) { return this->sFolder; }
+	const char *Directory(void) { return this->sDirectory; }
 
 protected:
 	FileDialog(bool bSave);
@@ -43,7 +43,7 @@ protected:
 	virtual void OnClosed(void);
 
 private:
-	void Load(const char *sFolder);		//Displays what is in it.
+	void Load(const char *sDirectory);	//Displays what is in it.
 	void LoadDisks(void);
 	void Accept(void);
 	void OnDisk(Component *pSender);
@@ -57,11 +57,11 @@ private:
 	bool bLoading;
 	bool bLoaded;			//Since it was displayed.
 	const char *sExtension;	//NULL for all files.
-	char sFolder[PROGRAM_MAX_PATH];
-	char sResult[PROGRAM_MAX_PATH];
+	char sDirectory[APPLICATION_MAX_PATH];
+	char sResult[APPLICATION_MAX_PATH];
 	char cDisks[FILEDIALOG_MAX_DISKS];
 
-	Label FolderLabel;
+	Label DirectoryLabel;
 	ComboBox Disks;
 	Button Up;
 	Label Path;

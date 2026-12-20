@@ -50,7 +50,7 @@ uint WebServer::Reap(bool bWait)
 		}
 		int iExitCode;
 		if((!bWait && !pSession->uFinished)
-			|| WaitThread(pSession->uThread, bWait ? WAIT_FOREVER : 1000, &iExitCode) == PROGRAM_RUNNING)
+			|| WaitThread(pSession->uThread, bWait ? WAIT_FOREVER : 1000, &iExitCode) == PROCESS_RUNNING)
 		{
 			uLeft++;
 			continue;

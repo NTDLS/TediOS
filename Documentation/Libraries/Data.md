@@ -2,7 +2,7 @@
 
 `Source/Common/Data` reads settings and other small files in JSON, YAML or XML into one simple tree, to get values
 out of it by a path. It only reads: there is no writing, no schema and no validation beyond what reading needs. A
-application names the directory in its `Build.bat`: `BuildProgram.bat "%~dp0" NAME Data`.
+application names the directory in its `Build.bat`: `BuildApplication.bat "%~dp0" NAME Data`.
 
 ```yaml
 server:
@@ -15,11 +15,11 @@ users:
 ```
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/Data/Data.h"
 #include "../../../Common/sprintf.H"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	DataDocument Settings;
 	if(!Settings.Load("C:\\System\\Settings.yaml"))

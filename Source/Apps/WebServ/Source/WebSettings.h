@@ -8,7 +8,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -22,7 +22,7 @@
 #define WEB_MAX_TYPES			32			//Of the settings, next to those that are built in.
 #define WEB_EXTENSION_SIZE		16
 #define WEB_TYPE_SIZE			80
-#define WEB_MAX_PROGRAMS		32
+#define WEB_MAX_APPLICATIONS	32
 #define WEB_DEFAULT_SECONDS		10			//That an application can take.
 #define WEB_DEFAULT_UPLOAD		1024		//KB
 #define WEB_MAX_UPLOAD			8192
@@ -30,10 +30,10 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //A page that is made by running an application.
-struct WEBPROGRAM {
-	char sUrl[PROGRAM_MAX_PATH];		//Like "\guestbook", as a file of that name in the root. Empty for "/".
-	char sPath[PROGRAM_MAX_PATH];
-	char sArguments[PROGRAM_MAX_ARGUMENTS];
+struct WEBAPPLICATION {
+	char sUrl[APPLICATION_MAX_PATH];	//Like "\guestbook", as a file of that name in the root. Empty for "/".
+	char sPath[APPLICATION_MAX_PATH];
+	char sArguments[APPLICATION_MAX_ARGUMENTS];
 };
 
 class WebSettings {
@@ -45,10 +45,10 @@ public:
 	const char *TypeOf(const char *sFile) const;
 
 	//The application for a file in the root, like "\guestbook", or for what would be in it. NULL if there is none.
-	const WEBPROGRAM *ProgramOf(const char *sName) const;
+	const WEBAPPLICATION *ApplicationOf(const char *sName) const;
 
 	uint uPort;
-	char sRoot[PROGRAM_MAX_PATH];					//The directory of the site, without a \ at the end.
+	char sRoot[APPLICATION_MAX_PATH];				//The directory of the site, without a \ at the end.
 	char sIndexes[WEB_MAX_INDEXES][FILE_MAX_NAME];	//The files that are the page of a directory, the first one that is there.
 	uint uIndexCount;
 	bool bListing;			//Display what is in a directory that has no such file.
@@ -56,13 +56,13 @@ public:
 	uint uIdleTime;			//Milliseconds that a connection can be silent.
 	bool bLog;				//Print each request.
 	bool bLogFile;			//Write them to a file too.
-	uint uProgramTime;		//Milliseconds that an application can take for a page.
+	uint uApplicationTime;	//Milliseconds that an application can take for a page.
 	uint uMaxUpload;		//Bytes that a browser can send to an application.
 
 private:
 	bool SetRoot(const char *sText);
 	void AddIndex(const char *sName);
-	bool AddProgram(const char *sUrl, const char *sCommand);
+	bool AddApplication(const char *sUrl, const char *sCommand);
 
 	struct TYPE {
 		char sExtension[WEB_EXTENSION_SIZE];
@@ -70,8 +70,8 @@ private:
 	};
 	TYPE Types[WEB_MAX_TYPES];
 	uint uTypeCount;
-	WEBPROGRAM Programs[WEB_MAX_PROGRAMS];
-	uint uProgramCount;
+	WEBAPPLICATION Applications[WEB_MAX_APPLICATIONS];
+	uint uApplicationCount;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

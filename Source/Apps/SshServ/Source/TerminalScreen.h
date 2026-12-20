@@ -12,7 +12,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -38,7 +38,7 @@ public:
 	bool SetSize(uint uColumns, uint uRows);
 
 	//Draws what changed on the console of this process. False if the output can not be sent any more. bAgain if there is more.
-	bool Update(uint uProgramId, const SYSCONSOLEINFO *pInfo, bool *pAgain);
+	bool Update(uint uProcessId, const SYSCONSOLEINFO *pInfo, bool *pAgain);
 
 	//The process exited: the colors of the terminal itself again, below the text.
 	bool End(void);

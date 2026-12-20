@@ -8,7 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../STDLib.H"
-#include "../Program/API.h"
+#include "../Application/API.h"
 #include "DataParser.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -419,7 +419,7 @@ bool DataDocument::Load(const char *sPath, uint uFormat)
 	this->uErrorLine = 0;
 
 	SYSFILEINFO Info;
-	if(!FileSystem::GetFileInfo(sPath, &Info) || (Info.uAttributes & FILEATTRIB_FOLDER))
+	if(!FileSystem::GetFileInfo(sPath, &Info) || (Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		this->uError = DATA_ERROR_FILE;
 		return false;

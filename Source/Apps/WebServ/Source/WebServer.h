@@ -10,7 +10,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/ServiceLog/ServiceLog.h"
 #include "../../../Common/Web/WebText.h"
 #include "WebSettings.h"
@@ -51,12 +51,12 @@ private:
 	uint WriteHeader(uint uStatus, const char *sType, uint uLength, const char *sHeaders);
 	void Log(uint uStatus, uint uBytes);
 
-	//The page of an application, see WebPrograms.cpp:
-	bool SendProgram(const WEBPROGRAM *pProgram);
+	//The page of an application, see WebApplications.cpp:
+	bool SendApplication(const WEBAPPLICATION *pApplication);
 	bool ReadBody(char *pOut);							//What comes after the headers.
-	uint RunProgram(const WEBPROGRAM *pProgram, const char *pInput, uint uInput, WebText *pOutput); //The status if it failed, or 0.
-	uint ProgramFailed(const WEBPROGRAM *pProgram, const char *sWhy, uint uStatus);
-	bool SendOutput(const WEBPROGRAM *pProgram, WebText *pOutput);
+	uint RunApplication(const WEBAPPLICATION *pApplication, const char *pInput, uint uInput, WebText *pOutput); //The status if it failed, or 0.
+	uint ApplicationFailed(const WEBAPPLICATION *pApplication, const char *sWhy, uint uStatus);
+	bool SendOutput(const WEBAPPLICATION *pApplication, WebText *pOutput);
 
 	WebServer *pServer;
 	TcpConnection Connection;
@@ -77,7 +77,7 @@ private:
 	bool bHead;					//HEAD: the answer without the file.
 	bool bKeepAlive;
 	char sMatch[256];			//If-None-Match: the ETags that the browser has.
-	char sPath[PROGRAM_MAX_PATH]; //The file or directory.
+	char sPath[APPLICATION_MAX_PATH]; //The file or directory.
 
 	byte Buffer[WEB_HEADER_SIZE + WEB_BUFFER_SIZE];
 };

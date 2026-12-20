@@ -82,12 +82,12 @@ Applications are in a directory `Apps` on each disk. The `PATH` starts as `C:\Ap
 | `C:\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
 | `C:\System\Preferences.yaml` | [What all applications share](../API/Preferences.md), like how the date and time are displayed, the time zone and the mouse |
 | `C:\System\Network.yaml` | [The address of the system](Network.md), the gateway and the DNS servers |
-| `C:\AppData\Browser` | [The browser](Programs.md#browser): settings, bookmarks, history and downloads |
-| `C:\AppData\Scheduler` | [The scheduler](Programs.md#scheduler): the tasks and the log |
-| `C:\AppData\WebServ` | [The web server](Programs.md#webserv): its settings, the site and the log |
-| `C:\AppData\SshServ` | [The SSH server](Programs.md#sshserv): its settings, password, keys and log |
-| `C:\AppData\GuestBook` | [The guest book](Programs.md#webserv) of the web server: its messages |
-| `C:\AppData\NTPTime` | The time server of [`ntptime`](Programs.md) |
+| `C:\AppData\Browser` | [The browser](Applications.md#browser): settings, bookmarks, history and downloads |
+| `C:\AppData\Scheduler` | [The scheduler](Applications.md#scheduler): the tasks and the log |
+| `C:\AppData\WebServ` | [The web server](Applications.md#webserv): its settings, the site and the log |
+| `C:\AppData\SshServ` | [The SSH server](Applications.md#sshserv): its settings, password, keys and log |
+| `C:\AppData\GuestBook` | [The guest book](Applications.md#webserv) of the web server: its messages |
+| `C:\AppData\NTPTime` | The time server of [`ntptime`](Applications.md) |
 | `C:\AppData\Desktop` | [The icons of the desktop, its menu and its color](Desktop.md) |
 
 `System` has what all applications share, and `AppData` has a directory for what belongs to one application.

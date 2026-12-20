@@ -1,6 +1,6 @@
 # Cryptography
 
-What [sshserv](../Guide/Programs.md#sshserv) is built on. Two libraries: name `TweetNaCl Crypto` in the `Build.bat`.
+What [sshserv](../Guide/Applications.md#sshserv) is built on. Two libraries: name `TweetNaCl Crypto` in the `Build.bat`.
 
 | Directory | What is in it |
 |---|---|
@@ -32,11 +32,11 @@ with Poly1305 too.
 ## Example
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/TweetNaCl/NaCl.h"
 #include "../../../Common/sprintf.H"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	byte Public[ED25519_PUBLIC_KEY];
 	byte Secret[ED25519_SECRET_KEY];

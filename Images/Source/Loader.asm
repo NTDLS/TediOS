@@ -294,10 +294,10 @@ ReadSfsFile:
 ; Out: EAX = the first block of the entry, ECX = its size. Carry if there is no such entry. Keeps SI.
 
 FindEntry:
-	MOV [FolderBlock], EAX
+	MOV [DirectoryBlock], EAX
 
 .Block:
-	MOV EAX, [FolderBlock]
+	MOV EAX, [DirectoryBlock]
 	CMP EAX, [SB_TOTALBLOCKS]
 	JAE .Missing
 	CALL ReadBlock
@@ -323,9 +323,9 @@ FindEntry:
 	ADD DI, ENTRY_SIZE
 	LOOP .Entry
 	POP ES
-	MOV EAX, [FolderBlock]
+	MOV EAX, [DirectoryBlock]
 	CALL NextBlock
-	MOV [FolderBlock], EAX
+	MOV [DirectoryBlock], EAX
 	JNC .Block
 
 .Missing:
@@ -743,7 +743,7 @@ ReadSector		DD 0
 ReadLeft		DD 0
 ReadTarget		DD 0
 ReadBlockNumber	DD 0
-FolderBlock		DD 0
+DirectoryBlock		DD 0
 MapSector		DD 0xFFFFFFFF
 KernelHeader	TIMES 64 DB 0
 

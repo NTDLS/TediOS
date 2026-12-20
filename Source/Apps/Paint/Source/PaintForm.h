@@ -72,7 +72,7 @@ private:
 	int iSizePanel;
 	int iZoomPanel;
 
-	char sPath[PROGRAM_MAX_PATH];	//"" for a new picture that was never saved.
+	char sPath[APPLICATION_MAX_PATH];	//"" for a new picture that was never saved.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

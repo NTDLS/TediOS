@@ -11,7 +11,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -49,9 +49,9 @@ static bool SplitUrl(const char *sUrl, char *sHost, uint *pPort, char *sPath)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
-	char sUrl[512], sHost[256], sPath[512], sFile[PROGRAM_MAX_PATH];
+	char sUrl[512], sHost[256], sPath[512], sFile[APPLICATION_MAX_PATH];
 	uint uPort;
 
 	//The URL, and maybe a file name.

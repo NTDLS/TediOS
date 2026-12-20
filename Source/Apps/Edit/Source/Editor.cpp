@@ -9,7 +9,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "Editor.h"
 
@@ -105,7 +105,7 @@ void Editor::Destroy(void)
 
 void Editor::Start(const char *sPath)
 {
-	char sFull[PROGRAM_MAX_PATH];
+	char sFull[APPLICATION_MAX_PATH];
 	if(sPath[0] != '\0' && FullPath(sPath, sFull))
 	{
 		this->LoadFile(sFull, true);

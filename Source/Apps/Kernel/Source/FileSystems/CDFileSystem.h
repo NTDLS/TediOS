@@ -24,7 +24,7 @@ typedef struct _tag_CD_Entry {	//A file or directory.
 
 typedef struct _tag_CD_File_Handle {
 	bool bUsed;
-	uint uProgram;				//The process that opened it, see CurrentProcessId().
+	uint uProcess;				//The process that opened it, see CurrentProcessId().
 	uint uSector;
 	uint uSize;
 	uint uPosition;
@@ -42,7 +42,7 @@ public:
 	uint ReadFile(uint uHandle, void *pOut, uint uBytes);
 	bool SeekFile(uint uHandle, uint uPosition);
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
-	uint ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
+	uint ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
 
 	void CloseAllFiles(uint uProcess); //That the process opened.
 
@@ -52,7 +52,7 @@ private:
 	bool LoadSector(uint uSector);
 	bool ReadSectors(uint uSector, uint uCount, void *pOut);
 	bool ParseEntry(const byte *pRecord, uint uMaxBytes, CDENTRY *pOut);
-	bool ReadNextEntry(const CDENTRY *pFolder, uint *uPosition, CDENTRY *pOut);
+	bool ReadNextEntry(const CDENTRY *pDirectory, uint *uPosition, CDENTRY *pOut);
 	bool FindPath(const char *sPath, CDENTRY *pOut);
 	CDFILEHANDLE *GetHandle(uint uHandle);
 

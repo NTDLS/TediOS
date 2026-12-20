@@ -10,7 +10,7 @@ namespace FileTransfer
         public FileIcons(Size size)
         {
             Images = new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = size };
-            Folder = AddStock(StockIconId.Folder);
+            Directory = AddStock(StockIconId.Folder);
             File = AddStock(StockIconId.DocumentNoAssociation);
             HardDisk = AddStock(StockIconId.DriveFixed);
             CD = AddStock(StockIconId.DriveCD);
@@ -19,7 +19,7 @@ namespace FileTransfer
         }
 
         public ImageList Images { get; }
-        public int Folder { get; }
+        public int Directory { get; }
         public int File { get; }
         public int HardDisk { get; }
         public int CD { get; }

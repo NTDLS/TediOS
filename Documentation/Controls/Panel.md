@@ -42,7 +42,7 @@ private:
 	TextBox Host;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	PanelForm Main;
 	return Application::Run(&Main);

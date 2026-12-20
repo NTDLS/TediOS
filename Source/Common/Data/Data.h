@@ -24,7 +24,7 @@
     XML: the document has one child, the root element, so paths start with its name: "config.server.@port". An element
         has its attributes and its elements as children, and its text as Text().
 
-    An application that uses it names the directory in its Build.bat: BuildProgram.bat "%~dp0" NAME Data
+    An application that uses it names the directory in its Build.bat: BuildApplication.bat "%~dp0" NAME Data
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

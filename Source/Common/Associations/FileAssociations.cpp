@@ -6,14 +6,14 @@
 #include "../STDLib.H"
 #include "../String.H"
 #include "../sprintf.H"
-#include "../Program/API.h"
+#include "../Application/API.h"
 #include "../Data/DataParser.h"
 #include "FileAssociations.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define ASSOCIATIONS_FOLDER	"System"
-#define ASSOCIATIONS_FILE	ASSOCIATIONS_FOLDER "\\Associations.yaml"
+#define ASSOCIATIONS_DIRECTORY	"System"
+#define ASSOCIATIONS_FILE	ASSOCIATIONS_DIRECTORY "\\Associations.yaml"
 
 static const char sHeader[] =
 	"# Which applications open which files, for Desktop and Explore. It is read each time a file is opened, so a change works at once.\r\n"
@@ -53,16 +53,16 @@ static bool IsExtension(const DataNode *pValue, const char *sExtension)
 	return sText && strcmpi((sText[0] == '.') ? sText + 1 : sText, sExtension) == 0;
 }
 
-const DataNode *FileAssociations::ProgramsFor(const DataDocument *pDocument, const char *sFile)
+const DataNode *FileAssociations::ApplicationsFor(const DataDocument *pDocument, const char *sFile)
 {
 	const char *sExtension = ExtensionOf(sFile);
 	const DataNode *pList = sExtension[0] ? pDocument->Find("associations") : NULL;
 	for(const DataNode *pItem = pList ? pList->First() : NULL; pItem; pItem = pItem->Next())
 	{
-		const DataNode *pPrograms = pItem->Child("programs");
+		const DataNode *pApplications = pItem->Child("programs");
 		const DataNode *pExtensions = pItem->Child("extensions");
-		const DataNode *pProgram = FirstValue(pPrograms);
-		if(!pProgram || !pProgram->Text())
+		const DataNode *pApplication = FirstValue(pApplications);
+		if(!pApplication || !pApplication->Text())
 		{
 			continue;
 		}
@@ -70,7 +70,7 @@ const DataNode *FileAssociations::ProgramsFor(const DataDocument *pDocument, con
 		{
 			if(IsExtension(pValue, sExtension))
 			{
-				return pPrograms;
+				return pApplications;
 			}
 		}
 	}
@@ -81,7 +81,7 @@ const DataNode *FileAssociations::ProgramsFor(const DataDocument *pDocument, con
 
 bool FileAssociations::Load(DataDocument *pDocument, char *sWhy)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	sWhy[0] = '\0';
 	if(!FindSystemFile(ASSOCIATIONS_FILE, sPath))
 	{
@@ -109,25 +109,25 @@ bool FileAssociations::Find(const char *sFile, char *sOut, char *sWhy)
 	{
 		return false;
 	}
-	const DataNode *pPrograms = ProgramsFor(&Document, sFile);
-	if(!pPrograms)
+	const DataNode *pApplications = ApplicationsFor(&Document, sFile);
+	if(!pApplications)
 	{
 		return false;
 	}
-	const char *sProgram = FirstValue(pPrograms)->Text();
-	if(!FindInstalledProgram(sProgram, sOut))
+	const char *sApplication = FirstValue(pApplications)->Text();
+	if(!FindInstalledApplication(sApplication, sOut))
 	{
-		snprintf(sWhy, ASSOCIATIONS_WHY_SIZE, "The app for %s, \"%s\", is not there.", NameOf(sFile), sProgram);
+		snprintf(sWhy, ASSOCIATIONS_WHY_SIZE, "The app for %s, \"%s\", is not there.", NameOf(sFile), sApplication);
 		return false;
 	}
 	return true;
 }
 
-bool FileAssociations::SameProgram(const char *sOne, const char *sOther)
+bool FileAssociations::SameApplication(const char *sOne, const char *sOther)
 {
-	char sOnePath[PROGRAM_MAX_PATH];
-	char sOtherPath[PROGRAM_MAX_PATH];
-	return strcmpi(sOne, sOther) == 0 || (FindInstalledProgram(sOne, sOnePath) && FindInstalledProgram(sOther, sOtherPath)
+	char sOnePath[APPLICATION_MAX_PATH];
+	char sOtherPath[APPLICATION_MAX_PATH];
+	return strcmpi(sOne, sOther) == 0 || (FindInstalledApplication(sOne, sOnePath) && FindInstalledApplication(sOther, sOtherPath)
 		&& strcmpi(sOnePath, sOtherPath) == 0);
 }
 
@@ -156,14 +156,14 @@ static bool AddValue(DataText *pOut, const char *sText)
 	return bOk && (!bQuotes || pOut->Add('\''));
 }
 
-//Adds the values of pNode, except sExtension or sProgram, which can be NULL.
-static bool AddValues(DataText *pOut, const DataNode *pNode, const char *sExtension, const char *sProgram)
+//Adds the values of pNode, except sExtension or sApplication, which can be NULL.
+static bool AddValues(DataText *pOut, const DataNode *pNode, const char *sExtension, const char *sApplication)
 {
 	bool bOk = true;
 	for(const DataNode *pValue = FileAssociations::FirstValue(pNode); pValue && bOk; pValue = FileAssociations::NextValue(pNode, pValue))
 	{
 		if(pValue->Text() && !(sExtension && IsExtension(pValue, sExtension))
-			&& !(sProgram && FileAssociations::SameProgram(pValue->Text(), sProgram)))
+			&& !(sApplication && FileAssociations::SameApplication(pValue->Text(), sApplication)))
 		{
 			bOk = AddValue(pOut, pValue->Text());
 		}
@@ -171,10 +171,10 @@ static bool AddValues(DataText *pOut, const DataNode *pNode, const char *sExtens
 	return bOk;
 }
 
-static bool AddAssociation(DataText *pOut, const DataText *pExtensions, const DataText *pPrograms)
+static bool AddAssociation(DataText *pOut, const DataText *pExtensions, const DataText *pApplications)
 {
 	return AddText(pOut, "  - extensions: ") && pOut->Add(pExtensions->sText, pExtensions->uLength)
-		&& AddText(pOut, "]\r\n    programs: ") && pOut->Add(pPrograms->sText, pPrograms->uLength) && AddText(pOut, "]\r\n");
+		&& AddText(pOut, "]\r\n    programs: ") && pOut->Add(pApplications->sText, pApplications->uLength) && AddText(pOut, "]\r\n");
 }
 
 //The whole file, with pNew as the applications for the extension. It goes to the first association with the same applications, or else to
@@ -187,21 +187,21 @@ static bool MakeFile(DataText *pOut, const DataDocument *pDocument, const char *
 	for(const DataNode *pItem = pList ? pList->First() : NULL; pItem && bOk; pItem = pItem->Next())
 	{
 		DataText Extensions;
-		DataText Programs;
+		DataText Applications;
 		Extensions.Init();
-		Programs.Init();
-		bOk = AddValues(&Extensions, pItem->Child("extensions"), sExtension, NULL) && AddValues(&Programs, pItem->Child("programs"), NULL, NULL);
-		if(bOk && !bAdded && Programs.uLength == pNew->uLength && strncmp(Programs.sText, pNew->sText, pNew->uLength) == 0)
+		Applications.Init();
+		bOk = AddValues(&Extensions, pItem->Child("extensions"), sExtension, NULL) && AddValues(&Applications, pItem->Child("programs"), NULL, NULL);
+		if(bOk && !bAdded && Applications.uLength == pNew->uLength && strncmp(Applications.sText, pNew->sText, pNew->uLength) == 0)
 		{
 			bAdded = true;
 			bOk = AddValue(&Extensions, sExtension);
 		}
-		if(bOk && Extensions.uLength && Programs.uLength)
+		if(bOk && Extensions.uLength && Applications.uLength)
 		{
-			bOk = AddAssociation(pOut, &Extensions, &Programs);
+			bOk = AddAssociation(pOut, &Extensions, &Applications);
 		}
 		Extensions.Free();
-		Programs.Free();
+		Applications.Free();
 	}
 	if(bOk && !bAdded)
 	{
@@ -216,7 +216,7 @@ static bool MakeFile(DataText *pOut, const DataDocument *pDocument, const char *
 //To a temporary file first, so the old one stays when the disk is full. NULL, or what went wrong.
 static const char *WriteText(const char *sPath, const DataText *pText)
 {
-	char sTemporary[PROGRAM_MAX_PATH];
+	char sTemporary[APPLICATION_MAX_PATH];
 	if(!FileSystem::MakeTemporary(sPath, sTemporary))
 	{
 		return "The path is too long";
@@ -237,7 +237,7 @@ static const char *WriteText(const char *sPath, const DataText *pText)
 	return NULL;
 }
 
-bool FileAssociations::SetDefault(const char *sFile, const char *sProgram, char *sWhy)
+bool FileAssociations::SetDefault(const char *sFile, const char *sApplication, char *sWhy)
 {
 	DataDocument Document;
 	if(!Load(&Document, sWhy))
@@ -255,36 +255,36 @@ bool FileAssociations::SetDefault(const char *sFile, const char *sProgram, char 
 	{
 		*pChar = (*pChar >= 'A' && *pChar <= 'Z') ? *pChar + 'a' - 'A' : *pChar;
 	}
-	const DataNode *pOld = ProgramsFor(&Document, sFile);
-	if(pOld && SameProgram(FirstValue(pOld)->Text(), sProgram))
+	const DataNode *pOld = ApplicationsFor(&Document, sFile);
+	if(pOld && SameApplication(FirstValue(pOld)->Text(), sApplication))
 	{
 		return true;	//It is the first one already.
 	}
 
 	//Next to the other files of System, when there is no file yet.
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	if(!FindSystemFile(ASSOCIATIONS_FILE, sPath))
 	{
-		if(!FindSystemFile(ASSOCIATIONS_FOLDER, sPath) || strlen(sPath) + sizeof(ASSOCIATIONS_FILE) > sizeof(sPath))
+		if(!FindSystemFile(ASSOCIATIONS_DIRECTORY, sPath) || strlen(sPath) + sizeof(ASSOCIATIONS_FILE) > sizeof(sPath))
 		{
-			snprintf(sWhy, ASSOCIATIONS_WHY_SIZE, "There is no directory " ASSOCIATIONS_FOLDER ".");
+			snprintf(sWhy, ASSOCIATIONS_WHY_SIZE, "There is no directory " ASSOCIATIONS_DIRECTORY ".");
 			return false;
 		}
-		strcat(sPath, ASSOCIATIONS_FILE + sizeof(ASSOCIATIONS_FOLDER) - 1);
+		strcat(sPath, ASSOCIATIONS_FILE + sizeof(ASSOCIATIONS_DIRECTORY) - 1);
 	}
 
-	DataText Programs;
+	DataText Applications;
 	DataText Text;
-	Programs.Init();
+	Applications.Init();
 	Text.Init();
-	const bool bMade = AddValue(&Programs, sProgram) && AddValues(&Programs, pOld, NULL, sProgram)
-		&& MakeFile(&Text, &Document, sExtension, &Programs);
+	const bool bMade = AddValue(&Applications, sApplication) && AddValues(&Applications, pOld, NULL, sApplication)
+		&& MakeFile(&Text, &Document, sExtension, &Applications);
 	const char *sError = bMade ? WriteText(sPath, &Text) : "There is not enough memory";
 	if(sError)
 	{
 		snprintf(sWhy, ASSOCIATIONS_WHY_SIZE, "%s: %s.", sPath, sError);
 	}
-	Programs.Free();
+	Applications.Free();
 	Text.Free();
 	return !sError;
 }

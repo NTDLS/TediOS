@@ -24,7 +24,7 @@
 #define ZIP_FLAG_ENCRYPTED		0x0001
 #define ZIP_METHOD_STORED		0
 #define ZIP_METHOD_DEFLATED		8
-#define ZIP_ATTRIBUTE_FOLDER	0x10	//Of DOS.
+#define ZIP_ATTRIBUTE_DIRECTORY	0x10	//Of DOS.
 #define ZIP_MAX_COMMENT			0xFFFF	//Can be after the end record.
 #define ZIP_MAX_ENTRIES			0xFFFE	//0xFFFF and 0xFFFFFFFF mean that the real value is in a Zip64 record.
 #define ZIP_IS_ZIP64			0xFFFFFFFFu

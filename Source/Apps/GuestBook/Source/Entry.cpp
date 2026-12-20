@@ -14,7 +14,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/Web/WebRequest.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -34,7 +34,7 @@ static const char gStyle[] = "<style>body{font-family:sans-serif;max-width:36em;
 
 static bool OpenMessages(File *pFile, uint uMode)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	AppSettings::GetPath(APP_NAME, "Messages.txt", sPath);
 	for(uint uTry = 0; uTry < OPEN_TRIES; uTry++)
 	{
@@ -50,7 +50,7 @@ static bool OpenMessages(File *pFile, uint uMode)
 //0 if there is no file yet.
 static uint MessagesSize(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
 	AppSettings::GetPath(APP_NAME, "Messages.txt", sPath);
 	return FileSystem::GetFileInfo(sPath, &Info) ? Info.uSize : 0;
@@ -76,10 +76,10 @@ static const char *SaveMessage(const char *sName, const char *sText)
 	Line.AddUrl(sText);
 	Line.Add("\r\n");
 
-	char sFolder[PROGRAM_MAX_PATH];
-	AppSettings::GetPath(APP_NAME, "", sFolder);
-	sFolder[strlen(sFolder) - 1] = '\0'; //Without the last backslash.
-	FileSystem::CreateFolder(sFolder); //The first time, there is none.
+	char sDirectory[APPLICATION_MAX_PATH];
+	AppSettings::GetPath(APP_NAME, "", sDirectory);
+	sDirectory[strlen(sDirectory) - 1] = '\0'; //Without the last backslash.
+	FileSystem::CreateDirectory(sDirectory); //The first time, there is none.
 	File Output;
 	if(Line.Failed() || !OpenMessages(&Output, FILE_WRITE | FILE_CREATE | FILE_APPEND)
 		|| Output.Write(Line.Text(), Line.Length()) != Line.Length())
@@ -201,7 +201,7 @@ static void TrimText(char *sText)
 	sText[uEnd - uStart] = '\0';
 }
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	WebRequest Request;
 	if(!Request.Read())

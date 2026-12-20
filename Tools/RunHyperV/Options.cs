@@ -6,7 +6,7 @@ namespace RunHyperV
         private const int DefaultCpus = 4;      //So that processes run on several CPUs at once.
 
         /// <summary>The directory with the files of the machine, Emulators\HyperV.</summary>
-        public required string Folder { get; init; }
+        public required string Directory { get; init; }
 
         public string Name { get; private set; } = "TediOS";
 
@@ -25,17 +25,17 @@ namespace RunHyperV
         public string? WorkerErrorPath { get; private set; }
 
         /// <summary>What Build.bat makes.</summary>
-        public string SourceCDPath => Path.GetFullPath(@"..\..\Images\TediOS.iso", Folder);
+        public string SourceCDPath => Path.GetFullPath(@"..\..\Images\TediOS.iso", Directory);
 
         /// <summary>The copy that the machine uses, so that the CD can be built again while it runs.</summary>
-        public string CDPath => Path.Combine(Folder, $"{Name}.iso");
+        public string CDPath => Path.Combine(Directory, $"{Name}.iso");
 
         /// <summary>The CD that is in the drive can not be replaced, so a new one gets the other of two names.</summary>
-        public string OtherCDPath => Path.Combine(Folder, $"{Name}-2.iso");
+        public string OtherCDPath => Path.Combine(Directory, $"{Name}-2.iso");
 
-        public string DiskPath => Path.Combine(Folder, $"{Name}.vhdx");
+        public string DiskPath => Path.Combine(Directory, $"{Name}.vhdx");
 
-        public string LogPath => Path.Combine(Folder, $"{Name}.log");
+        public string LogPath => Path.Combine(Directory, $"{Name}.log");
 
         /// <summary>Where the first serial port of the machine is connected to, for its log.</summary>
         public string LogPipe => $"{Name}-COM1";
@@ -50,7 +50,7 @@ namespace RunHyperV
             {
                 return null;
             }
-            var options = new Options { Folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(args[0])) };
+            var options = new Options { Directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(args[0])) };
             for (int index = 1; index < args.Length; index++)
             {
                 string? value = index + 1 < args.Length ? args[index + 1] : null;
@@ -87,7 +87,7 @@ namespace RunHyperV
         /// <summary>The command line for the copy with administrator rights.</summary>
         public List<string> GetWorkerArguments(string errorPath)
         {
-            List<string> args = [Folder, "--name", Name, "--cpus", Cpus.ToString(), "--worker", errorPath];
+            List<string> args = [Directory, "--name", Name, "--cpus", Cpus.ToString(), "--worker", errorPath];
             if (FromDisk)
             {
                 args.Add("--from-disk");

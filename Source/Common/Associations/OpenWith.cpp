@@ -27,9 +27,9 @@ static const char *NameOf(const char *sPath)
 }
 
 //"PAINT" of "C:\Apps\PAINT.BXE". sOut must have room for FILE_MAX_NAME characters.
-static void ShownName(const char *sProgram, char *sOut)
+static void ShownName(const char *sApplication, char *sOut)
 {
-	snprintf(sOut, FILE_MAX_NAME, "%s", NameOf(sProgram));
+	snprintf(sOut, FILE_MAX_NAME, "%s", NameOf(sApplication));
 	const int iDot = LastIndexOf(sOut, '.');
 	if(iDot > 0)
 	{
@@ -48,9 +48,9 @@ static char *CopyOf(const char *sText)
 }
 
 //The directory of this application, where the others are too.
-static void ProgramFolder(char *sOut)
+static void ApplicationDirectory(char *sOut)
 {
-	strcpy(sOut, GetProgramPath());
+	strcpy(sOut, GetApplicationPath());
 	sOut[LastIndexOf(sOut, '\\') + 1] = '\0';
 }
 
@@ -83,7 +83,7 @@ OpenWithDialog::OpenWithDialog(const char *sFile, const DataDocument *pDocument,
 
 	//Only what has an extension can be remembered, and applications start by themselves.
 	const char *sExtension = FileAssociations::ExtensionOf(sFile);
-	const bool bKind = sExtension[0] && strcmpi(sExtension, PROGRAM_EXTENSION + 1) != 0;
+	const bool bKind = sExtension[0] && strcmpi(sExtension, APPLICATION_EXTENSION + 1) != 0;
 	if(bKind)
 	{
 		snprintf(sText, sizeof(sText), "Always use this app for .%s files", sExtension);
@@ -116,7 +116,7 @@ OpenWithDialog::OpenWithDialog(const char *sFile, const DataDocument *pDocument,
 	this->SetCancelButton(&this->Cancel);
 
 	//The applications for this kind of file first, then those for the others.
-	this->AddApps(FileAssociations::ProgramsFor(pDocument, sFile));
+	this->AddApps(FileAssociations::ApplicationsFor(pDocument, sFile));
 	const DataNode *pList = pDocument->Find("associations");
 	for(const DataNode *pItem = pList ? pList->First() : NULL; pItem; pItem = pItem->Next())
 	{
@@ -138,15 +138,15 @@ OpenWithDialog::~OpenWithDialog(void)
 
 int OpenWithDialog::AddApp(const char *sName)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	char sShown[FILE_MAX_NAME];
-	if(!FindInstalledProgram(sName, sPath))
+	if(!FindInstalledApplication(sName, sPath))
 	{
 		return -1;
 	}
 	for(int iApp = 0; iApp < this->Apps.Count(); iApp++)
 	{
-		if(FileAssociations::SameProgram((const char *)this->Apps.ItemTag(iApp), sName))
+		if(FileAssociations::SameApplication((const char *)this->Apps.ItemTag(iApp), sName))
 		{
 			return iApp;
 		}
@@ -157,7 +157,7 @@ int OpenWithDialog::AddApp(const char *sName)
 		return -1;
 	}
 	ShownName(sName, sShown);
-	const int iApp = this->Apps.Add(sShown, sKept, ICON_PROGRAM);
+	const int iApp = this->Apps.Add(sShown, sKept, ICON_APPLICATION);
 	if(iApp < 0)
 	{
 		free(sKept);
@@ -165,9 +165,9 @@ int OpenWithDialog::AddApp(const char *sName)
 	return iApp;
 }
 
-void OpenWithDialog::AddApps(const DataNode *pPrograms)
+void OpenWithDialog::AddApps(const DataNode *pApplications)
 {
-	for(const DataNode *pValue = FileAssociations::FirstValue(pPrograms); pValue; pValue = FileAssociations::NextValue(pPrograms, pValue))
+	for(const DataNode *pValue = FileAssociations::FirstValue(pApplications); pValue; pValue = FileAssociations::NextValue(pApplications, pValue))
 	{
 		if(pValue->Text())
 		{
@@ -188,31 +188,31 @@ void OpenWithDialog::OnActivated(Component *pSender)
 
 void OpenWithDialog::OnSearch(Component *pSender)
 {
-	char sFolder[PROGRAM_MAX_PATH];
-	ProgramFolder(sFolder);
+	char sDirectory[APPLICATION_MAX_PATH];
+	ApplicationDirectory(sDirectory);
 	OpenFileDialog Dialog;
 	Dialog.SetText("Search for app");
-	Dialog.SetFolder(sFolder);
-	Dialog.SetExtension(PROGRAM_EXTENSION);
+	Dialog.SetDirectory(sDirectory);
+	Dialog.SetExtension(APPLICATION_EXTENSION);
 	if(Dialog.ShowDialog(this) != DIALOG_OK)
 	{
 		return;
 	}
 	const char *sPath = Dialog.FileName();
-	if(strcmpi(FileAssociations::ExtensionOf(sPath), PROGRAM_EXTENSION + 1) != 0)
+	if(strcmpi(FileAssociations::ExtensionOf(sPath), APPLICATION_EXTENSION + 1) != 0)
 	{
-		MessageBox::Show(this, "Apps are " PROGRAM_EXTENSION " files.", "Search for app", MB_OK, ICON_WARNING);
+		MessageBox::Show(this, "Apps are " APPLICATION_EXTENSION " files.", "Search for app", MB_OK, ICON_WARNING);
 		return;
 	}
 
 	//One next to this application goes by its name alone, which also works when TediOS is on another disk.
 	char sName[FILE_MAX_NAME];
 	ShownName(sPath, sName);
-	const uint uFolder = NameOf(sPath) - sPath;
-	char sItsFolder[PROGRAM_MAX_PATH];
-	memcpy(sItsFolder, sPath, uFolder);
-	sItsFolder[uFolder] = '\0';
-	const int iApp = this->AddApp((strcmpi(sFolder, sItsFolder) == 0) ? sName : sPath);
+	const uint uDirectory = NameOf(sPath) - sPath;
+	char sItsDirectory[APPLICATION_MAX_PATH];
+	memcpy(sItsDirectory, sPath, uDirectory);
+	sItsDirectory[uDirectory] = '\0';
+	const int iApp = this->AddApp((strcmpi(sDirectory, sItsDirectory) == 0) ? sName : sPath);
 	if(iApp >= 0)
 	{
 		this->Apps.SetSelectedIndex(iApp);
@@ -226,7 +226,7 @@ void OpenWithDialog::OnSearch(Component *pSender)
 bool OpenWithDialog::AskWith(Form *pOwner, const char *sFile, const DataDocument *pDocument, bool bCanKeep, char *sOut)
 {
 	OpenWithDialog Dialog(sFile, pDocument, bCanKeep);
-	if(Dialog.ShowDialog(pOwner) != DIALOG_OK || !Dialog.Selected() || !FindInstalledProgram(Dialog.Selected(), sOut))
+	if(Dialog.ShowDialog(pOwner) != DIALOG_OK || !Dialog.Selected() || !FindInstalledApplication(Dialog.Selected(), sOut))
 	{
 		return false;
 	}
@@ -274,34 +274,34 @@ bool OpenWithDialog::Find(Form *pOwner, const char *sFile, char *sOut)
 OpenWithMenu::OpenWithMenu(void)
 {
 	this->pOwner = NULL;
-	this->pPrograms = NULL;
-	this->pProgramsItem = NULL;
+	this->pApplications = NULL;
+	this->pApplicationsItem = NULL;
 	this->pAskItem = NULL;
 	this->sFile[0] = '\0';
-	this->sProgram[0] = '\0';
+	this->sApplication[0] = '\0';
 	this->uCount = 0;
 }
 
 OpenWithMenu::~OpenWithMenu(void)
 {
 	//The menu itself may be gone already, only the paths are left to free.
-	this->FreePrograms();
+	this->FreeProcesses();
 }
 
-void OpenWithMenu::FreePrograms(void)
+void OpenWithMenu::FreeProcesses(void)
 {
-	for(uint uProgram = 0; uProgram < this->uCount; uProgram++)
+	for(uint uApplication = 0; uApplication < this->uCount; uApplication++)
 	{
-		free(this->sPaths[uProgram]);
+		free(this->sPaths[uApplication]);
 	}
 	this->uCount = 0;
 }
 
 void OpenWithMenu::AddTo(ContextMenu *pMenu)
 {
-	this->pPrograms = pMenu->AddSubMenu("Open &with");
-	for(this->pProgramsItem = pMenu->First(); this->pProgramsItem->SubMenu() != this->pPrograms;
-		this->pProgramsItem = pMenu->Next(this->pProgramsItem))
+	this->pApplications = pMenu->AddSubMenu("Open &with");
+	for(this->pApplicationsItem = pMenu->First(); this->pApplicationsItem->SubMenu() != this->pApplications;
+		this->pApplicationsItem = pMenu->Next(this->pApplicationsItem))
 	{
 	}
 	this->pAskItem = pMenu->Add("Open wit&h...", this, &OpenWithMenu::OnAsk);
@@ -312,37 +312,37 @@ void OpenWithMenu::SetFile(Form *pOwner, const char *sFile)
 {
 	this->pOwner = pOwner;
 	snprintf(this->sFile, sizeof(this->sFile), "%s", sFile ? sFile : "");
-	this->pPrograms->Clear();
-	this->FreePrograms();
+	this->pApplications->Clear();
+	this->FreeProcesses();
 	if(this->sFile[0])
 	{
 		DataDocument Document;
 		char sWhy[ASSOCIATIONS_WHY_SIZE];
 		FileAssociations::Load(&Document, sWhy);	//With a mistake in it there are none. "Open with..." says what it is.
-		const DataNode *pNames = FileAssociations::ProgramsFor(&Document, this->sFile);
+		const DataNode *pNames = FileAssociations::ApplicationsFor(&Document, this->sFile);
 		for(const DataNode *pName = FileAssociations::FirstValue(pNames); pName; pName = FileAssociations::NextValue(pNames, pName))
 		{
 			if(pName->Text())
 			{
-				this->AddProgram(pName->Text());
+				this->AddApplication(pName->Text());
 			}
 		}
 	}
-	this->pProgramsItem->SetEnabled(this->pPrograms->First() != NULL);
+	this->pApplicationsItem->SetEnabled(this->pApplications->First() != NULL);
 	this->pAskItem->SetEnabled(this->sFile[0] != '\0');
 }
 
-void OpenWithMenu::AddProgram(const char *sName)
+void OpenWithMenu::AddApplication(const char *sName)
 {
 	char sShown[FILE_MAX_NAME];
-	char sPath[PROGRAM_MAX_PATH];
-	if(this->uCount == OPENWITH_MAX_PROGRAMS)
+	char sPath[APPLICATION_MAX_PATH];
+	if(this->uCount == OPENWITH_MAX_APPLICATIONS)
 	{
 		return;
 	}
-	char *sKept = FindInstalledProgram(sName, sPath) ? CopyOf(sPath) : NULL;
+	char *sKept = FindInstalledApplication(sName, sPath) ? CopyOf(sPath) : NULL;
 	ShownName(sName, sShown);
-	MenuItem *pItem = this->pPrograms->Add(sShown, this, &OpenWithMenu::OnProgram);
+	MenuItem *pItem = this->pApplications->Add(sShown, this, &OpenWithMenu::OnApplication);
 	pItem->SetEnabled(sKept != NULL);	//One that is not there is gray.
 	if(sKept)
 	{
@@ -351,15 +351,15 @@ void OpenWithMenu::AddProgram(const char *sName)
 	}
 }
 
-void OpenWithMenu::OnProgram(Component *pSender)
+void OpenWithMenu::OnApplication(Component *pSender)
 {
-	strcpy(this->sProgram, (const char *)((MenuItem *)pSender)->Tag());
+	strcpy(this->sApplication, (const char *)((MenuItem *)pSender)->Tag());
 	this->Chosen.Raise(this);
 }
 
 void OpenWithMenu::OnAsk(Component *pSender)
 {
-	if(OpenWithDialog::Ask(this->pOwner, this->sFile, this->sProgram))
+	if(OpenWithDialog::Ask(this->pOwner, this->sFile, this->sApplication))
 	{
 		this->Chosen.Raise(this);
 	}

@@ -14,7 +14,7 @@ namespace FileTransfer.Protocol
 
     public sealed record RemoteEntry(string Name, RemoteAttributes Attributes, uint Size, DateTime? Created, DateTime? Modified)
     {
-        public bool IsFolder => Attributes.HasFlag(RemoteAttributes.Folder);
+        public bool IsDirectory => Attributes.HasFlag(RemoteAttributes.Directory);
         public bool IsReadOnly => Attributes.HasFlag(RemoteAttributes.ReadOnly);
     }
 
@@ -36,8 +36,8 @@ namespace FileTransfer.Protocol
     /// <summary>Paths on TediOS: "C:\Folder\File.txt".</summary>
     public static class RemotePath
     {
-        public static string Combine(string folder, string name)
-            => folder.EndsWith('\\') ? folder + name : folder + "\\" + name;
+        public static string Combine(string directory, string name)
+            => directory.EndsWith('\\') ? directory + name : directory + "\\" + name;
 
         public static string GetParent(string path)
         {

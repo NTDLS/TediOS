@@ -508,7 +508,7 @@ void Form::OnDesktopChanged(uint uWindow)
 {
 }
 
-void Form::OnConsoleChanged(uint uProgramId)
+void Form::OnConsoleChanged(uint uProcessId)
 {
 }
 

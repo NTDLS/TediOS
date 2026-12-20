@@ -48,7 +48,7 @@ private:
 	CubeView View;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	CubeForm Main;
 	return Application::Run(&Main);

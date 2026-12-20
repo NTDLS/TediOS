@@ -13,7 +13,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "../../../Common/UI/Canvas.h"
 #include "../../../Common/UI/Dialogs.h"
@@ -253,7 +253,7 @@ static void ShowMouse(const MOUSEEVENT *pEvent)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	const char *sArguments = GetArguments();
 	uint uWidth = 0;

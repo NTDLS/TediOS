@@ -117,7 +117,7 @@ void PacketServer::Reap(bool bWait)
 		}
 		//Waiting frees the stack of the thread. It ended, or ends right after it set uFinished.
 		int iExitCode;
-		if(WaitThread(pSession->uThread, bWait ? WAIT_FOREVER : 1000, &iExitCode) == PROGRAM_RUNNING)
+		if(WaitThread(pSession->uThread, bWait ? WAIT_FOREVER : 1000, &iExitCode) == PROCESS_RUNNING)
 		{
 			continue; //Later.
 		}

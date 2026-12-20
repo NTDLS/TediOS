@@ -40,7 +40,7 @@ static void CopyText(char *sOut, uint uSize, const char *sText)
 }
 
 //The directory that a path is in, without the \ at the end: "C:\Apps" of "C:\Apps\DESKTOP.BXE", "C:" of "C:\File".
-static void ParentFolder(const char *sPath, char *sOut, uint uSize)
+static void ParentDirectory(const char *sPath, char *sOut, uint uSize)
 {
 	CopyText(sOut, uSize, sPath);
 	const int iSlash = LastIndexOf(sOut, '\\');
@@ -73,20 +73,20 @@ static uint ParseColor(const char *sText, uint uDefault)
 
 uint DesktopFiles::Color(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
-	DesktopFiles::Folder(DESKTOP_SETTINGS, sPath);
+	char sPath[APPLICATION_MAX_PATH];
+	DesktopFiles::Directory(DESKTOP_SETTINGS, sPath);
 	DataDocument Settings;
 	return Settings.Load(sPath) ? ParseColor(Settings.GetText("color", ""), COLOR_DESKTOP) : COLOR_DESKTOP;
 }
 
-void DesktopFiles::Folder(const char *sSub, char *sOut)
+void DesktopFiles::Directory(const char *sSub, char *sOut)
 {
 	//The disk and directory above the directory of Desktop: "C:" of "C:\Apps\DESKTOP.BXE".
-	char sApps[PROGRAM_MAX_PATH];
-	char sRoot[PROGRAM_MAX_PATH];
-	ParentFolder(GetProgramPath(), sApps, sizeof(sApps));
-	ParentFolder(sApps, sRoot, sizeof(sRoot));
-	snprintf(sOut, PROGRAM_MAX_PATH, "%s\\AppData\\Desktop", sRoot);
+	char sApps[APPLICATION_MAX_PATH];
+	char sRoot[APPLICATION_MAX_PATH];
+	ParentDirectory(GetApplicationPath(), sApps, sizeof(sApps));
+	ParentDirectory(sApps, sRoot, sizeof(sRoot));
+	snprintf(sOut, APPLICATION_MAX_PATH, "%s\\AppData\\Desktop", sRoot);
 
 	SYSFILEINFO Info;
 	if(!FileSystem::GetFileInfo(sOut, &Info))
@@ -95,8 +95,8 @@ void DesktopFiles::Folder(const char *sSub, char *sOut)
 	}
 	if(sSub)
 	{
-		strncat(sOut, "\\", PROGRAM_MAX_PATH - strlen(sOut) - 1);
-		strncat(sOut, sSub, PROGRAM_MAX_PATH - strlen(sOut) - 1);
+		strncat(sOut, "\\", APPLICATION_MAX_PATH - strlen(sOut) - 1);
+		strncat(sOut, sSub, APPLICATION_MAX_PATH - strlen(sOut) - 1);
 	}
 }
 
@@ -119,12 +119,12 @@ bool DesktopFiles::LoadShortcut(const char *sPath, Shortcut *pOut, char *sError,
 		return false;
 	}
 	CopyText(pOut->sName, sizeof(pOut->sName), Document.GetText("name", ""));
-	CopyText(pOut->sProgram, sizeof(pOut->sProgram), Document.GetText("program", ""));
+	CopyText(pOut->sApplication, sizeof(pOut->sApplication), Document.GetText("program", ""));
 	CopyText(pOut->sArguments, sizeof(pOut->sArguments), Document.GetText("arguments", ""));
-	CopyText(pOut->sFolder, sizeof(pOut->sFolder), Document.GetText("folder", ""));
+	CopyText(pOut->sDirectory, sizeof(pOut->sDirectory), Document.GetText("folder", ""));
 	CopyText(pOut->sIcon, sizeof(pOut->sIcon), Document.GetText("icon", ""));
-	Trim(pOut->sProgram);
-	if(!pOut->sProgram[0])
+	Trim(pOut->sApplication);
+	if(!pOut->sApplication[0])
 	{
 		snprintf(sError, uErrorSize, "%s does not say which application to start: it needs \"program:\".", sPath);
 		return false;
@@ -153,16 +153,16 @@ static void ShortcutIcon(DesktopEntry *pEntry, const char *sIcon, int iSize)
 		pEntry->pIcon = FindIcon(sIcon, iSize);
 		return;
 	}
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	if(sIcon[0] && sIcon[1] == ':')
 	{
 		CopyText(sPath, sizeof(sPath), sIcon);
 	}
 	else
 	{
-		char sFolder[PROGRAM_MAX_PATH];
-		ParentFolder(pEntry->sPath, sFolder, sizeof(sFolder));
-		snprintf(sPath, sizeof(sPath), "%s\\%s", sFolder, sIcon);
+		char sDirectory[APPLICATION_MAX_PATH];
+		ParentDirectory(pEntry->sPath, sDirectory, sizeof(sDirectory));
+		snprintf(sPath, sizeof(sPath), "%s\\%s", sDirectory, sIcon);
 	}
 	Image *pImage = new Image();
 	if(pImage->Load(sPath))
@@ -181,9 +181,9 @@ static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSi
 {
 	const char *sDefaultIcon = "Document";
 	CopyText(pEntry->sLabel, sizeof(pEntry->sLabel), pInfo->sName);
-	if(pInfo->uAttributes & FILEATTRIB_FOLDER)
+	if(pInfo->uAttributes & FILEATTRIB_DIRECTORY)
 	{
-		pEntry->uKind = ENTRY_FOLDER;
+		pEntry->uKind = ENTRY_DIRECTORY;
 		sDefaultIcon = "Folder";
 	}
 	else if(HasExtension(pInfo->sName, SHORTCUT_EXTENSION))
@@ -205,9 +205,9 @@ static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSi
 		}
 		delete pShortcut;
 	}
-	else if(HasExtension(pInfo->sName, PROGRAM_EXTENSION))
+	else if(HasExtension(pInfo->sName, APPLICATION_EXTENSION))
 	{
-		pEntry->uKind = ENTRY_PROGRAM;
+		pEntry->uKind = ENTRY_APPLICATION;
 		sDefaultIcon = "Window";
 	}
 	else
@@ -223,16 +223,16 @@ static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSi
 //Directories first, then by the label.
 static bool Before(const DesktopEntry *pA, const DesktopEntry *pB)
 {
-	const bool bFolderA = (pA->uKind == ENTRY_FOLDER);
-	const bool bFolderB = (pB->uKind == ENTRY_FOLDER);
-	if(bFolderA != bFolderB)
+	const bool bDirectoryA = (pA->uKind == ENTRY_DIRECTORY);
+	const bool bDirectoryB = (pB->uKind == ENTRY_DIRECTORY);
+	if(bDirectoryA != bDirectoryB)
 	{
-		return bFolderA;
+		return bDirectoryA;
 	}
 	return strcmpi(pA->sLabel, pB->sLabel) < 0;
 }
 
-DesktopEntry *DesktopFiles::ReadEntries(const char *sFolder, int iIconSize, uint *pCount)
+DesktopEntry *DesktopFiles::ReadEntries(const char *sDirectory, int iIconSize, uint *pCount)
 {
 	*pCount = 0;
 	SYSFILEINFO *pFiles = (SYSFILEINFO *)malloc(FILES_PER_READ * sizeof(SYSFILEINFO));
@@ -243,7 +243,7 @@ DesktopEntry *DesktopFiles::ReadEntries(const char *sFolder, int iIconSize, uint
 	DesktopEntry *pEntries = NULL;
 	uint uPosition = 0;
 	uint uFiles;
-	while((uFiles = FileSystem::ReadFolder(sFolder, &uPosition, pFiles, FILES_PER_READ)) != 0 && uFiles != FILE_ERROR)
+	while((uFiles = FileSystem::ReadDirectory(sDirectory, &uPosition, pFiles, FILES_PER_READ)) != 0 && uFiles != FILE_ERROR)
 	{
 		DesktopEntry *pNew = (DesktopEntry *)realloc(pEntries, (*pCount + uFiles) * sizeof(DesktopEntry));
 		if(!pNew)
@@ -256,7 +256,7 @@ DesktopEntry *DesktopFiles::ReadEntries(const char *sFolder, int iIconSize, uint
 			const SYSFILEINFO *pInfo = &pFiles[uFile];
 			DesktopEntry *pEntry = &pEntries[*pCount];
 			memset(pEntry, 0, sizeof(DesktopEntry));
-			snprintf(pEntry->sPath, sizeof(pEntry->sPath), "%s\\%s", sFolder, pInfo->sName);
+			snprintf(pEntry->sPath, sizeof(pEntry->sPath), "%s\\%s", sDirectory, pInfo->sName);
 			CopyText(pEntry->sFile, sizeof(pEntry->sFile), pInfo->sName);
 			pEntry->iColumn = -1;
 			pEntry->iRow = -1;
@@ -282,7 +282,7 @@ DesktopEntry *DesktopFiles::ReadEntries(const char *sFolder, int iIconSize, uint
 }
 
 //Adds the files in a directory to the hash, and those in its directories down to uDepth.
-static uint AddSignature(const char *sFolder, uint uDepth, uint uHash)
+static uint AddSignature(const char *sDirectory, uint uDepth, uint uHash)
 {
 	SYSFILEINFO *pFiles = (SYSFILEINFO *)malloc(FILES_PER_READ * sizeof(SYSFILEINFO));
 	if(!pFiles)
@@ -291,7 +291,7 @@ static uint AddSignature(const char *sFolder, uint uDepth, uint uHash)
 	}
 	uint uPosition = 0;
 	uint uFiles;
-	while((uFiles = FileSystem::ReadFolder(sFolder, &uPosition, pFiles, FILES_PER_READ)) != 0 && uFiles != FILE_ERROR)
+	while((uFiles = FileSystem::ReadDirectory(sDirectory, &uPosition, pFiles, FILES_PER_READ)) != 0 && uFiles != FILE_ERROR)
 	{
 		for(uint uFile = 0; uFile < uFiles; uFile++)
 		{
@@ -306,10 +306,10 @@ static uint AddSignature(const char *sFolder, uint uDepth, uint uHash)
 			{
 				uHash = uHash * 33 + pTime[i];
 			}
-			if(uDepth > 0 && (pInfo->uAttributes & FILEATTRIB_FOLDER))
+			if(uDepth > 0 && (pInfo->uAttributes & FILEATTRIB_DIRECTORY))
 			{
-				char sPath[PROGRAM_MAX_PATH];
-				snprintf(sPath, sizeof(sPath), "%s\\%s", sFolder, pInfo->sName);
+				char sPath[APPLICATION_MAX_PATH];
+				snprintf(sPath, sizeof(sPath), "%s\\%s", sDirectory, pInfo->sName);
 				uHash = AddSignature(sPath, uDepth - 1, uHash * 33 + 1) * 33 + 2; //So that a file that moves to another directory counts.
 			}
 		}
@@ -318,11 +318,11 @@ static uint AddSignature(const char *sFolder, uint uDepth, uint uHash)
 	return uHash;
 }
 
-uint DesktopFiles::Signature(const char *sSub, bool bSubFolders)
+uint DesktopFiles::Signature(const char *sSub, bool bSubDirectories)
 {
-	char sFolder[PROGRAM_MAX_PATH];
-	DesktopFiles::Folder(sSub, sFolder);
-	return AddSignature(sFolder, bSubFolders ? MAX_MENU_DEPTH - 1 : 0, 5381);
+	char sDirectory[APPLICATION_MAX_PATH];
+	DesktopFiles::Directory(sSub, sDirectory);
+	return AddSignature(sDirectory, bSubDirectories ? MAX_MENU_DEPTH - 1 : 0, 5381);
 }
 
 void DesktopFiles::FreeEntries(DesktopEntry *pEntries, uint uCount)
@@ -336,37 +336,37 @@ void DesktopFiles::FreeEntries(DesktopEntry *pEntries, uint uCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Starts an application, in sFolder when it is not "". sProgram is a name found like the shell finds it, or a path.
-static bool StartIn(const char *sProgram, const char *sArguments, const char *sFolder, Form *pOwner, Taskbar *pTaskbar)
+//Starts an application, in sDirectory when it is not "". sApplication is a name found like the shell finds it, or a path.
+static bool StartIn(const char *sApplication, const char *sArguments, const char *sDirectory, Form *pOwner, Taskbar *pTaskbar)
 {
-	char sPath[PROGRAM_MAX_PATH];
-	char sText[PROGRAM_MAX_PATH + 96];
-	if(!FindProgram(sProgram, sPath))
+	char sPath[APPLICATION_MAX_PATH];
+	char sText[APPLICATION_MAX_PATH + 96];
+	if(!FindApplication(sApplication, sPath))
 	{
-		snprintf(sText, sizeof(sText), "There is no application \"%s\".", sProgram);
+		snprintf(sText, sizeof(sText), "There is no application \"%s\".", sApplication);
 		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
 		return false;
 	}
 
-	char sKept[PROGRAM_MAX_PATH];
-	CopyText(sKept, sizeof(sKept), GetCurrentFolder());
-	if(sFolder[0] && !SetCurrentFolder(sFolder))
+	char sKept[APPLICATION_MAX_PATH];
+	CopyText(sKept, sizeof(sKept), GetCurrentDirectory());
+	if(sDirectory[0] && !SetCurrentDirectory(sDirectory))
 	{
-		snprintf(sText, sizeof(sText), "The directory %s is not there.", sFolder);
+		snprintf(sText, sizeof(sText), "The directory %s is not there.", sDirectory);
 		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
 		return false;
 	}
 	uint uId = 0;
-	const uint uResult = StartProgram(sPath, sArguments, &uId);
-	if(sFolder[0] && sKept[0])
+	const uint uResult = StartApplication(sPath, sArguments, &uId);
+	if(sDirectory[0] && sKept[0])
 	{
-		SetCurrentFolder(sKept);
+		SetCurrentDirectory(sKept);
 	}
 
-	if(uResult != PROGRAM_EXITED)
+	if(uResult != PROCESS_EXITED)
 	{
-		snprintf(sText, sizeof(sText), "%s %s", sPath, (uResult == PROGRAM_WRONG_VERSION) ? "was built for another version of TediOS."
-			: (uResult == PROGRAM_NO_MEMORY) ? "needs more memory than there is." : "could not be started.");
+		snprintf(sText, sizeof(sText), "%s %s", sPath, (uResult == PROCESS_WRONG_VERSION) ? "was built for another version of TediOS."
+			: (uResult == PROCESS_NO_MEMORY) ? "needs more memory than there is." : "could not be started.");
 		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
 		return false;
 	}
@@ -383,11 +383,11 @@ bool DesktopFiles::Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTask
 		{
 			//Read again: it may have changed since it was displayed.
 			Shortcut *pShortcut = new Shortcut;
-			char sError[PROGRAM_MAX_PATH + 96];
+			char sError[APPLICATION_MAX_PATH + 96];
 			bool bStarted = false;
 			if(LoadShortcut(pEntry->sPath, pShortcut, sError, sizeof(sError)))
 			{
-				bStarted = StartIn(pShortcut->sProgram, pShortcut->sArguments, pShortcut->sFolder, pOwner, pTaskbar);
+				bStarted = StartIn(pShortcut->sApplication, pShortcut->sArguments, pShortcut->sDirectory, pOwner, pTaskbar);
 			}
 			else
 			{
@@ -396,21 +396,21 @@ bool DesktopFiles::Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTask
 			delete pShortcut;
 			return bStarted;
 		}
-		case ENTRY_FOLDER:
+		case ENTRY_DIRECTORY:
 			return StartIn("EXPLORE", pEntry->sPath, "", pOwner, pTaskbar);
-		case ENTRY_PROGRAM:
+		case ENTRY_APPLICATION:
 			return StartIn(pEntry->sPath, "", "", pOwner, pTaskbar);
 	}
-	char sProgram[PROGRAM_MAX_PATH];
-	return OpenWithDialog::Find(pOwner, pEntry->sPath, sProgram)
-		&& OpenWith(sProgram, pEntry->sPath, pOwner, pTaskbar);
+	char sApplication[APPLICATION_MAX_PATH];
+	return OpenWithDialog::Find(pOwner, pEntry->sPath, sApplication)
+		&& OpenWith(sApplication, pEntry->sPath, pOwner, pTaskbar);
 }
 
-bool DesktopFiles::OpenWith(const char *sProgram, const char *sFile, Form *pOwner, Taskbar *pTaskbar)
+bool DesktopFiles::OpenWith(const char *sApplication, const char *sFile, Form *pOwner, Taskbar *pTaskbar)
 {
-	char sArguments[PROGRAM_MAX_ARGUMENTS];
+	char sArguments[APPLICATION_MAX_ARGUMENTS];
 	snprintf(sArguments, sizeof(sArguments), "\"%s\"", sFile);
-	return StartIn(sProgram, sArguments, "", pOwner, pTaskbar);
+	return StartIn(sApplication, sArguments, "", pOwner, pTaskbar);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

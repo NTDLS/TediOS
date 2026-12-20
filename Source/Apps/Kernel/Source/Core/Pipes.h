@@ -23,7 +23,7 @@ typedef struct _tag_Pipe {
 	uint uWriterId;
 	uint uWaiters;			//Threads in Read(): it is not freed until they are done.
 	bool bEnded;			//The process exited. Nothing comes any more.
-	uint uResult;			//PROGRAMRESULT
+	uint uResult;			//PROCESSRESULT
 	int iExitCode;
 	WAITQUEUE Changed;
 	uint uFirst;			//In Text, which starts again at its end.
@@ -36,7 +36,7 @@ typedef struct _tag_Pipe {
 } PIPE;
 
 namespace Pipes {
-	//Like StartProgram() in Loader.H.
+	//Like StartApplication() in Loader.H.
 	uint Start(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId);
 	uint Read(uint uId, void *pOut, uint uBytes, uint uTimeout);	//See SYS_PIPE_READ.
 	uint Close(uint uId, int *pExitCode);							//See SYS_PIPE_CLOSE.
@@ -47,7 +47,7 @@ namespace Pipes {
 	uint GetInput(void *pOut, uint uBytes);
 
 	void WriterEnded(PIPE *pPipe, uint uResult, int iExitCode);
-	void CloseReader(uint uProgramId);			//It has ended: so do the processes that it reads from.
+	void CloseReader(uint uProcessId);			//It has ended: so do the processes that it reads from.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

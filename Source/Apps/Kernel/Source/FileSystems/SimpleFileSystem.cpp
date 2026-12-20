@@ -26,7 +26,7 @@
 SimpleFileSystem *SFS = NULL;
 
 #define MAP_ENTRIES_PER_SECTOR		(SECTOR_SIZE / sizeof(uint))
-#define FOLDER_ENTRIES_PER_SECTOR	(SECTOR_SIZE / sizeof(INDEXENTRY))
+#define DIRECTORY_ENTRIES_PER_SECTOR	(SECTOR_SIZE / sizeof(INDEXENTRY))
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -53,7 +53,7 @@ static void EntryToInfo(const INDEXENTRY *pEntry, SYSFILEINFO *pOut)
 	memcpy(pOut->sName, pEntry->sName, FILE_MAX_NAME);
 	pOut->sName[FILE_MAX_NAME - 1] = '\0';
 	pOut->uAttributes = pEntry->uAttributes;
-	pOut->uSize = (pEntry->uAttributes & FILEATTRIB_FOLDER) ? 0 : pEntry->uSize;
+	pOut->uSize = (pEntry->uAttributes & FILEATTRIB_DIRECTORY) ? 0 : pEntry->uSize;
 	pOut->Created = pEntry->Created;
 	pOut->Modified = pEntry->Modified;
 }
@@ -63,11 +63,11 @@ static void EntryToInfo(const INDEXENTRY *pEntry, SYSFILEINFO *pOut)
 bool SimpleFileSystem::Initialize(void)
 {
 	this->uDiskCount = 0;
-	this->pFolderDisk = NULL;
+	this->pDirectoryDisk = NULL;
 	this->pMove = NULL;
 	this->pData = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
-	this->pFolder = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
-	if(!this->pData || !this->pFolder)
+	this->pDirectory = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
+	if(!this->pData || !this->pDirectory)
 	{
 		return false;
 	}
@@ -215,7 +215,7 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 			{
 				SYSFILEINFO Info;
 				sPath[uLength] = '\0';
-				if(!this->GetFileInfo(sPath, &Info) && !this->CreateFolder(sPath))
+				if(!this->GetFileInfo(sPath, &Info) && !this->CreateDirectory(sPath))
 				{
 					printf("\nFailed to create %s on the boot disk.\n", sPath);
 					return false;
@@ -546,9 +546,9 @@ void SimpleFileSystem::UnmountDisk(SFSENUMDISK *pDisk)
 		}
 	}
 
-	if(this->pFolderDisk == pDisk)
+	if(this->pDirectoryDisk == pDisk)
 	{
-		this->pFolderDisk = NULL;
+		this->pDirectoryDisk = NULL;
 	}
 
 	pDisk->cIdentifier = 0;
@@ -894,7 +894,7 @@ bool SimpleFileSystem::FreeChain(SFSENUMDISK *pDisk, uint uFirstBlock)
 	uint uBlock = uFirstBlock;
 
 	//The blocks can be used for something else from now on.
-	this->pFolderDisk = NULL;
+	this->pDirectoryDisk = NULL;
 
 	while(uBlock != SFSMAP_END)
 	{
@@ -942,26 +942,26 @@ bool SimpleFileSystem::FreeChain(SFSENUMDISK *pDisk, uint uFirstBlock)
 	Directories
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Makes sure that this->pFolder holds a block of a directory.
-bool SimpleFileSystem::LoadFolder(SFSENUMDISK *pDisk, uint uBlock)
+//Makes sure that this->pDirectory holds a block of a directory.
+bool SimpleFileSystem::LoadDirectory(SFSENUMDISK *pDisk, uint uBlock)
 {
-	if(this->pFolderDisk == pDisk && this->uFolderBlock == uBlock)
+	if(this->pDirectoryDisk == pDisk && this->uDirectoryBlock == uBlock)
 	{
 		return true;
 	}
 
-	this->pFolderDisk = NULL;
+	this->pDirectoryDisk = NULL;
 	if(!this->IsFileBlock(pDisk, uBlock))
 	{
 		return this->Fail(SFSERROR_DAMAGED);
 	}
-	if(!this->ReadBlock(pDisk, uBlock, this->pFolder))
+	if(!this->ReadBlock(pDisk, uBlock, this->pDirectory))
 	{
 		return false;
 	}
 
-	this->pFolderDisk = pDisk;
-	this->uFolderBlock = uBlock;
+	this->pDirectoryDisk = pDisk;
+	this->uDirectoryBlock = uBlock;
 	return true;
 }
 
@@ -969,11 +969,11 @@ bool SimpleFileSystem::LoadFolder(SFSENUMDISK *pDisk, uint uBlock)
 
 bool SimpleFileSystem::ReadEntry(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, INDEXENTRY *pOut)
 {
-	if(!this->LoadFolder(pDisk, pLocation->uBlock))
+	if(!this->LoadDirectory(pDisk, pLocation->uBlock))
 	{
 		return false;
 	}
-	memcpy(pOut, &((INDEXENTRY *)this->pFolder)[pLocation->uIndex], sizeof(INDEXENTRY));
+	memcpy(pOut, &((INDEXENTRY *)this->pDirectory)[pLocation->uIndex], sizeof(INDEXENTRY));
 	return true;
 }
 
@@ -981,18 +981,18 @@ bool SimpleFileSystem::ReadEntry(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, IND
 //Only writes the sector that contains the entry, so that an entry is never half written.
 bool SimpleFileSystem::WriteEntry(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, const INDEXENTRY *pEntry)
 {
-	if(!this->LoadFolder(pDisk, pLocation->uBlock))
+	if(!this->LoadDirectory(pDisk, pLocation->uBlock))
 	{
 		return false;
 	}
 
-	const uint uSector = pLocation->uIndex / FOLDER_ENTRIES_PER_SECTOR;
-	memcpy(&((INDEXENTRY *)this->pFolder)[pLocation->uIndex], pEntry, sizeof(INDEXENTRY));
+	const uint uSector = pLocation->uIndex / DIRECTORY_ENTRIES_PER_SECTOR;
+	memcpy(&((INDEXENTRY *)this->pDirectory)[pLocation->uIndex], pEntry, sizeof(INDEXENTRY));
 
 	if(!this->WriteSectors(pDisk, (pLocation->uBlock * pDisk->SB.uSectorsPerBlock) + uSector, 1,
-		this->pFolder + (uSector * SECTOR_SIZE)))
+		this->pDirectory + (uSector * SECTOR_SIZE)))
 	{
-		this->pFolderDisk = NULL; //It no longer matches the disk.
+		this->pDirectoryDisk = NULL; //It no longer matches the disk.
 		return this->Fail(SFSERROR_DISK_ERROR);
 	}
 
@@ -1012,24 +1012,24 @@ void SimpleFileSystem::BuildEntry(INDEXENTRY *pEntry, const char *sName, ushort 
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//uFolder is the first block of the directory.
-bool SimpleFileSystem::FindEntry(SFSENUMDISK *pDisk, uint uFolder, const char *sName, SFSLOCATION *pLocation, INDEXENTRY *pOut)
+//uDirectory is the first block of the directory.
+bool SimpleFileSystem::FindEntry(SFSENUMDISK *pDisk, uint uDirectory, const char *sName, SFSLOCATION *pLocation, INDEXENTRY *pOut)
 {
 	const uint uEntriesPerBlock = pDisk->SB.uBlockSize / sizeof(INDEXENTRY);
 
-	uint uBlock = uFolder;
+	uint uBlock = uDirectory;
 	for(uint uCount = 0; uBlock != SFSMAP_END; uCount++)
 	{
 		if(uCount > pDisk->SB.uTotalBlocks)
 		{
 			return this->Fail(SFSERROR_DAMAGED); //The blocks form a circle.
 		}
-		if(!this->LoadFolder(pDisk, uBlock))
+		if(!this->LoadDirectory(pDisk, uBlock))
 		{
 			return false;
 		}
 
-		INDEXENTRY *pEntries = (INDEXENTRY *)this->pFolder;
+		INDEXENTRY *pEntries = (INDEXENTRY *)this->pDirectory;
 		for(uint uIndex = 0; uIndex < uEntriesPerBlock; uIndex++)
 		{
 			if((pEntries[uIndex].uAttributes & FILEATTRIB_USED)
@@ -1053,26 +1053,26 @@ bool SimpleFileSystem::FindEntry(SFSENUMDISK *pDisk, uint uFolder, const char *s
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Adds an entry to a directory. Uses a free entry if there is one, otherwise the directory gets another block.
-bool SimpleFileSystem::AddEntry(SFSENUMDISK *pDisk, uint uFolder, const INDEXENTRY *pEntry, SFSLOCATION *pLocation)
+bool SimpleFileSystem::AddEntry(SFSENUMDISK *pDisk, uint uDirectory, const INDEXENTRY *pEntry, SFSLOCATION *pLocation)
 {
 	const uint uEntriesPerBlock = pDisk->SB.uBlockSize / sizeof(INDEXENTRY);
 
-	uint uLastBlock = uFolder;
-	uint uBlock = uFolder;
+	uint uLastBlock = uDirectory;
+	uint uBlock = uDirectory;
 	for(uint uCount = 0; uBlock != SFSMAP_END; uCount++)
 	{
 		if(uCount > pDisk->SB.uTotalBlocks)
 		{
 			return this->Fail(SFSERROR_DAMAGED); //The blocks form a circle.
 		}
-		if(!this->LoadFolder(pDisk, uBlock))
+		if(!this->LoadDirectory(pDisk, uBlock))
 		{
 			return false;
 		}
 
 		for(uint uIndex = 0; uIndex < uEntriesPerBlock; uIndex++)
 		{
-			if(!(((INDEXENTRY *)this->pFolder)[uIndex].uAttributes & FILEATTRIB_USED))
+			if(!(((INDEXENTRY *)this->pDirectory)[uIndex].uAttributes & FILEATTRIB_USED))
 			{
 				pLocation->uBlock = uBlock;
 				pLocation->uIndex = uIndex;
@@ -1093,11 +1093,11 @@ bool SimpleFileSystem::AddEntry(SFSENUMDISK *pDisk, uint uFolder, const INDEXENT
 		return false;
 	}
 
-	this->pFolderDisk = NULL;
-	memset(this->pFolder, 0, pDisk->SB.uBlockSize);
-	memcpy(this->pFolder, pEntry, sizeof(INDEXENTRY));
+	this->pDirectoryDisk = NULL;
+	memset(this->pDirectory, 0, pDisk->SB.uBlockSize);
+	memcpy(this->pDirectory, pEntry, sizeof(INDEXENTRY));
 
-	if(!this->WriteBlock(pDisk, uNewBlock, this->pFolder)
+	if(!this->WriteBlock(pDisk, uNewBlock, this->pDirectory)
 		|| !this->SetMap(pDisk, uNewBlock, SFSMAP_END)
 		|| !this->SetMap(pDisk, uLastBlock, uNewBlock))
 	{
@@ -1114,8 +1114,8 @@ bool SimpleFileSystem::AddEntry(SFSENUMDISK *pDisk, uint uFolder, const INDEXENT
 	Finds the directory that contains the last part of the path, and copies that last part to sName (FILE_MAX_NAME
 		characters). The last part does not need to exist. sName is empty for the root directory.
 */
-//uAvoidFolder is the first block of a directory that the path must not go through.
-bool SimpleFileSystem::FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *uFolder, char *sName, uint uAvoidFolder)
+//uAvoidDirectory is the first block of a directory that the path must not go through.
+bool SimpleFileSystem::FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *uDirectory, char *sName, uint uAvoidDirectory)
 {
 	if(!(*pDisk = this->GetDisk(sPath)))
 	{
@@ -1127,7 +1127,7 @@ bool SimpleFileSystem::FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *
 		sPath += 2;
 	}
 
-	*uFolder = (*pDisk)->SB.uRootBlock;
+	*uDirectory = (*pDisk)->SB.uRootBlock;
 	sName[0] = '\0';
 
 	while(true)
@@ -1146,16 +1146,16 @@ bool SimpleFileSystem::FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *
 		{
 			SFSLOCATION Location;
 			INDEXENTRY Entry;
-			if(!this->FindEntry(*pDisk, *uFolder, sName, &Location, &Entry))
+			if(!this->FindEntry(*pDisk, *uDirectory, sName, &Location, &Entry))
 			{
 				return this->Fail(this->uLastError == SFSERROR_NOT_FOUND ? SFSERROR_PATH_NOT_FOUND : this->uLastError);
 			}
-			if(!(Entry.uAttributes & FILEATTRIB_FOLDER))
+			if(!(Entry.uAttributes & FILEATTRIB_DIRECTORY))
 			{
 				return this->Fail(SFSERROR_PATH_NOT_FOUND);
 			}
-			*uFolder = Entry.uFirstBlock;
-			if(*uFolder == uAvoidFolder)
+			*uDirectory = Entry.uFirstBlock;
+			if(*uDirectory == uAvoidDirectory)
 			{
 				return this->Fail(SFSERROR_INTO_ITSELF);
 			}
@@ -1184,10 +1184,10 @@ bool SimpleFileSystem::FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *
 //Finds an existing file or directory. The root directory has no entry, so one is made up with pLocation->uBlock = 0.
 bool SimpleFileSystem::FindPath(const char *sPath, SFSENUMDISK **pDisk, SFSLOCATION *pLocation, INDEXENTRY *pOut)
 {
-	uint uFolder;
+	uint uDirectory;
 	char sName[FILE_MAX_NAME];
 
-	if(!this->FindParent(sPath, pDisk, &uFolder, sName))
+	if(!this->FindParent(sPath, pDisk, &uDirectory, sName))
 	{
 		return false;
 	}
@@ -1196,27 +1196,27 @@ bool SimpleFileSystem::FindPath(const char *sPath, SFSENUMDISK **pDisk, SFSLOCAT
 	{
 		memset(pLocation, 0, sizeof(SFSLOCATION));
 		memset(pOut, 0, sizeof(INDEXENTRY));
-		pOut->uAttributes = FILEATTRIB_USED | FILEATTRIB_FOLDER;
-		pOut->uFirstBlock = uFolder;
+		pOut->uAttributes = FILEATTRIB_USED | FILEATTRIB_DIRECTORY;
+		pOut->uFirstBlock = uDirectory;
 		return true;
 	}
 
-	return this->FindEntry(*pDisk, uFolder, sName, pLocation, pOut);
+	return this->FindEntry(*pDisk, uDirectory, sName, pLocation, pOut);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SimpleFileSystem::CreateFolder(const char *sPath)
+bool SimpleFileSystem::CreateDirectory(const char *sPath)
 {
 	this->uLastError = SFSERROR_NONE;
 
 	SFSENUMDISK *pDisk;
 	SFSLOCATION Location;
 	INDEXENTRY Entry;
-	uint uFolder;
+	uint uDirectory;
 	char sName[FILE_MAX_NAME];
 
-	if(!this->FindParent(sPath, &pDisk, &uFolder, sName))
+	if(!this->FindParent(sPath, &pDisk, &uDirectory, sName))
 	{
 		return false;
 	}
@@ -1224,7 +1224,7 @@ bool SimpleFileSystem::CreateFolder(const char *sPath)
 	{
 		return false;
 	}
-	if(sName[0] == '\0' || this->FindEntry(pDisk, uFolder, sName, &Location, &Entry))
+	if(sName[0] == '\0' || this->FindEntry(pDisk, uDirectory, sName, &Location, &Entry))
 	{
 		return this->Fail(SFSERROR_EXISTS);
 	}
@@ -1246,8 +1246,8 @@ bool SimpleFileSystem::CreateFolder(const char *sPath)
 		return false;
 	}
 
-	this->BuildEntry(&Entry, sName, FILEATTRIB_FOLDER, uNewBlock);
-	if(!this->AddEntry(pDisk, uFolder, &Entry, &Location))
+	this->BuildEntry(&Entry, sName, FILEATTRIB_DIRECTORY, uNewBlock);
+	if(!this->AddEntry(pDisk, uDirectory, &Entry, &Location))
 	{
 		uint uError = this->uLastError;
 		this->SetMap(pDisk, uNewBlock, SFSMAP_FREE);
@@ -1290,11 +1290,11 @@ bool SimpleFileSystem::Rename(const char *sFrom, const char *sTo)
 	}
 
 	SFSENUMDISK *pToDisk;
-	uint uFolder;
+	uint uDirectory;
 	char sName[FILE_MAX_NAME];
-	const uint uAvoidFolder = (Entry.uAttributes & FILEATTRIB_FOLDER) ? Entry.uFirstBlock : SFS_NO_BLOCK;
+	const uint uAvoidDirectory = (Entry.uAttributes & FILEATTRIB_DIRECTORY) ? Entry.uFirstBlock : SFS_NO_BLOCK;
 
-	if(!this->FindParent(sTo, &pToDisk, &uFolder, sName, uAvoidFolder))
+	if(!this->FindParent(sTo, &pToDisk, &uDirectory, sName, uAvoidDirectory))
 	{
 		return false;
 	}
@@ -1309,7 +1309,7 @@ bool SimpleFileSystem::Rename(const char *sFrom, const char *sTo)
 
 	SFSLOCATION Existing;
 	INDEXENTRY Other;
-	if(this->FindEntry(pDisk, uFolder, sName, &Existing, &Other))
+	if(this->FindEntry(pDisk, uDirectory, sName, &Existing, &Other))
 	{
 		if(Existing.uBlock != Location.uBlock || Existing.uIndex != Location.uIndex)
 		{
@@ -1334,7 +1334,7 @@ bool SimpleFileSystem::Rename(const char *sFrom, const char *sTo)
 	strcpy(Moved.sName, sName);
 
 	SFSLOCATION NewLocation;
-	if(!this->AddEntry(pDisk, uFolder, &Moved, &NewLocation))
+	if(!this->AddEntry(pDisk, uDirectory, &Moved, &NewLocation))
 	{
 		return false;
 	}
@@ -1417,7 +1417,7 @@ uint SimpleFileSystem::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SimpleFileSystem::DeleteFolder(const char *sPath)
+bool SimpleFileSystem::DeleteDirectory(const char *sPath)
 {
 	this->uLastError = SFSERROR_NONE;
 
@@ -1433,9 +1433,9 @@ bool SimpleFileSystem::DeleteFolder(const char *sPath)
 	{
 		return false;
 	}
-	if(!(Entry.uAttributes & FILEATTRIB_FOLDER))
+	if(!(Entry.uAttributes & FILEATTRIB_DIRECTORY))
 	{
-		return this->Fail(SFSERROR_NOT_FOLDER);
+		return this->Fail(SFSERROR_NOT_DIRECTORY);
 	}
 	if(Location.uBlock == 0)
 	{
@@ -1448,7 +1448,7 @@ bool SimpleFileSystem::DeleteFolder(const char *sPath)
 
 	uint uPosition = 0;
 	SYSFILEINFO Info;
-	uint uCount = this->ReadFolderBlocks(pDisk, Entry.uFirstBlock, &uPosition, &Info, 1);
+	uint uCount = this->ReadDirectoryBlocks(pDisk, Entry.uFirstBlock, &uPosition, &Info, 1);
 	if(uCount != 0)
 	{
 		return (uCount == FILE_ERROR) ? false : this->Fail(SFSERROR_NOT_EMPTY);
@@ -1461,7 +1461,7 @@ bool SimpleFileSystem::DeleteFolder(const char *sPath)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint SimpleFileSystem::ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
+uint SimpleFileSystem::ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
 {
 	this->uLastError = SFSERROR_NONE;
 
@@ -1473,23 +1473,23 @@ uint SimpleFileSystem::ReadFolder(const char *sPath, uint *uPosition, SYSFILEINF
 	{
 		return FILE_ERROR;
 	}
-	if(!(Entry.uAttributes & FILEATTRIB_FOLDER))
+	if(!(Entry.uAttributes & FILEATTRIB_DIRECTORY))
 	{
-		this->Fail(SFSERROR_NOT_FOLDER);
+		this->Fail(SFSERROR_NOT_DIRECTORY);
 		return FILE_ERROR;
 	}
 
-	return this->ReadFolderBlocks(pDisk, Entry.uFirstBlock, uPosition, pOut, uMaxCount);
+	return this->ReadDirectoryBlocks(pDisk, Entry.uFirstBlock, uPosition, pOut, uMaxCount);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //*uPosition counts all entries of the directory, including the free ones.
-uint SimpleFileSystem::ReadFolderBlocks(SFSENUMDISK *pDisk, uint uFolder, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
+uint SimpleFileSystem::ReadDirectoryBlocks(SFSENUMDISK *pDisk, uint uDirectory, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
 {
 	const uint uEntriesPerBlock = pDisk->SB.uBlockSize / sizeof(INDEXENTRY);
 	uint uCount = 0;
 
-	uint uBlock = uFolder;
+	uint uBlock = uDirectory;
 	for(uint uFirst = 0; uBlock != SFSMAP_END && uCount < uMaxCount; uFirst += uEntriesPerBlock)
 	{
 		if(uFirst / uEntriesPerBlock > pDisk->SB.uTotalBlocks)
@@ -1500,14 +1500,14 @@ uint SimpleFileSystem::ReadFolderBlocks(SFSENUMDISK *pDisk, uint uFolder, uint *
 
 		if(*uPosition < uFirst + uEntriesPerBlock)
 		{
-			if(!this->LoadFolder(pDisk, uBlock))
+			if(!this->LoadDirectory(pDisk, uBlock))
 			{
 				return FILE_ERROR;
 			}
 
 			while(*uPosition < uFirst + uEntriesPerBlock && uCount < uMaxCount)
 			{
-				INDEXENTRY *pEntry = &((INDEXENTRY *)this->pFolder)[*uPosition - uFirst];
+				INDEXENTRY *pEntry = &((INDEXENTRY *)this->pDirectory)[*uPosition - uFirst];
 				if(pEntry->uAttributes & FILEATTRIB_USED)
 				{
 					EntryToInfo(pEntry, &pOut[uCount++]);
@@ -1534,7 +1534,7 @@ uint SimpleFileSystem::ReadFolderBlocks(SFSENUMDISK *pDisk, uint uFolder, uint *
 FILEHANDLE *SimpleFileSystem::GetHandle(uint uHandle)
 {
 	if(uHandle < 1 || uHandle > this->uFileCount || !this->Files[uHandle - 1].pDisk
-		|| this->Files[uHandle - 1].uProgram != CurrentProcessId())
+		|| this->Files[uHandle - 1].uProcess != CurrentProcessId())
 	{
 		this->Fail(SFSERROR_INVALID_PARAMETER);
 		return NULL;
@@ -1569,7 +1569,7 @@ uint SimpleFileSystem::OpenFile(const char *sPath, uint uMode)
 	SFSENUMDISK *pDisk;
 	SFSLOCATION Location;
 	INDEXENTRY Entry;
-	uint uFolder;
+	uint uDirectory;
 	char sName[FILE_MAX_NAME];
 
 	if(!(uMode & (FILE_READ | FILE_WRITE))
@@ -1588,24 +1588,24 @@ uint SimpleFileSystem::OpenFile(const char *sPath, uint uMode)
 		return this->Fail(SFSERROR_TOO_MANY_FILES);
 	}
 
-	if(!this->FindParent(sPath, &pDisk, &uFolder, sName))
+	if(!this->FindParent(sPath, &pDisk, &uDirectory, sName))
 	{
 		return 0;
 	}
 	if(sName[0] == '\0')
 	{
-		return this->Fail(SFSERROR_IS_FOLDER);
+		return this->Fail(SFSERROR_IS_DIRECTORY);
 	}
 	if((uMode & FILE_WRITE) && !this->IsWritable(pDisk))
 	{
 		return 0;
 	}
 
-	if(this->FindEntry(pDisk, uFolder, sName, &Location, &Entry))
+	if(this->FindEntry(pDisk, uDirectory, sName, &Location, &Entry))
 	{
-		if(Entry.uAttributes & FILEATTRIB_FOLDER)
+		if(Entry.uAttributes & FILEATTRIB_DIRECTORY)
 		{
-			return this->Fail(SFSERROR_IS_FOLDER);
+			return this->Fail(SFSERROR_IS_DIRECTORY);
 		}
 		if((uMode & FILE_WRITE) && (Entry.uAttributes & FILEATTRIB_READONLY))
 		{
@@ -1636,7 +1636,7 @@ uint SimpleFileSystem::OpenFile(const char *sPath, uint uMode)
 		this->uLastError = SFSERROR_NONE;
 
 		this->BuildEntry(&Entry, sName, 0, 0);
-		if(!this->AddEntry(pDisk, uFolder, &Entry, &Location))
+		if(!this->AddEntry(pDisk, uDirectory, &Entry, &Location))
 		{
 			return 0;
 		}
@@ -1645,7 +1645,7 @@ uint SimpleFileSystem::OpenFile(const char *sPath, uint uMode)
 	FILEHANDLE *pFile = &this->Files[uFile];
 	memset(pFile, 0, sizeof(FILEHANDLE));
 	pFile->pDisk = pDisk;
-	pFile->uProgram = CurrentProcessId();
+	pFile->uProcess = CurrentProcessId();
 	pFile->uMode = uMode;
 	pFile->Location = Location;
 	pFile->uFirstBlock = Entry.uFirstBlock;
@@ -1675,7 +1675,7 @@ void SimpleFileSystem::CloseAllFiles(uint uProcess)
 {
 	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{
-		if(this->Files[uFile].uProgram == uProcess)
+		if(this->Files[uFile].uProcess == uProcess)
 		{
 			this->Files[uFile].pDisk = NULL;
 		}
@@ -2013,9 +2013,9 @@ bool SimpleFileSystem::DeleteFile(const char *sPath)
 	{
 		return false;
 	}
-	if(Entry.uAttributes & FILEATTRIB_FOLDER)
+	if(Entry.uAttributes & FILEATTRIB_DIRECTORY)
 	{
-		return this->Fail(SFSERROR_IS_FOLDER);
+		return this->Fail(SFSERROR_IS_DIRECTORY);
 	}
 	if(Entry.uAttributes & FILEATTRIB_READONLY)
 	{

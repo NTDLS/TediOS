@@ -5,7 +5,7 @@
 /*
     The Forms library: forms and controls for applications on a desktop, see "Documentation/Forms/Design.md". An application
         that uses it names the directory in its Build.bat, and Imaging, which it draws pictures with:
-        BuildProgram.bat "%~dp0" NAME Forms Imaging
+        BuildApplication.bat "%~dp0" NAME Forms Imaging
 
         #include "../../../Common/Forms/Forms.h"
 
@@ -22,7 +22,7 @@
             Label Hello;
         };
 
-        extern "C" int ProgramMain(void)
+        extern "C" int ApplicationMain(void)
         {
             MainForm Main;
             return Application::Run(&Main);

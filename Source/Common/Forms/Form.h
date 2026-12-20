@@ -100,8 +100,8 @@ protected:
 	virtual void OnDesktopChanged(uint uWindow);
 	//Only for the owner of the desktop: the Windows key was pressed, in any window.
 	virtual void OnMenuKey(void);
-	//A console that the application hosts changed, uProgramId runs on it. Give it to ConsoleView::ConsoleChanged().
-	virtual void OnConsoleChanged(uint uProgramId);
+	//A console that the application hosts changed, uProcessId runs on it. Give it to ConsoleView::ConsoleChanged().
+	virtual void OnConsoleChanged(uint uProcessId);
 
 	//Drag and drop in the form. A handler of ItemDrag calls DoDragDrop(): until the button is released, the control
 	//under the mouse that allows a drop gets DragOver, where SetDragEffect() says what a drop there does. When the

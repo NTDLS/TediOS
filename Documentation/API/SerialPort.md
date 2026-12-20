@@ -3,11 +3,11 @@
 `API/SerialPort.h`. COM1 and COM2, at 115,200 bits per second, 8 bits, no parity, 1 stop bit.
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/sprintf.H"
 
 //Sends back all that comes in on COM2.
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	SerialPort Port;
 	if(!Port.Open(1))

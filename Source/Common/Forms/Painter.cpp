@@ -329,9 +329,9 @@ static const char *IconName(uint uIcon)
 {
 	switch(uIcon)
 	{
-		case ICON_FOLDER: return "Folder";
+		case ICON_DIRECTORY: return "Folder";
 		case ICON_FILE: return "Document";
-		case ICON_PROGRAM: return "Window";
+		case ICON_APPLICATION: return "Window";
 		case ICON_DISK: return "HardDisk";
 		case ICON_CD: return "CDROM";
 		case ICON_INFORMATION: return "Information";
@@ -359,16 +359,16 @@ void Painter::DrawIcon(int iX, int iY, uint uIcon)
 
 	switch(uIcon)
 	{
-		case ICON_FOLDER:
+		case ICON_DIRECTORY:
 			this->FillRect(iX + 1, iY + 2, 6, 2, RGB(222, 178, 60));
 			this->FillRect(iX + 1, iY + 4, 14, 10, RGB(248, 208, 96));
 			this->DrawRect(iX + 1, iY + 4, 14, 10, RGB(200, 150, 40));
 			break;
 		case ICON_FILE:
-		case ICON_PROGRAM:
+		case ICON_APPLICATION:
 			this->FillRect(iX + 3, iY + 1, 10, 14, COLOR_WINDOW);
 			this->DrawRect(iX + 3, iY + 1, 10, 14, RGB(110, 110, 110));
-			if(uIcon == ICON_PROGRAM)
+			if(uIcon == ICON_APPLICATION)
 			{
 				this->FillRect(iX + 4, iY + 2, 8, 3, COLOR_TITLE);
 				this->FillRect(iX + 5, iY + 7, 6, 1, RGB(110, 110, 110));

@@ -52,7 +52,7 @@ struct _tag_Desktop;
 
 typedef struct _tag_Kernel_Window {
 	uint uId;
-	uint uProgramId;
+	uint uProcessId;
 	struct _tag_Desktop *pDesktop;
 	int iX;
 	int iY;
@@ -61,8 +61,8 @@ typedef struct _tag_Kernel_Window {
 	uint uFlags;				//WINDOW_*
 	uint uState;				//WINDOWSTATE_*
 	char sTitle[WINDOW_TITLE_SIZE];
-	uint *pPixels;				//uWidth * uHeight, line by line. The process draws in them too, at uProgramPixels.
-	uintptr_t uProgramPixels;
+	uint *pPixels;				//uWidth * uHeight, line by line. The process draws in them too, at uProcessPixels.
+	uintptr_t uProcessPixels;
 	struct _tag_Kernel_Window *pAbove; //The next one up, NULL for the top one.
 } KWINDOW;
 
@@ -86,7 +86,7 @@ typedef struct _tag_Desktop {
 } DESKTOP;
 
 typedef struct _tag_Event_Queue {
-	uint uProgramId;
+	uint uProcessId;
 	WINDOWEVENT Events[MAX_EVENTS]; //The oldest one first.
 	uint uCount;
 	WAITQUEUE Queue;			//Woken for every new event.
@@ -153,8 +153,8 @@ static KWINDOW *GetWindow(uint uId, bool bOwner)
 	{
 		return NULL;
 	}
-	const uint uProgramId = CurrentProcessId();
-	if(pWindow->uProgramId == uProgramId || (bOwner && pWindow->pDesktop->uOwnerId == uProgramId))
+	const uint uProcessId = CurrentProcessId();
+	if(pWindow->uProcessId == uProcessId || (bOwner && pWindow->pDesktop->uOwnerId == uProcessId))
 	{
 		return pWindow;
 	}
@@ -185,10 +185,10 @@ static void CopyTitle(char *sOut, const char *sIn)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Events.
 
-static EVENTQUEUE *GetQueue(uint uProgramId, bool bCreate)
+static EVENTQUEUE *GetQueue(uint uProcessId, bool bCreate)
 {
 	EVENTQUEUE *pQueue = gQueues;
-	while(pQueue && pQueue->uProgramId != uProgramId)
+	while(pQueue && pQueue->uProcessId != uProcessId)
 	{
 		pQueue = pQueue->pNext;
 	}
@@ -197,7 +197,7 @@ static EVENTQUEUE *GetQueue(uint uProgramId, bool bCreate)
 		pQueue = (EVENTQUEUE *)calloc(1, sizeof(EVENTQUEUE));
 		if(pQueue)
 		{
-			pQueue->uProgramId = uProgramId;
+			pQueue->uProcessId = uProcessId;
 			pQueue->pNext = gQueues;
 			gQueues = pQueue;
 		}
@@ -211,9 +211,9 @@ static bool IsMove(const WINDOWEVENT *pEvent)
 }
 
 //Puts an event in the queue of a process. Movements of the mouse in a row become one event.
-static void Post(uint uProgramId, const WINDOWEVENT *pEvent)
+static void Post(uint uProcessId, const WINDOWEVENT *pEvent)
 {
-	EVENTQUEUE *pQueue = GetQueue(uProgramId, true);
+	EVENTQUEUE *pQueue = GetQueue(uProcessId, true);
 	if(!pQueue)
 	{
 		return; //Without memory, the event is lost.
@@ -242,7 +242,7 @@ static void PostSimple(const KWINDOW *pWindow, uint uType, uint uData)
 	Event.uType = uType;
 	Event.uWindow = pWindow->uId;
 	Event.uData = uData;
-	Post(pWindow->uProgramId, &Event);
+	Post(pWindow->uProcessId, &Event);
 }
 
 //Tells the owner of the desktop that something about one of its windows changed, for the taskbar.
@@ -457,7 +457,7 @@ static void SetActive(DESKTOP *pDesktop, KWINDOW *pWindow)
 	}
 	if(pDesktop->pActive)
 	{
-		if(Mouse->Captor() == pDesktop->pActive->uProgramId)
+		if(Mouse->Captor() == pDesktop->pActive->uProcessId)
 		{
 			Mouse->EndCapture();
 		}
@@ -519,20 +519,20 @@ static void Forget(KWINDOW *pWindow)
 }
 
 //Memory for the pixels of a window of the current process, black. Returns where the kernel has it, NULL without memory.
-static uint *AllocPixels(uint uWidth, uint uHeight, uintptr_t *pProgramPixels)
+static uint *AllocPixels(uint uWidth, uint uHeight, uintptr_t *pProcessPixels)
 {
 	PROCESS *pProcess = CurrentProcess();
 	const uint uBytes = uWidth * uHeight * sizeof(uint);
-	uint *pPixels = (uint *)Paging_MapShared(pProcess->pDirectory, uBytes, pProgramPixels);
+	uint *pPixels = (uint *)Paging_MapShared(pProcess->pDirectory, uBytes, pProcessPixels);
 	pProcess->uWindowBytes += pPixels ? uBytes : 0;
 	return pPixels;
 }
 
-static void FreePixels(uintptr_t uProgramPixels, uint uWidth, uint uHeight)
+static void FreePixels(uintptr_t uProcessPixels, uint uWidth, uint uHeight)
 {
 	PROCESS *pProcess = CurrentProcess();
 	const uint uBytes = uWidth * uHeight * sizeof(uint);
-	Paging_UnmapShared(pProcess->pDirectory, uProgramPixels, uBytes);
+	Paging_UnmapShared(pProcess->pDirectory, uProcessPixels, uBytes);
 	pProcess->uWindowBytes -= uBytes;
 }
 
@@ -608,7 +608,7 @@ static void RouteMouse(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
 	Event.iScreenY = pMouse->iY;
 	Event.Mouse.iX -= pTarget->iX;
 	Event.Mouse.iY -= pTarget->iY;
-	Post(pTarget->uProgramId, &Event);
+	Post(pTarget->uProcessId, &Event);
 
 	if(pMouse->uButtons == 0)
 	{
@@ -634,7 +634,7 @@ static void RouteKey(DESKTOP *pDesktop, const KEYPRESS *pKey)
 		Event.uType = WINDOWEVENT_KEY;
 		Event.uWindow = pDesktop->pActive->uId;
 		memcpy(&Event.Key, pKey, sizeof(KEYPRESS));
-		Post(pDesktop->pActive->uProgramId, &Event);
+		Post(pDesktop->pActive->uProcessId, &Event);
 	}
 }
 
@@ -811,7 +811,7 @@ uint Desktops::List(SYSWINDOWINFO *pOut, uint uMaxCount)
 		{
 			SYSWINDOWINFO *pInfo = &pOut[uIndex];
 			pInfo->uWindow = pWindow->uId;
-			pInfo->uProgramId = pWindow->uProgramId;
+			pInfo->uProcessId = pWindow->uProcessId;
 			pInfo->iX = pWindow->iX;
 			pInfo->iY = pWindow->iY;
 			pInfo->uWidth = pWindow->uWidth;
@@ -829,7 +829,7 @@ uint Desktops::List(SYSWINDOWINFO *pOut, uint uMaxCount)
 static void CloseDesktop(DESKTOP *pDesktop)
 {
 	Serial->Log("Desktop %u has closed", pDesktop->uId);
-	KillDesktopPrograms(pDesktop->uId);
+	KillDesktopProcesses(pDesktop->uId);
 	while(pDesktop->pBottom)
 	{
 		KWINDOW *pWindow = pDesktop->pBottom;
@@ -851,9 +851,9 @@ static void CloseDesktop(DESKTOP *pDesktop)
 	free(pDesktop);
 }
 
-void Desktops::CloseProgram(uint uProgramId)
+void Desktops::CloseProcess(uint uProcessId)
 {
-	if(Mouse->Captor() == uProgramId)
+	if(Mouse->Captor() == uProcessId)
 	{
 		Mouse->EndCapture();
 	}
@@ -863,7 +863,7 @@ void Desktops::CloseProgram(uint uProgramId)
 		while(pWindow)
 		{
 			KWINDOW *pNext = pWindow->pAbove;
-			if(pWindow->uProgramId == uProgramId)
+			if(pWindow->uProcessId == uProcessId)
 			{
 				FreeWindow(pWindow);
 			}
@@ -872,7 +872,7 @@ void Desktops::CloseProgram(uint uProgramId)
 	}
 
 	DESKTOP *pDesktop = gDesktops;
-	while(pDesktop && pDesktop->uOwnerId != uProgramId)
+	while(pDesktop && pDesktop->uOwnerId != uProcessId)
 	{
 		pDesktop = pDesktop->pNext;
 	}
@@ -884,7 +884,7 @@ void Desktops::CloseProgram(uint uProgramId)
 	//Last, because closing windows tells the owner of the desktop.
 	for(EVENTQUEUE **ppLink = &gQueues; *ppLink; ppLink = &(*ppLink)->pNext)
 	{
-		if((*ppLink)->uProgramId == uProgramId)
+		if((*ppLink)->uProcessId == uProcessId)
 		{
 			EVENTQUEUE *pQueue = *ppLink;
 			*ppLink = pQueue->pNext;
@@ -894,11 +894,11 @@ void Desktops::CloseProgram(uint uProgramId)
 	}
 }
 
-uint Desktops::ActiveProgram(VCONSOLE *pConsole)
+uint Desktops::ActiveProcess(VCONSOLE *pConsole)
 {
 	DESKTOP *pDesktop = pConsole ? pConsole->pDesktop : NULL;
 	KWINDOW *pActive = pDesktop ? pDesktop->pActive : NULL;
-	return pActive ? pActive->uProgramId : 0;
+	return pActive ? pActive->uProcessId : 0;
 }
 
 uint Desktops::CurrentConsole(void)
@@ -907,12 +907,12 @@ uint Desktops::CurrentConsole(void)
 	return pDesktop ? pDesktop->pConsole->uIndex : 0;
 }
 
-void Desktops::ConsoleChanged(uint uHostId, uint uProgramId)
+void Desktops::ConsoleChanged(uint uHostId, uint uProcessId)
 {
 	WINDOWEVENT Event;
 	memset(&Event, 0, sizeof(Event));
 	Event.uType = WINDOWEVENT_CONSOLE;
-	Event.uData = uProgramId;
+	Event.uData = uProcessId;
 	if(FindProcess(uHostId)) //Else its queue would stay forever.
 	{
 		Post(uHostId, &Event);
@@ -925,7 +925,7 @@ void Desktops::AskToClose(void)
 	{
 		for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
 		{
-			if(pWindow->uProgramId != pDesktop->uOwnerId)
+			if(pWindow->uProcessId != pDesktop->uOwnerId)
 			{
 				PostSimple(pWindow, WINDOWEVENT_CLOSE, 0);
 			}
@@ -933,13 +933,13 @@ void Desktops::AskToClose(void)
 	}
 }
 
-bool Desktops::HasProgramWindows(void)
+bool Desktops::HasProcessWindows(void)
 {
 	for(const DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
 	{
 		for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
 		{
-			if(pWindow->uProgramId != pDesktop->uOwnerId)
+			if(pWindow->uProcessId != pDesktop->uOwnerId)
 			{
 				return true;
 			}
@@ -970,8 +970,8 @@ uint Desktops::CreateWindow(const WINDOWCREATE *pIn)
 	}
 
 	KWINDOW *pWindow = (KWINDOW *)calloc(1, sizeof(KWINDOW));
-	uintptr_t uProgramPixels = 0;
-	uint *pPixels = pWindow ? AllocPixels(pIn->uWidth, pIn->uHeight, &uProgramPixels) : NULL;
+	uintptr_t uProcessPixels = 0;
+	uint *pPixels = pWindow ? AllocPixels(pIn->uWidth, pIn->uHeight, &uProcessPixels) : NULL;
 	if(!pPixels)
 	{
 		if(pWindow)
@@ -983,7 +983,7 @@ uint Desktops::CreateWindow(const WINDOWCREATE *pIn)
 
 	gWindowCount++;
 	pWindow->uId = gNextWindowId++;
-	pWindow->uProgramId = CurrentProcessId();
+	pWindow->uProcessId = CurrentProcessId();
 	pWindow->pDesktop = pDesktop;
 	pWindow->iX = pIn->iX;
 	pWindow->iY = pIn->iY;
@@ -992,7 +992,7 @@ uint Desktops::CreateWindow(const WINDOWCREATE *pIn)
 	pWindow->uFlags = pIn->uFlags & (WINDOW_BOTTOM | WINDOW_TOPMOST | WINDOW_NOTASKBAR | WINDOW_NOACTIVATE);
 	pWindow->uState = WINDOWSTATE_HIDDEN;
 	pWindow->pPixels = pPixels;
-	pWindow->uProgramPixels = uProgramPixels;
+	pWindow->uProcessPixels = uProcessPixels;
 	CopyTitle(pWindow->sTitle, pIn->sTitle);
 	LinkOnTop(pWindow);
 	NotifyOwner(pDesktop, pWindow->uId);
@@ -1006,11 +1006,11 @@ bool Desktops::DestroyWindow(uint uWindow)
 	{
 		return false;
 	}
-	const uintptr_t uProgramPixels = pWindow->uProgramPixels;
+	const uintptr_t uProcessPixels = pWindow->uProcessPixels;
 	const uint uWidth = pWindow->uWidth;
 	const uint uHeight = pWindow->uHeight;
 	FreeWindow(pWindow);
-	FreePixels(uProgramPixels, uWidth, uHeight);
+	FreePixels(uProcessPixels, uWidth, uHeight);
 	return true;
 }
 
@@ -1024,8 +1024,8 @@ bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight
 
 	if(uWidth != pWindow->uWidth || uHeight != pWindow->uHeight)
 	{
-		uintptr_t uProgramPixels = 0;
-		uint *pPixels = AllocPixels(uWidth, uHeight, &uProgramPixels);
+		uintptr_t uProcessPixels = 0;
+		uint *pPixels = AllocPixels(uWidth, uHeight, &uProcessPixels);
 		if(!pPixels)
 		{
 			return false;
@@ -1036,9 +1036,9 @@ bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight
 		{
 			memcpy(pPixels + uLine * uWidth, pWindow->pPixels + uLine * pWindow->uWidth, uCopyWidth * sizeof(uint));
 		}
-		FreePixels(pWindow->uProgramPixels, pWindow->uWidth, pWindow->uHeight);
+		FreePixels(pWindow->uProcessPixels, pWindow->uWidth, pWindow->uHeight);
 		pWindow->pPixels = pPixels;
-		pWindow->uProgramPixels = uProgramPixels;
+		pWindow->uProcessPixels = uProcessPixels;
 	}
 
 	//Where it was, and where it is now.
@@ -1074,7 +1074,7 @@ static void ChangeState(KWINDOW *pWindow, uint uState)
 	DESKTOP *pDesktop = pWindow->pDesktop;
 	const bool bWasVisible = IsVisible(pWindow);
 	pWindow->uState = uState;
-	if(pWindow->uProgramId != CurrentProcessId())
+	if(pWindow->uProcessId != CurrentProcessId())
 	{
 		PostSimple(pWindow, WINDOWEVENT_STATE, uState); //The owner of the desktop changed it.
 	}
@@ -1141,7 +1141,7 @@ bool Desktops::Activate(uint uWindow)
 uintptr_t Desktops::GetPixels(uint uWindow)
 {
 	const KWINDOW *pWindow = GetWindow(uWindow, false);
-	return pWindow ? pWindow->uProgramPixels : 0;
+	return pWindow ? pWindow->uProcessPixels : 0;
 }
 
 bool Desktops::Draw(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)

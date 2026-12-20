@@ -76,7 +76,7 @@ private:
 	int iModePanel;
 	bool bWasModified;		//To change the title only when it changes.
 
-	char sPath[PROGRAM_MAX_PATH];	//Empty for a new file that was never saved.
+	char sPath[APPLICATION_MAX_PATH];	//Empty for a new file that was never saved.
 	char sFind[NOTEPAD_MAX_FIND];
 	char sReplace[NOTEPAD_MAX_FIND];
 };

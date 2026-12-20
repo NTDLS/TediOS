@@ -17,16 +17,16 @@
 #define CLIENT_WIDTH	540
 #define CLIENT_HEIGHT	390
 #define MARGIN			12
-#define TAG_FOLDER		((void *)1)
+#define TAG_DIRECTORY	((void *)1)
 #define TAG_FILE		((void *)2)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Directory and name: "C:\" and "A" is "C:\A", "C:\B" and "A" is "C:\B\A".
-static void JoinPath(char *sOut, const char *sFolder, const char *sName)
+static void JoinPath(char *sOut, const char *sDirectory, const char *sName)
 {
-	const uint uLength = strlen(sFolder);
-	snprintf(sOut, PROGRAM_MAX_PATH, (uLength && sFolder[uLength - 1] == '\\') ? "%s%s" : "%s\\%s", sFolder, sName);
+	const uint uLength = strlen(sDirectory);
+	snprintf(sOut, APPLICATION_MAX_PATH, (uLength && sDirectory[uLength - 1] == '\\') ? "%s%s" : "%s\\%s", sDirectory, sName);
 }
 
 //"C:\A\B" is "C:\A", "C:\A" is "C:\", "C:\" stays.
@@ -49,10 +49,10 @@ static void ParentOf(char *sPath)
 	sPath[(iLast == iFirst) ? iLast + 1 : iLast] = 0;
 }
 
-static bool IsFolder(const char *sPath)
+static bool IsDirectory(const char *sPath)
 {
 	SYSFILEINFO Info;
-	return FileSystem::GetFileInfo(sPath, &Info) && (Info.uAttributes & FILEATTRIB_FOLDER);
+	return FileSystem::GetFileInfo(sPath, &Info) && (Info.uAttributes & FILEATTRIB_DIRECTORY);
 }
 
 static bool EndsWith(const char *sName, const char *sEnd)
@@ -70,7 +70,7 @@ FileDialog::FileDialog(bool bSave)
 	this->bLoading = false;
 	this->bLoaded = false;
 	this->sExtension = NULL;
-	this->sFolder[0] = 0;
+	this->sDirectory[0] = 0;
 	this->sResult[0] = 0;
 	this->SetText(bSave ? "Save as" : "Open");
 	this->SetShowInTaskbar(false);
@@ -78,8 +78,8 @@ FileDialog::FileDialog(bool bSave)
 	this->SetClientSize(CLIENT_WIDTH, CLIENT_HEIGHT);
 	this->SetMinimumSize(420, 300);
 
-	this->FolderLabel.SetText("Disk:");
-	this->FolderLabel.SetLocation(MARGIN, 16);
+	this->DirectoryLabel.SetText("Disk:");
+	this->DirectoryLabel.SetLocation(MARGIN, 16);
 	this->Disks.SetBounds(60, 11, 72, 24);
 	this->Disks.SelectedIndexChanged.Add(this, &FileDialog::OnDisk);
 	this->Up.SetText("&Up");
@@ -110,7 +110,7 @@ FileDialog::FileDialog(bool bSave)
 	this->Cancel.SetAnchor(ANCHOR_RIGHT | ANCHOR_BOTTOM);
 	this->Cancel.SetDialogResult(DIALOG_CANCEL);
 
-	this->Add(&this->FolderLabel);
+	this->Add(&this->DirectoryLabel);
 	this->Add(&this->Disks);
 	this->Add(&this->Up);
 	this->Add(&this->Path);
@@ -124,12 +124,12 @@ FileDialog::FileDialog(bool bSave)
 	this->Activated.Add(this, &FileDialog::OnShown);
 }
 
-void FileDialog::SetFolder(const char *sFolder)
+void FileDialog::SetDirectory(const char *sDirectory)
 {
-	char sFull[PROGRAM_MAX_PATH];
-	if(sFolder && FullPath(sFolder, sFull) && IsFolder(sFull))
+	char sFull[APPLICATION_MAX_PATH];
+	if(sDirectory && FullPath(sDirectory, sFull) && IsDirectory(sFull))
 	{
-		strcpy(this->sFolder, sFull);
+		strcpy(this->sDirectory, sFull);
 	}
 }
 
@@ -146,10 +146,10 @@ void FileDialog::SetFileName(const char *sName)
 	}
 	if(sOnlyName != sName && sName)
 	{
-		char sFolder[PROGRAM_MAX_PATH];
-		strncpy(sFolder, sName, sOnlyName - sName);
-		sFolder[sOnlyName - sName] = 0;
-		this->SetFolder(sFolder);
+		char sDirectory[APPLICATION_MAX_PATH];
+		strncpy(sDirectory, sName, sOnlyName - sName);
+		sDirectory[sOnlyName - sName] = 0;
+		this->SetDirectory(sDirectory);
 	}
 	this->Name.SetText(sOnlyName);
 }
@@ -160,13 +160,13 @@ void FileDialog::OnShown(Component *pSender)
 	if(!this->bLoaded)
 	{
 		this->bLoaded = true;
-		if(!this->sFolder[0])
+		if(!this->sDirectory[0])
 		{
-			strncpy(this->sFolder, GetCurrentFolder(), PROGRAM_MAX_PATH - 1);
-			this->sFolder[PROGRAM_MAX_PATH - 1] = 0;
+			strncpy(this->sDirectory, GetCurrentDirectory(), APPLICATION_MAX_PATH - 1);
+			this->sDirectory[APPLICATION_MAX_PATH - 1] = 0;
 		}
 		this->LoadDisks();
-		this->Load(this->sFolder);
+		this->Load(this->sDirectory);
 		this->Name.Focus();
 		this->Name.SelectAll();
 	}
@@ -190,40 +190,40 @@ void FileDialog::LoadDisks(void)
 	this->bLoading = false;
 }
 
-void FileDialog::Load(const char *sFolder)
+void FileDialog::Load(const char *sDirectory)
 {
-	char sNew[PROGRAM_MAX_PATH];
-	strncpy(sNew, sFolder, PROGRAM_MAX_PATH - 1);
-	sNew[PROGRAM_MAX_PATH - 1] = 0;
+	char sNew[APPLICATION_MAX_PATH];
+	strncpy(sNew, sDirectory, APPLICATION_MAX_PATH - 1);
+	sNew[APPLICATION_MAX_PATH - 1] = 0;
 
 	this->bLoading = true;
 	this->Files.Clear();
-	int iFolders = 0;
+	int iDirectories = 0;
 	uint uPosition = 0;
 	SYSFILEINFO Batch[16];
 	uint uCount;
-	while((uCount = FileSystem::ReadFolder(sNew, &uPosition, Batch, 16)) > 0)
+	while((uCount = FileSystem::ReadDirectory(sNew, &uPosition, Batch, 16)) > 0)
 	{
 		for(uint uItem = 0; uItem < uCount; uItem++)
 		{
 			const SYSFILEINFO *pInfo = &Batch[uItem];
-			const bool bFolder = (pInfo->uAttributes & FILEATTRIB_FOLDER) != 0;
-			if(!bFolder && this->sExtension && !EndsWith(pInfo->sName, this->sExtension))
+			const bool bDirectory = (pInfo->uAttributes & FILEATTRIB_DIRECTORY) != 0;
+			if(!bDirectory && this->sExtension && !EndsWith(pInfo->sName, this->sExtension))
 			{
 				continue;
 			}
 			//In order of the name, the directories first.
-			int iAt = bFolder ? 0 : iFolders;
-			const int iEnd = bFolder ? iFolders : this->Files.Count();
+			int iAt = bDirectory ? 0 : iDirectories;
+			const int iEnd = bDirectory ? iDirectories : this->Files.Count();
 			while(iAt < iEnd && strcmpi(this->Files.ItemText(iAt), pInfo->sName) < 0)
 			{
 				iAt++;
 			}
-			const uint uIcon = bFolder ? ICON_FOLDER : EndsWith(pInfo->sName, PROGRAM_EXTENSION) ? ICON_PROGRAM : ICON_FILE;
-			iAt = this->Files.Insert(iAt, pInfo->sName, bFolder ? TAG_FOLDER : TAG_FILE, uIcon);
-			if(bFolder)
+			const uint uIcon = bDirectory ? ICON_DIRECTORY : EndsWith(pInfo->sName, APPLICATION_EXTENSION) ? ICON_APPLICATION : ICON_FILE;
+			iAt = this->Files.Insert(iAt, pInfo->sName, bDirectory ? TAG_DIRECTORY : TAG_FILE, uIcon);
+			if(bDirectory)
 			{
-				iFolders++;
+				iDirectories++;
 			}
 			else if(iAt >= 0)
 			{
@@ -244,7 +244,7 @@ void FileDialog::Load(const char *sFolder)
 			}
 		}
 	}
-	strcpy(this->sFolder, sNew);
+	strcpy(this->sDirectory, sNew);
 	this->Path.SetText(sNew);
 	for(int iDisk = 0; iDisk < this->Disks.Count(); iDisk++)
 	{
@@ -271,8 +271,8 @@ void FileDialog::OnDisk(Component *pSender)
 
 void FileDialog::OnUp(Component *pSender)
 {
-	char sParent[PROGRAM_MAX_PATH];
-	strcpy(sParent, this->sFolder);
+	char sParent[APPLICATION_MAX_PATH];
+	strcpy(sParent, this->sDirectory);
 	ParentOf(sParent);
 	this->Load(sParent);
 }
@@ -293,10 +293,10 @@ void FileDialog::OnActivated(Component *pSender)
 	{
 		return;
 	}
-	if(this->Files.ItemTag(iItem) == TAG_FOLDER)
+	if(this->Files.ItemTag(iItem) == TAG_DIRECTORY)
 	{
-		char sPath[PROGRAM_MAX_PATH];
-		JoinPath(sPath, this->sFolder, this->Files.ItemText(iItem));
+		char sPath[APPLICATION_MAX_PATH];
+		JoinPath(sPath, this->sDirectory, this->Files.ItemText(iItem));
 		this->Load(sPath);
 	}
 	else{
@@ -309,7 +309,7 @@ void FileDialog::OnOk(Component *pSender)
 {
 	//With a directory selected in the list and no name: open the directory.
 	const int iItem = this->Files.SelectedIndex();
-	if(!this->Name.Text()[0] && iItem >= 0 && this->Files.ItemTag(iItem) == TAG_FOLDER)
+	if(!this->Name.Text()[0] && iItem >= 0 && this->Files.ItemTag(iItem) == TAG_DIRECTORY)
 	{
 		this->OnActivated(NULL);
 		return;
@@ -341,20 +341,20 @@ void FileDialog::Accept(void)
 		return;
 	}
 	//A name with a disk or a "\" is a path of its own, else it is in the directory.
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	bool bPath = false;
 	for(const char *pChar = sName; *pChar; pChar++)
 	{
 		bPath = bPath || *pChar == ':' || *pChar == '\\';
 	}
-	char sJoined[PROGRAM_MAX_PATH];
-	JoinPath(sJoined, this->sFolder, sName);
+	char sJoined[APPLICATION_MAX_PATH];
+	JoinPath(sJoined, this->sDirectory, sName);
 	if(!FullPath(bPath ? sName : sJoined, sPath))
 	{
 		MessageBox::Show(this, "That path is too long.", this->Text(), MB_OK, ICON_ERROR);
 		return;
 	}
-	if(IsFolder(sPath))
+	if(IsDirectory(sPath))
 	{
 		this->Name.SetText("");
 		this->Load(sPath);
@@ -364,14 +364,14 @@ void FileDialog::Accept(void)
 	const bool bExists = FileSystem::GetFileInfo(sPath, &Info);
 	if(!this->bSave && !bExists)
 	{
-		char sMessage[PROGRAM_MAX_PATH + 48];
+		char sMessage[APPLICATION_MAX_PATH + 48];
 		snprintf(sMessage, sizeof(sMessage), "There is no file %s.", sPath);
 		MessageBox::Show(this, sMessage, this->Text(), MB_OK, ICON_ERROR);
 		return;
 	}
 	if(this->bSave && bExists)
 	{
-		char sMessage[PROGRAM_MAX_PATH + 48];
+		char sMessage[APPLICATION_MAX_PATH + 48];
 		snprintf(sMessage, sizeof(sMessage), "%s already exists. Replace it?", sPath);
 		if(MessageBox::Show(this, sMessage, this->Text(), MB_YESNO, ICON_WARNING) != DIALOG_YES)
 		{

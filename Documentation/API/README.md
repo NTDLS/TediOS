@@ -3,7 +3,7 @@
 What an application can ask of TediOS, with or without forms. One header has all of it, and [Forms.h](../Forms/README.md) includes it:
 
 ```cpp
-#include "../../../Common/Program/API.h../../../Common/Program/API.h../../../Common/Program/API.h../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h"
 ```
 
 Every application gets this library. Nothing has to be named in its `Build.bat`.
@@ -15,7 +15,7 @@ Every application gets this library. Nothing has to be named in its `Build.bat`.
 | [Mouse](Mouse.md) | `Mouse`, `WaitForInput()` |
 | [Files](Files.md) | `File`, `FileSystem` |
 | [Disks](Disks.md) | `ATADisks`, formatting |
-| [Applications](Programs.md) | Arguments, starting applications, `PipedProgram`, variables, paths |
+| [Applications](Applications.md) | Arguments, starting applications, `PipedProcess`, variables, paths |
 | [Threads](Threads.md) | `CreateThread()`, `Mutex`, `MutexGuard`, `Event`, atomic functions |
 | [Settings](Settings.md) | `AppSettings`: settings and best times on the disk |
 | [Preferences](Preferences.md) | `Preferences`: what all applications share, like how the time is displayed |
@@ -34,7 +34,7 @@ Every application gets this library. Nothing has to be named in its `Build.bat`.
 - **What it opens is a class**, like `File` and `TcpConnection`. The object closes it when it is destroyed, and the kernel closes
   everything when the process exits. These objects can not be copied, and can not be global, see
   [Programming](../Guide/Programming.md#no-global-objects).
-- **Functions for the application itself** have no namespace: `Sleep()`, `GetArguments()`, `StartProgram()`.
+- **Functions for the application itself** have no namespace: `Sleep()`, `GetArguments()`, `StartApplication()`.
 
 ## In an application with forms
 

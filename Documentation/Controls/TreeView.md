@@ -55,20 +55,20 @@ private:
 		{
 			return;		//It was read before.
 		}
-		char sFolder[PROGRAM_MAX_PATH];
-		this->GetPath(pNode, sFolder);
-		strcat(sFolder, "\\");
+		char sDirectory[APPLICATION_MAX_PATH];
+		this->GetPath(pNode, sDirectory);
+		strcat(sDirectory, "\\");
 
 		SYSFILEINFO Info[16];
 		uint uPosition = 0;
 		uint uCount;
-		while((uCount = FileSystem::ReadFolder(sFolder, &uPosition, Info, 16)) != 0 && uCount != FILE_ERROR)
+		while((uCount = FileSystem::ReadDirectory(sDirectory, &uPosition, Info, 16)) != 0 && uCount != FILE_ERROR)
 		{
 			for(uint uFile = 0; uFile < uCount; uFile++)
 			{
-				if(Info[uFile].uAttributes & FILEATTRIB_FOLDER)
+				if(Info[uFile].uAttributes & FILEATTRIB_DIRECTORY)
 				{
-					pNode->Add(Info[uFile].sName, NULL, ICON_FOLDER)->SetHasChildren(true);
+					pNode->Add(Info[uFile].sName, NULL, ICON_DIRECTORY)->SetHasChildren(true);
 				}
 			}
 		}
@@ -80,7 +80,7 @@ private:
 
 	void OnSelect(Component *pSender)
 	{
-		char sPath[PROGRAM_MAX_PATH] = "";
+		char sPath[APPLICATION_MAX_PATH] = "";
 		if(this->Tree.SelectedNode())
 		{
 			this->GetPath(this->Tree.SelectedNode(), sPath);
@@ -92,7 +92,7 @@ private:
 	Label Path;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	TreeForm Main;
 	return Application::Run(&Main);

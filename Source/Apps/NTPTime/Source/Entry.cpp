@@ -16,7 +16,7 @@
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Data/Data.h"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -33,7 +33,7 @@
 static bool ReadServer(char *sOut, uint uSize)
 {
 	DataDocument Settings;
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	AppSettings::GetPath("NTPTime", "Settings.yaml", sPath);
 	if(!Settings.Load(sPath) && Settings.Error() != DATA_ERROR_FILE)
 	{
@@ -68,7 +68,7 @@ static void PrintServerTime(uint uUnix)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	char sSaved[SERVER_SIZE];
 	const char *sServer = GetArguments();

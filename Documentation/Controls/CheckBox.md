@@ -31,7 +31,7 @@ private:
 	TextBox Name;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	CheckForm Main;
 	return Application::Run(&Main);

@@ -298,7 +298,7 @@ bool ImageWriter::CanSave(const char *sPath)
 bool ImageWriter::Save(const Image *pImage, const char *sPath, const char **sError)
 {
 	*sError = NULL;
-	char sTemporary[PROGRAM_MAX_PATH];
+	char sTemporary[APPLICATION_MAX_PATH];
 	if(pImage->IsEmpty() || !CanSave(sPath))
 	{
 		*sError = "Pictures are saved as .png or .bmp files.";

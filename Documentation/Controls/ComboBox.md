@@ -43,7 +43,7 @@ private:
 	Panel Sample;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	ComboForm Main;
 	return Application::Run(&Main);

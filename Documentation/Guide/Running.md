@@ -85,7 +85,7 @@ Tools\Bin\tft -s 192.168.1.50 put -y FileSystem\Apps\MYAPP.BXE C:\Apps
 `Tools\Bin\FileTransfer.exe` does the same with windows. On the desktop, start *Cmd* from the Task menu and run `fileserv` there. See
 [FileServ protocol](../Protocols/FileServ-Protocol.md).
 
-When [`sshserv`](Programs.md#sshserv) runs, the `scp` of Windows does it too, encrypted:
+When [`sshserv`](Applications.md#sshserv) runs, the `scp` of Windows does it too, encrypted:
 
 ```bat
 scp FileSystem\Apps\MYAPP.BXE tedios@192.168.1.50:C:/Apps/

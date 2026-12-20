@@ -62,7 +62,7 @@ private:
 	Button Ok;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	LoginForm Main;
 	return Application::Run(&Main);

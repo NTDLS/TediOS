@@ -15,10 +15,10 @@ application somewhere else: `d:\apps\hashcol abc`. An application starts in the 
 
 | Command | What it does |
 |---|---|
-| `dir [folder]` | Lists a directory |
-| `cd <folder>` | Changes the current directory |
+| `dir [directory]` | Lists a directory |
+| `cd <directory>` | Changes the current directory |
 | `c:` | Goes to another disk |
-| `md <folder>`, `rd <folder>` | Makes or removes a directory. Only an empty one can be removed |
+| `md <directory>`, `rd <directory>` | Makes or removes a directory. Only an empty one can be removed |
 | `type <file>` | Displays a text file |
 | `write <file>` | Makes a text file from what you type |
 | `copy <from> <to>` | Copies a file |
@@ -30,7 +30,7 @@ application somewhere else: `d:\apps\hashcol abc`. An application starts in the 
 
 | Command | What it does |
 |---|---|
-| `start <program> [arguments]` | Starts an application on a console of its own, and displays its id |
+| `start <application> [arguments]` | Starts an application on a console of its own, and displays its id |
 | `switch <id>` | Displays that console. Alt+F1 comes back to the shell |
 | `ps` | Displays the processes: the id, the one that started it, the CPU, threads, CPU time and memory |
 | `kill <id>` | Terminates a process, and those that it runs |
@@ -96,7 +96,7 @@ desktop
 ```
 
 So TediOS starts with the desktop. Remove the last line to start with the shell. Things to add: `ipconfig /static ...` for a fixed
-address, or `start fileserv`, before `desktop`. `sshserv` needs [a password or a key](Programs.md#sshserv) first.
+address, or `start fileserv`, before `desktop`. `sshserv` needs [a password or a key](Applications.md#sshserv) first.
 
 Use `start` for an application that keeps running, like a server: it gets a console of its own in the background, and the next line runs at
 once. Without `start`, the lines after it wait until it has ended. `ps` displays its id, `switch` its text, and `kill` ends it.

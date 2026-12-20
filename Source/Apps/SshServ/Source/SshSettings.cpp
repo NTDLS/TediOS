@@ -56,7 +56,7 @@ SshSettings::~SshSettings(void)
 //Without the file it stays empty, and everything has its default. False after displaying what is wrong in it.
 static bool LoadData(DataDocument *pData, const char *sFile)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	AppSettings::GetPath(SSH_NAME, sFile, sPath);
 	if(!pData->Load(sPath) && pData->Error() != DATA_ERROR_FILE)
 	{
@@ -127,14 +127,14 @@ static bool FromHex(const char *sHex, byte *pOut, uint uBytes)
 //Writes a whole file, with its directory if that is not there yet.
 static bool WriteText(const char *sFile, const char *sText)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	AppSettings::GetPath(SSH_NAME, "", sPath);
-	const uint uFolder = strlen(sPath);
-	if(uFolder && sPath[uFolder - 1] == '\\')
+	const uint uDirectory = strlen(sPath);
+	if(uDirectory && sPath[uDirectory - 1] == '\\')
 	{
-		sPath[uFolder - 1] = '\0';
+		sPath[uDirectory - 1] = '\0';
 	}
-	FileSystem::CreateFolder(sPath); //It can exist already.
+	FileSystem::CreateDirectory(sPath); //It can exist already.
 	AppSettings::GetPath(SSH_NAME, sFile, sPath);
 	File Output;
 	const uint uLength = strlen(sText);
@@ -224,7 +224,7 @@ bool SshSettings::SetPassword(const char *sPassword)
 //Reads the password file. False if there is none, or it is not valid.
 static bool ReadPassword(uint *pRounds, byte *pSalt, byte *pHash)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	AppSettings::GetPath(SSH_NAME, PASSWORD_FILE, sPath);
 	DataDocument Data;
 	if(!Data.Load(sPath))
@@ -263,10 +263,10 @@ bool SshSettings::CheckPassword(const char *sPassword)
 //The text of authorized_keys, NULL if there is none. For free().
 static char *ReadKeys(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
 	AppSettings::GetPath(SSH_NAME, KEYS_FILE, sPath);
-	if(!FileSystem::GetFileInfo(sPath, &Info) || (Info.uAttributes & FILEATTRIB_FOLDER) || Info.uSize == 0
+	if(!FileSystem::GetFileInfo(sPath, &Info) || (Info.uAttributes & FILEATTRIB_DIRECTORY) || Info.uSize == 0
 		|| Info.uSize > MAX_KEYS_FILE)
 	{
 		return NULL;

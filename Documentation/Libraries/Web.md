@@ -1,15 +1,15 @@
 # Web
 
-`Source/Common/Web` is for applications that make a page of [the web server](../Guide/Programs.md#webserv). Name `Web` in the `Build.bat`.
+`Source/Common/Web` is for applications that make a page of [the web server](../Guide/Applications.md#webserv). Name `Web` in the `Build.bat`.
 
 This one says hello to the name in `http://10.0.0.5/hello?name=Ted`:
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Web/WebRequest.h"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	WebRequest Request;
 	if(!Request.Read())

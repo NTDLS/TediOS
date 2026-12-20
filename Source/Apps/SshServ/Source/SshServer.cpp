@@ -58,7 +58,7 @@ void SshServer::Reap(bool bWait)
 		SshSession *pSession = this->pSessions[uSlot];
 		int iExitCode;
 		if(!pSession || (!bWait && !pSession->uFinished)
-			|| WaitThread(pSession->uThread, bWait ? WAIT_FOREVER : 1000, &iExitCode) == PROGRAM_RUNNING)
+			|| WaitThread(pSession->uThread, bWait ? WAIT_FOREVER : 1000, &iExitCode) == PROCESS_RUNNING)
 		{
 			continue;
 		}

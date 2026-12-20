@@ -20,28 +20,28 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define BOOT_BUFFER_SIZE	32768	//The largest boot loader, the space that a disk reserves for it.
 #define DEFAULT_DISK		'C'
-#define APPS_FOLDER			"Apps"
-#define SYSTEM_FOLDER		"System"
-#define APPDATA_FOLDER		"AppData"
+#define APPS_DIRECTORY		"Apps"
+#define SYSTEM_DIRECTORY	"System"
+#define APPDATA_DIRECTORY	"AppData"
 #define KERNEL_FILE			"KERNEL.BIN"
 #define BOOT_FILE			"boot\\DISKBOOT.BIN"
 
-//The files of SYSTEM_FOLDER that are the user's.
+//The files of SYSTEM_DIRECTORY that are the user's.
 static const char * const gKeep[] = { "AUTOEXEC.BAT", "Associations.yaml", "Network.yaml", "Preferences.yaml" };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool IsProgram(const SYSFILEINFO *pInfo)
+static bool IsApplication(const SYSFILEINFO *pInfo)
 {
 	const int iExtension = LastIndexOf(pInfo->sName, '.');
-	return !(pInfo->uAttributes & FILEATTRIB_FOLDER)
-		&& iExtension > 0 && strcmpi(pInfo->sName + iExtension, PROGRAM_EXTENSION) == 0;
+	return !(pInfo->uAttributes & FILEATTRIB_DIRECTORY)
+		&& iExtension > 0 && strcmpi(pInfo->sName + iExtension, APPLICATION_EXTENSION) == 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -127,37 +127,37 @@ static uint ReadSmallFile(const char *sPath, byte *pBuffer)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Creates the directory if it does not exist. Its parent must exist.
-static bool MakeFolder(const char *sFolder)
+static bool MakeDirectory(const char *sDirectory)
 {
 	SYSFILEINFO Info;
-	if(FileSystem::GetFileInfo(sFolder, &Info))
+	if(FileSystem::GetFileInfo(sDirectory, &Info))
 	{
-		return (Info.uAttributes & FILEATTRIB_FOLDER) != 0;
+		return (Info.uAttributes & FILEATTRIB_DIRECTORY) != 0;
 	}
-	return FileSystem::CreateFolder(sFolder);
+	return FileSystem::CreateDirectory(sDirectory);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Copies all applications. Returns false if it failed.
-static bool CopyPrograms(const char *sSourceFolder, const char *sTargetFolder)
+static bool CopyApplications(const char *sSourceDirectory, const char *sTargetDirectory)
 {
-	char sSource[PROGRAM_MAX_PATH];
-	char sTarget[PROGRAM_MAX_PATH];
+	char sSource[APPLICATION_MAX_PATH];
+	char sTarget[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
 	uint uPosition = 0;
 	uint uFiles = 0;
 	uint uCount;
 
-	while((uCount = FileSystem::ReadFolder(sSourceFolder, &uPosition, &Info, 1)) == 1)
+	while((uCount = FileSystem::ReadDirectory(sSourceDirectory, &uPosition, &Info, 1)) == 1)
 	{
-		if(!IsProgram(&Info))
+		if(!IsApplication(&Info))
 		{
 			continue;
 		}
 
-		snprintf(sSource, sizeof(sSource), "%s\\%s", sSourceFolder, Info.sName);
-		snprintf(sTarget, sizeof(sTarget), "%s\\%s", sTargetFolder, Info.sName);
+		snprintf(sSource, sizeof(sSource), "%s\\%s", sSourceDirectory, Info.sName);
+		snprintf(sTarget, sizeof(sTarget), "%s\\%s", sTargetDirectory, Info.sName);
 		printf("%s\n", Info.sName);
 
 		if(!CopyFile(sSource, sTarget))
@@ -172,7 +172,7 @@ static bool CopyPrograms(const char *sSourceFolder, const char *sTargetFolder)
 		printf("Failed: %s\n", FileSystem::LastErrorText());
 		return false;
 	}
-	printf("Installed %u applications in %s\n", uFiles, sTargetFolder);
+	printf("Installed %u applications in %s\n", uFiles, sTargetDirectory);
 	return true;
 }
 
@@ -192,29 +192,29 @@ static bool IsKept(const char *sName)
 
 //Copies a directory with all files and directories in it. The target directory is created if needed. Counts the files.
 //bKeep: files that are there already stay as they are. Those of gKeep always do.
-static bool CopyFolder(const char *sSourceFolder, const char *sTargetFolder, uint *pFiles, bool bKeep)
+static bool CopyDirectory(const char *sSourceDirectory, const char *sTargetDirectory, uint *pFiles, bool bKeep)
 {
 	SYSFILEINFO Existing;
-	char sSource[PROGRAM_MAX_PATH];
-	char sTarget[PROGRAM_MAX_PATH];
+	char sSource[APPLICATION_MAX_PATH];
+	char sTarget[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
 	uint uPosition = 0;
 	uint uCount;
 
-	if(!MakeFolder(sTargetFolder))
+	if(!MakeDirectory(sTargetDirectory))
 	{
-		printf("%s could not be created: %s\n", sTargetFolder, FileSystem::LastErrorText());
+		printf("%s could not be created: %s\n", sTargetDirectory, FileSystem::LastErrorText());
 		return false;
 	}
 
-	while((uCount = FileSystem::ReadFolder(sSourceFolder, &uPosition, &Info, 1)) == 1)
+	while((uCount = FileSystem::ReadDirectory(sSourceDirectory, &uPosition, &Info, 1)) == 1)
 	{
-		snprintf(sSource, sizeof(sSource), "%s\\%s", sSourceFolder, Info.sName);
-		snprintf(sTarget, sizeof(sTarget), "%s\\%s", sTargetFolder, Info.sName);
+		snprintf(sSource, sizeof(sSource), "%s\\%s", sSourceDirectory, Info.sName);
+		snprintf(sTarget, sizeof(sTarget), "%s\\%s", sTargetDirectory, Info.sName);
 
-		if(Info.uAttributes & FILEATTRIB_FOLDER)
+		if(Info.uAttributes & FILEATTRIB_DIRECTORY)
 		{
-			if(!CopyFolder(sSource, sTarget, pFiles, bKeep))
+			if(!CopyDirectory(sSource, sTarget, pFiles, bKeep))
 			{
 				return false;
 			}
@@ -234,7 +234,7 @@ static bool CopyFolder(const char *sSourceFolder, const char *sTargetFolder, uin
 
 	if(uCount == FILE_ERROR)
 	{
-		printf("%s could not be read: %s\n", sSourceFolder, FileSystem::LastErrorText());
+		printf("%s could not be read: %s\n", sSourceDirectory, FileSystem::LastErrorText());
 		return false;
 	}
 	return true;
@@ -245,8 +245,8 @@ static bool CopyFolder(const char *sSourceFolder, const char *sTargetFolder, uin
 static bool Install(char cTarget, byte *pBuffer)
 {
 	char sDisk[4];
-	char sSource[PROGRAM_MAX_PATH];
-	char sTarget[PROGRAM_MAX_PATH];
+	char sSource[APPLICATION_MAX_PATH];
+	char sTarget[APPLICATION_MAX_PATH];
 	SYSSFSDISKINFO Disk;
 
 	snprintf(sDisk, sizeof(sDisk), "%c:\\", cTarget);
@@ -270,24 +270,24 @@ static bool Install(char cTarget, byte *pBuffer)
 	printf("\nInstalling from %c: on %c:\n", cSource, cTarget);
 
 	//The applications.
-	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, APPS_FOLDER);
-	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, APPS_FOLDER);
-	if(!MakeFolder(sTarget))
+	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, APPS_DIRECTORY);
+	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, APPS_DIRECTORY);
+	if(!MakeDirectory(sTarget))
 	{
 		printf("%s could not be created: %s\n", sTarget, FileSystem::LastErrorText());
 		return false;
 	}
-	if(!CopyPrograms(sSource, sTarget))
+	if(!CopyApplications(sSource, sTarget))
 	{
 		return false;
 	}
 
 	//The system files, like the icons.
 	uint uFiles = 0;
-	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, SYSTEM_FOLDER);
-	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, SYSTEM_FOLDER);
+	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, SYSTEM_DIRECTORY);
+	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, SYSTEM_DIRECTORY);
 	printf("Copying %s...\n", sSource);
-	if(!CopyFolder(sSource, sTarget, &uFiles, false))
+	if(!CopyDirectory(sSource, sTarget, &uFiles, false))
 	{
 		return false;
 	}
@@ -296,12 +296,12 @@ static bool Install(char cTarget, byte *pBuffer)
 	//What applications start with. A CD from before there was AppData has none.
 	SYSFILEINFO Info;
 	uFiles = 0;
-	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, APPDATA_FOLDER);
-	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, APPDATA_FOLDER);
+	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, APPDATA_DIRECTORY);
+	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, APPDATA_DIRECTORY);
 	if(FileSystem::GetFileInfo(sSource, &Info))
 	{
 		printf("Copying %s...\n", sSource);
-		if(!CopyFolder(sSource, sTarget, &uFiles, true))
+		if(!CopyDirectory(sSource, sTarget, &uFiles, true))
 		{
 			return false;
 		}
@@ -334,16 +334,16 @@ static bool Install(char cTarget, byte *pBuffer)
 	printf("%c: now starts TediOS.\n", cTarget);
 	if(cTarget != DEFAULT_DISK)
 	{
-		printf("Type \"path %c:\\%s;%%PATH%%\" to start its applications from any directory.\n", cTarget, APPS_FOLDER);
+		printf("Type \"path %c:\\%s;%%PATH%%\" to start its applications from any directory.\n", cTarget, APPS_DIRECTORY);
 	}
 	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
-	char sArgument[PROGRAM_MAX_ARGUMENTS + 1];
+	char sArgument[APPLICATION_MAX_ARGUMENTS + 1];
 	strcpy(sArgument, GetArguments());
 	Trim(sArgument);
 

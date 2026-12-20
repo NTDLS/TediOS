@@ -33,13 +33,13 @@ namespace ImageBuilder
         private readonly uint[] _map;                   //For each block, the next one of the same file.
         private int _nextBlock;
 
-        public static void Create(string imagePath, int megabytes, string[] sourceFolders)
+        public static void Create(string imagePath, int megabytes, string[] sourceDirectories)
         {
             if (megabytes < 2)
             {
                 throw new ImageException("The disk must be at least 2 MB.");
             }
-            var files = new ImageFiles(sourceFolders);
+            var files = new ImageFiles(sourceDirectories);
             files.GetFile(ImageFiles.KernelPath);
             files.GetFile(ImageFiles.ShellPath);
             byte[] loader = files.GetFile(LoaderPath).Data;
@@ -91,12 +91,12 @@ namespace ImageBuilder
         /// </summary>
         private void PlaceFiles()
         {
-            foreach (var folder in _files.Folders)
+            foreach (var directory in _files.Directories)
             {
-                int blocks = Math.Max(1, DivideUp(folder.Items.Count * EntrySize, _blockSize));
-                folder.Size = blocks * _blockSize;
-                folder.Start = UseBlocks(blocks);
-                foreach (var file in folder.Items.OfType<ImageFile>())
+                int blocks = Math.Max(1, DivideUp(directory.Items.Count * EntrySize, _blockSize));
+                directory.Size = blocks * _blockSize;
+                directory.Start = UseBlocks(blocks);
+                foreach (var file in directory.Items.OfType<ImageFile>())
                 {
                     file.Start = UseBlocks(DivideUp(file.Data.Length, _blockSize));
                 }
@@ -131,11 +131,11 @@ namespace ImageBuilder
             stream.SetLength((long)_sectors * SectorSize);
 
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-            foreach (var folder in _files.Folders)
+            foreach (var directory in _files.Directories)
             {
-                byte[] entries = new byte[folder.Size];
+                byte[] entries = new byte[directory.Size];
                 int offset = 0;
-                foreach (var item in folder.Items)
+                foreach (var item in directory.Items)
                 {
                     WriteEntry(entries.AsSpan(offset, EntrySize), item);
                     offset += EntrySize;
@@ -146,7 +146,7 @@ namespace ImageBuilder
                         hash.AppendData(file.Data);
                     }
                 }
-                WriteBlocks(stream, folder.Start, entries);
+                WriteBlocks(stream, directory.Start, entries);
             }
 
             byte[] map = new byte[_map.Length * sizeof(uint)];
@@ -176,10 +176,10 @@ namespace ImageBuilder
                 throw new ImageException($"The name is too long: {item.Path}");
             }
             const short Used = 1;           //FILEATTRIB_USED.
-            const short Folder = 2;         //FILEATTRIB_FOLDER.
+            const short Directory = 2;         //FILEATTRIB_DIRECTORY.
             var file = item as ImageFile;
             Encoding.ASCII.GetBytes(item.DisplayName, entry);
-            BinaryPrimitives.WriteInt16LittleEndian(entry[96..], (short)(file != null ? Used : Used | Folder));
+            BinaryPrimitives.WriteInt16LittleEndian(entry[96..], (short)(file != null ? Used : Used | Directory));
             BinaryPrimitives.WriteInt32LittleEndian(entry[100..], item.Start);
             BinaryPrimitives.WriteInt32LittleEndian(entry[104..], file?.Data.Length ?? 0);
             WriteDate(entry[108..]);        //Created.

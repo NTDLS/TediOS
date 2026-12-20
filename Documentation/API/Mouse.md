@@ -4,9 +4,9 @@
 `OnMouseDown()` and the others.
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	if(!Graphics::Start(640, 480))
 	{

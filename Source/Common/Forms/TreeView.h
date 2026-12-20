@@ -6,7 +6,7 @@
     TreeView: items in a tree, which open and close to display the items below them. The tree owns its nodes.
 
             TreeNode *pDisk = this->Tree.Add("C:", NULL, ICON_DISK);
-            pDisk->Add("Apps", NULL, ICON_FOLDER);
+            pDisk->Add("Apps", NULL, ICON_DIRECTORY);
             pDisk->Expand();
             this->Tree.AfterSelect.Add(this, &MainForm::OnSelect);	//SelectedNode() changed.
 

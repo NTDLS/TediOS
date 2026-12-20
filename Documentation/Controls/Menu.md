@@ -62,7 +62,7 @@ private:
 	MenuItem *pStatusItem;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	MenuForm Main;
 	return Application::Run(&Main);

@@ -11,7 +11,7 @@ namespace FileTransfer.Protocol
         Disks,
         List,
         Info,
-        CreateFolder,
+        CreateDirectory,
         Delete,
         Move,
         Copy,
@@ -47,8 +47,8 @@ namespace FileTransfer.Protocol
         PathNotFound,
         InvalidName,
         Exists,
-        IsFolder,
-        NotFolder,
+        IsDirectory,
+        NotDirectory,
         NotEmpty,
         InUse,
         ReadOnly,
@@ -76,7 +76,7 @@ namespace FileTransfer.Protocol
     {
         None = 0,
         Used = 0x0001,
-        Folder = 0x0002,
+        Directory = 0x0002,
         ReadOnly = 0x0004,
     }
 

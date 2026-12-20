@@ -43,12 +43,12 @@ namespace FileTransfer.Cli
                 }
                 return new[] { path };
             }
-            string folder = Path.GetDirectoryName(path) is { Length: > 0 } parent ? parent : ".";
-            if (Wildcard.Has(folder))
+            string directory = Path.GetDirectoryName(path) is { Length: > 0 } parent ? parent : ".";
+            if (Wildcard.Has(directory))
             {
                 throw new UsageException($"{path}: * and ? only work in the last part of a path.");
             }
-            var matches = Directory.GetFileSystemEntries(folder, name).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            var matches = Directory.GetFileSystemEntries(directory, name).Order(StringComparer.OrdinalIgnoreCase).ToList();
             if (matches.Count == 0)
             {
                 throw new FileNotFoundException($"Nothing matches {path}.");

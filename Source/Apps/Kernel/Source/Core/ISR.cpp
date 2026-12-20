@@ -112,7 +112,7 @@ extern "C" void ISR_FaultHandler(struct regs *r)
 		{
 			const uintptr_t uFaultAddress = Paging_FaultAddress(); //CR2 belongs to this CPU.
 			Scheduler::MoveToFirstCpu();
-			CrashProgram((const char *)gsISR_Msssages[r->int_no], r, uFaultAddress); //Does not return.
+			CrashProcess((const char *)gsISR_Msssages[r->int_no], r, uFaultAddress); //Does not return.
 		}
 		Smp::StopOthers();
 

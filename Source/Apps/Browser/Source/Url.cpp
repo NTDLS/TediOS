@@ -144,9 +144,9 @@ bool Url::Resolve(const char *sBase, const char *sLink, char *sOut)
 			}
 			uKeep++;
 		}
-		const bool bInFolder = uLength && sLink[0] != '#' && sLink[0] != '?';
-		Result.Add(sBase, bInFolder ? uSlash : uKeep);
-		if(bInFolder && uSlash == uBasePath)
+		const bool bInDirectory = uLength && sLink[0] != '#' && sLink[0] != '?';
+		Result.Add(sBase, bInDirectory ? uSlash : uKeep);
+		if(bInDirectory && uSlash == uBasePath)
 		{
 			Result.Add('/');
 		}
@@ -252,7 +252,7 @@ bool Url::ToPath(const char *sUrl, char *sOut)
 	const char *pPath = sUrl + PathStart(sUrl);
 	pPath += (*pPath == '/') ? 1 : 0;
 	uint uLength = 0;
-	while(*pPath && *pPath != '?' && *pPath != '#' && uLength < PROGRAM_MAX_PATH - 1)
+	while(*pPath && *pPath != '?' && *pPath != '#' && uLength < APPLICATION_MAX_PATH - 1)
 	{
 		char cChar = *pPath++;
 		if(cChar == '%' && HexDigit(pPath[0]) >= 0 && HexDigit(pPath[1]) >= 0)

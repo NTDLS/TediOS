@@ -171,9 +171,9 @@ static void WaitForInput(void)
 */
 static void RequireBuffer(struct regs *r, uintptr_t uAddress, uintptr_t uBytes)
 {
-	if(!IsProgramRange(uAddress, uBytes))
+	if(!IsProcessRange(uAddress, uBytes))
 	{
-		CrashProgram("Invalid pointer passed to the kernel", r, 0);
+		CrashProcess("Invalid pointer passed to the kernel", r, 0);
 	}
 }
 
@@ -274,7 +274,7 @@ extern "C" void SysCall_Handler(struct regs *r)
 		case SYS_TIME_GETTICKS:
 			r->rax = GetTickCount();
 			break;
-		case SYS_PROGRAM_GETID:
+		case SYS_PROCESS_GETID:
 			r->rax = CurrentProcessId();
 			break;
 		case SYS_THREAD_GETID:
@@ -284,7 +284,7 @@ extern "C" void SysCall_Handler(struct regs *r)
 			r->rax = Scheduler::CpuCount();
 			break;
 		case SYS_THREAD_YIELD:
-			Scheduler::Yield(); //ReturnToProgram() below switches.
+			Scheduler::Yield(); //ReturnToProcess() below switches.
 			r->rax = 0;
 			break;
 		default:
@@ -294,7 +294,7 @@ extern "C" void SysCall_Handler(struct regs *r)
 	}
 
 	//A thread that was woken meanwhile can run now, on the way back to the process.
-	Scheduler::ReturnToProgram();
+	Scheduler::ReturnToProcess();
 	EndIfKilled();
 }
 
@@ -323,7 +323,7 @@ static uintptr_t Dispatch(struct regs *r)
 	{
 		//Memory:
 		case SYS_MEM_GROWHEAP:
-			uResult = GrowProgramHeap(uP1);
+			uResult = GrowProcessHeap(uP1);
 			break;
 		case SYS_MEM_GETINFO:
 			RequireBuffer(r, uP1, sizeof(SYSMEMORYINFO));
@@ -435,7 +435,7 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_DESKTOP_LIST:
 			if(uP2 > 0xFFFFFFFFu / sizeof(SYSWINDOWINFO))
 			{
-				CrashProgram("Invalid pointer passed to the kernel", r, 0);
+				CrashProcess("Invalid pointer passed to the kernel", r, 0);
 			}
 			RequireBuffer(r, uP1, uP2 * sizeof(SYSWINDOWINFO));
 			uResult = Desktops::List((SYSWINDOWINFO *)uP1, uP2);
@@ -663,11 +663,11 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_DIR_CREATE:
 			RequireText(r, uP1);
-			uResult = Files->CreateFolder((const char *)uP1);
+			uResult = Files->CreateDirectory((const char *)uP1);
 			break;
 		case SYS_DIR_DELETE:
 			RequireText(r, uP1);
-			uResult = Files->DeleteFolder((const char *)uP1);
+			uResult = Files->DeleteDirectory((const char *)uP1);
 			break;
 		case SYS_FILE_RENAME:
 			RequireText(r, uP1);
@@ -685,34 +685,34 @@ static uintptr_t Dispatch(struct regs *r)
 			RequireText(r, uP1);
 			RequireBuffer(r, uP2, sizeof(uint));
 			RequireBuffer(r, uP3, uMaxCount * sizeof(SYSFILEINFO));
-			uResult = Files->ReadFolder((const char *)uP1, (uint *)uP2, (SYSFILEINFO *)uP3, uMaxCount);
+			uResult = Files->ReadDirectory((const char *)uP1, (uint *)uP2, (SYSFILEINFO *)uP3, uMaxCount);
 			break;
 		}
 
 		//Processes:
-		case SYS_PROGRAM_RUN:
+		case SYS_PROCESS_RUN:
 			RequireText(r, uP1);
 			RequireText(r, uP2);
 			RequireBuffer(r, uP3, sizeof(int));
-			uResult = RunProgram((const char *)uP1, (const char *)uP2, (int *)uP3);
+			uResult = RunApplication((const char *)uP1, (const char *)uP2, (int *)uP3);
 			break;
-		case SYS_PROGRAM_GETARGUMENTS:
+		case SYS_PROCESS_GETARGUMENTS:
 			RequireBuffer(r, uP1, uP2);
-			GetProgramArguments((char *)uP1, uP2);
+			GetProcessArguments((char *)uP1, uP2);
 			break;
 		case SYS_ENV_GET:
 			RequireText(r, uP1);
 			RequireBuffer(r, uP2, uP3);
-			uResult = GetProgramEnv((const char *)uP1, (char *)uP2, uP3);
+			uResult = GetProcessEnv((const char *)uP1, (char *)uP2, uP3);
 			break;
 		case SYS_ENV_SET:
 			RequireText(r, uP1);
 			RequireText(r, uP2);
-			uResult = SetProgramEnv((const char *)uP1, (const char *)uP2);
+			uResult = SetProcessEnv((const char *)uP1, (const char *)uP2);
 			break;
 		case SYS_ENV_ENUM:
 			RequireBuffer(r, uP2, uP3);
-			uResult = EnumProgramEnv(uP1, (char *)uP2, uP3);
+			uResult = EnumProcessEnv(uP1, (char *)uP2, uP3);
 			break;
 		//Network:
 		case SYS_NET_GETINFO:
@@ -780,19 +780,19 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Network::UdpReceive(uP1, (void *)uP2, uP3, uP4, (SYSNETPEER *)uP5, CurrentProcessId());
 			break;
 
-		case SYS_PROGRAM_GETPATH:
+		case SYS_PROCESS_GETPATH:
 			RequireBuffer(r, uP1, uP2);
-			GetProgramPath((char *)uP1, uP2);
+			GetProcessPath((char *)uP1, uP2);
 			break;
-		case SYS_PROGRAM_GETFOLDER:
+		case SYS_PROCESS_GETDIRECTORY:
 			RequireBuffer(r, uP1, uP2);
-			GetProgramFolder((char *)uP1, uP2);
+			GetProcessDirectory((char *)uP1, uP2);
 			break;
-		case SYS_PROGRAM_SETFOLDER:
+		case SYS_PROCESS_SETDIRECTORY:
 			RequireText(r, uP1);
-			uResult = SetProgramFolder((const char *)uP1);
+			uResult = SetProcessDirectory((const char *)uP1);
 			break;
-		case SYS_PROGRAM_START:
+		case SYS_PROCESS_START:
 		case SYS_CONSOLE_START:
 			RequireText(r, uP1);
 			RequireText(r, uP2);
@@ -801,7 +801,7 @@ static uintptr_t Dispatch(struct regs *r)
 			{
 				RequireBuffer(r, uP4, sizeof(SYSCONSOLESTART));
 			}
-			uResult = StartProgram((const char *)uP1, (const char *)uP2, (uint *)uP3, r->rax == SYS_CONSOLE_START,
+			uResult = StartApplication((const char *)uP1, (const char *)uP2, (uint *)uP3, r->rax == SYS_CONSOLE_START,
 				(r->rax == SYS_CONSOLE_START) ? (const SYSCONSOLESTART *)uP4 : NULL);
 			break;
 		case SYS_PIPE_START:
@@ -810,7 +810,7 @@ static uintptr_t Dispatch(struct regs *r)
 			RequireBuffer(r, uP5, sizeof(uint));
 			if(uP4 > PIPE_MAX_INPUT)
 			{
-				uResult = PROGRAM_NO_MEMORY;
+				uResult = PROCESS_NO_MEMORY;
 				break;
 			}
 			if(uP4)
@@ -867,24 +867,24 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_CONSOLE_WAIT:
 			uResult = Consoles::WaitForChange(uP1, uP2);
 			break;
-		case SYS_PROGRAM_WAIT:
+		case SYS_PROCESS_WAIT:
 			RequireBuffer(r, uP3, sizeof(int));
-			uResult = WaitProgram(uP1, uP2, (int *)uP3);
+			uResult = WaitProcess(uP1, uP2, (int *)uP3);
 			break;
-		case SYS_PROGRAM_KILL:
-			uResult = KillProgram(uP1);
+		case SYS_PROCESS_KILL:
+			uResult = KillProcess(uP1);
 			break;
-		case SYS_PROGRAM_SHOW:
-			uResult = ShowProgram(uP1);
+		case SYS_PROCESS_SHOW:
+			uResult = ShowProcess(uP1);
 			break;
-		case SYS_PROGRAM_LIST:
+		case SYS_PROCESS_LIST:
 		{
 			const uint uMaxCount = (uP2 > 1024) ? 1024 : uP2; //So that the size can not overflow.
 			if(uMaxCount > 0)
 			{
-				RequireBuffer(r, uP1, uMaxCount * sizeof(PROGRAMINFO));
+				RequireBuffer(r, uP1, uMaxCount * sizeof(PROCESSINFO));
 			}
-			uResult = ListPrograms((PROGRAMINFO *)uP1, uMaxCount);
+			uResult = ListProcesses((PROCESSINFO *)uP1, uMaxCount);
 			break;
 		}
 		case SYS_RANDOM_GET:
@@ -909,21 +909,21 @@ static uintptr_t Dispatch(struct regs *r)
 			}
 			break;
 		}
-		case SYS_PROGRAM_GETID:
+		case SYS_PROCESS_GETID:
 			uResult = CurrentProcessId();
 			break;
 
 		//Threads:
 		case SYS_THREAD_CREATE:
 			RequireBuffer(r, uP4, sizeof(uint));
-			uResult = CreateProgramThread(uP1, uP2, uP3, (uint *)uP4);
+			uResult = CreateProcessThread(uP1, uP2, uP3, (uint *)uP4);
 			break;
 		case SYS_THREAD_EXIT:
-			ExitProgramThread((int)uP1);
+			ExitProcessThread((int)uP1);
 			break;
 		case SYS_THREAD_WAIT:
 			RequireBuffer(r, uP3, sizeof(int));
-			uResult = WaitProgramThread(uP1, uP2, (int *)uP3);
+			uResult = WaitProcessThread(uP1, uP2, (int *)uP3);
 			break;
 		case SYS_THREAD_WAITON:
 			RequireBuffer(r, uP1, sizeof(uint));
@@ -939,11 +939,11 @@ static uintptr_t Dispatch(struct regs *r)
 			Hang();
 			break;
 		case SYS_EXIT:
-			ExitProgram(uP1); //Does not return.
+			ExitProcess(uP1); //Does not return.
 			break;
 		case SYS_ABORT:
 			RequireText(r, uP1);
-			CrashProgram((const char *)uP1, r, 0); //Does not return.
+			CrashProcess((const char *)uP1, r, 0); //Does not return.
 			break;
 
 		default:

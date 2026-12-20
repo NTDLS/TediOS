@@ -22,28 +22,28 @@
 namespace Network {
 	bool Initialize(void);				//Finds the card, and uses System\Network.yaml or DHCP. False if there is no card.
 	const char *SettingsError(void);	//What is wrong in System\Network.yaml, "" if nothing.
-	void CloseProgram(uint uProgram);	//Closes the connections of a process that exited.
+	void CloseProcess(uint uProcess);	//Closes the connections of a process that exited.
 
 	bool GetInfo(SYSNETINFO *pOut);
 	bool Configure(const SYSNETINFO *pIn);
 	uint Ping(uint uIp, uint uTimeout, uint uSequence);
 	bool Resolve(const char *sName, uint *pIp);
 
-	uint Connect(uint uIp, uint uPort, uint uTimeout, uint uProgram);
-	uint Listen(uint uPort, uint uProgram);
-	uint Accept(uint uHandle, uint uTimeout, uint uProgram);
-	uint Send(uint uHandle, const void *pIn, uint uBytes, uint uProgram);
-	uint Receive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, uint uProgram);
-	bool Close(uint uHandle, uint uProgram);
-	bool GetPeer(uint uHandle, SYSNETPEER *pOut, uint uProgram);
+	uint Connect(uint uIp, uint uPort, uint uTimeout, uint uProcess);
+	uint Listen(uint uPort, uint uProcess);
+	uint Accept(uint uHandle, uint uTimeout, uint uProcess);
+	uint Send(uint uHandle, const void *pIn, uint uBytes, uint uProcess);
+	uint Receive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, uint uProcess);
+	bool Close(uint uHandle, uint uProcess);
+	bool GetPeer(uint uHandle, SYSNETPEER *pOut, uint uProcess);
 
 	//UDP. Its handles start at UDP_HANDLE_BASE, so Close() and GetPeer() know which kind they get.
-	uint UdpOpen(uint uPort, uint uProgram);
-	uint UdpSend(uint uHandle, uint uIp, uint uPort, const void *pIn, uint uBytes, uint uProgram);
-	uint UdpReceive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, SYSNETPEER *pFrom, uint uProgram);
-	bool UdpClose(uint uHandle, uint uProgram);
-	bool UdpGetPeer(uint uHandle, SYSNETPEER *pOut, uint uProgram);
-	void UdpCloseProgram(uint uProgram);
+	uint UdpOpen(uint uPort, uint uProcess);
+	uint UdpSend(uint uHandle, uint uIp, uint uPort, const void *pIn, uint uBytes, uint uProcess);
+	uint UdpReceive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, SYSNETPEER *pFrom, uint uProcess);
+	bool UdpClose(uint uHandle, uint uProcess);
+	bool UdpGetPeer(uint uHandle, SYSNETPEER *pOut, uint uProcess);
+	void UdpCloseProcess(uint uProcess);
 }
 
 #define UDP_HANDLE_BASE		0x10000		//Above the TCP handles.

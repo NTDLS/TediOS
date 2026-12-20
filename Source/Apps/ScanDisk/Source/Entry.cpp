@@ -12,7 +12,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "../../../Common/DiskTools/DiskChecker.h"
 #include "RepairRun.h"
@@ -142,7 +142,7 @@ static bool PrintResult(DiskChecker *pChecker, bool bFix, bool bSurface)
 	const CHECKTOTALS *pTotals = pChecker->Totals();
 	if(pTotals->uTotalBlocks)
 	{
-		printf("\nDrive %c: %u files, %u directories\n", pChecker->Drive(), pTotals->uFiles, pTotals->uFolders);
+		printf("\nDrive %c: %u files, %u directories\n", pChecker->Drive(), pTotals->uFiles, pTotals->uDirectories);
 		printf("%u blocks of %u bytes: %u in use, %u free, %u bad, %u lost\n", pTotals->uTotalBlocks, pTotals->uBlockSize,
 			pTotals->uUsedBlocks, pTotals->uFreeBlocks, pTotals->uBadBlocks, pTotals->uLostBlocks);
 	}
@@ -224,11 +224,11 @@ static char RecoverDisk(ushort uChannel, ushort uDisk)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	const char *sArguments = GetArguments();
 	char sWord[16];
-	char cDrive = GetCurrentFolder()[0] ? GetCurrentFolder()[0] : 'C';
+	char cDrive = GetCurrentDirectory()[0] ? GetCurrentDirectory()[0] : 'C';
 	bool bPrint = false;
 	bool bFix = false;
 	bool bSurface = false;

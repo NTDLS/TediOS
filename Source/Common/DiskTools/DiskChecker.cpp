@@ -12,7 +12,7 @@
 
 #include "../STDLib.H"
 #include "../String.H"
-#include "../Program/API.h"
+#include "../Application/API.h"
 
 #include "DiskChecker.h"
 
@@ -84,9 +84,9 @@ void DiskChecker::Reset(void)
 	this->uArea = CHECKAREA_SUPERBLOCK;
 	this->uLastArea = CHECKAREA_COUNT;
 	this->uPosition = 0;
-	this->uFolder = 0;
-	this->uFolderBlock = 0;
-	this->uFolderItems = 0;
+	this->uDirectory = 0;
+	this->uDirectoryBlock = 0;
+	this->uDirectoryItems = 0;
 	this->uClaimed = 0;
 	this->uMapBlocks = 0;
 	this->uItems = 0;
@@ -144,7 +144,7 @@ uint DiskChecker::Step(void)
 	{
 		case CHECKAREA_SUPERBLOCK:	uResult = this->CheckSuperBlock(); break;
 		case CHECKAREA_MAP:			uResult = this->CheckMap(); break;
-		case CHECKAREA_FOLDERS:		uResult = this->CheckFolders(); break;
+		case CHECKAREA_DIRECTORIES:	uResult = this->CheckDirectories(); break;
 		case CHECKAREA_LOST:		uResult = this->CheckLost(); break;
 	}
 
@@ -387,13 +387,13 @@ uint DiskChecker::CheckMap(void)
 		this->AddProblem(CHECKAREA_MAP, PROBLEM_RESERVED, 0, 0, 0, 0,
 			"%u block(s) are marked as reserved, but they are for files.", uReserved);
 	}
-	this->uArea = CHECKAREA_FOLDERS;
+	this->uArea = CHECKAREA_DIRECTORIES;
 	if(!this->AddItem(0, "", true, this->SB.uRootBlock))
 	{
 		return this->Fail("There is not enough memory");
 	}
 	this->ClaimBlocks(0);
-	this->uFolderItems = this->uItems;
+	this->uDirectoryItems = this->uItems;
 	this->uPosition = this->SB.uRootBlock;
 	return CHECK_MORE;
 }
@@ -401,21 +401,21 @@ uint DiskChecker::CheckMap(void)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Reads one block of a directory. The items are also the list of the directories that still have to be read.
-uint DiskChecker::CheckFolders(void)
+uint DiskChecker::CheckDirectories(void)
 {
-	if(this->uFolderBlock >= this->pItems[this->uFolder].uBlocks)
+	if(this->uDirectoryBlock >= this->pItems[this->uDirectory].uBlocks)
 	{
 		do {
-			if(++this->uFolder >= this->uItems)
+			if(++this->uDirectory >= this->uItems)
 			{
 				this->uArea = CHECKAREA_LOST;
 				return CHECK_MORE;
 			}
-		} while(!this->pItems[this->uFolder].bFolder);
+		} while(!this->pItems[this->uDirectory].bDirectory);
 
-		this->uFolderBlock = 0;
-		this->uFolderItems = this->uItems;
-		this->uPosition = this->pItems[this->uFolder].uFirstBlock;
+		this->uDirectoryBlock = 0;
+		this->uDirectoryItems = this->uItems;
+		this->uPosition = this->pItems[this->uDirectory].uFirstBlock;
 		return CHECK_MORE;
 	}
 
@@ -436,13 +436,13 @@ uint DiskChecker::CheckFolders(void)
 	}
 	else{
 		char sPath[PATH_SIZE];
-		this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_BAD_BLOCK, this->uFolder, this->uPosition, 0, 0,
+		this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_BAD_BLOCK, this->uDirectory, this->uPosition, 0, 0,
 			"%s: block %u of this directory can not be read.",
-			this->GetPath(this->uFolder, sPath, sizeof(sPath)), this->uPosition);
+			this->GetPath(this->uDirectory, sPath, sizeof(sPath)), this->uPosition);
 	}
 
 	this->uPosition = this->pMap[this->uPosition]; //Only used if the directory has another block.
-	this->uFolderBlock++;
+	this->uDirectoryBlock++;
 	return CHECK_MORE;
 }
 
@@ -470,8 +470,8 @@ void DiskChecker::CheckEntry(const INDEXENTRY *pEntry, uint uBlock, uint uIndex)
 	sName[(uLength < FILE_MAX_NAME) ? uLength : FILE_MAX_NAME - 1] = '\0';
 	bValid = bValid && strcmp(sName, ".") != 0 && strcmp(sName, "..") != 0;
 
-	const bool bFolder = (pEntry->uAttributes & FILEATTRIB_FOLDER) != 0;
-	if(!this->AddItem(this->uFolder, sName, bFolder, pEntry->uFirstBlock))
+	const bool bDirectory = (pEntry->uAttributes & FILEATTRIB_DIRECTORY) != 0;
+	if(!this->AddItem(this->uDirectory, sName, bDirectory, pEntry->uFirstBlock))
 	{
 		this->Fail("There is not enough memory");
 		return;
@@ -479,9 +479,9 @@ void DiskChecker::CheckEntry(const INDEXENTRY *pEntry, uint uBlock, uint uIndex)
 	const uint uItem = this->uItems - 1;
 	this->pItems[uItem].uEntryBlock = uBlock;
 	this->pItems[uItem].uEntryIndex = uIndex;
-	if(bFolder)
+	if(bDirectory)
 	{
-		this->Total.uFolders++;
+		this->Total.uDirectories++;
 	}
 	else{
 		this->Total.uFiles++;
@@ -492,30 +492,30 @@ void DiskChecker::CheckEntry(const INDEXENTRY *pEntry, uint uBlock, uint uIndex)
 
 	if(!bValid)
 	{
-		this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_NAME, uItem, 0, 0, 0, "%s: the name is not valid.", sPath);
+		this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_NAME, uItem, 0, 0, 0, "%s: the name is not valid.", sPath);
 	}
-	if(pEntry->uAttributes & ~(FILEATTRIB_USED | FILEATTRIB_FOLDER | FILEATTRIB_READONLY))
+	if(pEntry->uAttributes & ~(FILEATTRIB_USED | FILEATTRIB_DIRECTORY | FILEATTRIB_READONLY))
 	{
-		this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_ATTRIBUTES, uItem, 0, 0, 0, "%s: it has attributes that do not exist.", sPath);
+		this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_ATTRIBUTES, uItem, 0, 0, 0, "%s: it has attributes that do not exist.", sPath);
 	}
-	for(uint uOther = this->uFolderItems; uOther < uItem; uOther++)
+	for(uint uOther = this->uDirectoryItems; uOther < uItem; uOther++)
 	{
 		if(this->pItems[uOther].uNameHash == this->pItems[uItem].uNameHash && strcmpi(this->pItems[uOther].sName, sName) == 0)
 		{
-			this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_SAME_NAME, uItem, 0, 0, 0, "%s: the directory has this name twice.", sPath);
+			this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_SAME_NAME, uItem, 0, 0, 0, "%s: the directory has this name twice.", sPath);
 			break;
 		}
 	}
 
-	if(!bFolder && pEntry->uFirstBlock == 0)
+	if(!bDirectory && pEntry->uFirstBlock == 0)
 	{
 		if(pEntry->uSize != 0)
 		{
-			this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_NO_BLOCKS, uItem, 0, 0, 0, "%s: the size is %u bytes, but it has no blocks.", sPath, pEntry->uSize);
+			this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_NO_BLOCKS, uItem, 0, 0, 0, "%s: the size is %u bytes, but it has no blocks.", sPath, pEntry->uSize);
 		}
 		return;
 	}
-	if(!this->ClaimBlocks(uItem) || bFolder)
+	if(!this->ClaimBlocks(uItem) || bDirectory)
 	{
 		return; //With a damaged chain, the size is wrong for that reason.
 	}
@@ -524,14 +524,14 @@ void DiskChecker::CheckEntry(const INDEXENTRY *pEntry, uint uBlock, uint uIndex)
 	const uint uBlocks = this->pItems[uItem].uBlocks;
 	if(uBlocks != uNeeded)
 	{
-		this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_SIZE, uItem, 0, 0, 0, "%s: the size is %u bytes, which needs %u block(s), but it has %u.",
+		this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_SIZE, uItem, 0, 0, 0, "%s: the size is %u bytes, which needs %u block(s), but it has %u.",
 			sPath, pEntry->uSize, uNeeded, uBlocks);
 	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool DiskChecker::AddItem(uint uParent, const char *sName, bool bFolder, uint uFirstBlock)
+bool DiskChecker::AddItem(uint uParent, const char *sName, bool bDirectory, uint uFirstBlock)
 {
 	if(this->uItems == this->uMaxItems)
 	{
@@ -549,7 +549,7 @@ bool DiskChecker::AddItem(uint uParent, const char *sName, bool bFolder, uint uF
 	pItem->uParent = uParent;
 	pItem->uFirstBlock = uFirstBlock;
 	pItem->uBlocks = 0;
-	pItem->bFolder = bFolder;
+	pItem->bDirectory = bDirectory;
 	strcpy(pItem->sName, sName);
 	pItem->uNameHash = 5381;
 	for(uint uPos = 0; sName[uPos]; uPos++)
@@ -574,7 +574,7 @@ bool DiskChecker::ClaimBlocks(uint uItem)
 	{
 		if(!this->IsFileBlock(uBlock) && !(uItem == 0 && pItem->uBlocks == 0))
 		{
-			this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_CHAIN, uItem, uBlock, uPrevious, 0,
+			this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_CHAIN, uItem, uBlock, uPrevious, 0,
 				"%s: after %u block(s) its chain goes to block %u, which can not be part of a file.",
 				this->GetPath(uItem, sPath, sizeof(sPath)), pItem->uBlocks, uBlock);
 			return false;
@@ -584,7 +584,7 @@ bool DiskChecker::ClaimBlocks(uint uItem)
 		const uint uNext = this->pMap[uBlock];
 		if(uOwner == uItem + 1)
 		{
-			this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_CHAIN, uItem, uBlock, uPrevious, 0,
+			this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_CHAIN, uItem, uBlock, uPrevious, 0,
 				"%s: its chain has no end, after %u block(s) it goes back to block %u.",
 				this->GetPath(uItem, sPath, sizeof(sPath)), pItem->uBlocks, uBlock);
 			return false;
@@ -598,7 +598,7 @@ bool DiskChecker::ClaimBlocks(uint uItem)
 		}
 		if(uNext == SFSMAP_FREE || uNext == SFSMAP_BAD || uNext == SFSMAP_RESERVED)
 		{
-			this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_CHAIN, uItem, uBlock, uPrevious, 0,
+			this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_CHAIN, uItem, uBlock, uPrevious, 0,
 				"%s: after %u block(s) its chain goes to block %u, which is marked as %s.",
 				this->GetPath(uItem, sPath, sizeof(sPath)), pItem->uBlocks, uBlock,
 				(uNext == SFSMAP_FREE) ? "free" : (uNext == SFSMAP_BAD) ? "bad" : "reserved");
@@ -818,7 +818,7 @@ uint DiskChecker::Percent(void)
 			return 0;
 		case CHECKAREA_MAP:
 			return (uint)((ui64)this->uPosition * 30 / this->uMapBlocks);
-		case CHECKAREA_FOLDERS:
+		case CHECKAREA_DIRECTORIES:
 			return 30 + (this->Total.uUsedBlocks ? (uint)((ui64)this->uClaimed * 65 / this->Total.uUsedBlocks) : 0);
 		case CHECKAREA_LOST:
 			return 95;

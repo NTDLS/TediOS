@@ -12,7 +12,7 @@
 
 #include "../../../Common/Types.H"
 #include "../../../Common/SysCall.H"
-#include "../../../Common/Program/API/Preferences.h"
+#include "../../../Common/Application/API/Preferences.h"
 
 #include "../../../Common/UI/Canvas.h"
 #include "../../../Common/UI/Dialogs.h"
@@ -52,7 +52,7 @@ enum FILEMANAGERACTION {
 	ACTION_NONE = 0,
 	ACTION_OPEN,
 	ACTION_UP,
-	ACTION_NEWFOLDER,
+	ACTION_NEWDIRECTORY,
 	ACTION_RENAME,
 	ACTION_DELETE,
 	ACTION_COPY,
@@ -93,7 +93,7 @@ typedef struct _tag_Button {
 
 class FileManager {
 public:
-	bool Initialize(int iWidth, int iHeight, const char *sStartFolder); //sStartFolder can be empty.
+	bool Initialize(int iWidth, int iHeight, const char *sStartDirectory); //sStartDirectory can be empty.
 	void Run(void);
 	void Destroy(void);
 
@@ -171,19 +171,19 @@ private:
 	void ShowContextMenu(int iX, int iY, int iListItem);
 	void Open(int iItem);
 	//In the current directory of File Manager. Text applications get a moment to be read before File Manager comes back.
-	void RunProgram(const char *sPath, const char *sArguments, bool bGraphical);
+	void RunApplication(const char *sPath, const char *sArguments, bool bGraphical);
 	void EditFile(const char *sPath);
 	void GoUp(void);
-	void NewFolder(void);
+	void NewDirectory(void);
 	void Rename(void);
 	void Delete(void);
 	void ToClipboard(bool bCut);
-	void Paste(const char *sFolder);
-	void Transfer(char **sSources, int iCount, const char *sFolder, bool bMove);
+	void Paste(const char *sDirectory);
+	void Transfer(char **sSources, int iCount, const char *sDirectory, bool bMove);
 	int GetSources(char ***sOut);	//The selected items as full paths. Free them with FreePaths().
 	void FreePaths(char **sPaths, int iCount);
 	bool DeleteTree(const char *sPath);	//Displays the error if it failed.
-	char **ReadNames(const char *sFolder, int *iCount);	//The names in a directory, NULL if it failed.
+	char **ReadNames(const char *sDirectory, int *iCount);	//The names in a directory, NULL if it failed.
 	void Fail(const char *sWhat, const char *sPath);	//Displays the last error of the file system.
 	void Fail(const FILEOPERATION *pOperation);			//Displays why copying or deleting failed, nothing if it was stopped.
 
@@ -220,7 +220,7 @@ private:
 	int iTreeTop;			//The first node that is visible.
 
 	//The current directory:
-	char sFolder[MAX_PATH_SIZE];
+	char sDirectory[MAX_PATH_SIZE];
 	char sListError[128];	//Displayed instead of the files if the directory could not be read.
 	LISTITEM *pItems;
 	int iItemCount;

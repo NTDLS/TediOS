@@ -4,7 +4,7 @@ Directories of `Source/Common` that an application can use, next to the [API](..
 `Build.bat`, so that it only gets what it needs:
 
 ```bat
-CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" MYAPP Forms Imaging Data
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Data
 ```
 
 | Library | What it does | Name in `Build.bat` | Include |
@@ -45,4 +45,4 @@ Several threads can use it. At 1 MB (`LOG_MAX_FILE`) the file becomes `LogOld.tx
 ## A library of your own
 
 Make a directory in `Source/Common` with its `.h` and `.cpp` files, and name it in the `Build.bat` of the applications. Nothing else has to be changed:
-`BuildProgram.bat` compiles every source in it. Two files of one library can not have the same name with another extension.
+`BuildApplication.bat` compiles every source in it. Two files of one library can not have the same name with another extension.

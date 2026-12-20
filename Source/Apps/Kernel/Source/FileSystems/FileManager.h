@@ -34,9 +34,9 @@ public:
 	bool SetFileSize(uint uHandle, uint uSize);
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
 	bool DeleteFile(const char *sPath);
-	bool CreateFolder(const char *sPath);
-	bool DeleteFolder(const char *sPath);
-	uint ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
+	bool CreateDirectory(const char *sPath);
+	bool DeleteDirectory(const char *sPath);
+	uint ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
 	bool GetFreeSpace(const char *sPath, uint *uBytes);
 	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes);
 	bool Rename(const char *sFrom, const char *sTo);

@@ -14,8 +14,8 @@
 const char *StatusText(uint uStatus);	//"Not Found" for 404.
 void WriteErrorPage(WebText *pPage, uint uStatus);
 
-//The files and directories in sFolder, which is sUrl for the browser. False without memory.
-bool WriteListing(WebText *pPage, const char *sFolder, const char *sUrl);
+//The files and directories in sDirectory, which is sUrl for the browser. False without memory.
+bool WriteListing(WebText *pPage, const char *sDirectory, const char *sUrl);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

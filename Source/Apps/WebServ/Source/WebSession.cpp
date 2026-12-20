@@ -308,10 +308,10 @@ bool WebSession::Answer(void)
 		return this->SendError(uStatus);
 	}
 
-	const WEBPROGRAM *pProgram = pSettings->ProgramOf(this->sPath + strlen(pSettings->sRoot));
-	if(pProgram)
+	const WEBAPPLICATION *pApplication = pSettings->ApplicationOf(this->sPath + strlen(pSettings->sRoot));
+	if(pApplication)
 	{
-		return this->SendProgram(pProgram);
+		return this->SendApplication(pApplication);
 	}
 	if(strcmp(this->sMethod, "POST") == 0)
 	{
@@ -325,7 +325,7 @@ bool WebSession::Answer(void)
 	{
 		return this->SendError(404);
 	}
-	if(!bRoot && !(Info.uAttributes & FILEATTRIB_FOLDER))
+	if(!bRoot && !(Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		return bSlash ? this->SendError(404) : this->SendFile(&Info);
 	}
@@ -340,16 +340,16 @@ bool WebSession::Answer(void)
 		return this->SendError(301, sFrom);
 	}
 
-	const uint uFolder = strlen(this->sPath);
+	const uint uDirectory = strlen(this->sPath);
 	for(uint uIndex = 0; uIndex < pSettings->uIndexCount; uIndex++)
 	{
-		snprintf(this->sPath + uFolder, sizeof(this->sPath) - uFolder, "\\%s", pSettings->sIndexes[uIndex]);
-		if(FileSystem::GetFileInfo(this->sPath, &Info) && !(Info.uAttributes & FILEATTRIB_FOLDER))
+		snprintf(this->sPath + uDirectory, sizeof(this->sPath) - uDirectory, "\\%s", pSettings->sIndexes[uIndex]);
+		if(FileSystem::GetFileInfo(this->sPath, &Info) && !(Info.uAttributes & FILEATTRIB_DIRECTORY))
 		{
 			return this->SendFile(&Info);
 		}
 	}
-	this->sPath[uFolder] = '\0';
+	this->sPath[uDirectory] = '\0';
 	return pSettings->bListing ? this->SendListing() : this->SendError(403);
 }
 

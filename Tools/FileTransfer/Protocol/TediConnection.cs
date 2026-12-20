@@ -208,9 +208,9 @@ namespace FileTransfer.Protocol
         private static RemoteEntry ReadEntry(PacketReader r)
             => new(r.String(), (RemoteAttributes)r.UInt(), r.UInt(), r.Time(), r.Time());
 
-        public async Task<IReadOnlyList<RemoteEntry>> ListAsync(string folder, CancellationToken cancel = default)
+        public async Task<IReadOnlyList<RemoteEntry>> ListAsync(string directory, CancellationToken cancel = default)
         {
-            var r = await RequestAsync(MessageType.List, w => w.String(folder), cancel);
+            var r = await RequestAsync(MessageType.List, w => w.String(directory), cancel);
             uint count = r.UInt();
             var entries = new List<RemoteEntry>((int)count);
             for (uint i = 0; i < count; i++)
@@ -236,8 +236,8 @@ namespace FileTransfer.Protocol
             }
         }
 
-        public Task CreateFolderAsync(string path, CancellationToken cancel = default)
-            => RequestAsync(MessageType.CreateFolder, w => w.String(path), cancel);
+        public Task CreateDirectoryAsync(string path, CancellationToken cancel = default)
+            => RequestAsync(MessageType.CreateDirectory, w => w.String(path), cancel);
 
         /// <summary>A file, or a directory with everything in it.</summary>
         public Task DeleteAsync(string path, CancellationToken cancel = default)

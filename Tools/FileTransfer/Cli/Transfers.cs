@@ -29,13 +29,13 @@ namespace FileTransfer.Cli
             foreach (var item in sources)
             {
                 string target = into ? Path.Combine(local, item.Entry.Name) : local;
-                if (item.Entry.IsFolder)
+                if (item.Entry.IsDirectory)
                 {
                     if (!line.Recursive)
                     {
-                        throw new RemoteException(RemoteError.IsFolder, $"{item.Path} is a folder: get -r downloads it with everything in it.");
+                        throw new RemoteException(RemoteError.IsDirectory, $"{item.Path} is a directory: get -r downloads it with everything in it.");
                     }
-                    await GetFolderAsync(item.Path, target, line);
+                    await GetDirectoryAsync(item.Path, target, line);
                 }
                 else
                 {
@@ -44,7 +44,7 @@ namespace FileTransfer.Cli
             }
         }
 
-        private async Task GetFolderAsync(string remote, string local, CommandLine line)
+        private async Task GetDirectoryAsync(string remote, string local, CommandLine line)
         {
             if (File.Exists(local))
             {
@@ -56,9 +56,9 @@ namespace FileTransfer.Cli
             {
                 string from = RemotePath.Combine(remote, entry.Name);
                 string to = Path.Combine(local, entry.Name);
-                if (entry.IsFolder)
+                if (entry.IsDirectory)
                 {
-                    await GetFolderAsync(from, to, line);
+                    await GetDirectoryAsync(from, to, line);
                 }
                 else
                 {
@@ -130,8 +130,8 @@ namespace FileTransfer.Cli
             }
 
             var destInfo = RemotePath.IsRoot(dest) ? null : await _connection.TryGetInfoAsync(dest, _cancel);
-            bool into = RemotePath.IsRoot(dest) || destInfo?.IsFolder == true || many || RemotePaths.EndsWithSeparator(args[^1]);
-            await MakeFolderAsync(into ? dest : RemotePath.GetParent(dest));
+            bool into = RemotePath.IsRoot(dest) || destInfo?.IsDirectory == true || many || RemotePaths.EndsWithSeparator(args[^1]);
+            await MakeDirectoryAsync(into ? dest : RemotePath.GetParent(dest));
             foreach (string source in sources)
             {
                 string target = into ? RemotePath.Combine(dest, LocalPaths.NameOf(source)) : dest;
@@ -139,9 +139,9 @@ namespace FileTransfer.Cli
                 {
                     if (!line.Recursive)
                     {
-                        throw new IOException($"{source} is a folder: put -r uploads it with everything in it.");
+                        throw new IOException($"{source} is a directory: put -r uploads it with everything in it.");
                     }
-                    await PutFolderAsync(source, target, line);
+                    await PutDirectoryAsync(source, target, line);
                 }
                 else
                 {
@@ -150,15 +150,15 @@ namespace FileTransfer.Cli
             }
         }
 
-        private async Task PutFolderAsync(string local, string remote, CommandLine line)
+        private async Task PutDirectoryAsync(string local, string remote, CommandLine line)
         {
-            await MakeFolderAsync(remote);
+            await MakeDirectoryAsync(remote);
             foreach (string entry in Directory.EnumerateFileSystemEntries(local).Order(StringComparer.OrdinalIgnoreCase))
             {
                 string target = RemotePath.Combine(remote, Path.GetFileName(entry));
                 if (Directory.Exists(entry))
                 {
-                    await PutFolderAsync(entry, target, line);
+                    await PutDirectoryAsync(entry, target, line);
                 }
                 else
                 {
@@ -172,9 +172,9 @@ namespace FileTransfer.Cli
             var existing = await _connection.TryGetInfoAsync(remote, _cancel);
             if (existing != null)
             {
-                if (existing.IsFolder)
+                if (existing.IsDirectory)
                 {
-                    throw new RemoteException(RemoteError.IsFolder, $"{remote} is a directory.");
+                    throw new RemoteException(RemoteError.IsDirectory, $"{remote} is a directory.");
                 }
                 if (line.SkipExisting)
                 {

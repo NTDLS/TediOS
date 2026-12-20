@@ -10,7 +10,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/Zip/ZipWriter.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -42,8 +42,8 @@ static bool ShowProgress(void *pUser, const char *sName, uint uDone, uint uTotal
 //sSources is the rest of the arguments.
 static int MakeZip(ZipWriter *pZip, const char *sZip, const char *sSources)
 {
-	static char sName[PROGRAM_MAX_PATH];
-	static char sSource[PROGRAM_MAX_PATH];
+	static char sName[APPLICATION_MAX_PATH];
+	static char sSource[APPLICATION_MAX_PATH];
 
 	const char *sFailed = sZip;
 	uint uError = pZip->Create(sZip);
@@ -79,10 +79,10 @@ static int MakeZip(ZipWriter *pZip, const char *sZip, const char *sSources)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
-	static char sName[PROGRAM_MAX_PATH];
-	static char sZip[PROGRAM_MAX_PATH];
+	static char sName[APPLICATION_MAX_PATH];
+	static char sZip[APPLICATION_MAX_PATH];
 	const char *sArguments = GetArguments();
 	bool bReplace = false;
 
@@ -118,7 +118,7 @@ extern "C" int ProgramMain(void)
 
 	printf("\n");
 	SYSFILEINFO Info;
-	if(!bReplace && FileSystem::GetFileInfo(sZip, &Info) && !(Info.uAttributes & FILEATTRIB_FOLDER))
+	if(!bReplace && FileSystem::GetFileInfo(sZip, &Info) && !(Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		printf("Replace %s? (Y/N) ", sZip);
 		if(Keyboard::GetAnswer("YN") != 'Y')

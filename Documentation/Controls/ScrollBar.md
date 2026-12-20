@@ -72,7 +72,7 @@ private:
 	LinesView Lines;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	ScrollForm Main;
 	return Application::Run(&Main);

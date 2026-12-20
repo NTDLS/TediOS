@@ -9,7 +9,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "FileManager.h"
 
@@ -21,11 +21,11 @@ static int Max(int iA, int iB) { return (iA > iB) ? iA : iB; }
 //Directories first, then by name.
 static int CompareItems(const LISTITEM *pA, const LISTITEM *pB)
 {
-	const bool bFolderA = (pA->Info.uAttributes & FILEATTRIB_FOLDER) != 0;
-	const bool bFolderB = (pB->Info.uAttributes & FILEATTRIB_FOLDER) != 0;
-	if(bFolderA != bFolderB)
+	const bool bDirectoryA = (pA->Info.uAttributes & FILEATTRIB_DIRECTORY) != 0;
+	const bool bDirectoryB = (pB->Info.uAttributes & FILEATTRIB_DIRECTORY) != 0;
+	if(bDirectoryA != bDirectoryB)
 	{
-		return bFolderA ? -1 : 1;
+		return bDirectoryA ? -1 : 1;
 	}
 	return strcmpi(pA->Info.sName, pB->Info.sName);
 }
@@ -65,26 +65,26 @@ static void SortNames(char **sNames, int iCount)
 	}
 }
 
-//True if sPath is sFolder, or is inside of it.
-static bool IsInside(const char *sPath, const char *sFolder)
+//True if sPath is sDirectory, or is inside of it.
+static bool IsInside(const char *sPath, const char *sDirectory)
 {
-	const uint uLength = strlen(sFolder);
-	if(strnicmp(sPath, sFolder, uLength) != 0)
+	const uint uLength = strlen(sDirectory);
+	if(strnicmp(sPath, sDirectory, uLength) != 0)
 	{
 		return false;
 	}
-	return sPath[uLength] == '\0' || sPath[uLength] == '\\' || (uLength > 0 && sFolder[uLength - 1] == '\\');
+	return sPath[uLength] == '\0' || sPath[uLength] == '\\' || (uLength > 0 && sDirectory[uLength - 1] == '\\');
 }
 
-static bool IsProgram(const char *sName)
+static bool IsApplication(const char *sName)
 {
 	const int iDot = LastIndexOf(sName, '.');
-	return iDot >= 0 && strcmpi(sName + iDot, PROGRAM_EXTENSION) == 0;
+	return iDot >= 0 && strcmpi(sName + iDot, APPLICATION_EXTENSION) == 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool FileManager::Initialize(int iWidth, int iHeight, const char *sStartFolder)
+bool FileManager::Initialize(int iWidth, int iHeight, const char *sStartDirectory)
 {
 	this->pPrefs = new Preferences();
 	this->iWidth = iWidth;
@@ -127,7 +127,7 @@ bool FileManager::Initialize(int iWidth, int iHeight, const char *sStartFolder)
 			sStart[0] = this->Disks[iDisk].cLetter;
 		}
 	}
-	if(!sStartFolder[0] || !this->Navigate(sStartFolder))
+	if(!sStartDirectory[0] || !this->Navigate(sStartDirectory))
 	{
 		this->Navigate(sStart);
 	}
@@ -212,7 +212,7 @@ void FileManager::Layout(void)
 	this->iNameWidth = this->iSizeRight - 12 * GRAPHICS_FONT_WIDTH - (this->iListX + 26);
 
 	static const struct { const char *sText; FILEMANAGERACTION Action; } Toolbar[] = {
-		{"Up", ACTION_UP}, {"New directory", ACTION_NEWFOLDER}, {"Rename", ACTION_RENAME}, {"Delete", ACTION_DELETE},
+		{"Up", ACTION_UP}, {"New directory", ACTION_NEWDIRECTORY}, {"Rename", ACTION_RENAME}, {"Delete", ACTION_DELETE},
 		{"Copy", ACTION_COPY}, {"Cut", ACTION_CUT}, {"Paste", ACTION_PASTE}, {"Refresh", ACTION_REFRESH},
 		{"About", ACTION_ABOUT}, {"Exit", ACTION_EXIT}
 	};
@@ -249,7 +249,7 @@ void FileManager::Draw(void)
 void FileManager::DrawTitle(void)
 {
 	char sText[MAX_PATH_SIZE + 16];
-	snprintf(sText, sizeof(sText), "File Manager - %s", this->sFolder);
+	snprintf(sText, sizeof(sText), "File Manager - %s", this->sDirectory);
 
 	this->Screen.FillRect(0, 0, this->iWidth, TITLE_HEIGHT, COLOR_TITLE);
 	this->Screen.DrawTextFit(8, (TITLE_HEIGHT - GRAPHICS_FONT_HEIGHT) / 2, sText, COLOR_TITLE_TEXT, this->iWidth - 16);
@@ -296,7 +296,7 @@ void FileManager::DrawScrollBar(int iX, int iY, int iHeight, int iTotal, int iVi
 
 void FileManager::DrawIcon(int iX, int iY, const SYSFILEINFO *pInfo)
 {
-	if(pInfo->uAttributes & FILEATTRIB_FOLDER)
+	if(pInfo->uAttributes & FILEATTRIB_DIRECTORY)
 	{
 		this->Screen.FillRect(iX, iY + 3, 7, 3, RGB(224, 168, 40));
 		this->Screen.FillRect(iX, iY + 5, 16, 10, RGB(255, 204, 72));
@@ -306,7 +306,7 @@ void FileManager::DrawIcon(int iX, int iY, const SYSFILEINFO *pInfo)
 
 	this->Screen.FillRect(iX + 2, iY + 1, 12, 14, COLOR_WINDOW);
 	this->Screen.DrawRect(iX + 2, iY + 1, 12, 14, COLOR_GRAY_TEXT);
-	if(IsProgram(pInfo->sName))
+	if(IsApplication(pInfo->sName))
 	{
 		this->Screen.FillRect(iX + 4, iY + 3, 8, 3, COLOR_SELECT);
 		this->Screen.FillRect(iX + 4, iY + 8, 8, 5, RGB(96, 160, 224));
@@ -382,7 +382,7 @@ void FileManager::DrawTree(void)
 		}
 		else{
 			SYSFILEINFO Info;
-			Info.uAttributes = FILEATTRIB_FOLDER;
+			Info.uAttributes = FILEATTRIB_DIRECTORY;
 			this->DrawIcon(iX + 12, iY + 1, &Info);
 			strcpy(sText, pNode->sName);
 		}
@@ -445,7 +445,7 @@ void FileManager::DrawList(void)
 		this->Screen.DrawTextFit(this->iListX + 26, iY + 1, pItem->Info.sName, uText, this->iNameWidth);
 
 		char sText[32];
-		if(!(pItem->Info.uAttributes & FILEATTRIB_FOLDER))
+		if(!(pItem->Info.uAttributes & FILEATTRIB_DIRECTORY))
 		{
 			FriendlySize(pItem->Info.uSize, sText, sizeof(sText), (pItem->Info.uSize < 1024) ? 0 : 1);
 			this->Screen.DrawText(this->iSizeRight - (int)strlen(sText) * GRAPHICS_FONT_WIDTH, iY + 1, sText, uText, 1);
@@ -470,13 +470,13 @@ void FileManager::DrawStatus(void)
 
 	char sLeft[96];
 	char sSize[32];
-	int iFolders = 0;
+	int iDirectories = 0;
 	int iSelected = 0;
 	uint uSelectedBytes = 0;
 	for(int iItem = 0; iItem < this->iItemCount; iItem++)
 	{
 		const LISTITEM *pItem = &this->pItems[iItem];
-		iFolders += (pItem->Info.uAttributes & FILEATTRIB_FOLDER) ? 1 : 0;
+		iDirectories += (pItem->Info.uAttributes & FILEATTRIB_DIRECTORY) ? 1 : 0;
 		if(pItem->bSelected)
 		{
 			iSelected++;
@@ -490,7 +490,7 @@ void FileManager::DrawStatus(void)
 		snprintf(sLeft, sizeof(sLeft), "%d selected (%s)", iSelected, sSize);
 	}
 	else{
-		snprintf(sLeft, sizeof(sLeft), "%d directories, %d files", iFolders, this->iItemCount - iFolders);
+		snprintf(sLeft, sizeof(sLeft), "%d directories, %d files", iDirectories, this->iItemCount - iDirectories);
 	}
 	if(this->iClipCount > 0)
 	{
@@ -524,7 +524,7 @@ void FileManager::DrawStatus(void)
 bool FileManager::IsEnabled(FILEMANAGERACTION Action)
 {
 	const bool bTree = (this->iFocus == FOCUS_TREE);
-	const bool bIsRoot = strlen(this->sFolder) <= 3;
+	const bool bIsRoot = strlen(this->sDirectory) <= 3;
 	const int iSelected = this->SelectedCount();
 	const bool bHasSource = bTree ? !bIsRoot : (iSelected > 0);
 
@@ -532,7 +532,7 @@ bool FileManager::IsEnabled(FILEMANAGERACTION Action)
 	{
 		case ACTION_UP:			return !bIsRoot;
 		case ACTION_OPEN:		return bTree || (this->iCursor >= 0 && this->iCursor < this->iItemCount);
-		case ACTION_NEWFOLDER:	return !this->IsReadOnly();
+		case ACTION_NEWDIRECTORY:	return !this->IsReadOnly();
 		case ACTION_PASTE:		return !this->IsReadOnly() && this->iClipCount > 0;
 		case ACTION_RENAME:		return !this->IsReadOnly() && (bTree ? !bIsRoot : (iSelected == 1));
 		case ACTION_DELETE:
@@ -559,7 +559,7 @@ void FileManager::HandleKey(const KEYPRESS *pKey)
 		{
 			case KEY_X:	this->DoAction(ACTION_CUT, -1); break;
 			case KEY_V:	this->DoAction(ACTION_PASTE, -1); break;
-			case KEY_N:	if(bShift) this->DoAction(ACTION_NEWFOLDER, -1); break;
+			case KEY_N:	if(bShift) this->DoAction(ACTION_NEWDIRECTORY, -1); break;
 			case KEY_A:
 				for(int iItem = 0; iItem < this->iItemCount; iItem++)
 				{
@@ -589,7 +589,7 @@ void FileManager::HandleKey(const KEYPRESS *pKey)
 		case KEY_ESCAPE:	this->bExit = true; return;
 		case KEY_F2:		this->DoAction(ACTION_RENAME, -1); return;
 		case KEY_F5:		this->DoAction(ACTION_REFRESH, -1); return;
-		case KEY_F7:		this->DoAction(ACTION_NEWFOLDER, -1); return;
+		case KEY_F7:		this->DoAction(ACTION_NEWDIRECTORY, -1); return;
 		case KEY_DELETE:	this->DoAction(ACTION_DELETE, -1); return;
 		case KEY_BACKSPACE:	this->DoAction(ACTION_UP, -1); return;
 	}
@@ -1195,7 +1195,7 @@ void FileManager::EndDrag(int iX, int iY, bool bAsk)
 		return;
 	}
 
-	const bool bSameDisk = ToUpper(sTarget[0]) == ToUpper(this->sFolder[0]);
+	const bool bSameDisk = ToUpper(sTarget[0]) == ToUpper(this->sDirectory[0]);
 	bool bMove = bSameDisk && !this->IsReadOnly();
 	if(this->uDragModifiers & KEYMOD_CTRL)
 	{
@@ -1248,7 +1248,7 @@ void FileManager::DrawDragLabel(int iX, int iY)
 
 	if(this->sDropTarget[0])
 	{
-		const bool bSameDisk = ToUpper(this->sDropTarget[0]) == ToUpper(this->sFolder[0]);
+		const bool bSameDisk = ToUpper(this->sDropTarget[0]) == ToUpper(this->sDirectory[0]);
 		bool bMove = bSameDisk && !this->IsReadOnly();
 		bMove = (this->uDragModifiers & KEYMOD_CTRL) ? false : (this->uDragModifiers & KEYMOD_SHIFT) ? !this->IsReadOnly() : bMove;
 		snprintf(sText, sizeof(sText), "%s %s", this->bRightDrag ? "Drop" : bMove ? "Move" : "Copy", sWhat);
@@ -1298,9 +1298,9 @@ bool FileManager::DropTarget(int iX, int iY, char *sOut)
 	{
 		this->NodePath(iNode, sTarget);
 	}
-	else if(iItem >= 0 && (this->pItems[iItem].Info.uAttributes & FILEATTRIB_FOLDER) && !this->pItems[iItem].bSelected)
+	else if(iItem >= 0 && (this->pItems[iItem].Info.uAttributes & FILEATTRIB_DIRECTORY) && !this->pItems[iItem].bSelected)
 	{
-		snprintf(sTarget, sizeof(sTarget), "%s%s%s", this->sFolder, (strlen(this->sFolder) > 3) ? "\\" : "",
+		snprintf(sTarget, sizeof(sTarget), "%s%s%s", this->sDirectory, (strlen(this->sDirectory) > 3) ? "\\" : "",
 			this->pItems[iItem].Info.sName);
 	}
 	else{
@@ -1308,7 +1308,7 @@ bool FileManager::DropTarget(int iX, int iY, char *sOut)
 	}
 
 	//Not into the directory it is already in, not onto a disk that can not be written, and not into itself.
-	if(strcmpi(sTarget, this->sFolder) == 0)
+	if(strcmpi(sTarget, this->sDirectory) == 0)
 	{
 		return false;
 	}
@@ -1324,7 +1324,7 @@ bool FileManager::DropTarget(int iX, int iY, char *sOut)
 		if(this->pItems[iSelected].bSelected)
 		{
 			char sSource[MAX_PATH_SIZE];
-			snprintf(sSource, sizeof(sSource), "%s%s%s", this->sFolder, (strlen(this->sFolder) > 3) ? "\\" : "",
+			snprintf(sSource, sizeof(sSource), "%s%s%s", this->sDirectory, (strlen(this->sDirectory) > 3) ? "\\" : "",
 				this->pItems[iSelected].Info.sName);
 			if(IsInside(sTarget, sSource))
 			{
@@ -1409,7 +1409,7 @@ void FileManager::Expand(int iNode)
 
 	int iCount = 0;
 	char **sNames = this->ReadNames(sPath, &iCount);
-	int iFolders = 0;
+	int iDirectories = 0;
 	for(int iName = 0; iName < iCount; iName++)
 	{
 		//ReadNames() marks directories with a '\' at the end.
@@ -1417,34 +1417,34 @@ void FileManager::Expand(int iNode)
 		if(iLength > 0 && sNames[iName][iLength - 1] == '\\')
 		{
 			sNames[iName][iLength - 1] = '\0';
-			sNames[iFolders++] = sNames[iName];
+			sNames[iDirectories++] = sNames[iName];
 		}
 		else{
 			free(sNames[iName]);
 		}
 	}
-	SortNames(sNames, iFolders);
+	SortNames(sNames, iDirectories);
 
-	const int iAllFolders = iFolders;
-	iFolders = Min(iFolders, MAX_TREE_NODES - this->iNodeCount);
-	memmove(&this->pNodes[iNode + 1 + iFolders], &this->pNodes[iNode + 1], (this->iNodeCount - iNode - 1) * sizeof(TREENODE));
-	for(int iFolder = 0; iFolder < iFolders; iFolder++)
+	const int iAllDirectories = iDirectories;
+	iDirectories = Min(iDirectories, MAX_TREE_NODES - this->iNodeCount);
+	memmove(&this->pNodes[iNode + 1 + iDirectories], &this->pNodes[iNode + 1], (this->iNodeCount - iNode - 1) * sizeof(TREENODE));
+	for(int iDirectory = 0; iDirectory < iDirectories; iDirectory++)
 	{
-		TREENODE *pChild = &this->pNodes[iNode + 1 + iFolder];
+		TREENODE *pChild = &this->pNodes[iNode + 1 + iDirectory];
 		memset(pChild, 0, sizeof(TREENODE));
-		strncpy(pChild->sName, sNames[iFolder], FILE_MAX_NAME - 1);
+		strncpy(pChild->sName, sNames[iDirectory], FILE_MAX_NAME - 1);
 		pChild->iDisk = pNode->iDisk;
 		pChild->uDepth = pNode->uDepth + 1;
 	}
-	this->iNodeCount += iFolders;
+	this->iNodeCount += iDirectories;
 	if(this->iTreeCursor > iNode)
 	{
-		this->iTreeCursor += iFolders;
+		this->iTreeCursor += iDirectories;
 	}
 
 	pNode->bExpanded = true;
-	pNode->bEmpty = (iFolders == 0);
-	this->FreePaths(sNames, iAllFolders);
+	pNode->bEmpty = (iDirectories == 0);
+	this->FreePaths(sNames, iAllDirectories);
 	this->bDirty = true;
 }
 
@@ -1553,14 +1553,14 @@ bool FileManager::Navigate(const char *sPath)
 		strcat(sNew, "\\");
 	}
 	sNew[0] = ToUpper(sNew[0]);
-	strcpy(this->sFolder, sNew);
+	strcpy(this->sDirectory, sNew);
 
 	this->LoadList();
 	this->iCursor = -1; //Nothing has the focus yet, the first arrow key goes to the first item.
 	this->iAnchor = -1;
 	this->iListTop = 0;
 
-	const int iNode = this->FindNode(this->sFolder);
+	const int iNode = this->FindNode(this->sDirectory);
 	if(iNode >= 0)
 	{
 		this->iTreeCursor = iNode;
@@ -1583,7 +1583,7 @@ void FileManager::LoadList(void)
 	uint uPosition = 0;
 	while(true)
 	{
-		const uint uCount = FileSystem::ReadFolder(this->sFolder, &uPosition, Batch, 16);
+		const uint uCount = FileSystem::ReadDirectory(this->sDirectory, &uPosition, Batch, 16);
 		if(uCount == FILE_ERROR)
 		{
 			snprintf(this->sListError, sizeof(this->sListError), "%s.", FileSystem::LastErrorText());
@@ -1621,8 +1621,8 @@ void FileManager::LoadList(void)
 //After a change: reads everything again, keeps the expanded directories and the selection where they still exist.
 void FileManager::Refresh(void)
 {
-	char sFolder[MAX_PATH_SIZE];
-	strcpy(sFolder, this->sFolder);
+	char sDirectory[MAX_PATH_SIZE];
+	strcpy(sDirectory, this->sDirectory);
 	const int iOldTreeTop = this->iTreeTop;
 	const int iOldListTop = this->iListTop;
 	const int iOldFocus = this->iFocus;
@@ -1667,15 +1667,15 @@ void FileManager::Refresh(void)
 
 	//Go up until the directory exists, it may have been moved or deleted.
 	SYSFILEINFO Info;
-	while(strlen(sFolder) > 3 && (!FileSystem::GetFileInfo(sFolder, &Info) || !(Info.uAttributes & FILEATTRIB_FOLDER)))
+	while(strlen(sDirectory) > 3 && (!FileSystem::GetFileInfo(sDirectory, &Info) || !(Info.uAttributes & FILEATTRIB_DIRECTORY)))
 	{
-		const int iSlash = LastIndexOf(sFolder, '\\');
-		sFolder[(iSlash > 2) ? iSlash : 3] = '\0';
+		const int iSlash = LastIndexOf(sDirectory, '\\');
+		sDirectory[(iSlash > 2) ? iSlash : 3] = '\0';
 	}
-	const bool bSameFolder = strcmpi(sFolder, this->sFolder) == 0;
-	this->Navigate(sFolder);
+	const bool bSameDirectory = strcmpi(sDirectory, this->sDirectory) == 0;
+	this->Navigate(sDirectory);
 
-	if(bSameFolder)
+	if(bSameDirectory)
 	{
 		for(int iItem = 0; iItem < this->iItemCount; iItem++)
 		{
@@ -1710,7 +1710,7 @@ const SYSDISKINFO *FileManager::CurrentDisk(void)
 {
 	for(int iDisk = 0; iDisk < this->iDiskCount; iDisk++)
 	{
-		if(this->Disks[iDisk].cLetter == ToUpper(this->sFolder[0]))
+		if(this->Disks[iDisk].cLetter == ToUpper(this->sDirectory[0]))
 		{
 			return &this->Disks[iDisk];
 		}

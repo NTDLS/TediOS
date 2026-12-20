@@ -39,9 +39,9 @@ namespace FileTransfer
 			openMenuItem = new ToolStripMenuItem();
 			downloadMenuItem = new ToolStripMenuItem();
 			uploadFilesMenuItem = new ToolStripMenuItem();
-			uploadFolderMenuItem = new ToolStripMenuItem();
+			uploadDirectoryMenuItem = new ToolStripMenuItem();
 			fileSeparator2 = new ToolStripSeparator();
-			newFolderMenuItem = new ToolStripMenuItem();
+			newDirectoryMenuItem = new ToolStripMenuItem();
 			renameMenuItem = new ToolStripMenuItem();
 			deleteMenuItem = new ToolStripMenuItem();
 			fileSeparator3 = new ToolStripSeparator();
@@ -70,7 +70,7 @@ namespace FileTransfer
 			toolSeparator2 = new ToolStripSeparator();
 			downloadButton = new ToolStripButton();
 			uploadButton = new ToolStripButton();
-			newFolderButton = new ToolStripButton();
+			newDirectoryButton = new ToolStripButton();
 			renameButton = new ToolStripButton();
 			deleteButton = new ToolStripButton();
 			toolSeparator3 = new ToolStripSeparator();
@@ -82,9 +82,9 @@ namespace FileTransfer
 			freeStatusLabel = new ToolStripStatusLabel();
 			mainSplit = new SplitContainer();
 			browseSplit = new SplitContainer();
-			folderTree = new TreeView();
+			directoryTree = new TreeView();
 			treeContextMenu = new ContextMenuStrip(components);
-			treeNewFolderMenuItem = new ToolStripMenuItem();
+			treeNewDirectoryMenuItem = new ToolStripMenuItem();
 			treeDownloadMenuItem = new ToolStripMenuItem();
 			treeRefreshMenuItem = new ToolStripMenuItem();
 			fileList = new ListView();
@@ -102,7 +102,7 @@ namespace FileTransfer
 			listCopyMenuItem = new ToolStripMenuItem();
 			listPasteMenuItem = new ToolStripMenuItem();
 			listSeparator2 = new ToolStripSeparator();
-			listNewFolderMenuItem = new ToolStripMenuItem();
+			listNewDirectoryMenuItem = new ToolStripMenuItem();
 			listRenameMenuItem = new ToolStripMenuItem();
 			listDeleteMenuItem = new ToolStripMenuItem();
 			listSeparator3 = new ToolStripSeparator();
@@ -146,7 +146,7 @@ namespace FileTransfer
 			//
 			// fileMenu
 			//
-			fileMenu.DropDownItems.AddRange(new ToolStripItem[] { connectMenuItem, disconnectMenuItem, fileSeparator1, openMenuItem, downloadMenuItem, uploadFilesMenuItem, uploadFolderMenuItem, fileSeparator2, newFolderMenuItem, renameMenuItem, deleteMenuItem, fileSeparator3, exitMenuItem });
+			fileMenu.DropDownItems.AddRange(new ToolStripItem[] { connectMenuItem, disconnectMenuItem, fileSeparator1, openMenuItem, downloadMenuItem, uploadFilesMenuItem, uploadDirectoryMenuItem, fileSeparator2, newDirectoryMenuItem, renameMenuItem, deleteMenuItem, fileSeparator3, exitMenuItem });
 			fileMenu.Name = "fileMenu";
 			fileMenu.Size = new Size(37, 20);
 			fileMenu.Text = "&File";
@@ -194,25 +194,25 @@ namespace FileTransfer
 			uploadFilesMenuItem.Text = "&Upload files...";
 			uploadFilesMenuItem.Click += UploadFiles_Click;
 			//
-			// uploadFolderMenuItem
+			// uploadDirectoryMenuItem
 			//
-			uploadFolderMenuItem.Name = "uploadFolderMenuItem";
-			uploadFolderMenuItem.Size = new Size(220, 22);
-			uploadFolderMenuItem.Text = "Upload a f&older...";
-			uploadFolderMenuItem.Click += UploadFolder_Click;
+			uploadDirectoryMenuItem.Name = "uploadDirectoryMenuItem";
+			uploadDirectoryMenuItem.Size = new Size(220, 22);
+			uploadDirectoryMenuItem.Text = "Upload a f&older...";
+			uploadDirectoryMenuItem.Click += UploadDirectory_Click;
 			//
 			// fileSeparator2
 			//
 			fileSeparator2.Name = "fileSeparator2";
 			fileSeparator2.Size = new Size(217, 6);
 			//
-			// newFolderMenuItem
+			// newDirectoryMenuItem
 			//
-			newFolderMenuItem.Name = "newFolderMenuItem";
-			newFolderMenuItem.ShortcutKeys = Keys.Control | Keys.Shift | Keys.N;
-			newFolderMenuItem.Size = new Size(220, 22);
-			newFolderMenuItem.Text = "&New directory";
-			newFolderMenuItem.Click += NewFolder_Click;
+			newDirectoryMenuItem.Name = "newDirectoryMenuItem";
+			newDirectoryMenuItem.ShortcutKeys = Keys.Control | Keys.Shift | Keys.N;
+			newDirectoryMenuItem.Size = new Size(220, 22);
+			newDirectoryMenuItem.Text = "&New directory";
+			newDirectoryMenuItem.Click += NewDirectory_Click;
 			//
 			// renameMenuItem
 			//
@@ -353,7 +353,7 @@ namespace FileTransfer
 			// toolStrip
 			//
 			toolStrip.GripStyle = ToolStripGripStyle.Hidden;
-			toolStrip.Items.AddRange(new ToolStripItem[] { connectButton, toolSeparator1, upButton, refreshButton, toolSeparator2, downloadButton, uploadButton, newFolderButton, renameButton, deleteButton, toolSeparator3, pathLabel, pathTextBox });
+			toolStrip.Items.AddRange(new ToolStripItem[] { connectButton, toolSeparator1, upButton, refreshButton, toolSeparator2, downloadButton, uploadButton, newDirectoryButton, renameButton, deleteButton, toolSeparator3, pathLabel, pathTextBox });
 			toolStrip.Location = new Point(0, 24);
 			toolStrip.Name = "toolStrip";
 			toolStrip.Size = new Size(1084, 25);
@@ -417,15 +417,15 @@ namespace FileTransfer
 			uploadButton.ToolTipText = "Copy files from this PC into this directory (Ctrl+U), or drag them here";
 			uploadButton.Click += UploadFiles_Click;
 			//
-			// newFolderButton
+			// newDirectoryButton
 			//
-			newFolderButton.Image = (Image)resources.GetObject("newFolderButton.Image");
-			newFolderButton.ImageTransparentColor = Color.Magenta;
-			newFolderButton.Name = "newFolderButton";
-			newFolderButton.Size = new Size(70, 22);
-			newFolderButton.Text = "New directory";
-			newFolderButton.ToolTipText = "Make a directory here (Ctrl+Shift+N)";
-			newFolderButton.Click += NewFolder_Click;
+			newDirectoryButton.Image = (Image)resources.GetObject("newDirectoryButton.Image");
+			newDirectoryButton.ImageTransparentColor = Color.Magenta;
+			newDirectoryButton.Name = "newDirectoryButton";
+			newDirectoryButton.Size = new Size(70, 22);
+			newDirectoryButton.Text = "New directory";
+			newDirectoryButton.ToolTipText = "Make a directory here (Ctrl+Shift+N)";
+			newDirectoryButton.Click += NewDirectory_Click;
 			//
 			// renameButton
 			//
@@ -516,7 +516,7 @@ namespace FileTransfer
 			//
 			// browseSplit.Panel1
 			//
-			browseSplit.Panel1.Controls.Add(folderTree);
+			browseSplit.Panel1.Controls.Add(directoryTree);
 			//
 			// browseSplit.Panel2
 			//
@@ -525,35 +525,35 @@ namespace FileTransfer
 			browseSplit.SplitterDistance = 260;
 			browseSplit.TabIndex = 0;
 			//
-			// folderTree
+			// directoryTree
 			//
-			folderTree.AllowDrop = true;
-			folderTree.ContextMenuStrip = treeContextMenu;
-			folderTree.Dock = DockStyle.Fill;
-			folderTree.HideSelection = false;
-			folderTree.Location = new Point(0, 0);
-			folderTree.Name = "folderTree";
-			folderTree.Size = new Size(260, 440);
-			folderTree.TabIndex = 0;
-			folderTree.BeforeExpand += FolderTree_BeforeExpand;
-			folderTree.ItemDrag += FolderTree_ItemDrag;
-			folderTree.AfterSelect += FolderTree_AfterSelect;
-			folderTree.NodeMouseClick += FolderTree_NodeMouseClick;
-			folderTree.DragDrop += FolderTree_DragDrop;
-			folderTree.DragOver += FolderTree_DragOver;
+			directoryTree.AllowDrop = true;
+			directoryTree.ContextMenuStrip = treeContextMenu;
+			directoryTree.Dock = DockStyle.Fill;
+			directoryTree.HideSelection = false;
+			directoryTree.Location = new Point(0, 0);
+			directoryTree.Name = "directoryTree";
+			directoryTree.Size = new Size(260, 440);
+			directoryTree.TabIndex = 0;
+			directoryTree.BeforeExpand += DirectoryTree_BeforeExpand;
+			directoryTree.ItemDrag += DirectoryTree_ItemDrag;
+			directoryTree.AfterSelect += DirectoryTree_AfterSelect;
+			directoryTree.NodeMouseClick += DirectoryTree_NodeMouseClick;
+			directoryTree.DragDrop += DirectoryTree_DragDrop;
+			directoryTree.DragOver += DirectoryTree_DragOver;
 			//
 			// treeContextMenu
 			//
-			treeContextMenu.Items.AddRange(new ToolStripItem[] { treeNewFolderMenuItem, treeDownloadMenuItem, treeRefreshMenuItem });
+			treeContextMenu.Items.AddRange(new ToolStripItem[] { treeNewDirectoryMenuItem, treeDownloadMenuItem, treeRefreshMenuItem });
 			treeContextMenu.Name = "treeContextMenu";
 			treeContextMenu.Size = new Size(140, 70);
 			//
-			// treeNewFolderMenuItem
+			// treeNewDirectoryMenuItem
 			//
-			treeNewFolderMenuItem.Name = "treeNewFolderMenuItem";
-			treeNewFolderMenuItem.Size = new Size(139, 22);
-			treeNewFolderMenuItem.Text = "New directory";
-			treeNewFolderMenuItem.Click += NewFolder_Click;
+			treeNewDirectoryMenuItem.Name = "treeNewDirectoryMenuItem";
+			treeNewDirectoryMenuItem.Size = new Size(139, 22);
+			treeNewDirectoryMenuItem.Text = "New directory";
+			treeNewDirectoryMenuItem.Click += NewDirectory_Click;
 			//
 			// treeDownloadMenuItem
 			//
@@ -622,7 +622,7 @@ namespace FileTransfer
 			//
 			// listContextMenu
 			//
-			listContextMenu.Items.AddRange(new ToolStripItem[] { listOpenMenuItem, listDownloadMenuItem, listUploadMenuItem, listSeparator1, listCutMenuItem, listCopyMenuItem, listPasteMenuItem, listSeparator2, listNewFolderMenuItem, listRenameMenuItem, listDeleteMenuItem, listSeparator3, listCopyPathMenuItem, listRefreshMenuItem });
+			listContextMenu.Items.AddRange(new ToolStripItem[] { listOpenMenuItem, listDownloadMenuItem, listUploadMenuItem, listSeparator1, listCutMenuItem, listCopyMenuItem, listPasteMenuItem, listSeparator2, listNewDirectoryMenuItem, listRenameMenuItem, listDeleteMenuItem, listSeparator3, listCopyPathMenuItem, listRefreshMenuItem });
 			listContextMenu.Name = "listContextMenu";
 			listContextMenu.Size = new Size(190, 264);
 			//
@@ -678,12 +678,12 @@ namespace FileTransfer
 			listSeparator2.Name = "listSeparator2";
 			listSeparator2.Size = new Size(186, 6);
 			//
-			// listNewFolderMenuItem
+			// listNewDirectoryMenuItem
 			//
-			listNewFolderMenuItem.Name = "listNewFolderMenuItem";
-			listNewFolderMenuItem.Size = new Size(189, 22);
-			listNewFolderMenuItem.Text = "New directory";
-			listNewFolderMenuItem.Click += NewFolder_Click;
+			listNewDirectoryMenuItem.Name = "listNewDirectoryMenuItem";
+			listNewDirectoryMenuItem.Size = new Size(189, 22);
+			listNewDirectoryMenuItem.Text = "New directory";
+			listNewDirectoryMenuItem.Click += NewDirectory_Click;
 			//
 			// listRenameMenuItem
 			//
@@ -845,9 +845,9 @@ namespace FileTransfer
 		private ToolStripMenuItem openMenuItem;
 		private ToolStripMenuItem downloadMenuItem;
 		private ToolStripMenuItem uploadFilesMenuItem;
-		private ToolStripMenuItem uploadFolderMenuItem;
+		private ToolStripMenuItem uploadDirectoryMenuItem;
 		private ToolStripSeparator fileSeparator2;
-		private ToolStripMenuItem newFolderMenuItem;
+		private ToolStripMenuItem newDirectoryMenuItem;
 		private ToolStripMenuItem renameMenuItem;
 		private ToolStripMenuItem deleteMenuItem;
 		private ToolStripSeparator fileSeparator3;
@@ -876,7 +876,7 @@ namespace FileTransfer
 		private ToolStripSeparator toolSeparator2;
 		private ToolStripButton downloadButton;
 		private ToolStripButton uploadButton;
-		private ToolStripButton newFolderButton;
+		private ToolStripButton newDirectoryButton;
 		private ToolStripButton renameButton;
 		private ToolStripButton deleteButton;
 		private ToolStripSeparator toolSeparator3;
@@ -888,9 +888,9 @@ namespace FileTransfer
 		private ToolStripStatusLabel freeStatusLabel;
 		private SplitContainer mainSplit;
 		private SplitContainer browseSplit;
-		private TreeView folderTree;
+		private TreeView directoryTree;
 		private ContextMenuStrip treeContextMenu;
-		private ToolStripMenuItem treeNewFolderMenuItem;
+		private ToolStripMenuItem treeNewDirectoryMenuItem;
 		private ToolStripMenuItem treeDownloadMenuItem;
 		private ToolStripMenuItem treeRefreshMenuItem;
 		private ListView fileList;
@@ -908,7 +908,7 @@ namespace FileTransfer
 		private ToolStripMenuItem listCopyMenuItem;
 		private ToolStripMenuItem listPasteMenuItem;
 		private ToolStripSeparator listSeparator2;
-		private ToolStripMenuItem listNewFolderMenuItem;
+		private ToolStripMenuItem listNewDirectoryMenuItem;
 		private ToolStripMenuItem listRenameMenuItem;
 		private ToolStripMenuItem listDeleteMenuItem;
 		private ToolStripSeparator listSeparator3;

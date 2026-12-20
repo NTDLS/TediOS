@@ -8,12 +8,12 @@ FileSystem                       What is on the disks of TediOS
 Images                           The boot loaders, and the CD and USB images
 Obj                              Compiled objects, can be deleted
 Source
-    Apps                         A folder for each program
+    Apps                         A directory for each application
         Kernel                   The operating system itself
         Shell                    The command line
         ...
-    Common                       What programs share
-        Program                  The library for programs: the start, and API
+    Common                       What applications share
+        Application              The library for applications: the start, and API
         Forms                    Forms and controls
         ...
 Tools                            The tools for Windows, in C#
@@ -34,7 +34,7 @@ See [Kernel](../Kernel/README.md).
 
 ## Source\Apps
 
-[Applications](Programs.md) describes each of them. Like all applications, the shell runs in user mode.
+[Applications](Applications.md) describes each of them. Like all applications, the shell runs in user mode.
 
 ## Source\Common
 
@@ -49,19 +49,19 @@ Compiled into every application, and most of it into the kernel:
 | `Crc32` | CRC-32 | [Hashes](../Libraries/Hashes.md) |
 | `Base64` | Bytes as text | [Base64](../Libraries/Crypto.md#base64) |
 | `OS.h` | `OS_NAME` and `OS_VERSION` | |
-| `Toolchain.bat`, `BuildProgram.bat` | For the build | [Building](Building.md) |
+| `Toolchain.bat`, `BuildApplication.bat` | For the build | [Building](Building.md) |
 
 Libraries, which an application names in its `Build.bat`:
 
 | Directory | What is in it | Page |
 |---|---|---|
-| `Program` | `Start.asm` and `link.ld` of every application, and `API`. Always there, not named | [API](../API/README.md) |
+| `Application` | `Start.asm` and `link.ld` of every application, and `API`. Always there, not named | [API](../API/README.md) |
 | `Forms` | Forms and controls | [Forms](../Forms/README.md) |
 | `Imaging` | PNG and BMP pictures, icons | [Imaging](../Libraries/Imaging.md) |
 | `ImageWriter` | Saving pictures | [Imaging](../Libraries/Imaging.md#saving) |
 | `Data` | JSON, YAML and XML | [Data](../Libraries/Data.md) |
 | `DiskTools` | `DiskChecker` finds and repairs problems on a disk, and knows which file has each block | [Checking a disk](../Kernel/SFS-Format.md#checking-a-disk) |
-| `TextUI` | `TextScreen`, the base of full screen applications in text mode: buttons, boxes and a progress bar, like the tools of MS-DOS | [scandisk](Programs.md#scandisk), [defrag](Programs.md#defrag) |
+| `TextUI` | `TextScreen`, the base of full screen applications in text mode: buttons, boxes and a progress bar, like the tools of MS-DOS | [scandisk](Applications.md#scandisk), [defrag](Applications.md#defrag) |
 | `Zip`, `Zlib` | Zip files. [zlib](https://zlib.net/) is from others, unchanged | [Zip](../Libraries/Zip.md) |
 | `Game` | What games need | [Game](../Libraries/Game.md) |
 | `Game3D` | 3D objects | [Game3D](../Libraries/Game3D.md) |
@@ -80,7 +80,7 @@ Each library is compiled in a directory of its own, so the names of its files ne
 
 | Directory | What it is |
 |---|---|
-| `ProgramBuilder` | Compiles the kernel and the applications |
+| `ApplicationBuilder` | Compiles the kernel and the applications |
 | `ImageBuilder` | Makes the CD and USB images, and the disks for Bochs |
 | `RunHyperV` | Starts TediOS in Hyper-V |
 | `SendFile` | Sends a file over a serial port |

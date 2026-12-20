@@ -26,7 +26,7 @@ public:
 	ExploreForm(void);
 	virtual ~ExploreForm(void);
 
-	void Start(const char *sFolder);	//Empty: the first hard disk.
+	void Start(const char *sDirectory);	//Empty: the first hard disk.
 
 private:
 	//ExploreForm.cpp, the disks, the tree and the list:
@@ -34,7 +34,7 @@ private:
 	const SYSDISKINFO *DiskOf(const char *sPath);
 	bool IsReadOnly(void);					//The current directory can not be changed.
 	void NodePath(TreeNode *pNode, char *sOut);
-	void AddFolders(TreeNode *pNode);		//The directories in it, as its children.
+	void AddDirectories(TreeNode *pNode);	//The directories in it, as its children.
 	TreeNode *FindNode(const char *sPath);	//Opens the tree on the way. NULL if it is not there.
 	bool Navigate(const char *sPath);
 	void LoadList(void);
@@ -52,7 +52,7 @@ private:
 	void OnOpenWith(Component *pSender);
 	void OnEditOpening(Component *pSender);
 	void OnOpen(Component *pSender);
-	void OnNewFolder(Component *pSender);
+	void OnNewDirectory(Component *pSender);
 	void OnRename(Component *pSender);
 	void OnDelete(Component *pSender);
 	void OnExit(Component *pSender);
@@ -78,30 +78,30 @@ protected:
 private:
 	//Operations.cpp:
 	void Open(int iItem);
-	void StartWith(const char *sProgram, const char *sArguments);	//In the current directory.
+	void StartWith(const char *sApplication, const char *sArguments);	//In the current directory.
 	void OpenFile(const char *sPath);
 	void GoUp(void);
-	void NewFolder(void);
+	void NewDirectory(void);
 	void Rename(void);
 	void Delete(void);
 	void ToClipboard(bool bCut);
-	void Paste(const char *sFolder);
-	void Transfer(char **sSources, int iCount, const char *sFolder, bool bMove);
+	void Paste(const char *sDirectory);
+	void Transfer(char **sSources, int iCount, const char *sDirectory, bool bMove);
 	bool AreZips(char **sPaths, int iCount);	//All of them are zip files.
 	void ExtractHere(void);
 	uint Extract(const char *sZip, uint *uFailed, char *sError, int iSize);	//How many files it extracted.
 	void AddToZip(void);
 	static bool ZipProgress(void *pUser, const char *sName, uint uDone, uint uTotal);	//ZIPPROGRESS, pUser is the form.
-	bool DropFolder(Component *pTarget, char *sOut);	//The directory that a drop on the tree or the list goes into.
-	uint DropEffect(const char *sFolder);				//DRAG_*: what dropping the dragged items there does.
-	bool CanDrop(const char *sFolder, bool bMove);
+	bool DropDirectory(Component *pTarget, char *sOut);	//The directory that a drop on the tree or the list goes into.
+	uint DropEffect(const char *sDirectory);			//DRAG_*: what dropping the dragged items there does.
+	bool CanDrop(const char *sDirectory, bool bMove);
 	void DropDone(void);								//Forgets what was dragged.
 	static void Describe(char **sPaths, int iCount, char *sOut, int iSize);	//"Notes.txt", or "3 items".
 	int GetSources(char ***sOut);	//What the command works on, as full paths. Free them with FreePaths().
 	void FreePaths(char **sPaths, int iCount);
 	bool DeleteTree(const char *sPath);	//Displays the error if it failed.
 	static bool CopyProgress(FILEOPERATION *pOperation);	//FILEOPERATION.OnProgress, pUserData is the form.
-	char **ReadNames(const char *sFolder, int *iCount);	//The names in a directory, NULL if it failed.
+	char **ReadNames(const char *sDirectory, int *iCount);	//The names in a directory, NULL if it failed.
 	void Fail(const char *sWhat, const char *sPath);	//Displays the last error of the file system.
 	void Fail(const FILEOPERATION *pOperation);			//Displays why copying or deleting failed, nothing if it was stopped.
 	void Message(const char *sCaption, const char *sText);
@@ -111,7 +111,7 @@ private:
 	MainMenu Menu;
 	OpenWithMenu OpenWith[2];
 	MenuItem *OpenItem[2];		//[0] on the menu bar, [1] on the menu of the right button.
-	MenuItem *NewFolderItem[2];
+	MenuItem *NewDirectoryItem[2];
 	MenuItem *RenameItem[2];
 	MenuItem *DeleteItem[2];
 	MenuItem *CopyItem[2];
@@ -132,7 +132,7 @@ private:
 	int iDiskCount;
 	bool bSyncing;				//The tree is being changed by Navigate(), not by the user.
 
-	char sFolder[MAX_PATH_SIZE];
+	char sDirectory[MAX_PATH_SIZE];
 	SYSFILEINFO *pItems;		//What is in it, in the order of the list: directories first, by name.
 	int iItemCount;
 
@@ -152,7 +152,7 @@ private:
 	ContextMenu DropMenu;		//After dragging with the right button.
 	MenuItem *DropMoveItem;
 	MenuItem *DropCopyItem;
-	char sDropFolder[MAX_PATH_SIZE];
+	char sDropDirectory[MAX_PATH_SIZE];
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

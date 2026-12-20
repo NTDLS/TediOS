@@ -14,7 +14,7 @@
 #   ifRunning:  when the process still runs from the last time: skip (that is the default), start (a second one) or restart
 #   timeout:    seconds after which the application is stopped
 
-log: true       # Write what happens in Log.txt in this folder.
+log: true       # Write what happens in Log.txt in this directory.
 
 tasks:
   - name: Set the clock

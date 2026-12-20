@@ -25,7 +25,7 @@ says it in words. Paths are complete, like `C:\Folder\File.txt`; a backslash at 
 | 3 | `MSG_DISKS` | nothing | uint count, each: byte letter, byte type, bool read-only, uint capacity, uint free |
 | 4 | `MSG_LIST` | string directory | uint count, each an entry |
 | 5 | `MSG_INFO` | string path | an entry |
-| 6 | `MSG_CREATE_FOLDER` | string path | nothing |
+| 6 | `MSG_CREATE_DIRECTORY` | string path | nothing |
 | 7 | `MSG_DELETE` | string path | nothing. A directory with everything in it. |
 | 8 | `MSG_MOVE` | string from, string to | nothing. Renames, moves, also to another disk (a copy, then a delete). |
 | 9 | `MSG_COPY` | string from, string to | nothing. A directory with everything in it. "to" must not exist. |
@@ -96,7 +96,7 @@ In `Source/Apps/FileServ/Source/Protocol.h`:
   Download, upload (files, directories, by dragging them from Explorer, or by pasting files copied in Explorer), new directory,
   rename in place (F2), delete, cut, copy and paste on TediOS (copies on the server), dragging inside it to move (Ctrl
   to copy), opening a file with its Windows application, and the system information. Transfers use a second connection,
-  so browsing goes on meanwhile. `FileTransfer [address[:port] [folder]]` connects at the start. It remembers the
+  so browsing goes on meanwhile. `FileTransfer [address[:port] [directory]]` connects at the start. It remembers the
   addresses, never the password. Dragging files out of it into Explorer is not possible yet: use Download.
 - `Cli` is `tft.exe`, for scripts and builds: `tft [options] <command> [arguments]`, one command per run, or
   `tft script <file>` for many on one connection. The commands are `disks`, `ls`, `info`, `get`, `put`, `mkdir`, `rm`,

@@ -50,7 +50,7 @@ private:
 	Button Open;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	PictureForm Main;
 	return Application::Run(&Main);

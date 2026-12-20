@@ -47,14 +47,14 @@ private:
 	uint Write(const void *pData, uint uBytes);
 	uint Flush(void);
 	uint AddEntry(const char *sName, ZIPDIRECTORYENTRY *pEntry);
-	uint AddFolder(const char *sName, const SYSFILETIME *pTime);
+	uint AddDirectory(const char *sName, const SYSFILETIME *pTime);
 	uint AddFile(const char *sPath, const char *sName, const SYSFILEINFO *pInfo, ZIPPROGRESS Progress, void *pUser);
 	uint AddTree(uint uPathLength, uint uNameStart, ZIPPROGRESS Progress, void *pUser);
 
 	File Output;
-	char sTarget[PROGRAM_MAX_PATH];
-	char sTemporary[PROGRAM_MAX_PATH];	//Empty if there is none.
-	char sCurrent[PROGRAM_MAX_PATH];	//The path that is added.
+	char sTarget[APPLICATION_MAX_PATH];
+	char sTemporary[APPLICATION_MAX_PATH];	//Empty if there is none.
+	char sCurrent[APPLICATION_MAX_PATH];	//The path that is added.
 	uint uPosition;						//The size of the file, with what is in pOut.
 	byte *pDirectory;					//The entries until now.
 	uint uDirectorySize;

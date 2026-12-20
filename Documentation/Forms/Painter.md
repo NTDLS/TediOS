@@ -20,7 +20,7 @@ protected:
 		pPainter->DrawText(100, 30, "Some text", COLOR_TEXT);
 		pPainter->DrawTextFit(100, 50, "Some text that does not fit", COLOR_GRAY_TEXT, 90);
 		pPainter->DrawTextAligned(Rect(0, 120, this->Width(), LINE_HEIGHT), "In the middle", COLOR_TEXT, TEXTALIGN_CENTER);
-		pPainter->DrawIcon(10, 10, ICON_FOLDER);
+		pPainter->DrawIcon(10, 10, ICON_DIRECTORY);
 		const Image *pIcon = Icons::Get("Computer", ICONS_LARGE);
 		if(pIcon)
 		{
@@ -43,7 +43,7 @@ private:
 	Drawing Picture;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	DrawForm Main;
 	return Application::Run(&Main);
@@ -100,9 +100,9 @@ Pixels of an [Image](../Libraries/Imaging.md) that are not opaque are blended wi
 | Icon | Value | Size | The file in `System\Icons` |
 |---|---|---|---|
 | `ICON_NONE` | 0 | | Nothing |
-| `ICON_FOLDER` | 1 | 16 | Directory |
+| `ICON_DIRECTORY` | 1 | 16 | Directory |
 | `ICON_FILE` | 2 | 16 | Document |
-| `ICON_PROGRAM` | 3 | 16 | Window |
+| `ICON_APPLICATION` | 3 | 16 | Window |
 | `ICON_DISK` | 4 | 16 | HardDisk |
 | `ICON_CD` | 5 | 16 | CDROM |
 | `ICON_INFORMATION` | 16 | 32 | Information |

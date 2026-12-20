@@ -15,7 +15,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define DIRECTORY_STEP	16384
-#define MAX_DEPTH		(PROGRAM_MAX_PATH / 2)	//Directories in each other: each needs a letter and a "\".
+#define MAX_DEPTH		(APPLICATION_MAX_PATH / 2)	//Directories in each other: each needs a letter and a "\".
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -73,9 +73,9 @@ uint ZipWriter::Create(const char *sPath)
 	this->uFiles = 0;
 
 	SYSFILEINFO Info;
-	char sNew[PROGRAM_MAX_PATH];
-	if(strlen(sPath) >= PROGRAM_MAX_PATH || !FileSystem::MakeTemporary(sPath, sNew)
-		|| (FileSystem::GetFileInfo(sPath, &Info) && (Info.uAttributes & FILEATTRIB_FOLDER)))
+	char sNew[APPLICATION_MAX_PATH];
+	if(strlen(sPath) >= APPLICATION_MAX_PATH || !FileSystem::MakeTemporary(sPath, sNew)
+		|| (FileSystem::GetFileInfo(sPath, &Info) && (Info.uAttributes & FILEATTRIB_DIRECTORY)))
 	{
 		return this->Fail(ZIP_BAD_NAME);
 	}
@@ -261,28 +261,28 @@ uint ZipWriter::AddEntry(const char *sName, ZIPDIRECTORYENTRY *pEntry)
 }
 
 //Copies a name with "/" between the directories, and at the end for a directory.
-static void CopyName(const char *sName, bool bFolder, char *sOut)
+static void CopyName(const char *sName, bool bDirectory, char *sOut)
 {
 	uint uPos = 0;
 	for(; sName[uPos]; uPos++)
 	{
 		sOut[uPos] = (sName[uPos] == '\\') ? '/' : sName[uPos];
 	}
-	if(bFolder)
+	if(bDirectory)
 	{
 		sOut[uPos++] = '/';
 	}
 	sOut[uPos] = '\0';
 }
 
-uint ZipWriter::AddFolder(const char *sName, const SYSFILETIME *pTime)
+uint ZipWriter::AddDirectory(const char *sName, const SYSFILETIME *pTime)
 {
 	char sZipName[ZIP_MAX_NAME + 1];
 	CopyName(sName, true, sZipName);
 
 	ZIPDIRECTORYENTRY Entry;
 	memset(&Entry, 0, sizeof(Entry));
-	Entry.uAttributes = ZIP_ATTRIBUTE_FOLDER;
+	Entry.uAttributes = ZIP_ATTRIBUTE_DIRECTORY;
 	ZipFromFileTime(pTime, &Entry.uDate, &Entry.uTime);
 	return this->AddEntry(sZipName, &Entry);
 }
@@ -394,7 +394,7 @@ uint ZipWriter::Add(const char *sPath, ZIPPROGRESS Progress, void *pUser)
 	}
 
 	uint uLength = strlen(sPath);
-	if(uLength < 3 || uLength >= PROGRAM_MAX_PATH)
+	if(uLength < 3 || uLength >= APPLICATION_MAX_PATH)
 	{
 		return this->Stop(this->Fail(ZIP_BAD_NAME));
 	}
@@ -423,11 +423,11 @@ uint ZipWriter::Add(const char *sPath, ZIPPROGRESS Progress, void *pUser)
 	}
 
 	uint uError = ZIP_OK;
-	if(Info.uAttributes & FILEATTRIB_FOLDER)
+	if(Info.uAttributes & FILEATTRIB_DIRECTORY)
 	{
 		if(sName[0])
 		{
-			uError = this->AddFolder(sName, &Info.Modified);
+			uError = this->AddDirectory(sName, &Info.Modified);
 		}
 		if(uError == ZIP_OK)
 		{
@@ -443,7 +443,7 @@ uint ZipWriter::Add(const char *sPath, ZIPPROGRESS Progress, void *pUser)
 //Everything in the directory in sCurrent. Not recursive, the stack of an application is too small for deep directories.
 uint ZipWriter::AddTree(uint uPathLength, uint uNameStart, ZIPPROGRESS Progress, void *pUser)
 {
-	uint uPositions[MAX_DEPTH];		//Of ReadFolder(), for each directory that it is in.
+	uint uPositions[MAX_DEPTH];		//Of ReadDirectory(), for each directory that it is in.
 	ushort uLengths[MAX_DEPTH];		//Of the path of each.
 	uint uDepth = 0;
 
@@ -454,7 +454,7 @@ uint ZipWriter::AddTree(uint uPathLength, uint uNameStart, ZIPPROGRESS Progress,
 		SYSFILEINFO Info;
 		const uint uLength = uLengths[uDepth];
 		this->sCurrent[uLength] = '\0';
-		const uint uFound = FileSystem::ReadFolder(this->sCurrent, &uPositions[uDepth], &Info, 1);
+		const uint uFound = FileSystem::ReadDirectory(this->sCurrent, &uPositions[uDepth], &Info, 1);
 		if(uFound == FILE_ERROR)
 		{
 			return this->Fail(ZIP_FILE_ERROR);
@@ -472,7 +472,7 @@ uint ZipWriter::AddTree(uint uPathLength, uint uNameStart, ZIPPROGRESS Progress,
 		//Only the path of a disk already ends with "\".
 		const uint uNameAt = (this->sCurrent[uLength - 1] == '\\') ? uLength : uLength + 1;
 		const uint uNewLength = uNameAt + strlen(Info.sName);
-		if(uNewLength >= PROGRAM_MAX_PATH || uDepth + 1 >= MAX_DEPTH)
+		if(uNewLength >= APPLICATION_MAX_PATH || uDepth + 1 >= MAX_DEPTH)
 		{
 			return this->Fail(ZIP_BAD_NAME);
 		}
@@ -481,9 +481,9 @@ uint ZipWriter::AddTree(uint uPathLength, uint uNameStart, ZIPPROGRESS Progress,
 
 		const char *sName = this->sCurrent + uNameStart;
 		uint uError = ZIP_OK;
-		if(Info.uAttributes & FILEATTRIB_FOLDER)
+		if(Info.uAttributes & FILEATTRIB_DIRECTORY)
 		{
-			uError = this->AddFolder(sName, &Info.Modified);
+			uError = this->AddDirectory(sName, &Info.Modified);
 			uDepth++;
 			uPositions[uDepth] = 0;
 			uLengths[uDepth] = (ushort)uNewLength;

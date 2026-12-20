@@ -65,7 +65,7 @@ uint Pipes::Start(const char *sPath, const char *sArguments, const void *pInput,
 	PIPE *pPipe = (PIPE *)calloc(1, sizeof(PIPE));
 	if(!pPipe)
 	{
-		return PROGRAM_NO_MEMORY;
+		return PROCESS_NO_MEMORY;
 	}
 	if(uInputBytes)
 	{
@@ -73,7 +73,7 @@ uint Pipes::Start(const char *sPath, const char *sArguments, const void *pInput,
 		if(!pPipe->pInput)
 		{
 			free(pPipe);
-			return PROGRAM_NO_MEMORY;
+			return PROCESS_NO_MEMORY;
 		}
 		memcpy(pPipe->pInput, pInput, uInputBytes);
 		pPipe->uInputBytes = uInputBytes;
@@ -83,15 +83,15 @@ uint Pipes::Start(const char *sPath, const char *sArguments, const void *pInput,
 	gPipes = pPipe;
 
 	uint uId = 0;
-	const uint uResult = StartProgram(sPath, sArguments, &uId, false, NULL, pPipe);
-	if(uResult != PROGRAM_EXITED)
+	const uint uResult = StartApplication(sPath, sArguments, &uId, false, NULL, pPipe);
+	if(uResult != PROCESS_EXITED)
 	{
 		Free(pPipe);
 		return uResult;
 	}
 	pPipe->uWriterId = uId;
 	*pId = uId;
-	return PROGRAM_EXITED;
+	return PROCESS_EXITED;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -146,13 +146,13 @@ uint Pipes::Close(uint uId, int *pExitCode)
 	PIPE *pPipe = Find(uId);
 	if(!pPipe)
 	{
-		return PROGRAM_NOT_FOUND;
+		return PROCESS_NOT_FOUND;
 	}
-	const uint uResult = pPipe->bEnded ? pPipe->uResult : (uint)PROGRAM_RUNNING;
+	const uint uResult = pPipe->bEnded ? pPipe->uResult : (uint)PROCESS_RUNNING;
 	*pExitCode = pPipe->iExitCode;
 	if(!pPipe->bEnded)
 	{
-		(void)KillProgram(uId);
+		(void)KillProcess(uId);
 	}
 	pPipe->uReaderId = 0;
 	Scheduler::WakeAll(&pPipe->Changed);
@@ -160,17 +160,17 @@ uint Pipes::Close(uint uId, int *pExitCode)
 	return uResult;
 }
 
-void Pipes::CloseReader(uint uProgramId)
+void Pipes::CloseReader(uint uProcessId)
 {
 	PIPE *pNext;
 	for(PIPE *pPipe = gPipes; pPipe; pPipe = pNext)
 	{
 		pNext = pPipe->pNext;
-		if(pPipe->uReaderId == uProgramId && uProgramId)
+		if(pPipe->uReaderId == uProcessId && uProcessId)
 		{
 			if(!pPipe->bEnded)
 			{
-				(void)KillProgram(pPipe->uWriterId);
+				(void)KillProcess(pPipe->uWriterId);
 			}
 			pPipe->uReaderId = 0;
 			Scheduler::WakeAll(&pPipe->Changed);

@@ -29,8 +29,8 @@ static const uint gColors[16] = {
 ConsoleView::ConsoleView(void)
 {
 	memset(&this->Info, 0, sizeof(this->Info));
-	this->Info.uResult = PROGRAM_NOT_FOUND;
-	this->uProgramId = 0;
+	this->Info.uResult = PROCESS_NOT_FOUND;
+	this->uProcessId = 0;
 	this->uTop = 0;
 	this->bFollow = true;
 	this->bCursorOn = true;
@@ -49,9 +49,9 @@ ConsoleView::ConsoleView(void)
 
 ConsoleView::~ConsoleView(void)
 {
-	if(this->uProgramId)
+	if(this->uProcessId)
 	{
-		KillProgram(this->uProgramId);
+		KillProcess(this->uProcessId);
 	}
 	free(this->pCells);
 	free(this->pNew);
@@ -61,13 +61,13 @@ ConsoleView::~ConsoleView(void)
 
 uint ConsoleView::Start(const char *sPath, const char *sArguments)
 {
-	const uint uResult = HostedConsole::Start(sPath, sArguments, &this->uProgramId);
-	if(uResult != PROGRAM_EXITED)
+	const uint uResult = HostedConsole::Start(sPath, sArguments, &this->uProcessId);
+	if(uResult != PROCESS_EXITED)
 	{
-		this->uProgramId = 0;
+		this->uProcessId = 0;
 		return uResult;
 	}
-	this->Info.uResult = PROGRAM_RUNNING;
+	this->Info.uResult = PROCESS_RUNNING;
 	this->Blink.Start();
 	this->Update();
 	return uResult;
@@ -98,9 +98,9 @@ uint ConsoleView::FollowTop(void)
 	return (uCursorEnd > this->Info.uTopLine + uRows) ? uCursorEnd - uRows : this->Info.uTopLine;
 }
 
-void ConsoleView::ConsoleChanged(uint uProgramId)
+void ConsoleView::ConsoleChanged(uint uProcessId)
 {
-	if(uProgramId == this->uProgramId)
+	if(uProcessId == this->uProcessId)
 	{
 		this->Update();
 	}
@@ -108,16 +108,16 @@ void ConsoleView::ConsoleChanged(uint uProgramId)
 
 void ConsoleView::Update(void)
 {
-	if(!this->uProgramId || !this->IsRunning())
+	if(!this->uProcessId || !this->IsRunning())
 	{
 		return;
 	}
 
 	const SYSCONSOLEINFO Old = this->Info;
-	if(!HostedConsole::GetInfo(this->uProgramId, &this->Info))
+	if(!HostedConsole::GetInfo(this->uProcessId, &this->Info))
 	{
 		this->Info = Old; //Killed: what was seen last stays.
-		this->Info.uResult = PROGRAM_KILLED;
+		this->Info.uResult = PROCESS_KILLED;
 		this->InvalidateCursor();
 		this->Ended.Raise(this);
 		return;
@@ -183,7 +183,7 @@ void ConsoleView::ReadText(void)
 	//Below the end of the text it stays black.
 	const uint uCount = (uEnd - this->uTop < (uint)iRows) ? uEnd - this->uTop : (uint)iRows;
 	memset(this->pNew, 0, iRows * uWidth * sizeof(ushort));
-	HostedConsole::ReadLines(this->uProgramId, this->uTop, uCount, this->pNew);
+	HostedConsole::ReadLines(this->uProcessId, this->uTop, uCount, this->pNew);
 	for(int iRow = 0; iRow < iRows; iRow++)
 	{
 		if(memcmp(this->pCells + iRow * uWidth, this->pNew + iRow * uWidth, uWidth * sizeof(ushort)) != 0)
@@ -203,7 +203,7 @@ void ConsoleView::ScrollTo(uint uLine)
 	this->InvalidateCursor();
 	this->uTop = uLine;
 	this->bFollow = uLine >= this->FollowTop();
-	if(this->uProgramId)
+	if(this->uProcessId)
 	{
 		this->ReadText();
 	}
@@ -230,7 +230,7 @@ void ConsoleView::OnMouseDown(const MOUSEEVENT *pMouse)
 void ConsoleView::OnResize(void)
 {
 	this->Bar.SetBounds(this->iWidth - SCROLLBAR_SIZE, 0, SCROLLBAR_SIZE, this->iHeight);
-	if(this->uProgramId)
+	if(this->uProcessId)
 	{
 		this->ReadText();
 	}
@@ -247,7 +247,7 @@ bool ConsoleView::OnKeyDown(const KEYPRESS *pKey)
 		this->OnScroll(&this->Bar);
 		return true;
 	}
-	if(!this->uProgramId || !this->IsRunning())
+	if(!this->uProcessId || !this->IsRunning())
 	{
 		return false;
 	}
@@ -255,7 +255,7 @@ bool ConsoleView::OnKeyDown(const KEYPRESS *pKey)
 	{
 		if(pKey->uKey == KEY_RETURN)
 		{
-			ShowProgram(this->uProgramId); //The whole screen again.
+			ShowProcess(this->uProcessId); //The whole screen again.
 		}
 		return true;
 	}
@@ -265,10 +265,10 @@ bool ConsoleView::OnKeyDown(const KEYPRESS *pKey)
 	}
 	if((pKey->uModifiers & KEYMOD_CTRL) && pKey->uKey == KEY_C)
 	{
-		HostedConsole::Break(this->uProgramId);
+		HostedConsole::Break(this->uProcessId);
 	}
 	else{
-		HostedConsole::SendKey(this->uProgramId, pKey);
+		HostedConsole::SendKey(this->uProcessId, pKey);
 	}
 	return true;
 }

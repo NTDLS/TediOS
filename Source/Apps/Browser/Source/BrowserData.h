@@ -44,7 +44,7 @@ private:
 
 	bool Append(const char *sTitle, const char *sUrl, const char *sTime);
 
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	PAGE *pPages;
 	uint uCount;
 	uint uSize;
@@ -54,7 +54,7 @@ private:
 struct BrowserSettings {
 	char sHome[URL_MAX];		//A complete address.
 	char sSearch[URL_MAX];		//With %s for the words, "" for none.
-	char sDownloads[PROGRAM_MAX_PATH];
+	char sDownloads[APPLICATION_MAX_PATH];
 	bool bPictures;
 	bool bStyles;
 	uint uHistory;				//How many pages it remembers, 0 for none.

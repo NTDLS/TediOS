@@ -65,7 +65,7 @@ void RunForm::OnOk(Component *pSender)
 	{
 		sCommand++;
 	}
-	char sName[PROGRAM_MAX_PATH];
+	char sName[APPLICATION_MAX_PATH];
 	uint uLength = 0;
 	while(sCommand[uLength] && sCommand[uLength] != ' ' && uLength < sizeof(sName) - 1)
 	{
@@ -83,21 +83,21 @@ void RunForm::OnOk(Component *pSender)
 		return;
 	}
 
-	char sPath[PROGRAM_MAX_PATH];
-	if(!FindProgram(sName, sPath))
+	char sPath[APPLICATION_MAX_PATH];
+	if(!FindApplication(sName, sPath))
 	{
-		char sError[PROGRAM_MAX_PATH + 32];
+		char sError[APPLICATION_MAX_PATH + 32];
 		snprintf(sError, sizeof(sError), "There is no application \"%s\".", sName);
 		this->Error.SetText(sError);
 		return;
 	}
 
 	uint uId = 0;
-	const uint uResult = StartProgram(sPath, sArguments, &uId);
-	if(uResult != PROGRAM_EXITED)
+	const uint uResult = StartApplication(sPath, sArguments, &uId);
+	if(uResult != PROCESS_EXITED)
 	{
-		this->Error.SetText((uResult == PROGRAM_WRONG_VERSION) ? "It was built for another version of TediOS."
-			: (uResult == PROGRAM_NO_MEMORY) ? "There is not enough memory for it." : "It could not be started.");
+		this->Error.SetText((uResult == PROCESS_WRONG_VERSION) ? "It was built for another version of TediOS."
+			: (uResult == PROCESS_NO_MEMORY) ? "There is not enough memory for it." : "It could not be started.");
 		return;
 	}
 	//printf("Desktop: started %s, application %u\n", sPath, uId);
@@ -112,7 +112,7 @@ void RunForm::OnCancel(Component *pSender)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	SYSDESKTOPINFO Info;
 	if(Desktop::GetInfo(&Info))

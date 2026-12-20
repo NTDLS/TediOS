@@ -18,10 +18,10 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	const char *sArguments = GetArguments();
-	char sAddress[PROGRAM_MAX_ARGUMENTS];
+	char sAddress[APPLICATION_MAX_ARGUMENTS];
 	if(!NextArgument(&sArguments, sAddress, sizeof(sAddress)))
 	{
 		sAddress[0] = '\0';

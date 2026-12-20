@@ -26,7 +26,7 @@
 
 typedef struct _tag_Zip_Entry {
 	char sName[ZIP_MAX_NAME];	//Like "Docs\Notes.txt". Cut off if it is longer.
-	bool bFolder;
+	bool bDirectory;
 	bool bValidName;			//False if it can not be extracted, because of its name.
 	bool bPassword;
 	bool bSupported;
@@ -47,10 +47,10 @@ public:
 	bool GetEntry(uint uIndex, ZIPENTRY *pOut);
 
 	//The path that Extract() uses. False if the name is not valid, or the path gets too long.
-	bool GetTarget(const ZIPENTRY *pEntry, const char *sFolder, char *sOut);
+	bool GetTarget(const ZIPENTRY *pEntry, const char *sDirectory, char *sOut);
 
-	//Extracts it into sFolder, with the directories in its name, and replaces a file that is there. With NULL it only tests it.
-	uint Extract(uint uIndex, const char *sFolder, ZIPPROGRESS Progress = NULL, void *pUser = NULL);
+	//Extracts it into sDirectory, with the directories in its name, and replaces a file that is there. With NULL it only tests it.
+	uint Extract(uint uIndex, const char *sDirectory, ZIPPROGRESS Progress = NULL, void *pUser = NULL);
 
 private:
 	//Not copied: two objects would close the same file.
@@ -60,7 +60,7 @@ private:
 	uint ReadAt(uint uPosition, void *pTo, uint uBytes);
 	uint ReadDirectory(uint uFileSize);
 	uint Unpack(uint uIndex, const ZIPENTRY *pEntry, File *pTarget, ZIPPROGRESS Progress, void *pUser);
-	uint MakeFolders(char *sPath);
+	uint MakeDirectories(char *sPath);
 
 	File Input;
 	byte *pDirectory;

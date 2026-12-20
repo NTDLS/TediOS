@@ -31,7 +31,7 @@ private:
 	Label Price;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	LabelForm Main;
 	return Application::Run(&Main);

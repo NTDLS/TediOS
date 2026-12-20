@@ -40,7 +40,7 @@ class ModelViewForm : public Form {
 public:
 	ModelViewForm(void)
 	{
-		this->sFolder[0] = '\0';
+		this->sDirectory[0] = '\0';
 		this->iModels = 0;
 		this->iModel = 0;
 		this->iColor = 0;
@@ -95,18 +95,18 @@ public:
 	//Displays this file, or the first one of those that come with it.
 	void Open(const char *sPath)
 	{
-		char sFull[PROGRAM_MAX_PATH];
+		char sFull[APPLICATION_MAX_PATH];
 		if(sPath[0] && FullPath(sPath, sFull))
 		{
 			const int iSlash = LastIndexOf(sFull, '\\');
-			char sName[PROGRAM_MAX_PATH];
+			char sName[APPLICATION_MAX_PATH];
 			strcpy(sName, sFull + iSlash + 1);
 			sFull[iSlash + 1] = '\0';
-			this->ReadFolder(sFull, sName);
+			this->ReadDirectory(sFull, sName);
 		}
 		else{
 			AppSettings::GetPath("ModelView", "", sFull);
-			this->ReadFolder(sFull, NULL);
+			this->ReadDirectory(sFull, NULL);
 		}
 		this->ShowModel();
 	}
@@ -115,14 +115,14 @@ private:
 	static bool IsModel(const SYSFILEINFO *pFile)
 	{
 		const int iDot = LastIndexOf(pFile->sName, '.');
-		return !(pFile->uAttributes & FILEATTRIB_FOLDER) && iDot >= 0 && strcmpi(pFile->sName + iDot, ".obj") == 0;
+		return !(pFile->uAttributes & FILEATTRIB_DIRECTORY) && iDot >= 0 && strcmpi(pFile->sName + iDot, ".obj") == 0;
 	}
 
-	//The models of a directory by name, with sName as the current one even if it does not end in .obj. sNewFolder ends in a
+	//The models of a directory by name, with sName as the current one even if it does not end in .obj. sNewDirectory ends in a
 	//	backslash.
-	void ReadFolder(const char *sNewFolder, const char *sName)
+	void ReadDirectory(const char *sNewDirectory, const char *sName)
 	{
-		strcpy(this->sFolder, sNewFolder);
+		strcpy(this->sDirectory, sNewDirectory);
 		this->iModels = 0;
 		this->iModel = 0;
 		if(sName)
@@ -130,8 +130,8 @@ private:
 			this->AddModel(sName);
 		}
 
-		char sRead[PROGRAM_MAX_PATH];
-		strcpy(sRead, sNewFolder);
+		char sRead[APPLICATION_MAX_PATH];
+		strcpy(sRead, sNewDirectory);
 		const int iLength = strlen(sRead);
 		if(iLength > 3)
 		{
@@ -140,7 +140,7 @@ private:
 		SYSFILEINFO *pFiles = new SYSFILEINFO[READ_AT_ONCE];
 		uint uPosition = 0;
 		uint uRead;
-		while((uRead = FileSystem::ReadFolder(sRead, &uPosition, pFiles, READ_AT_ONCE)) != 0 && uRead != FILE_ERROR)
+		while((uRead = FileSystem::ReadDirectory(sRead, &uPosition, pFiles, READ_AT_ONCE)) != 0 && uRead != FILE_ERROR)
 		{
 			for(uint uFile = 0; uFile < uRead; uFile++)
 			{
@@ -179,14 +179,14 @@ private:
 
 	void ShowModel(void)
 	{
-		char sText[PROGRAM_MAX_PATH + FILE_MAX_NAME];
+		char sText[APPLICATION_MAX_PATH + FILE_MAX_NAME];
 		if(!this->iModels)
 		{
 			this->Status.SetText("Ctrl+O opens a model");
 			return;
 		}
-		snprintf(sText, sizeof(sText), "%s%s", this->sFolder, this->sModels[this->iModel]);
-		if(strlen(sText) < PROGRAM_MAX_PATH)
+		snprintf(sText, sizeof(sText), "%s%s", this->sDirectory, this->sModels[this->iModel]);
+		if(strlen(sText) < APPLICATION_MAX_PATH)
 		{
 			this->View.Load(sText);
 		}
@@ -213,7 +213,7 @@ private:
 	{
 		OpenFileDialog Dialog;
 		Dialog.SetExtension(".OBJ");
-		Dialog.SetFolder(this->sFolder);
+		Dialog.SetDirectory(this->sDirectory);
 		if(Dialog.ShowDialog(this) == DIALOG_OK)
 		{
 			this->Open(Dialog.FileName());
@@ -284,7 +284,7 @@ private:
 	int iFramesPanel;
 	int iColor;
 
-	char sFolder[PROGRAM_MAX_PATH];				//Of the models, with a backslash at the end.
+	char sDirectory[APPLICATION_MAX_PATH];		//Of the models, with a backslash at the end.
 	char sModels[MAX_MODELS + 1][FILE_MAX_NAME];	//One more: AddModel() moves them up.
 	int iModels;
 	int iModel;									//The current one.
@@ -292,10 +292,10 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	//The name of the file, which can be between quotes.
-	char sFile[PROGRAM_MAX_ARGUMENTS];
+	char sFile[APPLICATION_MAX_ARGUMENTS];
 	strcpy(sFile, GetArguments());
 	Trim(sFile);
 	const int iLength = strlen(sFile);

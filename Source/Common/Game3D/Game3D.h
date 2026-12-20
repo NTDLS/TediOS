@@ -6,7 +6,7 @@
     The Game3D library: objects made of triangles, with textures, light and a camera. The CPUs do all the work, each
         draws a part of the picture. An application that uses it names the directory in its Build.bat, with the Game library:
 
-        BuildProgram.bat "%~dp0" NAME Forms Imaging Game Game3D
+        BuildApplication.bat "%~dp0" NAME Forms Imaging Game Game3D
 
         Math3D.h      Vector3 and Matrix3D.
         Mesh.h        An object: boxes, spheres, rings and planes, OBJ files, or your own triangles.

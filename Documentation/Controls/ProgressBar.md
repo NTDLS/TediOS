@@ -49,7 +49,7 @@ private:
 	Timer Step;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	ProgressForm Main;
 	return Application::Run(&Main);

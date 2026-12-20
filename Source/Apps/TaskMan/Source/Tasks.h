@@ -8,7 +8,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -17,7 +17,7 @@
 
 //Also the columns of the list, in this order.
 #define TASKFIELD_NAME		0
-#define TASKFIELD_PROGRAM	1
+#define TASKFIELD_APPLICATION	1
 #define TASKFIELD_ID		2
 #define TASKFIELD_STATE		3
 #define TASKFIELD_CPU		4
@@ -27,7 +27,7 @@
 #define TASKFIELD_COUNT		8
 
 typedef struct _tag_Task {
-	PROGRAMINFO Info;
+	PROCESSINFO Info;
 	uint uWindow;					//The one to bring to the front, 0 if it has none.
 	char sTitle[WINDOW_TITLE_SIZE];	//Of that window.
 	int iCpu;						//Thousandths of all CPUs together, since the last time.
@@ -70,7 +70,7 @@ private:
 	int iLoads[TASKS_MAX_CPUS];
 	int iCpus;
 	SYSMEMORYINFO Memory;
-	PROGRAMINFO Programs[TASKS_MAX];	//What the kernel filled in. Too large for the stack.
+	PROCESSINFO Processes[TASKS_MAX];	//What the kernel filled in. Too large for the stack.
 	SYSWINDOWINFO Windows[TASKS_MAX];
 };
 

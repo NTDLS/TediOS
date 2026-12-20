@@ -88,7 +88,7 @@ bool Image::Load(const char *sPath)
 {
 	this->Clear();
 	SYSFILEINFO Info;
-	if(!FileSystem::GetFileInfo(sPath, &Info) || (Info.uAttributes & FILEATTRIB_FOLDER))
+	if(!FileSystem::GetFileInfo(sPath, &Info) || (Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		this->uError = IMAGE_ERROR_FILE;
 		return false;

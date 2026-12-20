@@ -48,7 +48,7 @@ private:
 	int iCount;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	ButtonForm Main;
 	return Application::Run(&Main);

@@ -12,7 +12,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../Program/API.h"
+#include "../Application/API.h"
 #include "../UI/Theme.h"
 #include "../Imaging/Image.h"
 
@@ -119,9 +119,9 @@ private:
 
 //Small icons, for lists and trees.
 #define ICON_NONE			0
-#define ICON_FOLDER			1
+#define ICON_DIRECTORY		1
 #define ICON_FILE			2
-#define ICON_PROGRAM		3
+#define ICON_APPLICATION	3
 #define ICON_DISK			4
 #define ICON_CD				5
 #define ICON_SIZE			16

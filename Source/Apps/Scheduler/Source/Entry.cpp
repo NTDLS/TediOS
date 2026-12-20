@@ -22,24 +22,24 @@
 #define TICK_TIME		500		//Milliseconds between looks at the clock.
 #define FILE_TIME		5000	//And at the file.
 #define MAX_LATE		60		//Minutes. A larger step is a clock that was set, not a system that was busy.
-#define MAX_PROGRAMS	128
+#define MAX_PROCESSES	128
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Another one already runs: each task would run twice.
 static bool AlreadyRuns(void)
 {
-	PROGRAMINFO *pPrograms = new PROGRAMINFO[MAX_PROGRAMS];
-	const uint uCount = ListPrograms(pPrograms, MAX_PROGRAMS);
-	const char *sOwn = GetProgramPath();
+	PROCESSINFO *pProcesses = new PROCESSINFO[MAX_PROCESSES];
+	const uint uCount = ListProcesses(pProcesses, MAX_PROCESSES);
+	const char *sOwn = GetApplicationPath();
 	sOwn += LastIndexOf(sOwn, '\\') + 1;
 	bool bRuns = false;
-	for(uint uProgram = 0; uProgram < uCount && uProgram < MAX_PROGRAMS; uProgram++)
+	for(uint uProcess = 0; uProcess < uCount && uProcess < MAX_PROCESSES; uProcess++)
 	{
-		const char *sPath = pPrograms[uProgram].sPath;
-		bRuns = bRuns || (pPrograms[uProgram].uId != GetProgramId() && strcmpi(sPath + LastIndexOf(sPath, '\\') + 1, sOwn) == 0);
+		const char *sPath = pProcesses[uProcess].sPath;
+		bRuns = bRuns || (pProcesses[uProcess].uId != GetProcessId() && strcmpi(sPath + LastIndexOf(sPath, '\\') + 1, sOwn) == 0);
 	}
-	delete[] pPrograms;
+	delete[] pProcesses;
 	return bRuns;
 }
 
@@ -89,7 +89,7 @@ static void ShowTasks(TaskList *pTasks)
 			strcpy(sNext, "Never");
 		}
 		PrintTask(pTask->sName, sNext, uNextWidth, pTask->sCron);
-		printf("%s %s\n", pTask->sProgram, pTask->sArguments);
+		printf("%s %s\n", pTask->sApplication, pTask->sArguments);
 	}
 	printf("%u tasks.\n", pTasks->Count());
 }
@@ -199,7 +199,7 @@ static void RunScheduler(TaskList *pTasks, TaskRunner *pRunner)
 	pRunner->Write("Scheduler: stopped");
 }
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	const char *sArguments = GetArguments();
 	char sCommand[16];

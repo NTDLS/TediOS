@@ -106,7 +106,7 @@ power, the driver does not flush that cache.
 
 ## Checking a disk
 
-[scandisk](../Guide/Programs.md#scandisk) looks for everything that does not fit this description. It reads the disk with two system calls:
+[scandisk](../Guide/Applications.md#scandisk) looks for everything that does not fit this description. It reads the disk with two system calls:
 
 - `SYS_SFS_READBLOCKS` gives the blocks as they are. It only reads.
 - `SYS_SFS_GETCHANGES` gives a number that goes up with everything that is written to the disk. Other processes can use the disk during the check:
@@ -142,7 +142,7 @@ in it:
 - The size of a block is the one with which the map and the root directory make sense. If that is none or more than one, the call fails: it does
   not guess.
 
-The boot code in the superblock can not be made again this way. If it was damaged, [install](../Guide/Programs.md) writes it again.
+The boot code in the superblock can not be made again this way. If it was damaged, [install](../Guide/Applications.md) writes it again.
 
 ## Limits
 
@@ -180,7 +180,7 @@ The kernel closes all files of a process when it exits or crashes.
 
 ## Moving files
 
-[defrag](../Guide/Programs.md#defrag) moves files so that their blocks are next to each other. `SYS_SFS_MOVE` moves up to 64 KB of one file or
+[defrag](../Guide/Applications.md#defrag) moves files so that their blocks are next to each other. `SYS_SFS_MOVE` moves up to 64 KB of one file or
 directory at a time (`SFS_MAX_MOVE_BYTES`), described by an `SFSMOVE`:
 
 | Member | What it is |

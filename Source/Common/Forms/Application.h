@@ -5,7 +5,7 @@
 /*
     Application: runs the forms of the application. There is no message loop to write:
 
-        extern "C" int ProgramMain(void)
+        extern "C" int ApplicationMain(void)
         {
             MainForm Main;
             return Application::Run(&Main);
@@ -17,7 +17,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../Program/API.h"
+#include "../Application/API.h"
 #include "Painter.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

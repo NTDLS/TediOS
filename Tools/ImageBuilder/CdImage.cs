@@ -27,9 +27,9 @@ namespace ImageBuilder
         private readonly int _sectorCount;
         private readonly byte[] _image;
 
-        public static void Create(string imagePath, string[] sourceFolders)
+        public static void Create(string imagePath, string[] sourceDirectories)
         {
-            var cd = new CdImage(new ImageFiles(sourceFolders));
+            var cd = new CdImage(new ImageFiles(sourceDirectories));
             cd.WriteFiles();
             int tableSize = cd.WritePathTables();
             cd.WriteVolume(tableSize);
@@ -59,12 +59,12 @@ namespace ImageBuilder
         private int PlaceFiles()
         {
             int next = FirstFreeSector;
-            foreach (var folder in _files.Folders)
+            foreach (var directory in _files.Directories)
             {
                 //What is in it does not matter yet, only how large it is.
-                folder.Size = GetFolderData(folder).Length;
-                folder.Start = next;
-                next += GetSectorCount(folder.Size);
+                directory.Size = GetDirectoryData(directory).Length;
+                directory.Start = next;
+                next += GetSectorCount(directory.Size);
             }
             foreach (var file in _files.Files)
             {
@@ -80,9 +80,9 @@ namespace ImageBuilder
             {
                 file.Data.CopyTo(GetSector(file.Start));
             }
-            foreach (var folder in _files.Folders)
+            foreach (var directory in _files.Directories)
             {
-                GetFolderData(folder).CopyTo(GetSector(folder.Start));
+                GetDirectoryData(directory).CopyTo(GetSector(directory.Start));
             }
         }
 
@@ -93,17 +93,17 @@ namespace ImageBuilder
             var big = new List<byte>();
             byte[] sector = new byte[4];
             byte[] parent = new byte[2];
-            foreach (var folder in _files.Folders)
+            foreach (var directory in _files.Directories)
             {
-                short parentNumber = (short)(folder.Parent ?? folder).Number;
-                byte[] name = folder.Parent == null ? [0] : Encoding.ASCII.GetBytes(folder.Name);
+                short parentNumber = (short)(directory.Parent ?? directory).Number;
+                byte[] name = directory.Parent == null ? [0] : Encoding.ASCII.GetBytes(directory.Name);
                 byte[] padding = name.Length % 2 != 0 ? [0] : [];
 
-                BinaryPrimitives.WriteInt32LittleEndian(sector, folder.Start);
+                BinaryPrimitives.WriteInt32LittleEndian(sector, directory.Start);
                 BinaryPrimitives.WriteInt16LittleEndian(parent, parentNumber);
                 little.AddRange([(byte)name.Length, 0, .. sector, .. parent, .. name, .. padding]);
 
-                BinaryPrimitives.WriteInt32BigEndian(sector, folder.Start);
+                BinaryPrimitives.WriteInt32BigEndian(sector, directory.Start);
                 BinaryPrimitives.WriteInt16BigEndian(parent, parentNumber);
                 big.AddRange([(byte)name.Length, 0, .. sector, .. parent, .. name, .. padding]);
             }
@@ -179,15 +179,15 @@ namespace ImageBuilder
         }
 
         /// <summary>The entries of a directory, in whole sectors. An entry must not cross the end of a sector.</summary>
-        private static byte[] GetFolderData(ImageFolder folder)
+        private static byte[] GetDirectoryData(ImageDirectory directory)
         {
             //A name of 0 is the directory itself, and 1 the directory that contains it.
-            var parent = folder.Parent ?? folder;
+            var parent = directory.Parent ?? directory;
             var data = new List<byte>();
-            data.AddRange(GetRecord([0], folder.Start, folder.Size, true));
+            data.AddRange(GetRecord([0], directory.Start, directory.Size, true));
             data.AddRange(GetRecord([1], parent.Start, parent.Size, true));
 
-            foreach (var item in folder.Items)
+            foreach (var item in directory.Items)
             {
                 byte[] record = GetRecord(item);
                 int left = SectorSize - data.Count % SectorSize;
@@ -205,9 +205,9 @@ namespace ImageBuilder
 
         private static byte[] GetRecord(ImageItem item)
         {
-            if (item is ImageFolder folder)
+            if (item is ImageDirectory directory)
             {
-                return GetRecord(Encoding.ASCII.GetBytes(folder.Name), folder.Start, folder.Size, true);
+                return GetRecord(Encoding.ASCII.GetBytes(directory.Name), directory.Start, directory.Size, true);
             }
 
             //The standard wants a dot and a version in every file name.
@@ -217,7 +217,7 @@ namespace ImageBuilder
         }
 
         /// <summary>An entry in a directory.</summary>
-        private static byte[] GetRecord(byte[] name, int sector, int size, bool isFolder)
+        private static byte[] GetRecord(byte[] name, int sector, int size, bool isDirectory)
         {
             int length = 33 + name.Length;
             byte[] record = new byte[length + length % 2];
@@ -225,7 +225,7 @@ namespace ImageBuilder
             WriteBoth32(record.AsSpan(2), sector);
             WriteBoth32(record.AsSpan(10), size);
             new byte[] { 100, 1, 1 }.CopyTo(record, 18);        //The date: 2000-01-01.
-            record[25] = (byte)(isFolder ? 2 : 0);
+            record[25] = (byte)(isDirectory ? 2 : 0);
             WriteBoth16(record.AsSpan(28), 1);
             record[32] = (byte)name.Length;
             name.CopyTo(record, 33);

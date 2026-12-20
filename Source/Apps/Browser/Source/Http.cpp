@@ -52,7 +52,7 @@ static bool Fail(HttpResponse *pOut, const char *sError)
 
 static bool ReadLocalFile(const char *sUrl, HTTPPROGRESS *pProgress, HttpResponse *pOut)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	File Input;
 	if(!Url::ToPath(sUrl, sPath))
 	{

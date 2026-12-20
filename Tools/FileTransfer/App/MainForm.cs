@@ -15,7 +15,7 @@ namespace FileTransfer
         private readonly FileIcons _icons;
         private readonly ToolStripItem[] _needConnection;
         private readonly string? _startHost;
-        private string? _startFolder;
+        private string? _startDirectory;
 
         private TediConnection? _connection;
         private TransferQueue? _queue;
@@ -23,7 +23,7 @@ namespace FileTransfer
         private int _port;
         private string _password = "";
         private IReadOnlyList<RemoteDisk> _disks = Array.Empty<RemoteDisk>();
-        private string? _folder;                    //The directory displayed, null for the list of disks.
+        private string? _directory;                    //The directory displayed, null for the list of disks.
         private bool _syncingTree;
         private int _sortColumn;
         private bool _sortDescending;
@@ -34,24 +34,24 @@ namespace FileTransfer
         {
         }
 
-        public MainForm(string? host, string? folder)
+        public MainForm(string? host, string? directory)
         {
             InitializeComponent();
             _startHost = host;
-            _startFolder = folder;
+            _startDirectory = directory;
 
             //What the designer can not hold: the icons of files and disks, which Windows gives for each type.
             _icons = new FileIcons(new Size(LogicalToDeviceUnits(16), LogicalToDeviceUnits(16)));
-            folderTree.ImageList = _icons.Images;
+            directoryTree.ImageList = _icons.Images;
             fileList.SmallImageList = _icons.Images;
             transferList.SmallImageList = _icons.Images;
             fileList.ListViewItemSorter = new EntrySorter(this);
 
             _needConnection = new ToolStripItem[]
             {
-                disconnectMenuItem, openMenuItem, downloadMenuItem, uploadFilesMenuItem, uploadFolderMenuItem, newFolderMenuItem,
+                disconnectMenuItem, openMenuItem, downloadMenuItem, uploadFilesMenuItem, uploadDirectoryMenuItem, newDirectoryMenuItem,
                 renameMenuItem, deleteMenuItem, editMenu, viewMenu, upButton, refreshButton, downloadButton, uploadButton,
-                newFolderButton, renameButton, deleteButton, pathTextBox,
+                newDirectoryButton, renameButton, deleteButton, pathTextBox,
             };
             UpdateCommands();
         }
@@ -69,8 +69,8 @@ namespace FileTransfer
         private async void Download_Click(object? sender, EventArgs e) => await DownloadSelectedAsync();
         private async void TreeDownload_Click(object? sender, EventArgs e) => await DownloadTreeNodeAsync();
         private async void UploadFiles_Click(object? sender, EventArgs e) => await UploadFilesAsync();
-        private async void UploadFolder_Click(object? sender, EventArgs e) => await UploadFolderAsync();
-        private async void NewFolder_Click(object? sender, EventArgs e) => await NewFolderAsync(sender == treeNewFolderMenuItem);
+        private async void UploadDirectory_Click(object? sender, EventArgs e) => await UploadDirectoryAsync();
+        private async void NewDirectory_Click(object? sender, EventArgs e) => await NewDirectoryAsync(sender == treeNewDirectoryMenuItem);
         private void Rename_Click(object? sender, EventArgs e) => RenameSelected();
         private async void Delete_Click(object? sender, EventArgs e) => await DeleteSelectedAsync();
         private void Cut_Click(object? sender, EventArgs e) => ClipSelected(true);
@@ -96,7 +96,7 @@ namespace FileTransfer
             }
         }
 
-        private async void FolderTree_BeforeExpand(object? sender, TreeViewCancelEventArgs e)
+        private async void DirectoryTree_BeforeExpand(object? sender, TreeViewCancelEventArgs e)
         {
             if (e.Node != null)
             {
@@ -104,7 +104,7 @@ namespace FileTransfer
             }
         }
 
-        private async void FolderTree_AfterSelect(object? sender, TreeViewEventArgs e)
+        private async void DirectoryTree_AfterSelect(object? sender, TreeViewEventArgs e)
         {
             if (!_syncingTree && e.Node?.Tag is string path)
             {
@@ -112,15 +112,15 @@ namespace FileTransfer
             }
         }
 
-        private void FolderTree_NodeMouseClick(object? sender, TreeNodeMouseClickEventArgs e)
+        private void DirectoryTree_NodeMouseClick(object? sender, TreeNodeMouseClickEventArgs e)
         {
             if (e.Button == MouseButtons.Right)
             {
-                folderTree.SelectedNode = e.Node;
+                directoryTree.SelectedNode = e.Node;
             }
         }
 
-        private void FolderTree_ItemDrag(object? sender, ItemDragEventArgs e)
+        private void DirectoryTree_ItemDrag(object? sender, ItemDragEventArgs e)
         {
             if (e.Item is TreeNode { Tag: string path } && !RemotePath.IsRoot(path))
             {
@@ -128,14 +128,14 @@ namespace FileTransfer
             }
         }
 
-        private void FolderTree_DragOver(object? sender, DragEventArgs e) => e.Effect = DropEffect(e, TreeFolderAt(e));
-        private async void FolderTree_DragDrop(object? sender, DragEventArgs e) => await DropAsync(e, TreeFolderAt(e));
+        private void DirectoryTree_DragOver(object? sender, DragEventArgs e) => e.Effect = DropEffect(e, TreeDirectoryAt(e));
+        private async void DirectoryTree_DragDrop(object? sender, DragEventArgs e) => await DropAsync(e, TreeDirectoryAt(e));
 
         private async void FileList_ItemActivate(object? sender, EventArgs e) => await OpenSelectedAsync();
         private void FileList_SelectedIndexChanged(object? sender, EventArgs e) => UpdateStatus();
         private void FileList_ItemDrag(object? sender, ItemDragEventArgs e) => StartDrag();
-        private void FileList_DragOver(object? sender, DragEventArgs e) => e.Effect = DropEffect(e, DropFolderInList(e));
-        private async void FileList_DragDrop(object? sender, DragEventArgs e) => await DropAsync(e, DropFolderInList(e));
+        private void FileList_DragOver(object? sender, DragEventArgs e) => e.Effect = DropEffect(e, DropDirectoryInList(e));
+        private async void FileList_DragDrop(object? sender, DragEventArgs e) => await DropAsync(e, DropDirectoryInList(e));
 
         private void FileList_ColumnClick(object? sender, ColumnClickEventArgs e)
         {
@@ -146,7 +146,7 @@ namespace FileTransfer
 
         private void FileList_BeforeLabelEdit(object? sender, LabelEditEventArgs e)
         {
-            if (_folder == null)
+            if (_directory == null)
             {
                 e.CancelEdit = true;
             }
@@ -156,18 +156,18 @@ namespace FileTransfer
         {
             e.CancelEdit = true; //The list is read again instead.
             string name = e.Label?.Trim() ?? "";
-            if (_folder == null || fileList.Items[e.Item].Tag is not RemoteEntry entry || name.Length == 0 || name == entry.Name)
+            if (_directory == null || fileList.Items[e.Item].Tag is not RemoteEntry entry || name.Length == 0 || name == entry.Name)
             {
                 return;
             }
-            string folder = _folder;
-            if (await RunAsync(c => c.MoveAsync(RemotePath.Combine(folder, entry.Name), RemotePath.Combine(folder, name))))
+            string directory = _directory;
+            if (await RunAsync(c => c.MoveAsync(RemotePath.Combine(directory, entry.Name), RemotePath.Combine(directory, name))))
             {
-                if (entry.IsFolder)
+                if (entry.IsDirectory)
                 {
-                    await RefreshTreeAsync(folder);
+                    await RefreshTreeAsync(directory);
                 }
-                await NavigateAsync(folder, name);
+                await NavigateAsync(directory, name);
             }
         }
 
@@ -265,7 +265,7 @@ namespace FileTransfer
                 }
                 if (queue.Pending <= 1)
                 {
-                    bool shown = _folder != null && uploadedInto.Contains(_folder);
+                    bool shown = _directory != null && uploadedInto.Contains(_directory);
                     uploadedInto.Clear();
                     if (shown && _queue == queue)
                     {
@@ -287,8 +287,8 @@ namespace FileTransfer
             _connection?.Dispose();
             _connection = null;
             _disks = Array.Empty<RemoteDisk>();
-            _folder = null;
-            folderTree.Nodes.Clear();
+            _directory = null;
+            directoryTree.Nodes.Clear();
             fileList.Items.Clear();
             pathTextBox.Text = "";
             Text = "FileTransfer";
@@ -382,21 +382,21 @@ namespace FileTransfer
             await RunAsync(async c =>
             {
                 _disks = await c.ListDisksAsync();
-                folderTree.BeginUpdate();
-                folderTree.Nodes.Clear();
+                directoryTree.BeginUpdate();
+                directoryTree.Nodes.Clear();
                 foreach (var disk in _disks)
                 {
                     int image = DiskImage(disk);
                     var node = new TreeNode($"{disk.Letter}: {disk.TypeName}", image, image) { Tag = disk.Root };
                     node.Nodes.Add(new TreeNode("..."));
-                    folderTree.Nodes.Add(node);
+                    directoryTree.Nodes.Add(node);
                 }
-                folderTree.EndUpdate();
+                directoryTree.EndUpdate();
             });
             var start = _disks.FirstOrDefault(d => d.Letter == 'C') ?? _disks.FirstOrDefault();
-            string? folder = _startFolder ?? start?.Root;
-            _startFolder = null;
-            await NavigateAsync(folder);
+            string? directory = _startDirectory ?? start?.Root;
+            _startDirectory = null;
+            await NavigateAsync(directory);
         }
 
         private int DiskImage(RemoteDisk disk) => disk.Type switch
@@ -421,15 +421,15 @@ namespace FileTransfer
                 return;
             }
             var open = node.Nodes.Cast<TreeNode>().Where(n => n.IsExpanded).Select(n => n.Text).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            folderTree.BeginUpdate();
+            directoryTree.BeginUpdate();
             node.Nodes.Clear();
-            foreach (var folder in entries.Where(e => e.IsFolder).OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
+            foreach (var directory in entries.Where(e => e.IsDirectory).OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
             {
-                var child = new TreeNode(folder.Name, _icons.Folder, _icons.Folder) { Tag = RemotePath.Combine(path, folder.Name) };
+                var child = new TreeNode(directory.Name, _icons.Directory, _icons.Directory) { Tag = RemotePath.Combine(path, directory.Name) };
                 child.Nodes.Add(new TreeNode("..."));
                 node.Nodes.Add(child);
             }
-            folderTree.EndUpdate();
+            directoryTree.EndUpdate();
             foreach (TreeNode child in node.Nodes)
             {
                 if (open.Contains(child.Text))
@@ -447,10 +447,10 @@ namespace FileTransfer
             {
                 if (path == null)
                 {
-                    folderTree.SelectedNode = null;
+                    directoryTree.SelectedNode = null;
                     return;
                 }
-                var node = folderTree.Nodes.Cast<TreeNode>().FirstOrDefault(n => string.Equals(n.Tag as string, path[..3], StringComparison.OrdinalIgnoreCase));
+                var node = directoryTree.Nodes.Cast<TreeNode>().FirstOrDefault(n => string.Equals(n.Tag as string, path[..3], StringComparison.OrdinalIgnoreCase));
                 foreach (string part in path[3..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
                 {
                     if (node == null)
@@ -467,7 +467,7 @@ namespace FileTransfer
                 }
                 if (node != null)
                 {
-                    folderTree.SelectedNode = node;
+                    directoryTree.SelectedNode = node;
                     node.EnsureVisible();
                 }
             }
@@ -479,7 +479,7 @@ namespace FileTransfer
 
         private TreeNode? FindNode(string path)
         {
-            foreach (TreeNode disk in folderTree.Nodes)
+            foreach (TreeNode disk in directoryTree.Nodes)
             {
                 var found = FindNode(disk, path);
                 if (found != null)
@@ -517,45 +517,45 @@ namespace FileTransfer
         }
 
         /// <summary>Reads the directories of a node again, if it was read already: after something changed in it.</summary>
-        private async Task RefreshTreeAsync(string folder)
+        private async Task RefreshTreeAsync(string directory)
         {
-            var node = FindNode(folder);
+            var node = FindNode(directory);
             if (node != null && !NotLoaded(node))
             {
                 await LoadChildrenAsync(node, true);
             }
         }
 
-        private string? TreeFolderAt(DragEventArgs e)
-            => folderTree.GetNodeAt(folderTree.PointToClient(new Point(e.X, e.Y)))?.Tag as string;
+        private string? TreeDirectoryAt(DragEventArgs e)
+            => directoryTree.GetNodeAt(directoryTree.PointToClient(new Point(e.X, e.Y)))?.Tag as string;
 
         // ------------------------------------------------------------------------------------------------------------
         // The list.
 
         /// <summary>Displays a directory, or the disks for null.</summary>
-        private async Task NavigateAsync(string? folder, string? select = null)
+        private async Task NavigateAsync(string? directory, string? select = null)
         {
-            if (folder != null)
+            if (directory != null)
             {
-                folder = folder.Replace('/', '\\');
-                if (folder.Length == 2 && folder[1] == ':')
+                directory = directory.Replace('/', '\\');
+                if (directory.Length == 2 && directory[1] == ':')
                 {
-                    folder += "\\";
+                    directory += "\\";
                 }
-                folder = RemotePath.IsRoot(folder) ? folder[..2].ToUpperInvariant() + "\\" : folder.TrimEnd('\\');
+                directory = RemotePath.IsRoot(directory) ? directory[..2].ToUpperInvariant() + "\\" : directory.TrimEnd('\\');
             }
             IReadOnlyList<RemoteEntry>? entries = null;
-            if (folder != null && !await RunAsync(async c => entries = await c.ListAsync(folder)))
+            if (directory != null && !await RunAsync(async c => entries = await c.ListAsync(directory)))
             {
-                pathTextBox.Text = _folder ?? "";
+                pathTextBox.Text = _directory ?? "";
                 return;
             }
 
-            _folder = folder;
-            pathTextBox.Text = folder ?? "";
+            _directory = directory;
+            pathTextBox.Text = directory ?? "";
             fileList.BeginUpdate();
             fileList.Items.Clear();
-            if (folder == null)
+            if (directory == null)
             {
                 nameColumn.Text = "Disk";
                 foreach (var disk in _disks)
@@ -585,16 +585,16 @@ namespace FileTransfer
             }
             fileList.EndUpdate();
             UpdateStatus();
-            await SelectInTreeAsync(folder);
+            await SelectInTreeAsync(directory);
         }
 
         private ListViewItem MakeItem(RemoteEntry entry)
         {
             int image;
             string type;
-            if (entry.IsFolder)
+            if (entry.IsDirectory)
             {
-                image = _icons.Folder;
+                image = _icons.Directory;
                 type = "Directory";
             }
             else
@@ -607,7 +607,7 @@ namespace FileTransfer
             }
             return new ListViewItem(new[]
             {
-                entry.Name, entry.IsFolder ? "" : FormatSize(entry.Size), type,
+                entry.Name, entry.IsDirectory ? "" : FormatSize(entry.Size), type,
                 entry.Modified?.ToString("g") ?? "", entry.Created?.ToString("g") ?? "",
             }, image)
             { Tag = entry };
@@ -634,14 +634,14 @@ namespace FileTransfer
         {
             int selected = fileList.SelectedItems.Count;
             itemsStatusLabel.Text = selected > 0 ? $"{selected} of {fileList.Items.Count} selected" : $"{fileList.Items.Count} items";
-            var disk = _folder == null ? null : DiskOf(_folder);
+            var disk = _directory == null ? null : DiskOf(_directory);
             freeStatusLabel.Text = disk is { Capacity: > 0 } ? $"{disk.Letter}: {FormatSize(disk.Free)} free of {FormatSize(disk.Capacity)}" : "";
         }
 
         private RemoteDisk? DiskOf(string path)
             => _disks.FirstOrDefault(d => char.ToUpperInvariant(d.Letter) == char.ToUpperInvariant(path[0]));
 
-        private bool FolderIsReadOnly(string folder) => DiskOf(folder)?.ReadOnly == true;
+        private bool DirectoryIsReadOnly(string directory) => DiskOf(directory)?.ReadOnly == true;
 
         private async Task RefreshAsync()
         {
@@ -651,18 +651,18 @@ namespace FileTransfer
             }
             string? selected = fileList.FocusedItem?.Text;
             await RunAsync(async c => _disks = await c.ListDisksAsync());
-            if (_folder != null)
+            if (_directory != null)
             {
-                await RefreshTreeAsync(_folder);
+                await RefreshTreeAsync(_directory);
             }
-            await NavigateAsync(_folder, selected);
+            await NavigateAsync(_directory, selected);
         }
 
         private async Task UpAsync()
         {
-            if (_folder != null)
+            if (_directory != null)
             {
-                await NavigateAsync(RemotePath.IsRoot(_folder) ? null : RemotePath.GetParent(_folder));
+                await NavigateAsync(RemotePath.IsRoot(_directory) ? null : RemotePath.GetParent(_directory));
             }
         }
 
@@ -670,7 +670,7 @@ namespace FileTransfer
             => fileList.SelectedItems.Cast<ListViewItem>().Select(i => i.Tag).OfType<RemoteEntry>().ToList();
 
         private string[] SelectedPaths()
-            => _folder == null ? Array.Empty<string>() : SelectedEntries().Select(e => RemotePath.Combine(_folder, e.Name)).ToArray();
+            => _directory == null ? Array.Empty<string>() : SelectedEntries().Select(e => RemotePath.Combine(_directory, e.Name)).ToArray();
 
         private void SelectAll()
         {
@@ -683,7 +683,7 @@ namespace FileTransfer
         private void CopyPath()
         {
             var paths = SelectedPaths();
-            string text = paths.Length > 0 ? string.Join(Environment.NewLine, paths) : _folder ?? "";
+            string text = paths.Length > 0 ? string.Join(Environment.NewLine, paths) : _directory ?? "";
             if (text.Length > 0)
             {
                 Clipboard.SetText(text);
@@ -704,8 +704,8 @@ namespace FileTransfer
                 case RemoteDisk disk:
                     await NavigateAsync(disk.Root);
                     break;
-                case RemoteEntry { IsFolder: true } folder:
-                    await NavigateAsync(RemotePath.Combine(_folder!, folder.Name));
+                case RemoteEntry { IsDirectory: true } directory:
+                    await NavigateAsync(RemotePath.Combine(_directory!, directory.Name));
                     break;
                 case RemoteEntry file when _queue != null:
                     OpenFile(_queue, file);
@@ -717,7 +717,7 @@ namespace FileTransfer
         private void OpenFile(TransferQueue queue, RemoteEntry file)
         {
             string local = Path.Combine(Path.GetTempPath(), "FileTransfer", _host.Replace(':', '_'), file.Name);
-            var item = new TransferItem(TransferDirection.Download, RemotePath.Combine(_folder!, file.Name), local, file.Size, true, file.Modified);
+            var item = new TransferItem(TransferDirection.Download, RemotePath.Combine(_directory!, file.Name), local, file.Size, true, file.Modified);
             void Open(TransferItem done)
             {
                 if (done != item)
@@ -741,31 +741,31 @@ namespace FileTransfer
             queue.Add(item);
         }
 
-        private async Task NewFolderAsync(bool inTreeNode)
+        private async Task NewDirectoryAsync(bool inTreeNode)
         {
-            string? folder = inTreeNode && folderTree.SelectedNode?.Tag is string node ? node : _folder;
-            if (folder == null)
+            string? directory = inTreeNode && directoryTree.SelectedNode?.Tag is string node ? node : _directory;
+            if (directory == null)
             {
                 return;
             }
-            string? name = InputForm.Ask(this, "New directory", $"A name for the new directory in {folder}:", "New directory");
+            string? name = InputForm.Ask(this, "New directory", $"A name for the new directory in {directory}:", "New directory");
             if (name == null)
             {
                 return;
             }
-            if (await RunAsync(c => c.CreateFolderAsync(RemotePath.Combine(folder, name))))
+            if (await RunAsync(c => c.CreateDirectoryAsync(RemotePath.Combine(directory, name))))
             {
-                await RefreshTreeAsync(folder);
-                if (string.Equals(folder, _folder, StringComparison.OrdinalIgnoreCase))
+                await RefreshTreeAsync(directory);
+                if (string.Equals(directory, _directory, StringComparison.OrdinalIgnoreCase))
                 {
-                    await NavigateAsync(_folder, name);
+                    await NavigateAsync(_directory, name);
                 }
             }
         }
 
         private void RenameSelected()
         {
-            if (_folder != null && fileList.SelectedItems.Count == 1)
+            if (_directory != null && fileList.SelectedItems.Count == 1)
             {
                 fileList.SelectedItems[0].BeginEdit();
             }
@@ -774,24 +774,24 @@ namespace FileTransfer
         private async Task DeleteSelectedAsync()
         {
             var entries = SelectedEntries();
-            if (_folder == null || entries.Count == 0)
+            if (_directory == null || entries.Count == 0)
             {
                 return;
             }
-            bool folders = entries.Any(e => e.IsFolder);
+            bool directories = entries.Any(e => e.IsDirectory);
             string question = entries.Count == 1
-                ? (folders ? $"Delete the directory \"{entries[0].Name}\" and everything in it?" : $"Delete \"{entries[0].Name}\"?")
-                : $"Delete these {entries.Count} items{(folders ? ", and everything in the folders" : "")}?";
+                ? (directories ? $"Delete the directory \"{entries[0].Name}\" and everything in it?" : $"Delete \"{entries[0].Name}\"?")
+                : $"Delete these {entries.Count} items{(directories ? ", and everything in the directories" : "")}?";
             if (MessageBox.Show(this, question + " This can not be undone.", "Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             {
                 return;
             }
-            string folder = _folder;
+            string directory = _directory;
             await RunAsync(async c =>
             {
                 foreach (var entry in entries)
                 {
-                    await c.DeleteAsync(RemotePath.Combine(folder, entry.Name));
+                    await c.DeleteAsync(RemotePath.Combine(directory, entry.Name));
                 }
             });
             await RefreshAsync();
@@ -810,17 +810,17 @@ namespace FileTransfer
         /// <summary>What was cut or copied on TediOS goes here; files copied in Windows are uploaded.</summary>
         private async Task PasteAsync()
         {
-            if (_folder == null)
+            if (_directory == null)
             {
                 return;
             }
             if (Clipboard.ContainsFileDropList())
             {
-                await UploadAsync(Clipboard.GetFileDropList().Cast<string>().ToArray(), _folder);
+                await UploadAsync(Clipboard.GetFileDropList().Cast<string>().ToArray(), _directory);
             }
             else if (_clipboard is { } clip)
             {
-                await MoveOrCopyAsync(clip.Paths, _folder, clip.Move);
+                await MoveOrCopyAsync(clip.Paths, _directory, clip.Move);
                 if (clip.Move)
                 {
                     _clipboard = null;
@@ -830,7 +830,7 @@ namespace FileTransfer
 
         private async Task MoveOrCopyAsync(string[] paths, string target, bool move)
         {
-            if (FolderIsReadOnly(target))
+            if (DirectoryIsReadOnly(target))
             {
                 MessageBox.Show(this, $"{target[..2]} is read-only.", "FileTransfer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -860,21 +860,21 @@ namespace FileTransfer
                     }
                 }
             });
-            foreach (string folder in changed)
+            foreach (string directory in changed)
             {
-                await RefreshTreeAsync(folder);
+                await RefreshTreeAsync(directory);
             }
             await RefreshAsync();
         }
 
         /// <summary>"Name - Copy.txt", "Name - Copy 2.txt"...: the first that is not taken.</summary>
-        private static async Task<string> FreeNameAsync(TediConnection c, string folder, string name)
+        private static async Task<string> FreeNameAsync(TediConnection c, string directory, string name)
         {
             string stem = Path.GetFileNameWithoutExtension(name);
             string extension = Path.GetExtension(name);
             for (int n = 1; ; n++)
             {
-                string candidate = RemotePath.Combine(folder, $"{stem} - Copy{(n > 1 ? " " + n : "")}{extension}");
+                string candidate = RemotePath.Combine(directory, $"{stem} - Copy{(n > 1 ? " " + n : "")}{extension}");
                 if (await c.TryGetInfoAsync(candidate) == null)
                 {
                     return candidate;
@@ -900,17 +900,17 @@ namespace FileTransfer
         private async Task DownloadSelectedAsync()
         {
             var entries = SelectedEntries();
-            if (_folder == null || entries.Count == 0)
+            if (_directory == null || entries.Count == 0)
             {
                 MessageBox.Show(this, "Select the files and directories to download first.", "Download", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            await DownloadAsync(_folder, entries);
+            await DownloadAsync(_directory, entries);
         }
 
         private async Task DownloadTreeNodeAsync()
         {
-            if (folderTree.SelectedNode?.Tag is string path && !RemotePath.IsRoot(path))
+            if (directoryTree.SelectedNode?.Tag is string path && !RemotePath.IsRoot(path))
             {
                 RemoteEntry? entry = null;
                 if (await RunAsync(async c => entry = await c.GetInfoAsync(path)) && entry != null)
@@ -934,7 +934,7 @@ namespace FileTransfer
             return answer == DialogResult.Cancel ? null : answer == DialogResult.Yes;
         }
 
-        private async Task DownloadAsync(string folder, List<RemoteEntry> entries)
+        private async Task DownloadAsync(string directory, List<RemoteEntry> entries)
         {
             if (_queue == null)
             {
@@ -944,14 +944,14 @@ namespace FileTransfer
             {
                 Description = $"Where to put {(entries.Count == 1 ? entries[0].Name : $"these {entries.Count} items")}",
                 UseDescriptionForTitle = true,
-                InitialDirectory = Directory.Exists(_settings.DownloadFolder) ? _settings.DownloadFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                InitialDirectory = Directory.Exists(_settings.DownloadDirectory) ? _settings.DownloadDirectory : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             };
             if (dialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
             }
             string target = dialog.SelectedPath;
-            _settings.DownloadFolder = target;
+            _settings.DownloadDirectory = target;
             _settings.Save();
             if (AskReplace("Download", entries.Where(e => Path.Exists(Path.Combine(target, e.Name))).Select(e => e.Name).ToList(), target) is not bool replace)
             {
@@ -962,11 +962,11 @@ namespace FileTransfer
             var files = new List<TransferItem>();
             bool ok = await RunAsync(async c =>
             {
-                async Task Add(string remoteFolder, RemoteEntry entry, string localFolder)
+                async Task Add(string remoteDirectory, RemoteEntry entry, string localDirectory)
                 {
-                    string remote = RemotePath.Combine(remoteFolder, entry.Name);
-                    string local = Path.Combine(localFolder, entry.Name);
-                    if (!entry.IsFolder)
+                    string remote = RemotePath.Combine(remoteDirectory, entry.Name);
+                    string local = Path.Combine(localDirectory, entry.Name);
+                    if (!entry.IsDirectory)
                     {
                         files.Add(new TransferItem(TransferDirection.Download, remote, local, entry.Size, replace, entry.Modified));
                         return;
@@ -979,7 +979,7 @@ namespace FileTransfer
                 }
                 foreach (var entry in entries)
                 {
-                    await Add(folder, entry, target);
+                    await Add(directory, entry, target);
                 }
             });
             if (ok)
@@ -993,28 +993,28 @@ namespace FileTransfer
 
         private async Task UploadFilesAsync()
         {
-            if (_folder == null)
+            if (_directory == null)
             {
                 MessageBox.Show(this, "Open the directory to upload into first.", "Upload", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            using var dialog = new OpenFileDialog { Multiselect = true, Title = $"Upload into {_folder}" };
+            using var dialog = new OpenFileDialog { Multiselect = true, Title = $"Upload into {_directory}" };
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
-                await UploadAsync(dialog.FileNames, _folder);
+                await UploadAsync(dialog.FileNames, _directory);
             }
         }
 
-        private async Task UploadFolderAsync()
+        private async Task UploadDirectoryAsync()
         {
-            if (_folder == null)
+            if (_directory == null)
             {
                 return;
             }
-            using var dialog = new FolderBrowserDialog { Description = $"A directory to upload into {_folder}", UseDescriptionForTitle = true };
+            using var dialog = new FolderBrowserDialog { Description = $"A directory to upload into {_directory}", UseDescriptionForTitle = true };
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
-                await UploadAsync(new[] { dialog.SelectedPath }, _folder);
+                await UploadAsync(new[] { dialog.SelectedPath }, _directory);
             }
         }
 
@@ -1025,7 +1025,7 @@ namespace FileTransfer
             {
                 return;
             }
-            if (FolderIsReadOnly(target))
+            if (DirectoryIsReadOnly(target))
             {
                 MessageBox.Show(this, $"{target[..2]} is read-only.", "Upload", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -1043,12 +1043,12 @@ namespace FileTransfer
             }
 
             var files = new List<TransferItem>();
-            bool madeFolders = false;
+            bool madeDirectories = false;
             bool ok = await RunAsync(async c =>
             {
-                async Task Add(string local, string remoteFolder)
+                async Task Add(string local, string remoteDirectory)
                 {
-                    string remote = RemotePath.Combine(remoteFolder, Path.GetFileName(local.TrimEnd('\\')));
+                    string remote = RemotePath.Combine(remoteDirectory, Path.GetFileName(local.TrimEnd('\\')));
                     if (File.Exists(local))
                     {
                         files.Add(new TransferItem(TransferDirection.Upload, remote, local, new FileInfo(local).Length, replace));
@@ -1061,10 +1061,10 @@ namespace FileTransfer
                     var info = await c.TryGetInfoAsync(remote);
                     if (info == null)
                     {
-                        await c.CreateFolderAsync(remote);
-                        madeFolders = true;
+                        await c.CreateDirectoryAsync(remote);
+                        madeDirectories = true;
                     }
-                    else if (!info.IsFolder)
+                    else if (!info.IsDirectory)
                     {
                         throw new RemoteException(RemoteError.Exists, $"{remote} is a file, not a directory.");
                     }
@@ -1078,12 +1078,12 @@ namespace FileTransfer
                     await Add(local, target);
                 }
             });
-            if (madeFolders)
+            if (madeDirectories)
             {
                 await RefreshTreeAsync(target);
-                if (string.Equals(target, _folder, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(target, _directory, StringComparison.OrdinalIgnoreCase))
                 {
-                    await NavigateAsync(_folder);
+                    await NavigateAsync(_directory);
                 }
             }
             if (ok)
@@ -1178,20 +1178,20 @@ namespace FileTransfer
         }
 
         /// <summary>The directory under the mouse in the list, or else the one displayed.</summary>
-        private string? DropFolderInList(DragEventArgs e)
+        private string? DropDirectoryInList(DragEventArgs e)
         {
             var point = fileList.PointToClient(new Point(e.X, e.Y));
             return fileList.GetItemAt(point.X, point.Y)?.Tag switch
             {
-                RemoteEntry { IsFolder: true } folder when _folder != null => RemotePath.Combine(_folder, folder.Name),
+                RemoteEntry { IsDirectory: true } directory when _directory != null => RemotePath.Combine(_directory, directory.Name),
                 RemoteDisk disk => disk.Root,
-                _ => _folder,
+                _ => _directory,
             };
         }
 
-        private DragDropEffects DropEffect(DragEventArgs e, string? folder)
+        private DragDropEffects DropEffect(DragEventArgs e, string? directory)
         {
-            if (_connection == null || folder == null || FolderIsReadOnly(folder))
+            if (_connection == null || directory == null || DirectoryIsReadOnly(directory))
             {
                 return DragDropEffects.None;
             }
@@ -1202,12 +1202,12 @@ namespace FileTransfer
             if (e.Data?.GetData(RemoteFormat) is string[] paths)
             {
                 //Not into itself, nor where it is already.
-                if (paths.Any(p => folder.StartsWith(p, StringComparison.OrdinalIgnoreCase) && (folder.Length == p.Length || folder[p.Length] == '\\')))
+                if (paths.Any(p => directory.StartsWith(p, StringComparison.OrdinalIgnoreCase) && (directory.Length == p.Length || directory[p.Length] == '\\')))
                 {
                     return DragDropEffects.None;
                 }
                 bool copy = (e.KeyState & 8) != 0; //Ctrl.
-                if (!copy && paths.All(p => string.Equals(RemotePath.GetParent(p), folder, StringComparison.OrdinalIgnoreCase)))
+                if (!copy && paths.All(p => string.Equals(RemotePath.GetParent(p), directory, StringComparison.OrdinalIgnoreCase)))
                 {
                     return DragDropEffects.None;
                 }
@@ -1216,20 +1216,20 @@ namespace FileTransfer
             return DragDropEffects.None;
         }
 
-        private async Task DropAsync(DragEventArgs e, string? folder)
+        private async Task DropAsync(DragEventArgs e, string? directory)
         {
-            var effect = DropEffect(e, folder);
-            if (effect == DragDropEffects.None || folder == null)
+            var effect = DropEffect(e, directory);
+            if (effect == DragDropEffects.None || directory == null)
             {
                 return;
             }
             if (e.Data?.GetData(DataFormats.FileDrop) is string[] files)
             {
-                await UploadAsync(files, folder);
+                await UploadAsync(files, directory);
             }
             else if (e.Data?.GetData(RemoteFormat) is string[] paths)
             {
-                await MoveOrCopyAsync(paths, folder, effect == DragDropEffects.Move);
+                await MoveOrCopyAsync(paths, directory, effect == DragDropEffects.Move);
             }
         }
 
@@ -1248,9 +1248,9 @@ namespace FileTransfer
                 {
                     return string.Compare(a.Text, b.Text, StringComparison.OrdinalIgnoreCase);
                 }
-                if (ea.IsFolder != eb.IsFolder)
+                if (ea.IsDirectory != eb.IsDirectory)
                 {
-                    return ea.IsFolder ? -1 : 1;
+                    return ea.IsDirectory ? -1 : 1;
                 }
                 int result = form._sortColumn switch
                 {

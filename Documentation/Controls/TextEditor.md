@@ -67,7 +67,7 @@ private:
 	MenuItem *pPaste;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	Application::SetExitOnCtrlC(false);		//Ctrl+C copies.
 	EditorForm Main;

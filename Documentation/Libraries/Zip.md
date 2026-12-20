@@ -4,8 +4,8 @@
 those of Windows.
 
 ```
-zip [-y] <zip file> <file or folder> [more files and folders]
-unzip [-l] [-t] [-y] <zip file> [folder]
+zip [-y] <zip file> <file or directory> [more files and directories]
+unzip [-l] [-t] [-y] <zip file> [directory]
 ```
 
 - `zip backup C:\Docs "My notes.txt"` makes `backup.zip` in the current directory, with the directory `Docs` and everything in it, and the
@@ -44,11 +44,11 @@ The status bar displays the progress, and Ctrl+C stops. They are gray on a disk 
 `Source/Common/Zip` has `ZipReader` and `ZipWriter`. Name `Zip Zlib` in the `Build.bat` of the application:
 
 ```bat
-CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" BACKUP Zip Zlib
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" BACKUP Zip Zlib
 ```
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/Zip/ZipReader.h"
 #include "../../../Common/Zip/ZipWriter.h"
 #include "../../../Common/sprintf.H"
@@ -62,7 +62,7 @@ static bool Progress(void *pUser, const char *sName, uint uDone, uint uTotal)
 	return !Keyboard::KillCommand();		//False stops.
 }
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	ZipWriter Writer;
 	if(Writer.Create("C:\\Backup.zip") != ZIP_OK || Writer.Add("C:\\Docs", Progress) != ZIP_OK || Writer.Finish() != ZIP_OK)
@@ -108,14 +108,14 @@ both a little more for each file. All paths must be complete.
 | `Open(sPath)`, `Close()` | Reads the list of files |
 | `Count()` | Files and directories. Not every directory has to be in it |
 | `GetEntry(uIndex, &Entry)` | What one is, a `ZIPENTRY` |
-| `GetTarget(&Entry, sFolder, sOut)` | The path that `Extract()` uses, to ask before replacing a file. `false` if the name is not valid |
-| `Extract(uIndex, sFolder, Progress = NULL, pUser = NULL)` | Extracts it, with the directories in its name, and replaces a file that is there. With `NULL` as the directory, it only tests it |
+| `GetTarget(&Entry, sDirectory, sOut)` | The path that `Extract()` uses, to ask before replacing a file. `false` if the name is not valid |
+| `Extract(uIndex, sDirectory, Progress = NULL, pUser = NULL)` | Extracts it, with the directories in its name, and replaces a file that is there. With `NULL` as the directory, it only tests it |
 | `ErrorText()` | Why the last call failed |
 
 | Member of `ZIPENTRY` | Meaning |
 |---|---|
 | `sName` | Like `Docs\Notes.txt`, up to `ZIP_MAX_NAME` (512) with the 0 |
-| `bFolder` | It is a directory |
+| `bDirectory` | It is a directory |
 | `bValidName`, `bPassword`, `bSupported` | Whether it can be extracted |
 | `uSize`, `uPackedSize`, `uCrc` | Its size, what it takes in the zip file, and its checksum |
 | `Modified` | When it was changed. `uMonth` is 0 if that is not known |
@@ -157,12 +157,12 @@ Most functions return one of these. `ZipErrorText(uError)` is a message for one,
 | `ZIP_VERSION` | 20 | Version 2.0 is needed to extract it, for directories and deflate |
 | `ZIP_FLAG_ENCRYPTED` | 0x0001 | The file has a password |
 | `ZIP_METHOD_STORED`, `ZIP_METHOD_DEFLATED` | 0, 8 | Not packed, or packed |
-| `ZIP_ATTRIBUTE_FOLDER` | 0x10 | A directory, like in DOS |
+| `ZIP_ATTRIBUTE_DIRECTORY` | 0x10 | A directory, like in DOS |
 | `DIRECTORY_STEP` | 16384 | Bytes that the list of files grows by |
 | `MAX_DEPTH` | 256 | Directories in each other |
 
 ## zlib
 
 `Source/Common/Zlib` has the files of zlib 1.4 that are needed to compress and decompress, unchanged, with its license. `README.txt`
-there says where they come from and how to update them. They are the only C files: `Tools\ProgramBuilder` compiles those with the C
+there says where they come from and how to update them. They are the only C files: `Tools\ApplicationBuilder` compiles those with the C
 compiler and the options in `C_FLAGS` of `Source\Common\Toolchain.bat`.

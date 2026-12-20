@@ -19,7 +19,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -45,7 +45,7 @@ typedef struct _tag_Part_Buffer {
 } PARTBUFFER, *LPPARTBUFFER;
 
 static PARTBUFFER Ports[SERIAL_PORTS];
-static SerialPort *pSerial = NULL; //SERIAL_PORTS of them, owned by ProgramMain(): a global object would never be closed.
+static SerialPort *pSerial = NULL; //SERIAL_PORTS of them, owned by ApplicationMain(): a global object would never be closed.
 
 static byte *pFile = NULL;		//NULL if no transfer has started.
 static uint uFileSize = 0;
@@ -188,7 +188,7 @@ static bool ReceiveFile(const char *sPath)
 				{
 					StopTransfer();
 					uFileSize = GetNumber(pData);
-					if(uFileSize > PROGRAM_HEAP_LIMIT - PROGRAM_HEAP_ADDRESS || !(pFile = (byte *)malloc(uFileSize + 1)))
+					if(uFileSize > PROCESS_HEAP_LIMIT - PROCESS_HEAP_ADDRESS || !(pFile = (byte *)malloc(uFileSize + 1)))
 					{
 						Reply(uPort, REPLY_REFUSED, uPart);
 						printf("\nThere is not enough memory for a file of %u bytes.\n", uFileSize);
@@ -267,10 +267,10 @@ static bool ReceiveFile(const char *sPath)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
-	char sName[PROGRAM_MAX_ARGUMENTS];
-	char sPath[PROGRAM_MAX_PATH];
+	char sName[APPLICATION_MAX_ARGUMENTS];
+	char sPath[APPLICATION_MAX_PATH];
 	int iLength = 0;
 
 	strcpy(sName, GetArguments());

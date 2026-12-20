@@ -12,7 +12,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "FileCommands.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -23,28 +23,28 @@
 
 FileCommands::FileCommands(void)
 {
-	this->sFolder[0] = '\0';
-	this->CheckFolder();
+	this->sDirectory[0] = '\0';
+	this->CheckDirectory();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Makes sure that the current directory still exists, the disk could have been formatted. It is empty if there are no disks.
-void FileCommands::CheckFolder(void)
+void FileCommands::CheckDirectory(void)
 {
 	SYSFILEINFO Info;
-	if(this->sFolder[0] != '\0' && FileSystem::GetFileInfo(this->sFolder, &Info) && (Info.uAttributes & FILEATTRIB_FOLDER))
+	if(this->sDirectory[0] != '\0' && FileSystem::GetFileInfo(this->sDirectory, &Info) && (Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		return;
 	}
 
 	SYSSFSDISKINFO Disk;
-	if((this->sFolder[0] != '\0' && FileSystem::GetDisk(this->sFolder, &Disk)) || FileSystem::GetDisk("\\", &Disk))
+	if((this->sDirectory[0] != '\0' && FileSystem::GetDisk(this->sDirectory, &Disk)) || FileSystem::GetDisk("\\", &Disk))
 	{
-		snprintf(this->sFolder, sizeof(this->sFolder), "%c:\\", Disk.cIdentifier);
-		SetCurrentFolder(this->sFolder); //Applications start in it.
+		snprintf(this->sDirectory, sizeof(this->sDirectory), "%c:\\", Disk.cIdentifier);
+		SetCurrentDirectory(this->sDirectory); //Applications start in it.
 	}
 	else{
-		this->sFolder[0] = '\0';
+		this->sDirectory[0] = '\0';
 	}
 }
 
@@ -52,8 +52,8 @@ void FileCommands::CheckFolder(void)
 
 void FileCommands::PrintPrompt(void)
 {
-	this->CheckFolder();
-	Console::PutS(this->sFolder);
+	this->CheckDirectory();
+	Console::PutS(this->sDirectory);
 	Console::PutS("> ");
 }
 
@@ -184,9 +184,9 @@ bool FileCommands::Execute(const char *sCommand)
 	void (FileCommands::*pCommand)(const char *sPath) = NULL;
 
 	if(bIsDir)								pCommand = &FileCommands::List;
-	else if(bIsCd || bIsDrive)				pCommand = &FileCommands::ChangeFolder;
-	else if(strcmpi(sName, "Md") == 0)		pCommand = &FileCommands::MakeFolder;
-	else if(strcmpi(sName, "Rd") == 0)		pCommand = &FileCommands::RemoveFolder;
+	else if(bIsCd || bIsDrive)				pCommand = &FileCommands::ChangeDirectory;
+	else if(strcmpi(sName, "Md") == 0)		pCommand = &FileCommands::MakeDirectory;
+	else if(strcmpi(sName, "Rd") == 0)		pCommand = &FileCommands::RemoveDirectory;
 	else if(strcmpi(sName, "Type") == 0)	pCommand = &FileCommands::Type;
 	else if(strcmpi(sName, "Write") == 0)	pCommand = &FileCommands::Write;
 	else if(strcmpi(sName, "Del") == 0)		pCommand = &FileCommands::Delete;
@@ -206,7 +206,7 @@ bool FileCommands::Execute(const char *sCommand)
 	}
 	else if(bIsCd && !bHasArg1)
 	{
-		printf("\n%s", this->sFolder);
+		printf("\n%s", this->sDirectory);
 		return true;
 	}
 	else if((!bHasArg1 && !bIsDir) || bHasArg2 != bIsCopy)
@@ -260,17 +260,17 @@ bool FileCommands::Execute(const char *sCommand)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
 	Runs an application from the current directory or a directory in PATH, or from another directory if the command contains a path.
-		The extension is optional. Returns false if there is no such file. See FindProgram() in API.h.
+		The extension is optional. Returns false if there is no such file. See FindApplication() in API.h.
 
 	With bStart, it runs at the same time on a console of its own, and this returns at once.
 */
-bool FileCommands::RunProgram(const char *sCommand, bool bStart, int *pExitCode)
+bool FileCommands::RunApplication(const char *sCommand, bool bStart, int *pExitCode)
 {
 	char sName[MAX_PATH_SIZE];
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	const char *sArguments = sCommand;
 
-	if(!this->NextWord(&sArguments, sName) || !FindProgram(sName, sPath))
+	if(!this->NextWord(&sArguments, sName) || !FindApplication(sName, sPath))
 	{
 		return false;
 	}
@@ -282,33 +282,33 @@ bool FileCommands::RunProgram(const char *sCommand, bool bStart, int *pExitCode)
 
 	//On a desktop, an application with windows runs next to this one, like when Desktop starts it: the prompt comes back.
 	SYSDESKTOPINFO Info;
-	const bool bWindows = IsWindowProgram(sPath) && Desktop::GetInfo(&Info);
+	const bool bWindows = IsWindowApplication(sPath) && Desktop::GetInfo(&Info);
 	bStart = bStart || bWindows;
 
 	uint uId = 0;
-	const uint uResult = bStart ? ::StartProgram(sPath, sArguments, &uId) : ::RunProgram(sPath, sArguments, pExitCode);
-	if(uResult != PROGRAM_EXITED)
+	const uint uResult = bStart ? ::StartApplication(sPath, sArguments, &uId) : ::RunApplication(sPath, sArguments, pExitCode);
+	if(uResult != PROCESS_EXITED)
 	{
 		*pExitCode = EXIT_FAILED;
 	}
 	switch(uResult)
 	{
-		case PROGRAM_EXITED:
+		case PROCESS_EXITED:
 			if(bStart && !bWindows)
 			{
 				printf("\nStarted process with PID %u. Switch %u, Alt+F1 to switch back.", uId, uId);
 			}
 			break;
-		case PROGRAM_CRASHED: //The kernel has already displayed why.
-		case PROGRAM_KILLED:
+		case PROCESS_CRASHED: //The kernel has already displayed why.
+		case PROCESS_KILLED:
 			break;
-		case PROGRAM_FILE_ERROR:
+		case PROCESS_FILE_ERROR:
 			this->PrintError(sPath);
 			break;
-		case PROGRAM_WRONG_VERSION:
+		case PROCESS_WRONG_VERSION:
 			printf("\nThis application was built for another version of TediOS. Run Install from the CD or the USB stick to update the applications.");
 			break;
-		case PROGRAM_NO_MEMORY:
+		case PROCESS_NO_MEMORY:
 			printf("\nThere is not enough memory to run this application.");
 			break;
 
@@ -333,7 +333,7 @@ void FileCommands::List(const char *sPath)
 
 	uint uPosition = 0;
 	uint uFiles = 0;
-	uint uFolders = 0;
+	uint uDirectories = 0;
 	uint uBytes = 0;
 	uint uCount;
 	char sSize[64];
@@ -345,7 +345,7 @@ void FileCommands::List(const char *sPath)
 	Keyboard::KillCommand(false);
 	printf("\n");
 
-	while(!bCancel && (uCount = FileSystem::ReadFolder(sPath, &uPosition, pInfo, DIR_ENTRIES_PER_CALL)) != 0)
+	while(!bCancel && (uCount = FileSystem::ReadDirectory(sPath, &uPosition, pInfo, DIR_ENTRIES_PER_CALL)) != 0)
 	{
 		if(uCount == FILE_ERROR)
 		{
@@ -365,10 +365,10 @@ void FileCommands::List(const char *sPath)
 				Console::PutCh(' ');
 			}
 
-			if(pFile->uAttributes & FILEATTRIB_FOLDER)
+			if(pFile->uAttributes & FILEATTRIB_DIRECTORY)
 			{
 				strcpy(sSize, "<DIR>");
-				uFolders++;
+				uDirectories++;
 			}
 			else{
 				snprintf(sSize, sizeof(sSize), "%u", pFile->uSize);
@@ -388,7 +388,7 @@ void FileCommands::List(const char *sPath)
 	free(pInfo);
 
 	printf("\nFiles: %u (%s)", uFiles, FriendlySize(uBytes, sSize, sizeof(sSize), 2));
-	printf(", Directories: %u", uFolders);
+	printf(", Directories: %u", uDirectories);
 	uint uFree;
 	if(FileSystem::GetFreeSpace(sPath, &uFree))
 	{
@@ -398,29 +398,29 @@ void FileCommands::List(const char *sPath)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void FileCommands::ChangeFolder(const char *sPath)
+void FileCommands::ChangeDirectory(const char *sPath)
 {
 	SYSFILEINFO Info;
 	if(!FileSystem::GetFileInfo(sPath, &Info))
 	{
 		this->PrintError(sPath);
 	}
-	else if(!(Info.uAttributes & FILEATTRIB_FOLDER))
+	else if(!(Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		printf("\nThat is not a directory: ");
 		Console::PutS(sPath);
 	}
 	else{
-		strcpy(this->sFolder, sPath);
-		SetCurrentFolder(this->sFolder); //Applications start in it.
+		strcpy(this->sDirectory, sPath);
+		SetCurrentDirectory(this->sDirectory); //Applications start in it.
 	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void FileCommands::MakeFolder(const char *sPath)
+void FileCommands::MakeDirectory(const char *sPath)
 {
-	if(!FileSystem::CreateFolder(sPath))
+	if(!FileSystem::CreateDirectory(sPath))
 	{
 		this->PrintError(sPath);
 	}
@@ -428,9 +428,9 @@ void FileCommands::MakeFolder(const char *sPath)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void FileCommands::RemoveFolder(const char *sPath)
+void FileCommands::RemoveDirectory(const char *sPath)
 {
-	if(!FileSystem::DeleteFolder(sPath))
+	if(!FileSystem::DeleteDirectory(sPath))
 	{
 		this->PrintError(sPath);
 	}
@@ -489,7 +489,7 @@ void FileCommands::Type(const char *sPath)
 bool FileCommands::MayReplace(const char *sPath)
 {
 	SYSFILEINFO Info;
-	return !FileSystem::GetFileInfo(sPath, &Info) || (Info.uAttributes & FILEATTRIB_FOLDER) || this->Confirm("Overwrite", sPath);
+	return !FileSystem::GetFileInfo(sPath, &Info) || (Info.uAttributes & FILEATTRIB_DIRECTORY) || this->Confirm("Overwrite", sPath);
 }
 
 //Returns false if it failed or was canceled.
@@ -540,7 +540,7 @@ void FileCommands::Write(const char *sPath)
 void FileCommands::Move(const char *sSource, char *sTarget)
 {
 	SYSFILEINFO Info;
-	if(FileSystem::GetFileInfo(sTarget, &Info) && (Info.uAttributes & FILEATTRIB_FOLDER))
+	if(FileSystem::GetFileInfo(sTarget, &Info) && (Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		const char *sName = sSource + LastIndexOf(sSource, '\\') + 1;
 		uint uLength = strlen(sTarget);
@@ -562,7 +562,7 @@ void FileCommands::Move(const char *sSource, char *sTarget)
 	{
 		::PrintError(&Operation);
 	}
-	this->CheckFolder(); //The current directory may have been moved.
+	this->CheckDirectory(); //The current directory may have been moved.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -571,7 +571,7 @@ void FileCommands::Copy(const char *sSource, char *sTarget)
 {
 	//Copying to a directory keeps the name.
 	SYSFILEINFO Info;
-	if(FileSystem::GetFileInfo(sTarget, &Info) && (Info.uAttributes & FILEATTRIB_FOLDER))
+	if(FileSystem::GetFileInfo(sTarget, &Info) && (Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		const char *sName = sSource + LastIndexOf(sSource, '\\') + 1;
 		uint uLength = strlen(sTarget);

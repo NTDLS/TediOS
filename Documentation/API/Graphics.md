@@ -5,9 +5,9 @@
 Draw in memory of your own, and display it with `Draw()`. Pixels are `0x00RRGGBB`, whatever the screen has.
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	const uint uWidth = 640;
 	const uint uHeight = 480;

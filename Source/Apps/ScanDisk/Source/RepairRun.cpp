@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "RepairRun.h"
 
@@ -148,7 +148,7 @@ bool RepairRun::CanFixLost(void)
 	{
 		const CHECKPROBLEM *pProblem = this->pChecker->GetProblem(uProblem);
 		if(pProblem->uKind == PROBLEM_CHAIN || pProblem->uKind == PROBLEM_CROSSED
-			|| (pProblem->uKind == PROBLEM_BAD_BLOCK && pProblem->uArea == CHECKAREA_FOLDERS))
+			|| (pProblem->uKind == PROBLEM_BAD_BLOCK && pProblem->uArea == CHECKAREA_DIRECTORIES))
 		{
 			return false;
 		}

@@ -49,7 +49,7 @@ typedef struct _tag_Entry_Location {
 
 typedef struct _tag_File_Handle {
 	SFSENUMDISK *pDisk;			//NULL if the handle is not in use.
-	uint uProgram;				//The process that opened it, see CurrentProcessId().
+	uint uProcess;				//The process that opened it, see CurrentProcessId().
 	uint uMode;
 	SFSLOCATION Location;		//The directory entry of the file.
 	uint uFirstBlock;
@@ -96,9 +96,9 @@ public:
 	bool SetFileSize(uint uHandle, uint uSize);
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
 	bool DeleteFile(const char *sPath);
-	bool CreateFolder(const char *sPath);
-	bool DeleteFolder(const char *sPath);
-	uint ReadFolder(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
+	bool CreateDirectory(const char *sPath);
+	bool DeleteDirectory(const char *sPath);
+	uint ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
 	bool Rename(const char *sFrom, const char *sTo);
 	bool SetFileTime(const char *sPath, const SYSFILETIME *pModified);
 	uint ListDisks(SYSDISKINFO *pOut, uint uMaxCount);
@@ -146,14 +146,14 @@ private:
 	bool IsLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB);
 
 	//Directories:
-	bool LoadFolder(SFSENUMDISK *pDisk, uint uBlock);
+	bool LoadDirectory(SFSENUMDISK *pDisk, uint uBlock);
 	bool WriteEntry(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, const INDEXENTRY *pEntry);
 	bool ReadEntry(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, INDEXENTRY *pOut);
-	bool FindEntry(SFSENUMDISK *pDisk, uint uFolder, const char *sName, SFSLOCATION *pLocation, INDEXENTRY *pOut);
-	bool AddEntry(SFSENUMDISK *pDisk, uint uFolder, const INDEXENTRY *pEntry, SFSLOCATION *pLocation);
-	bool FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *uFolder, char *sName, uint uAvoidFolder = SFS_NO_BLOCK);
+	bool FindEntry(SFSENUMDISK *pDisk, uint uDirectory, const char *sName, SFSLOCATION *pLocation, INDEXENTRY *pOut);
+	bool AddEntry(SFSENUMDISK *pDisk, uint uDirectory, const INDEXENTRY *pEntry, SFSLOCATION *pLocation);
+	bool FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *uDirectory, char *sName, uint uAvoidDirectory = SFS_NO_BLOCK);
 	bool FindPath(const char *sPath, SFSENUMDISK **pDisk, SFSLOCATION *pLocation, INDEXENTRY *pOut);
-	uint ReadFolderBlocks(SFSENUMDISK *pDisk, uint uFolder, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
+	uint ReadDirectoryBlocks(SFSENUMDISK *pDisk, uint uDirectory, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
 	void BuildEntry(INDEXENTRY *pEntry, const char *sName, ushort uAttributes, uint uFirstBlock);
 
 	//Files:
@@ -171,9 +171,9 @@ private:
 
 	byte *pData;				//One block, for partial reads and writes.
 	byte *pMove;				//SFS_MAX_MOVE_BYTES for MoveBlocks(), NULL until it is used.
-	byte *pFolder;				//One block of a directory.
-	SFSENUMDISK *pFolderDisk;	//Where it came from, or NULL.
-	uint uFolderBlock;
+	byte *pDirectory;			//One block of a directory.
+	SFSENUMDISK *pDirectoryDisk;	//Where it came from, or NULL.
+	uint uDirectoryBlock;
 };
 
 extern SimpleFileSystem *SFS;

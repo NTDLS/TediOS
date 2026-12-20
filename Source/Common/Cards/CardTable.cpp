@@ -48,7 +48,7 @@ CardTable::CardTable(CardGame *pRules, int iWidth, int iHeight)
 
 bool CardTable::LoadCards(const char *sGame)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	AppSettings::GetPath(sGame, "Cards.png", sPath);
 	return this->Pictures.Load(sPath, CARD_WIDTH, CARD_HEIGHT);
 }

@@ -4,9 +4,9 @@ What every application has to know, with or without forms.
 
 ## The application
 
-- It starts in `extern "C" int ProgramMain(void)`. The number that it returns is the exit code, 0 when all is well. `Exit(iCode)` ends it
+- It starts in `extern "C" int ApplicationMain(void)`. The number that it returns is the exit code, 0 when all is well. `Exit(iCode)` ends it
   from anywhere.
-- It ends when `ProgramMain()` returns, also when other threads still run. The kernel closes its files, connections and windows, and
+- It ends when `ApplicationMain()` returns, also when other threads still run. The kernel closes its files, connections and windows, and
   frees its memory.
 - `GetArguments()` is what was typed after its name. `NextArgument()` takes it apart.
 - It runs in user mode. It can not touch the kernel, another application or the hardware. When it tries, the kernel terminates it, and everything
@@ -30,7 +30,7 @@ An application with a window displays them with *About*, the last item of its *H
 | Header | What it has |
 |---|---|
 | `../../../Common/Forms/Forms.h` | Forms and controls, with the whole API |
-| `../../../Common/Program/API.h` | The API: files, keyboard, network, ... |
+| `../../../Common/Application/API.h` | The API: files, keyboard, network, ... |
 | `../../../Common/sprintf.H` | `printf()` and `snprintf()` |
 | `../../../Common/STDLib.H` | `strlen()`, `strcpy()`, `atoi()`, `memset()`, ... |
 | `../../../Common/String.H` | `IndexOf()`, `Trim()`, `LCase()`, ... |
@@ -70,7 +70,7 @@ Form gMain;			//Wrong: its constructor never runs.
 File gLog;			//Wrong.
 ```
 
-Make objects in `ProgramMain()`, as members of a form, or with `new`. The same is true for `static` objects at the top of a file. Global
+Make objects in `ApplicationMain()`, as members of a form, or with `new`. The same is true for `static` objects at the top of a file. Global
 numbers, pointers, arrays and plain structures are fine, and start as 0. `Mutex` and `Event` are made to work as globals: all zero is
 unlocked and reset.
 
@@ -81,7 +81,7 @@ A `static` object inside a function is also not supported.
 | What | Where | Size |
 |---|---|---|
 | The application, with its global data | From 0x200000 | 1.9 MB at most |
-| The stack of `ProgramMain()` | Below 0x400000 | 64 KB |
+| The stack of `ApplicationMain()` | Below 0x400000 | 64 KB |
 | The stack of a thread | On the heap | 64 KB, or what `CreateThread()` is given |
 | The heap | From 0x8000000000 (512 GB) | As much as the PC has, up to 256 GB |
 | The pixels of its windows | From 0xC000000000 | As much as the PC has |
@@ -109,7 +109,7 @@ The compiler checks the values of `printf()` against the format.
 
 - Text ends with a 0. Give functions the size of the buffer, like `snprintf(sText, sizeof(sText), ...)`.
 - A path is complete for the kernel: `C:\Folder\File.txt`. `FullPath()` makes one of what the user typed, like `..\notes.txt`.
-- The size of a path is `PROGRAM_MAX_PATH` (512), and that of a name `FILE_MAX_NAME` (96). Both include the 0.
+- The size of a path is `APPLICATION_MAX_PATH` (512), and that of a name `FILE_MAX_NAME` (96). Both include the 0.
 - Capitals in names are kept, but do not matter.
 - In C++, `\` is written twice: `"C:\\Folder"`.
 
@@ -154,7 +154,7 @@ network use no CPU while they wait. Times are in milliseconds, and `WAIT_FOREVER
 
 | What | At most |
 |---|---|
-| The arguments of an application | `PROGRAM_MAX_ARGUMENTS`, 512 characters |
+| The arguments of an application | `APPLICATION_MAX_ARGUMENTS`, 512 characters |
 | All environment variables together | `ENV_MAX_SIZE`, 2048 characters. The name of one: `ENV_MAX_NAME`, 32 |
 | Files open at the same time, in all applications together | 16, and 16 more on the CD |
 | The size of a file | What fits on the disk, less than 4 GB |

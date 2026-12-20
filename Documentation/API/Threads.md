@@ -4,7 +4,7 @@
 share its memory, files and console.
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/sprintf.H"
 
 static Mutex gLock;					//These two work as globals.
@@ -23,7 +23,7 @@ static int Count(void *pArgument)
 	return 0;
 }
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	const uint uThreads = GetCpuCount();
 	uint *pIds = (uint *)calloc(uThreads, sizeof(uint));
@@ -50,7 +50,7 @@ extern "C" int ProgramMain(void)
 | Function | What it does |
 |---|---|
 | `CreateThread(pFunction, pArgument, &uId, uStackSize = THREAD_STACK_SIZE)` | Runs `int Function(void *pArgument)` in a new thread. `false` if there is no memory |
-| `WaitThread(uId, uTimeout, &iExitCode)` | Waits until it has ended, and frees it. `PROGRAM_EXITED`, `PROGRAM_RUNNING` if the time was up or after Ctrl+C, or `PROGRAM_NOT_FOUND` |
+| `WaitThread(uId, uTimeout, &iExitCode)` | Waits until it has ended, and frees it. `PROCESS_EXITED`, `PROCESS_RUNNING` if the time was up or after Ctrl+C, or `PROCESS_NOT_FOUND` |
 | `ExitThread(iExitCode)` | Ends this thread, like returning from its function |
 | `GetThreadId()` | The id of this thread |
 | `YieldThread()` | Lets another thread run, if one is ready |
@@ -58,7 +58,7 @@ extern "C" int ProgramMain(void)
 | `GetCpuInfo(pInfo, uMaxCount)` | Fills a `SYSCPUINFO` for each CPU, and returns how many there are: `uTime` and `uIdleTime`, in milliseconds since the start. The difference between two calls tells how busy it was |
 | `GetCpuFeatures()` | What applications can use: `CPUFEATURE_SSE2`, which every 64-bit processor has. The kernel keeps the SSE registers of every thread |
 
-- The process exits when `ProgramMain()` returns, or when any thread calls `Exit()`. Wait for your threads first.
+- The process exits when `ApplicationMain()` returns, or when any thread calls `Exit()`. Wait for your threads first.
 - Wait once for each thread. Without that, its stack stays until the process exits.
 - A stack is `THREAD_STACK_SIZE`, 64 KB, and at least 4 KB.
 - There is no function that ends another thread. Use a variable that it looks at, or an `Event`.

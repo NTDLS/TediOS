@@ -47,7 +47,7 @@ static uint gNextThreadId = 1;
 //	next gives it back, so that no other CPU can take a thread from a queue before its registers are saved.
 static SPINLOCK gReadyLock;
 static READYQUEUE gKernelQueue;		//Only for the first CPU.
-static READYQUEUE gProgramQueue;	//For every CPU.
+static READYQUEUE gProcessQueue;	//For every CPU.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -189,9 +189,9 @@ static PERCPU *FindIdleCpu(PERCPU *pSkip)
 }
 
 //A process waits, and no CPU is free to take it: the current process should make way when its time is up.
-static bool ProgramsWait(void)
+static bool ProcessesWait(void)
 {
-	return gProgramQueue.pFirst && !FindIdleCpu(NULL);
+	return gProcessQueue.pFirst && !FindIdleCpu(NULL);
 }
 
 static void Kick(PERCPU *pCpu)
@@ -210,7 +210,7 @@ static void Enqueue(THREAD *pThread, bool bFront)
 	pThread->uState = THREAD_READY;
 	if(pThread->bAnyCpu)
 	{
-		Push(&gProgramQueue, pThread, bFront);
+		Push(&gProcessQueue, pThread, bFront);
 		PERCPU *pIdle = FindIdleCpu(Scheduler::Cpu());
 		if(pIdle)
 		{
@@ -279,7 +279,7 @@ static void Schedule(void)
 	THREAD *pNext = (pCpu->uIndex == 0) ? Pop(&gKernelQueue) : NULL;
 	if(!pNext)
 	{
-		pNext = Pop(&gProgramQueue);
+		pNext = Pop(&gProcessQueue);
 	}
 
 	const bool bRunning = (pCurrent->uState == THREAD_RUNNING);
@@ -370,7 +370,7 @@ static void IdleThread(void *pArgument)
 	{
 		__asm__ __volatile__ ("cli");
 		pCpu->bKicked = false;
-		if((pCpu->uIndex == 0 && gKernelQueue.pFirst) || gProgramQueue.pFirst)
+		if((pCpu->uIndex == 0 && gKernelQueue.pFirst) || gProcessQueue.pFirst)
 		{
 			Schedule();
 			__asm__ __volatile__ ("sti");
@@ -838,7 +838,7 @@ void Scheduler::Tick(void)
 	//A process that used up its time makes way for the others, or for the kernel: it moves to an idle CPU, if there is
 	//	one. That happens when the interrupt returns to it.
 	PERCPU *pCpu = Cpu();
-	if(pCpu->pCurrent->pProcess && uNow - pCpu->uSliceStart >= TIME_SLICE && (ProgramsWait() || FindIdleCpu(pCpu)))
+	if(pCpu->pCurrent->pProcess && uNow - pCpu->uSliceStart >= TIME_SLICE && (ProcessesWait() || FindIdleCpu(pCpu)))
 	{
 		pCpu->bSwitchWanted = true;
 	}
@@ -857,7 +857,7 @@ void Scheduler::AlarmRang(void)
 void Scheduler::TickCpu(void)
 {
 	PERCPU *pCpu = Cpu();
-	if(pCpu->pCurrent->pProcess && GetTickCount() - pCpu->uSliceStart >= TIME_SLICE && ProgramsWait())
+	if(pCpu->pCurrent->pProcess && GetTickCount() - pCpu->uSliceStart >= TIME_SLICE && ProcessesWait())
 	{
 		pCpu->bSwitchWanted = true;
 	}
@@ -902,7 +902,7 @@ void Scheduler::Unlock(MUTEX *pMutex)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Only on the way back to a process: from here on, the thread can continue on any CPU.
-void Scheduler::ReturnToProgram(void)
+void Scheduler::ReturnToProcess(void)
 {
 	if(gRunning && Cpu()->bSwitchWanted)
 	{

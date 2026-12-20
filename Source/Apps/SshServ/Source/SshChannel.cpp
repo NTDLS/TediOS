@@ -46,7 +46,7 @@ SshChannel::SshChannel(SshSession *pSession, uint uNumber, uint uClientNumber, u
 	this->uThread = 0;
 	this->sCommand[0] = '\0';
 	this->bTerminal = false;
-	this->uProgramId = 0;
+	this->uProcessId = 0;
 	this->uColumns = MIN_COLUMNS;
 	this->uRows = MIN_ROWS;
 	this->uNewSize = 0;
@@ -66,7 +66,7 @@ SshChannel::~SshChannel(void)
 	if(this->uThread)
 	{
 		int iExitCode;
-		while(WaitThread(this->uThread, WAIT_FOREVER, &iExitCode) == PROGRAM_RUNNING)
+		while(WaitThread(this->uThread, WAIT_FOREVER, &iExitCode) == PROCESS_RUNNING)
 		{
 			Keyboard::KillCommand(false); //CTRL+C ends every wait until it is cleared. The server has seen it.
 		}
@@ -79,10 +79,10 @@ void SshChannel::Stop(void)
 	this->bStop = true;
 	this->WindowOpen.Set();
 	this->InputCame.Set();
-	const uint uProgram = this->uProgramId;
-	if(uProgram)
+	const uint uProcess = this->uProcessId;
+	if(uProcess)
 	{
-		KillProgram(uProgram); //The thread stops waiting for it.
+		KillProcess(uProcess); //The thread stops waiting for it.
 	}
 }
 
@@ -215,11 +215,11 @@ void SshChannel::OnRequest(SshReader *pReader)
 	}
 	else if(strcmp(sType, "shell") == 0 && !this->uThread)
 	{
-		bGood = this->StartProgram("");
+		bGood = this->StartApplication("");
 	}
 	else if(strcmp(sType, "exec") == 0 && !this->uThread)
 	{
-		bGood = pReader->Text(sText, sizeof(sText)) && this->StartProgram(sText);
+		bGood = pReader->Text(sText, sizeof(sText)) && this->StartApplication(sText);
 	}
 	else if(strcmp(sType, "subsystem") == 0 && !this->uThread)
 	{
@@ -227,9 +227,9 @@ void SshChannel::OnRequest(SshReader *pReader)
 	}
 	else if(strcmp(sType, "signal") == 0 && this->uThread)
 	{
-		if(pReader->Is("INT") && this->uProgramId)
+		if(pReader->Is("INT") && this->uProcessId)
 		{
-			HostedConsole::Break(this->uProgramId);
+			HostedConsole::Break(this->uProcessId);
 		}
 		else{
 			this->Stop();
@@ -279,9 +279,9 @@ void SshChannel::OnData(SshReader *pReader)
 			if(Key.uKey == KEY_C && Key.uModifiers == KEYMOD_CTRL)
 			{
 				this->uKeyCount = 0;
-				if(this->uProgramId)
+				if(this->uProcessId)
 				{
-					HostedConsole::Break(this->uProgramId);
+					HostedConsole::Break(this->uProcessId);
 				}
 				continue;
 			}
@@ -297,7 +297,7 @@ void SshChannel::PassKeys(void)
 	uint uMore = 0;
 	{
 		MutexGuard Guard(&this->KeyLock);
-		while(this->uKeyCount && this->uProgramId && HostedConsole::SendKey(this->uProgramId, &this->Keys[this->uFirstKey]))
+		while(this->uKeyCount && this->uProcessId && HostedConsole::SendKey(this->uProcessId, &this->Keys[this->uFirstKey]))
 		{
 			this->uFirstKey = (this->uFirstKey + 1) % CHANNEL_WINDOW;
 			this->uKeyCount--;
@@ -323,7 +323,7 @@ void SshChannel::SendWindow(uint uMore)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SshChannel::StartProgram(const char *sCommand)
+bool SshChannel::StartApplication(const char *sCommand)
 {
 	strcpy(this->sCommand, sCommand);
 	this->pSession->Log("%s%s%s", *sCommand ? "runs: " : this->bTerminal ? "starts a shell" : "asks for a shell without a terminal",
@@ -358,17 +358,17 @@ int SshChannel::ThreadProc(void *pArgument)
 //The shell runs the command, so that it can also be one of its own, like dir. Its text goes to the client as it is.
 void SshChannel::RunCommand(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
-	char sArguments[PROGRAM_MAX_ARGUMENTS];
+	char sPath[APPLICATION_MAX_PATH];
+	char sArguments[APPLICATION_MAX_ARGUMENTS];
 	if(!this->sCommand[0])
 	{
 		this->SendError("A shell of TediOS needs a terminal: use ssh -t, or give it a command.\r\n");
 		this->Finish(EXIT_NOT_STARTED);
 		return;
 	}
-	PipedProgram Program;
+	PipedProcess Process;
 	snprintf(sArguments, sizeof(sArguments), "/C %s", this->sCommand);
-	if(!FindInstalledProgram("SHELL", sPath) || Program.Start(sPath, sArguments) != PROGRAM_EXITED)
+	if(!FindInstalledApplication("SHELL", sPath) || Process.Start(sPath, sArguments) != PROCESS_EXITED)
 	{
 		this->SendError("The shell could not be started.\r\n");
 		this->Finish(EXIT_NOT_STARTED);
@@ -379,7 +379,7 @@ void SshChannel::RunCommand(void)
 	bool bFirst = true;
 	while(pText && !this->bStop)
 	{
-		uint uBytes = Program.Read(pText, READ_SIZE, WAIT_TIME);
+		uint uBytes = Process.Read(pText, READ_SIZE, WAIT_TIME);
 		if(uBytes == PIPE_TIMEOUT)
 		{
 			continue;
@@ -398,8 +398,8 @@ void SshChannel::RunCommand(void)
 	}
 	free(pText);
 	int iExitCode = 0;
-	const uint uResult = Program.Close(&iExitCode); //Ends it if it still runs.
-	this->Finish((uResult == PROGRAM_EXITED) ? (uint)iExitCode : EXIT_ENDED);
+	const uint uResult = Process.Close(&iExitCode); //Ends it if it still runs.
+	this->Finish((uResult == PROCESS_EXITED) ? (uint)iExitCode : EXIT_ENDED);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -463,8 +463,8 @@ void SshChannel::LogChange(const char *sWhat, const char *sPath)
 
 void SshChannel::RunTerminal(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
-	char sArguments[PROGRAM_MAX_ARGUMENTS];
+	char sPath[APPLICATION_MAX_PATH];
+	char sArguments[APPLICATION_MAX_ARGUMENTS];
 	TerminalScreen *pScreen = new TerminalScreen(this); //Too large for the stack.
 	snprintf(sArguments, sizeof(sArguments), "%s%s", this->sCommand[0] ? "/C " : "NOSTARTUP", this->sCommand);
 
@@ -478,15 +478,15 @@ void SshChannel::RunTerminal(void)
 	Options.bTextOnly = true;
 
 	uint uId = 0;
-	if(!pScreen->SetSize(this->uColumns, this->uRows) || !FindInstalledProgram("SHELL", sPath)
-		|| HostedConsole::Start(sPath, sArguments, &uId, &Options) != PROGRAM_EXITED)
+	if(!pScreen->SetSize(this->uColumns, this->uRows) || !FindInstalledApplication("SHELL", sPath)
+		|| HostedConsole::Start(sPath, sArguments, &uId, &Options) != PROCESS_EXITED)
 	{
 		this->SendError("The shell could not be started.\r\n");
 		this->Finish(EXIT_NOT_STARTED);
 		delete pScreen;
 		return;
 	}
-	this->uProgramId = uId;
+	this->uProcessId = uId;
 
 	uint uExitCode = EXIT_ENDED;
 	uint uDrawn = GetTickCount() - DRAW_INTERVAL;
@@ -508,9 +508,9 @@ void SshChannel::RunTerminal(void)
 			break; //It was killed, or the client is gone.
 		}
 		uDrawn = GetTickCount();
-		if(Info.uResult != PROGRAM_RUNNING && !bAgain)
+		if(Info.uResult != PROCESS_RUNNING && !bAgain)
 		{
-			uExitCode = (Info.uResult == PROGRAM_EXITED) ? (uint)Info.iExitCode : EXIT_ENDED;
+			uExitCode = (Info.uResult == PROCESS_EXITED) ? (uint)Info.iExitCode : EXIT_ENDED;
 			break;
 		}
 		this->PassKeys();
@@ -522,9 +522,9 @@ void SshChannel::RunTerminal(void)
 
 	{
 		MutexGuard Guard(&this->KeyLock); //Nobody uses the id after it.
-		this->uProgramId = 0;
+		this->uProcessId = 0;
 	}
-	KillProgram(uId); //Also frees the console of one that ended.
+	KillProcess(uId); //Also frees the console of one that ended.
 	pScreen->End();
 	this->Finish(uExitCode);
 	delete pScreen;

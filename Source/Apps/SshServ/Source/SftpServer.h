@@ -14,7 +14,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "SshPacket.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -49,11 +49,11 @@ private:
 		File *pFile;		//NULL for a directory.
 		bool bWrite;
 		bool bAppend;		//Everything is written at the end.
-		uint uPosition;		//Of the file, or for ReadFolder().
+		uint uPosition;		//Of the file, or for ReadDirectory().
 		uint uSize;
 		bool bSetTime;		//When it is closed, because an open file can not get one.
 		SYSFILETIME Modified;
-		char sPath[PROGRAM_MAX_PATH];	//"" for the root.
+		char sPath[APPLICATION_MAX_PATH];	//"" for the root.
 	} OPEN;
 
 	void Handle(byte uType);				//One request.
@@ -64,10 +64,10 @@ private:
 	void OnWrite(void);
 	void OnStat(bool bHandle);				//bHandle: of an open file, and not of a path.
 	void OnSetStat(bool bHandle);
-	void OnOpenFolder(void);
-	void OnReadFolder(void);
-	void OnRemove(bool bFolder);
-	void OnMakeFolder(void);
+	void OnOpenDirectory(void);
+	void OnReadDirectory(void);
+	void OnRemove(bool bDirectory);
+	void OnMakeDirectory(void);
 	void OnRealPath(void);
 	void OnRename(bool bReplace);
 	void OnExtended(void);

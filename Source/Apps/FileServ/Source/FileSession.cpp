@@ -42,10 +42,10 @@ void FileServer::OnRefused(PacketConnection *pClient)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void JoinPath(char *sOut, const char *sFolder, const char *sName)
+static void JoinPath(char *sOut, const char *sDirectory, const char *sName)
 {
-	const uint uLength = strlen(sFolder);
-	snprintf(sOut, FILESERV_PATH_SIZE, "%s%s%s", sFolder, (uLength > 0 && sFolder[uLength - 1] == '\\') ? "" : "\\", sName);
+	const uint uLength = strlen(sDirectory);
+	snprintf(sOut, FILESERV_PATH_SIZE, "%s%s%s", sDirectory, (uLength > 0 && sDirectory[uLength - 1] == '\\') ? "" : "\\", sName);
 }
 
 FileSession::FileSession(FileServer *pOwner)
@@ -189,7 +189,7 @@ bool FileSession::OnPacket(Packet *pIn)
 		case MSG_DISKS:			return this->OnDisks(pIn);
 		case MSG_LIST:			return this->OnList(pIn);
 		case MSG_INFO:			return this->OnInfo(pIn);
-		case MSG_CREATE_FOLDER:	return this->OnCreateFolder(pIn);
+		case MSG_CREATE_DIRECTORY:	return this->OnCreateDirectory(pIn);
 		case MSG_DELETE:		return this->OnDelete(pIn);
 		case MSG_MOVE:			return this->OnMove(pIn);
 		case MSG_COPY:			return this->OnCopy(pIn);
@@ -268,8 +268,8 @@ bool FileSession::OnDisks(Packet *pIn)
 
 bool FileSession::OnList(Packet *pIn)
 {
-	char sFolder[FILESERV_PATH_SIZE];
-	if(!this->GetPath(pIn, sFolder))
+	char sDirectory[FILESERV_PATH_SIZE];
+	if(!this->GetPath(pIn, sDirectory))
 	{
 		return this->Error(pIn, FSERROR_BAD_REQUEST, "MSG_LIST needs a complete path.");
 	}
@@ -280,10 +280,10 @@ bool FileSession::OnList(Packet *pIn)
 	SYSFILEINFO Infos[16];
 	for(;;)
 	{
-		const uint uGot = FileSystem::ReadFolder(sFolder, &uPosition, Infos, 16);
+		const uint uGot = FileSystem::ReadDirectory(sDirectory, &uPosition, Infos, 16);
 		if(uGot == FILE_ERROR)
 		{
-			return this->FileError(pIn, "Could not read", sFolder);
+			return this->FileError(pIn, "Could not read", sDirectory);
 		}
 		if(uGot == 0)
 		{
@@ -320,14 +320,14 @@ bool FileSession::OnInfo(Packet *pIn)
 	return this->Send(pIn, &Out);
 }
 
-bool FileSession::OnCreateFolder(Packet *pIn)
+bool FileSession::OnCreateDirectory(Packet *pIn)
 {
 	char sPath[FILESERV_PATH_SIZE];
 	if(!this->GetPath(pIn, sPath))
 	{
-		return this->Error(pIn, FSERROR_BAD_REQUEST, "MSG_CREATE_FOLDER needs a complete path.");
+		return this->Error(pIn, FSERROR_BAD_REQUEST, "MSG_CREATE_DIRECTORY needs a complete path.");
 	}
-	if(!FileSystem::CreateFolder(sPath))
+	if(!FileSystem::CreateDirectory(sPath))
 	{
 		return this->FileError(pIn, "Could not create", sPath);
 	}
@@ -453,9 +453,9 @@ bool FileSession::OnOpenRead(Packet *pIn)
 	{
 		return this->FileError(pIn, "Could not find", sPath);
 	}
-	if(Info.uAttributes & FILEATTRIB_FOLDER)
+	if(Info.uAttributes & FILEATTRIB_DIRECTORY)
 	{
-		return this->Error(pIn, SFSERROR_IS_FOLDER, "That is a directory.");
+		return this->Error(pIn, SFSERROR_IS_DIRECTORY, "That is a directory.");
 	}
 	File *pFile = new File();
 	if(!pFile->Open(sPath, FILE_READ))
@@ -517,9 +517,9 @@ bool FileSession::OnOpenWrite(Packet *pIn)
 	SYSFILEINFO Info;
 	if(FileSystem::GetFileInfo(sPath, &Info))
 	{
-		if(Info.uAttributes & FILEATTRIB_FOLDER)
+		if(Info.uAttributes & FILEATTRIB_DIRECTORY)
 		{
-			return this->Error(pIn, SFSERROR_IS_FOLDER, "There is a directory with that name.");
+			return this->Error(pIn, SFSERROR_IS_DIRECTORY, "There is a directory with that name.");
 		}
 		if(!bReplace)
 		{
@@ -531,19 +531,19 @@ bool FileSession::OnOpenWrite(Packet *pIn)
 	OPENFILE *pOpen = &this->Files[uSlot];
 	memset(pOpen, 0, sizeof(OPENFILE));
 	strcpy(pOpen->sTarget, sPath);
-	char sFolder[FILESERV_PATH_SIZE];
-	strcpy(sFolder, sPath);
-	const int iSlash = LastIndexOf(sFolder, '\\');
-	sFolder[(iSlash > 2) ? iSlash : 3] = '\0';
+	char sDirectory[FILESERV_PATH_SIZE];
+	strcpy(sDirectory, sPath);
+	const int iSlash = LastIndexOf(sDirectory, '\\');
+	sDirectory[(iSlash > 2) ? iSlash : 3] = '\0';
 	char sName[32];
 	snprintf(sName, sizeof(sName), "~FILESERV%u-%u.TMP", this->Number(), uSlot + 1);
-	JoinPath(pOpen->sTemp, sFolder, sName);
+	JoinPath(pOpen->sTemp, sDirectory, sName);
 
 	File *pFile = new File();
 	if(!pFile->Open(pOpen->sTemp, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE))
 	{
 		delete pFile;
-		return this->FileError(pIn, "Could not write in", sFolder);
+		return this->FileError(pIn, "Could not write in", sDirectory);
 	}
 	pOpen->pFile = pFile;
 	pOpen->bWrite = true;
@@ -602,7 +602,7 @@ bool FileSession::OnClose(Packet *pIn)
 	SYSFILEINFO Info;
 	if(FileSystem::GetFileInfo(sTarget, &Info))
 	{
-		if(!bReplace || (Info.uAttributes & FILEATTRIB_FOLDER))
+		if(!bReplace || (Info.uAttributes & FILEATTRIB_DIRECTORY))
 		{
 			FileSystem::DeleteFile(sTemp);
 			return this->Error(pIn, SFSERROR_EXISTS, "Something with that name came meanwhile.");

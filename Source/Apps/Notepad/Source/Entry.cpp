@@ -12,16 +12,16 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "NotepadForm.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	//The name of the file, which can be between quotes.
-	char sFile[PROGRAM_MAX_ARGUMENTS];
+	char sFile[APPLICATION_MAX_ARGUMENTS];
 	strcpy(sFile, GetArguments());
 	Trim(sFile);
 	const int iLength = strlen(sFile);

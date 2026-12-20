@@ -13,7 +13,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "../../../Common/SHA1/SHA1.h"
 #include "HashCollider.h"
@@ -190,7 +190,7 @@ bool HashCollider::Run(uint uMaxLength, uint uThreads)
 			for(uint uWorker = 0; uWorker < this->uWorkers; uWorker++)
 			{
 				int iExitCode;
-				while(WaitThread(this->Workers[uWorker].uId, PROGRESS_INTERVAL, &iExitCode) == PROGRAM_RUNNING)
+				while(WaitThread(this->Workers[uWorker].uId, PROGRESS_INTERVAL, &iExitCode) == PROCESS_RUNNING)
 				{
 					if(Keyboard::KillCommand())
 					{

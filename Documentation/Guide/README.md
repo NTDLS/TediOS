@@ -32,7 +32,7 @@ Everything about the kernel can be skipped when writing an application.
 | [The shell](Shell.md) | All commands, variables, `AUTOEXEC.BAT` |
 | [Setting up the network](Network.md) | A fixed address, the gateway and the DNS servers |
 | [Desktop](Desktop.md) | The desktop, its shortcuts and its menu |
-| [Applications](Programs.md) | Every application that comes with TediOS, and what its source displays |
+| [Applications](Applications.md) | Every application that comes with TediOS, and what its source displays |
 | [Source map](SourceMap.md) | What is in each directory |
 
 ### [Forms](../Forms/README.md)
@@ -65,7 +65,7 @@ Everything about the kernel can be skipped when writing an application.
 | [Console](../API/Console.md) | Text on the screen, `printf()` |
 | [Keyboard](../API/Keyboard.md), [Mouse](../API/Mouse.md) | Input without forms |
 | [Files](../API/Files.md), [Disks](../API/Disks.md) | `File`, `FileSystem`, the physical disks |
-| [Applications](../API/Programs.md) | Arguments, starting other applications, variables, paths |
+| [Applications](../API/Applications.md) | Arguments, starting other applications, variables, paths |
 | [Threads](../API/Threads.md) | Threads, `Mutex`, `Event`, atomic functions |
 | [Settings](../API/Settings.md), [Preferences](../API/Preferences.md) | What one application keeps, and what all applications share |
 | [Memory and system](../API/System.md) | The heap, `Exit()`, the memory of the PC |
@@ -108,7 +108,7 @@ Everything about the kernel can be skipped when writing an application.
 
 | Page | What is in it |
 |---|---|
-| [FileServ protocol](../Protocols/FileServ-Protocol.md) | Files over the network: `fileserv`, `tft` and FileTransfer. For `scp` and `sftp`, see [`sshserv`](Programs.md#sshserv) |
+| [FileServ protocol](../Protocols/FileServ-Protocol.md) | Files over the network: `fileserv`, `tft` and FileTransfer. For `scp` and `sftp`, see [`sshserv`](Applications.md#sshserv) |
 | [Serial file transfer](../Protocols/Serial-Transfer.md) | `comrecv` and `SendFile` |
 
 ## License

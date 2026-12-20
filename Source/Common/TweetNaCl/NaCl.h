@@ -3,7 +3,7 @@
 #define _TWEETNACL_NACL_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    What programs use of TweetNaCl, the cryptography library by D. J. Bernstein and others:
+    What applications use of TweetNaCl, the cryptography library by D. J. Bernstein and others:
 
         Curve25519: two sides agree on a secret over a connection that others can read. Each makes a pair of keys, sends the
             public one, and gets the same secret of its own secret key and the public key of the other.
@@ -11,9 +11,9 @@
         Poly1305: the seal of a message, with a key that is used only once.
         SHA-512: a hash.
 
-    SHA-256 and ChaCha20 are in the folder Crypto, because the kernel uses them too. See Documentation/Libraries/Crypto.md.
+    SHA-256 and ChaCha20 are in the directory Crypto, because the kernel uses them too. See Documentation/Libraries/Crypto.md.
 
-    A program that uses it names both folders in its Build.bat: BuildProgram.bat "%~dp0" NAME TweetNaCl Crypto
+    An application that uses it names both directories in its Build.bat: BuildApplication.bat "%~dp0" NAME TweetNaCl Crypto
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

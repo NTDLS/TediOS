@@ -34,7 +34,7 @@ namespace FileTransfer.Test
                 Check(true, $"connected to {c.ServerName}, version {c.ServerVersion}");
                 var disks = await ShowServerAsync(c);
                 await FilesAsync(c);
-                await FoldersAsync(c, disks);
+                await DirectoriesAsync(c, disks);
                 await MistakesAsync(c);
                 await ClientsAsync(c);
                 if (!_keep)
@@ -110,9 +110,9 @@ namespace FileTransfer.Test
             {
                 await c.DeleteAsync(Root);
             }
-            await c.CreateFolderAsync(Root);
-            Check((await c.GetInfoAsync(Root)).IsFolder, @"created C:\TFTEST");
-            await ExpectAsync(RemoteError.Exists, "create it again", () => c.CreateFolderAsync(Root));
+            await c.CreateDirectoryAsync(Root);
+            Check((await c.GetInfoAsync(Root)).IsDirectory, @"created C:\TFTEST");
+            await ExpectAsync(RemoteError.Exists, "create it again", () => c.CreateDirectoryAsync(Root));
             return disks;
         }
 
@@ -125,7 +125,7 @@ namespace FileTransfer.Test
             await c.UploadAsync(new MemoryStream(data), file, false);
             Console.WriteLine($"      uploaded {data.Length} bytes in {watch.ElapsedMilliseconds} ms");
             var info = await c.GetInfoAsync(file);
-            Check(info.Size == data.Length && !info.IsFolder, $"DATA.BIN has {info.Size} bytes, modified {info.Modified}");
+            Check(info.Size == data.Length && !info.IsDirectory, $"DATA.BIN has {info.Size} bytes, modified {info.Modified}");
             Check((await c.HashAsync(file)).SequenceEqual(SHA1.HashData(data)), "the SHA1 matches");
             watch.Restart();
             Check((await DownloadAsync(c, file)).SequenceEqual(data), $"downloaded the same bytes in {watch.ElapsedMilliseconds} ms");
@@ -171,13 +171,13 @@ namespace FileTransfer.Test
         }
 
         /// <summary>Directories, copy, rename, move, also to another disk if there is one that can be written.</summary>
-        private async Task FoldersAsync(TediConnection c, IReadOnlyList<RemoteDisk> disks)
+        private async Task DirectoriesAsync(TediConnection c, IReadOnlyList<RemoteDisk> disks)
         {
             byte[] data = RandomBytes(300_000, 1);
             string file = Root + @"\DATA.BIN";
             long fileSize = (await c.GetInfoAsync(file)).Size;
-            await c.CreateFolderAsync(Root + @"\SUB");
-            await c.CreateFolderAsync(Root + @"\SUB\DEEP");
+            await c.CreateDirectoryAsync(Root + @"\SUB");
+            await c.CreateDirectoryAsync(Root + @"\SUB\DEEP");
             await c.UploadAsync(new MemoryStream(data), Root + @"\SUB\DEEP\A.BIN", false);
             await c.CopyAsync(Root + @"\SUB", Root + @"\SUB2");
             Check((await c.HashAsync(Root + @"\SUB2\DEEP\A.BIN")).SequenceEqual(SHA1.HashData(data)), "copied a directory with everything in it");
@@ -209,7 +209,7 @@ namespace FileTransfer.Test
             var readOnly = disks.FirstOrDefault(d => d.ReadOnly);
             if (readOnly != null)
             {
-                await ExpectAsync(RemoteError.ReadOnly, $"create a directory on {readOnly.Root}", () => c.CreateFolderAsync(readOnly.Root + "TFTEST"));
+                await ExpectAsync(RemoteError.ReadOnly, $"create a directory on {readOnly.Root}", () => c.CreateDirectoryAsync(readOnly.Root + "TFTEST"));
             }
         }
 
@@ -218,7 +218,7 @@ namespace FileTransfer.Test
             await ExpectAsync(RemoteError.PathNotFound, "list a directory that is not there", () => c.ListAsync(@"C:\NOPE\NOPE"));
             await ExpectAsync(RemoteError.BadRequest, "a path that is not complete", () => c.ListAsync(@"TFTEST"));
             await ExpectAsync(RemoteError.BadRequest, "delete a disk", () => c.DeleteAsync(@"C:\"));
-            await ExpectAsync(RemoteError.IsFolder, "download a directory", () => DownloadAsync(c, Root));
+            await ExpectAsync(RemoteError.IsDirectory, "download a directory", () => DownloadAsync(c, Root));
         }
 
         /// <summary>The most clients at once, many bare connections, and a wrong password.</summary>

@@ -4,7 +4,7 @@
 `Source/Common/ImageWriter` saves an `Image`. The Forms library uses Imaging, so an application with forms always names it:
 
 ```bat
-CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" MYAPP Forms Imaging
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging
 ```
 
 | To display a picture | Use |
@@ -20,13 +20,13 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" MYAPP Forms Imaging
 multiplied by the alpha, like in a PNG file.
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/Imaging/Imaging.h"
 #include "../../../Common/ImageWriter/ImageWriter.h"
 #include "../../../Common/sprintf.H"
 
 //Makes a picture gray, and saves it under another name.
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	Image Photo;
 	if(!Photo.Load("C:\\Pictures\\Photo.png"))
@@ -135,7 +135,7 @@ if(pIcon)
 | Member | What it does |
 |---|---|
 | `Icons::Get(sName, iSize = ICONS_SMALL)` | The icon, `NULL` if there is none. `ICONS_SMALL` is 16 and `ICONS_LARGE` is 32. Those of the taskbar are 24: `Icons::Get("Taskbar\\TaskButton", 24)` |
-| `Icons::Folder()` | The directory, `NULL` if there is none |
+| `Icons::Directory()` | The directory, `NULL` if there is none |
 
 - Each icon is read once and kept until the process exits. All callers get the same `Image`: do not change or delete it.
 - A name that is not there gives `NULL` every time, without reading the disk again. Always look at the result.

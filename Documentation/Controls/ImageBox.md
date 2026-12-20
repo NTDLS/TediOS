@@ -56,7 +56,7 @@ private:
 	int iZoomPanel;
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	ViewForm Main;
 	return Application::Run(&Main);

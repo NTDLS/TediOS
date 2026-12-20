@@ -10,7 +10,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "WebPages.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -73,8 +73,8 @@ void WriteErrorPage(WebText *pPage, uint uStatus)
 //Directories first, then by name.
 static bool ComesBefore(const SYSFILEINFO *pLeft, const SYSFILEINFO *pRight)
 {
-	const bool bLeft = (pLeft->uAttributes & FILEATTRIB_FOLDER) != 0;
-	const bool bRight = (pRight->uAttributes & FILEATTRIB_FOLDER) != 0;
+	const bool bLeft = (pLeft->uAttributes & FILEATTRIB_DIRECTORY) != 0;
+	const bool bRight = (pRight->uAttributes & FILEATTRIB_DIRECTORY) != 0;
 	return (bLeft != bRight) ? bLeft : strcmpi(pLeft->sName, pRight->sName) < 0;
 }
 
@@ -99,7 +99,7 @@ static void SortFiles(SYSFILEINFO **ppFiles, uint uCount)
 //The row of a file or directory, with a link to it.
 static void WriteRow(WebText *pPage, const SYSFILEINFO *pFile)
 {
-	const char *sSlash = (pFile->uAttributes & FILEATTRIB_FOLDER) ? "/" : "";
+	const char *sSlash = (pFile->uAttributes & FILEATTRIB_DIRECTORY) ? "/" : "";
 	pPage->Add("<tr><td><a href=\"./");
 	pPage->AddUrl(pFile->sName);
 	pPage->Add(sSlash);
@@ -116,10 +116,10 @@ static void WriteRow(WebText *pPage, const SYSFILEINFO *pFile)
 	pPage->Add("</td></tr>\n");
 }
 
-bool WriteListing(WebText *pPage, const char *sFolder, const char *sUrl)
+bool WriteListing(WebText *pPage, const char *sDirectory, const char *sUrl)
 {
-	char sPath[PROGRAM_MAX_PATH];
-	snprintf(sPath, sizeof(sPath), "%s%s", sFolder, (strlen(sFolder) == 2) ? "\\" : ""); //"C:\" needs it.
+	char sPath[APPLICATION_MAX_PATH];
+	snprintf(sPath, sizeof(sPath), "%s%s", sDirectory, (strlen(sDirectory) == 2) ? "\\" : ""); //"C:\" needs it.
 
 	SYSFILEINFO *pFiles = NULL;
 	uint uCount = 0;
@@ -134,7 +134,7 @@ bool WriteListing(WebText *pPage, const char *sFolder, const char *sUrl)
 			return false;
 		}
 		pFiles = pNew;
-		uRead = FileSystem::ReadFolder(sPath, &uPosition, pFiles + uCount, LISTING_STEP);
+		uRead = FileSystem::ReadDirectory(sPath, &uPosition, pFiles + uCount, LISTING_STEP);
 		uCount += uRead;
 	}
 	while(uRead);

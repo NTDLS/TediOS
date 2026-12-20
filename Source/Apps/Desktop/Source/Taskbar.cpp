@@ -110,7 +110,7 @@ Taskbar::Taskbar(void)
 	: Run(this)
 {
 	this->uButtonCount = 0;
-	this->uProgramCount = 0;
+	this->uProcessCount = 0;
 	this->pMenuBlocks = NULL;
 	this->uMenuSignature = 0;
 	this->uShortcutCount = 0;
@@ -173,20 +173,20 @@ void Taskbar::OnDesktopChanged(uint uWindow)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void Taskbar::Started(uint uProgramId)
+void Taskbar::Started(uint uProcessId)
 {
-	if(this->uProgramCount < MAX_PROGRAMS && !this->IsStarted(uProgramId))
+	if(this->uProcessCount < MAX_PROCESSES && !this->IsStarted(uProcessId))
 	{
-		this->uPrograms[this->uProgramCount++] = uProgramId;
+		this->uProcesses[this->uProcessCount++] = uProcessId;
 	}
 	this->Refresh();
 }
 
-bool Taskbar::IsStarted(uint uProgramId)
+bool Taskbar::IsStarted(uint uProcessId)
 {
-	for(uint uIndex = 0; uIndex < this->uProgramCount; uIndex++)
+	for(uint uIndex = 0; uIndex < this->uProcessCount; uIndex++)
 	{
-		if(this->uPrograms[uIndex] == uProgramId)
+		if(this->uProcesses[uIndex] == uProcessId)
 		{
 			return true;
 		}
@@ -224,12 +224,12 @@ void Taskbar::Refresh(void)
 	for(uint uIndex = 0; uIndex < uCount && uShown < MAX_TASK_BUTTONS; uIndex++)
 	{
 		const SYSWINDOWINFO *pInfo = &Windows[uIndex];
-		if(!(pInfo->uFlags & WINDOW_NOTASKBAR) && this->uProgramCount < MAX_PROGRAMS && !this->IsStarted(pInfo->uProgramId)
-			&& pInfo->uProgramId != GetProgramId())
+		if(!(pInfo->uFlags & WINDOW_NOTASKBAR) && this->uProcessCount < MAX_PROCESSES && !this->IsStarted(pInfo->uProcessId)
+			&& pInfo->uProcessId != GetProcessId())
 		{
-			this->uPrograms[this->uProgramCount++] = pInfo->uProgramId; //Whoever started it: also one from the shell, or a service.
+			this->uProcesses[this->uProcessCount++] = pInfo->uProcessId; //Whoever started it: also one from the shell, or a service.
 		}
-		if(!this->IsStarted(pInfo->uProgramId) || (pInfo->uFlags & WINDOW_NOTASKBAR) || pInfo->uState == WINDOWSTATE_HIDDEN)
+		if(!this->IsStarted(pInfo->uProcessId) || (pInfo->uFlags & WINDOW_NOTASKBAR) || pInfo->uState == WINDOWSTATE_HIDDEN)
 		{
 			continue;
 		}
@@ -260,10 +260,10 @@ void Taskbar::Refresh(void)
 void Taskbar::LoadShortcuts(void)
 {
 	this->FreeShortcuts();
-	char sFolder[PROGRAM_MAX_PATH];
-	DesktopFiles::Folder(DESKTOP_TASKBAR, sFolder);
+	char sDirectory[APPLICATION_MAX_PATH];
+	DesktopFiles::Directory(DESKTOP_TASKBAR, sDirectory);
 	this->uShortcutSignature = DesktopFiles::Signature(DESKTOP_TASKBAR);
-	this->pShortcutEntries = DesktopFiles::ReadEntries(sFolder, TASKBAR_ICON_SIZE, &this->uShortcutEntries);
+	this->pShortcutEntries = DesktopFiles::ReadEntries(sDirectory, TASKBAR_ICON_SIZE, &this->uShortcutEntries);
 
 	const uint uCount = (this->uShortcutEntries > MAX_SHORTCUTS) ? MAX_SHORTCUTS : this->uShortcutEntries;
 	while(this->uShortcutCount < uCount)
@@ -390,9 +390,9 @@ void Taskbar::BuildMenu(void)
 	this->Menu.Clear();
 	this->FreeMenuEntries();
 	this->uMenuSignature = DesktopFiles::Signature(DESKTOP_MENU, true);
-	char sFolder[PROGRAM_MAX_PATH];
-	DesktopFiles::Folder(DESKTOP_MENU, sFolder);
-	this->AddFolder(&this->Menu, sFolder, 0);
+	char sDirectory[APPLICATION_MAX_PATH];
+	DesktopFiles::Directory(DESKTOP_MENU, sDirectory);
+	this->AddDirectory(&this->Menu, sDirectory, 0);
 	if(this->Menu.First())
 	{
 		this->Menu.AddSeparator();
@@ -417,10 +417,10 @@ void Taskbar::OnCheckMenu(Component *pSender)
 	}
 }
 
-void Taskbar::AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth)
+void Taskbar::AddDirectory(ContextMenu *pMenu, const char *sDirectory, uint uDepth)
 {
 	uint uCount = 0;
-	DesktopEntry *pEntries = DesktopFiles::ReadEntries(sFolder, ICONS_SMALL, &uCount);
+	DesktopEntry *pEntries = DesktopFiles::ReadEntries(sDirectory, ICONS_SMALL, &uCount);
 	if(!pEntries)
 	{
 		return;
@@ -434,7 +434,7 @@ void Taskbar::AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth)
 	for(uint i = 0; i < uCount; i++)
 	{
 		DesktopEntry *pEntry = &pEntries[i];
-		if(pEntry->uKind == ENTRY_FOLDER && uDepth + 1 < MAX_MENU_DEPTH)
+		if(pEntry->uKind == ENTRY_DIRECTORY && uDepth + 1 < MAX_MENU_DEPTH)
 		{
 			ContextMenu *pSub = pMenu->AddSubMenu(pEntry->sLabel);
 			MenuItem *pItem = pMenu->First();
@@ -443,7 +443,7 @@ void Taskbar::AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth)
 				pItem = pMenu->Next(pItem);
 			}
 			pItem->SetImage(pEntry->pIcon);
-			this->AddFolder(pSub, pEntry->sPath, uDepth + 1);
+			this->AddDirectory(pSub, pEntry->sPath, uDepth + 1);
 			if(!pSub->First())
 			{
 				pSub->Add("(empty)")->SetEnabled(false);
@@ -514,12 +514,12 @@ void Taskbar::OnTick(Component *pSender)
 
 	//Processes that ended are forgotten, which also frees what the kernel keeps of them.
 	bool bEnded = false;
-	for(uint uIndex = 0; uIndex < this->uProgramCount; )
+	for(uint uIndex = 0; uIndex < this->uProcessCount; )
 	{
 		int iExitCode;
-		if(WaitProgram(this->uPrograms[uIndex], 0, &iExitCode) != PROGRAM_RUNNING)
+		if(WaitProcess(this->uProcesses[uIndex], 0, &iExitCode) != PROCESS_RUNNING)
 		{
-			this->uPrograms[uIndex] = this->uPrograms[--this->uProgramCount];
+			this->uProcesses[uIndex] = this->uProcesses[--this->uProcessCount];
 			bEnded = true;
 		}
 		else{

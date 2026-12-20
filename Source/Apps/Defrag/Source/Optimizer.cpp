@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 
 #include "Optimizer.h"
 
@@ -144,12 +144,12 @@ bool Optimizer::IsStarted(void)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //By their place on the disk now. The root directory is the first one, because nothing can be before it.
-void Optimizer::AddToOrder(bool bFolders)
+void Optimizer::AddToOrder(bool bDirectories)
 {
 	for(uint uIndex = this->uRootBlock; uIndex < this->uTotalBlocks; uIndex++)
 	{
 		const uint uOwner = this->pOwners[uIndex];
-		if(uOwner && this->pItems[uOwner - 1].uFirstBlock == uIndex && this->pChecker->GetItem(uOwner - 1)->bFolder == bFolders)
+		if(uOwner && this->pItems[uOwner - 1].uFirstBlock == uIndex && this->pChecker->GetItem(uOwner - 1)->bDirectory == bDirectories)
 		{
 			this->pOrder[this->uOrdered++] = uOwner - 1;
 		}
@@ -431,7 +431,7 @@ uint Optimizer::Move(uint uFrom, uint uTo, uint uCount)
 		this->uBlock = uTo + (this->uBlock - uFrom);
 	}
 	//With a directory, the entries of what is in it have moved.
-	for(uint uIndex = 1; this->pChecker->GetItem(uOwner - 1)->bFolder && uIndex < this->uItems; uIndex++)
+	for(uint uIndex = 1; this->pChecker->GetItem(uOwner - 1)->bDirectory && uIndex < this->uItems; uIndex++)
 	{
 		if(this->pItems[uIndex].uEntryBlock >= uFrom && this->pItems[uIndex].uEntryBlock < uFrom + uCount)
 		{

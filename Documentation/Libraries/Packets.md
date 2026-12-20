@@ -4,7 +4,7 @@
 begins. It is opt-in: an application names it in its `Build.bat`, and `SHA1` too if it checks passwords:
 
 ```
-CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" FILESERV Packets SHA1
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" FILESERV Packets SHA1
 ```
 
 and includes `../../../Common/Packets/Packets.h`. FILESERV is the application that uses it, see
@@ -29,7 +29,7 @@ Connection.Send(&Out);
 ```
 
 ```cpp
-char sFrom[PROGRAM_MAX_PATH];
+char sFrom[APPLICATION_MAX_PATH];
 In.GetString(sFrom, sizeof(sFrom));
 uint uFlags = In.GetUInt();
 if(In.Failed()) ...	//Something was missing or did not fit: once, at the end.
@@ -100,7 +100,7 @@ protected:
 	virtual PacketSession *NewSession(void) { return new EchoSession(); }
 };
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	EchoServer Server;
 	if(!Server.Start(7, 8))					//The port, and the most clients at once.

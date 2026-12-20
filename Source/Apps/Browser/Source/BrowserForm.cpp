@@ -165,7 +165,7 @@ void BrowserForm::Start(const char *sAddress)
 {
 	char sError[256];
 	char sUrl[URL_MAX];
-	char sFull[PROGRAM_MAX_PATH];
+	char sFull[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
 	if(!this->Settings.Load(sError, sizeof(sError)))
 	{
@@ -547,9 +547,9 @@ void BrowserForm::SaveAs(const char *sUrl, const char *pData, uint uLength)
 {
 	char sName[FILE_MAX_NAME];
 	Url::FileName(sUrl, sName, sizeof(sName));
-	FileSystem::CreateFolder(this->Settings.sDownloads); //The first time.
+	FileSystem::CreateDirectory(this->Settings.sDownloads); //The first time.
 	SaveFileDialog Dialog;
-	Dialog.SetFolder(this->Settings.sDownloads);
+	Dialog.SetDirectory(this->Settings.sDownloads);
 	Dialog.SetFileName(sName);
 	if(Dialog.ShowDialog(this) != DIALOG_OK)
 	{

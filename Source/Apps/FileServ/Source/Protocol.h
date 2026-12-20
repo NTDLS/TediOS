@@ -30,7 +30,7 @@ enum FILESERVMESSAGE {
 	MSG_DISKS,				//-> uint count, each: byte letter, byte DISKTYPE_*, bool read-only, uint capacity, uint free
 	MSG_LIST,				//string directory -> uint count, each an entry
 	MSG_INFO,				//string path -> an entry
-	MSG_CREATE_FOLDER,		//string path -> nothing
+	MSG_CREATE_DIRECTORY,	//string path -> nothing
 	MSG_DELETE,				//string path -> nothing. A directory with everything in it.
 	MSG_MOVE,				//string from, string to -> nothing. Also to another disk, and to rename.
 	MSG_COPY,				//string from, string to -> nothing. A directory with everything in it. "to" must not exist.

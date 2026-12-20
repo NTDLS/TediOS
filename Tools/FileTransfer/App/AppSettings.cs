@@ -9,7 +9,7 @@ namespace FileTransfer
         public string Host { get; set; } = "";
         public int Port { get; set; } = ProtocolInfo.DefaultPort;
         public List<string> RecentHosts { get; set; } = new();
-        public string DownloadFolder { get; set; } = "";
+        public string DownloadDirectory { get; set; } = "";
 
         private static string FilePath => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FileTransfer", "Settings.json");

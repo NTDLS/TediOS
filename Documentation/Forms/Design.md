@@ -80,7 +80,7 @@ after the host has looked. The applications on that console do not notice. One t
 
 ## Applications with windows
 
-They have `PROGRAMFLAG_WINDOWS` in their header, which the build sets for those that name `Forms`. The shell does not wait for them when it is on a
+They have `APPLICATIONFLAG_WINDOWS` in their header, which the build sets for those that name `Forms`. The shell does not wait for them when it is on a
 desktop.
 
 ## What is missing

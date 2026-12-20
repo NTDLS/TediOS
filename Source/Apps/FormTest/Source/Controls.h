@@ -95,7 +95,7 @@ public:
 		{
 			char sItem[16];
 			snprintf(sItem, sizeof(sItem), "Item %d", iItem);
-			const int iIndex = this->List.Add(sItem, NULL, (iItem % 5) ? ICON_FILE : ICON_FOLDER);
+			const int iIndex = this->List.Add(sItem, NULL, (iItem % 5) ? ICON_FILE : ICON_DIRECTORY);
 			snprintf(sItem, sizeof(sItem), "%d", iItem * 10);
 			this->List.SetItemDetail(iIndex, sItem);
 		}
@@ -107,15 +107,15 @@ public:
 		//A tree, of which one part is filled when it opens.
 		this->Tree.SetBounds(404, iTop, 184, rContent.iHeight - 20);
 		this->Tree.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
-		TreeNode *pFruits = this->Tree.Add("Fruits", NULL, ICON_FOLDER);
+		TreeNode *pFruits = this->Tree.Add("Fruits", NULL, ICON_DIRECTORY);
 		pFruits->Add("Apple", NULL, ICON_FILE);
 		pFruits->Add("Banana", NULL, ICON_FILE);
 		pFruits->Add("Cherry", NULL, ICON_FILE);
 		pFruits->Expand();
-		this->Later = this->Tree.Add("Vegetables", NULL, ICON_FOLDER);
+		this->Later = this->Tree.Add("Vegetables", NULL, ICON_DIRECTORY);
 		this->DropNode = NULL;
 		this->Later->SetHasChildren(true);
-		this->Tree.Add("Nuts", NULL, ICON_FOLDER)->Add("Walnut", NULL, ICON_FILE);
+		this->Tree.Add("Nuts", NULL, ICON_DIRECTORY)->Add("Walnut", NULL, ICON_FILE);
 		this->Tree.AfterSelect.Add(this, &ControlsForm::OnTreeSelect);
 		this->Tree.BeforeExpand.Add(this, &ControlsForm::OnTreeExpand);
 		this->Tree.SetAllowDrop(true);
@@ -144,7 +144,7 @@ public:
 private:
 	void Log(const char *sWhat)
 	{
-		printf("FormTest %u: %s\n", GetProgramId(), sWhat);
+		printf("FormTest %u: %s\n", GetProcessId(), sWhat);
 		this->Status.SetText(sWhat);
 	}
 
@@ -289,7 +289,7 @@ private:
 		OpenFileDialog Dialog;
 		if(Dialog.ShowDialog(this) == DIALOG_OK)
 		{
-			char sText[PROGRAM_MAX_PATH + 8];
+			char sText[APPLICATION_MAX_PATH + 8];
 			snprintf(sText, sizeof(sText), "open %s", Dialog.FileName());
 			this->Log(sText);
 		}
@@ -304,7 +304,7 @@ private:
 		Dialog.SetFileName("New.txt");
 		if(Dialog.ShowDialog(this) == DIALOG_OK)
 		{
-			char sText[PROGRAM_MAX_PATH + 8];
+			char sText[APPLICATION_MAX_PATH + 8];
 			snprintf(sText, sizeof(sText), "save %s", Dialog.FileName());
 			this->Log(sText);
 		}
@@ -318,7 +318,7 @@ private:
 		const bool bShow = !this->StatusItem->Checked();
 		this->StatusItem->SetChecked(bShow);
 		this->Status.SetVisible(bShow);
-		printf("FormTest %u: status bar %s\n", GetProgramId(), bShow ? "displayed" : "hidden");
+		printf("FormTest %u: status bar %s\n", GetProcessId(), bShow ? "displayed" : "hidden");
 	}
 
 	void OnClose(Component *pSender)

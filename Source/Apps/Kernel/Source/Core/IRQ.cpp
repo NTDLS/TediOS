@@ -139,7 +139,7 @@ extern "C" void IRQ_Handler(struct regs *r)
         Scheduler::LeaveInterrupt();
         if((r->cs & 3) == 3)
         {
-            Scheduler::ReturnToProgram();
+            Scheduler::ReturnToProcess();
             EndIfKilled();
         }
         return;
@@ -168,8 +168,8 @@ extern "C" void IRQ_Handler(struct regs *r)
     //	kernel waits or returns to the process.
     if((r->cs & 3) == 3)
     {
-        Scheduler::ReturnToProgram();
-        EndIfKilled(); //SYS_PROGRAM_KILL, also for a process that never makes a system call.
+        Scheduler::ReturnToProcess();
+        EndIfKilled(); //SYS_PROCESS_KILL, also for a process that never makes a system call.
     }
 }
 

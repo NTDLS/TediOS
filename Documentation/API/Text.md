@@ -19,10 +19,10 @@ Text is bytes that end with a 0. On the screen it is code page 437.
 ## printf() and snprintf()
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/sprintf.H"
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	char sText[64];
 	snprintf(sText, sizeof(sText), "%s: %d of %u, %.1f%%", "Copied", 3, 4u, 75.0);
@@ -99,7 +99,7 @@ left out.
 
 `KILOBYTE`, `MEGABYTE`, `GIGABYTE`, `TERABYTE` and `PETABYTE` are numbers of bytes. The last two are 64 bits.
 
-To take the arguments of the application apart, [NextArgument()](Programs.md#arguments) is easier than `GetNextToken()`.
+To take the arguments of the application apart, [NextArgument()](Applications.md#arguments) is easier than `GetNextToken()`.
 
 ## Float.H
 

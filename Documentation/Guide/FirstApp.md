@@ -19,7 +19,7 @@ Source\Apps\Todo
 
 ```bat
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" TODO Forms Imaging
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" TODO Forms Imaging
 ```
 
 There is no list of applications to change: `Build.bat` in the root builds every directory that has a `Build.bat`.
@@ -226,7 +226,7 @@ bool TodoForm::Save(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	TodoForm Main;
 	return Application::Run(&Main);
@@ -238,7 +238,7 @@ extern "C" int ProgramMain(void)
 
 What to see in it:
 
-- The form is a class, and its controls are members. `ProgramMain()` is where an application starts.
+- The form is a class, and its controls are members. `ApplicationMain()` is where an application starts.
 - The constructor sets the size first, then places the controls for that size, and anchors them. The form can now be resized.
 - A handler is a method with `(Component *pSender)`. `Click.Add(this, &TodoForm::OnAdd)` connects it.
 - `OnClosing()` is not an event but a function to override, because it has an answer.
@@ -281,7 +281,7 @@ To open files with it, add it to `FileSystem\System\Associations.yaml`, see [Ass
 gets the path of the file as its argument:
 
 ```cpp
-char sPath[PROGRAM_MAX_PATH];
+char sPath[APPLICATION_MAX_PATH];
 const char *sArguments = GetArguments();
 if(NextArgument(&sArguments, sPath, sizeof(sPath)))
 {
@@ -292,7 +292,7 @@ if(NextArgument(&sArguments, sPath, sizeof(sPath)))
 ## 6. More than one file
 
 Put each class in a file of its own in `Source\Apps\Todo\Source`. All `.cpp` files there are built. `Notepad` is a good example:
-`Entry.cpp` only has `ProgramMain()`, and `NotepadForm.h` and `NotepadForm.cpp` have the form.
+`Entry.cpp` only has `ApplicationMain()`, and `NotepadForm.h` and `NotepadForm.cpp` have the form.
 
 ## An application for the command line
 
@@ -300,18 +300,18 @@ Without forms it is even shorter. `Build.bat`:
 
 ```bat
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" GREET
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" GREET
 ```
 
 `Source\Entry.cpp`:
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 
 //Greets someone: "GREET <name> [times]".
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	char sName[64];
 	char sTimes[16];
@@ -338,10 +338,10 @@ extern "C" int ProgramMain(void)
 Run it in the shell, or in *Cmd* on the desktop: `greet Josh 3`.
 
 - Ctrl+C does not terminate a process by itself. `Keyboard::KillCommand()` says that it was pressed, and the application stops where it can.
-- The number that `ProgramMain()` returns is the exit code. 0 means that it worked.
+- The number that `ApplicationMain()` returns is the exit code. 0 means that it worked.
 
 ## Next
 
 - [Programming for TediOS](Programming.md): what is different from Windows or Linux.
 - [Forms](../Forms/README.md), [Controls](../Controls/README.md) and the [API](../API/README.md).
-- [Applications](Programs.md): an application in the source that does something like what you want.
+- [Applications](Applications.md): an application in the source that does something like what you want.

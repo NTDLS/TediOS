@@ -35,7 +35,7 @@ typedef struct _tag_UDP_Record {	//In front of each datagram in the buffer.
 
 typedef struct _tag_UDP_Socket {
 	bool bOpen;
-	uint uProgram;
+	uint uProcess;
 	uint uPort;
 	uint uLastFrom;					//For GetPeer().
 	uint uLastFromPort;
@@ -114,14 +114,14 @@ void NetStack::ReceiveUdpSocket(uint uFrom, ushort uFromPort, ushort uToPort, co
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static UDPSOCKET *FromHandle(uint uHandle, uint uProgram)
+static UDPSOCKET *FromHandle(uint uHandle, uint uProcess)
 {
 	if(uHandle < UDP_HANDLE_BASE || uHandle >= UDP_HANDLE_BASE + UDP_SOCKETS)
 	{
 		return NULL;
 	}
 	UDPSOCKET *pSocket = &gUdp[uHandle - UDP_HANDLE_BASE];
-	return (pSocket->bOpen && pSocket->uProgram == uProgram) ? pSocket : NULL;
+	return (pSocket->bOpen && pSocket->uProcess == uProcess) ? pSocket : NULL;
 }
 
 static bool PortInUse(uint uPort)
@@ -138,7 +138,7 @@ static bool PortInUse(uint uPort)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Network::UdpOpen(uint uPort, uint uProgram)
+uint Network::UdpOpen(uint uPort, uint uProcess)
 {
 	if(uPort > 65535)
 	{
@@ -164,7 +164,7 @@ uint Network::UdpOpen(uint uPort, uint uProgram)
 		if(!pSocket->bOpen && pSocket->pBuffer)
 		{
 			pSocket->bOpen = true;
-			pSocket->uProgram = uProgram;
+			pSocket->uProcess = uProcess;
 			pSocket->uPort = uPort;
 			pSocket->uLastFrom = 0;
 			pSocket->uLastFromPort = 0;
@@ -178,9 +178,9 @@ uint Network::UdpOpen(uint uPort, uint uProgram)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Network::UdpSend(uint uHandle, uint uAddress, uint uPort, const void *pIn, uint uBytes, uint uProgram)
+uint Network::UdpSend(uint uHandle, uint uAddress, uint uPort, const void *pIn, uint uBytes, uint uProcess)
 {
-	UDPSOCKET *pSocket = FromHandle(uHandle, uProgram);
+	UDPSOCKET *pSocket = FromHandle(uHandle, uProcess);
 	if(!pSocket || !uIp || !uPort || uPort > 65535 || uBytes > UDP_MAX_DATA)
 	{
 		return NET_ERROR;
@@ -197,9 +197,9 @@ uint Network::UdpSend(uint uHandle, uint uAddress, uint uPort, const void *pIn, 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Network::UdpReceive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, SYSNETPEER *pFrom, uint uProgram)
+uint Network::UdpReceive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, SYSNETPEER *pFrom, uint uProcess)
 {
-	UDPSOCKET *pSocket = FromHandle(uHandle, uProgram);
+	UDPSOCKET *pSocket = FromHandle(uHandle, uProcess);
 	if(!pSocket)
 	{
 		return NET_ERROR;
@@ -235,9 +235,9 @@ uint Network::UdpReceive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, S
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Network::UdpClose(uint uHandle, uint uProgram)
+bool Network::UdpClose(uint uHandle, uint uProcess)
 {
-	UDPSOCKET *pSocket = FromHandle(uHandle, uProgram);
+	UDPSOCKET *pSocket = FromHandle(uHandle, uProcess);
 	if(!pSocket)
 	{
 		return false;
@@ -248,9 +248,9 @@ bool Network::UdpClose(uint uHandle, uint uProgram)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Network::UdpGetPeer(uint uHandle, SYSNETPEER *pOut, uint uProgram)
+bool Network::UdpGetPeer(uint uHandle, SYSNETPEER *pOut, uint uProcess)
 {
-	UDPSOCKET *pSocket = FromHandle(uHandle, uProgram);
+	UDPSOCKET *pSocket = FromHandle(uHandle, uProcess);
 	if(!pSocket)
 	{
 		return false;
@@ -264,11 +264,11 @@ bool Network::UdpGetPeer(uint uHandle, SYSNETPEER *pOut, uint uProgram)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void Network::UdpCloseProgram(uint uProgram)
+void Network::UdpCloseProcess(uint uProcess)
 {
 	for(uint uSocket = 0; uSocket < UDP_SOCKETS; uSocket++)
 	{
-		if(gUdp[uSocket].bOpen && gUdp[uSocket].uProgram == uProgram)
+		if(gUdp[uSocket].bOpen && gUdp[uSocket].uProcess == uProcess)
 		{
 			gUdp[uSocket].bOpen = false;
 		}

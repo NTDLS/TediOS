@@ -54,7 +54,7 @@ enum {
 
 typedef struct _tag_TCP_Socket {
 	uint uState;
-	uint uProgram;			//The process that has the handle.
+	uint uProcess;			//The process that has the handle.
 	bool bOpen;				//The process has the handle.
 	bool bAccepted;			//Was given out by Accept(), or made by Connect().
 	bool bReset;			//Ended because of an error or a reset.
@@ -524,7 +524,7 @@ void NetStack::ReceiveTcp(const IPHEADER *pIp, const byte *pData, uint uBytes)
 			return; //It asks again later.
 		}
 		pSocket->uParent = Index(pListener) + 1;
-		pSocket->uProgram = pListener->uProgram;
+		pSocket->uProcess = pListener->uProcess;
 		pSocket->uLocalPort = uToPort;
 		pSocket->uRemoteIp = pIp->uFrom;
 		pSocket->uRemotePort = uFromPort;
@@ -715,19 +715,19 @@ void NetStack::ReceiveTcp(const IPHEADER *pIp, const byte *pData, uint uBytes)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The processes.
 
-static TCPSOCKET *FromHandle(uint uHandle, uint uProgram)
+static TCPSOCKET *FromHandle(uint uHandle, uint uProcess)
 {
 	if(uHandle == 0 || uHandle > gSocketCount)
 	{
 		return NULL;
 	}
 	TCPSOCKET *pSocket = gSockets[uHandle - 1];
-	return (pSocket->uState != TCP_FREE && pSocket->bOpen && pSocket->uProgram == uProgram) ? pSocket : NULL;
+	return (pSocket->uState != TCP_FREE && pSocket->bOpen && pSocket->uProcess == uProcess) ? pSocket : NULL;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Network::Connect(uint uAddress, uint uPort, uint uTimeout, uint uProgram)
+uint Network::Connect(uint uAddress, uint uPort, uint uTimeout, uint uProcess)
 {
 	if(!uIp || !uPort || uPort > 65535)
 	{
@@ -745,7 +745,7 @@ uint Network::Connect(uint uAddress, uint uPort, uint uTimeout, uint uProgram)
 	{
 		return 0;
 	}
-	pSocket->uProgram = uProgram;
+	pSocket->uProcess = uProcess;
 	pSocket->bOpen = true;
 	pSocket->bAccepted = true;
 	pSocket->uLocalPort = NewPort();
@@ -772,7 +772,7 @@ uint Network::Connect(uint uAddress, uint uPort, uint uTimeout, uint uProgram)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Network::Listen(uint uPort, uint uProgram)
+uint Network::Listen(uint uPort, uint uProcess)
 {
 	if(!uPort || uPort > 65535)
 	{
@@ -790,7 +790,7 @@ uint Network::Listen(uint uPort, uint uProgram)
 	{
 		return 0;
 	}
-	pSocket->uProgram = uProgram;
+	pSocket->uProcess = uProcess;
 	pSocket->bOpen = true;
 	pSocket->bAccepted = true;
 	pSocket->uLocalPort = uPort;
@@ -800,9 +800,9 @@ uint Network::Listen(uint uPort, uint uProgram)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Network::Accept(uint uHandle, uint uTimeout, uint uProgram)
+uint Network::Accept(uint uHandle, uint uTimeout, uint uProcess)
 {
-	TCPSOCKET *pListener = FromHandle(uHandle, uProgram);
+	TCPSOCKET *pListener = FromHandle(uHandle, uProcess);
 	if(!pListener || pListener->uState != TCP_LISTEN)
 	{
 		return 0;
@@ -819,7 +819,7 @@ uint Network::Accept(uint uHandle, uint uTimeout, uint uProgram)
 			{
 				pSocket->bAccepted = true;
 				pSocket->bOpen = true;
-				pSocket->uProgram = uProgram;
+				pSocket->uProcess = uProcess;
 				return uSocket + 1;
 			}
 		}
@@ -832,9 +832,9 @@ uint Network::Accept(uint uHandle, uint uTimeout, uint uProgram)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Network::Send(uint uHandle, const void *pIn, uint uBytes, uint uProgram)
+uint Network::Send(uint uHandle, const void *pIn, uint uBytes, uint uProcess)
 {
-	TCPSOCKET *pSocket = FromHandle(uHandle, uProgram);
+	TCPSOCKET *pSocket = FromHandle(uHandle, uProcess);
 	if(!pSocket || pSocket->uState == TCP_LISTEN)
 	{
 		return NET_ERROR;
@@ -870,9 +870,9 @@ uint Network::Send(uint uHandle, const void *pIn, uint uBytes, uint uProgram)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Network::Receive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, uint uProgram)
+uint Network::Receive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, uint uProcess)
 {
-	TCPSOCKET *pSocket = FromHandle(uHandle, uProgram);
+	TCPSOCKET *pSocket = FromHandle(uHandle, uProcess);
 	if(!pSocket || pSocket->uState == TCP_LISTEN || !uBytes)
 	{
 		return NET_ERROR;
@@ -915,13 +915,13 @@ uint Network::Receive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, uint
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Network::Close(uint uHandle, uint uProgram)
+bool Network::Close(uint uHandle, uint uProcess)
 {
 	if(uHandle >= UDP_HANDLE_BASE)
 	{
-		return UdpClose(uHandle, uProgram);
+		return UdpClose(uHandle, uProcess);
 	}
-	TCPSOCKET *pSocket = FromHandle(uHandle, uProgram);
+	TCPSOCKET *pSocket = FromHandle(uHandle, uProcess);
 	if(!pSocket)
 	{
 		return false;
@@ -958,27 +958,27 @@ bool Network::Close(uint uHandle, uint uProgram)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void Network::CloseProgram(uint uProgram)
+void Network::CloseProcess(uint uProcess)
 {
-	UdpCloseProgram(uProgram);
+	UdpCloseProcess(uProcess);
 	for(uint uSocket = 0; uSocket < gSocketCount; uSocket++)
 	{
-		if(gSockets[uSocket]->bOpen && gSockets[uSocket]->uProgram == uProgram)
+		if(gSockets[uSocket]->bOpen && gSockets[uSocket]->uProcess == uProcess)
 		{
-			Close(uSocket + 1, uProgram);
+			Close(uSocket + 1, uProcess);
 		}
 	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Network::GetPeer(uint uHandle, SYSNETPEER *pOut, uint uProgram)
+bool Network::GetPeer(uint uHandle, SYSNETPEER *pOut, uint uProcess)
 {
 	if(uHandle >= UDP_HANDLE_BASE)
 	{
-		return UdpGetPeer(uHandle, pOut, uProgram);
+		return UdpGetPeer(uHandle, pOut, uProcess);
 	}
-	TCPSOCKET *pSocket = FromHandle(uHandle, uProgram);
+	TCPSOCKET *pSocket = FromHandle(uHandle, uProcess);
 	if(!pSocket)
 	{
 		return false;

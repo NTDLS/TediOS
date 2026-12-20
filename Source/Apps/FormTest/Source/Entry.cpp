@@ -47,7 +47,7 @@ public:
 private:
 	void OnOk(Component *pSender)
 	{
-		printf("FormTest %u: the password has %u characters\n", GetProgramId(), strlen(this->Password.Text()));
+		printf("FormTest %u: the password has %u characters\n", GetProcessId(), strlen(this->Password.Text()));
 		this->Close();
 	}
 
@@ -63,7 +63,7 @@ public:
 	MainForm(void)
 	{
 		char sTitle[64];
-		snprintf(sTitle, sizeof(sTitle), "Forms test, process %u", GetProgramId());
+		snprintf(sTitle, sizeof(sTitle), "Forms test, process %u", GetProcessId());
 		this->SetText(sTitle);
 		this->SetSize(460, 320);
 		this->SetMinimumSize(320, 240);
@@ -145,7 +145,7 @@ public:
 protected:
 	virtual bool OnClosing(void)
 	{
-		printf("FormTest %u: closing\n", GetProgramId());
+		printf("FormTest %u: closing\n", GetProcessId());
 		this->Other.Close();
 		this->Controls.Close();
 		this->Pictures.Close();
@@ -165,7 +165,7 @@ private:
 		char sGreeting[300];
 		snprintf(sGreeting, sizeof(sGreeting), "Hello, %s!", *this->Name.Text() ? this->Name.Text() : "nobody");
 		this->Greeting.SetText(sGreeting);
-		printf("FormTest %u: %s\n", GetProgramId(), sGreeting);
+		printf("FormTest %u: %s\n", GetProcessId(), sGreeting);
 	}
 
 	void OnCount(Component *pSender)
@@ -174,24 +174,24 @@ private:
 		this->uClicks++;
 		snprintf(sCount, sizeof(sCount), "Clicked %u time%s", this->uClicks, (this->uClicks == 1) ? "" : "s");
 		this->Count.SetText(sCount);
-		printf("FormTest %u: %s\n", GetProgramId(), sCount);
+		printf("FormTest %u: %s\n", GetProcessId(), sCount);
 	}
 
 	void OnSecond(Component *pSender)
 	{
-		printf("FormTest %u: second form\n", GetProgramId());
+		printf("FormTest %u: second form\n", GetProcessId());
 		this->Other.Show();
 	}
 
 	void OnShowControls(Component *pSender)
 	{
-		printf("FormTest %u: all controls\n", GetProgramId());
+		printf("FormTest %u: all controls\n", GetProcessId());
 		this->Controls.Show();
 	}
 
 	void OnShowPictures(Component *pSender)
 	{
-		printf("FormTest %u: pictures\n", GetProgramId());
+		printf("FormTest %u: pictures\n", GetProcessId());
 		this->Pictures.Show();
 	}
 
@@ -206,7 +206,7 @@ private:
 		const char *sArguments = GetArguments();
 		if(sArguments && *sArguments)
 		{
-			char sPath[PROGRAM_MAX_PATH];
+			char sPath[APPLICATION_MAX_PATH];
 			FullPath(sArguments, sPath);
 			this->Pictures.Show();
 			this->Pictures.LoadFile(sPath);
@@ -216,8 +216,8 @@ private:
 	void OnAnother(Component *pSender)
 	{
 		uint uId = 0;
-		const uint uResult = StartProgram(GetProgramPath(), "", &uId);
-		printf("FormTest %u: started another one: %s %u\n", GetProgramId(), (uResult == PROGRAM_EXITED) ? "id" : "failed", uId);
+		const uint uResult = StartApplication(GetApplicationPath(), "", &uId);
+		printf("FormTest %u: started another one: %s %u\n", GetProcessId(), (uResult == PROCESS_EXITED) ? "id" : "failed", uId);
 	}
 
 	void OnAbout(Component *pSender)
@@ -240,14 +240,14 @@ private:
 	{
 		this->SetBackColor(RGB(200, 220, 245));
 		this->Blue->SetChecked(true);
-		printf("FormTest %u: blue\n", GetProgramId());
+		printf("FormTest %u: blue\n", GetProcessId());
 	}
 
 	void OnGray(Component *pSender)
 	{
 		this->SetBackColor(COLOR_PARENT);
 		this->Blue->SetChecked(false);
-		printf("FormTest %u: gray\n", GetProgramId());
+		printf("FormTest %u: gray\n", GetProcessId());
 	}
 
 	void OnDisable(Component *pSender)
@@ -257,7 +257,7 @@ private:
 		this->Count.SetEnabled(bEnable);
 		this->Second.SetEnabled(bEnable);
 		this->Another.SetEnabled(bEnable);
-		printf("FormTest %u: buttons %s\n", GetProgramId(), bEnable ? "enabled" : "disabled");
+		printf("FormTest %u: buttons %s\n", GetProcessId(), bEnable ? "enabled" : "disabled");
 	}
 
 	void OnResized(Component *pSender)
@@ -299,11 +299,11 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
 	MainForm Main;
 	const int iResult = Application::Run(&Main);
-	printf("FormTest %u: exited\n", GetProgramId());
+	printf("FormTest %u: exited\n", GetProcessId());
 	return iResult;
 }
 

@@ -4,7 +4,7 @@ Every control of the Forms library, with an example that can be copied into `Sou
 (see [Your first app](../Guide/FirstApp.md)). Include all of them with:
 
 ```cpp
-#include "../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h"
+#include "../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h"
 ```
 
 Start with [Control](Control.md): what is there works on every other control.

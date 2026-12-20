@@ -18,9 +18,9 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-ServiceLog::ServiceLog(const char *sProgramName, bool bFile)
+ServiceLog::ServiceLog(const char *sApplicationName, bool bFile)
 {
-	this->sProgramName = sProgramName;
+	this->sApplicationName = sApplicationName;
 	this->bFile = bFile;
 	this->bTold = false;
 	this->uWriting = 0;
@@ -99,13 +99,13 @@ bool ServiceLog::WriteFile(void)
 	{
 		return true;
 	}
-	char sPath[PROGRAM_MAX_PATH];
-	AppSettings::GetPath(this->sProgramName, "Log.txt", sPath);
+	char sPath[APPLICATION_MAX_PATH];
+	AppSettings::GetPath(this->sApplicationName, "Log.txt", sPath);
 	SYSFILEINFO Info;
 	if(FileSystem::GetFileInfo(sPath, &Info) && Info.uSize > LOG_MAX_FILE)
 	{
-		char sOld[PROGRAM_MAX_PATH];
-		AppSettings::GetPath(this->sProgramName, "LogOld.txt", sOld);
+		char sOld[APPLICATION_MAX_PATH];
+		AppSettings::GetPath(this->sApplicationName, "LogOld.txt", sOld);
 		FileSystem::DeleteFile(sOld);
 		FileSystem::Rename(sPath, sOld);
 	}

@@ -153,7 +153,7 @@ bool Keyboard::TakeKey(KEYPRESS *pKeyPress)
 
 bool Keyboard::IsMine(void)
 {
-    return Consoles::IsFront() || Desktops::ActiveProgram(Consoles::Front()) == CurrentProcessId();
+    return Consoles::IsFront() || Desktops::ActiveProcess(Consoles::Front()) == CurrentProcessId();
 }
 
 bool Keyboard::GetState(KEYSTATE *pOut)

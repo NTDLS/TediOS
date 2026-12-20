@@ -3,39 +3,39 @@
 `API/File.h` reads and writes a file. `API/FileSystem.h` has everything else: copying, moving, deleting, directories,
 names, sizes and disks.
 
-Paths are complete, like `C:\Folder\File.txt`. [FullPath()](Programs.md#paths) makes one of what the user typed.
+Paths are complete, like `C:\Folder\File.txt`. [FullPath()](Applications.md#paths) makes one of what the user typed.
 
 ## Example
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Application/API.h"
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 
 //Lists a directory, the current one if none is given.
-static void List(const char *sFolder)
+static void List(const char *sDirectory)
 {
 	SYSFILEINFO Info[16];
 	uint uPosition = 0;				//The kernel keeps its place in here.
 	uint uCount;
-	while((uCount = FileSystem::ReadFolder(sFolder, &uPosition, Info, 16)) != 0 && uCount != FILE_ERROR)
+	while((uCount = FileSystem::ReadDirectory(sDirectory, &uPosition, Info, 16)) != 0 && uCount != FILE_ERROR)
 	{
 		for(uint uFile = 0; uFile < uCount; uFile++)
 		{
 			const SYSFILEINFO *pInfo = &Info[uFile];
 			printf("\n%04d-%02d-%02d %10u %s%s", pInfo->Modified.uYear, pInfo->Modified.uMonth, pInfo->Modified.uDay,
-				pInfo->uSize, pInfo->sName, (pInfo->uAttributes & FILEATTRIB_FOLDER) ? "\\" : "");
+				pInfo->uSize, pInfo->sName, (pInfo->uAttributes & FILEATTRIB_DIRECTORY) ? "\\" : "");
 		}
 	}
 	if(uCount == FILE_ERROR)
 	{
-		printf("\n%s: %s", sFolder, FileSystem::LastErrorText());
+		printf("\n%s: %s", sDirectory, FileSystem::LastErrorText());
 	}
 }
 
-extern "C" int ProgramMain(void)
+extern "C" int ApplicationMain(void)
 {
-	char sPath[PROGRAM_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
 	if(!FullPath(GetArguments(), sPath))
 	{
 		return 1;
@@ -89,10 +89,10 @@ A file can be open several times to read, or once to write. Lines end with `\n` 
 | Member | What it does |
 |---|---|
 | `GetFileInfo(sPath, &Info)` | Everything about a file or directory, a `SYSFILEINFO`. `false` if it does not exist |
-| `ReadFolder(sPath, &uPosition, pInfo, uMaxCount)` | The next files of a directory: how many, 0 at the end, or `FILE_ERROR`. Start with `uPosition = 0`. In no particular order, without `.` and `..` |
-| `CreateFolder(sPath)` | Makes a directory. The one it is in must exist |
+| `ReadDirectory(sPath, &uPosition, pInfo, uMaxCount)` | The next files of a directory: how many, 0 at the end, or `FILE_ERROR`. Start with `uPosition = 0`. In no particular order, without `.` and `..` |
+| `CreateDirectory(sPath)` | Makes a directory. The one it is in must exist |
 | `DeleteFile(sPath)` | Deletes a file, for good |
-| `DeleteFolder(sPath)` | Deletes an empty directory |
+| `DeleteDirectory(sPath)` | Deletes an empty directory |
 | `CopyFile()`, `CopyTree()`, `CountTree()`, `DeleteTree()`, `Move()` | [Files and whole directories](#copying-moving-and-deleting) |
 | `Rename(sFrom, sTo)` | Renames or moves a file or directory, on the same disk. Never replaces one that exists. `Move()` also goes to another disk |
 | `SetFileTime(sPath, &Time)` | When it was changed last. The file must be closed |
@@ -109,7 +109,7 @@ While a directory is read, do not make or delete files in it: collect the names 
 | Member | Meaning |
 |---|---|
 | `sName` | The name, without the path. Up to `FILE_MAX_NAME` (96) with the 0 |
-| `uAttributes` | `FILEATTRIB_FOLDER` (2), `FILEATTRIB_READONLY` (4). `FILEATTRIB_USED` (1) is always there |
+| `uAttributes` | `FILEATTRIB_DIRECTORY` (2), `FILEATTRIB_READONLY` (4). `FILEATTRIB_USED` (1) is always there |
 | `uSize` | In bytes, 0 for a directory |
 | `Created`, `Modified` | A `SYSFILETIME`: `uYear`, `uMonth`, `uDay`, `uHour`, `uMinute`, `uSecond` |
 
@@ -178,7 +178,7 @@ Writing over a file loses it when the disk is full or the power goes off. Write 
 ```cpp
 static bool SaveText(const char *sPath, const char *sText)
 {
-	char sTemporary[PROGRAM_MAX_PATH];
+	char sTemporary[APPLICATION_MAX_PATH];
 	if(!FileSystem::MakeTemporary(sPath, sTemporary))
 	{
 		return false;
@@ -212,8 +212,8 @@ or deleting anything: each call changes it. Each thread has its own.
 | `SFSERROR_PATH_NOT_FOUND` | 3 | One of the directories in the path does not exist |
 | `SFSERROR_INVALID_NAME` | 4 | The name is not valid |
 | `SFSERROR_EXISTS` | 5 | There is a file or directory with that name |
-| `SFSERROR_IS_FOLDER` | 6 | It is a directory, not a file |
-| `SFSERROR_NOT_FOLDER` | 7 | It is a file, not a directory |
+| `SFSERROR_IS_DIRECTORY` | 6 | It is a directory, not a file |
+| `SFSERROR_NOT_DIRECTORY` | 7 | It is a file, not a directory |
 | `SFSERROR_NOT_EMPTY` | 8 | The directory is not empty |
 | `SFSERROR_IN_USE` | 9 | The file is open |
 | `SFSERROR_READ_ONLY` | 10 | The file or the disk can not be written |

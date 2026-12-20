@@ -21,10 +21,10 @@ namespace ImageBuilder
         public required byte[] Data { get; init; }
     }
 
-    internal sealed class ImageFolder : ImageItem
+    internal sealed class ImageDirectory : ImageItem
     {
         /// <summary>Null for the root.</summary>
-        public ImageFolder? Parent { get; init; }
+        public ImageDirectory? Parent { get; init; }
 
         /// <summary>The directories on this PC with the contents.</summary>
         public List<string> Sources { get; } = [];

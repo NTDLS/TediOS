@@ -17,12 +17,12 @@
 
     Load() and LoadMemory() read PNG and BMP, see PNG.h and BMP.h. "../ImageWriter" saves them.
         Create() makes one to draw on, with SetPixel() or Pixels().
-    An application that uses it names the directory in its Build.bat: BuildProgram.bat "%~dp0" NAME Imaging (the Forms
+    An application that uses it names the directory in its Build.bat: BuildApplication.bat "%~dp0" NAME Imaging (the Forms
         library needs it too: Forms Imaging).
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../Program/API.h"
+#include "../Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

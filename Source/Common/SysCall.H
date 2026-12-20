@@ -28,14 +28,14 @@
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
 #define PIPE_MAX_INPUT			(16 * 1024 * 1024)
-#define WAIT_FOREVER			0xFFFFFFFFu //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
+#define WAIT_FOREVER			0xFFFFFFFFu //A timeout, for SYS_PROCESS_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 enum SYSCALLNUMBER {
 	//Memory:
 	SYS_MEM_GROWHEAP = 1,		//(uint uPages) -> address of the new zeroed pages or NULL
-								//	The first call returns PROGRAM_HEAP_ADDRESS, every next call continues where the last one ended.
+								//	The first call returns PROCESS_HEAP_ADDRESS, every next call continues where the last one ended.
 	SYS_MEM_GETINFO,			//(SYSMEMORYINFO *pOut)
 
 	//Screen:
@@ -161,31 +161,31 @@ enum SYSCALLNUMBER {
 								//	Start with *uPosition = 0, the kernel updates it. Returns FILE_ERROR if it failed.
 
 	//Processes:
-	SYS_PROGRAM_RUN,			//(const char *sPath, const char *sArguments, int *pExitCode) -> PROGRAMRESULT, returns when the
+	SYS_PROCESS_RUN,			//(const char *sPath, const char *sArguments, int *pExitCode) -> PROCESSRESULT, returns when the
 								//	process exits
-	SYS_PROGRAM_GETARGUMENTS,	//(char *sOut, uint uMaxSize), the text that SYS_PROGRAM_RUN was called with
-	SYS_PROGRAM_GETPATH,		//(char *sOut, uint uMaxSize), the file of the process, like "C:\APPS\FILEMAN.BXE".
-	SYS_PROGRAM_GETFOLDER,		//(char *sOut, uint uMaxSize), the current directory, like "C:\Folder". Empty if it has none.
-	SYS_PROGRAM_SETFOLDER,		//(const char *sPath) -> bool, a complete path of a directory that exists.
+	SYS_PROCESS_GETARGUMENTS,	//(char *sOut, uint uMaxSize), the text that SYS_PROCESS_RUN was called with
+	SYS_PROCESS_GETPATH,		//(char *sOut, uint uMaxSize), the file of the process, like "C:\APPS\FILEMAN.BXE".
+	SYS_PROCESS_GETDIRECTORY,	//(char *sOut, uint uMaxSize), the current directory, like "C:\Folder". Empty if it has none.
+	SYS_PROCESS_SETDIRECTORY,	//(const char *sPath) -> bool, a complete path of a directory that exists.
 								//	A process starts in the current directory of the process that started it.
-	SYS_PROGRAM_START,			//(const char *sPath, const char *sArguments, uint *pId) -> PROGRAMRESULT, PROGRAM_EXITED
-								//	if it started. It runs at the same time, on a console of its own: see SYS_PROGRAM_SHOW.
-	SYS_PROGRAM_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROGRAMRESULT of the process when it exited,
-								//	PROGRAM_RUNNING if the time was up or CTRL+C came first. PROGRAM_NOT_FOUND once the
+	SYS_PROCESS_START,			//(const char *sPath, const char *sArguments, uint *pId) -> PROCESSRESULT, PROCESS_EXITED
+								//	if it started. It runs at the same time, on a console of its own: see SYS_PROCESS_SHOW.
+	SYS_PROCESS_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROCESSRESULT of the process when it exited,
+								//	PROCESS_RUNNING if the time was up or CTRL+C came first. PROCESS_NOT_FOUND once the
 								//	kernel has freed a started process: wait before it exits to get its result.
-	SYS_PROGRAM_KILL,			//(uint uId) -> bool. Terminates the process, and the processes that it runs and waits for. For a
+	SYS_PROCESS_KILL,			//(uint uId) -> bool. Terminates the process, and the processes that it runs and waits for. For a
 								//	process that exited and whose console this one hosts: throws that away.
-	SYS_PROGRAM_SHOW,			//(uint uId) -> bool. Brings the console of the process to the front, false if there is no
+	SYS_PROCESS_SHOW,			//(uint uId) -> bool. Brings the console of the process to the front, false if there is no
 								//	such process. Alt+F1 goes back to the console of the shell.
-	SYS_PROGRAM_LIST,			//(PROGRAMINFO *pOut, uint uMaxCount) -> number of processes, also those that did not fit.
+	SYS_PROCESS_LIST,			//(PROCESSINFO *pOut, uint uMaxCount) -> number of processes, also those that did not fit.
 								//	Nothing is kept of a process that has exited.
-	SYS_PROGRAM_GETID,			//() -> the id of this process.
+	SYS_PROCESS_GETID,			//() -> the id of this process.
 
 	//Hosted consoles: a process that displays the console of another one in its window, like Cmd. Processes use the
 	//	ConsoleView of the Forms library, not these. uId is the process that SYS_CONSOLE_START started, only its host can
 	//	use these. When the host ends, so does that process.
 	SYS_CONSOLE_START,			//(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions) ->
-								//	PROGRAMRESULT, like SYS_PROGRAM_START, but this process is the host of its console. A process
+								//	PROCESSRESULT, like SYS_PROCESS_START, but this process is the host of its console. A process
 								//	on it that uses graphics gets the whole screen until it stops. pOptions can be NULL.
 	SYS_CONSOLE_GETINFO,		//(uint uId, SYSCONSOLEINFO *pOut) -> bool. After this, the next change of the console posts
 								//	a WINDOWEVENT_CONSOLE. False once it was killed, its text is gone then.
@@ -197,15 +197,15 @@ enum SYSCALLNUMBER {
 								//	host without windows. False if the time was up, CTRL+C came, or there is no such console.
 
 	//Threads of a process. They share its memory, files and console, and run on all CPUs at once. Use CreateThread()
-	//	and the MUTEX and EVENT of "Common/Program/API.h", which only make these calls when a thread has to wait.
+	//	and the MUTEX and EVENT of "Common/Application/API.h", which only make these calls when a thread has to wait.
 	SYS_THREAD_CREATE,			//(void *pEntry, void *pStack, void *pArgument, uint *pId) -> bool. The thread starts at
 								//	the entry address, with rsp at the stack address and the argument in rdi, like a function
 								//	that was called with it. The process provides the stack.
 	SYS_THREAD_EXIT,			//(int iExitCode), ends this thread. The process exits when its last thread did, or when
-								//	any thread calls SYS_PROGRAM_EXIT or crashes.
-	SYS_THREAD_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROGRAMRESULT: PROGRAM_EXITED once the
-								//	thread ended, then its id is gone. PROGRAM_RUNNING if the time was up or CTRL+C came,
-								//	PROGRAM_NOT_FOUND if this process has no such thread.
+								//	any thread calls SYS_PROCESS_EXIT or crashes.
+	SYS_THREAD_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROCESSRESULT: PROCESS_EXITED once the
+								//	thread ended, then its id is gone. PROCESS_RUNNING if the time was up or CTRL+C came,
+								//	PROCESS_NOT_FOUND if this process has no such thread.
 	SYS_THREAD_GETID,			//() -> the id of this thread, unique in the whole system.
 	SYS_THREAD_WAITON,			//(const uint *pAddress, uint uExpected, uint uTimeout) -> WAITON_*. Waits until
 								//	SYS_THREAD_WAKE for the address, if it still holds uExpected. A wake can also come
@@ -260,62 +260,62 @@ enum SYSCALLNUMBER {
 	SYS_DESKTOP_JOIN,			//(bool bJoin) -> bool, false if no desktop runs. With bJoin, a process that is on no
 								//	desktop gets on the one that runs, else it only looks.
 
-	//Pipes: a process whose text goes to the process that started it. Use PipedProgram, not these.
+	//Pipes: a process whose text goes to the process that started it. Use PipedProcess, not these.
 	SYS_PIPE_START,				//(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)
-								//	-> PROGRAMRESULT, like SYS_PROGRAM_START. At most PIPE_MAX_INPUT bytes, for SYS_PIPE_GETINPUT.
+								//	-> PROCESSRESULT, like SYS_PROCESS_START. At most PIPE_MAX_INPUT bytes, for SYS_PIPE_GETINPUT.
 	SYS_PIPE_READ,				//(uint uId, void *pOut, uint uBytes, uint uTimeout) -> bytes read, 0 when the process exited
 								//	and all was read, PIPE_TIMEOUT if the time was up or CTRL+C came, or PIPE_ERROR.
-	SYS_PIPE_CLOSE,				//(uint uId, int *pExitCode) -> PROGRAMRESULT, PROGRAM_RUNNING if it had not ended: this ends it.
+	SYS_PIPE_CLOSE,				//(uint uId, int *pExitCode) -> PROCESSRESULT, PROCESS_RUNNING if it had not ended: this ends it.
 	SYS_PIPE_GETINPUT			//(void *pOut, uint uBytes) -> bytes, 0 at the end. For the process that was started.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Process image header. Every application file starts with this, see Start.asm of the application.
 
-#define PROGRAM_MAGIC			0x49444554u	//"TEDI"
-#define PROGRAM_LOAD_ADDRESS	0x00200000u	//Must match link.ld of the application. The kernel is below it.
-#define PROGRAM_LIMIT_ADDRESS	0x00400000u	//The memory manager owns everything from here up.
-#define PROGRAM_STACK_SIZE		0x00010000u	//The stack is at the top of the application area, below PROGRAM_LIMIT_ADDRESS.
+#define APPLICATION_MAGIC		0x49444554u	//"TEDI"
+#define PROCESS_LOAD_ADDRESS	0x00200000u	//Must match link.ld of the application. The kernel is below it.
+#define PROCESS_LIMIT_ADDRESS	0x00400000u	//The memory manager owns everything from here up.
+#define PROCESS_STACK_SIZE		0x00010000u	//The stack is at the top of the application area, below PROCESS_LIMIT_ADDRESS.
 
 #define MEMORY_PAGE_SIZE		4096u
-#define PROGRAM_HEAP_ADDRESS	0x8000000000ull	//512 GB. Physical memory is mapped below this address.
-#define PROGRAM_HEAP_LIMIT		0xC000000000ull
-#define PROGRAM_WINDOWS_ADDRESS	PROGRAM_HEAP_LIMIT	//The pixels of its windows, see SYS_WINDOW_GETPIXELS.
-#define PROGRAM_WINDOWS_LIMIT	0x10000000000ull
+#define PROCESS_HEAP_ADDRESS	0x8000000000ull	//512 GB. Physical memory is mapped below this address.
+#define PROCESS_HEAP_LIMIT		0xC000000000ull
+#define PROCESS_WINDOWS_ADDRESS	PROCESS_HEAP_LIMIT	//The pixels of its windows, see SYS_WINDOW_GETPIXELS.
+#define PROCESS_WINDOWS_LIMIT	0x10000000000ull
 
-typedef struct _tag_Program_Header {
-	uint uMagic;				//PROGRAM_MAGIC. This and the version stay at the start, also when the rest changes.
+typedef struct _tag_Application_Header {
+	uint uMagic;				//APPLICATION_MAGIC. This and the version stay at the start, also when the rest changes.
 	uint uVersion;				//SYSCALL_VERSION the application was built with.
-	uint uFlags;				//PROGRAMFLAG_*
+	uint uFlags;				//APPLICATIONFLAG_*
 	uint uReserved;				//0. The addresses are at a multiple of 8.
-	uintptr_t uLoadAddress;		//PROGRAM_LOAD_ADDRESS
+	uintptr_t uLoadAddress;		//PROCESS_LOAD_ADDRESS
 	uintptr_t uBSSAddress;		//End of the data in the file, start of the memory to clear.
 	uintptr_t uEndAddress;		//End of the memory used by the process.
 	uintptr_t uEntryAddress;	//void Entry(void), must end with SYS_EXIT.
-} PROGRAMHEADER, *LPPROGRAMHEADER;
+} APPLICATIONHEADER, *LPAPPLICATIONHEADER;
 
-#define PROGRAMFLAG_WINDOWS		0x0001	//It uses the Forms library: it has windows on a desktop, and no text to display.
+#define APPLICATIONFLAG_WINDOWS	0x0001	//It uses the Forms library: it has windows on a desktop, and no text to display.
 
-#define PROGRAM_EXTENSION		".BXE" //Binary executable: the applications of TediOS.
-#define PROGRAM_MAX_ARGUMENTS	512	//Including the terminating null.
-#define PROGRAM_MAX_PATH		512	//Including the terminating null, for paths and the current directory.
+#define APPLICATION_EXTENSION	".BXE" //Binary executable: the applications of TediOS.
+#define APPLICATION_MAX_ARGUMENTS	512	//Including the terminating null.
+#define APPLICATION_MAX_PATH	512	//Including the terminating null, for paths and the current directory.
 #define ENV_MAX_SIZE			2048	//All the variables of a process together, as "NAME=value" and a null for each.
 #define ENV_MAX_NAME			32		//Including the terminating null.
 
-enum PROGRAMRESULT {
-	PROGRAM_EXITED = 0,
-	PROGRAM_CRASHED,			//The kernel has already displayed why.
+enum PROCESSRESULT {
+	PROCESS_EXITED = 0,
+	PROCESS_CRASHED,			//The kernel has already displayed why.
 
 	//The process was not started:
-	PROGRAM_FILE_ERROR,			//See SYS_SFS_GETERROR.
-	PROGRAM_INVALID,			//The file is not an application, or it is damaged.
-	PROGRAM_WRONG_VERSION,		//It was built with another SYSCALL_VERSION.
-	PROGRAM_NO_MEMORY,
+	PROCESS_FILE_ERROR,			//See SYS_SFS_GETERROR.
+	PROCESS_INVALID,			//The file is not an application, or it is damaged.
+	PROCESS_WRONG_VERSION,		//It was built with another SYSCALL_VERSION.
+	PROCESS_NO_MEMORY,
 
 
-	PROGRAM_KILLED,				//SYS_PROGRAM_KILL ended it.
-	PROGRAM_RUNNING,			//SYS_PROGRAM_WAIT: it has not ended yet.
-	PROGRAM_NOT_FOUND			//SYS_PROGRAM_WAIT and SYS_PROGRAM_KILL: there is no process with that id.
+	PROCESS_KILLED,				//SYS_PROCESS_KILL ended it.
+	PROCESS_RUNNING,			//SYS_PROCESS_WAIT: it has not ended yet.
+	PROCESS_NOT_FOUND			//SYS_PROCESS_WAIT and SYS_PROCESS_KILL: there is no process with that id.
 };
 
 enum WAITONRESULT {
@@ -324,24 +324,24 @@ enum WAITONRESULT {
 	WAITON_INTERRUPTED			//CTRL+C, or the process is exiting.
 };
 
-#define PROGRAMINFO_PATH		128	//The path is cut off at this size, including the terminating null.
+#define PROCESSINFO_PATH		128	//The path is cut off at this size, including the terminating null.
 
-enum PROGRAMSTATE {
-	PROGRAMSTATE_RUNNING = 0,	//Or ready to run.
-	PROGRAMSTATE_WAITING		//For input, the network, a disk, time, or a process that it runs.
+enum PROCESSSTATE {
+	PROCESSSTATE_RUNNING = 0,	//Or ready to run.
+	PROCESSSTATE_WAITING		//For input, the network, a disk, time, or a process that it runs.
 };
 
-typedef struct _tag_Program_Info {
+typedef struct _tag_Process_Info {
 	uint uId;
 	uint uParentId;				//The process that started it, 0 for the kernel.
 
-	uint uState;				//PROGRAMSTATE_*
+	uint uState;				//PROCESSSTATE_*
 	uint uCpu;					//The CPU that runs it, or ran it last. 0 is the first one.
 	uint uCpuTime;				//Milliseconds it has run, all of its threads together.
 	uint uThreads;
 	ui64 uMemory;				//Bytes of the process, its stack and its heap.
-	char sPath[PROGRAMINFO_PATH];
-} PROGRAMINFO;
+	char sPath[PROCESSINFO_PATH];
+} PROCESSINFO;
 
 typedef struct _tag_Cpu_Info {
 	uint uTime;					//Milliseconds since boot, when this was read.
@@ -418,8 +418,8 @@ typedef struct _tag_Sys_Console_Info {
 	uint uFirstLine;	//The oldest line that can still be read.
 	uint uTopLine;		//The first line of its screen, the last one is uTopLine + uHeight - 1.
 	bool bCursor;		//The cursor is displayed.
-	bool bGraphics;		//A process on it uses graphics: it has the whole screen. SYS_PROGRAM_SHOW goes back to it.
-	uint uResult;		//PROGRAM_RUNNING, or how the process exited: PROGRAMRESULT.
+	bool bGraphics;		//A process on it uses graphics: it has the whole screen. SYS_PROCESS_SHOW goes back to it.
+	uint uResult;		//PROCESS_RUNNING, or how the process exited: PROCESSRESULT.
 	int iExitCode;		//Once it ended.
 } SYSCONSOLEINFO, *LPSYSCONSOLEINFO;
 
@@ -606,7 +606,7 @@ typedef struct _tag_Window_Create {
 
 typedef struct _tag_Window_Info {
 	uint uWindow;		//Its handle.
-	uint uProgramId;	//The process it belongs to.
+	uint uProcessId;	//The process it belongs to.
 	int iX;
 	int iY;
 	uint uWidth;
@@ -713,7 +713,7 @@ typedef struct _tag_Sys_SFS_Disk_Info {
 #define FILE_MAX_NAME			96 //Including the terminating null.
 
 #define FILEATTRIB_USED			0x0001
-#define FILEATTRIB_FOLDER		0x0002
+#define FILEATTRIB_DIRECTORY	0x0002
 #define FILEATTRIB_READONLY		0x0004
 
 enum SFSERROR {
@@ -723,8 +723,8 @@ enum SFSERROR {
 	SFSERROR_PATH_NOT_FOUND,	//One of the directories in the path does not exist.
 	SFSERROR_INVALID_NAME,
 	SFSERROR_EXISTS,
-	SFSERROR_IS_FOLDER,
-	SFSERROR_NOT_FOLDER,
+	SFSERROR_IS_DIRECTORY,
+	SFSERROR_NOT_DIRECTORY,
 	SFSERROR_NOT_EMPTY,
 	SFSERROR_IN_USE,
 	SFSERROR_READ_ONLY,

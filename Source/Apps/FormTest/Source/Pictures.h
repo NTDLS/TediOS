@@ -93,7 +93,7 @@ public:
 		const uint uStart = GetTickCount();
 		const bool bLoaded = this->Large.Load(sPath);
 		const uint uTime = GetTickCount() - uStart;
-		char sText[PROGRAM_MAX_PATH + 80];
+		char sText[APPLICATION_MAX_PATH + 80];
 		if(bLoaded)
 		{
 			snprintf(sText, sizeof(sText), "%s: %d x %d, loaded in %u ms", sPath,
@@ -104,7 +104,7 @@ public:
 			snprintf(sText, sizeof(sText), "%s: %s", sPath, this->Large.LoadErrorText());
 		}
 		this->Status.SetText(sText);
-		printf("FormTest %u: picture %s\n", GetProgramId(), sText);
+		printf("FormTest %u: picture %s\n", GetProcessId(), sText);
 	}
 
 private:
@@ -147,7 +147,7 @@ private:
 	void OnMode(Component *pSender)
 	{
 		this->Large.SetSizeMode((uint)this->Mode.SelectedIndex());
-		printf("FormTest %u: picture mode %d\n", GetProgramId(), this->Mode.SelectedIndex());
+		printf("FormTest %u: picture mode %d\n", GetProcessId(), this->Mode.SelectedIndex());
 	}
 
 	void OnBack(Component *pSender)

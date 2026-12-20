@@ -153,10 +153,10 @@ bool Mouse::TakeEvent(MOUSEEVENT *pOut)
 
 bool Mouse::Capture(bool bCapture)
 {
-	const uint uProgramId = CurrentProcessId();
+	const uint uProcessId = CurrentProcessId();
 	if(!bCapture)
 	{
-		if(this->uCaptor == uProgramId)
+		if(this->uCaptor == uProcessId)
 		{
 			this->EndCapture();
 		}
@@ -166,14 +166,14 @@ bool Mouse::Capture(bool bCapture)
 	{
 		return false;
 	}
-	if(this->uCaptor != uProgramId)
+	if(this->uCaptor != uProcessId)
 	{
 		this->EndCapture();
 		this->bPointerBefore = Graphics->IsPointerShown();
 		Graphics->ShowPointer(false);
 		this->iMotionX = 0;
 		this->iMotionY = 0;
-		this->uCaptor = uProgramId;
+		this->uCaptor = uProcessId;
 		VMBus::SetWanted(&gMouseService, false); //It sends positions, the PS/2 mouse movements.
 	}
 	return true;

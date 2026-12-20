@@ -25,7 +25,7 @@
 //	"Start.asm", which finds it through the segment register GS, see SysCall_InstallCpu(). The size is that of a cache line.
 typedef struct _tag_SysCall_Stack {
 	uintptr_t uKernelStack;		//Of the thread that runs, the same as in the TSS.
-	uintptr_t uProgramStack;	//Only while syscall_entry changes the stack.
+	uintptr_t uProcessStack;	//Only while syscall_entry changes the stack.
 	uintptr_t uReserved[6];
 } SYSCALLSTACK;
 

@@ -3,11 +3,11 @@
 #define _CONSOLES_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Virtual consoles: screens with a keyboard. SYS_PROGRAM_SHOW brings the console of a process to the front ("Switch Id"
+    Virtual consoles: screens with a keyboard. SYS_PROCESS_SHOW brings the console of a process to the front ("Switch Id"
         in the shell), Alt+F1 the first one, of the shell.
 
     Every process has a console. The shell has the first one, a process that another one runs shares its console, and
-        a process that is started (SYS_PROGRAM_START) gets a new console of its own, as many as memory allows.
+        a process that is started (SYS_PROCESS_START) gets a new console of its own, as many as memory allows.
     When a started process exits, its console is freed. If it is in front, that happens when it leaves the front, so that
         the last text can be read.
     Only the console in front gets keys, mouse events and CTRL+C, and only it can draw in graphics mode: a process in the
@@ -18,7 +18,7 @@
         window: it reads the text, and sends the keys. Then the keyboard and the mouse are not for that console, except
         when a process on it uses graphics: it comes to the front meanwhile, and the console that the host is seen on
         comes back when the graphics end. The host still has the last text after that process exited, until the host ends
-        or calls SYS_PROGRAM_KILL.
+        or calls SYS_PROCESS_KILL.
 
     Switching happens in a thread of its own, because it can take a while: a console in graphics mode keeps a copy of the
         screen while it is in the background, and the video BIOS has to change the mode.
@@ -38,7 +38,7 @@ typedef struct _tag_Virtual_Console {
 	TextConsole Text;
 	uint uIndex;				//In the table of consoles, 0 for the shell. Used again after it was freed.
 	bool bInUse;				//Its process runs. The first one always belongs to the shell.
-	uint uProgramId;			//Of the started process, also after it exited.
+	uint uProcessId;			//Of the started process, also after it exited.
 	struct _tag_Process *pForeground; //The process that gets CTRL+C: the last one that was run on it.
 	volatile bool bBreak;		//CTRL+C has been pressed, see KBD->KillCommand().
 
@@ -56,7 +56,7 @@ typedef struct _tag_Virtual_Console {
 	bool bHosted;				//Also after its host ended.
 	uint uHostId;				//The process that displays it, 0 when that ended.
 	uint uHome;					//The console with the desktop of the host.
-	uint uResult;				//PROGRAM_RUNNING, or how its process exited.
+	uint uResult;				//PROCESS_RUNNING, or how its process exited.
 	int iExitCode;
 	bool bTextOnly;				//Its host is somewhere else, see SYSCONSOLESTART.
 	KEYPRESS Keys[HOSTED_KEYS];	//From the host, the oldest first.
@@ -92,14 +92,14 @@ namespace Consoles {
 	void GraphicsStarted(uint uWidth, uint uHeight); //For the console of the current process, which is in front.
 	//Hosted consoles:
 	void StartHosting(VCONSOLE *pConsole, const SYSCONSOLESTART *pOptions); //The current process is the host. pOptions can be NULL.
-	VCONSOLE *FindHosted(uint uProgramId); //Started and hosted by the current process, NULL if there is no such console.
+	VCONSOLE *FindHosted(uint uProcessId); //Started and hosted by the current process, NULL if there is no such console.
 	bool SendKey(VCONSOLE *pConsole, const KEYPRESS *pKey);
 	bool TakeHostedKey(VCONSOLE *pConsole, KEYPRESS *pKey);
 	void BreakHosted(VCONSOLE *pConsole); //CTRL+C
 	void TellHost(uint uIndex);	//It changed: WINDOWEVENT_CONSOLE, or the end of WaitForChange().
-	bool WaitForChange(uint uProgramId, uint uTimeout); //See SYS_CONSOLE_WAIT.
+	bool WaitForChange(uint uProcessId, uint uTimeout); //See SYS_CONSOLE_WAIT.
 	bool CanUseGraphics(void);	//False for the current process if what it displays goes to another system, or into a pipe.
-	void CloseHost(uint uProgramId); //The host ended: so do the processes on its consoles.
+	void CloseHost(uint uProcessId); //The host ended: so do the processes on its consoles.
 	void ShowHome(VCONSOLE *pConsole); //Brings the desktop of the host to the front.
 
 	void Panic(void);			//The blue screen: the console of the current thread comes to the front at once.

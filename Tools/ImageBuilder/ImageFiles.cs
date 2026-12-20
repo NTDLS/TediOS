@@ -10,28 +10,28 @@ namespace ImageBuilder
         private const int MaxNameLength = 30;
 
         /// <summary>The root comes first. The others are by depth, then by name, like the CD needs them.</summary>
-        public List<ImageFolder> Folders { get; } = [];
+        public List<ImageDirectory> Directories { get; } = [];
 
-        public ImageFolder Root => Folders[0];
+        public ImageDirectory Root => Directories[0];
 
         /// <summary>The files of all directories, in the order of the directories.</summary>
-        public IEnumerable<ImageFile> Files => Folders.SelectMany(folder => folder.Items).OfType<ImageFile>();
+        public IEnumerable<ImageFile> Files => Directories.SelectMany(directory => directory.Items).OfType<ImageFile>();
 
         /// <summary>Reads all files. The contents of the directories are combined into the root of the image.</summary>
-        public ImageFiles(IEnumerable<string> sourceFolders)
+        public ImageFiles(IEnumerable<string> sourceDirectories)
         {
-            var root = new ImageFolder { Name = "", DisplayName = "", Path = "", Number = 1 };
-            root.Sources.AddRange(sourceFolders);
-            Folders.Add(root);
+            var root = new ImageDirectory { Name = "", DisplayName = "", Path = "", Number = 1 };
+            root.Sources.AddRange(sourceDirectories);
+            Directories.Add(root);
 
             //The list grows while this reads the directories.
-            for (int index = 0; index < Folders.Count; index++)
+            for (int index = 0; index < Directories.Count; index++)
             {
-                ReadFolder(Folders[index]);
-                foreach (var folder in Folders[index].Items.OfType<ImageFolder>())
+                ReadDirectory(Directories[index]);
+                foreach (var directory in Directories[index].Items.OfType<ImageDirectory>())
                 {
-                    Folders.Add(folder);
-                    folder.Number = Folders.Count;
+                    Directories.Add(directory);
+                    directory.Number = Directories.Count;
                 }
             }
         }
@@ -43,30 +43,30 @@ namespace ImageBuilder
                 ?? throw new ImageException($"The boot loader needs {path}, which is not there.");
         }
 
-        private static void ReadFolder(ImageFolder folder)
+        private static void ReadDirectory(ImageDirectory directory)
         {
             var items = new SortedDictionary<string, ImageItem>(StringComparer.Ordinal);
-            foreach (string source in folder.Sources)
+            foreach (string source in directory.Sources)
             {
                 foreach (var info in new DirectoryInfo(source).GetFileSystemInfos())
                 {
                     string name = info.Name.ToLowerInvariant();
-                    string path = folder.Parent == null ? name : $@"{folder.Path}\{name}";
-                    bool isFolder = info is DirectoryInfo;
-                    CheckName(name, path, isFolder);
+                    string path = directory.Parent == null ? name : $@"{directory.Path}\{name}";
+                    bool isDirectory = info is DirectoryInfo;
+                    CheckName(name, path, isDirectory);
 
                     if (items.TryGetValue(name, out var existing))
                     {
                         //The same directory in two places becomes one directory.
-                        if (!isFolder || existing is not ImageFolder same)
+                        if (!isDirectory || existing is not ImageDirectory same)
                         {
                             throw new ImageException($"There are two files with this name: {path}");
                         }
                         same.Sources.Add(info.FullName);
                     }
-                    else if (isFolder)
+                    else if (isDirectory)
                     {
-                        var added = new ImageFolder { Name = name, DisplayName = info.Name, Path = path, Parent = folder };
+                        var added = new ImageDirectory { Name = name, DisplayName = info.Name, Path = path, Parent = directory };
                         added.Sources.Add(info.FullName);
                         items.Add(name, added);
                     }
@@ -77,13 +77,13 @@ namespace ImageBuilder
                     }
                 }
             }
-            folder.Items.AddRange(items.Values);
+            directory.Items.AddRange(items.Values);
         }
 
         /// <summary>ISO 9660 level 2: up to 30 characters, a dot counted, of letters, digits and "_".</summary>
-        private static void CheckName(string name, string path, bool isFolder)
+        private static void CheckName(string name, string path, bool isDirectory)
         {
-            var pattern = isFolder ? FolderName() : FileName();
+            var pattern = isDirectory ? DirectoryName() : FileName();
             if (name.Length > MaxNameLength || !pattern.IsMatch(name))
             {
                 throw new ImageException($"The name is not valid on the CD: {path}");
@@ -91,7 +91,7 @@ namespace ImageBuilder
         }
 
         [GeneratedRegex(@"^[a-z0-9_]+\z")]
-        private static partial Regex FolderName();
+        private static partial Regex DirectoryName();
 
         [GeneratedRegex(@"^[a-z0-9_]+(\.[a-z0-9_]+)?\z")]
         private static partial Regex FileName();

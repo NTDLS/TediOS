@@ -27,7 +27,7 @@
 enum {
 	CHECKAREA_SUPERBLOCK = 0,
 	CHECKAREA_MAP,
-	CHECKAREA_FOLDERS,
+	CHECKAREA_DIRECTORIES,
 	CHECKAREA_LOST,
 	CHECKAREA_SURFACE,	//Not by Step(), see SurfaceScan.h. Its result goes to SetBadBlocks().
 
@@ -85,7 +85,7 @@ typedef struct _tag_Check_Item {
 	uint uFirstBlock;
 	uint uBlocks;		//That belong to it and to nothing else.
 	uint uNameHash;		//Of the name in capitals, to find two with the same name.
-	bool bFolder;
+	bool bDirectory;
 	char sName[FILE_MAX_NAME];
 } CHECKITEM;
 
@@ -96,7 +96,7 @@ typedef struct _tag_Check_Totals {
 	uint uUsedBlocks;	//By files and directories, or lost.
 	uint uBadBlocks;
 	uint uFiles;
-	uint uFolders;		//Without the root directory.
+	uint uDirectories;	//Without the root directory.
 	uint uLostBlocks;
 } CHECKTOTALS;
 
@@ -152,7 +152,7 @@ private:
 
 	uint CheckSuperBlock(void);
 	uint CheckMap(void);
-	uint CheckFolders(void);
+	uint CheckDirectories(void);
 	uint CheckLost(void);
 	void CheckBadBlocks(void);
 
@@ -160,7 +160,7 @@ private:
 	bool IsInUse(uint uBlock);
 	bool IsLost(uint uBlock);
 	void CheckEntry(const INDEXENTRY *pEntry, uint uBlock, uint uIndex);
-	bool AddItem(uint uParent, const char *sName, bool bFolder, uint uFirstBlock);
+	bool AddItem(uint uParent, const char *sName, bool bDirectory, uint uFirstBlock);
 	bool ClaimBlocks(uint uItem);
 	const char *GetPath(uint uItem, char *sOut, uint uMaxSize);
 
@@ -183,7 +183,7 @@ private:
 	uint FixName(uint uItem);
 	uint SaveLost(void);
 	uint SaveChain(uint uFirstBlock, uint *uNumber);
-	uint FindInFolder(uint uFolderBlock, const char *sName, SFSREPAIR *pOut);
+	uint FindInDirectory(uint uDirectoryBlock, const char *sName, SFSREPAIR *pOut);
 
 	char sRoot[4];			//"C:\"
 	const char *sError;
@@ -195,9 +195,9 @@ private:
 	uint uArea;
 	uint uLastArea;			//The last one that could be checked.
 	uint uPosition;			//In the area: the next block of the map, or the next block of the directory.
-	uint uFolder;			//The item whose entries are being read.
-	uint uFolderBlock;		//How many of its blocks have been read.
-	uint uFolderItems;		//The first item in it.
+	uint uDirectory;		//The item whose entries are being read.
+	uint uDirectoryBlock;	//How many of its blocks have been read.
+	uint uDirectoryItems;	//The first item in it.
 	uint uClaimed;			//Blocks of all files and directories so far.
 
 	uint uMapBlocks;		//Blocks of the map that have entries of blocks that exist.
