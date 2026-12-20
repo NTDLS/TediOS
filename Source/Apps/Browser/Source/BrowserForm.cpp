@@ -344,7 +344,7 @@ void BrowserForm::PageDone(LOADJOB *pJob)
 	}
 }
 
-//Shows a page, and remembers it.
+//Displays a page, and remembers it.
 void BrowserForm::Show(const char *sUrl, const char *pHtml, uint uLength, const char *sCharset, bool bLocal)
 {
 	const char *sPart = Url::Fragment(sUrl);
@@ -421,7 +421,7 @@ void BrowserForm::ShowError(const char *sUrl, const HttpResponse *pResponse)
 	Charset::UTF8ToFont(&Address, sUrl);
 	Html.Add("<title>No page</title>");
 	Html.Add(gPageStyle);
-	Html.Add(pResponse->bNeedsHttps ? "<h1>This page needs HTTPS</h1><p>" : "<h1>The page can not be shown</h1><p>");
+	Html.Add(pResponse->bNeedsHttps ? "<h1>This page needs HTTPS</h1><p>" : "<h1>The page can not be displayed</h1><p>");
 	Html.AddHtml(pResponse->sError);
 	Html.Add("<p class=g>");
 	Html.AddHtml(Address.Text());
@@ -638,7 +638,7 @@ void BrowserForm::OnLink(Component *pSender)
 		this->Open(sUrl, this->View.TargetPost(), OPEN_NEW);
 		return;
 	}
-	MessageBox::Show(this, Url::Is(sUrl, "file") ? "A page of the web can not open files of this computer."
+	MessageBox::Show(this, Url::Is(sUrl, "file") ? "A page of the web can not open files of this system."
 		: "This link is not for a web browser, or needs a script.", "Browser", MB_OK, ICON_INFORMATION);
 }
 
@@ -755,7 +755,7 @@ void BrowserForm::OnSource(Component *pSender)
 	{
 		char sUrl[URL_MAX];
 		CopyText(sUrl, sizeof(sUrl), this->View.PageUrl());
-		this->HowWanted = OPEN_AGAIN; //"Reload" shows the page again.
+		this->HowWanted = OPEN_AGAIN; //"Reload" displays the page again.
 		this->iScrollWanted = 0;
 		this->StopLoading();
 		this->ShowText(sUrl, &this->Source);
@@ -805,7 +805,7 @@ void BrowserForm::OnMarksOpening(Component *pSender)
 {
 	this->pMarksMenu->Clear();
 	this->pMarksMenu->Add("&Add this page...", this, &BrowserForm::OnMark)->SetShortcut(KEY_D, KEYMOD_CTRL);
-	this->pMarksMenu->Add("&Show all", this, &BrowserForm::OnMarks)->SetShortcut(KEY_B, KEYMOD_CTRL);
+	this->pMarksMenu->Add("&Display all", this, &BrowserForm::OnMarks)->SetShortcut(KEY_B, KEYMOD_CTRL);
 	if(this->Marks.Count())
 	{
 		this->pMarksMenu->AddSeparator();

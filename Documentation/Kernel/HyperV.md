@@ -18,7 +18,7 @@ ring for each direction. `VMBus::Initialize()` starts the thread `VMBus`, which 
 2. It asks which devices there are, and opens a channel to those in `gChannels` in `VMBus.cpp`.
 3. It waits for the interrupt `VMBUS_VECTOR`, and gives each packet to `Received()` of its device.
 
-The log on the serial port shows it:
+The log on the serial port displays it:
 
 ```
 [Kernel] VMBus: version 4.0
@@ -45,12 +45,12 @@ A game that [captures the mouse](../API/Mouse.md#looking-around) needs movements
 
 ## Shutting down
 
-`Power::ShutDown(bRestart)` in `Core/Power.cpp` turns the computer off or restarts it. Hyper-V calls it, and so does the power button.
+`Power::ShutDown(bRestart)` in `Core/Power.cpp` turns the system off or restarts it. Hyper-V calls it, and so does the power button.
 
 1. Every window gets `WINDOWEVENT_CLOSE`, and a form closes as if its X was clicked. Notepad asks about changes that are not saved.
-2. After 15 seconds (`CLOSE_TIME`), or when all windows are closed, the other programs are ended.
+2. After 15 seconds (`CLOSE_TIME`), or when all windows are closed, the other processes are terminated.
 3. The kernel waits until no file is being written.
-4. The computer turns off or restarts. If it can not turn itself off, it says that it is safe to do so.
+4. The system turns off or restarts. If it can not turn itself off, it says that it is safe to do so.
 
 Changes that nobody saved within these 15 seconds are lost.
 
@@ -60,5 +60,5 @@ Changes that nobody saved within these 15 seconds are lost.
 power button. It has no interpreter for the programs in those tables (AML), which has two results:
 
 - Only a "fixed" power button works, which is a bit in a register. `Power` looks at it 5 times per second. With the other kind, ACPI stays
-  off, and the BIOS turns the computer off at once. The log says which one it is.
+  off, and the BIOS turns the system off at once. The log says which one it is.
 - The button of a laptop, its lid and its battery are not supported.

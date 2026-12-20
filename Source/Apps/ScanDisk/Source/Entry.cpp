@@ -3,10 +3,10 @@
 #define _SCANDISK_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Checks and repairs the file system of a disk: "ScanDisk [-t] [-f] [-s] [drive]". Without a drive, that of the current folder.
-        -t only prints the result, for batch files and for programs that read it. The other two are for that: -f repairs everything
+    Checks and repairs the file system of a disk: "ScanDisk [-t] [-f] [-s] [drive]". Without a drive, that of the current directory.
+        -t only prints the result, for batch files and for applications that read it. The other two are for that: -f repairs everything
         that can be repaired, and -s also reads every block.
-    Other programs can go on using the disk, but it is only repaired while none of its files are open.
+    Other applications can go on using the disk, but it is only repaired while none of its files are open.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -33,7 +33,7 @@ static void ShowUsage(void)
 	printf("\nChecks a disk for problems, and repairs them.\n\n");
 	printf("ScanDisk [-t] [-f] [-s] [drive]\n\n");
 	printf("  -t  Only prints the result.\n");
-	printf("  -f  With -t: repairs everything. Lost blocks become files in the folder Found.\n");
+	printf("  -f  With -t: repairs everything. Lost blocks become files in \\Found.\n");
 	printf("  -s  With -t: also reads every block of the disk, to find bad ones.\n\n");
 	printf("Like: scandisk D:\n");
 }
@@ -76,7 +76,7 @@ public:
 			}
 			if(uResult == CHECK_RESTARTED)
 			{
-				printf("\nAnother program is writing to drive %c. The check starts again when it is done.", this->pChecker->Drive());
+				printf("\nAnother application is writing to drive %c. The check starts again when it is done.", this->pChecker->Drive());
 			}
 		}
 		return uResult == CHECK_DONE;
@@ -142,7 +142,7 @@ static bool PrintResult(DiskChecker *pChecker, bool bFix, bool bSurface)
 	const CHECKTOTALS *pTotals = pChecker->Totals();
 	if(pTotals->uTotalBlocks)
 	{
-		printf("\nDrive %c: %u files, %u folders\n", pChecker->Drive(), pTotals->uFiles, pTotals->uFolders);
+		printf("\nDrive %c: %u files, %u directories\n", pChecker->Drive(), pTotals->uFiles, pTotals->uFolders);
 		printf("%u blocks of %u bytes: %u in use, %u free, %u bad, %u lost\n", pTotals->uTotalBlocks, pTotals->uBlockSize,
 			pTotals->uUsedBlocks, pTotals->uFreeBlocks, pTotals->uBadBlocks, pTotals->uLostBlocks);
 	}

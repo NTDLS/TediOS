@@ -101,7 +101,7 @@ stublet:
     lgdt [boot_gdtr]
     jmp KERNEL_CODE:start_64
 
-; Shows why it stops, in the text memory of the screen.
+; Displays why it stops, in the text memory of the screen.
 no_long_mode:
     mov esi, no_long_mode_text
     mov edi, 0xB8000
@@ -180,7 +180,7 @@ TSS_Flush:
 ;--------------------------------------------------------------------------------------------------------------
 
 ; extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument)
-; Drops the current thread to ring 3 at the start of its program. Does not return: the thread only comes back into the
+; Drops the current thread to ring 3 at the start of its process. Does not return: the thread only comes back into the
 ; kernel through interrupts and system calls, on the kernel stack that GDT_SetKernelStack() got for it. The argument is in
 ; rdi, like the first parameter of a C function.
 global StartUserMode
@@ -199,7 +199,7 @@ StartUserMode:
     push rdi                           ; rip
     mov rdi, rdx
 
-    xor eax, eax                       ; Do not hand kernel values to the program.
+    xor eax, eax                       ; Do not hand kernel values to the process.
     xor ebx, ebx
     xor ecx, ecx
     xor edx, edx
@@ -344,7 +344,7 @@ extern ISR_FaultHandler, IRQ_Handler, SysCall_Handler
 
 exception_common:
     PUSH_REGISTERS
-    cld                                ; C expects this, and a program can have changed it.
+    cld                                ; C expects this, and a process can have changed it.
     mov rdi, rsp                       ; struct regs *
     call ISR_FaultHandler
     jmp interrupt_return
@@ -366,7 +366,7 @@ interrupt_return:
 ; System calls, the instruction "syscall". EAX is the number, RSI/RDX/R10/R8/R9 are the parameters. The C handler stores the
 ; result in the rax of its 'struct regs'.
 ; The processor has put the address to return to in RCX and the flags in R11, and turned interrupts off (see
-; SysCall_InstallCpu()). It is still on the stack of the program. SWAPGS makes GS point to the SYSCALLSTACK of this CPU,
+; SysCall_InstallCpu()). It is still on the stack of the process. SWAPGS makes GS point to the SYSCALLSTACK of this CPU,
 ; and back: only here, the rest of the kernel does not use GS.
 global syscall_entry
 syscall_entry:
@@ -387,7 +387,7 @@ syscall_entry:
     call SysCall_Handler
 
     ; Back with the quick way too. It takes the address from RCX and the flags from R11. From here on there can be no
-    ; interrupt: at the end it would be on the stack of the program.
+    ; interrupt: at the end it would be on the stack of the process.
     cli
     POP_REGISTERS
     add rsp, 16

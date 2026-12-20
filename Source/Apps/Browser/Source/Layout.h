@@ -127,7 +127,7 @@ private:
 	void Thing(HTMLNODE *pNode, FLOW *pFlow, HTMLNODE *pLink, uint uType, int iWidth, int iHeight);
 	void Table(HTMLNODE *pNode, FLOW *pFlow, HTMLNODE *pLink);
 	void Marker(HTMLNODE *pNode, FLOW *pFlow);
-	bool ImageBox(HTMLNODE *pNode, int iRoom, int *pWidth, int *pHeight);	//False: its text is shown instead.
+	bool ImageBox(HTMLNODE *pNode, int iRoom, int *pWidth, int *pHeight);	//False: its text is displayed instead.
 	void Label(HTMLNODE *pNode, TextBuffer *pOut);							//The text of a picture or a frame.
 	void StartLine(FLOW *pFlow);
 	void EndLine(FLOW *pFlow, uint uAlign);

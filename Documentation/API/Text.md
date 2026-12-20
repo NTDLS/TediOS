@@ -1,6 +1,6 @@
 # Text and numbers
 
-There is no standard library. These files in `Source/Common` have what programs need of one. Every program gets them, only the headers have
+There is no standard library. These files in `Source/Common` have what applications need of one. Every application gets them, only the headers have
 to be included.
 
 | Header | What it has |
@@ -33,7 +33,7 @@ extern "C" int ProgramMain(void)
 
 | Function | What it does |
 |---|---|
-| `printf(sFormat, ...)` | To the screen of the program, and the log |
+| `printf(sFormat, ...)` | To the screen of the application, and the log |
 | `vsnprintf(sOut, uMaxSize, sFormat, args)` | `snprintf()` for a function that has a `...` itself |
 | `snprintf(sOut, uMaxSize, sFormat, ...)` | To a buffer, never more than `uMaxSize` with the 0. Returns the length of the whole text: it was cut off if that is `uMaxSize` or more |
 | `FormatText(Writer, pContext, sFormat, args)` | Calls `Writer(sText, pContext)`, a `TEXTWRITER`, with pieces of the text. For a `printf()` of your own |
@@ -99,7 +99,7 @@ left out.
 
 `KILOBYTE`, `MEGABYTE`, `GIGABYTE`, `TERABYTE` and `PETABYTE` are numbers of bytes. The last two are 64 bits.
 
-To take the arguments of the program apart, [NextArgument()](Programs.md#arguments) is easier than `GetNextToken()`.
+To take the arguments of the application apart, [NextArgument()](Programs.md#arguments) is easier than `GetNextToken()`.
 
 ## Float.H
 

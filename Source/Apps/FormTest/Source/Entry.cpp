@@ -29,7 +29,7 @@ public:
 		this->SetCanMaximize(false);
 		this->SetClientSize(300, 120);
 
-		this->Prompt.SetText("A password, shown as stars:");
+		this->Prompt.SetText("A password, displayed as stars:");
 		this->Prompt.SetLocation(12, 12);
 		this->Password.SetBounds(12, 36, 276, 24);
 		this->Password.SetPasswordChar('*');
@@ -63,7 +63,7 @@ public:
 	MainForm(void)
 	{
 		char sTitle[64];
-		snprintf(sTitle, sizeof(sTitle), "Forms test, program %u", GetProgramId());
+		snprintf(sTitle, sizeof(sTitle), "Forms test, process %u", GetProgramId());
 		this->SetText(sTitle);
 		this->SetSize(460, 320);
 		this->SetMinimumSize(320, 240);
@@ -303,7 +303,7 @@ extern "C" int ProgramMain(void)
 {
 	MainForm Main;
 	const int iResult = Application::Run(&Main);
-	printf("FormTest %u: ended\n", GetProgramId());
+	printf("FormTest %u: exited\n", GetProgramId());
 	return iResult;
 }
 

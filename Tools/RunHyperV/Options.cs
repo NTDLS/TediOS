@@ -3,9 +3,9 @@ namespace RunHyperV
     /// <summary>The command line, and the files that follow from it.</summary>
     internal sealed class Options
     {
-        private const int DefaultCpus = 4;      //So that programs run on several CPUs at once.
+        private const int DefaultCpus = 4;      //So that processes run on several CPUs at once.
 
-        /// <summary>The folder with the files of the machine, Emulators\HyperV.</summary>
+        /// <summary>The directory with the files of the machine, Emulators\HyperV.</summary>
         public required string Folder { get; init; }
 
         public string Name { get; private set; } = "TediOS";

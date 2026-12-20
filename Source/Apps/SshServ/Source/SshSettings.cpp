@@ -53,7 +53,7 @@ SshSettings::~SshSettings(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Without the file it stays empty, and everything has its default. False after showing what is wrong in it.
+//Without the file it stays empty, and everything has its default. False after displaying what is wrong in it.
 static bool LoadData(DataDocument *pData, const char *sFile)
 {
 	char sPath[PROGRAM_MAX_PATH];
@@ -124,7 +124,7 @@ static bool FromHex(const char *sHex, byte *pOut, uint uBytes)
 	return true;
 }
 
-//Writes a whole file, with its folder if that is not there yet.
+//Writes a whole file, with its directory if that is not there yet.
 static bool WriteText(const char *sFile, const char *sText)
 {
 	char sPath[PROGRAM_MAX_PATH];
@@ -186,7 +186,7 @@ bool SshSettings::LoadHostKey(void)
 	char sText[512];
 	Ed25519::MakeKeys(Public, this->Key);
 	ToHex(this->Key, sizeof(this->Key), sHex);
-	snprintf(sText, sizeof(sText), "# The secret key by which clients know this computer again. Who has it can pretend to be this computer.\r\n"
+	snprintf(sText, sizeof(sText), "# The secret key by which clients know this system again. Who has it can pretend to be this system.\r\n"
 		"key: %s\r\n", sHex);
 	if(!WriteText(HOST_KEY_FILE, sText))
 	{

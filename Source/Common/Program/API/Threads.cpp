@@ -3,7 +3,7 @@
 #define _API_THREADS_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Threads of a program, see Threads.h.
+    Threads of a process, see Threads.h.
     A new thread gets one block from the heap: a THREADSTART at its start, its stack after it. The kernel starts the
         thread at ThreadEntry(THREADSTART *) with rsp at the top of that block, where CreateThread() put a return address
         that is never used, as if ThreadEntry() had been called. WaitThread() frees the block once the thread ended.

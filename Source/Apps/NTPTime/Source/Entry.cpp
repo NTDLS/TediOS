@@ -4,8 +4,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Asks a time server for the time, over UDP with NTP: "NTPTIME [server]". Without one, it is the server of
-        AppData\NTPTime\Settings.yaml. Shows it in the time zone of System\Preferences.yaml, next to the clock of this
-        computer.
+        AppData\NTPTime\Settings.yaml. Displays it in the time zone of System\Preferences.yaml, next to the clock of this
+        system.
 
     The question is 48 bytes, with the version and mode in the first one. The answer has the time at which the server
         sent it at byte 40: seconds since 1900, big endian.
@@ -29,7 +29,7 @@
 #define SERVER_SIZE			256
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Copies the server of the settings. False after showing what is wrong in them.
+//Copies the server of the settings. False after displaying what is wrong in them.
 static bool ReadServer(char *sOut, uint uSize)
 {
 	DataDocument Settings;
@@ -147,7 +147,7 @@ extern "C" int ProgramMain(void)
 	printf("\nTime server  : ");
 	PrintServerTime(uNtp - NTP_TO_UNIX);
 	printf(" (stratum %u, %u ms round trip)\n", Packet[1], uRoundTrip);
-	printf("This computer: ");
+	printf("This system: ");
 	PrintDate();
 	printf(" ");
 	PrintTime();

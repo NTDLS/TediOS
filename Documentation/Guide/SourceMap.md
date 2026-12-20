@@ -21,28 +21,28 @@ Tools                            The tools for Windows, in C#
 
 ## Source\Apps\Kernel\Source
 
-| Folder | What is in it |
+| Directory | What is in it |
 |---|---|
-| `Core` | The processor, memory, programs, threads, system calls, the start |
+| `Core` | The processor, memory, applications, threads, system calls, the start |
 | `Drivers` | The screen, keyboard, mouse, timer, serial ports, disks |
 | `FileSystems` | The [Simple File System](../Kernel/SFS-Format.md), the one of CDs, and open files |
 | `HyperV` | The mouse, heartbeat and shutdown of [Hyper-V](../Kernel/HyperV.md) |
 | `Network` | Network cards and TCP/IP |
-| `Desktop` | Desktops: the windows of several programs on one screen |
+| `Desktop` | Desktops: the windows of several applications on one screen |
 
 See [Kernel](../Kernel/README.md).
 
 ## Source\Apps
 
-[Programs](Programs.md) describes each of them. Like all programs, the shell runs in user mode.
+[Applications](Programs.md) describes each of them. Like all applications, the shell runs in user mode.
 
 ## Source\Common
 
-Compiled into every program, and most of it into the kernel:
+Compiled into every application, and most of it into the kernel:
 
 | File | What is in it | Page |
 |---|---|---|
-| `SysCall.H` | The contract between the kernel and the programs: every system call, structure and constant | [System calls](../API/SystemCalls.md) |
+| `SysCall.H` | The contract between the kernel and the applications: every system call, structure and constant | [System calls](../API/SystemCalls.md) |
 | `SFSFormat.H` | What is on a disk, for the kernel, `scandisk` and `defrag` | [Simple File System](../Kernel/SFS-Format.md) |
 | `STDLib`, `String`, `sprintf`, `float`, `Math`, `VAList.H`, `Types.h` | What a standard library would have | [Text and numbers](../API/Text.md) |
 | `setjmp`, `memcpy.S`, `memset.S`, `memmove.S` | Parts in assembly | |
@@ -51,17 +51,17 @@ Compiled into every program, and most of it into the kernel:
 | `OS.h` | `OS_NAME` and `OS_VERSION` | |
 | `Toolchain.bat`, `BuildProgram.bat` | For the build | [Building](Building.md) |
 
-Libraries, which a program names in its `Build.bat`:
+Libraries, which an application names in its `Build.bat`:
 
-| Folder | What is in it | Page |
+| Directory | What is in it | Page |
 |---|---|---|
-| `Program` | `Start.asm` and `link.ld` of every program, and `API`. Always there, not named | [API](../API/README.md) |
+| `Program` | `Start.asm` and `link.ld` of every application, and `API`. Always there, not named | [API](../API/README.md) |
 | `Forms` | Forms and controls | [Forms](../Forms/README.md) |
 | `Imaging` | PNG and BMP pictures, icons | [Imaging](../Libraries/Imaging.md) |
 | `ImageWriter` | Saving pictures | [Imaging](../Libraries/Imaging.md#saving) |
 | `Data` | JSON, YAML and XML | [Data](../Libraries/Data.md) |
 | `DiskTools` | `DiskChecker` finds and repairs problems on a disk, and knows which file has each block | [Checking a disk](../Kernel/SFS-Format.md#checking-a-disk) |
-| `TextUI` | `TextScreen`, the base of full screen programs in text mode: buttons, boxes and a progress bar, like the tools of MS-DOS | [scandisk](Programs.md#scandisk), [defrag](Programs.md#defrag) |
+| `TextUI` | `TextScreen`, the base of full screen applications in text mode: buttons, boxes and a progress bar, like the tools of MS-DOS | [scandisk](Programs.md#scandisk), [defrag](Programs.md#defrag) |
 | `Zip`, `Zlib` | Zip files. [zlib](https://zlib.net/) is from others, unchanged | [Zip](../Libraries/Zip.md) |
 | `Game` | What games need | [Game](../Libraries/Game.md) |
 | `Game3D` | 3D objects | [Game3D](../Libraries/Game3D.md) |
@@ -70,17 +70,17 @@ Libraries, which a program names in its `Build.bat`:
 | `SHA1` | SHA1 hashes | [Hashes](../Libraries/Hashes.md) |
 | `TweetNaCl` | Keys, signatures and passwords. [TweetNaCl](https://tweetnacl.cr.yp.to/) is from others, unchanged | [Crypto](../Libraries/Crypto.md) |
 | `Crypto` | SHA-256 and ChaCha20, also in the kernel | [Crypto](../Libraries/Crypto.md) |
-| `ServiceLog` | The log of a program in the background | [ServiceLog](../Libraries/README.md#the-log-of-a-service) |
-| `Associations` | Which program opens a file | [Associations](../Libraries/Associations.md) |
+| `ServiceLog` | The log of an application in the background | [ServiceLog](../Libraries/README.md#the-log-of-a-service) |
+| `Associations` | Which application opens a file | [Associations](../Libraries/Associations.md) |
 | `UI` | The whole screen, without forms | [UI](../Libraries/UI.md) |
 
-Each library is compiled in a folder of its own, so the names of its files never get in the way of those of a program.
+Each library is compiled in a directory of its own, so the names of its files never get in the way of those of an application.
 
 ## Tools
 
-| Folder | What it is |
+| Directory | What it is |
 |---|---|
-| `ProgramBuilder` | Compiles the kernel and the programs |
+| `ProgramBuilder` | Compiles the kernel and the applications |
 | `ImageBuilder` | Makes the CD and USB images, and the disks for Bochs |
 | `RunHyperV` | Starts TediOS in Hyper-V |
 | `SendFile` | Sends a file over a serial port |

@@ -111,7 +111,7 @@ static const char *Check(SYSNETINFO *pInfo, uint uAddressLine, uint uMaskLine, u
 	const uint uFirst = uIp >> 24;
 	if(uFirst == 0 || uFirst == 127 || uFirst >= 224 || (uHosts > 1 && ((uIp & uHosts) == 0 || (uIp & uHosts) == uHosts)))
 	{
-		return "a computer can not have this address";
+		return "a system can not have this address";
 	}
 	*pLine = uGatewayLine;
 	if(pInfo->uGateway && ((pInfo->uGateway ^ pInfo->uIp) & pInfo->uMask))
@@ -120,7 +120,7 @@ static const char *Check(SYSNETINFO *pInfo, uint uAddressLine, uint uMaskLine, u
 	}
 	if(pInfo->uGateway == pInfo->uIp)
 	{
-		return "the gateway can not be this computer";
+		return "the gateway can not be this system";
 	}
 	return NULL;
 }

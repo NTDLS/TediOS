@@ -7,7 +7,7 @@
         resized by its frame, minimized, maximized (or a double click on the title) and closed, each if it allows it.
     Its text is the title. Its bounds are on the desktop and include the frame, the children are in the client area.
     Set the border, the buttons and the layer before Show(). Show() opens the window and Close() closes it again, the
-        object stays. Application::Run(&Form) shows a form and handles the events until it is closed.
+        object stays. Application::Run(&Form) displays a form and handles the events until it is closed.
     Keys go to the control with the focus, then to OnKeyDown() of the form. Tab moves the focus, Enter clicks the
         AcceptButton, Escape the CancelButton and Alt+F4 closes the form.
 */
@@ -64,7 +64,7 @@ public:
 	Rect ContentRect(void);
 
 	bool Show(void);			//Opens it, or activates it if it is open. False if no window could be made.
-	//Shows it over pOwner, which takes no input until it is closed, and returns how it was closed: DIALOG_*. Other
+	//Displays it over pOwner, which takes no input until it is closed, and returns how it was closed: DIALOG_*. Other
 	//forms keep working meanwhile, also timers.
 	int ShowDialog(Form *pOwner);
 	void SetDialogResult(int iResult) { this->iDialogResult = iResult; this->Close(); }
@@ -96,16 +96,16 @@ protected:
 	virtual void OnPaint(Painter *pPainter);
 	virtual void OnTextChanged(void);		//Also the title of the window.
 	//For the owner of the desktop, like a taskbar: a window was created, closed, changed its title or state, or was
-	//activated. Every form of the program gets it. Desktop::List() tells what the windows are now.
+	//activated. Every form of the application gets it. Desktop::List() tells what the windows are now.
 	virtual void OnDesktopChanged(uint uWindow);
 	//Only for the owner of the desktop: the Windows key was pressed, in any window.
 	virtual void OnMenuKey(void);
-	//A console that the program hosts changed, uProgramId runs on it. Give it to ConsoleView::ConsoleChanged().
+	//A console that the application hosts changed, uProgramId runs on it. Give it to ConsoleView::ConsoleChanged().
 	virtual void OnConsoleChanged(uint uProgramId);
 
 	//Drag and drop in the form. A handler of ItemDrag calls DoDragDrop(): until the button is released, the control
 	//under the mouse that allows a drop gets DragOver, where SetDragEffect() says what a drop there does. When the
-	//button is released with an effect, it gets DragDrop. Esc stops it. With the right button, DragDrop usually shows a
+	//button is released with an effect, it gets DragDrop. Esc stops it. With the right button, DragDrop usually displays a
 	//menu to choose what to do, at DragX() and DragY().
 	void DoDragDrop(Control *pSource);
 	Control *DragSource(void) { return this->pDragSource; }		//Also during DragDrop.
@@ -200,7 +200,7 @@ private:
 	Rect rGrab;				//The bounds when it was grabbed.
 	uint uLastTitleClick;	//For a double click.
 
-	Form *pNextForm;		//All forms of the program, see Application.cpp.
+	Form *pNextForm;		//All forms of the application, see Application.cpp.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

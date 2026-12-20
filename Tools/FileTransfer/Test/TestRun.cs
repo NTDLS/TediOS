@@ -170,7 +170,7 @@ namespace FileTransfer.Test
             Check(c.IsConnected && (await c.ListAsync(Root)).Count == 3, "the connection still works after cancelling");
         }
 
-        /// <summary>Folders, copy, rename, move, also to another disk if there is one that can be written.</summary>
+        /// <summary>Directories, copy, rename, move, also to another disk if there is one that can be written.</summary>
         private async Task FoldersAsync(TediConnection c, IReadOnlyList<RemoteDisk> disks)
         {
             byte[] data = RandomBytes(300_000, 1);
@@ -180,8 +180,8 @@ namespace FileTransfer.Test
             await c.CreateFolderAsync(Root + @"\SUB\DEEP");
             await c.UploadAsync(new MemoryStream(data), Root + @"\SUB\DEEP\A.BIN", false);
             await c.CopyAsync(Root + @"\SUB", Root + @"\SUB2");
-            Check((await c.HashAsync(Root + @"\SUB2\DEEP\A.BIN")).SequenceEqual(SHA1.HashData(data)), "copied a folder with everything in it");
-            await ExpectAsync(RemoteError.IntoItself, "copy a folder into itself", () => c.CopyAsync(Root + @"\SUB", Root + @"\SUB\X"));
+            Check((await c.HashAsync(Root + @"\SUB2\DEEP\A.BIN")).SequenceEqual(SHA1.HashData(data)), "copied a directory with everything in it");
+            await ExpectAsync(RemoteError.IntoItself, "copy a directory into itself", () => c.CopyAsync(Root + @"\SUB", Root + @"\SUB\X"));
             await ExpectAsync(RemoteError.Exists, "copy onto something", () => c.CopyAsync(Root + @"\SUB", Root + @"\SUB2"));
 
             await c.MoveAsync(file, Root + @"\RENAMED.BIN");
@@ -209,16 +209,16 @@ namespace FileTransfer.Test
             var readOnly = disks.FirstOrDefault(d => d.ReadOnly);
             if (readOnly != null)
             {
-                await ExpectAsync(RemoteError.ReadOnly, $"create a folder on {readOnly.Root}", () => c.CreateFolderAsync(readOnly.Root + "TFTEST"));
+                await ExpectAsync(RemoteError.ReadOnly, $"create a directory on {readOnly.Root}", () => c.CreateFolderAsync(readOnly.Root + "TFTEST"));
             }
         }
 
         private async Task MistakesAsync(TediConnection c)
         {
-            await ExpectAsync(RemoteError.PathNotFound, "list a folder that is not there", () => c.ListAsync(@"C:\NOPE\NOPE"));
+            await ExpectAsync(RemoteError.PathNotFound, "list a directory that is not there", () => c.ListAsync(@"C:\NOPE\NOPE"));
             await ExpectAsync(RemoteError.BadRequest, "a path that is not complete", () => c.ListAsync(@"TFTEST"));
             await ExpectAsync(RemoteError.BadRequest, "delete a disk", () => c.DeleteAsync(@"C:\"));
-            await ExpectAsync(RemoteError.IsFolder, "download a folder", () => DownloadAsync(c, Root));
+            await ExpectAsync(RemoteError.IsFolder, "download a directory", () => DownloadAsync(c, Root));
         }
 
         /// <summary>The most clients at once, many bare connections, and a wrong password.</summary>
@@ -233,7 +233,7 @@ namespace FileTransfer.Test
                     more.Add(await TediConnection.ConnectAsync(_host, _port, _password));
                 }
                 var lists = await Task.WhenAll(more.Select(m => m.ListAsync(Root)));
-                Check(lists.All(l => l.Count == lists[0].Count), "8 clients at once, each lists the folder");
+                Check(lists.All(l => l.Count == lists[0].Count), "8 clients at once, each lists the directory");
                 Check((await c.GetSystemAsync()).Clients == 8, "the server counts 8 clients");
                 await ExpectAsync(RemoteError.TooManyOpen, "a ninth client", async () =>
                 {

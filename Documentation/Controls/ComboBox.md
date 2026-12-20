@@ -1,6 +1,6 @@
 # ComboBox
 
-`Forms/ComboBox.h`. Shows the item that is chosen, and opens a list of them all to choose another. The user can not type a text of their
+`Forms/ComboBox.h`. Displays the item that is chosen, and opens a list of them all to choose another. The user can not type a text of their
 own in it. Everything of [Control](Control.md) works on it.
 
 ## Example
@@ -63,7 +63,7 @@ extern "C" int ProgramMain(void)
 | `SetSelectedIndex(iIndex)`, `SelectedIndex()` | The item that is chosen, -1 for none |
 | `SelectedText()` | Its text, `""` for none |
 | `Open()`, `CloseList()`, `IsOpen()` | The list |
-| `SelectedIndexChanged` | Event: another item was chosen, by the user or by the program |
+| `SelectedIndexChanged` | Event: another item was chosen, by the user or by the application |
 
 The icons are the `ICON_*` of [Painter](../Forms/Painter.md#icons).
 
@@ -91,6 +91,6 @@ In the open list:
 
 | Constant | Where | Value | Meaning |
 |---|---|---|---|
-| `COMBOBOX_MAX_ROWS` | `ComboBox.h` | 8 | The most items that the open list shows at once. It scrolls when there are more |
+| `COMBOBOX_MAX_ROWS` | `ComboBox.h` | 8 | The most items that the open list displays at once. It scrolls when there are more |
 | `ARROW_WIDTH` | `ComboBox.cpp` | 20 | The width of the part with the arrow |
 | `REOPEN_TIME` | `ComboBox.cpp` | 250 | Milliseconds. A click on the control that closed the list does not open it again within this time |

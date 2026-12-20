@@ -6,7 +6,7 @@
     Decides which blocks of a disk have to move where, and moves them, one piece of at most 64 KB at a time. It has no screen of its
         own. It works on what DiskChecker found, which must be a disk without problems.
 
-    A full optimization goes through the disk from the start. First come the folders, then the files in the order that they are in
+    A full optimization goes through the disk from the start. First come the directories, then the files in the order that they are in
         now, so a disk that is already in order is left alone. What is in the way moves to the free space after the last file.
     Unfragmenting only moves each file that is in pieces to a free space that is large enough. That is quicker, but leaves gaps.
     Between two moves everything on the disk is complete, so it can stop at any time.
@@ -29,19 +29,19 @@ enum {
 enum {
 	STEP_MORE = 0,		//Call it again. See LastMove().
 	STEP_DONE,
-	STEP_CHANGED,		//Another program has written to the disk: check it and start again.
-	STEP_IN_USE,		//A program has a file open. Step() can be called again.
+	STEP_CHANGED,		//Another application has written to the disk: check it and start again.
+	STEP_IN_USE,		//An application has a file open. Step() can be called again.
 	STEP_FAILED			//See ErrorText().
 };
 
 //How the disk is now.
 typedef struct _tag_Optimizer_Analysis {
-	uint uItems;		//Files and folders that have blocks.
+	uint uItems;		//Files and directories that have blocks.
 	uint uFragmented;	//Those that are in more than one piece. Going around a bad block does not count.
 	uint uGaps;			//Free blocks before the last one in use.
 } ANALYSIS;
 
-//The place of one file or folder.
+//The place of one file or directory.
 typedef struct _tag_Optimizer_Item {
 	uint uFirstBlock;
 	uint uBlocks;

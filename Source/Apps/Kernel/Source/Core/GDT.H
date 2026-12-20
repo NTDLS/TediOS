@@ -11,7 +11,7 @@
 #define KERNEL_CODE_SELECTOR	0x08
 #define KERNEL_DATA_SELECTOR	0x10
 //	The "sysret" instruction needs the three of the user in this order.
-#define USER_CODE32_SELECTOR	0x1B //Would be for 32-bit programs. The entry is empty, so that a program can not use it.
+#define USER_CODE32_SELECTOR	0x1B //Would be for 32-bit processes. The entry is empty, so that a process can not use it.
 #define USER_DATA_SELECTOR		0x23 //Also in "Start.asm".
 #define USER_CODE_SELECTOR		0x2B //Also in "Start.asm".
 #define FIRST_TSS_SELECTOR		0x30 //Each CPU has a TSS, CPU n has FIRST_TSS_SELECTOR + (TSS_SELECTORS * n).

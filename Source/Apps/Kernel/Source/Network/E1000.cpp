@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Intel PRO/1000 cards (e1000): the 82540 and its close relatives, which QEMU, VirtualBox and Bochs emulate and many
-        older computers have.
+        older systems have.
 
     The registers are memory, but the card also has an I/O port window to them: the register's offset goes into IOADDR,
         then IODATA reads or writes it. That avoids mapping the card's memory. It reads and writes rings of descriptors in

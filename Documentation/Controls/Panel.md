@@ -54,7 +54,7 @@ extern "C" int ProgramMain(void)
 | Member | What it does |
 |---|---|
 | `SetBorderStyle(uBorder)` | One of the borders below |
-| `SetText(sText)` | The title, only shown with `PANELBORDER_GROUP` |
+| `SetText(sText)` | The title, only displayed with `PANELBORDER_GROUP` |
 | `ClientRect()` | Where its children are: inside the border |
 
 | Border | Value | How it looks | `ClientRect()` |

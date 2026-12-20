@@ -164,12 +164,12 @@ extern "C" void IRQ_Handler(struct regs *r)
     outportb(0x20, 0x20);
     Scheduler::LeaveInterrupt();
 
-    //A thread that the interrupt woke can run now, if the interrupt came from a program. In the kernel, it waits until the
-    //	kernel waits or returns to the program.
+    //A thread that the interrupt woke can run now, if the interrupt came from a process. In the kernel, it waits until the
+    //	kernel waits or returns to the process.
     if((r->cs & 3) == 3)
     {
         Scheduler::ReturnToProgram();
-        EndIfKilled(); //SYS_PROGRAM_KILL, also for a program that never makes a system call.
+        EndIfKilled(); //SYS_PROGRAM_KILL, also for a process that never makes a system call.
     }
 }
 

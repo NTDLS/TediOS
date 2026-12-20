@@ -216,7 +216,7 @@ bool FindProgram(const char *sName, char *sOut)
 			iLength++;
 		}
 
-		//The folder must be complete, like "C:\Programs". Others are skipped.
+		//The directory must be complete, like "C:\Programs". Others are skipped.
 		if(iLength >= 3 && sFolder[1] == ':' && sFolder[2] == '\\' && iLength + 1 + (int)strlen(sName) < PROGRAM_MAX_PATH)
 		{
 			int iOut = iLength;
@@ -303,7 +303,7 @@ bool FullPath(const char *sPath, char *sOut)
 	const char *sFolder = GetCurrentFolder();
 	uint uLength;
 
-	//Start with the drive, and the current folder unless the path starts at the root.
+	//Start with the drive, and the current directory unless the path starts at the root.
 	if(sPath[0] != '\0' && sPath[1] == ':')
 	{
 		sOut[0] = ToUpper(sPath[0]);
@@ -346,7 +346,7 @@ bool FullPath(const char *sPath, char *sOut)
 
 		if(uPart == 2 && sPath[0] == '.' && sPath[1] == '.')
 		{
-			//Remove the last folder, but never the drive.
+			//Remove the last directory, but never the drive.
 			while(uLength > 2 && sOut[--uLength] != '\\');
 			sOut[uLength] = '\0';
 		}
@@ -367,7 +367,7 @@ bool FullPath(const char *sPath, char *sOut)
 
 	if(uLength == 2)
 	{
-		strcpy(sOut + 2, "\\"); //The root folder.
+		strcpy(sOut + 2, "\\"); //The root directory.
 	}
 
 	return true;

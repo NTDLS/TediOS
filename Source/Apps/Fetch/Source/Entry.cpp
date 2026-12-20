@@ -3,7 +3,7 @@
 #define _FETCH_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Gets a web page or file over HTTP: "FETCH http://name[:port]/path [file]". Shows it on the screen, or saves it in a
+    Gets a web page or file over HTTP: "FETCH http://name[:port]/path [file]". Displays it on the screen, or saves it in a
         file. Only plain HTTP: HTTPS needs encryption that TediOS does not have.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -140,7 +140,7 @@ extern "C" int ProgramMain(void)
 		uint uStart = 0;
 		if(!bInBody)
 		{
-			//Collect the headers, then show the first line: the status.
+			//Collect the headers, then display the first line: the status.
 			for(; uStart < uBytes && !bInBody; uStart++)
 			{
 				if(uHeaderLength < MAX_HEADERS - 1)

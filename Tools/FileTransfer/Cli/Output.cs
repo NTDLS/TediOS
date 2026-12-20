@@ -4,7 +4,7 @@ namespace FileTransfer.Cli
 {
     /// <summary>
     /// What tft writes. Data, which was asked for, goes to the output always; Info, about what was done, only without
-    /// --quiet; errors go to the error output. The progress of a transfer shows on the error output, on one line that
+    /// --quiet; errors go to the error output. The progress of a transfer displays on the error output, on one line that
     /// is written over, only when that is the console.
     /// </summary>
     internal sealed class Output
@@ -89,7 +89,7 @@ namespace FileTransfer.Cli
             }
         }
 
-        /// <summary>Shows the bytes so far, at most five times a second; reported on the thread of the transfer.</summary>
+        /// <summary>Displays the bytes so far, at most five times a second; reported on the thread of the transfer.</summary>
         private sealed class TransferProgress : IProgress<long>
         {
             private readonly Output _output;

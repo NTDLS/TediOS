@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Math for games. Angles are in radians: PI is half a turn.
-    The CPU has instructions for these, a program needs no library for them. They take about a hundred cycles, so
+    The CPU has instructions for these, an application needs no library for them. They take about a hundred cycles, so
         keep the results of those that are needed for every pixel.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -16,7 +16,7 @@
 #define PI		3.14159265f
 #define TWO_PI	6.28318531f
 
-//For the small functions below. The programs are compiled without optimization, except for the files that ask for it, and
+//For the small functions below. The applications are compiled without optimization, except for the files that ask for it, and
 //	"inline" alone does nothing then.
 #define GAME_INLINE		inline __attribute__((always_inline))
 

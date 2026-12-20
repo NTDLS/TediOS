@@ -29,12 +29,12 @@ public:
 	bool GetEvent(MOUSEEVENT *pOut);			//Returns false if nothing has happened.
 	bool TakeEvent(MOUSEEVENT *pOut);			//Like GetEvent(), for whichever console is in front. For the desktops.
 
-	//The program that has the keyboard can capture the mouse: the pointer is hidden and stays where it is, and the program
+	//The process that has the keyboard can capture the mouse: the pointer is hidden and stays where it is, and the process
 	//	gets the movement itself.
-	bool Capture(bool bCapture);				//For the current program. Returns false if it is not possible.
-	bool GetMotion(MOUSEMOTION *pOut);			//Since the last time. False if the current program has not captured it.
-	void EndCapture(void);						//Another program gets the mouse.
-	uint Captor(void) { return this->uCaptor; }	//The program that captured it, 0 for none.
+	bool Capture(bool bCapture);				//For the current process. Returns false if it is not possible.
+	bool GetMotion(MOUSEMOTION *pOut);			//Since the last time. False if the current process has not captured it.
+	void EndCapture(void);						//Another process gets the mouse.
+	uint Captor(void) { return this->uCaptor; }	//The process that captured it, 0 for none.
 
 	bool HasEvent(void) { return this->uEvents > 0; }
 
@@ -62,7 +62,7 @@ private:
 	bool bReverseY;			//The mouse of Hyper-V reports up and down the other way around.
 	ushort uButtons;
 
-	volatile uint uCaptor;	//The program that captured it, 0 for none.
+	volatile uint uCaptor;	//The process that captured it, 0 for none.
 	int iMotionX;			//Since the last GetMotion().
 	int iMotionY;
 	bool bPointerBefore;	//It was visible before Capture().

@@ -5,7 +5,7 @@ namespace ImageBuilder
 {
     /// <summary>
     /// Creates a bootable CD: ISO 9660 with an El Torito boot record. File names are ISO 9660 level 2, but in lower case,
-    /// which TediOS also shows. The standard asks for upper case, but the CD driver of TediOS ignores the case.
+    /// which TediOS also displays. The standard asks for upper case, but the CD driver of TediOS ignores the case.
     /// </summary>
     internal sealed class CdImage
     {
@@ -55,7 +55,7 @@ namespace ImageBuilder
             BootLoader.SetFiles(_bootFile, SectorSize, files.GetFile(ImageFiles.KernelPath), files.GetFile(ImageFiles.ShellPath));
         }
 
-        /// <summary>Gives every folder and then every file its sectors. Returns how many the CD has.</summary>
+        /// <summary>Gives every directory and then every file its sectors. Returns how many the CD has.</summary>
         private int PlaceFiles()
         {
             int next = FirstFreeSector;
@@ -86,7 +86,7 @@ namespace ImageBuilder
             }
         }
 
-        /// <summary>The list of all folders, once in each byte order. Returns the size of one.</summary>
+        /// <summary>The list of all directories, once in each byte order. Returns the size of one.</summary>
         private int WritePathTables()
         {
             var little = new List<byte>();
@@ -109,7 +109,7 @@ namespace ImageBuilder
             }
             if (little.Count > SectorSize)
             {
-                throw new ImageException("There are too many folders.");
+                throw new ImageException("There are too many directories.");
             }
             little.CopyTo(_image, LittleTableSector * SectorSize);
             big.CopyTo(_image, BigTableSector * SectorSize);
@@ -178,10 +178,10 @@ namespace ImageBuilder
             BinaryPrimitives.WriteUInt32LittleEndian(table[12..], checksum);
         }
 
-        /// <summary>The entries of a folder, in whole sectors. An entry must not cross the end of a sector.</summary>
+        /// <summary>The entries of a directory, in whole sectors. An entry must not cross the end of a sector.</summary>
         private static byte[] GetFolderData(ImageFolder folder)
         {
-            //A name of 0 is the folder itself, and 1 the folder that contains it.
+            //A name of 0 is the directory itself, and 1 the directory that contains it.
             var parent = folder.Parent ?? folder;
             var data = new List<byte>();
             data.AddRange(GetRecord([0], folder.Start, folder.Size, true));
@@ -216,7 +216,7 @@ namespace ImageBuilder
             return GetRecord(Encoding.ASCII.GetBytes(name), file.Start, file.Data.Length, false);
         }
 
-        /// <summary>An entry in a folder.</summary>
+        /// <summary>An entry in a directory.</summary>
         private static byte[] GetRecord(byte[] name, int sector, int size, bool isFolder)
         {
             int length = 33 + name.Length;

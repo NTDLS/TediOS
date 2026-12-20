@@ -32,7 +32,7 @@ public:
 	void NewGame(uint uComputer, int iLevel);	//SIDE_*, the side that the computer plays.
 	void SetLevel(int iLevel) { this->iLevel = iLevel; }	//From the next move of the computer on.
 	void TakeBack(void);						//Also the answer of the computer.
-	void Hint(void);							//Shows a good move.
+	void Hint(void);							//Displays a good move.
 	void Flip(void);							//Looks at the board from the other side.
 
 	bool IsThinking(void) const { return this->Engine.IsThinking(); }
@@ -83,7 +83,7 @@ private:
 	int iPromoteFrom;							//The player has to choose a piece, -1 if not.
 	int iPromoteTo;
 	bool bHint;									//The computer thinks for the player.
-	MOVE uHint;									//To show.
+	MOVE uHint;									//To display.
 
 	MOVE uSliding;								//The move that can be seen, MOVE_NONE if there is none.
 	float fSlide;								//0 to 1.

@@ -21,7 +21,7 @@ com1: enabled=1, mode=file, dev="TediOS.log"
 #vgaromimage: file=VGABIOS-lgpl-latest
 
 # An ISA NE2000 at the usual port and interrupt, on the built-in network of Bochs ("slirp"): DHCP gives 10.0.2.15,
-# 10.0.2.2 is this computer and the way to the internet. slirp.conf forwards port 12424 of this computer to fileserv:
+# 10.0.2.2 is this system and the way to the internet. slirp.conf forwards port 12424 of this system to fileserv:
 #   tft -s 127.0.0.1:12424 ls C:\
 # For a PCI card instead, use these two lines (or slot1=e1000 and an "e1000:" line with the same settings):
 #   pci: enabled=1, chipset=i440fx, slot1=ne2k

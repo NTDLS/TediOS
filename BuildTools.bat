@@ -1,6 +1,6 @@
 @ECHO OFF
 REM Builds the tools for Windows, Tools\TOSTools.slnx, into Tools\Bin. The other batch files use them there:
-REM   ProgramBuilder.exe Compiles the kernel and the programs, for Build.bat and the Build.bat of each program.
+REM   ProgramBuilder.exe Compiles the kernel and the applications, for Build.bat and the Build.bat of each application.
 REM   ImageBuilder.exe   Creates the CD and the USB image, for Images\Build.bat, and the disks for Bochs.
 REM   RunHyperV.exe      Starts TediOS in Hyper-V, for Emulators\HyperV\Run.bat.
 REM   SendFile.exe       Sends a file to TediOS over a serial port, for SendFile.bat.

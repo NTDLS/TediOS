@@ -21,8 +21,8 @@
 
 #define LIFE_FREE			0		//The generator.
 #define LIFE_PLAYER			1		//The turn of the player.
-#define LIFE_COMPUTER		2		//Shows what the computer does.
-#define LIFE_GROWING		3		//Shows the next generation.
+#define LIFE_COMPUTER		2		//Displays what the computer does.
+#define LIFE_GROWING		3		//Displays the next generation.
 #define LIFE_WON			4
 #define LIFE_LOST			5
 #define LIFE_DRAW			6
@@ -33,7 +33,7 @@ public:
 
 	void NewGame(int iLevel);
 	void EndTurn(void);						//Of the player. Also with less than two changes.
-	void Hint(void);						//Shows a good turn.
+	void Hint(void);						//Displays a good turn.
 
 	void OpenGenerator(void);				//Goes on with the cells of the last time.
 	void Clear(void);
@@ -74,7 +74,7 @@ private:
 
 	uint uState;
 	LifeGrid Board;							//Of the game.
-	LifeGrid Before;						//The last generation, to show the change.
+	LifeGrid Before;						//The last generation, to display the change.
 	int iLevel;
 	int iGeneration;
 	LifePlayer Computer;

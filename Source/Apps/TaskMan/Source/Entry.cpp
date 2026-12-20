@@ -3,7 +3,7 @@
 #define _TASKMAN_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Task Manager: shows the programs that run and how busy the CPUs are. It can end a program, or bring it to the front.
+    Task Manager: displays the running processes and how busy the CPUs are. It can terminate a process, or bring it to the front.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -28,7 +28,7 @@ static const struct {
 	bool bRight;
 } gColumns[TASKFIELD_COUNT] = {
 	{ "Name", 0, false },
-	{ "Program", 136, false },
+	{ "Application", 136, false },
 	{ "Id", 48, true },
 	{ "State", 72, false },
 	{ "CPU", 64, true },
@@ -70,7 +70,7 @@ public:
 
 		ContextMenu *pView = this->Bar.Add("&View");
 		this->pEachItem = pView->Add("One chart for each &CPU", this, &TaskForm::OnEachCpu);
-		this->pAllItem = pView->Add("&Also programs without a window", this, &TaskForm::OnAll);
+		this->pAllItem = pView->Add("&Also processes without a window", this, &TaskForm::OnAll);
 		pView->AddSeparator();
 		for(int iItem = 0; iItem <= SPEED_PAUSED; iItem++)
 		{
@@ -216,7 +216,7 @@ private:
 		this->Saved.Save();
 	}
 
-	//Measures, and shows it.
+	//Measures, and displays it.
 	void OnTick(Component *pSender)
 	{
 		this->Running.Update();
@@ -279,7 +279,7 @@ private:
 		}
 		this->List.SelectTag(uSelected);
 		this->OnSelected(NULL);
-		snprintf(sText, sizeof(sText), "%d programs, %u threads", this->Running.Count(), uThreads);
+		snprintf(sText, sizeof(sText), "%d processes, %u threads", this->Running.Count(), uThreads);
 		this->Status.SetText(sText);
 	}
 
@@ -304,7 +304,7 @@ private:
 		const TASK *pTask = this->Selected();
 		if(pTask && this->Front.Enabled() && !Tasks::BringToFront(pTask))
 		{
-			MessageBox::Show(this, "This program has nothing to show.", "Bring to front", MB_OK, ICON_INFORMATION);
+			MessageBox::Show(this, "This application has nothing to display.", "Bring to front", MB_OK, ICON_INFORMATION);
 		}
 	}
 

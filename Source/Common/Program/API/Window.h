@@ -3,10 +3,10 @@
 #define _API_WINDOW_H_
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    A window on the desktop of the program, see Desktop.h. The program draws all of it, the kernel only shows it and
-        sends its events. Programs use the Forms library, not this.
-    The object closes the window when it is destroyed, or when the program ends. Make them on the stack, with new, or as
-        members, not as globals: a program runs no constructors or destructors of globals.
+    A window on the desktop of the application, see Desktop.h. The application draws all of it, the kernel only displays it and
+        sends its events. Applications use the Forms library, not this.
+    The object closes the window when it is destroyed, or when the process exits. Make them on the stack, with new, or as
+        members, not as globals: a process runs no constructors or destructors of globals.
 */
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -19,7 +19,7 @@ public:
 	Window(void);
 	~Window(void);
 
-	//A new window is hidden, draw it and then show it with SetState(WINDOWSTATE_NORMAL). Closes the one it had.
+	//A new window is hidden, draw it and then display it with SetState(WINDOWSTATE_NORMAL). Closes the one it had.
 	bool Create(int iX, int iY, uint uWidth, uint uHeight, const char *sTitle, uint uFlags = 0); //WINDOW_*
 	void Destroy(void);
 	bool IsOpen(void);
@@ -30,8 +30,8 @@ public:
 	bool SetTitle(const char *sTitle);
 	bool Activate(void);		//To the top, it gets the keys.
 
-	//The pixels of the whole window, Width() * Height() of 0x00RRGGBB. Change them, and then show that part with Draw().
-	//	The kernel uses the same memory, so another window that moves can show them before that. They move when the
+	//The pixels of the whole window, Width() * Height() of 0x00RRGGBB. Change them, and then display that part with Draw().
+	//	The kernel uses the same memory, so another window that moves can display them before that. They move when the
 	//	window gets a new size. NULL when closed.
 	uint *Pixels(void) { return this->pPixels; }
 	bool Draw(uint uX, uint uY, uint uWidth, uint uHeight);

@@ -4,8 +4,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     A UDP port, to send and receive datagrams. Every wait also stops when CTRL+C is pressed.
-    An object closes what it holds when it is destroyed, or when the program ends. Make them on the stack, with new,
-        or as members, not as globals: a program runs no constructors or destructors of globals.
+    An object closes what it holds when it is destroyed, or when the process exits. Make them on the stack, with new,
+        or as members, not as globals: a process runs no constructors or destructors of globals.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

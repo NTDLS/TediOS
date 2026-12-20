@@ -612,7 +612,7 @@ void HtmlParser::StartTag(void)
 	HTMLNODE *pNode = sStored ? this->NewNode(uTag, sStored) : NULL;
 	if(!pNode)
 	{
-		this->pAt = this->pEnd; //Without memory it shows what there is.
+		this->pAt = this->pEnd; //Without memory it displays what there is.
 		return;
 	}
 	bool bClosed;
@@ -645,7 +645,7 @@ void HtmlParser::StartTag(void)
 		this->pDocument->sBase = sHref ? sHref : "";
 	}
 
-	//A space after a block or a line break does not show, the layout takes care of that.
+	//A space after a block or a line break does not display, the layout takes care of that.
 	this->bLastSpace = this->bLastSpace && !(uFlags & (FLAG_BLOCK | FLAG_VOID));
 	if(uFlags & FLAG_RAW)
 	{

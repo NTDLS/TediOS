@@ -3,7 +3,7 @@
 #define _GAME_GAME_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The Game library: what games need on top of the Forms library. A program that uses it names the folder in its
+    The Game library: what games need on top of the Forms library. An application that uses it names the directory in its
         Build.bat, with the ones that it needs itself:
 
         BuildProgram.bat "%~dp0" NAME Forms Imaging Game
@@ -14,7 +14,7 @@
         Texture.h      A picture for a wall or a 3D object, that repeats.
         SnakeArt.h     Draws a snake, for Snake and Rattler Race.
         WorkerPool.h   Splits work over all CPUs.
-    Settings and best times are kept with the AppSettings of the program library.
+    Settings and best times are kept with the AppSettings of the application library.
     Objects in three dimensions are in "../Game3D".
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

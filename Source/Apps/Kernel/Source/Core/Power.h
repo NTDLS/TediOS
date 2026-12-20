@@ -3,10 +3,10 @@
 #define _POWER_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Shuts down when something outside of the programs asks for it: the power button, or Hyper-V.
+    Shuts down when something outside of the processes asks for it: the power button, or Hyper-V.
 
-    First every window is asked to close, as if its X was clicked, so that a program can save what is open. After CLOSE_TIME
-        the programs that still run are ended. Then no file is being written, and the computer turns off or restarts.
+    First every window is asked to close, as if its X was clicked, so that a process can save what is open. After CLOSE_TIME
+        the processes that still run are terminated. Then no file is being written, and the system turns off or restarts.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

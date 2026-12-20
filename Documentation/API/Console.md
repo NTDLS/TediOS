@@ -1,6 +1,6 @@
 # Console
 
-`API/Console.h`. The text screen of the program. Every program has one, also when it runs in *Cmd* or in the background.
+`API/Console.h`. The text screen of the application. Every application has one, also when it runs in *Cmd* or in the background.
 
 ```cpp
 #include "../../../Common/Program/API.h"
@@ -39,14 +39,14 @@ extern "C" int ProgramMain(void)
 | `FillLine(uX, uY, cChar, uLength)` | Writes a character a number of times |
 | `ClearLine(uX, uY, uLength)` | The same with spaces |
 | `TakeSnapshot()` | Keeps all that is on the screen, with the cursor and the color, as a `VIDEOSNAPSHOT` |
-| `RestoreSnapshot(pSnapshot)`, `DeleteSnapshot(pSnapshot)`, `RestoreAndDeleteSnapshot(pSnapshot)` | Shows it again, and frees it |
+| `RestoreSnapshot(pSnapshot)`, `DeleteSnapshot(pSnapshot)`, `RestoreAndDeleteSnapshot(pSnapshot)` | Displays it again, and frees it |
 
 ## printf()
 
 `Common/sprintf.H` has `printf(sFormat, ...)`. `Console.h` has one that starts at a place: `printf(uX, uY, sFormat, ...)`.
 [What the formats can be](Text.md#printf-and-snprintf) is less than in other systems.
 
-The numbers of the second one have to be `ushort` or a constant. The programs of TediOS start their text with `\n` and not end with it,
+The numbers of the second one have to be `ushort` or a constant. The applications of TediOS start their text with `\n` and not end with it,
 like `printf("\nDone.")`, since the prompt does the same.
 
 ## Colors
@@ -62,6 +62,6 @@ like `printf("\nDone.")`, since the prompt does the same.
 | `BROWN` | 6 | `YELLOW` | 14 |
 | `LIGHTGRAY` | 7 | `WHITE` | 15 |
 
-The shell uses `LIGHTGRAY` on `BLACK`. Put the color back before the program ends.
+The shell uses `LIGHTGRAY` on `BLACK`. Put the color back before the process exits.
 
-In graphics mode, text that is printed is there when the program goes back to text mode.
+In graphics mode, text that is printed is there when the application goes back to text mode.

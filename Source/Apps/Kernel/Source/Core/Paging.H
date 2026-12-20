@@ -3,7 +3,7 @@
 #define _PAGING_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Paging, protects the memory of the kernel from programs, and programs from each other.
+    Paging, protects the memory of the kernel from processes, and processes from each other.
 
     Every process has its own address space, with 4 levels of tables of 512 entries each. An entry of the first level is for
         512 GB, of the second for 1 GB, of the third for 2 MB, and of the last for a page of 4 KB. The first table stands for the
@@ -14,10 +14,10 @@
         - Physical memory is mapped at its own address, for the kernel only. What is not memory is not mapped: PCs with more than
             3 GB have a hole for their devices below 4 GB, and the rest of their memory above that.
         - The first page is not mapped at all, to catch the use of NULL pointers.
-        - The image and stack of the program are at PROGRAM_LOAD_ADDRESS, and its heap is at PROGRAM_HEAP_ADDRESS.
+        - The image and stack of the process are at PROGRAM_LOAD_ADDRESS, and its heap is at PROGRAM_HEAP_ADDRESS.
             Both are backed by any free physical pages. The unused space between the image and the stack is not
             mapped, so a stack that grows too large is caught.
-        - The pixels of the windows of the program are at PROGRAM_WINDOWS_ADDRESS. The kernel uses the same memory.
+        - The pixels of the windows of the process are at PROGRAM_WINDOWS_ADDRESS. The kernel uses the same memory.
         - The memory of the video card is at DEVICE_ADDRESS, for the kernel only.
 
     The kernel parts point to the same page tables in every address space, and all of those tables are made at the start, so
@@ -54,7 +54,7 @@ inline uint DeviceAddress(const volatile void *pMemory)
 bool Paging_Install(void);
 PAGEENTRY *Paging_KernelSpace(void);	//For the kernel threads.
 
-//Creates the address space of a new program, with a zeroed image and stack. The heap starts out empty. Returns NULL if
+//Creates the address space of a new process, with a zeroed image and stack. The heap starts out empty. Returns NULL if
 //	there is not enough memory.
 PAGEENTRY *Paging_CreateSpace(uintptr_t uImageEndAddress);
 //Frees an address space and all memory in it. It must not be the one in use.
@@ -64,10 +64,10 @@ void Paging_FreeSpace(PAGEENTRY *pSpace);
 //	address of the first new page or 0.
 uintptr_t Paging_GrowHeap(PAGEENTRY *pSpace, uintptr_t *pHeapEnd, uint uPages);
 
-//Memory that a program shares with the kernel, for the pixels of a window. The kernel has it at the address that this
-//	returns, where it is contiguous, and the program at *pProgramAddress. Zeroed. NULL if there is not enough memory.
+//Memory that a process shares with the kernel, for the pixels of a window. The kernel has it at the address that this
+//	returns, where it is contiguous, and the process at *pProgramAddress. Zeroed. NULL if there is not enough memory.
 void *Paging_MapShared(PAGEENTRY *pSpace, uint uBytes, uintptr_t *pProgramAddress);
-//Takes it away from the program and frees it. What is not taken away is freed with the address space.
+//Takes it away from the process and frees it. What is not taken away is freed with the address space.
 void Paging_UnmapShared(PAGEENTRY *pSpace, uintptr_t uProgramAddress, uint uBytes);
 
 //Makes the memory of a device available to the kernel. Returns its address, or NULL if that is not possible. There is only
@@ -77,10 +77,10 @@ void Paging_UnmapShared(PAGEENTRY *pSpace, uintptr_t uProgramAddress, uint uByte
 void *Paging_MapDevice(uintptr_t uPhysicalAddress, uint uBytes);
 
 //Makes one page of device registers available to the kernel at its own address, uncached, like the local APIC. Only
-//	before the first program: an address space gets the tables that the kernel has when it is created.
+//	before the first process: an address space gets the tables that the kernel has when it is created.
 void *Paging_MapRegisters(uintptr_t uPhysicalAddress);
 
-//Does the program have access to all of this memory?
+//Does the process have access to all of this memory?
 bool Paging_IsProgramRange(PAGEENTRY *pSpace, uintptr_t uAddress, uintptr_t uBytes);
 
 //The address that caused the last page fault.

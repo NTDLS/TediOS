@@ -6,7 +6,7 @@ namespace FileTransfer.Cli
         public const int Success = 0;
         public const int Usage = 1;         //A mistake in the command line or a script: nothing was tried.
         public const int Failed = 2;        //TediOS or Windows said no, or a transfer broke off. What came before is done.
-        public const int Connect = 3;       //No connection: the computer did not answer, or the password was wrong.
+        public const int Connect = 3;       //No connection: the system did not answer, or the password was wrong.
         public const int Cancelled = 130;   //Ctrl+C, like a shell gives.
     }
 

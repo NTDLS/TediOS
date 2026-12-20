@@ -14,7 +14,7 @@
             if(Zip.Extract(uIndex, "C:\\Restore") != ZIP_OK) ...
         }
 
-    A zip file can come from anywhere, so nothing in it is trusted: a name can not lead out of the folder, and a file never gets
+    A zip file can come from anywhere, so nothing in it is trusted: a name can not lead out of the directory, and a file never gets
         larger than the zip file says. A file is only put in place when all of it was read and its checksum matches: until then a
         file with that name stays as it was.
 */
@@ -43,13 +43,13 @@ public:
 
 	uint Open(const char *sPath);	//ZIP_*. The path must be complete.
 	void Close(void);
-	uint Count(void);				//Files and folders. Not every folder has to be in it.
+	uint Count(void);				//Files and directories. Not every directory has to be in it.
 	bool GetEntry(uint uIndex, ZIPENTRY *pOut);
 
 	//The path that Extract() uses. False if the name is not valid, or the path gets too long.
 	bool GetTarget(const ZIPENTRY *pEntry, const char *sFolder, char *sOut);
 
-	//Extracts it into sFolder, with the folders in its name, and replaces a file that is there. With NULL it only tests it.
+	//Extracts it into sFolder, with the directories in its name, and replaces a file that is there. With NULL it only tests it.
 	uint Extract(uint uIndex, const char *sFolder, ZIPPROGRESS Progress = NULL, void *pUser = NULL);
 
 private:
@@ -66,7 +66,7 @@ private:
 	byte *pDirectory;
 	uint *pOffsets;		//Where each entry is in pDirectory.
 	uint uCount;
-	uint uStart;		//Offsets in the zip file count from here: a program can be in front, which extracts it.
+	uint uStart;		//Offsets in the zip file count from here: an application can be in front, which extracts it.
 	uint uDataEnd;		//Where the directory starts, all files are before it.
 	byte *pIn;
 	byte *pOut;

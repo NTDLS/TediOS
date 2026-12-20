@@ -125,13 +125,13 @@ const char *FileSystem::ErrorText(uint uError)
 	{
 		case SFSERROR_NONE:				return "No error";
 		case SFSERROR_NO_DISK:			return "No formatted disk with that letter, use DiskMan to format one";
-		case SFSERROR_NOT_FOUND:		return "File or folder not found";
+		case SFSERROR_NOT_FOUND:		return "File or directory not found";
 		case SFSERROR_PATH_NOT_FOUND:	return "Path not found";
 		case SFSERROR_INVALID_NAME:		return "Invalid name";
 		case SFSERROR_EXISTS:			return "It already exists";
-		case SFSERROR_IS_FOLDER:		return "That is a folder";
-		case SFSERROR_NOT_FOLDER:		return "That is not a folder";
-		case SFSERROR_NOT_EMPTY:		return "The folder is not empty";
+		case SFSERROR_IS_FOLDER:		return "That is a directory";
+		case SFSERROR_NOT_FOLDER:		return "That is not a directory";
+		case SFSERROR_NOT_EMPTY:		return "The directory is not empty";
 		case SFSERROR_IN_USE:			return "It is in use";
 		case SFSERROR_READ_ONLY:		return "It is read-only";
 		case SFSERROR_DISK_FULL:		return "The disk is full";
@@ -142,10 +142,10 @@ const char *FileSystem::ErrorText(uint uError)
 		case SFSERROR_NO_DISC:			return "There is no CD in the drive";
 		case SFSERROR_NOT_SUPPORTED:	return "This kind of CD is not supported";
 		case SFSERROR_NOT_SAME_DISK:	return "It can only be moved on the same disk";
-		case SFSERROR_INTO_ITSELF:		return "A folder can not be moved or copied into itself";
+		case SFSERROR_INTO_ITSELF:		return "A directory can not be moved or copied into itself";
 		case SFSERROR_NO_MEMORY:		return "There is not enough memory";
 		case SFSERROR_CANCELED:			return "It was stopped";
-		case SFSERROR_CHANGED:			return "Another program has changed the disk";
+		case SFSERROR_CHANGED:			return "Another application has changed the disk";
 	}
 	return "Unknown error";
 }

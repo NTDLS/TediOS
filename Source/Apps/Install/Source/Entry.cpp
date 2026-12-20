@@ -4,10 +4,10 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Installs TediOS on a disk, so that the PC can start from it: "Install [disk]", the default is C:.
-        - The programs go to the folder Apps of the disk, which is created if needed. The shell is one of them.
-        - The folder System, with everything in it like the icons, goes to System of the disk. Only its AUTOEXEC.BAT,
+        - The applications go to the directory Apps of the disk, which is created if needed. The shell is one of them.
+        - The directory System, with everything in it like the icons, goes to System of the disk. Only its AUTOEXEC.BAT,
           Associations.yaml, Network.yaml and Preferences.yaml stay as they are if they are there: those are the user's.
-        - The folder AppData, with what programs start with like the shortcuts of Desktop, goes to AppData of the disk.
+        - The directory AppData, with what applications start with like the shortcuts of Desktop, goes to AppData of the disk.
           Only the files that are not there yet: the others are the user's now.
         - The kernel goes to \KERNEL.BIN.
         - The boot loader, boot\DISKBOOT.BIN, goes to the space that the disk reserves for it. This is done last, so the
@@ -87,7 +87,7 @@ static char FindSource(char cTarget)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Copies a file, and shows the error if it failed.
+//Copies a file, and displays the error if it failed.
 static bool CopyFile(const char *sSource, const char *sTarget)
 {
 	FILEOPERATION Operation;
@@ -126,7 +126,7 @@ static uint ReadSmallFile(const char *sPath, byte *pBuffer)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Creates the folder if it does not exist. Its parent must exist.
+//Creates the directory if it does not exist. Its parent must exist.
 static bool MakeFolder(const char *sFolder)
 {
 	SYSFILEINFO Info;
@@ -139,7 +139,7 @@ static bool MakeFolder(const char *sFolder)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Copies all programs. Returns false if it failed.
+//Copies all applications. Returns false if it failed.
 static bool CopyPrograms(const char *sSourceFolder, const char *sTargetFolder)
 {
 	char sSource[PROGRAM_MAX_PATH];
@@ -172,7 +172,7 @@ static bool CopyPrograms(const char *sSourceFolder, const char *sTargetFolder)
 		printf("Failed: %s\n", FileSystem::LastErrorText());
 		return false;
 	}
-	printf("Installed %u programs in %s\n", uFiles, sTargetFolder);
+	printf("Installed %u applications in %s\n", uFiles, sTargetFolder);
 	return true;
 }
 
@@ -190,7 +190,7 @@ static bool IsKept(const char *sName)
 	return false;
 }
 
-//Copies a folder with all files and folders in it. The target folder is created if needed. Counts the files.
+//Copies a directory with all files and directories in it. The target directory is created if needed. Counts the files.
 //bKeep: files that are there already stay as they are. Those of gKeep always do.
 static bool CopyFolder(const char *sSourceFolder, const char *sTargetFolder, uint *pFiles, bool bKeep)
 {
@@ -269,7 +269,7 @@ static bool Install(char cTarget, byte *pBuffer)
 	}
 	printf("\nInstalling from %c: on %c:\n", cSource, cTarget);
 
-	//The programs.
+	//The applications.
 	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, APPS_FOLDER);
 	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, APPS_FOLDER);
 	if(!MakeFolder(sTarget))
@@ -293,7 +293,7 @@ static bool Install(char cTarget, byte *pBuffer)
 	}
 	printf("Installed %u files in %s\n", uFiles, sTarget);
 
-	//What programs start with. A CD from before there was AppData has none.
+	//What applications start with. A CD from before there was AppData has none.
 	SYSFILEINFO Info;
 	uFiles = 0;
 	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, APPDATA_FOLDER);
@@ -334,7 +334,7 @@ static bool Install(char cTarget, byte *pBuffer)
 	printf("%c: now starts TediOS.\n", cTarget);
 	if(cTarget != DEFAULT_DISK)
 	{
-		printf("Type \"path %c:\\%s;%%PATH%%\" to start its programs from any folder.\n", cTarget, APPS_FOLDER);
+		printf("Type \"path %c:\\%s;%%PATH%%\" to start its applications from any directory.\n", cTarget, APPS_FOLDER);
 	}
 	return true;
 }

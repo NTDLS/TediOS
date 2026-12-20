@@ -4,7 +4,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     What the compiler needs for new, delete and virtual functions. new never returns NULL: when the memory is gone, the
-        program ends with a message, like a program in C++ ends with an exception that nobody catches. There are no
+        process exits with a message, like an application in C++ ends with an exception that nobody catches. There are no
         exceptions here, and a constructor would otherwise run on NULL.
     Global objects still get no constructors or destructors, see Window.h.
 */

@@ -3,9 +3,9 @@
 #define _SCHEDULER_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    SCHEDULER: runs programs at the times of AppData\Scheduler\Tasks.yaml, which has a cron expression for each.
+    SCHEDULER: runs applications at the times of AppData\Scheduler\Tasks.yaml, which has a cron expression for each.
         SCHEDULER             Runs the tasks until CTRL+C. AUTOEXEC.BAT has "start scheduler", for in the background.
-        SCHEDULER list        Shows the tasks, and when each one is next.
+        SCHEDULER list        Displays the tasks, and when each one is next.
         SCHEDULER run <name>  Runs a task now, whatever its time, and waits until it ends.
     It reads the file again when it changes. A file with a mistake is not used, the tasks before it stay.
 */
@@ -21,7 +21,7 @@
 
 #define TICK_TIME		500		//Milliseconds between looks at the clock.
 #define FILE_TIME		5000	//And at the file.
-#define MAX_LATE		60		//Minutes. A larger step is a clock that was set, not a computer that was busy.
+#define MAX_LATE		60		//Minutes. A larger step is a clock that was set, not a system that was busy.
 #define MAX_PROGRAMS	128
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -66,7 +66,7 @@ static void ShowTasks(TaskList *pTasks)
 	const Preferences Prefs;
 	const uint uNextWidth = Prefs.FileTimeWidth();
 	PrintTask("Name", "Next", uNextWidth, "Cron");
-	printf("Program\n");
+	printf("Application\n");
 	for(uint uTask = 0; uTask < pTasks->Count(); uTask++)
 	{
 		const TASK *pTask = pTasks->Task(uTask);
@@ -133,7 +133,7 @@ static void RunDue(TaskList *pTasks, TaskRunner *pRunner, const MINUTE *pLast, c
 		{
 			continue;
 		}
-		//Minutes that were missed while the computer was busy count too, all of them once.
+		//Minutes that were missed while the system was busy count too, all of them once.
 		const bool bDue = (iPassed > 0 && iPassed <= MAX_LATE) ? pTask->Cron.Next(pLast, &Next) && MinuteNumber(&Next) <= iNow : pTask->Cron.Matches(pNow);
 		if(bDue)
 		{
@@ -227,7 +227,7 @@ extern "C" int ProgramMain(void)
 	if(!bList && (strcmpi(sCommand, "run") != 0 || !NextArgument(&sArguments, sName, sizeof(sName))))
 	{
 		printf("SCHEDULER             Runs the tasks at their times, until CTRL+C.\n");
-		printf("SCHEDULER list        Shows the tasks, and when each one is next.\n");
+		printf("SCHEDULER list        Displays the tasks, and when each one is next.\n");
 		printf("SCHEDULER run <name>  Runs a task now.\n");
 		return 1;
 	}

@@ -1,6 +1,6 @@
 # The settings of Browser, read when it starts.
 
-# The first page: a file in this folder, or an address like http://example.com/.
+# The first page: a file in this directory, or an address like http://example.com/.
 home: Start.html
 
 # Words in the address box that are not an address are looked up here. %s is where they go. "" for no search.

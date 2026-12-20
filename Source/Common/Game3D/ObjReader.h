@@ -3,7 +3,7 @@
 #define _GAME3D_OBJREADER_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ObjReader: reads the text of an OBJ file into a Mesh, for Mesh::Load(). Nearly every 3D program can save this format:
+    ObjReader: reads the text of an OBJ file into a Mesh, for Mesh::Load(). Nearly every 3D application can save this format:
 
             v 1.0 0.0 0.0           A position, with its X, Y and Z.
             vt 0.5 0.5              A place in the texture. 0 0 is at its bottom left.

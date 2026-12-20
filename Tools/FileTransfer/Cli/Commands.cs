@@ -8,11 +8,11 @@ namespace FileTransfer.Cli
         private static readonly Dictionary<string, string> Usages = new()
         {
             ["disks"] = "disks",
-            ["ls"] = "ls <folder|pattern>",
+            ["ls"] = "ls <directory|pattern>",
             ["info"] = "info <path>",
             ["get"] = "get [-r] [-y|-n] [--verify] <remote...> [local]",
             ["put"] = "put [-r] [-y|-n] [--verify] <local...> <remote>",
-            ["mkdir"] = "mkdir <folder...>",
+            ["mkdir"] = "mkdir <directory...>",
             ["rm"] = "rm [-r] [-f] <path...>",
             ["mv"] = "mv [-y|-n] <from...> <to>",
             ["cp"] = "cp [-r] [-y|-n] <from...> <to>",
@@ -155,7 +155,7 @@ namespace FileTransfer.Cli
             }
         }
 
-        /// <summary>A folder, a file, or what a pattern matches: folders first, then by name.</summary>
+        /// <summary>A directory, a file, or what a pattern matches: directories first, then by name.</summary>
         private async Task ListAsync(string raw)
         {
             string path = RemotePaths.Normalize(raw);
@@ -206,7 +206,7 @@ namespace FileTransfer.Cli
             _output.Data($"Read-only: {(info.IsReadOnly ? "yes" : "no")}");
         }
 
-        /// <summary>Creates a folder and the folders it is in, as needed. A folder that is there is fine.</summary>
+        /// <summary>Creates a directory and the directories it is in, as needed. A directory that is there is fine.</summary>
         private async Task MakeFolderAsync(string path)
         {
             if (RemotePath.IsRoot(path))
@@ -218,7 +218,7 @@ namespace FileTransfer.Cli
             {
                 if (!info.IsFolder)
                 {
-                    throw new RemoteException(RemoteError.NotFolder, $"{path} is a file, not a folder.");
+                    throw new RemoteException(RemoteError.NotFolder, $"{path} is a file, not a directory.");
                 }
                 return;
             }
@@ -253,7 +253,7 @@ namespace FileTransfer.Cli
         }
 
         /// <summary>
-        /// mv and cp: one thing to a new name, or into a folder. Into a folder when the target is one, ends with \, or
+        /// mv and cp: one thing to a new name, or into a directory. Into a directory when the target is one, ends with \, or
         /// when there are several sources.
         /// </summary>
         private async Task MoveOrCopyAsync(CommandLine line, bool copy)
@@ -342,7 +342,7 @@ namespace FileTransfer.Cli
                         {
                             continue;
                         }
-                        throw new RemoteException(RemoteError.IsFolder, $"{item.Path} is a folder.");
+                        throw new RemoteException(RemoteError.IsFolder, $"{item.Path} is a directory.");
                     }
                     byte[] hash = await WithPath(item.Path, () => _connection.HashAsync(item.Path, _cancel));
                     _output.Data($"{Convert.ToHexStringLower(hash)}  {item.Path}");

@@ -10,12 +10,12 @@
 | `calloc(uCount, uSize)` | `uCount * uSize` bytes, all 0 |
 | `realloc(pAddress, uBytes)` | Makes it larger or smaller, and can move it. `pAddress` can be `NULL`. If it fails it returns `NULL`, and the old memory is still there |
 | `free(pAddress)` | Gives it back. `NULL` does nothing |
-| `new`, `new[]`, `delete`, `delete[]` | The same heap, with constructors and destructors. `new` never returns `NULL`: without memory, the program ends with a message |
+| `new`, `new[]`, `delete`, `delete[]` | The same heap, with constructors and destructors. `new` never returns `NULL`: without memory, the process exits with a message |
 
 Use `malloc()` when the size comes from outside, like a file, and tell the user when there is not enough. Use `new` for objects.
 
 Every address is a multiple of 16 (`BLOCK_ALIGNMENT` in `Heap.cpp`). The heap grows by at least 64 KB (`MIN_GROW_PAGES`, 16 pages) and does
-not give memory back to the kernel until the program ends. It can use all the memory that the PC has, and one block can be as large as that.
+not give memory back to the kernel until the process exits. It can use all the memory that the PC has, and one block can be as large as that.
 
 ## Ending
 
@@ -23,7 +23,7 @@ not give memory back to the kernel until the program ends. It can use all the me
 
 | Function | What it does |
 |---|---|
-| `Exit(iExitCode)` | Ends the program from anywhere. Destructors do not run |
+| `Exit(iExitCode)` | Terminates the process from anywhere. Destructors do not run |
 | `Abort(sReason)` | Ends it as crashed, with a message |
 | `Reboot()` | Restarts the PC, at once. Save and close files first |
 
@@ -61,4 +61,4 @@ extern "C" int ProgramMain(void)
 
 ## The version
 
-`Common/OS.h` has `OS_NAME` and `OS_VERSION`, which `ver` shows.
+`Common/OS.h` has `OS_NAME` and `OS_VERSION`, which `ver` displays.

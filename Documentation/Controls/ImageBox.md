@@ -1,6 +1,6 @@
 # ImageBox
 
-`Forms/ImageBox.h`. Shows an [Image](../Libraries/Imaging.md) that can be larger than the control, with zoom from 12% to 3200% and scroll
+`Forms/ImageBox.h`. Displays an [Image](../Libraries/Imaging.md) that can be larger than the control, with zoom from 12% to 3200% and scroll
 bars. ImageView and Paint use it. For a picture on a form, [Picture](Picture.md) is simpler. Everything of [Control](Control.md) works
 on it.
 
@@ -67,7 +67,7 @@ extern "C" int ProgramMain(void)
 
 | Member | What it does |
 |---|---|
-| `SetImage(pImage)`, `GetImage()` | What it shows. The program owns it. `NULL` shows nothing |
+| `SetImage(pImage)`, `GetImage()` | What it displays. The application owns it. `NULL` displays nothing |
 | `ImageChanged()` | Call it when the image has another size, or was loaded again |
 | `InvalidateImage(rPixels)` | Call it when only pixels changed: this part of the image, in pixels of the image, is drawn again |
 | `SetFit()`, `IsFit()` | All of the image is seen, made smaller when it has to be. It stays that way when the control changes size, until the zoom is set |
@@ -92,7 +92,7 @@ extern "C" int ProgramMain(void)
 
 ## Defaults
 
-A tab stop, 100%, no panning. Beside the image it is `COLOR_THUMB`. Transparent parts of the image show gray squares.
+A tab stop, 100%, no panning. Beside the image it is `COLOR_THUMB`. Transparent parts of the image display gray squares.
 
 ## Constants
 

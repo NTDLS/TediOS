@@ -44,7 +44,7 @@ BIOSCode:
 	pushfq
 	cli
 	mov [abs LOW(saved_rsp)], rsp
-	; The page tables of a program can be above 4 GB, where 32-bit code can not turn paging on again. Those of the kernel are
+	; The page tables of a process can be above 4 GB, where 32-bit code can not turn paging on again. Those of the kernel are
 	; below it, and have everything that is needed here.
 	mov rax, cr3
 	mov [abs LOW(saved_space)], rax
@@ -199,7 +199,7 @@ real_idt:							; The interrupt table of real mode is at address 0.
 
 ALIGN 8
 saved_rsp	dq 0
-saved_space	dq 0					; CR3 of the program or the kernel that calls the BIOS.
+saved_space	dq 0					; CR3 of the process or the kernel that calls the BIOS.
 BIOSKernelSpace	dq 0				; "BIOS.cpp" puts it here.
 saved_cr0	dd 0
 saved_cr3	dd 0

@@ -47,5 +47,5 @@ first, from the ace to the king of spades, hearts, diamonds and clubs, then the 
 
 ## CardForm
 
-Takes a `CARDFORM` with the name, the title, the help, the size of the table and the options of the game, like one or three cards at a time. `Run()` is the whole program. The number after the name of the
-program is the number of the game.
+Takes a `CARDFORM` with the name, the title, the help, the size of the table and the options of the game, like one or three cards at a time. `Run()` is the whole application. The number after the name of the
+application is the number of the game.

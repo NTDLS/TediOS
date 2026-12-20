@@ -3,7 +3,7 @@
 #define _CANVAS_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Draws pixels, lines, shapes and text in memory, and shows the result on the screen.
+    Draws pixels, lines, shapes and text in memory, and displays the result on the screen.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -287,7 +287,7 @@ bool Canvas::Show(int iX, int iY, int iRectWidth, int iRectHeight)
 {
 	if(!this->Clip(&iX, &iY, &iRectWidth, &iRectHeight))
 	{
-		return true; //There is nothing to show.
+		return true; //There is nothing to display.
 	}
 	return Graphics::Draw(this->pPixels, iX, iY, iRectWidth, iRectHeight);
 }

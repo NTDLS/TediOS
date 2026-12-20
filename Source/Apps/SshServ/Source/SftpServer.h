@@ -6,7 +6,7 @@
     SFTP: the files of TediOS for scp, sftp, WinSCP and others, on a channel of SSH. This is version 3 of the protocol, which is
         what all of them use (draft-ietf-secsh-filexfer-02), with the extensions of OpenSSH that are useful here.
 
-    Paths look like "/C:/Apps/EDIT.BXE": the root has the disks as its folders. "C:/Apps" and "C:\Apps" are good too, and one
+    Paths look like "/C:/Apps/EDIT.BXE": the root has the disks as its directories. "C:/Apps" and "C:\Apps" are good too, and one
         that does not start with a disk is on SFTP_START.
 
     Every request has a number, and gets one answer with that number. A client sends many without waiting for the answers, which
@@ -46,7 +46,7 @@ private:
 	typedef struct _tag_Open {
 		bool bUsed;
 		uint uNumber;		//Also in the handle that the client has, so that an old one is not another file.
-		File *pFile;		//NULL for a folder.
+		File *pFile;		//NULL for a directory.
 		bool bWrite;
 		bool bAppend;		//Everything is written at the end.
 		uint uPosition;		//Of the file, or for ReadFolder().
@@ -106,7 +106,7 @@ private:
 	uint uId;								//Of the request.
 	uint uNextNumber;
 	bool bGood;								//False when the client is gone.
-	OPEN *pOpen;							//The open files and folders. It grows.
+	OPEN *pOpen;							//The open files and directories. It grows.
 	uint uOpenCount;						//Entries, also those that are not in use.
 };
 

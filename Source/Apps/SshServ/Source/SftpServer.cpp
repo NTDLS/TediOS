@@ -68,7 +68,7 @@
 #define ATTR_MODE			0x04
 #define ATTR_TIME			0x08
 
-//Files of TediOS have no owner or rights, but clients show them. This is how Unix says it: folder or file, and what each kind of
+//Files of TediOS have no owner or rights, but clients display them. This is how Unix says it: directory or file, and what each kind of
 //	user can do.
 #define MODE_FOLDER			040755
 #define MODE_FILE			0100644
@@ -454,7 +454,7 @@ void SftpServer::FromUnix(uint uTime, SYSFILETIME *pOut)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Files:
 
-//The root and the disks are not entries of a file system, so they are folders if they can be read.
+//The root and the disks are not entries of a file system, so they are directories if they can be read.
 static bool GetInfo(const char *sPath, SYSFILEINFO *pOut)
 {
 	if(strlen(sPath) > ROOT_LENGTH)
@@ -763,7 +763,7 @@ void SftpServer::OnSetStat(bool bHandle)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Folders:
+//Directories:
 
 void SftpServer::OnOpenFolder(void)
 {
@@ -790,7 +790,7 @@ void SftpServer::OnOpenFolder(void)
 	}
 }
 
-//The disks are the folders of the root.
+//The disks are the directories of the root.
 static uint ReadDisks(uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
 {
 	SYSDISKINFO Disks[MAX_DISKS];
@@ -807,7 +807,7 @@ static uint ReadDisks(uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
 	return uCount;
 }
 
-//A line like that of "ls -l". Some clients show it as it is.
+//A line like that of "ls -l". Some clients display it as it is.
 static void MakeLine(const SYSFILEINFO *pInfo, char *sOut, uint uSize)
 {
 	const SYSFILETIME *pTime = &pInfo->Modified;
@@ -844,7 +844,7 @@ void SftpServer::OnReadFolder(void)
 	}
 	else if(uCount == 0)
 	{
-		this->SendStatus(STATUS_EOF, "The end of the folder");
+		this->SendStatus(STATUS_EOF, "The end of the directory");
 	}
 	else{
 		this->Begin(SFTP_NAME);
@@ -877,12 +877,12 @@ void SftpServer::OnMakeFolder(void)
 	const bool bMade = FileSystem::CreateFolder(sPath);
 	if(bMade)
 	{
-		this->pStream->LogChange("makes the folder", sPath);
+		this->pStream->LogChange("makes the directory", sPath);
 	}
 	this->SendResult(bMade);
 }
 
-//A folder has to be empty. Clients delete what is in it first.
+//A directory has to be empty. Clients delete what is in it first.
 void SftpServer::OnRemove(bool bFolder)
 {
 	char sPath[PROGRAM_MAX_PATH];
@@ -935,7 +935,7 @@ bool SftpServer::OnProgress(FILEOPERATION *pOperation)
 	return !((SftpServer *)pOperation->pUserData)->pStream->IsGone();
 }
 
-//bReplace: instead of a file that has the name already. Without it, that is an error. A folder is never replaced.
+//bReplace: instead of a file that has the name already. Without it, that is an error. A directory is never replaced.
 void SftpServer::OnRename(bool bReplace)
 {
 	char sFrom[PROGRAM_MAX_PATH];

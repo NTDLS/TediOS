@@ -3,14 +3,14 @@
 #define _API_PREFERENCES_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Preferences: the settings of the user that all programs share, like how the time is shown. They are lines "name: value" in
-        "System\Preferences.yaml". A program only reads them. Its own settings are in AppSettings.
+    Preferences: the settings of the user that all applications share, like how the time is displayed. They are lines "name: value" in
+        "System\Preferences.yaml". An application only reads them. Its own settings are in AppSettings.
 
             Preferences Prefs;						//Reads the file.
             char sTime[PREFERENCES_TEXT_SIZE];
             Prefs.FormatTime(&Time, false, sTime, sizeof(sTime));	//"04:47 PM"
 
-    A program with forms has one already: Application::Prefs(). It reads the file again when one of its windows is activated.
+    An application with forms has one already: Application::Prefs(). It reads the file again when one of its windows is activated.
 
     See Documentation/API/Preferences.md for the names.
 */
@@ -29,7 +29,7 @@ class Preferences {
 public:
 	Preferences(void);						//Reads it. Without the file, everything has its default.
 
-	//Reads the file again if it has changed, true if it did. Quick if not: a program that shows a clock can call it each second.
+	//Reads the file again if it has changed, true if it did. Quick if not: an application that displays a clock can call it each second.
 	bool Refresh(void);
 
 	const char *Get(const char *sName, const char *sDefault) const;	//Also the default when there is no value after the name.

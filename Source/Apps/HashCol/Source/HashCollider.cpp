@@ -7,7 +7,7 @@
         with the requested hash.
     The texts of one length are split by their first character, over one thread for each CPU. Each thread takes the
         next first character that no thread has taken yet, and tries every text that starts with it. The thread of the
-        program only waits for them, and shows how far they are. "abc" has the hash
+        application only waits for them, and displays how far they are. "abc" has the hash
         a9993e364706816aba3e25717850c26c9cd0d89d.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

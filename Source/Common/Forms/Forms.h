@@ -3,8 +3,8 @@
 #define _FORMS_H_
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The Forms library: forms and controls for programs on a desktop, see "Documentation/Forms/Design.md". A program
-        that uses it names the folder in its Build.bat, and Imaging, which it draws pictures with:
+    The Forms library: forms and controls for applications on a desktop, see "Documentation/Forms/Design.md". An application
+        that uses it names the directory in its Build.bat, and Imaging, which it draws pictures with:
         BuildProgram.bat "%~dp0" NAME Forms Imaging
 
         #include "../../../Common/Forms/Forms.h"

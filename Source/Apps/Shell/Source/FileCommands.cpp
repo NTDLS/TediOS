@@ -3,9 +3,9 @@
 #define _CFILES_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The shell commands for files and folders: Dir, Cd, Md, Rd, Type, Write, Copy and Del. Also starts programs.
+    The shell commands for files and directories: Dir, Cd, Md, Rd, Type, Write, Copy and Del. Also starts applications.
 
-    The kernel only understands complete paths, so this keeps track of the current folder.
+    The kernel only understands complete paths, so this keeps track of the current directory.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -28,7 +28,7 @@ FileCommands::FileCommands(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Makes sure that the current folder still exists, the disk could have been formatted. It is empty if there are no disks.
+//Makes sure that the current directory still exists, the disk could have been formatted. It is empty if there are no disks.
 void FileCommands::CheckFolder(void)
 {
 	SYSFILEINFO Info;
@@ -41,7 +41,7 @@ void FileCommands::CheckFolder(void)
 	if((this->sFolder[0] != '\0' && FileSystem::GetDisk(this->sFolder, &Disk)) || FileSystem::GetDisk("\\", &Disk))
 	{
 		snprintf(this->sFolder, sizeof(this->sFolder), "%c:\\", Disk.cIdentifier);
-		SetCurrentFolder(this->sFolder); //Programs start in it.
+		SetCurrentFolder(this->sFolder); //Applications start in it.
 	}
 	else{
 		this->sFolder[0] = '\0';
@@ -158,7 +158,7 @@ bool FileCommands::Confirm(const char *sQuestion, const char *sPath)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Returns false if this is not a command for files or folders.
+//Returns false if this is not a command for files or directories.
 bool FileCommands::Execute(const char *sCommand)
 {
 	char sName[MAX_PATH_SIZE];
@@ -222,10 +222,10 @@ bool FileCommands::Execute(const char *sCommand)
 			char sTarget[MAX_PATH_SIZE];
 			if(bIsRen)
 			{
-				//Only a new name, in the same folder, like the Ren of Windows.
+				//Only a new name, in the same directory, like the Ren of Windows.
 				if(IndexOf(sArg2, '\\') >= 0 || IndexOf(sArg2, '/') >= 0 || IndexOf(sArg2, ':') >= 0)
 				{
-					printf("\nRen only changes the name, use Move to move it to another folder.");
+					printf("\nRen only changes the name, use Move to move it to another directory.");
 					return true;
 				}
 				strcpy(sTarget, sPath);
@@ -259,7 +259,7 @@ bool FileCommands::Execute(const char *sCommand)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Runs a program from the current folder or a folder in PATH, or from another folder if the command contains a path.
+	Runs an application from the current directory or a directory in PATH, or from another directory if the command contains a path.
 		The extension is optional. Returns false if there is no such file. See FindProgram() in API.h.
 
 	With bStart, it runs at the same time on a console of its own, and this returns at once.
@@ -280,7 +280,7 @@ bool FileCommands::RunProgram(const char *sCommand, bool bStart, int *pExitCode)
 		sArguments++;
 	}
 
-	//On a desktop, a program with windows runs next to this one, like when Desktop starts it: the prompt comes back.
+	//On a desktop, an application with windows runs next to this one, like when Desktop starts it: the prompt comes back.
 	SYSDESKTOPINFO Info;
 	const bool bWindows = IsWindowProgram(sPath) && Desktop::GetInfo(&Info);
 	bStart = bStart || bWindows;
@@ -296,24 +296,24 @@ bool FileCommands::RunProgram(const char *sCommand, bool bStart, int *pExitCode)
 		case PROGRAM_EXITED:
 			if(bStart && !bWindows)
 			{
-				printf("\nStarted process with PID %u. Switch %u, Alt+F1 to swith back.", uId, uId);
+				printf("\nStarted process with PID %u. Switch %u, Alt+F1 to switch back.", uId, uId);
 			}
 			break;
-		case PROGRAM_CRASHED: //The kernel has already shown why.
+		case PROGRAM_CRASHED: //The kernel has already displayed why.
 		case PROGRAM_KILLED:
 			break;
 		case PROGRAM_FILE_ERROR:
 			this->PrintError(sPath);
 			break;
 		case PROGRAM_WRONG_VERSION:
-			printf("\nThis program was built for another version of TediOS. Run Install from the CD or the USB stick to update the programs.");
+			printf("\nThis application was built for another version of TediOS. Run Install from the CD or the USB stick to update the applications.");
 			break;
 		case PROGRAM_NO_MEMORY:
-			printf("\nThere is not enough memory to run this program.");
+			printf("\nThere is not enough memory to run this application.");
 			break;
 
 		default:
-			printf("\nThis file is not a program: ");
+			printf("\nThis file is not an application: ");
 			Console::PutS(sPath);
 			break;
 	}
@@ -388,7 +388,7 @@ void FileCommands::List(const char *sPath)
 	free(pInfo);
 
 	printf("\nFiles: %u (%s)", uFiles, FriendlySize(uBytes, sSize, sizeof(sSize), 2));
-	printf(", Folders: %u", uFolders);
+	printf(", Directories: %u", uFolders);
 	uint uFree;
 	if(FileSystem::GetFreeSpace(sPath, &uFree))
 	{
@@ -407,12 +407,12 @@ void FileCommands::ChangeFolder(const char *sPath)
 	}
 	else if(!(Info.uAttributes & FILEATTRIB_FOLDER))
 	{
-		printf("\nThat is not a folder: ");
+		printf("\nThat is not a directory: ");
 		Console::PutS(sPath);
 	}
 	else{
 		strcpy(this->sFolder, sPath);
-		SetCurrentFolder(this->sFolder); //Programs start in it.
+		SetCurrentFolder(this->sFolder); //Applications start in it.
 	}
 }
 
@@ -536,7 +536,7 @@ void FileCommands::Write(const char *sPath)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Renames or moves a file or folder, also to another disk. Moving to a folder keeps the name.
+//Renames or moves a file or directory, also to another disk. Moving to a directory keeps the name.
 void FileCommands::Move(const char *sSource, char *sTarget)
 {
 	SYSFILEINFO Info;
@@ -562,14 +562,14 @@ void FileCommands::Move(const char *sSource, char *sTarget)
 	{
 		::PrintError(&Operation);
 	}
-	this->CheckFolder(); //The current folder may have been moved.
+	this->CheckFolder(); //The current directory may have been moved.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void FileCommands::Copy(const char *sSource, char *sTarget)
 {
-	//Copying to a folder keeps the name.
+	//Copying to a directory keeps the name.
 	SYSFILEINFO Info;
 	if(FileSystem::GetFileInfo(sTarget, &Info) && (Info.uAttributes & FILEATTRIB_FOLDER))
 	{

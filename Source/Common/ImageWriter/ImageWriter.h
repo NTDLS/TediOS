@@ -14,7 +14,7 @@
     PNG keeps everything, also the alpha. BMP has no alpha: what is transparent gets mixed with white.
     A file that is there already is only replaced when the new one is complete.
 
-    It is not part of Imaging because it needs zlib, which only a few programs use. A program names all of them in its Build.bat:
+    It is not part of Imaging because it needs zlib, which only a few applications use. An application names all of them in its Build.bat:
         BuildProgram.bat "%~dp0" NAME Imaging ImageWriter Zip Zlib
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

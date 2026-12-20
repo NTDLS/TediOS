@@ -3,7 +3,7 @@
 #define _FILESERV_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    FILESERV: lets other computers manage the files of this one over the network, like FileTransfer on Windows. It runs
+    FILESERV: lets other systems manage the files of this one over the network, like FileTransfer on Windows. It runs
         until CTRL+C:
 
         FILESERV                    On port 2424, without a password.

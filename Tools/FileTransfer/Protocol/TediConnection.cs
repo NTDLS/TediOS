@@ -7,7 +7,7 @@ namespace FileTransfer.Protocol
 {
     /// <summary>
     /// A connection to FILESERV on TediOS. One request at a time: calls from several threads wait for each other.
-    /// A transfer holds the connection until it ends, so a program that browses during transfers opens a second one.
+    /// A transfer holds the connection until it ends, so an application that browses during transfers opens a second one.
     /// </summary>
     public sealed class TediConnection : IAsyncDisposable, IDisposable
     {
@@ -22,7 +22,7 @@ namespace FileTransfer.Protocol
         public uint ServerVersion { get; private set; }
         public bool IsConnected => _client?.Connected == true && _stream != null;
 
-        /// <summary>The longest wait for one answer. Copying or deleting a large folder on the server takes long.</summary>
+        /// <summary>The longest wait for one answer. Copying or deleting a large directory on the server takes long.</summary>
         public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromMinutes(5);
 
         public static async Task<TediConnection> ConnectAsync(string host, int port, string? password,
@@ -239,7 +239,7 @@ namespace FileTransfer.Protocol
         public Task CreateFolderAsync(string path, CancellationToken cancel = default)
             => RequestAsync(MessageType.CreateFolder, w => w.String(path), cancel);
 
-        /// <summary>A file, or a folder with everything in it.</summary>
+        /// <summary>A file, or a directory with everything in it.</summary>
         public Task DeleteAsync(string path, CancellationToken cancel = default)
             => RequestAsync(MessageType.Delete, w => w.String(path), cancel);
 
@@ -247,7 +247,7 @@ namespace FileTransfer.Protocol
         public Task MoveAsync(string from, string to, CancellationToken cancel = default)
             => RequestAsync(MessageType.Move, w => w.String(from).String(to), cancel);
 
-        /// <summary>Copies on the server, a folder with everything in it. "to" must not exist.</summary>
+        /// <summary>Copies on the server, a directory with everything in it. "to" must not exist.</summary>
         public Task CopyAsync(string from, string to, CancellationToken cancel = default)
             => RequestAsync(MessageType.Copy, w => w.String(from).String(to), cancel);
 

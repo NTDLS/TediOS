@@ -3,7 +3,7 @@
 #define _IMAGEVIEW_IMAGEVIEWFORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The window of ImageView: a menu bar, the picture in an ImageBox, and a status bar. The other pictures of the folder are looked up
+    The window of ImageView: a menu bar, the picture in an ImageBox, and a status bar. The other pictures of the directory are looked up
         each time, so ones that come or go meanwhile are no problem.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -34,7 +34,7 @@ public:
 
 private:
 	void Load(const char *sPath);		//A complete path.
-	void ShowOther(int iStep);			//The next picture of the folder (1) or the one before (-1), around the end.
+	void ShowOther(int iStep);			//The next picture of the directory (1) or the one before (-1), around the end.
 	void UpdateStatus(void);
 
 	void OnFileOpening(Component *pSender);

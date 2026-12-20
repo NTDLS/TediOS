@@ -30,7 +30,7 @@ typedef struct _tag_CardOption {
 } CARDOPTION;
 
 typedef struct _tag_CardFormInfo {
-	const char *sName;				//Of the folder in AppData.
+	const char *sName;				//Of the directory in AppData.
 	const char *sTitle;
 	const char *sHelp;				//How to play.
 	int iWidth;						//Of the table.
@@ -47,7 +47,7 @@ class CardForm : public Form {
 public:
 	CardForm(const CARDFORM *pInfo, CardGame *pRules);	//The rules may not be ready yet, they are used by Run().
 
-	int Run(void);					//The whole program, with the number of the game from the arguments.
+	int Run(void);					//The whole application, with the number of the game from the arguments.
 
 protected:
 	virtual void OnOption(int iValue) { }	//Before the cards are dealt.

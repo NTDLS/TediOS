@@ -1,6 +1,6 @@
 # ScrollBar
 
-`Forms/ScrollBar.h`. A bar with a thumb, for a control that shows part of something larger. `ListBox`, `TreeView`, `TextEditor`,
+`Forms/ScrollBar.h`. A bar with a thumb, for a control that displays part of something larger. `ListBox`, `TreeView`, `TextEditor`,
 `ImageBox` and `ConsoleView` have their own. Everything of [Control](Control.md) works on it.
 
 The value goes from 0 to `Maximum() - Page()`. `Maximum()` is how much there is, in lines or pixels, and `Page()` how much can be seen at
@@ -14,7 +14,7 @@ once.
 
 #define LINE_COUNT 100
 
-//Shows a hundred lines, and only draws those that can be seen.
+//Displays a hundred lines, and only draws those that can be seen.
 class LinesView : public Control {
 public:
 	LinesView(void)
@@ -87,7 +87,7 @@ extern "C" int ProgramMain(void)
 | `SetRange(iMaximum, iPage)` | How much there is, and how much can be seen |
 | `Maximum()`, `Page()` | Those two |
 | `IsNeeded()` | Not everything can be seen: `Maximum() > Page()` |
-| `SetValue(iValue)`, `Value()` | The first line or pixel that is shown. Kept inside the range. Does not raise `Scroll` |
+| `SetValue(iValue)`, `Value()` | The first line or pixel that is displayed. Kept inside the range. Does not raise `Scroll` |
 | `SetSmallChange(iChange)`, `SmallChange()` | What an arrow does. 1 by default |
 | `Scroll` | Event: the user changed `Value()` |
 

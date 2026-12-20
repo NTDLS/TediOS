@@ -10,8 +10,8 @@
 
     InputBox: asks for a line of text. sValue is what the box starts with, and gets what was typed if OK was clicked:
 
-            char sName[64] = "New folder";
-            if(InputBox::Show(this, "New folder", "The name of the folder:", sName, sizeof(sName))) ...
+            char sName[64] = "New directory";
+            if(InputBox::Show(this, "New directory", "The name of the directory:", sName, sizeof(sName))) ...
 
     Long lines of text are wrapped. The owner can be NULL.
 */

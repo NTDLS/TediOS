@@ -10,13 +10,13 @@
 
     Drag a window by its title bar, click inside it to change its color. Keys go to the active window:
         Arrows      Move it.
-        Tab         Activates the next window of this program.
-        A           Shows the version, or hides it again.
+        Tab         Activates the next window of this application.
+        A           Displays the version, or hides it again.
         C           Changes its color.
         M           Minimizes it.
-        R           Shows every window of the desktop again (only for the program that made the desktop).
+        R           Displays every window of the desktop again (only for the application that made the desktop).
         N           Starts another WINTEST on the same desktop.
-        Esc         Closes it. The program ends with its last window, or with CTRL+C.
+        Esc         Closes it. The process exits with its last window, or with CTRL+C.
     Every event is printed, which also puts it in the serial log.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -49,7 +49,7 @@ typedef struct _tag_Test_Window {
 	uint uColor;			//Index in gColors.
 	bool bActive;
 	bool bDragging;
-	bool bAbout;			//Shows the version.
+	bool bAbout;			//Displays the version.
 	int iGrabX;				//Where the title bar was grabbed, in the window.
 	int iGrabY;
 	char sTitle[32];
@@ -147,7 +147,7 @@ static void RestoreAll(void)
 	{
 		if(Info[uIndex].uState == WINDOWSTATE_MINIMIZED && !Desktop::SetState(Info[uIndex].uWindow, WINDOWSTATE_NORMAL))
 		{
-			printf("WinTest %u: window %u can not be restored by this program\n", GetProgramId(), Info[uIndex].uWindow);
+			printf("WinTest %u: window %u can not be restored by this application\n", GetProgramId(), Info[uIndex].uWindow);
 		}
 	}
 }
@@ -240,7 +240,7 @@ extern "C" int ProgramMain(void)
 		printf("There is no graphics mode for a desktop.\n");
 		return 1;
 	}
-	printf("WinTest %u: on the desktop of program %u, %u x %u\n", uId, Info.uOwnerId, Info.uWidth, Info.uHeight);
+	printf("WinTest %u: on the desktop of process %u, %u x %u\n", uId, Info.uOwnerId, Info.uWidth, Info.uHeight);
 	Graphics::GetFont(gFont);
 
 	TESTWINDOW Windows[WINDOW_COUNT];
@@ -323,7 +323,7 @@ extern "C" int ProgramMain(void)
 		}
 	}
 
-	printf("WinTest %u: ended\n", uId);
+	printf("WinTest %u: exited\n", uId);
 	return 0;
 }
 

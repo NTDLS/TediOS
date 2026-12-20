@@ -1,10 +1,10 @@
 @ECHO OFF
-REM Builds one program, called by the Build.bat of each program:
-REM   BuildProgram.bat <folder of the program> <name of the program> [folders in Common that it also uses, at most 7]
-REM The program goes to FileSystem\Apps, which has the place that it gets on the disks of TediOS.
-REM Like "Forms" for the programs with forms, or "UI" for the older graphical programs. All programs get the program library
+REM Builds one application, called by the Build.bat of each application:
+REM   BuildProgram.bat <directory of the application> <name of the application> [directories in Common that it also uses, at most 7]
+REM The application goes to FileSystem\Apps, which has the place that it gets on the disks of TediOS.
+REM Like "Forms" for the applications with forms, or "UI" for the older graphical applications. All applications get the application library
 REM and "Common". KERNEL is the kernel. Tools\ProgramBuilder does the work, and only compiles what has changed.
-REM When Build.bat in the root builds everything, BUILD_LIST is the file that it collects the programs in.
+REM When Build.bat in the root builds everything, BUILD_LIST is the file that it collects the applications in.
 IF DEFINED BUILD_LIST (
 	ECHO "%~1" %2 %3 %4 %5 %6 %7 %8 %9>>"%BUILD_LIST%"
 	EXIT /B 0

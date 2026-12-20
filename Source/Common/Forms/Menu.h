@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     MenuItem: one line of a menu, with its own Click event.
-    ContextMenu: a menu that pops up, shown on a right click of the control it is set on (Control::SetContextMenu()),
+    ContextMenu: a menu that pops up, displayed on a right click of the control it is set on (Control::SetContextMenu()),
         or by Show(). The menu owns its items:
 
             this->Menu.Add("Copy", this, &MainForm::OnCopy);
@@ -15,14 +15,14 @@
     Only one menu is open at a time. It closes when an item is chosen, on Escape, and on a click anywhere else.
     The arrow keys and Enter choose with the keyboard, and so does the letter after a "&" in the text of an item
         ("E&xit": X). SetShortcut() gives an item of a MainMenu a key that chooses it while the menu is closed, like
-        Ctrl+S: pItem->SetShortcut(KEY_S, KEYMOD_CTRL). The shortcut is shown at the right of the item.
+        Ctrl+S: pItem->SetShortcut(KEY_S, KEYMOD_CTRL). The shortcut is displayed at the right of the item.
     AddSubMenu() adds an item that opens another menu at its side, when the mouse is on it, on a click, or with the
         right arrow or Enter; the left arrow or Escape closes it again. The item owns that menu:
 
             ContextMenu *pRecent = this->Menu.AddSubMenu("Recent");
             pRecent->Add("Notes.txt", this, &MainForm::OnRecent);
 
-    SetImage() shows a picture of 16 pixels at the left of an item, like Icons::Get("Folder"). The item does not own
+    SetImage() displays a picture of 16 pixels at the left of an item, like Icons::Get("Directory"). The item does not own
         it: it must stay until the item is gone.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -102,7 +102,7 @@ public:
 	bool HandleShortcut(const KEYPRESS *pKey);		//Chooses the item with this shortcut. False if there is none.
 	bool WasJustClosed(void);						//By the click that is being handled now.
 
-	EventHandler Opening;	//Before it is shown: the time to enable, disable or check items.
+	EventHandler Opening;	//Before it is displayed: the time to enable, disable or check items.
 
 private:
 	friend class MenuPopup;
@@ -119,7 +119,7 @@ private:
 	MenuItem *pOpenItem;		//The item that opened it.
 	uint uClosedAt;
 	MenuItem *pFirst;
-	MenuPopup *pPopup;		//Made when it is shown the first time.
+	MenuPopup *pPopup;		//Made when it is displayed the first time.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

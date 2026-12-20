@@ -3,7 +3,7 @@
 #define _FORMS_SCROLLBAR_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ScrollBar: a bar with a thumb, for a control that shows part of something larger, like ListBox. The value goes from
+    ScrollBar: a bar with a thumb, for a control that displays part of something larger, like ListBox. The value goes from
         0 to Maximum() - Page(): Maximum is how much there is (lines, pixels), Page how much can be seen at once.
 
             this->Bar.SetRange(iLineCount, iVisibleLines);

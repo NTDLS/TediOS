@@ -3,14 +3,14 @@
 #define _FORMS_IMAGEBOX_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ImageBox: shows an Image that can be larger than the control, with zoom and scroll bars. ImageView and Paint use it. Picture.h is
+    ImageBox: displays an Image that can be larger than the control, with zoom and scroll bars. ImageView and Paint use it. Picture.h is
         the simple one, for a picture on a form.
 
             this->Box.SetPanning(true);
             this->Box.SetImage(&this->Photo);
 
-    The program owns the image. It calls ImageChanged() when the image has another size, and InvalidateImage() when only pixels
-        changed. Transparent parts show a pattern of gray squares.
+    The application owns the image. It calls ImageChanged() when the image has another size, and InvalidateImage() when only pixels
+        changed. Transparent parts display a pattern of gray squares.
     The wheel scrolls, and zooms with Ctrl. With SetPanning(true) it always zooms, and the left button drags the picture around.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -29,7 +29,7 @@ class ImageBox : public Control {
 public:
 	ImageBox(void);
 
-	void SetImage(Image *pImage);		//Owned by the program. NULL shows nothing.
+	void SetImage(Image *pImage);		//Owned by the application. NULL displays nothing.
 	Image *GetImage(void) { return this->pImage; }
 	void ImageChanged(void);			//It has another size, or is another picture.
 	void InvalidateImage(const Rect &rPixels);	//This part of the image has other pixels.
@@ -39,7 +39,7 @@ public:
 	void SetZoom(int iZoom);			//In eighths. The middle stays in the middle.
 	void ZoomIn(void);
 	void ZoomOut(void);
-	int Percent(void);					//The zoom as it is shown, also when it fits.
+	int Percent(void);					//The zoom as it is displayed, also when it fits.
 
 	void SetPanning(bool bPanning) { this->bPanning = bPanning; }
 

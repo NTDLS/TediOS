@@ -29,7 +29,7 @@ BiosDisks *BIOSDisks = NULL;
 #define COMPARE_SECTORS		2			//The superblock and the start of the boot loader, on an SFS disk.
 #define PATH_SIGNATURE		0xBEDD		//EDD 3.0: the information about the interface is there.
 
-//The cache. A call of the BIOS is slow, and the file system reads the same folders and the same part of its map often.
+//The cache. A call of the BIOS is slow, and the file system reads the same directories and the same part of its map often.
 #define LINE_SECTORS		16			//What is read at once, also when only a part is needed.
 #define LINE_BYTES			(LINE_SECTORS * BIOSDISK_SECTOR_SIZE)
 #define CACHE_LINES			64			//512 KB, only with a disk that is used through the BIOS.

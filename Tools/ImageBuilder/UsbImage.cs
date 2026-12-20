@@ -8,7 +8,7 @@ namespace ImageBuilder
     /// Creates a bootable USB stick: a disk with the Simple File System of TediOS, like a hard disk after "install" (see
     /// Documentation/Kernel/SFS-Format.md and Documentation/Kernel/Boot.md). The loader reads the file system, like on a hard disk. Once
     /// TediOS runs, it reads the stick through the BIOS (BiosDisks.cpp), like any other disk. Windows can not read it.
-    /// Every file and folder has the date 2000-01-01, and the UID of the disk comes from the contents of the files.
+    /// Every file and directory has the date 2000-01-01, and the UID of the disk comes from the contents of the files.
     /// </summary>
     internal sealed class UsbImage
     {
@@ -86,7 +86,7 @@ namespace ImageBuilder
         }
 
         /// <summary>
-        /// Gives everything its blocks, one after the other: each folder, then its files. The root comes first, so it gets the
+        /// Gives everything its blocks, one after the other: each directory, then its files. The root comes first, so it gets the
         /// block that the superblock says. Empty files have no blocks.
         /// </summary>
         private void PlaceFiles()
@@ -168,7 +168,7 @@ namespace ImageBuilder
             }
         }
 
-        /// <summary>A folder entry, like INDEXENTRY.</summary>
+        /// <summary>A directory entry, like INDEXENTRY.</summary>
         private static void WriteEntry(Span<byte> entry, ImageItem item)
         {
             if (item.DisplayName.Length >= NameSize)

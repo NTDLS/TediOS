@@ -164,7 +164,7 @@ namespace RunHyperV
 
         /// <summary>
         /// TediOS has a driver for the legacy network adapter (a DEC 21140), not for the normal one. The Default Switch gives it an
-        /// address with DHCP, and reaches the internet through this computer.
+        /// address with DHCP, and reaches the internet through this system.
         /// </summary>
         private void AddNetworkAdapter()
         {
@@ -181,7 +181,7 @@ namespace RunHyperV
             }
         }
 
-        /// <summary>Shows the screen of the machine, unless it is open already.</summary>
+        /// <summary>Displays the screen of the machine, unless it is open already.</summary>
         private void OpenWindow()
         {
             bool isOpen = Process.GetProcessesByName("vmconnect")

@@ -78,7 +78,7 @@ void Random::Get(void *pOut, size_t uBytes)
 	byte Key[SHA256_SIZE];
 	Hash.Finish(Key);
 
-	//The first block of the stream is for the next key, the rest for the program.
+	//The first block of the stream is for the next key, the rest for the process.
 	static const byte Nonce[CHACHA20_NONCE] = { 0 };
 	ChaCha20(Key, Nonce, 0, NULL, gKey, sizeof(gKey));
 	ChaCha20(Key, Nonce, 1, NULL, pOut, uBytes);

@@ -196,7 +196,7 @@ static void TestSignatures(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Good numbers have about as many of each value. This does not show that they are good, only that nothing is very wrong.
+//Good numbers have about as many of each value. This does not prove that they are good, only that nothing is very wrong.
 static void TestRandom(void)
 {
 	byte *pRandom = (byte *)malloc(RANDOM_BYTES);

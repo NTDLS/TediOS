@@ -3,7 +3,7 @@
 #define _WEBSERV_WEBPAGES_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The pages that the web server makes itself: what is in a folder, and what went wrong.
+    The pages that the web server makes itself: what is in a directory, and what went wrong.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -14,7 +14,7 @@
 const char *StatusText(uint uStatus);	//"Not Found" for 404.
 void WriteErrorPage(WebText *pPage, uint uStatus);
 
-//The files and folders in sFolder, which is sUrl for the browser. False without memory.
+//The files and directories in sFolder, which is sUrl for the browser. False without memory.
 bool WriteListing(WebText *pPage, const char *sFolder, const char *sUrl);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

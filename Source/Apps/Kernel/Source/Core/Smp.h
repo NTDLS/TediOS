@@ -36,7 +36,7 @@ namespace Smp {
 	void FindCpus(void);		//After Acpi::Initialize(), before paging.
 	void DropBiosInterrupts(void);	//After FindCpus(), also before paging.
 	bool EnableApic(void);		//Turns the local APIC of the first CPU on, if it is not yet. False if there is none.
-	uint Start(void);			//Starts the other CPUs, before the first program. Returns how many CPUs run.
+	uint Start(void);			//Starts the other CPUs, before the first process. Returns how many CPUs run.
 	uint FoundCpus(void);
 
 	//Calls Scheduler::Tick() once after this time, instead of the last alarm. Only on the first CPU. Nothing without an APIC:

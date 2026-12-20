@@ -224,7 +224,7 @@ uint WebSession::ParseRequest(char *pHeaders)
 	this->bUnknownSize = WebRequest::FindHeader(pRest, "Transfer-Encoding", sValue, sizeof(sValue));
 	if(this->uBodySize || this->bUnknownSize)
 	{
-		this->bKeepAlive = false; //Only for a program, what comes after the headers is read.
+		this->bKeepAlive = false; //Only for an application, what comes after the headers is read.
 	}
 	//When it gets busy, a connection that waits for its browser is in the way of others.
 	if(this->pServer->uSessions > this->pServer->pSettings->uMaxClients * 3 / 4)
@@ -331,7 +331,7 @@ bool WebSession::Answer(void)
 	}
 	if(!bSlash)
 	{
-		//Without the slash, the links in the page of the folder would be wrong. Never "//name", which is another server.
+		//Without the slash, the links in the page of the directory would be wrong. Never "//name", which is another server.
 		const char *sFrom = this->sTarget;
 		while(sFrom[0] == '/' && sFrom[1] == '/')
 		{
@@ -373,7 +373,7 @@ bool WebSession::SendFile(const SYSFILEINFO *pInfo)
 	File Input;
 	if(!this->bHead && !Input.Open(this->sPath, FILE_READ))
 	{
-		return this->SendError(503); //It is there, but only so many files can be open, or another program writes it.
+		return this->SendError(503); //It is there, but only so many files can be open, or another application writes it.
 	}
 	uint uUsed = this->WriteHeader(200, this->pServer->pSettings->TypeOf(this->sPath), pInfo->uSize, sHeaders);
 	uint uLeft = this->bHead ? 0 : pInfo->uSize;
@@ -411,7 +411,7 @@ bool WebSession::SendListing(void)
 	return this->SendPage(200, "Cache-Control: no-cache\r\n", Page.Text(), Page.Length());
 }
 
-//A small page that says what went wrong. sLocation is the folder of a 301, which gets a slash at the end.
+//A small page that says what went wrong. sLocation is the directory of a 301, which gets a slash at the end.
 bool WebSession::SendError(uint uStatus, const char *sLocation)
 {
 	char sHeaders[WEB_HEADER_SIZE / 2] = "";

@@ -13,7 +13,7 @@
 
 void PrintTime(void);				//As the user wants to see it, see Preferences.h.
 void PrintDate(void);				//The same.
-void GetTime(SystemTime *pOut);		//The time of the clock of the computer.
+void GetTime(SystemTime *pOut);		//The time of the clock of the system.
 void GetDate(SystemDate *pOut);
 int DayNumber(int iYear, int iMonth, int iDay);		//Days since 1970-01-01.
 void DateOfDay(uint uDays, SystemDate *pOut);		//The other way.

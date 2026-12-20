@@ -1,7 +1,7 @@
 namespace ProgramBuilder
 {
     /// <summary>
-    /// The compilers, linker and assembler, with the full path of each. The kernel and the programs have different options for the compiler.
+    /// The compilers, linker and assembler, with the full path of each. The kernel and the applications have different options for the compiler.
     /// </summary>
     internal sealed record Toolchain(
         string Compiler, string CompilerOptions, string CCompiler, string CCompilerOptions,
@@ -24,7 +24,7 @@ namespace ProgramBuilder
                 ?? throw new BuildException($"The variable {name} is missing, call Source\\Common\\Toolchain.bat first.");
         }
 
-        /// <summary>The variable has the full path, or a name that is in one of the folders of PATH.</summary>
+        /// <summary>The variable has the full path, or a name that is in one of the directories of PATH.</summary>
         private static string FindProgram(string variable)
         {
             string name = GetVariable(variable);

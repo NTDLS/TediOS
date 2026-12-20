@@ -28,7 +28,7 @@
 #define LASTEDIT_BACKSPACE	2
 #define LASTEDIT_DELETE		3
 
-static char *gClipboard = NULL;		//Shared by every TextEditor of the program.
+static char *gClipboard = NULL;		//Shared by every TextEditor of the application.
 static int giClipboardLength = 0;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -46,7 +46,7 @@ namespace FileTransfer
 			hostLabel.Name = "hostLabel";
 			hostLabel.Size = new Size(64, 15);
 			hostLabel.TabIndex = 0;
-			hostLabel.Text = "&Computer:";
+			hostLabel.Text = "&System:";
 			//
 			// hostComboBox
 			//

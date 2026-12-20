@@ -91,7 +91,7 @@ bool TaskRunner::Run(const TASK *pTask)
 	char sPath[PROGRAM_MAX_PATH];
 	if(!FindInstalledProgram(pTask->sProgram, sPath))
 	{
-		snprintf(sLine, sizeof(sLine), "%s: there is no program %s", pTask->sName, pTask->sProgram);
+		snprintf(sLine, sizeof(sLine), "%s: there is no application %s", pTask->sName, pTask->sProgram);
 		this->Write(sLine);
 		return true;
 	}
@@ -118,7 +118,7 @@ bool TaskRunner::Run(const TASK *pTask)
 		{
 			if(pTask->IfRunning == IFRUNNING_SKIP)
 			{
-				snprintf(sLine, sizeof(sLine), "%s: skipped, it still runs as program %u", pTask->sName, pRun->uProgram);
+				snprintf(sLine, sizeof(sLine), "%s: skipped, it still runs as process %u", pTask->sName, pRun->uProgram);
 				this->Write(sLine);
 				return true;
 			}
@@ -130,7 +130,7 @@ bool TaskRunner::Run(const TASK *pTask)
 	}
 	if(!pFree)
 	{
-		snprintf(sLine, sizeof(sLine), "%s: skipped, %u programs of tasks run already", pTask->sName, MAX_RUNS);
+		snprintf(sLine, sizeof(sLine), "%s: skipped, %u processes of tasks are running already", pTask->sName, MAX_RUNS);
 		this->Write(sLine);
 		return true;
 	}
@@ -160,7 +160,7 @@ int TaskRunner::RunThread(void *pArgument)
 	return 0;
 }
 
-//Starts the program, and waits until it ends or its time is up.
+//Starts the application, and waits until it exits or its time is up.
 void TaskRunner::RunAndWait(RUN *pRun)
 {
 	char sLine[MAX_LINE];
@@ -170,7 +170,7 @@ void TaskRunner::RunAndWait(RUN *pRun)
 		MutexGuard Guard(&this->FolderLock);
 		if(pRun->sFolder[0] && !SetCurrentFolder(pRun->sFolder))
 		{
-			snprintf(sLine, sizeof(sLine), "%s: there is no folder %s", pRun->sName, pRun->sFolder);
+			snprintf(sLine, sizeof(sLine), "%s: there is no directory %s", pRun->sName, pRun->sFolder);
 			this->Write(sLine);
 			return;
 		}
@@ -182,17 +182,17 @@ void TaskRunner::RunAndWait(RUN *pRun)
 	}
 	if(uResult != PROGRAM_EXITED)
 	{
-		snprintf(sLine, sizeof(sLine), "%s: %s could not be started, %s", pRun->sName, pRun->sPath, (uResult == PROGRAM_NO_MEMORY) ? "there is not enough memory" : "it is not a program for this TediOS");
+		snprintf(sLine, sizeof(sLine), "%s: %s could not be started, %s", pRun->sName, pRun->sPath, (uResult == PROGRAM_NO_MEMORY) ? "there is not enough memory" : "it is not an application for this TediOS");
 		this->Write(sLine);
 		return;
 	}
 	pRun->uProgram = uProgram;
 
-	//Waits before it writes anything: a short program could end meanwhile, and its exit code would be gone.
+	//Waits before it writes anything: a short process could exit meanwhile, and its exit code would be gone.
 	int iExitCode = 0;
 	const uint uStart = GetTickCount();
 	uResult = WaitProgram(uProgram, 100, &iExitCode);
-	snprintf(sLine, sizeof(sLine), "%s: started as program %u: %s %s", pRun->sName, uProgram, pRun->sPath, pRun->sArguments);
+	snprintf(sLine, sizeof(sLine), "%s: started as process %u: %s %s", pRun->sName, uProgram, pRun->sPath, pRun->sArguments);
 	this->Write(sLine);
 	if(uResult == PROGRAM_RUNNING)
 	{
@@ -202,7 +202,7 @@ void TaskRunner::RunAndWait(RUN *pRun)
 	switch(uResult)
 	{
 		case PROGRAM_EXITED:
-			snprintf(sLine, sizeof(sLine), "%s: ended after %u s with exit code %d", pRun->sName, uSeconds, iExitCode);
+			snprintf(sLine, sizeof(sLine), "%s: exited after %u s with exit code %d", pRun->sName, uSeconds, iExitCode);
 			break;
 		case PROGRAM_CRASHED:
 			snprintf(sLine, sizeof(sLine), "%s: crashed after %u s", pRun->sName, uSeconds);
@@ -213,13 +213,13 @@ void TaskRunner::RunAndWait(RUN *pRun)
 		case PROGRAM_RUNNING:
 			if(!pRun->uTimeout || uSeconds < pRun->uTimeout)
 			{
-				return; //CTRL+C: the scheduler stops, the program goes on.
+				return; //CTRL+C: the scheduler stops, the application goes on.
 			}
 			KillProgram(uProgram);
 			snprintf(sLine, sizeof(sLine), "%s: stopped, its %u s are up", pRun->sName, pRun->uTimeout);
 			break;
 		default:
-			snprintf(sLine, sizeof(sLine), "%s: ended after %u s", pRun->sName, uSeconds);
+			snprintf(sLine, sizeof(sLine), "%s: exited after %u s", pRun->sName, uSeconds);
 			break;
 	}
 	this->Write(sLine);

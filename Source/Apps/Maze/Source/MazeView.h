@@ -50,7 +50,7 @@ private:
 	bool bButton;						//The left mouse button is down.
 	bool bButtonPressed;				//It went down since the last frame: a quick click counts too.
 	float fLookUp;						//Lines.
-	float fTime;						//Seconds since the program started.
+	float fTime;						//Seconds since the application started.
 	float fFlash;						//Seconds that are left of these.
 	float fHurt;
 	float fMessage;

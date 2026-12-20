@@ -3,7 +3,7 @@
 #define _SFSFORMAT_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    What is on a disk with the Simple File System, for the kernel and for programs that check a disk. See
+    What is on a disk with the Simple File System, for the kernel and for applications that check a disk. See
         "Documentation/Kernel/SFS-Format.md".
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -35,7 +35,7 @@
 typedef struct _tag_SuperBlock { //Must be exactly 512 bytes (1 sector).
 	byte uBootCode[404];
 	uint uMapBlocks;		//Number of blocks in the block map.
-	uint uRootBlock;		//First block of the root folder.
+	uint uRootBlock;		//First block of the root directory.
 	ushort uMagicNumber;
 	ushort uVersion;
 	uint uTotalBlocks;		//All blocks on the disk, including block 0.
@@ -50,12 +50,12 @@ typedef struct _tag_SuperBlock { //Must be exactly 512 bytes (1 sector).
 	ushort uBootSignature;	//SFS_BOOT_SIGNATURE if the BIOS can start TediOS from the disk, see WriteBootCode().
 } SUPERBLOCK, *LPSUPERBLOCK;
 
-typedef struct _tag_IndexEntry { //One file or folder, must be exactly 128 bytes (4 per sector).
+typedef struct _tag_IndexEntry { //One file or directory, must be exactly 128 bytes (4 per sector).
 	char sName[FILE_MAX_NAME];
 	ushort uAttributes;		//FILEATTRIB_*, 0 if the entry is free.
 	ushort uReserved1;
 	uint uFirstBlock;		//0 if the file is empty.
-	uint uSize;				//In bytes, not used for folders.
+	uint uSize;				//In bytes, not used for directories.
 	SYSFILETIME Created;
 	SYSFILETIME Modified;
 	uint uReserved2;
@@ -68,9 +68,9 @@ typedef char INDEXENTRY_SIZE_CHECK[sizeof(INDEXENTRY) == 128 ? 1 : -1];
 
 //One repair of a disk, for SYS_SFS_REPAIR.
 enum {
-	SFSREPAIR_LINKS = 0,	//Sets uCount blocks from uBlock on to uValue in the block map. Blocks before the root folder can only be
+	SFSREPAIR_LINKS = 0,	//Sets uCount blocks from uBlock on to uValue in the block map. Blocks before the root directory can only be
 							//	SFSMAP_RESERVED, and only those after it can be free or bad.
-	SFSREPAIR_ENTRY,		//Replaces entry uIndex in uBlock, a block of a folder. All zeros removes it.
+	SFSREPAIR_ENTRY,		//Replaces entry uIndex in uBlock, a block of a directory. All zeros removes it.
 	SFSREPAIR_COPY			//Copies uBlock to uValue, which must be free. Sectors that can not be read become zeros.
 };
 
@@ -87,13 +87,13 @@ typedef struct _tag_SFS_Repair {
 
 #define SFS_MAX_MOVE_BYTES	65536u
 
-//Moves neighbouring blocks of one file or folder to free blocks that are next to each other, for SYS_SFS_MOVE.
+//Moves neighbouring blocks of one file or directory to free blocks that are next to each other, for SYS_SFS_MOVE.
 typedef struct _tag_SFS_Move {
 	uint uChanges;		//The same as in SFSREPAIR.
 	uint uFrom;
 	uint uTo;
 	uint uCount;		//At most SFS_MAX_MOVE_BYTES.
-	uint uPrevious;		//The block of the file before uFrom. 0 if uFrom is the first one, then the folder entry has the link to it:
+	uint uPrevious;		//The block of the file before uFrom. 0 if uFrom is the first one, then the directory entry has the link to it:
 	uint uEntryBlock;
 	uint uEntryIndex;
 } SFSMOVE;

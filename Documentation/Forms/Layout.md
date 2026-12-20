@@ -97,7 +97,7 @@ virtual void OnResize(void)
 
 ## Sizes that look right
 
-What the programs of TediOS use:
+What the applications of TediOS use:
 
 | What | Size |
 |---|---|

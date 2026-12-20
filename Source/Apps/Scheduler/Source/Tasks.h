@@ -19,7 +19,7 @@
 #define TASK_CRON_SIZE	96
 #define MAX_TASKS		256
 
-//What to do when it is time, and the program of the last time still runs.
+//What to do when it is time, and the application of the last time still runs.
 enum IFRUNNING { IFRUNNING_SKIP, IFRUNNING_START, IFRUNNING_RESTART };
 
 struct TASK {

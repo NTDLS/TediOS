@@ -6,7 +6,7 @@
     A graphical file manager, laid out like the Explorer of Windows.
 
         FILEMAN             Starts on the first hard disk.
-        FILEMAN <folder>    Starts in that folder, like "FILEMAN C:\Games".
+        FILEMAN <directory>    Starts in that directory, like "FILEMAN C:\Games".
 
     The test picture that used to be here is in VidTest.
 */

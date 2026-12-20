@@ -354,7 +354,7 @@ void PageView::ApplyStyles(void)
 	const char *sLink = HtmlDocument::Attribute(this->pDocument->Body(), "link");
 	if(!this->Styles.Apply(this->pDocument, sLink ? StyleSheet::ParseColor(sLink, COLOR_LINK) : COLOR_LINK))
 	{
-		delete this->pDocument; //Without memory there is nothing to show.
+		delete this->pDocument; //Without memory there is nothing to display.
 		this->pDocument = NULL;
 		return;
 	}
@@ -380,7 +380,7 @@ void PageView::OnResize(void)
 	Control::OnResize();
 }
 
-//The places for the width that there is, then the scroll bars, the controls and the part that is shown.
+//The places for the width that there is, then the scroll bars, the controls and the part that is displayed.
 void PageView::LayOut(void)
 {
 	const int iWidth = Larger(this->iWidth - SCROLLBAR_SIZE, 1);

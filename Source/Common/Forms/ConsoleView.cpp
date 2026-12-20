@@ -308,7 +308,7 @@ void ConsoleView::OnPaint(Painter *pPainter)
 	if(this->Info.bGraphics)
 	{
 		pPainter->DrawTextAligned(Rect(0, 0, this->iWidth - SCROLLBAR_SIZE, this->iHeight),
-			"This program uses the whole screen, Enter shows it.", gColors[WHITE], TEXTALIGN_CENTER);
+			"This application uses the whole screen, Enter displays it.", gColors[WHITE], TEXTALIGN_CENTER);
 		return;
 	}
 

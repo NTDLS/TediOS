@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     ListBox: a list of lines to choose one from. Each item has a text, and can have an icon (ICON_*, see Painter.h), a
-        detail that is shown at the right, like the size of a file, and a tag for the program.
+        detail that is displayed at the right, like the size of a file, and a tag for the application.
 
             int iItem = this->List.Add("Readme.txt");
             this->List.SetItemDetail(iItem, "12 KB");
@@ -12,7 +12,7 @@
             this->List.ItemActivated.Add(this, &MainForm::OnOpen);	//A double click, or Enter.
 
     The arrow keys, Page Up, Page Down, Home and End move the selection, and so does a letter: to the next item that
-        starts with it. A scroll bar is shown when not all items fit.
+        starts with it. A scroll bar is displayed when not all items fit.
 
     With SetMultiSelect(true) more than one item can be selected, like in Explorer: Ctrl+click adds or removes an
         item, Shift+click selects from the item clicked before, and so do Shift and the arrow keys. Ctrl+A selects all,
@@ -69,7 +69,7 @@ public:
 	void SelectAll(void);
 	void ClearSelection(void);
 
-	EventHandler SelectedIndexChanged;	//The selection or the current item changed, also by the program.
+	EventHandler SelectedIndexChanged;	//The selection or the current item changed, also by the application.
 	EventHandler ItemActivated;			//A double click on an item, or Enter: the SelectedIndex().
 
 protected:
@@ -101,7 +101,7 @@ private:
 	int iCount;
 	int iCapacity;
 	int iSelected;
-	int iTop;							//The first item that is shown.
+	int iTop;							//The first item that is displayed.
 	int iRowHeight;
 	bool bBorder;
 	bool bDragging;						//The left button is down: the selection follows the mouse.

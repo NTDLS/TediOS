@@ -4,8 +4,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     A serial port that is open, to send and receive bytes. Port 0 is COM1, see "Common/SysCall.H".
-    An object closes what it holds when it is destroyed, or when the program ends. Make them on the stack, with new,
-        or as members, not as globals: a program runs no constructors or destructors of globals.
+    An object closes what it holds when it is destroyed, or when the process exits. Make them on the stack, with new,
+        or as members, not as globals: a process runs no constructors or destructors of globals.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

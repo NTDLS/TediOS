@@ -3,7 +3,7 @@
 #define _ZIP_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Makes a zip file: "Zip [-y] <zip file> <file or folder> [more files and folders]". A folder is added with everything in it.
+    Makes a zip file: "Zip [-y] <zip file> <file or directory> [more files and directories]". A directory is added with everything in it.
         -y replaces an existing zip file without asking. The zip file is only put in place when it is complete.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -18,7 +18,7 @@
 static void ShowUsage(void)
 {
 	printf("\nMakes a zip file.\n\n");
-	printf("Zip [-y] <zip file> <file or folder> [more files and folders]\n\n");
+	printf("Zip [-y] <zip file> <file or directory> [more files and directories]\n\n");
 	printf("  -y  Replaces a zip file that exists without asking.\n\n");
 	printf("Like: zip backup.zip C:\\Docs \"My notes.txt\"\n");
 }

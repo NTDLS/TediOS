@@ -3,9 +3,9 @@
 #define _DISKCHECKER_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Checks the file system of a disk, in small steps so that the program can draw and read keys in between. It has no screen of its
+    Checks the file system of a disk, in small steps so that the application can draw and read keys in between. It has no screen of its
         own. Checking only reads. Fix() repairs one of the problems that were found, see Repairs.cpp.
-    Other programs can use the disk meanwhile. When one of them writes to it, the check waits until that is done and starts
+    Other applications can use the disk meanwhile. When one of them writes to it, the check waits until that is done and starts
         again: what was read before would no longer match the rest.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -19,7 +19,7 @@
 #define CHECK_BUFFER_SIZE	65536	//Holds at least one block of the largest size.
 #define CHECK_MAX_PROBLEMS	200		//More are counted, but not described.
 #define CHECK_MAX_RESTARTS	20
-#define CHECK_WAIT_TIME		100		//Milliseconds. Between looking if another program still writes.
+#define CHECK_WAIT_TIME		100		//Milliseconds. Between looking if another application still writes.
 #define CHECK_QUIET_WAITS	5		//So many without writing, and the check starts again.
 #define CHECK_MAX_WAITS		600		//In total, a minute.
 
@@ -73,14 +73,14 @@ typedef struct _tag_Check_Problem {
 enum {
 	FIX_DONE = 0,
 	FIX_CHECK_AGAIN,	//Also repaired, but check the disk again before anything else is repaired.
-	FIX_CHANGED,		//Another program has changed the disk: check it again.
+	FIX_CHANGED,		//Another application has changed the disk: check it again.
 	FIX_FAILED			//See FixError().
 };
 
-//A file or folder that was found.
+//A file or directory that was found.
 typedef struct _tag_Check_Item {
-	uint uParent;		//Index of its folder. The root folder, 0, has itself.
-	uint uEntryBlock;	//Where its folder entry is. The root folder has none.
+	uint uParent;		//Index of its directory. The root directory, 0, has itself.
+	uint uEntryBlock;	//Where its directory entry is. The root directory has none.
 	uint uEntryIndex;
 	uint uFirstBlock;
 	uint uBlocks;		//That belong to it and to nothing else.
@@ -93,10 +93,10 @@ typedef struct _tag_Check_Totals {
 	uint uBlockSize;
 	uint uTotalBlocks;
 	uint uFreeBlocks;
-	uint uUsedBlocks;	//By files and folders, or lost.
+	uint uUsedBlocks;	//By files and directories, or lost.
 	uint uBadBlocks;
 	uint uFiles;
-	uint uFolders;		//Without the root folder.
+	uint uFolders;		//Without the root directory.
 	uint uLostBlocks;
 } CHECKTOTALS;
 
@@ -112,7 +112,7 @@ public:
 
 	void CheckAgain(void);		//From the first area, but remembers the bad blocks.
 
-	//bSave: lost blocks become files in the folder "Found" of the disk, instead of free space.
+	//bSave: lost blocks become files in the directory "Found" of the disk, instead of free space.
 	uint Fix(uint uProblem, bool bSave);	//FIX_*
 	const char *FixText(uint uProblem);		//What Fix() will do, or NULL if this can not be repaired.
 	const char *FixError(void);
@@ -122,9 +122,9 @@ public:
 	const char *Root(void);					//Like "C:\\".
 	uint BlockState(uint uBlock);			//Its value in the map.
 
-	//What was found, after a check without problems. For programs that move files.
+	//What was found, after a check without problems. For applications that move files.
 	uint ItemCount(void);
-	const CHECKITEM *GetItem(uint uItem);	//0 is the root folder.
+	const CHECKITEM *GetItem(uint uItem);	//0 is the root directory.
 	uint BlockOwner(uint uBlock);			//The item that has the block + 1, or 0.
 	uint RootBlock(void);					//The first block that is not of the boot area or the map.
 	uint Changes(void);						//Of SYS_SFS_GETCHANGES when the disk was checked.
@@ -194,11 +194,11 @@ private:
 
 	uint uArea;
 	uint uLastArea;			//The last one that could be checked.
-	uint uPosition;			//In the area: the next block of the map, or the next block of the folder.
+	uint uPosition;			//In the area: the next block of the map, or the next block of the directory.
 	uint uFolder;			//The item whose entries are being read.
 	uint uFolderBlock;		//How many of its blocks have been read.
 	uint uFolderItems;		//The first item in it.
-	uint uClaimed;			//Blocks of all files and folders so far.
+	uint uClaimed;			//Blocks of all files and directories so far.
 
 	uint uMapBlocks;		//Blocks of the map that have entries of blocks that exist.
 	uint *pMap;

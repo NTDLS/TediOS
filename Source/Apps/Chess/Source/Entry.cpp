@@ -226,10 +226,10 @@ private:
 	void OnHelp(Component *pSender)
 	{
 		MessageBox::Show(this, "Drag a piece, or click it and then the square where it goes. The dots\n"
-			"show where it can go.\n\n"
+			"display where it can go.\n\n"
 			"To castle, move the king two squares towards the rook. A pawn that\n"
 			"gets to the other side becomes the piece that you choose.\n\n"
-			"Ctrl+Z takes back your last move with the answer to it, H shows a\n"
+			"Ctrl+Z takes back your last move with the answer to it, H displays a\n"
 			"good move and F turns the board around. The level can be changed at\n"
 			"any time. On Hard, the computer thinks for 4 seconds.", "How to play");
 	}

@@ -3,7 +3,7 @@
 #define _UDP_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    UDP for programs, see Network.h. A handle is bound to one local port, and sends to and receives from anyone.
+    UDP for processes, see Network.h. A handle is bound to one local port, and sends to and receives from anyone.
 
     Received datagrams wait in a ring buffer of the handle, each with a small header: where it came from and its
         length. When the buffer is full, new datagrams are dropped, which UDP allows. The buffers are made once, at the

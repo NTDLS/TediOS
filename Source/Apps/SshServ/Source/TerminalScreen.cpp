@@ -115,7 +115,7 @@ void TerminalScreen::SetColors(uint uColors)
 	this->uColors = uColors;
 }
 
-//Some terminals show the pictures of the characters below the space two columns wide: the cursor is placed again after those.
+//Some terminals display the pictures of the characters below the space two columns wide: the cursor is placed again after those.
 void TerminalScreen::Put(uint uCharacter)
 {
 	char sText[4];
@@ -125,7 +125,7 @@ void TerminalScreen::Put(uint uCharacter)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//A cell that shows nothing has only its background, so that it does not matter how it became empty.
+//A cell that displays nothing has only its background, so that it does not matter how it became empty.
 static ushort Simplify(ushort uCell)
 {
 	const uint uCharacter = uCell & 0xFF;
@@ -195,7 +195,7 @@ void TerminalScreen::ScrollUp(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The first line to show, so that the end of the text can be seen, or the cursor if the terminal has less lines.
+//The first line to display, so that the end of the text can be seen, or the cursor if the terminal has less lines.
 uint TerminalScreen::FindTop(const SYSCONSOLEINFO *pInfo)
 {
 	const uint uEnd = pInfo->uTopLine + pInfo->uHeight;
@@ -239,7 +239,7 @@ bool TerminalScreen::Update(uint uProgramId, const SYSCONSOLEINFO *pInfo, bool *
 	ushort *pLines = (ushort *)malloc(uLines * uWidth * sizeof(ushort));
 	if(!pLines || !HostedConsole::ReadLines(uProgramId, uFrom, uLines, pLines))
 	{
-		//The first of them can be gone meanwhile, when a program prints a lot.
+		//The first of them can be gone meanwhile, when an application prints a lot.
 		*pAgain = pLines != NULL;
 		free(pLines);
 		return !this->bFailed;

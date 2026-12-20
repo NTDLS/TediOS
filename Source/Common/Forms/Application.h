@@ -3,7 +3,7 @@
 #define _FORMS_APPLICATION_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Application: runs the forms of the program. There is no message loop to write:
+    Application: runs the forms of the application. There is no message loop to write:
 
         extern "C" int ProgramMain(void)
         {
@@ -11,9 +11,9 @@
             return Application::Run(&Main);
         }
 
-    Run() shows the form, then draws what changed, waits for the next event, sends it to its form and control, and
-        runs the timers, until the form is closed or CTRL+C is pressed. The program has to be on the desktop of
-        the Desktop program, which makes it with CreateDesktop(): otherwise Run() shows a message and returns 1.
+    Run() displays the form, then draws what changed, waits for the next event, sends it to its form and control, and
+        runs the timers, until the form is closed or CTRL+C is pressed. The application has to be on the desktop of
+        the Desktop application, which makes it with CreateDesktop(): otherwise Run() displays a message and returns 1.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -27,30 +27,30 @@ class Timer;
 class ContextMenu;
 
 namespace Application {
-	int Run(Form *pMainForm);	//Until it is closed. 0, or 1 if it could not be shown or CTRL+C ended it.
+	int Run(Form *pMainForm);	//Until it is closed. 0, or 1 if it could not be displayed or CTRL+C ended it.
 	int Run(void);				//Until every form is closed.
 	void Exit(void);			//Run() returns after this event.
 	//True at first: CTRL+C ends Run(). When it is false, the active form gets CTRL+C as a key, for Copy.
 	void SetExitOnCtrlC(bool bExit);
 	void Update(void);			//Draws what changed now, in the middle of long work. Input waits until it is done.
 
-	//The desktop and the font. Form::Show() does this. False, with a message, if the program is on no desktop: Forms
-	//	programs are started from Desktop.
+	//The desktop and the font. Form::Show() does this. False, with a message, if the application is on no desktop: Forms
+	//	applications are started from Desktop.
 	bool Initialize(void);
-	//For the Desktop program: a desktop of its own, then Initialize(). False if it is on one already.
+	//For the Desktop application: a desktop of its own, then Initialize(). False if it is on one already.
 	//	The color is only seen until Desktop draws its own background.
 	bool CreateDesktop(uint uColor = COLOR_DESKTOP);
 	int DesktopWidth(void);
 	int DesktopHeight(void);
-	//What the user prefers in all programs. It is read again when a window of the program is activated. A program that shows a
-	//	clock can call Refresh() more often.
+	//What the user prefers in all applications. It is read again when a window of the application is activated. An application that
+	//	displays a clock can call Refresh() more often.
 	Preferences *Prefs(void);
 	Rect WorkArea(void);		//What a maximized form gets: the desktop without the taskbar.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//For the library: the forms, timers and the open menu of the program.
+//For the library: the forms, timers and the open menu of the application.
 class ApplicationLoop {
 public:
 	static void AddForm(Form *pForm);

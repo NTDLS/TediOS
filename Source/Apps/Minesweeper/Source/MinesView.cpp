@@ -260,7 +260,7 @@ bool MinesView::OnKeyDown(const KEYPRESS *pKey)
 	}
 	if(!this->bCursorShown)
 	{
-		//The first key only shows where the cursor is.
+		//The first key only displays where the cursor is.
 		this->bCursorShown = true;
 		this->InvalidateCells(iX, iY);
 		return true;

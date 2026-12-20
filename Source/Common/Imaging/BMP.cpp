@@ -187,7 +187,7 @@ uint DecodeBMP(const byte *pData, uint uSize, Image *pImage)
 
 	if(Masks[3].uMask && !uAllAlpha)
 	{
-		//Programs that know no alpha leave it 0: the picture is not meant to be invisible.
+		//Applications that know no alpha leave it 0: the picture is not meant to be invisible.
 		for(uint uPixel = 0; uPixel < (uint)iWidth * (uint)iHeight; uPixel++)
 		{
 			pImage->Pixels()[uPixel] |= 0xFF000000u;

@@ -48,7 +48,7 @@ private:
 	uint uColumns;			//Of the map.
 	uint uRows;
 	uint uBlocksPerCell;
-	uchar *pCells;			//What each cell shows now, 0 if it has to be drawn again.
+	uchar *pCells;			//What each cell displays now, 0 if it has to be drawn again.
 	bool bStarted;			//With moving.
 	bool bDone;
 	uint uStartTime;

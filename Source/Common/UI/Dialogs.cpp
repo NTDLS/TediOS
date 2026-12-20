@@ -3,7 +3,7 @@
 #define _DIALOGS_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Messages, questions, typing a text, menus and progress, for programs in graphics mode. See Dialogs.h.
+    Messages, questions, typing a text, menus and progress, for applications in graphics mode. See Dialogs.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -95,7 +95,7 @@ void Dialogs::DrawDialog(int iX, int iY, int iWidth, int iHeight, const char *sT
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Shows a question with buttons. Returns the index of the button, or -1 for Esc.
+//Displays a question with buttons. Returns the index of the button, or -1 for Esc.
 int Dialogs::Ask(const char *sTitle, const char *sText, const char **sButtons, int iButtons)
 {
 	int pStarts[MAX_TEXT_LINES];
@@ -352,7 +352,7 @@ bool Dialogs::InputText(const char *sTitle, const char *sPrompt, char *sInOut, i
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Shows how far a long operation is. Does not wait, see Cancelled().
+//Displays how far a long operation is. Does not wait, see Cancelled().
 void Dialogs::ShowProgress(const char *sTitle, const char *sText, uint uDone, uint uTotal)
 {
 	const int iHeight = DIALOG_TITLE + DIALOG_MARGIN + UI_ROW_HEIGHT * 3 + 8 + DIALOG_MARGIN;

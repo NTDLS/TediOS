@@ -3,7 +3,7 @@
 #define _PAINT_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Paint: a simple picture editor, a Forms program.
+    Paint: a simple picture editor, a Forms application.
 
         PAINT         Starts with a new picture.
         PAINT <file>  Opens the picture, or starts a new one with that name. The path can be relative.

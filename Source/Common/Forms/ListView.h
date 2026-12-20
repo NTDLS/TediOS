@@ -3,8 +3,8 @@
 #define _FORMS_LISTVIEW_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ListView: a list with columns, like the programs of the Task Manager. A click on the head of a column raises SortClicked: the
-        program sorts its rows, the list only shows the arrow.
+    ListView: a list with columns, like the applications of the Task Manager. A click on the head of a column raises SortClicked: the
+        application sorts its rows, the list only displays the arrow.
 
             this->List.AddColumn("Name", 0);		//0 gets the room that the others leave.
             this->List.AddColumn("Size", 80, true);
@@ -14,7 +14,7 @@
             this->List.SetCell(iRow, 1, "12 KB");
 
     Setting a cell to the text that it has already draws nothing, so all rows can be set again every second. The selection stays
-        at the row with the same tag, if the program gives each row a tag of its own.
+        at the row with the same tag, if the application gives each row a tag of its own.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -90,7 +90,7 @@ private:
 	int iRows;
 	int iCapacity;
 	int iSelected;
-	int iTop;								//The first row that is shown.
+	int iTop;								//The first row that is displayed.
 	int iSort;
 	bool bSortDown;
 	bool bOnRow;							//The last click was on a row: a double click on the head is none on a row.

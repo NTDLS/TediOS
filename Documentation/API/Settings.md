@@ -1,7 +1,7 @@
 # Settings
 
-`API/AppSettings.h`. Whole numbers with a name that a program keeps on the disk, like settings, best times and the place of its window. They are in
-`AppData\<program>\Settings.yaml` on the disk that the program is on.
+`API/AppSettings.h`. Whole numbers with a name that an application keeps on the disk, like settings, best times and the place of its window. They are in
+`AppData\<program>\Settings.yaml` on the disk that the application is on.
 
 ```cpp
 #include "../../../Common/Program/API.h"
@@ -22,13 +22,13 @@ extern "C" int ProgramMain(void)
 
 | Member | What it does |
 |---|---|
-| `AppSettings(sProgramName)` | Reads the file. The name is the one of the folder |
+| `AppSettings(sProgramName)` | Reads the file. The name is the one of the directory |
 | `Get(sName, iDefault = 0)` | The value, or the default if it was never set |
 | `Set(sName, iValue)` | Changes it in memory |
-| `Save()` | Writes all of them, and makes the folder the first time. `false` if that was not possible |
-| `AppSettings::GetPath(sProgramName, sFile, sPath)` | The path of another file of that folder, like `C:\AppData\Solitaire\Cards.png`. `sPath` has room for `PROGRAM_MAX_PATH` |
+| `Save()` | Writes all of them, and makes the directory the first time. `false` if that was not possible |
+| `AppSettings::GetPath(sProgramName, sFile, sPath)` | The path of another file of that directory, like `C:\AppData\Solitaire\Cards.png`. `sPath` has room for `PROGRAM_MAX_PATH` |
 
-Every program has a folder of its own, also when two of them need the same file. What all programs share is in [Preferences](Preferences.md).
+Every application has a directory of its own, also when two of them need the same file. What all applications share is in [Preferences](Preferences.md).
 
 | Constant | Value | Meaning |
 |---|---|---|

@@ -6,21 +6,21 @@ using System.Text;
 namespace RunHyperV
 {
     /// <summary>
-    /// Starts TediOS in a Hyper-V virtual machine (see Machine), and shows its log until the machine is turned off.
+    /// Starts TediOS in a Hyper-V virtual machine (see Machine), and displays its log until the machine is turned off.
     ///
     /// Hyper-V requires administrator rights, so this starts a hidden copy of itself (--worker) that asks for them. It does the
-    /// work and writes the log to a file, which this one shows. Members of the group "Hyper-V Administrators" are not asked.
+    /// work and writes the log to a file, which this one displays. Members of the group "Hyper-V Administrators" are not asked.
     /// </summary>
     internal static class Program
     {
         private const string HelpText = """
-            RunHyperV: starts TediOS in a Hyper-V virtual machine, and shows its log.
+            RunHyperV: starts TediOS in a Hyper-V virtual machine, and displays its log.
 
-            Usage: RunHyperV <folder for the files of the machine> [options]
+            Usage: RunHyperV <directory for the files of the machine> [options]
 
               --from-disk      Starts from its hard disk, after "install" has put TediOS on it. The CD stays in the drive.
               --cpus <n>       The number of processors, 4 if not given.
-              --change-cd      Only gives the running machine the new CD, so that new programs can be used without starting
+              --change-cd      Only gives the running machine the new CD, so that new applications can be used without starting
                                again.
               --no-window      Does not open the screen of the machine.
               --name <name>    The name of the machine, TediOS if not given.
@@ -97,7 +97,7 @@ namespace RunHyperV
             using var worker = StartWorker(options, errorPath);
             if (!options.ChangeCD)
             {
-                Console.WriteLine($"Starting the virtual machine {options.Name}. Ctrl+C stops showing its log, but not the machine.");
+                Console.WriteLine($"Starting the virtual machine {options.Name}. Ctrl+C stops displaying its log, but not the machine.");
                 ShowLog(options, worker);
             }
             worker.WaitForExit();
@@ -140,7 +140,7 @@ namespace RunHyperV
                 || user.IsInRole(new SecurityIdentifier("S-1-5-32-578"));       //Hyper-V Administrators.
         }
 
-        /// <summary>Shows what the worker adds to the log, until it ends.</summary>
+        /// <summary>Displays what the worker adds to the log, until it ends.</summary>
         private static void ShowLog(Options options, Process worker)
         {
             using var log = Machine.OpenLog(options, FileMode.Open, FileAccess.Read);

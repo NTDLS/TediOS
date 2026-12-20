@@ -10,10 +10,10 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define WORK_TIME		50		//Milliseconds. After that other programs get a turn, also with a slow disk.
+#define WORK_TIME		50		//Milliseconds. After that other applications get a turn, also with a slow disk.
 #define OPEN_WAIT		100		//Milliseconds, between looking if a file is still open.
-#define OPEN_WAITS		30		//Most programs close their files soon.
-#define MAX_RESTARTS	100		//After other programs wrote to the disk.
+#define OPEN_WAITS		30		//Most applications close their files soon.
+#define MAX_RESTARTS	100		//After other applications wrote to the disk.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -103,7 +103,7 @@ uint DefragRun::Run(uint uMethod)
 			{
 				if(++uRestarts > MAX_RESTARTS)
 				{
-					this->sError = "Other programs keep changing the disk";
+					this->sError = "Other applications keep changing the disk";
 					return RUN_FAILED;
 				}
 				const uint uResult = this->Check(uMethod);

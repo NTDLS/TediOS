@@ -3,8 +3,8 @@
 #define _API_FILEOPERATIONS_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Copying, moving and deleting files and whole folders, see FileSystem.h. The kernel only knows single files and empty
-        folders, so this runs in the program.
+    Copying, moving and deleting files and whole directories, see FileSystem.h. The kernel only knows single files and empty
+        directories, so this runs in the application.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -17,14 +17,14 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define COPY_BUFFER_SIZE	65536	//The most that the IDE driver moves with one command.
-#define FIRST_ITEMS			16		//Space for the items of a folder, it doubles when there are more.
+#define FIRST_ITEMS			16		//Space for the items of a directory, it doubles when there are more.
 
-//Everything that a job needs while it goes through the folders. On the heap: it is large for the stack of a thread.
+//Everything that a job needs while it goes through the directories. On the heap: it is large for the stack of a thread.
 typedef struct _tag_Job {
-	FILEOPERATION *pOperation;		//Of the program, or Own.
+	FILEOPERATION *pOperation;		//Of the application, or Own.
 	FILEOPERATION Own;
 	byte *pBuffer;					//Only for copying.
-	char sFrom[PROGRAM_MAX_PATH];	//Where it is now. Going into a folder adds a name at the end, and leaving it takes it away.
+	char sFrom[PROGRAM_MAX_PATH];	//Where it is now. Going into a directory adds a name at the end, and leaving it takes it away.
 	char sTo[PROGRAM_MAX_PATH];
 } JOB;
 
@@ -82,7 +82,7 @@ static JOB *NewJob(const char *sFrom, const char *sTo, FILEOPERATION *pOperation
 	return pJob;
 }
 
-//Tells the program what happens now. Returns false if it wants to stop.
+//Tells the application what happens now. Returns false if it wants to stop.
 static bool Progress(JOB *pJob)
 {
 	FILEOPERATION *pOperation = pJob->pOperation;
@@ -96,7 +96,7 @@ static bool Progress(JOB *pJob)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Adds a name to the path of a folder. Returns false if it gets too long.
+//Adds a name to the path of a directory. Returns false if it gets too long.
 static bool AddName(char *sPath, const char *sName)
 {
 	const uint uLength = strlen(sPath);
@@ -110,7 +110,7 @@ static bool AddName(char *sPath, const char *sName)
 	return true;
 }
 
-//Is it the folder itself, or somewhere in it?
+//Is it the directory itself, or somewhere in it?
 static bool IsInside(const char *sPath, const char *sFolder)
 {
 	uint uLength = strlen(sFolder);
@@ -121,7 +121,7 @@ static bool IsInside(const char *sPath, const char *sFolder)
 	return strnicmp(sPath, sFolder, uLength) == 0 && (sPath[uLength] == '\0' || sPath[uLength] == '\\');
 }
 
-//Everything in a folder, free it. All at once, because a folder must not change while it is read. NULL if it failed.
+//Everything in a directory, free it. All at once, because a directory must not change while it is read. NULL if it failed.
 static SYSFILEINFO *ReadItems(JOB *pJob, uint *pCount)
 {
 	uint uSpace = FIRST_ITEMS;
@@ -203,7 +203,7 @@ static bool CopyOne(JOB *pJob)
 	return bResult;
 }
 
-//Copies sFrom to sTo, with everything in it if it is a folder.
+//Copies sFrom to sTo, with everything in it if it is a directory.
 static bool CopyItem(JOB *pJob, bool bFolder)
 {
 	if(!bFolder)
@@ -235,7 +235,7 @@ static bool CopyItem(JOB *pJob, bool bFolder)
 	return bResult;
 }
 
-//Adds up the sizes in the folder sFrom. They come with the names: looking up each file again is slow in a large folder.
+//Adds up the sizes in the directory sFrom. They come with the names: looking up each file again is slow in a large directory.
 static bool CountFolder(JOB *pJob)
 {
 	if(!Progress(pJob))
@@ -261,7 +261,7 @@ static bool CountFolder(JOB *pJob)
 	return bResult;
 }
 
-//Deletes sFrom, with everything in it if it is a folder.
+//Deletes sFrom, with everything in it if it is a directory.
 static bool DeleteItem(JOB *pJob, bool bFolder)
 {
 	if(!Progress(pJob))

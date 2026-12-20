@@ -1,6 +1,6 @@
 namespace ImageBuilder
 {
-    /// <summary>A file or folder on the image.</summary>
+    /// <summary>A file or directory on the image.</summary>
     internal abstract class ImageItem
     {
         /// <summary>In lower case, for the CD.</summary>
@@ -26,13 +26,13 @@ namespace ImageBuilder
         /// <summary>Null for the root.</summary>
         public ImageFolder? Parent { get; init; }
 
-        /// <summary>The folders on this PC with the contents.</summary>
+        /// <summary>The directories on this PC with the contents.</summary>
         public List<string> Sources { get; } = [];
 
         /// <summary>Sorted by name.</summary>
         public List<ImageItem> Items { get; } = [];
 
-        /// <summary>The place in the list of all folders, the root is 1.</summary>
+        /// <summary>The place in the list of all directories, the root is 1.</summary>
         public int Number { get; set; }
 
         /// <summary>The size of the list of its items on the image, in bytes.</summary>

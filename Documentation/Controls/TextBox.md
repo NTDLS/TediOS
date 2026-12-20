@@ -76,7 +76,7 @@ extern "C" int ProgramMain(void)
 | `SetText(sText)`, `Text()` | What is in it |
 | `SetMaxLength(uMaxLength)`, `MaxLength()` | The most characters that can be typed. 255 by default |
 | `SetReadOnly(bReadOnly)`, `ReadOnly()` | The text can be selected, but not changed |
-| `SetPasswordChar(cPassword)` | Shows this instead of every character. 0, the default, shows the text |
+| `SetPasswordChar(cPassword)` | Displays this instead of every character. 0, the default, displays the text |
 | `Select(iStart, iLength)` | Selects a part. The caret goes to the end of it |
 | `SelectAll()` | Selects everything: typing then replaces it |
 | `SelectionStart()`, `SelectionLength()` | What is selected. The length is 0 for none |

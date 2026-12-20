@@ -1,10 +1,10 @@
 @ECHO OFF
-REM Creates the bootable CD image TediOS.iso and the image for a USB stick TediOS.img. Both get everything in the folder
+REM Creates the bootable CD image TediOS.iso and the image for a USB stick TediOS.img. Both get everything in the directory
 REM FileSystem, at the same place: put a file there, and it is on the disks.
-REM   KERNEL.BIN     The kernel, from its Build.bat. The boot loader loads it, it is not a program.
-REM   Apps           The programs, from the Build.bat of each.
-REM   System         The icons, where programs find them (Source\Common\Imaging\Icons.h), and AUTOEXEC.BAT.
-REM   AppData        What programs start with, like the shortcuts of Desktop.
+REM   KERNEL.BIN     The kernel, from its Build.bat. The boot loader loads it, it is not an application.
+REM   Apps           The applications, from the Build.bat of each.
+REM   System         The icons, where applications find them (Source\Common\Imaging\Icons.h), and AUTOEXEC.BAT.
+REM   AppData        What applications start with, like the shortcuts of Desktop.
 REM   boot           The boot loader for hard disks, which install writes to a disk. It is made here.
 REM Tools\ImageBuilder writes the CD: ISO 9660, with names in lower case, and the USB stick: the Simple File System of TediOS,
 REM like a hard disk after install. Set USB_SIZE to make the USB image larger, in MB.
@@ -18,7 +18,7 @@ IF "%USB_SIZE%"=="" SET USB_SIZE=32
 SET IMAGEBUILDER=..\Tools\Bin\ImageBuilder.exe
 IF NOT EXIST "%IMAGEBUILDER%" CALL ..\BuildTools.bat || GOTO Failed
 
-REM Each program that can be built must be there. The other way around, Build.bat removes programs that are gone.
+REM Each application that can be built must be there. The other way around, Build.bat removes applications that are gone.
 IF NOT EXIST "%FILES%\KERNEL.BIN" (
 	Echo The kernel has not been built yet.
 	GOTO Failed

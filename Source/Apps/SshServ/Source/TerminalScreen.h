@@ -3,12 +3,12 @@
 #define _SSHSERV_TERMINALSCREEN_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Shows a hosted console (see HostedConsole.h) on a terminal somewhere else. A program of TediOS does not print sequences for a
-        terminal, it changes characters and colors on its screen. This keeps what the terminal shows, compares it with the
+    Displays a hosted console (see HostedConsole.h) on a terminal somewhere else. An application of TediOS does not print sequences for a
+        terminal, it changes characters and colors on its screen. This keeps what the terminal displays, compares it with the
         screen, and makes the text that changes the one into the other, with the sequences of xterm (ECMA-48).
 
     Lines that scroll off the screen are written before they do, so that the terminal can scroll back to them. A terminal with
-        more lines than the screen also shows those before it, and one with less shows the part with the cursor.
+        more lines than the screen also displays those before it, and one with less displays the part with the cursor.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -37,10 +37,10 @@ public:
 	//The size of the terminal, at the start and when it changes. Everything is drawn again after it. False without memory.
 	bool SetSize(uint uColumns, uint uRows);
 
-	//Draws what changed on the console of this program. False if the output can not be sent any more. bAgain if there is more.
+	//Draws what changed on the console of this process. False if the output can not be sent any more. bAgain if there is more.
 	bool Update(uint uProgramId, const SYSCONSOLEINFO *pInfo, bool *pAgain);
 
-	//The program ended: the colors of the terminal itself again, below the text.
+	//The process exited: the colors of the terminal itself again, below the text.
 	bool End(void);
 
 private:
@@ -63,7 +63,7 @@ private:
 
 	uint uColumns;
 	uint uRows;
-	ushort *pShown;				//What the terminal shows, uRows lines of uColumns characters with their colors.
+	ushort *pShown;				//What the terminal displays, uRows lines of uColumns characters with their colors.
 	bool bDrawAll;
 	uint uTop;					//The line at its top, as the console counts them.
 

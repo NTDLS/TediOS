@@ -1,8 +1,8 @@
 # Graphics
 
-`API/Graphics.h`. The whole screen, for a game or something else without forms. For a normal program, [Forms](../Forms/README.md) is easier.
+`API/Graphics.h`. The whole screen, for a game or something else without forms. For a normal application, [Forms](../Forms/README.md) is easier.
 
-Draw in memory of your own, and show it with `Draw()`. Pixels are `0x00RRGGBB`, whatever the screen has.
+Draw in memory of your own, and display it with `Draw()`. Pixels are `0x00RRGGBB`, whatever the screen has.
 
 ```cpp
 #include "../../../Common/Program/API.h"
@@ -39,8 +39,8 @@ extern "C" int ProgramMain(void)
 |---|---|
 | `GetMode(uIndex, &Mode)` | The sizes that the screen has, from 0. `false` after the last |
 | `Start(uWidth, uHeight)` | Goes to one of these sizes. `false` if it does not have it |
-| `Stop()` | Back to text. Also happens when the program ends |
-| `Draw(pPixels, uX, uY, uWidth, uHeight)` | Shows a part of the image. `pPixels` is always the image of the whole screen |
+| `Stop()` | Back to text. Also happens when the process exits |
+| `Draw(pPixels, uX, uY, uWidth, uHeight)` | Displays a part of the image. `pPixels` is always the image of the whole screen |
 | `GetFont(pOut)` | The font of the BIOS, `GRAPHICS_FONT_BYTES` (4096) in size |
 
 | Member of `GRAPHICSMODE` | Meaning |
@@ -54,4 +54,4 @@ extern "C" int ProgramMain(void)
 The font has 256 characters of `GRAPHICS_FONT_WIDTH` (8) x `GRAPHICS_FONT_HEIGHT` (16) pixels. Each has a byte for every line, the highest bit
 is the pixel on the left: character `c` starts at `uFont[c * GRAPHICS_FONT_HEIGHT]`.
 
-On a desktop, a program gets the whole screen when *Cmd* starts it. A program that is on the desktop itself can not use this.
+On a desktop, an application gets the whole screen when *Cmd* starts it. An application that is on the desktop itself can not use this.

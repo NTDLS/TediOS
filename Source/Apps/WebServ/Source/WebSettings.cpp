@@ -151,12 +151,12 @@ bool WebSettings::Load(void)
 	return this->SetRoot(Data.GetText("root", WEB_DEFAULT_ROOT));
 }
 
-//sUrl is like "/guestbook", sCommand is the program and its arguments.
+//sUrl is like "/guestbook", sCommand is the application and its arguments.
 bool WebSettings::AddProgram(const char *sUrl, const char *sCommand)
 {
 	if(!sUrl || !sCommand || this->uProgramCount == WEB_MAX_PROGRAMS)
 	{
-		printf("programs: each line is an address and a program, like \"/guestbook: GuestBook\", and there are at most %u.\n",
+		printf("programs: each line is an address and an application, like \"/guestbook: GuestBook\", and there are at most %u.\n",
 			WEB_MAX_PROGRAMS);
 		return false;
 	}
@@ -183,7 +183,7 @@ bool WebSettings::AddProgram(const char *sUrl, const char *sCommand)
 	char sProgram[PROGRAM_MAX_PATH] = "";
 	if(!NextArgument(&sCommand, sProgram, sizeof(sProgram)) || !FindInstalledProgram(sProgram, pNew->sPath))
 	{
-		printf("programs: there is no program %s for /%s.\n", sProgram, sUrl);
+		printf("programs: there is no application %s for /%s.\n", sProgram, sUrl);
 		return false;
 	}
 	if(IsWindowProgram(pNew->sPath))
@@ -222,7 +222,7 @@ void WebSettings::AddIndex(const char *sName)
 	}
 }
 
-//A complete path like "C:\Site", or a folder in AppData\WebServ.
+//A complete path like "C:\Site", or a directory in AppData\WebServ.
 bool WebSettings::SetRoot(const char *sText)
 {
 	char sPath[PROGRAM_MAX_PATH];
@@ -247,7 +247,7 @@ bool WebSettings::SetRoot(const char *sText)
 	const bool bWholeDisk = strlen(this->sRoot) == 2;
 	if(!bWholeDisk && (!FileSystem::GetFileInfo(this->sRoot, &Info) || !(Info.uAttributes & FILEATTRIB_FOLDER)))
 	{
-		printf("There is no folder %s, see root in AppData\\%s\\Settings.yaml.\n", this->sRoot, WEB_NAME);
+		printf("There is no directory %s, see root in AppData\\%s\\Settings.yaml.\n", this->sRoot, WEB_NAME);
 		return false;
 	}
 	return true;

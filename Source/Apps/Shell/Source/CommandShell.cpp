@@ -50,7 +50,7 @@ void CommandShell::DisplayHelp(void)
     printf("\t Path        : Displays or sets a search path for executable files.\n");
 
     printf("\t Start       : Starts a process with its own console and displays its process id\n");
-    printf("\t Switch      : Swithces to the console of a process, Alt+F1 comes back.\n");
+    printf("\t Switch      : Switches to the console of a process, Alt+F1 comes back.\n");
     printf("\t Ps          : Lists running processes.\n");
     printf("\t Kill        : Terminates a process tree.\n");
     printf("\t Wait        : Waits until a process has ended, CTRL+C stops waiting.\n");
@@ -347,7 +347,7 @@ static void ListCommand(void)
 		Programs[uAt] = Next;
 	}
 
-	printf("\n   Id  Parent  State    Cpu  Thr      Time     Memory  Program\n");
+	printf("\n   Id  Parent  State    Cpu  Thr      Time     Memory  Application\n");
 	for(uint uProgram = 0; uProgram < uShown; uProgram++)
 	{
 		const PROGRAMINFO *pInfo = &Programs[uProgram];
@@ -599,7 +599,7 @@ bool CommandShell::Execute(const char *sLine)
 	{
 		if(sArguments[0] == '\0')
 		{
-			printf("\nWhich program? Start Program Arguments.");
+			printf("\nWhich application? Start Application Arguments.");
 		}
 		else if(!this->Files.RunProgram(sArguments, true, &this->iExitCode))
 		{

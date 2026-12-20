@@ -15,7 +15,7 @@
 
 #define PCI_ADDRESS		0xCF8
 #define PCI_DATA		0xCFC
-#define PCI_MAX_BUSES	8	//More than any machine that TediOS runs on, and scanning all 256 is slow on old computers.
+#define PCI_MAX_BUSES	8	//More than any machine that TediOS runs on, and scanning all 256 is slow on old systems.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -43,7 +43,7 @@ void PCI::Write(const PCIDEVICE *pDevice, byte uOffset, uint uValue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Fills pOut with what PCI.h shows of the device.
+//Fills pOut with what PCI.h displays of the device.
 static void Describe(uint uBus, uint uDevice, uint uFunction, PCIDEVICE *pOut)
 {
 	const uint uId = ReadAt(uBus, uDevice, uFunction, 0x00);

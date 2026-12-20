@@ -100,7 +100,7 @@ Pixels of an [Image](../Libraries/Imaging.md) that are not opaque are blended wi
 | Icon | Value | Size | The file in `System\Icons` |
 |---|---|---|---|
 | `ICON_NONE` | 0 | | Nothing |
-| `ICON_FOLDER` | 1 | 16 | Folder |
+| `ICON_FOLDER` | 1 | 16 | Directory |
 | `ICON_FILE` | 2 | 16 | Document |
 | `ICON_PROGRAM` | 3 | 16 | Window |
 | `ICON_DISK` | 4 | 16 | HardDisk |
@@ -111,7 +111,7 @@ Pixels of an [Image](../Libraries/Imaging.md) that are not opaque are blended wi
 | `ICON_QUESTION` | 19 | 32 | QuestionMark |
 
 The small ones are `ICON_SIZE` (16) pixels, for lists and trees. The large ones are `ICON_LARGE_SIZE` (32), for message boxes. Without
-the folder `System\Icons`, simple ones are drawn instead. `Icons::Get()` has all the other icons, see
+the directory `System\Icons`, simple ones are drawn instead. `Icons::Get()` has all the other icons, see
 [Imaging](../Libraries/Imaging.md#icons).
 
 ## For the library
@@ -138,7 +138,7 @@ the folder `System\Icons`, simple ones are drawn instead. `Icons::Get()` has all
 
 ## Colors
 
-The colors that all graphical programs share, in `Source/Common/UI/Theme.h`. Changing one there changes every program.
+The colors that all graphical applications share, in `Source/Common/UI/Theme.h`. Changing one there changes every application.
 
 | Name | RGB | For |
 |---|---|---|

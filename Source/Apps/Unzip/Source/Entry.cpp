@@ -3,7 +3,7 @@
 #define _UNZIP_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Extracts a zip file: "Unzip [-l] [-t] [-y] <zip file> [folder]", into the current folder if there is none. -l only lists what is
+    Extracts a zip file: "Unzip [-l] [-t] [-y] <zip file> [directory]", into the current directory if there is none. -l only lists what is
         in it, -t only tests it, -y replaces existing files without asking.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -18,11 +18,11 @@
 static void ShowUsage(void)
 {
 	printf("\nExtracts the files in a zip file.\n\n");
-	printf("Unzip [-l] [-t] [-y] <zip file> [folder]\n\n");
+	printf("Unzip [-l] [-t] [-y] <zip file> [directory]\n\n");
 	printf("  -l  Only lists the files.\n");
 	printf("  -t  Only tests if the files can be read.\n");
 	printf("  -y  Replaces files that exist without asking.\n\n");
-	printf("Without a folder, the files go to the current folder.\n");
+	printf("Without a directory, the files go to the current directory.\n");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -45,7 +45,7 @@ static int List(ZipReader *pZip)
 		PadRight(sTime, ' ', uTimeWidth);
 		if(Entry.bFolder)
 		{
-			printf("  <Folder>            ");
+			printf("  <Directory>         ");
 		}
 		else{
 			printf("%10u  %10u", Entry.uSize, Entry.uPackedSize);

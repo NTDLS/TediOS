@@ -3,10 +3,10 @@
 #define _OPERATIONS_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    What File Manager does to files and folders: open, rename, delete, new folder, copy, cut and paste.
+    What File Manager does to files and directories: open, rename, delete, new directory, copy, cut and paste.
 
-    Folders are copied and deleted with everything in them. These functions call themselves for each folder, so they
-        keep paths on the heap: the stack of a program is only 64 KB.
+    Directories are copied and deleted with everything in them. These functions call themselves for each directory, so they
+        keep paths on the heap: the stack of an application is only 64 KB.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -33,7 +33,7 @@ static const char *NameOf(const char *sPath)
 	return sPath + LastIndexOf(sPath, '\\') + 1;
 }
 
-//The folder that contains sPath, "C:\" for something in the root folder.
+//The directory that contains sPath, "C:\" for something in the root directory.
 static void ParentOf(const char *sPath, char *sOut)
 {
 	strcpy(sOut, sPath);
@@ -60,7 +60,7 @@ static bool CopyProgress(FILEOPERATION *pOperation)
 	return !pOwner->Cancelled();
 }
 
-//The same while deleting, where the name of each file is not shown.
+//The same while deleting, where the name of each file is not displayed.
 static bool DeleteProgress(FILEOPERATION *pOperation)
 {
 	return !((FileManager *)pOperation->pUserData)->Cancelled();
@@ -132,7 +132,7 @@ void FileManager::DoAction(FILEMANAGERACTION Action, int iListItem)
 			{
 				char sTarget[MAX_PATH_SIZE];
 				JoinPath(sTarget, this->sFolder, this->pItems[iListItem].Info.sName);
-				this->Paste(sTarget); //Into the folder that was right-clicked.
+				this->Paste(sTarget); //Into the directory that was right-clicked.
 			}
 			else{
 				this->Paste(this->sFolder);
@@ -144,7 +144,7 @@ void FileManager::DoAction(FILEMANAGERACTION Action, int iListItem)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The menu of the right mouse button. Only shows what can be done.
+//The menu of the right mouse button. Only displays what can be done.
 void FileManager::ShowContextMenu(int iX, int iY, int iListItem)
 {
 	static const FILEMANAGERACTION TreeActions[] = { ACTION_OPEN, ACTION_COPY, ACTION_CUT, ACTION_PASTE, ACTION_RENAME,
@@ -180,7 +180,7 @@ void FileManager::ShowContextMenu(int iX, int iY, int iListItem)
 		return;
 	}
 
-	this->Draw(); //Show the selection that the right click made.
+	this->Draw(); //Display the selection that the right click made.
 	const FILEMANAGERACTION Action = this->ContextMenu(iX, iY, Actions, iCount);
 	this->bDirty = true;
 	this->DoAction(Action, iListItem);
@@ -240,7 +240,7 @@ void FileManager::EditFile(const char *sPath)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The program starts in text mode, File Manager comes back when it ends.
+//The application starts in text mode, File Manager comes back when it exits.
 void FileManager::RunProgram(const char *sPath, const char *sArguments, bool bGraphical)
 {
 	Mouse::HidePointer();
@@ -252,13 +252,13 @@ void FileManager::RunProgram(const char *sPath, const char *sArguments, bool bGr
 	switch(uResult)
 	{
 		case PROGRAM_EXITED:		break;
-		case PROGRAM_CRASHED:		break; //The kernel has already shown why.
+		case PROGRAM_CRASHED:		break; //The kernel has already displayed why.
 		case PROGRAM_FILE_ERROR:	printf("\n%s could not be read: %s.", sPath, FileSystem::LastErrorText()); break;
 		case PROGRAM_WRONG_VERSION:	printf("\n%s was built for another version of TediOS.", sPath); break;
 		default:					printf("\n%s could not start.", sPath); break;
 	}
 
-	//A graphical program leaves nothing on the screen, unless it could not start.
+	//A graphical application leaves nothing on the screen, unless it could not start.
 	if(!bGraphical || uResult != PROGRAM_EXITED)
 	{
 		printf("\n\nPress any key to return to File Manager.");
@@ -268,7 +268,7 @@ void FileManager::RunProgram(const char *sPath, const char *sArguments, bool bGr
 
 	Graphics::Start(this->iWidth, this->iHeight);
 	Mouse::ShowPointer();
-	this->Refresh(); //The program may have changed files.
+	this->Refresh(); //The application may have changed files.
 	this->Draw();
 }
 
@@ -288,7 +288,7 @@ void FileManager::GoUp(void)
 	ParentOf(this->sFolder, sParent);
 	this->Navigate(sParent);
 
-	//Select the folder that we came from.
+	//Select the directory that we came from.
 	for(int iItem = 0; iItem < this->iItemCount; iItem++)
 	{
 		if(strcmpi(this->pItems[iItem].Info.sName, sChild) == 0)
@@ -305,20 +305,20 @@ void FileManager::GoUp(void)
 
 void FileManager::NewFolder(void)
 {
-	char sName[FILE_MAX_NAME] = "New folder";
+	char sName[FILE_MAX_NAME] = "New directory";
 	char sPath[MAX_PATH_SIZE];
 	SYSFILEINFO Info;
 
 	JoinPath(sPath, this->sFolder, sName);
 	for(int iNumber = 2; Exists(sPath, &Info) && iNumber < 100; iNumber++)
 	{
-		snprintf(sName, sizeof(sName), "New folder (%d)", iNumber);
+		snprintf(sName, sizeof(sName), "New directory (%d)", iNumber);
 		JoinPath(sPath, this->sFolder, sName);
 	}
 
 	while(true)
 	{
-		if(!this->InputText("New folder", "Name of the new folder:", sName, sizeof(sName)))
+		if(!this->InputText("New directory", "Name of the new directory:", sName, sizeof(sName)))
 		{
 			return;
 		}
@@ -326,7 +326,7 @@ void FileManager::NewFolder(void)
 		{
 			break;
 		}
-		this->Message("New folder", "A name can not contain \\, / or :.");
+		this->Message("New directory", "A name can not contain \\, / or :.");
 	}
 
 	JoinPath(sPath, this->sFolder, sName);
@@ -399,7 +399,7 @@ void FileManager::Rename(void)
 
 	if(this->iFocus == FOCUS_TREE)
 	{
-		strcpy(this->sFolder, sNew); //Keep showing the same folder, under its new name.
+		strcpy(this->sFolder, sNew); //Keep displaying the same directory, under its new name.
 		this->Refresh();
 		return;
 	}
@@ -436,7 +436,7 @@ void FileManager::Delete(void)
 		snprintf(sQuestion, sizeof(sQuestion), "Delete \"%s\"%s?", NameOf(sSources[0]), bFolder ? " and everything in it" : "");
 	}
 	else{
-		snprintf(sQuestion, sizeof(sQuestion), "Delete these %d items, and everything in the folders?", iCount);
+		snprintf(sQuestion, sizeof(sQuestion), "Delete these %d items, and everything in the directories?", iCount);
 	}
 
 	if(this->Confirm("Delete", sQuestion))
@@ -488,7 +488,7 @@ void FileManager::Paste(const char *sFolder)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Copies or moves files and folders into sFolder. Moving on the same disk only changes the folders, which is instant.
+	Copies or moves files and directories into sFolder. Moving on the same disk only changes the directories, which is instant.
 		Moving to another disk copies, and deletes the original only if the copy succeeded.
 */
 void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, bool bMove)
@@ -499,7 +499,7 @@ void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, boo
 
 	this->UI.ResetCancel();
 
-	//The total size, to show the progress of copying.
+	//The total size, to display the progress of copying.
 	FILEOPERATION Operation;
 	memset(&Operation, 0, sizeof(Operation));
 	Operation.OnProgress = CopyProgress;
@@ -553,7 +553,7 @@ void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, boo
 		}
 		if(bSameFolder)
 		{
-			//A copy in the same folder gets another name, like Windows does.
+			//A copy in the same directory gets another name, like Windows does.
 			char sBase[FILE_MAX_NAME];
 			char sExtension[FILE_MAX_NAME] = "";
 			strcpy(sBase, sName);
@@ -596,7 +596,7 @@ void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, boo
 					break;
 				}
 			}
-			//Two folders are merged: the copy goes into the folder that exists.
+			//Two directories are merged: the copy goes into the directory that exists.
 		}
 
 		bool bResult;
@@ -632,7 +632,7 @@ void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, boo
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//What the action works on: the selected items in the list, or the current folder if the tree has the focus.
+//What the action works on: the selected items in the list, or the current directory if the tree has the focus.
 int FileManager::GetSources(char ***sOut)
 {
 	*sOut = NULL;
@@ -679,7 +679,7 @@ void FileManager::FreePaths(char **sPaths, int iCount)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The names in a folder, folders end with a '\'. Shows the error and returns NULL if it could not be read.
+//The names in a directory, directories end with a '\'. Displays the error and returns NULL if it could not be read.
 char **FileManager::ReadNames(const char *sFolder, int *iCount)
 {
 	*iCount = 0;
@@ -739,7 +739,7 @@ char **FileManager::ReadNames(const char *sFolder, int *iCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Shows the error if it failed.
+//Displays the error if it failed.
 bool FileManager::DeleteTree(const char *sPath)
 {
 	FILEOPERATION Operation;

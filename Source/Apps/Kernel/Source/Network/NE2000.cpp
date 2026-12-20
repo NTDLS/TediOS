@@ -278,7 +278,7 @@ static void NE2000EnableInterrupts(void)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Which interrupt does an ISA card use? It is set with jumpers or a setup program, so the card is asked to interrupt
-        while the lines are masked, and the interrupt controller shows which line it came on. Lines that a driver already
+        while the lines are masked, and the interrupt controller displays which line it came on. Lines that a driver already
         uses are not tried. The masked request is delivered later, when the line is unmasked, which does no harm.
 
     The card raises its line while a bit is set in both ISR and IMR. A read from its memory sets "remote DMA done" in ISR
@@ -388,7 +388,7 @@ bool NE2000_Probe(NETDEVICE *pDevice)
 		pDevice->sName = "NE2000 (PCI)";
 	}
 
-	//An ISA card that does not answer leaves the port at 0xFF, which never shows the reset bit.
+	//An ISA card that does not answer leaves the port at 0xFF, which never displays the reset bit.
 	for(uint uPort = 0; !bFound && gIsaPorts[uPort]; uPort++)
 	{
 		if(inportb(gIsaPorts[uPort] + 0x07) != 0xFF)

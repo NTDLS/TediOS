@@ -18,7 +18,7 @@ namespace Mouse {
 	bool TryGetEvent(MOUSEEVENT *pOut);	//Returns false if nothing has happened.
 
 	//For looking around with the mouse: the pointer is hidden and stays where it is, and GetMotion() tells how far the mouse moved.
-	//	Only while the program has the keyboard: it ends when another window or console gets that, GetMotion() returns false then.
+	//	Only while the application has the keyboard: it ends when another window or console gets that, GetMotion() returns false then.
 	bool Capture(void);
 	void Release(void);
 	bool GetMotion(MOUSEMOTION *pOut);	//Since the last time.

@@ -1,7 +1,7 @@
 # Control
 
 `Forms/Control.h`. The base class of everything on a form, and of [Form](../Forms/Form.md) itself. Every member on this page works on
-every control in this folder.
+every control in this directory.
 
 A control is usually a member of the form class. The constructor of the form sets it up and adds it:
 
@@ -18,7 +18,7 @@ MainForm::MainForm(void)
 ```
 
 A parent does not own its children. A control that is a member is destroyed with the form. One made with `new` has to be deleted by
-the program. A control leaves its parent when it is destroyed.
+the application. A control leaves its parent when it is destroyed.
 
 ## Parent and children
 
@@ -56,13 +56,13 @@ All in pixels, relative to the client area of the parent. For a form they are on
 | Member | What it does |
 |---|---|
 | `SetText(sText)`, `Text()` | The text: the title of a form, the label of a button, what is in a text box. It is copied. `Text()` is never `NULL` |
-| `SetVisible(bVisible)`, `Visible()` | Hides or shows it, with its children |
+| `SetVisible(bVisible)`, `Visible()` | Hides or displays it, with its children |
 | `IsShown()` | It and all of its parents are visible |
 | `SetEnabled(bEnabled)` | A disabled control gets no keys and no mouse, and is drawn gray. So are its children |
 | `Enabled()` | It and all of its parents are enabled |
 | `SetBackColor(uColor)`, `BackColor()` | `0x00RRGGBB`, like `RGB(255, 255, 255)` or a name of [Theme.h](../Forms/Painter.md#colors) |
 | `SetForeColor(uColor)`, `ForeColor()` | The color of the text |
-| `SetTag(pTag)`, `Tag()` | Any pointer, for the program |
+| `SetTag(pTag)`, `Tag()` | Any pointer, for the application |
 
 `COLOR_PARENT` (0xFF000000) as a color means: the color of the parent. It is the default of most controls. Without a parent it is
 `COLOR_FACE` behind and `COLOR_TEXT` in front.
@@ -72,7 +72,7 @@ All in pixels, relative to the client area of the parent. For a form they are on
 | Member | What it does |
 |---|---|
 | `SetTabStop(bTabStop)`, `TabStop()` | It can have the focus, and Tab stops at it |
-| `CanFocus()` | It is a tab stop that is shown and enabled |
+| `CanFocus()` | It is a tab stop that is displayed and enabled |
 | `Focus()` | Gives it the keys. `false` if it can not have them |
 | `Focused()` | It has the focus of its form |
 | `SetContextMenu(pMenu)`, `GetContextMenu()` | The [ContextMenu](Menu.md) for a right click |
@@ -86,7 +86,7 @@ All in pixels, relative to the client area of the parent. For a form they are on
 | `Invalidate()` | It has to be drawn again. That happens once, before the next event is handled |
 | `Invalidate(rArea)` | Only a part of it |
 
-The controls of the library do this themselves when something changes. Call it after changing what your own `OnPaint()` shows, or the
+The controls of the library do this themselves when something changes. Call it after changing what your own `OnPaint()` displays, or the
 pixels of an `Image`.
 
 ## Events
@@ -97,7 +97,7 @@ Every event is an [EventHandler](../Forms/Events.md). Handlers get the control a
 |---|---|
 | `Click` | It was clicked with the left button, and the button was released over it. Also by the keyboard, where a control has a key for it |
 | `DoubleClick` | Twice within [`doubleClickTime`](../API/Preferences.md), half a second by default, at the same place. After the `Click` of the second click |
-| `TextChanged` | `Text()` changed, by the user or by the program |
+| `TextChanged` | `Text()` changed, by the user or by the application |
 | `Resize` | Its size changed |
 | `GotFocus`, `LostFocus` | It got or lost the keys |
 | `ItemDrag` | An item was pressed and moved: the time to call `Form::DoDragDrop()` |
@@ -132,7 +132,7 @@ relative to the control.
 | `OnClick()`, `OnDoubleClick()` | Raise `Click` and `DoubleClick` |
 | `OnTextChanged()`, `OnResize()` | Raise `TextChanged` and `Resize` |
 | `OnGotFocus()`, `OnLostFocus()` | Draw it again, and raise `GotFocus` and `LostFocus` |
-| `OnDragOver(iX, iY)`, `OnDragLeave()` | Before `DragOver` and `DragLeave`: show where a drop would go, and stop showing it |
+| `OnDragOver(iX, iY)`, `OnDragLeave()` | Before `DragOver` and `DragLeave`: display where a drop would go, and stop displaying it |
 
 An override usually calls the one of the base class as well: without it, the event is not raised.
 

@@ -5,8 +5,8 @@
 /*
     TCP/IP, over the first network card that is found. The system calls SYS_NET_* lead here.
 
-    The network thread handles every received frame and the timers of DHCP and TCP, so that the computer answers pings
-        and keeps connections going while programs do other things. The card wakes it with an interrupt. A system call
+    The network thread handles every received frame and the timers of DHCP and TCP, so that the system answers pings
+        and keeps connections going while processes do other things. The card wakes it with an interrupt. A system call
         that waits for the network waits until the thread handled something.
 
     The kernel only switches threads when one waits, so the system calls and the network thread never run in the network
@@ -22,7 +22,7 @@
 namespace Network {
 	bool Initialize(void);				//Finds the card, and uses System\Network.yaml or DHCP. False if there is no card.
 	const char *SettingsError(void);	//What is wrong in System\Network.yaml, "" if nothing.
-	void CloseProgram(uint uProgram);	//Closes the connections of a program that ended.
+	void CloseProgram(uint uProgram);	//Closes the connections of a process that exited.
 
 	bool GetInfo(SYSNETINFO *pOut);
 	bool Configure(const SYSNETINFO *pIn);

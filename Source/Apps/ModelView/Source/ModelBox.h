@@ -16,7 +16,7 @@ class ModelBox : public GameView {
 public:
 	ModelBox(void);
 
-	bool Load(const char *sPath);		//False: ErrorText() says why, and it is shown too.
+	bool Load(const char *sPath);		//False: ErrorText() says why, and it is displayed too.
 	const char *ErrorText(void) const { return this->Model.ErrorText(); }
 	void Restart(void);					//Seen from the front, at the size of the window.
 	void Zoom(float fFactor);			//Above 1 is closer.
@@ -26,7 +26,7 @@ public:
 	bool HasPicture(void) const { return this->bLoadedPicture; }
 
 	bool bTurning;
-	bool bPicture;						//Shows the texture, if there is one.
+	bool bPicture;						//Displays the texture, if there is one.
 
 protected:
 	virtual void OnUpdate(float fSeconds);

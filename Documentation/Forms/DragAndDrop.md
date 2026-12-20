@@ -1,6 +1,6 @@
 # Drag and drop
 
-Things can be dragged from one control to another inside a form. Not to another form or program.
+Things can be dragged from one control to another inside a form. Not to another form or application.
 
 ## Example: from one list to another
 
@@ -127,5 +127,5 @@ The menu is still open when the handler returns, so remember what was dropped, a
 - There is no special mouse pointer while dragging. Explore says in its status bar what a drop would do.
 - With several items selected, pressing one of them keeps the selection, so that all can be dragged.
 - A control of your own raises `ItemDrag` when its `OnMouseDown()` sets `bItemPressed`. Override `OnDragOver()` and `OnDragLeave()`, and
-  use `DropShown()` in `OnPaint()`, to show where a drop goes.
+  use `DropShown()` in `OnPaint()`, to display where a drop goes.
 - Explore (`Source/Apps/Explore`) is the complete example, with files.

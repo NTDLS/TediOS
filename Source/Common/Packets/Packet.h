@@ -3,7 +3,7 @@
 #define _PACKETS_PACKET_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Packet: one message over a PacketConnection. It has a type, which the program decides, an id that a reply copies
+    Packet: one message over a PacketConnection. It has a type, which the application decides, an id that a reply copies
         from its request, and data that grows as values are put in it:
 
             Packet Out(MSG_RENAME);
@@ -12,7 +12,7 @@
             pConnection->Send(&Out);
 
         and are taken out in the same order. A Get...() past the end, or a string that does not fit, gives 0 or "" and
-        sets Failed(), so a program can take out everything and look once:
+        sets Failed(), so an application can take out everything and look once:
 
             char sFrom[MAX_PATH_SIZE];
             In.GetString(sFrom, sizeof(sFrom));

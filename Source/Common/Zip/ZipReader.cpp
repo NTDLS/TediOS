@@ -191,7 +191,7 @@ uint ZipReader::Count(void)
 	return this->uCount;
 }
 
-//Copies a name from the zip file: with "\" between folders, and without what has no meaning, like "/" at the start and ".".
+//Copies a name from the zip file: with "\" between directories, and without what has no meaning, like "/" at the start and ".".
 //	Returns false if a disk of TediOS can not have it.
 static bool CopyName(const byte *pName, uint uLength, char *sOut, bool *pFolder)
 {
@@ -235,7 +235,7 @@ static bool CopyName(const byte *pName, uint uLength, char *sOut, bool *pFolder)
 		}
 	}
 	sOut[uOut] = '\0';
-	return bValid && (uOut > 0 || *pFolder); //The folder itself, like "./", is fine. A file needs a name.
+	return bValid && (uOut > 0 || *pFolder); //The directory itself, like "./", is fine. A file needs a name.
 }
 
 bool ZipReader::GetEntry(uint uIndex, ZIPENTRY *pEntry)
@@ -279,7 +279,7 @@ bool ZipReader::GetTarget(const ZIPENTRY *pEntry, const char *sFolder, char *sOu
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Creates the folders in a complete path that do not exist, up to the last "\". The path only changes while it works.
+//Creates the directories in a complete path that do not exist, up to the last "\". The path only changes while it works.
 uint ZipReader::MakeFolders(char *sPath)
 {
 	for(uint uPos = 3; sPath[uPos]; uPos++) //After "C:\".
@@ -290,7 +290,7 @@ uint ZipReader::MakeFolders(char *sPath)
 		}
 		sPath[uPos] = '\0';
 		SYSFILEINFO Info;
-		//If it is a file, creating the folder fails, with an error that says so.
+		//If it is a file, creating the directory fails, with an error that says so.
 		const bool bReady = (FileSystem::GetFileInfo(sPath, &Info) && (Info.uAttributes & FILEATTRIB_FOLDER))
 			|| FileSystem::CreateFolder(sPath);
 		sPath[uPos] = '\\';
@@ -314,7 +314,7 @@ uint ZipReader::Extract(uint uIndex, const char *sFolder, ZIPPROGRESS Progress, 
 		return Entry.bFolder ? ZIP_OK : this->Unpack(uIndex, &Entry, NULL, Progress, pUser);
 	}
 
-	char sTarget[PROGRAM_MAX_PATH + 1]; //One more for a "\" after a folder.
+	char sTarget[PROGRAM_MAX_PATH + 1]; //One more for a "\" after a directory.
 	if(!this->GetTarget(&Entry, sFolder, sTarget))
 	{
 		return this->Fail(ZIP_BAD_NAME);

@@ -3,7 +3,7 @@
 #define _GRAPHICSSCREEN_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Graphics mode. The screen is normally in text mode, a program can ask for graphics while it runs. Only the program on
+    Graphics mode. The screen is normally in text mode, a process can ask for graphics while it runs. Only the process on
         the console in front can, see Consoles.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -61,7 +61,7 @@ public:
 	//Copies a part of an image to the same place on the screen. Check it with IsValid() first.
 	void Draw(const GRAPHICSIMAGE *pImage);
 
-	//The pointer of the mouse. Every program starts without it.
+	//The pointer of the mouse. Every process starts without it.
 	void ShowPointer(bool bShow);
 	void MovePointer(int iX, int iY);				//Interrupts must be disabled if the pointer is visible.
 

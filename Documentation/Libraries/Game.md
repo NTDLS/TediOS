@@ -56,7 +56,7 @@ extern "C" int ProgramMain(void)
 }
 ```
 
-The games show the rest: [the games that come with TediOS](../Guide/Programs.md#games). Each has its rules in a class without any
+The games display the rest: [the games that come with TediOS](../Guide/Programs.md#games). Each has its rules in a class without any
 drawing, which makes them easy to test.
 
 ## GameView
@@ -104,10 +104,10 @@ Angles are in radians: `PI` is half a turn, `TWO_PI` a whole one.
 
 ### Optimization and SSE
 
-Programs are compiled without optimization. For a file that works on many pixels, put `#pragma GCC optimize ("O2")` at its top, before
+Applications are compiled without optimization. For a file that works on many pixels, put `#pragma GCC optimize ("O2")` at its top, before
 the includes. Small functions in a header need `GAME_INLINE` instead of `inline` then, or they are still called.
 
-SSE calculates four values at once. `Source\Apps\Racer\Source\Raster.cpp` shows how to use it:
+SSE calculates four values at once. `Source\Apps\Racer\Source\Raster.cpp` demonstrates how to use it:
 
 - Put `#define _MM_MALLOC_H_INCLUDED` before `#include <emmintrin.h>`.
 - Every processor that runs TediOS has SSE2. `float` and `double` use it too, without any setting.
@@ -162,5 +162,5 @@ Draws a snake that moves smoothly from cell to cell, for Snake and Rattler Race.
 
 ## Scores and settings
 
-[AppSettings](../API/Settings.md) keeps them. It is part of the API, so every program can use it, not only games. Files that a game comes
+[AppSettings](../API/Settings.md) keeps them. It is part of the API, so every application can use it, not only games. Files that a game comes
 with, like pictures, go into `FileSystem\AppData\<game>` of the source.

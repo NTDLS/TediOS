@@ -1,4 +1,4 @@
-# Where this computer gets its address. It is read when TediOS starts, and by "ipconfig /reload".
+# Where this system gets its address. It is read when TediOS starts, and by "ipconfig /reload".
 
 # true: the router gives the address, the mask, the gateway and the DNS servers. false: those below are used.
 dhcp: true

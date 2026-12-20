@@ -4,7 +4,7 @@ using System.Diagnostics;
 namespace SendFile
 {
     /// <summary>
-    /// Sends a file to the program "comrecv" of TediOS, over a serial port of this PC or of a virtual machine.
+    /// Sends a file to the application "comrecv" of TediOS, over a serial port of this PC or of a virtual machine.
     /// </summary>
     internal static class Program
     {
@@ -14,7 +14,7 @@ namespace SendFile
             Usage: SendFile <file> [port]
 
             The port is COM1, COM2 and so on, or the name of the pipe of a virtual machine. Without it, the second serial
-            port of a running virtual machine is used, and otherwise the only serial port of this computer.
+            port of a running virtual machine is used, and otherwise the only serial port of this system.
 
             Exit codes: 0 TediOS has saved the file, 1 it was not sent.
             """;
@@ -47,11 +47,11 @@ namespace SendFile
                 }
                 catch (FileNotFoundException)
                 {
-                    throw new IOException($"This computer has no {portName}.");
+                    throw new IOException($"This system has no {portName}.");
                 }
                 catch (UnauthorizedAccessException) when (Port.IsSerialPort(portName))
                 {
-                    throw new IOException($"Another program is using {portName}.");
+                    throw new IOException($"Another application is using {portName}.");
                 }
                 catch (UnauthorizedAccessException) when (!Environment.IsPrivilegedProcess)
                 {

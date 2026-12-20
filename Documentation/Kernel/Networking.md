@@ -1,12 +1,12 @@
 # Networking
 
-TCP/IP is in `Source/Apps/Kernel/Source/Network`. What programs use is in [Network](../API/Network.md).
+TCP/IP is in `Source/Apps/Kernel/Source/Network`. What processes use is in [Network](../API/Network.md).
 
 | File | What it does |
 |---|---|
 | `Network.cpp` | Ethernet, ARP, IPv4, ping, DHCP and DNS, and the network thread |
 | `TCP.cpp` | TCP |
-| `UDP.cpp` | UDP for programs |
+| `UDP.cpp` | UDP for processes |
 | `NetDevice.h` | What a driver has to have |
 | `NetStack.h` | What these files share |
 
@@ -42,11 +42,11 @@ which one came.
 Kernel threads only switch where one waits, so the network code needs no locks. Only ping, DNS and DHCP have one, `gNetQuestionLock`: each
 remembers one question at a time.
 
-The network works while programs do other things: the PC answers pings, and connections go on. Connections belong to the program that made them, and
+The network works while processes do other things: the PC answers pings, and connections go on. Connections belong to the process that made them, and
 are closed when it ends.
 
-Packets to its own address or to `127.x.x.x` never go to the card: `SendIp()` puts them in a queue that the network thread reads first. So a program
-can talk to a server on the same computer. It still needs a network card and an address.
+Packets to its own address or to `127.x.x.x` never go to the card: `SendIp()` puts them in a queue that the network thread reads first. So a process
+can talk to a server on the same system. It still needs a network card and an address.
 
 ## TCP
 
@@ -72,7 +72,7 @@ Sockets are made when they are first needed, up to 16,384 for the whole system, 
 | `TCP_FIRST_RTO`, `TCP_MAX_RTO`, `TCP_MAX_RETRIES` | `TCP.cpp` | 1000, 8000, 8 | Milliseconds before something is sent again, at first and at most, and how often |
 | `TCP_TIME_WAIT` | `TCP.cpp` | 2000 | Milliseconds that a closed connection is remembered. Much shorter than the standard |
 | `TCP_ORPHAN_LIMIT` | `TCP.cpp` | 30000 | Milliseconds until a closed connection that the other side does not finish is reset |
-| `UDP_SOCKETS`, `UDP_BUFFER_SIZE` | `UDP.cpp` | 8, 8192 | UDP ports of all programs, and the buffer of each |
+| `UDP_SOCKETS`, `UDP_BUFFER_SIZE` | `UDP.cpp` | 8, 8192 | UDP ports of all processes, and the buffer of each |
 | `ARP_ENTRIES`, `ARP_LIFETIME` | `Network.cpp` | 16, 600000 | Addresses that are remembered, and for how many milliseconds |
 | `NET_DNS_SERVERS` | `SysCall.H` | 3 | The most DNS servers |
 | `DHCP_RETRY` | `Network.cpp` | 3000 | Milliseconds between questions for an address |

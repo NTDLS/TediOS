@@ -27,7 +27,7 @@
 #define POWER_STACK_SIZE	8192
 #define BUTTON_TIME			200		//Milliseconds between two looks at the power button.
 #define CLOSE_TIME			15000	//That the windows get to close, someone may have to answer a question.
-#define KILL_TIME			3000	//That the programs get to end after that.
+#define KILL_TIME			3000	//That the processes get to exit after that.
 
 static WAITQUEUE gPowerQueue;
 static volatile bool gRequested;
@@ -51,7 +51,7 @@ static bool WaitWhile(bool (*bRunning)(void), uint uTime)
 
 static void ShutDownNow(void)
 {
-	Serial->Log("%s: closing the programs", gRestart ? "Restart" : "Shutdown");
+	Serial->Log("%s: closing the processes", gRestart ? "Restart" : "Shutdown");
 	Desktops::AskToClose();
 	if(!WaitWhile(Desktops::HasProgramWindows, CLOSE_TIME))
 	{
@@ -60,7 +60,7 @@ static void ShutDownNow(void)
 	KillAllPrograms();
 	if(!WaitWhile(AreProgramsRunning, KILL_TIME))
 	{
-		Serial->Log("Some programs did not end");
+		Serial->Log("Some processes did not exit");
 	}
 
 	Scheduler::Lock(&gStorageLock); //Nothing is being written now, and nothing will be.
@@ -74,11 +74,11 @@ static void ShutDownNow(void)
 		Acpi::PowerOff();
 	}
 
-	Serial->Log("That is not possible on this computer");
+	Serial->Log("That is not possible on this system");
 	Consoles::RequestSwitch(0);
 	(void)Scheduler::Sleep(500, false);
 	Console->Clear();
-	printf("It is now safe to turn off your computer.\n");
+	printf("It is now safe to turn off your system.\n");
 	StopInterrupts();
 	Hang();
 }

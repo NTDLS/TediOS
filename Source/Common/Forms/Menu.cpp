@@ -699,7 +699,7 @@ bool ContextMenu::HandleShortcut(const KEYPRESS *pKey)
 	{
 		return false;
 	}
-	this->Opening.Raise(this); //The program enables and disables the items.
+	this->Opening.Raise(this); //The application enables and disables the items.
 	for(MenuItem *pItem = this->pFirst; pItem; pItem = pItem->pNext)
 	{
 		if(pItem->IsShortcut(pKey) && pItem->bEnabled && !pItem->bSeparator)

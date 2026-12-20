@@ -30,7 +30,7 @@
 static const char *sAreas[CHECKAREA_COUNT] = {
 	"Superblock",
 	"Block map",
-	"Folder structure",
+	"Directory structure",
 	"Lost and cross-linked blocks",
 	"Surface scan"
 };
@@ -80,7 +80,7 @@ bool ScanScreen::Run(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Checks the disk and shows how far it is. False if the user left or it failed.
+//Checks the disk and displays how far it is. False if the user left or it failed.
 bool ScanScreen::Check(void)
 {
 	char sText[64];
@@ -143,7 +143,7 @@ bool ScanScreen::Check(void)
 			uResult = this->pChecker->Step();
 			if(uResult == CHECK_RESTARTED)
 			{
-				this->DrawText(RESULT_TOP, YELLOW, "Another program is writing. The check starts again when it is done.");
+				this->DrawText(RESULT_TOP, YELLOW, "Another application is writing. The check starts again when it is done.");
 			}
 		}
 	}
@@ -422,7 +422,7 @@ void ScanScreen::ShowDetails(void)
 		const uint uLines = this->DrawDetails(uTop, uRows);
 		const uint uLast = (uLines > uRows) ? uLines - uRows : 0;
 		this->DrawText(this->uHeight - 2, YELLOW, uLast
-			? "Up, Down, Page Up and Page Down show the rest. Any other key goes back." : "Any key goes back.");
+			? "Up, Down, Page Up and Page Down display the rest. Any other key goes back." : "Any key goes back.");
 
 		KEYPRESS Key;
 		if(!this->WaitForKey(&Key))
@@ -457,7 +457,7 @@ uint ScanScreen::DrawDetails(uint uTop, uint uRows)
 	if(pTotals->uTotalBlocks)
 	{
 		FriendlySize(pTotals->uFreeBlocks * pTotals->uBlockSize, sSize, sizeof(sSize), 1);
-		snprintf(sText, sizeof(sText), "%u files and %u folders. %s free.", pTotals->uFiles, pTotals->uFolders, sSize);
+		snprintf(sText, sizeof(sText), "%u files and %u directories. %s free.", pTotals->uFiles, pTotals->uFolders, sSize);
 		uLine = this->DrawWrapped(sText, uLine, uTop, uRows);
 		snprintf(sText, sizeof(sText), "%u blocks of %u bytes: %u in use, %u free, %u bad, %u lost.", pTotals->uTotalBlocks,
 			pTotals->uBlockSize, pTotals->uUsedBlocks, pTotals->uFreeBlocks, pTotals->uBadBlocks, pTotals->uLostBlocks);

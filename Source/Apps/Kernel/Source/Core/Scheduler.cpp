@@ -188,7 +188,7 @@ static PERCPU *FindIdleCpu(PERCPU *pSkip)
 	return NULL;
 }
 
-//A program waits, and no CPU is free to take it: the current program should make way when its time is up.
+//A process waits, and no CPU is free to take it: the current process should make way when its time is up.
 static bool ProgramsWait(void)
 {
 	return gProgramQueue.pFirst && !FindIdleCpu(NULL);
@@ -221,7 +221,7 @@ static void Enqueue(THREAD *pThread, bool bFront)
 		Push(&gKernelQueue, pThread, bFront);
 		PERCPU *pFirst = &gCpus[0];
 		pFirst->bSwitchWanted = true;
-		//Also when it runs a program: without the interrupt, the thread would wait for the next one of the timer. That is a
+		//Also when it runs a process: without the interrupt, the thread would wait for the next one of the timer. That is a
 		//	millisecond, but in a virtual machine it can be 16.
 		if(!pFirst->bKicked && (pFirst->pCurrent == pFirst->pIdle || pFirst != Scheduler::Cpu()))
 		{
@@ -285,7 +285,7 @@ static void Schedule(void)
 	const bool bRunning = (pCurrent->uState == THREAD_RUNNING);
 	if(!pNext)
 	{
-		//Kernel code can not stay on another CPU: it waits for the first one. A program leaves the first CPU for one
+		//Kernel code can not stay on another CPU: it waits for the first one. A process leaves the first CPU for one
 		//	that is idle, to keep the first one free for the kernel.
 		bool bMayStay = bRunning;
 		if(!pCurrent->bIdle)
@@ -835,7 +835,7 @@ void Scheduler::Tick(void)
 		SetAlarm(uNext);
 	}
 
-	//A program that used up its time makes way for the others, or for the kernel: it moves to an idle CPU, if there is
+	//A process that used up its time makes way for the others, or for the kernel: it moves to an idle CPU, if there is
 	//	one. That happens when the interrupt returns to it.
 	PERCPU *pCpu = Cpu();
 	if(pCpu->pCurrent->pProcess && uNow - pCpu->uSliceStart >= TIME_SLICE && (ProgramsWait() || FindIdleCpu(pCpu)))
@@ -901,7 +901,7 @@ void Scheduler::Unlock(MUTEX *pMutex)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Only on the way back to a program: from here on, the thread can continue on any CPU.
+//Only on the way back to a process: from here on, the thread can continue on any CPU.
 void Scheduler::ReturnToProgram(void)
 {
 	if(gRunning && Cpu()->bSwitchWanted)

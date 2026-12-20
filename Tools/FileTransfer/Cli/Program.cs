@@ -15,14 +15,14 @@ namespace FileTransfer.Cli
 
             Commands:
               disks                        The disks, with their free space.
-              ls <folder|pattern>          What is in a folder. Also: dir.
-              info <path>                  About one file, folder or disk.
-              get <remote...> [local]      Downloads, to the current folder without a local path. -r for folders.
-              put <local...> <remote>      Uploads. -r for folders.
-              mkdir <folder...>            Creates folders, and the folders they are in. Also: md.
-              rm <path...>                 Deletes. -r for folders. Also: del.
+              ls <directory|pattern>          What is in a directory. Also: dir.
+              info <path>                  About one file, directory or disk.
+              get <remote...> [local]      Downloads, to the current directory without a local path. -r for directories.
+              put <local...> <remote>      Uploads. -r for directories.
+              mkdir <directory...>            Creates directories, and the directories they are in. Also: md.
+              rm <path...>                 Deletes. -r for directories. Also: del.
               mv <from...> <to>            Moves or renames on TediOS. Also: move, ren.
-              cp <from...> <to>            Copies on TediOS. -r for folders. Also: copy.
+              cp <from...> <to>            Copies on TediOS. -r for directories. Also: copy.
               hash <file...>               The SHA1 of files on TediOS, worked out by TediOS.
               sysinfo                      The address, CPUs, memory and uptime of TediOS.
               script <file|->              Runs the commands in a file, or from the input with -, one per line, on
@@ -30,10 +30,10 @@ namespace FileTransfer.Cli
               help                         This text.
 
             Options:
-              -s, --server <host[:port]>   The TediOS computer. Or set TEDIOS_SERVER.
+              -s, --server <host[:port]>   The TediOS system. Or set TEDIOS_SERVER.
                   --port <port>            The port of fileserv, 2424 if not given.
               -p, --password <password>    The password that fileserv was started with. Or set TEDIOS_PASSWORD.
-              -r, --recursive              Folders too, with everything in them.
+              -r, --recursive              Directories too, with everything in them.
               -y, --replace                Replaces what is there already.
               -n, --skip-existing          Skips what is there already.
                   --verify                 Compares the SHA1 on both sides after each file.
@@ -43,7 +43,7 @@ namespace FileTransfer.Cli
 
             Paths on TediOS start with a disk, like C:\APPS\NOTES.TXT, and / works for \. * and ? work in the last
             part of a path, on both sides. Without -y or -n, something that is there already is an error. A path that
-            ends with \ or /, or a folder that is there, gets what is copied into it; folders are created as needed.
+            ends with \ or /, or a directory that is there, gets what is copied into it; directories are created as needed.
 
             Exit codes: 0 done, 1 wrong usage, 2 failed, 3 could not connect, 130 cancelled with Ctrl+C.
 
@@ -114,7 +114,7 @@ namespace FileTransfer.Cli
             string? server = line.Server ?? Environment.GetEnvironmentVariable("TEDIOS_SERVER");
             if (string.IsNullOrWhiteSpace(server))
             {
-                throw new UsageException("Name the TediOS computer with --server, or set TEDIOS_SERVER.");
+                throw new UsageException("Name the TediOS system with --server, or set TEDIOS_SERVER.");
             }
             server = server.Trim();
             int port = ProtocolInfo.DefaultPort;

@@ -76,7 +76,7 @@ The results are `DIALOG_NONE`, `DIALOG_OK`, `DIALOG_CANCEL`, `DIALOG_YES` and `D
 
 ## Defaults
 
-88 x 26 pixels, and a tab stop. `Button` is the only control whose `&` works with Alt. A `CheckBox` or `Label` shows a `&` as it is.
+88 x 26 pixels, and a tab stop. `Button` is the only control whose `&` works with Alt. A `CheckBox` or `Label` displays a `&` as it is.
 
 ## Colors
 

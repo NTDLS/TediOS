@@ -39,7 +39,7 @@ class CardTable : public GameView {
 public:
 	CardTable(CardGame *pRules, int iWidth, int iHeight);
 
-	//The pictures, of this folder in AppData. False: ErrorText() says why.
+	//The pictures, of this directory in AppData. False: ErrorText() says why.
 	bool LoadCards(const char *sGame);
 	const char *ErrorText(void) const { return this->Pictures.ErrorText(); }
 

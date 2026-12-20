@@ -103,7 +103,7 @@ private:
 	float fWatchTime;
 	int iWatchedCar;
 	float fFlare;							//How much of the sun one can see.
-	float fMessage;							//Seconds that sMessage is still shown.
+	float fMessage;							//Seconds that sMessage is still displayed.
 	char sMessage[48];
 	float fSteerKeys;
 	bool bBestLap;							//The last lap was the best one ever.

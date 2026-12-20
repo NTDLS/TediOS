@@ -9,13 +9,13 @@
         of each window the parts that no window above it covers, and the background color where there is no window. So
         each pixel is written once, and a window behind others costs next to nothing. What changed is then copied to the
         screen, if the console of the desktop is in front.
-    When a window moves, opens or closes, its area is made again (Compose()). When a program draws in its window, only
+    When a window moves, opens or closes, its area is made again (Compose()). When a process draws in its window, only
         the visible parts of that window change (DrawWindow()).
-    The program and the kernel share the pixels of a window, see Paging_MapShared(). They belong to the address space of
-        the program: when it ends they are freed with it, so only its own calls free them before that.
+    The process and the kernel share the pixels of a window, see Paging_MapShared(). They belong to the address space of
+        the process: when it exits they are freed with it, so only its own calls free them before that.
     The windows of a desktop are in one list from the bottom up, in three layers: WINDOW_BOTTOM, normal, WINDOW_TOPMOST.
     The input thread waits until the console in front is a desktop and has a key or mouse event, and puts it in the
-        queue of the program of the window it is for.
+        queue of the process of the window it is for.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -38,7 +38,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define INPUT_STACK_SIZE	16384
-#define MAX_EVENTS			64		//In the queue of one program. Then the oldest ones are dropped.
+#define MAX_EVENTS			64		//In the queue of one process. Then the oldest ones are dropped.
 #define MAX_WINDOW_SIZE		4096	//Width and height, in pixels.
 
 //Each window above replaces one part by at most four, so this is always enough.
@@ -61,7 +61,7 @@ typedef struct _tag_Kernel_Window {
 	uint uFlags;				//WINDOW_*
 	uint uState;				//WINDOWSTATE_*
 	char sTitle[WINDOW_TITLE_SIZE];
-	uint *pPixels;				//uWidth * uHeight, line by line. The program draws in them too, at uProgramPixels.
+	uint *pPixels;				//uWidth * uHeight, line by line. The process draws in them too, at uProgramPixels.
 	uintptr_t uProgramPixels;
 	struct _tag_Kernel_Window *pAbove; //The next one up, NULL for the top one.
 } KWINDOW;
@@ -145,7 +145,7 @@ static KWINDOW *FindWindow(uint uId)
 	return NULL;
 }
 
-//A window that the current program may change: its own, or with bOwner any window of the desktop it owns.
+//A window that the current process may change: its own, or with bOwner any window of the desktop it owns.
 static KWINDOW *GetWindow(uint uId, bool bOwner)
 {
 	KWINDOW *pWindow = FindWindow(uId);
@@ -210,7 +210,7 @@ static bool IsMove(const WINDOWEVENT *pEvent)
 	return pEvent->uType == WINDOWEVENT_MOUSE && pEvent->Mouse.uChanged == 0 && pEvent->Mouse.iWheel == 0;
 }
 
-//Puts an event in the queue of a program. Movements of the mouse in a row become one event.
+//Puts an event in the queue of a process. Movements of the mouse in a row become one event.
 static void Post(uint uProgramId, const WINDOWEVENT *pEvent)
 {
 	EVENTQUEUE *pQueue = GetQueue(uProgramId, true);
@@ -384,7 +384,7 @@ static void DrawVisible(DESKTOP *pDesktop, const KWINDOW *pWindow, const SCREENP
 	}
 }
 
-//Makes a part of the screen again from the background and the windows, and shows it at once.
+//Makes a part of the screen again from the background and the windows, and displays it at once.
 static void Compose(DESKTOP *pDesktop, int iX, int iY, uint uWidth, uint uHeight)
 {
 	SCREENPART Area = { 0, 0, (int)pDesktop->uWidth, (int)pDesktop->uHeight, NULL };
@@ -518,7 +518,7 @@ static void Forget(KWINDOW *pWindow)
 	}
 }
 
-//Memory for the pixels of a window of the current program, black. Returns where the kernel has it, NULL without memory.
+//Memory for the pixels of a window of the current process, black. Returns where the kernel has it, NULL without memory.
 static uint *AllocPixels(uint uWidth, uint uHeight, uintptr_t *pProgramPixels)
 {
 	PROCESS *pProcess = CurrentProcess();
@@ -825,7 +825,7 @@ uint Desktops::List(SYSWINDOWINFO *pOut, uint uMaxCount)
 	return uCount;
 }
 
-//Closes a desktop whose owner ended: the programs on it end too, and its console returns to text.
+//Closes a desktop whose owner exited: the processes on it end too, and its console returns to text.
 static void CloseDesktop(DESKTOP *pDesktop)
 {
 	Serial->Log("Desktop %u has closed", pDesktop->uId);
@@ -834,7 +834,7 @@ static void CloseDesktop(DESKTOP *pDesktop)
 	{
 		KWINDOW *pWindow = pDesktop->pBottom;
 		pDesktop->pBottom = pWindow->pAbove;
-		free(pWindow); //The programs still run, their pixels are freed with them.
+		free(pWindow); //The processes still run, their pixels are freed with them.
 		gWindowCount--;
 	}
 	for(DESKTOP **ppLink = &gDesktops; *ppLink; ppLink = &(*ppLink)->pNext)
@@ -1057,13 +1057,13 @@ bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight
 		{
 			ComposeWindow(pWindow);
 		}
-		//With a new size, the rest is shown when the program draws it: until then the screen keeps what it had there,
+		//With a new size, the rest is displayed when the process draws it: until then the screen keeps what it had there,
 		//which looks much better than the black of the new pixels while a window is being resized.
 	}
 	return true;
 }
 
-//For the program of the window, and for others that may change it.
+//For the process of the window, and for others that may change it.
 static void ChangeState(KWINDOW *pWindow, uint uState)
 {
 	if(pWindow->uState == uState)
@@ -1119,7 +1119,7 @@ bool Desktops::SetTitle(uint uWindow, const char *sTitle)
 
 bool Desktops::Activate(uint uWindow)
 {
-	//Any program of the desktop can do this, like the Task Manager.
+	//Any process of the desktop can do this, like the Task Manager.
 	KWINDOW *pWindow = FindWindow(uWindow);
 	if(!pWindow || pWindow->pDesktop != CurrentDesktop())
 	{

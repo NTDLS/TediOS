@@ -1,6 +1,6 @@
 # Dialogs
 
-A dialog is a form that is shown over another one, its owner. The owner takes no input until the dialog is closed.
+A dialog is a form that is displayed over another one, its owner. The owner takes no input until the dialog is closed.
 
 | What | Header | For |
 |---|---|---|
@@ -9,7 +9,7 @@ A dialog is a form that is shown over another one, its owner. The owner takes no
 | [OpenFileDialog](#openfiledialog-and-savefiledialog) | `Forms/FileDialog.h` | Choosing a file that exists |
 | [SaveFileDialog](#openfiledialog-and-savefiledialog) | `Forms/FileDialog.h` | Choosing where to save a file |
 | [Your own](#a-dialog-of-your-own) | `Forms/Form.h` | Anything else |
-| `OpenWithDialog` | `Associations/OpenWith.h` | Choosing the program for a file, see [Associations](../Libraries/Associations.md) |
+| `OpenWithDialog` | `Associations/OpenWith.h` | Choosing the application for a file, see [Associations](../Libraries/Associations.md) |
 
 ## Results
 
@@ -42,7 +42,7 @@ if(MessageBox::Show(this, "Save the changes?", "Notes", MB_YESNOCANCEL, ICON_QUE
 | `uButtons` | Which buttons, see below |
 | `uIcon` | `ICON_INFORMATION`, `ICON_WARNING`, `ICON_ERROR`, `ICON_QUESTION` or `ICON_NONE` |
 
-| Buttons | Value | What it shows | Enter | Escape |
+| Buttons | Value | What it displays | Enter | Escape |
 |---|---|---|---|---|
 | `MB_OK` | 0 | OK | OK | OK |
 | `MB_OKCANCEL` | 1 | OK, Cancel | OK | Cancel |
@@ -55,8 +55,8 @@ Y and N also click Yes and No. With `MB_OK` the result does not matter. With `MB
 ## InputBox
 
 ```cpp
-char sName[64] = "New folder";
-if(InputBox::Show(this, "New folder", "The name of the folder:", sName, sizeof(sName)))
+char sName[64] = "New directory";
+if(InputBox::Show(this, "New directory", "The name of the directory:", sName, sizeof(sName)))
 {
 	this->CreateFolder(sName);
 }
@@ -91,16 +91,16 @@ Both derive from `FileDialog`:
 
 | Member | What it does |
 |---|---|
-| `SetFolder(sFolder)`, `Folder()` | Where it starts. A relative path is from the current folder, which is also the default |
+| `SetFolder(sFolder)`, `Folder()` | Where it starts. A relative path is from the current directory, which is also the default |
 | `SetFileName(sName)` | The name it suggests |
-| `SetExtension(sExtension)` | Only shows files that end in this, like `".BXE"`. `NULL`, the default, shows all. The text is not copied: use a literal |
+| `SetExtension(sExtension)` | Only displays files that end in this, like `".BXE"`. `NULL`, the default, displays all. The text is not copied: use a literal |
 | `FileName()` | After `DIALOG_OK`: the complete path of the file |
 | `SetText(sText)` | Another title |
 
 - *Open* only accepts a file that exists.
 - *Save* asks before it replaces a file. It does not add an extension.
-- The user can type a name, a complete path or a folder. A double click on a folder opens it, and Backspace goes up.
-- The dialog remembers its folder, as long as the object exists.
+- The user can type a name, a complete path or a directory. A double click on a directory opens it, and Backspace goes up.
+- The dialog remembers its directory, as long as the object exists.
 
 ## A dialog of your own
 
@@ -194,7 +194,7 @@ extern "C" int ProgramMain(void)
 
 - `ShowDialog()` returns when the dialog is closed. Other forms and timers keep working meanwhile.
 - It is placed over its owner, inside the work area.
-- The object stays, so its controls can be read afterwards, and it can be shown again.
+- The object stays, so its controls can be read afterwards, and it can be displayed again.
 
 ## Constants
 

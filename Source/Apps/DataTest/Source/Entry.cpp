@@ -3,9 +3,9 @@
 #define _DATATEST_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Tests the JSON, YAML and XML readers in Common/Data, setjmp(), and copying and deleting folders with FileSystem.
-        DataTest                    runs the tests that are built in, and shows the ones that fail.
-        DataTest <file> [path]      reads a file and shows the value at the path, or the whole tree without one.
+    Tests the JSON, YAML and XML readers in Common/Data, setjmp(), and copying and deleting directories with FileSystem.
+        DataTest                    runs the tests that are built in, and displays the ones that fail.
+        DataTest <file> [path]      reads a file and displays the value at the path, or the whole tree without one.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -496,7 +496,7 @@ static bool StopSoon(FILEOPERATION *pOperation)
 	return pOperation->uDone == 0;
 }
 
-//Copying, moving and deleting, in a folder that is deleted at the end.
+//Copying, moving and deleting, in a directory that is deleted at the end.
 static void TestFiles(TESTS *pTests)
 {
 	pTests->sName = "files";
@@ -526,13 +526,13 @@ static void TestFiles(TESTS *pTests)
 	Check(pTests, "uDone", Operation.uDone, 2 * TEST_FILE_SIZE);
 	Check(pTests, "the copies", TestFile(TEST_FOLDER "\\B\\One.bin", false) && TestFile(TEST_FOLDER "\\B\\Sub\\Two.bin", false)
 		&& Exists(TEST_FOLDER "\\B\\Sub\\Small39.txt") && Exists(TEST_FOLDER "\\B\\Empty"), true);
-	Check(pTests, "CopyTree() to a folder that exists", FileSystem::CopyTree(TEST_FOLDER "\\A", TEST_FOLDER "\\B"), true);
+	Check(pTests, "CopyTree() to a directory that exists", FileSystem::CopyTree(TEST_FOLDER "\\A", TEST_FOLDER "\\B"), true);
 
 	Check(pTests, "CopyTree() into itself", FileSystem::CopyTree(TEST_FOLDER "\\A", TEST_FOLDER "\\a\\Sub\\C", &Operation), false);
 	Check(pTests, "its error", Operation.uError, SFSERROR_INTO_ITSELF);
 	Check(pTests, "CopyFile() to itself", FileSystem::CopyFile(TEST_FOLDER "\\A\\One.bin", TEST_FOLDER "\\A\\One.bin"), false);
 	Check(pTests, "the file after that", TestFile(TEST_FOLDER "\\A\\One.bin", false), true);
-	Check(pTests, "CopyFile() of a folder", FileSystem::CopyFile(TEST_FOLDER "\\A", TEST_FOLDER "\\C", &Operation), false);
+	Check(pTests, "CopyFile() of a directory", FileSystem::CopyFile(TEST_FOLDER "\\A", TEST_FOLDER "\\C", &Operation), false);
 	Check(pTests, "its error", Operation.uError, SFSERROR_IS_FOLDER);
 	Check(pTests, "CopyTree() of nothing", FileSystem::CopyTree(TEST_FOLDER "\\None", TEST_FOLDER "\\C", &Operation), false);
 	Check(pTests, "its error", Operation.uError, SFSERROR_NOT_FOUND);
@@ -544,7 +544,7 @@ static void TestFiles(TESTS *pTests)
 	Check(pTests, "half a file", Exists(TEST_FOLDER "\\Half.bin"), false);
 	Operation.OnProgress = NULL;
 
-	Check(pTests, "Move() to a folder that exists", FileSystem::Move(TEST_FOLDER "\\A", TEST_FOLDER "\\B", &Operation), false);
+	Check(pTests, "Move() to a directory that exists", FileSystem::Move(TEST_FOLDER "\\A", TEST_FOLDER "\\B", &Operation), false);
 	Check(pTests, "its error", Operation.uError, SFSERROR_EXISTS);
 	Check(pTests, "Move()", FileSystem::Move(TEST_FOLDER "\\A", TEST_FOLDER "\\D", &Operation), true);
 	Check(pTests, "the result", !Exists(TEST_FOLDER "\\A") && TestFile(TEST_FOLDER "\\D\\Sub\\Two.bin", false), true);

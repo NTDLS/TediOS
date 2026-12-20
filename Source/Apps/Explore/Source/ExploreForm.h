@@ -3,10 +3,10 @@
 #define _EXPLORE_EXPLOREFORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Explore, a Forms program laid out like the Explorer of Windows: the disks and their folders in a tree on the
-        left, what is in the selected folder on the right.
+    Explore, a Forms application laid out like the Explorer of Windows: the disks and their directories in a tree on the
+        left, what is in the selected directory on the right.
 
-    ExploreForm.cpp has the window, the tree and the list. Operations.cpp changes files: new folder, rename, delete,
+    ExploreForm.cpp has the window, the tree and the list. Operations.cpp changes files: new directory, rename, delete,
         copy, cut and paste, and zip files.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -32,16 +32,16 @@ private:
 	//ExploreForm.cpp, the disks, the tree and the list:
 	void LoadDisks(void);
 	const SYSDISKINFO *DiskOf(const char *sPath);
-	bool IsReadOnly(void);					//The current folder can not be changed.
+	bool IsReadOnly(void);					//The current directory can not be changed.
 	void NodePath(TreeNode *pNode, char *sOut);
-	void AddFolders(TreeNode *pNode);		//The folders in it, as its children.
+	void AddFolders(TreeNode *pNode);		//The directories in it, as its children.
 	TreeNode *FindNode(const char *sPath);	//Opens the tree on the way. NULL if it is not there.
 	bool Navigate(const char *sPath);
 	void LoadList(void);
 	void SelectName(const char *sName);		//In the list.
 	void Refresh(void);						//After changes: the disks, the tree and the list again.
 	void UpdateStatus(void);
-	bool TreeIsSource(void);				//The tree has the focus: commands work on the current folder.
+	bool TreeIsSource(void);				//The tree has the focus: commands work on the current directory.
 	void FormatSize(uint uSize, char *sOut, int iSize);
 
 	void OnTreeSelect(Component *pSender);
@@ -78,7 +78,7 @@ protected:
 private:
 	//Operations.cpp:
 	void Open(int iItem);
-	void StartWith(const char *sProgram, const char *sArguments);	//In the current folder.
+	void StartWith(const char *sProgram, const char *sArguments);	//In the current directory.
 	void OpenFile(const char *sPath);
 	void GoUp(void);
 	void NewFolder(void);
@@ -92,18 +92,18 @@ private:
 	uint Extract(const char *sZip, uint *uFailed, char *sError, int iSize);	//How many files it extracted.
 	void AddToZip(void);
 	static bool ZipProgress(void *pUser, const char *sName, uint uDone, uint uTotal);	//ZIPPROGRESS, pUser is the form.
-	bool DropFolder(Component *pTarget, char *sOut);	//The folder that a drop on the tree or the list goes into.
+	bool DropFolder(Component *pTarget, char *sOut);	//The directory that a drop on the tree or the list goes into.
 	uint DropEffect(const char *sFolder);				//DRAG_*: what dropping the dragged items there does.
 	bool CanDrop(const char *sFolder, bool bMove);
 	void DropDone(void);								//Forgets what was dragged.
 	static void Describe(char **sPaths, int iCount, char *sOut, int iSize);	//"Notes.txt", or "3 items".
 	int GetSources(char ***sOut);	//What the command works on, as full paths. Free them with FreePaths().
 	void FreePaths(char **sPaths, int iCount);
-	bool DeleteTree(const char *sPath);	//Shows the error if it failed.
+	bool DeleteTree(const char *sPath);	//Displays the error if it failed.
 	static bool CopyProgress(FILEOPERATION *pOperation);	//FILEOPERATION.OnProgress, pUserData is the form.
-	char **ReadNames(const char *sFolder, int *iCount);	//The names in a folder, NULL if it failed.
-	void Fail(const char *sWhat, const char *sPath);	//Shows the last error of the file system.
-	void Fail(const FILEOPERATION *pOperation);			//Shows why copying or deleting failed, nothing if it was stopped.
+	char **ReadNames(const char *sFolder, int *iCount);	//The names in a directory, NULL if it failed.
+	void Fail(const char *sWhat, const char *sPath);	//Displays the last error of the file system.
+	void Fail(const FILEOPERATION *pOperation);			//Displays why copying or deleting failed, nothing if it was stopped.
 	void Message(const char *sCaption, const char *sText);
 	bool InputName(const char *sCaption, const char *sPrompt, char *sName, int iSize);	//Asks until it is valid.
 	void ShowProgress(const char *sWhat, const char *sName, uint uDone, uint uTotal);	//In the status bar.
@@ -133,7 +133,7 @@ private:
 	bool bSyncing;				//The tree is being changed by Navigate(), not by the user.
 
 	char sFolder[MAX_PATH_SIZE];
-	SYSFILEINFO *pItems;		//What is in it, in the order of the list: folders first, by name.
+	SYSFILEINFO *pItems;		//What is in it, in the order of the list: directories first, by name.
 	int iItemCount;
 
 	char **sClipboard;			//Full paths.

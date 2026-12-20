@@ -17,12 +17,12 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define READ_AT_ONCE	32		//Files of the folder.
+#define READ_AT_ONCE	32		//Files of the directory.
 
 static const char *sKeysText =
-	"The left and right arrow show the other pictures of the folder.\n"
+	"The left and right arrow display the other pictures of the directory.\n"
 	"\n"
-	"+ and - zoom, and so does the wheel. 1 shows the actual size, F all of the picture. Drag the picture with the mouse to move "
+	"+ and - zoom, and so does the wheel. 1 displays the actual size, F all of the picture. Drag the picture with the mouse to move "
 	"it around.\n"
 	"\n"
 	"Ctrl+O opens a picture, Ctrl+E edits it in Paint.";
@@ -127,7 +127,7 @@ static bool IsPictureName(const char *sName)
 	return iDot >= 0 && (strcmpi(sName + iDot, ".png") == 0 || strcmpi(sName + iDot, ".bmp") == 0);
 }
 
-//A picture that can not be shown is still the current one: the arrows go on from there.
+//A picture that can not be displayed is still the current one: the arrows go on from there.
 void ImageViewForm::Load(const char *sPath)
 {
 	if(sPath != this->sPath)
@@ -163,7 +163,7 @@ void ImageViewForm::UpdateStatus(void)
 	this->Status.SetPanelText(this->iSizePanel, sText);
 	this->Status.SetText(this->sPath);
 
-	//Which one of the folder it is.
+	//Which one of the directory it is.
 	uint uCount = 0;
 	uint uBefore = 0;
 	char sFolder[PROGRAM_MAX_PATH];
@@ -299,7 +299,7 @@ void ImageViewForm::OnExit(Component *pSender)
 	this->Close();
 }
 
-//Back from another program, like Paint: the picture is read again if the file changed.
+//Back from another application, like Paint: the picture is read again if the file changed.
 void ImageViewForm::OnActivated(Component *pSender)
 {
 	SYSFILEINFO Info;

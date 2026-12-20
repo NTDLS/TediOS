@@ -3,14 +3,14 @@
 #define _LOADER_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Loads and runs programs, each in a process of its own. See Loader.H.
+    Loads and runs applications, each in a process of its own. See Loader.H.
 
-    CreateProcess() checks the program, and creates its address space and its first thread. The new thread loads the
-        program itself, because only then is its address space in use, and drops to user mode. A program can make more
+    CreateProcess() checks the application, and creates its address space and its first thread. The new thread loads the
+        application itself, because only then is its address space in use, and drops to user mode. A process can make more
         threads (SYS_THREAD_CREATE), which share all of it.
-    When a thread ends the program (it returns from ProgramMain(), crashes or is killed), the other threads are marked
-        and end on their way back to the program, or when their wait is interrupted: never in the middle of a system
-        call. The last thread to end wakes those that wait for the program. Then FreeProcess() closes what the program
+    When a thread terminates the process (it returns from ProgramMain(), crashes or is killed), the other threads are marked
+        and end on their way back to the process, or when their wait is interrupted: never in the middle of a system
+        call. The last thread to end wakes those that wait for the process. Then FreeProcess() closes what the process
         left open and frees all of its memory: in the parent for RunProgram(), in the reaper thread for StartProgram().
 
     A thread can not free the stack it runs on, which is why someone else frees the process.
@@ -44,17 +44,17 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #if PROGRAM_LIMIT_ADDRESS > BASE_MEMORY_ADDRESS
-	#error "Programs must stay below the memory managed by MemoryManager."
+	#error "Applications must stay below the memory managed by MemoryManager."
 #endif
 
 #define MAX_LOG_PATH		128		//Longer paths are cut off in the log.
-#define KERNEL_STACK_SIZE	32768	//For the system calls and interrupts of a program.
+#define KERNEL_STACK_SIZE	32768	//For the system calls and interrupts of a process.
 #define REAPER_STACK_SIZE	16384
 
-static PROCESS gKernelProcess;		//Id 0, no folder, no variables, console 0. Owns the threads of the kernel.
-static PROCESS *gProcesses;			//Every program, newest first.
+static PROCESS gKernelProcess;		//Id 0, no directory, no variables, console 0. Owns the threads of the kernel.
+static PROCESS *gProcesses;			//Every process, newest first.
 static uint gNextId = 1;
-static WAITQUEUE gReapQueue;		//A started program ended, or the last one stopped waiting for it.
+static WAITQUEUE gReapQueue;		//A started process exited, or the last one stopped waiting for it.
 
 //SYS_THREAD_WAITON: the address picks a queue, which it can share with others.
 #define WAITON_QUEUES		64
@@ -75,7 +75,7 @@ uint CurrentProcessId(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Opens a program and reads its header. Only leaves the file open if it returns PROGRAM_EXITED.
+//Opens an application and reads its header. Only leaves the file open if it returns PROGRAM_EXITED.
 static uint OpenProgram(const char *sPath, uint *uHandle, PROGRAMHEADER *pHeader)
 {
 	MutexGuard Guard(&gStorageLock);
@@ -144,7 +144,7 @@ static void CopyText(char *sOut, const char *sIn, uint uSize)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The first code of the thread of a new process, in its own address space: loads the program and starts it.
+//The first code of the thread of a new process, in its own address space: loads the application and starts it.
 static void ProgramThread(void *pArgument)
 {
 	PROCESS *pProcess = (PROCESS *)pArgument;
@@ -199,7 +199,7 @@ static bool AllThreadsDead(const PROCESS *pProcess)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Marks it and the programs that it runs. Each thread ends on its way back to the program, or when its wait is
+//Marks it and the processes that it runs. Each thread ends on its way back to the process, or when its wait is
 //	interrupted.
 static void Kill(PROCESS *pProcess)
 {
@@ -219,16 +219,16 @@ static void Kill(PROCESS *pProcess)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Ends the current thread. The last thread of a program ends the program: its parent or the reaper frees it.
+//Ends the current thread. The last thread of a process exits the process: its parent or the reaper frees it.
 void ExitProgramThread(int iExitCode)
 {
 	__asm__ __volatile__ ("sti"); //Also when a fault ended it: the code that failed never continues.
 	PROCESS *pProcess = CurrentProcess();
 	if(pProcess == &gKernelProcess)
 	{
-		BSOD("The kernel tried to end itself like a program.");
+		BSOD("The kernel tried to end itself like a process.");
 	}
-	Scheduler::Abandon(&gStorageLock); //A program can crash in a system call, see RequireBuffer() in SysCall.cpp.
+	Scheduler::Abandon(&gStorageLock); //A process can crash in a system call, see RequireBuffer() in SysCall.cpp.
 	Scheduler::Current()->iExitCode = iExitCode;
 	Scheduler::WakeAll(&pProcess->ThreadEnded);
 	if(--pProcess->uLiveThreads == 0)
@@ -250,7 +250,7 @@ void ExitProgramThread(int iExitCode)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Ends the program of the current thread: this thread now, the others soon. The first reason counts.
+//Terminates the process of the current thread: this thread now, the others soon. The first reason counts.
 static void EndProcess(uint uResult, int iExitCode)
 {
 	PROCESS *pProcess = CurrentProcess();
@@ -292,7 +292,7 @@ PROCESS *FindProcess(uint uId)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Makes a process with its thread, which starts to run. pParent is NULL for a started program.
+//Makes a process with its thread, which starts to run. pParent is NULL for a started process.
 static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pParent, VCONSOLE *pConsole,
 	PROCESS **ppOut)
 {
@@ -308,7 +308,7 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 		Files->CloseFile(uHandle); //The new thread opens it again, so that the file belongs to its process.
 	}
 
-	//Both texts belong to the program that asked, copy them while its address space is in use.
+	//Both texts belong to the process that asked, copy them while its address space is in use.
 	PROCESS *pCreator = CurrentProcess();
 	PROCESS *pProcess = (PROCESS *)calloc(1, sizeof(PROCESS));
 	if(!pProcess)
@@ -336,7 +336,7 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	}
 
 	//The thread starts at the next switch, so the process is complete before it runs.
-	pProcess->pThreads = Scheduler::CreateThread("Program", ProgramThread, pProcess, KERNEL_STACK_SIZE,
+	pProcess->pThreads = Scheduler::CreateThread("Process", ProgramThread, pProcess, KERNEL_STACK_SIZE,
 		pProcess, pProcess->pDirectory);
 	pProcess->uLiveThreads = 1;
 	if(!pProcess->pThreads)
@@ -355,15 +355,15 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//After its thread ended: closes what the program left open and frees all of its memory.
+//After its thread ended: closes what the process left open and frees all of its memory.
 static void FreeProcess(PROCESS *pProcess)
 {
 	if(!AllThreadsDead(pProcess))
 	{
-		BSOD("A program was freed while it could still run.");
+		BSOD("A process was freed while it could still run.");
 	}
 
-	//The program can leave all of these in any state.
+	//The process can leave all of these in any state.
 	VCONSOLE *pConsole = Consoles::Get(pProcess->uConsole);
 	Consoles::CloseHost(pProcess->uId);
 	Pipes::CloseReader(pProcess->uId);
@@ -394,7 +394,7 @@ static void FreeProcess(PROCESS *pProcess)
 		}
 	}
 
-	const char *sHow = (pProcess->uResult == PROGRAM_CRASHED) ? "crashed" : (pProcess->uResult == PROGRAM_KILLED) ? "been killed" : "ended";
+	const char *sHow = (pProcess->uResult == PROGRAM_CRASHED) ? "crashed" : (pProcess->uResult == PROGRAM_KILLED) ? "been killed" : "exited";
 	Serial->Log("%u: %s has %s", pProcess->uId, pProcess->sPath, sHow);
 	free(pProcess);
 }
@@ -411,9 +411,9 @@ uint RunProgram(const char *sPath, const char *sArguments, int *pExitCode)
 	{
 		return uResult;
 	}
-	Consoles::StopGraphics(pConsole); //Every program starts in text mode.
+	Consoles::StopGraphics(pConsole); //Every process starts in text mode.
 
-	//It gets CTRL+C while it runs, then the parent again. A program that is killed kills the ones it runs too, so the
+	//It gets CTRL+C while it runs, then the parent again. A process that is killed kills the ones it runs too, so the
 	//	parent does not need to be woken for that.
 	PROCESS *pParentForeground = pConsole->pForeground;
 	pConsole->pForeground = pProcess;
@@ -456,14 +456,14 @@ uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHo
 	pConsole->pPipe = pPipe;
 	if(bHosted)
 	{
-		Consoles::StartHosting(pConsole, pOptions); //The program did not run yet.
+		Consoles::StartHosting(pConsole, pOptions); //The process did not run yet.
 	}
 	*pId = pProcess->uId;
 	return PROGRAM_EXITED;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Frees the started programs that ended, and gives their consoles back.
+//Frees the started processes that exited, and gives their consoles back.
 static void ReaperThread(void *pArgument)
 {
 	for(;;)
@@ -484,9 +484,9 @@ static void ReaperThread(void *pArgument)
 		VCONSOLE *pConsole = Consoles::Get(pProcess->uConsole);
 		char sText[PROGRAMINFO_PATH + 96];
 		snprintf(sText, sizeof(sText), "\n\n%s has %s.%s\n", pProcess->sPath,
-			(pProcess->uResult == PROGRAM_CRASHED) ? "crashed" : (pProcess->uResult == PROGRAM_KILLED) ? "been killed" : "ended",
+			(pProcess->uResult == PROGRAM_CRASHED) ? "crashed" : (pProcess->uResult == PROGRAM_KILLED) ? "been killed" : "exited",
 			pConsole->bHosted ? "" : " Alt+F1 goes back to the shell.");
-		//Nothing is kept of a program that ended, except while its host shows the last text.
+		//Nothing is kept of a process that exited, except while its host displays the last text.
 		const bool bKeep = pConsole->uHostId && pProcess->uResult != PROGRAM_KILLED;
 		const uint uResult = pProcess->uResult;
 		const int iExitCode = pProcess->iExitCode;
@@ -566,7 +566,7 @@ bool ShowProgram(uint uId)
 	}
 	if(pCurrent)
 	{
-		Consoles::RequestSwitch(pProcess->uConsole); //A program that another one runs is on the console of that one.
+		Consoles::RequestSwitch(pProcess->uConsole); //A process that another one runs is on the console of that one.
 		return true;
 	}
 	return false;
@@ -574,7 +574,7 @@ bool ShowProgram(uint uId)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//A hosted program that ended leaves its console to its host, killing it frees that.
+//A hosted process that exited leaves its console to its host, killing it frees that.
 bool KillProgram(uint uId)
 {
 	PROCESS *pProcess = FindProcess(uId);
@@ -585,7 +585,7 @@ bool KillProgram(uint uId)
 		{
 			return false;
 		}
-		pConsole->uHostId = 0; //If the reaper did not free the program yet, it frees the console too.
+		pConsole->uHostId = 0; //If the reaper did not free the process yet, it frees the console too.
 		Consoles::Dismiss(pConsole);
 		return true;
 	}
@@ -864,14 +864,14 @@ bool SetProgramFolder(const char *sPath)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Only call this while handling an interrupt or system call of the program.
+	Only call this while handling an interrupt or system call of the process.
 */
 void CrashProgram(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 {
 	SerialPort::CloseAll(CurrentProcessId()); //The reason belongs in the log.
 	Graphics->Stop();
 	Console->SetColor(RED, BLACK);
-	printf("\n\nThe program has been ended: %s\n", sReason);
+	printf("\n\nThe process has been terminated: %s\n", sReason);
 	Console->SetColor(WHITE, BLACK);
 	if(r->int_no == INT_PAGE_FAULT)
 	{
@@ -894,7 +894,7 @@ void ExitProgram(int iExitCode)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The first code of another thread of a program. CreateProgramThread() gave it the place to start.
+//The first code of another thread of a process. CreateProgramThread() gave it the place to start.
 static void ProgramThreadStart(void *pArgument)
 {
 	THREAD *pThread = Scheduler::Current();
@@ -969,7 +969,7 @@ uint WaitProgramThread(uint uId, uint uTimeout, int *pExitCode)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Only the first CPU runs this, without a switch between reading the value and waiting, and SYS_THREAD_WAKE also runs
-//	there. So a wake after the program changed the value can not come in between and be missed.
+//	there. So a wake after the process changed the value can not come in between and be missed.
 static WAITQUEUE *WaitOnQueue(uintptr_t uAddress)
 {
 	return &gWaitOnQueues[(((uintptr_t)CurrentProcess()->pDirectory >> 12) + (uAddress >> 2)) % WAITON_QUEUES];

@@ -198,7 +198,7 @@ void Form::SetBounds(int iX, int iY, int iWidth, int iHeight)
 	this->MoveTo(iX, iY, iWidth, iHeight);
 	this->OnResize();
 	this->rDirty = Rect(0, 0, iWidth, iHeight);
-	this->Paint(); //At once: the kernel shows the new size when it is drawn.
+	this->Paint(); //At once: the kernel displays the new size when it is drawn.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -392,7 +392,7 @@ void Form::SetActive(bool bActive)
 	this->Invalidate(Rect(0, 0, this->iWidth, this->Border() + this->TitleHeight()));
 	if(this->pFocus)
 	{
-		this->pFocus->Invalidate(); //It shows the focus only while the form is active.
+		this->pFocus->Invalidate(); //It displays the focus only while the form is active.
 	}
 	if(bActive)
 	{
@@ -471,7 +471,7 @@ int Form::ShowDialog(Form *pOwner)
 	{
 		if(!ApplicationLoop::HandleOne() || ApplicationLoop::IsExiting())
 		{
-			Application::Exit(); //CTRL+C or Exit(): the program ends, after this dialog.
+			Application::Exit(); //CTRL+C or Exit(): the process exits, after this dialog.
 			this->Close();
 			this->iDialogResult = DIALOG_CANCEL;
 			break;

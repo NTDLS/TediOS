@@ -9,7 +9,7 @@
         makes everything after it be sent again ("go back N"), and there is no congestion control: it sends as much as
         the window of the other side allows. That is fine in a local network.
 
-    A connection whose program closed it stays until the closing is done, or a while longer if the other side does not
+    A connection whose process closed it stays until the closing is done, or a while longer if the other side does not
         answer. A socket is made the first time it is needed and kept for the next one, only its buffers are freed when
         it is released: all of this runs in threads, the network thread and system calls, never in an interrupt.
 */
@@ -49,17 +49,17 @@ enum {
 	TCP_CLOSING,
 	TCP_LAST_ACK,
 	TCP_TIME_WAIT_STATE,
-	TCP_CLOSED				//Ended, but the program still has the handle.
+	TCP_CLOSED				//Ended, but the process still has the handle.
 };
 
 typedef struct _tag_TCP_Socket {
 	uint uState;
-	uint uProgram;			//The program that has the handle.
-	bool bOpen;				//The program has the handle.
+	uint uProgram;			//The process that has the handle.
+	bool bOpen;				//The process has the handle.
 	bool bAccepted;			//Was given out by Accept(), or made by Connect().
 	bool bReset;			//Ended because of an error or a reset.
 	bool bFinReceived;
-	bool bFinQueued;		//The program closed it: send a FIN after the data.
+	bool bFinQueued;		//The process closed it: send a FIN after the data.
 	bool bFinSent;
 	uint uParent;			//For connections that came to a listening handle: its index + 1.
 
@@ -73,7 +73,7 @@ typedef struct _tag_TCP_Socket {
 	uint uRecvNext;			//The next byte that we expect.
 	uint uMss;
 
-	byte *pRx;				//A ring of received bytes that the program has not read.
+	byte *pRx;				//A ring of received bytes that the process has not read.
 	uint uRxHead;
 	uint uRxCount;
 	byte *pTx;				//The bytes from uSendUnacked on, sent or not.
@@ -272,7 +272,7 @@ static void SendAck(TCPSOCKET *pSocket)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Sends the data that the window allows, then the FIN if the program closed the connection.
+//Sends the data that the window allows, then the FIN if the process closed the connection.
 static void Output(TCPSOCKET *pSocket)
 {
 	if(pSocket->uState != TCP_ESTABLISHED && pSocket->uState != TCP_CLOSE_WAIT
@@ -321,7 +321,7 @@ static void Output(TCPSOCKET *pSocket)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The connection is gone. The program sees an error if it still has the handle.
+//The connection is gone. The process sees an error if it still has the handle.
 static void Reset(TCPSOCKET *pSocket, bool bSendReset)
 {
 	if(bSendReset)
@@ -445,7 +445,7 @@ static bool StoreData(TCPSOCKET *pSocket, const byte *pData, uint uBytes)
 {
 	if(!pSocket->bOpen && pSocket->bAccepted)
 	{
-		pSocket->uRecvNext += uBytes; //The program closed it, nobody will read this.
+		pSocket->uRecvNext += uBytes; //The process closed it, nobody will read this.
 		return true;
 	}
 	const uint uFree = TCP_RX_SIZE - pSocket->uRxCount;
@@ -713,7 +713,7 @@ void NetStack::ReceiveTcp(const IPHEADER *pIp, const byte *pData, uint uBytes)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The programs.
+//The processes.
 
 static TCPSOCKET *FromHandle(uint uHandle, uint uProgram)
 {

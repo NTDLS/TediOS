@@ -3,7 +3,7 @@
 #define _KERNEL_SYSCALL_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Handles the system calls that programs make with the instruction "syscall".
+    Handles the system calls that processes make with the instruction "syscall".
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -61,12 +61,12 @@ static void WriteMsr(uint uRegister, ui64 uValue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Ping, DNS and DHCP each remember one question at a time, so one program at a time may ask.
+//Ping, DNS and DHCP each remember one question at a time, so one process at a time may ask.
 static MUTEX gNetQuestionLock;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Tells the processor what "syscall" and "sysret" do. It starts syscall_entry with interrupts off, and without the flags that
-//	a program could disturb the kernel with: single steps, the direction of copies, nested tasks and alignment checks.
+//	a process could disturb the kernel with: single steps, the direction of copies, nested tasks and alignment checks.
 void SysCall_InstallCpu(void)
 {
 	uint uLow, uHigh;
@@ -167,7 +167,7 @@ static void WaitForInput(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Never trust a pointer from a program. These end the program if the pointer is not valid, and then do not return.
+	Never trust a pointer from a process. These terminate the process if the pointer is not valid, and then do not return.
 */
 static void RequireBuffer(struct regs *r, uintptr_t uAddress, uintptr_t uBytes)
 {
@@ -181,7 +181,7 @@ static bool DrawGraphics(struct regs *r, uintptr_t uAddress)
 {
 	GRAPHICSIMAGE Image;
 	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE));
-	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE)); //Another thread of the program could change it.
+	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE)); //Another thread of the process could change it.
 
 	GRAPHICSMODE Mode;
 	if(!Graphics->IsValid(&Image) || !Graphics->GetCurrentMode(&Mode))
@@ -219,7 +219,7 @@ static bool RepairDisk(struct regs *r, const char *sPath, uintptr_t uAddress)
 {
 	SFSREPAIR Repair;
 	RequireBuffer(r, uAddress, sizeof(SFSREPAIR));
-	memcpy(&Repair, (const void *)uAddress, sizeof(SFSREPAIR)); //Another thread of the program could change it.
+	memcpy(&Repair, (const void *)uAddress, sizeof(SFSREPAIR)); //Another thread of the process could change it.
 
 	SFSENUMDISK *pDisk = SFS->GetDisk(sPath);
 	if(!pDisk)
@@ -258,13 +258,13 @@ static uint CreateWindow(struct regs *r, uintptr_t uAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Called by "syscall_entry" in "Start.asm". Whatever is left in r->rax is returned to the program.
+	Called by "syscall_entry" in "Start.asm". Whatever is left in r->rax is returned to the process.
 */
 static uintptr_t Dispatch(struct regs *r);
 
 extern "C" void SysCall_Handler(struct regs *r)
 {
-	//Calls that only read a value run on any CPU, so that a program that asks often, like for CTRL+C in a loop, does not
+	//Calls that only read a value run on any CPU, so that a process that asks often, like for CTRL+C in a loop, does not
 	//	have to wait for the first CPU each time. All other kernel code only runs there, see Scheduler.h.
 	switch(r->rax)
 	{
@@ -293,7 +293,7 @@ extern "C" void SysCall_Handler(struct regs *r)
 			break;
 	}
 
-	//A thread that was woken meanwhile can run now, on the way back to the program.
+	//A thread that was woken meanwhile can run now, on the way back to the process.
 	Scheduler::ReturnToProgram();
 	EndIfKilled();
 }
@@ -312,7 +312,7 @@ static uintptr_t Dispatch(struct regs *r)
 	pThread->uSysCall = r->rax;
 	uintptr_t uResult = 0;
 
-	//The disk drivers wait in the middle of their work. A program that crashes in the call gives the lock back.
+	//The disk drivers wait in the middle of their work. A process that crashes in the call gives the lock back.
 	const bool bStorage = r->rax >= SYS_ATA_GETCHANNELCOUNT && r->rax <= SYS_DIR_READ;
 	if(bStorage)
 	{
@@ -630,7 +630,7 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Files->Recover(uP1, uP2, uP3 != 0);
 			break;
 
-		//Files and folders:
+		//Files and directories:
 		case SYS_FILE_OPEN:
 			RequireText(r, uP1);
 			uResult = Files->OpenFile((const char *)uP1, uP2);
@@ -689,7 +689,7 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		}
 
-		//Programs:
+		//Processes:
 		case SYS_PROGRAM_RUN:
 			RequireText(r, uP1);
 			RequireText(r, uP2);

@@ -2,7 +2,7 @@ namespace FileTransfer
 {
     internal static class Program
     {
-        /// <summary>FileTransfer [host[:port] [folder]]: manages the files of a TediOS computer that runs FILESERV.</summary>
+        /// <summary>FileTransfer [host[:port] [directory]]: manages the files of a TediOS system that runs FILESERV.</summary>
         [STAThread]
         private static void Main(string[] args)
         {

@@ -1,14 +1,14 @@
 # Desktop
 
 `desktop` starts the desktop: icons on the background, and a taskbar with the Task button, a button for each window,
-shortcuts and a clock. Its settings are files in `AppData\Desktop`, next to the folder `Apps` it was started from (`C:\AppData\Desktop`
-for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The folder `AppData` of the source goes to the CD and the USB stick, and
+shortcuts and a clock. Its settings are files in `AppData\Desktop`, next to the directory `Apps` it was started from (`C:\AppData\Desktop`
+for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The directory `AppData` of the source goes to the CD and the USB stick, and
 `install` copies it, only the files that are not there yet: once installed they are yours to change.
 
 | | |
 |---|---|
 | `AppData\Desktop\Contents` | Everything in it is an icon on the desktop. |
-| `AppData\Desktop\Menu` | Everything in it is an item of the Task menu, a folder is a submenu, also in folders (8 deep). |
+| `AppData\Desktop\Menu` | Everything in it is an item of the Task menu, a directory is a submenu, also in directories (8 deep). |
 | `AppData\Desktop\Taskbar` | Everything in it is an icon on the taskbar, beside the clock. |
 | `AppData\Desktop\Layout.yaml` | Where each icon is. Desktop writes it. |
 | `AppData\Desktop\Settings.yaml` | The color of the desktop. |
@@ -25,33 +25,33 @@ A shortcut is a text file with the extension `.lnk`, in YAML or JSON, that only 
 [the Data library](../Libraries/Data.md)):
 
 ```yaml
-name: Computer          # What is shown. Without it: the name of the file, without .lnk.
+name: Computer          # What is displayed. Without it: the name of the file, without .lnk.
 program: explore        # Needed. A name found like the shell finds it (PATH, .BXE added), or a complete path.
-arguments: C:\Files     # For the program.
-folder: C:\Files        # Its current folder. Without it: the one of Desktop.
+arguments: C:\Files     # For the application.
+folder: C:\Files        # Its current directory. Without it: the one of Desktop.
 icon: Computer          # An icon of System\Icons by its name, or the path of a PNG file.
 ```
 
 `icon: Computer` is `System\Icons\Computer_32.png` on the desktop and `Computer_16.png` in the menu: the name is
-without the size. On the taskbar it is the one of 24 pixels, or the one of 32 made smaller. An icon in a folder of `System\Icons` has that folder before it: `icon: Games\Dice`. The path of a PNG file, complete or next to the shortcut like `icon: Mine.png`, is one picture, made as large
-as needed. Without an icon, or when it is not there, a shortcut shows `Window`.
+without the size. On the taskbar it is the one of 24 pixels, or the one of 32 made smaller. An icon in a directory of `System\Icons` has that directory before it: `icon: Games\Dice`. The path of a PNG file, complete or next to the shortcut like `icon: Mine.png`, is one picture, made as large
+as needed. Without an icon, or when it is not there, a shortcut displays `Window`.
 
 A shortcut is read again each time it is opened, so a change works at once. One that can not be read, or names no
-program, still shows, and says what is wrong when it is opened.
+application, still displays, and says what is wrong when it is opened.
 
 ## What else can be there
 
-These folders can have more than shortcuts:
+These directories can have more than shortcuts:
 
 | | Icon | Opens |
 |---|---|---|
-| A folder | `Folder` | Explore, in that folder. In the menu it is a submenu. |
-| A program, `*.BXE` | `Window` | The program. |
-| Any other file | `Document` | The program for its extension, see [Associations](../Libraries/Associations.md). |
+| A directory | `Folder` | Explore, in that directory. In the menu it is a submenu. |
+| An application, `*.BXE` | `Window` | The application. |
+| Any other file | `Document` | The application for its extension, see [Associations](../Libraries/Associations.md). |
 
-Folders come first, then everything by the name that is shown.
+Directories come first, then everything by the name that is displayed.
 
-The right button on an icon of the desktop shows a menu: *Open* does the same as a double click, *Open with* has the programs for the
+The right button on an icon of the desktop displays a menu: *Open* does the same as a double click, *Open with* has the applications for the
 file, and *Open with...* any other one, see [Associations](../Libraries/Associations.md). For a shortcut that is the `.lnk` file itself, so Notepad edits it.
 
 ## The desktop
@@ -69,12 +69,12 @@ icons:
 
 A file that is not in it gets the first free cell, down the first column and then the next, and is added. A cell that
 is off the screen at a smaller resolution is given again. Desktop looks at Contents every 2 seconds, so a file that is
-copied there, renamed or deleted shows at once; F5 reads everything again.
+copied there, renamed or deleted displays at once; F5 reads everything again.
 
 ## The Task menu
 
-Pressing Task opens the shortcuts of Menu, then `Run...` to start a program by its name, `About Desktop`, and `Exit` to
-end Desktop and the programs on it. One click on an item opens it. A folder opens its submenu when the mouse is on it,
+Pressing Task opens the shortcuts of Menu, then `Run...` to start an application by its name, `About Desktop`, and `Exit` to
+end Desktop and the applications on it. One click on an item opens it. A directory opens its submenu when the mouse is on it,
 on a click, or with the right arrow; the left arrow or Escape closes it again.
 Pressing Task again closes the menu. Desktop reads the files of Menu when it starts, so that the menu opens at once, and looks every 2 seconds whether they
 have changed.
@@ -82,13 +82,13 @@ have changed.
 The Windows key opens the menu from any window, with its first item selected for the arrow keys and Enter. Pressed again, it closes the menu.
 It works when it is released, and not together with another key.
 
-The taskbar has a button for each window of the programs that Desktop started, and of those that they started, like from
-the command line of Cmd. A click activates the window, minimizes it when it is active, and shows it again when it is minimized.
+The taskbar has a button for each window of the applications that Desktop started, and of those that they started, like from
+the command line of Cmd. A click activates the window, minimizes it when it is active, and displays it again when it is minimized.
 
-The clock shows the time like `shortTime` in [`System\Preferences.yaml`](../API/Preferences.md), and follows a change within a second.
+The clock displays the time like `shortTime` in [`System\Preferences.yaml`](../API/Preferences.md), and follows a change within a second.
 
 At the left of the clock are the shortcuts of `AppData\Desktop\Taskbar`, up to 16, in the order of their names. One click opens one. Desktop looks at the
-folder every second, so a shortcut that is copied there or deleted shows at once. Task Manager comes with TediOS.
+directory every second, so a shortcut that is copied there or deleted displays at once. Task Manager comes with TediOS.
 
 Ctrl+C does not end Desktop. Alt+F1 goes to the shell, and `switch` there comes back.
 
@@ -97,7 +97,7 @@ all the [games](Programs.md#games) and Cube, and `Tests` with the form test and 
 
 ## The code
 
-`Source/Apps/Desktop/Source`: `Shortcut.cpp` reads shortcuts and the folders and opens what they are for,
+`Source/Apps/Desktop/Source`: `Shortcut.cpp` reads shortcuts and the directories and opens what they are for,
 `Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu. The submenus and the pictures of
 menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::SetImage()`.
 
@@ -110,5 +110,5 @@ menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::
 | `MENU_INTERVAL` | `Taskbar.cpp` | 2000 | Milliseconds between looking at Menu |
 | `MAX_SHORTCUTS` | `Desktop.h` | 16 | Shortcuts on the taskbar |
 | `TASKBAR_ICON_SIZE`, `SHORTCUT_WIDTH` | `Taskbar.cpp` | 24, 32 | Pixels of an icon on the taskbar, and of its button |
-| `MAX_MENU_DEPTH` | `Desktop.h` | 8 | Folders in folders in the Task menu |
-| `MAX_PROGRAMS` | `Desktop.h` | 32 | Programs that Desktop started and that still run |
+| `MAX_MENU_DEPTH` | `Desktop.h` | 8 | Directories in directories in the Task menu |
+| `MAX_PROGRAMS` | `Desktop.h` | 32 | Applications that Desktop started and that still run |

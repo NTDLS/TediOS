@@ -146,7 +146,7 @@ extern "C" int ProgramMain(void)
 - A control can have children of its own. Add them in its constructor and place them in `OnResize()`, like `ListBox` does with its
   `ScrollBar`. See the example in [ScrollBar](../Controls/ScrollBar.md#example).
 
-A control that more than one program can use belongs in `Source/Common/Forms`, with a line in `Forms.h`. Every `.cpp` file in that
-folder is built by itself. A control of one program stays in the folder of that program, like the clock face of `Clock`.
+A control that more than one application can use belongs in `Source/Common/Forms`, with a line in `Forms.h`. Every `.cpp` file in that
+directory is built by itself. A control of one application stays in the directory of that application, like the clock face of `Clock`.
 
-`Source/Apps/Clock` is a small example, `ComboBox` shows how a control opens a form of its own, and `TextEditor` is a large one.
+`Source/Apps/Clock` is a small example, `ComboBox` demonstrates how a control opens a form of its own, and `TextEditor` is a large one.

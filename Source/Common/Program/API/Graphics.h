@@ -11,11 +11,11 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Draw in memory of your own, and then show it with Draw(). See "Common/SysCall.H".
+//Draw in memory of your own, and then display it with Draw(). See "Common/SysCall.H".
 namespace Graphics {
 	bool GetMode(uint uIndex, GRAPHICSMODE *pOut);	//Returns false if there are no more modes.
 	bool Start(uint uWidth, uint uHeight);
-	void Stop(void);								//Back to text mode, also happens when the program ends.
+	void Stop(void);								//Back to text mode, also happens when the process exits.
 	bool Draw(const uint *pPixels, uint uX, uint uY, uint uWidth, uint uHeight);
 	bool GetFont(byte *pOut);						//GRAPHICS_FONT_BYTES in size.
 };

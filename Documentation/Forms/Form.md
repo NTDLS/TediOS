@@ -101,7 +101,7 @@ Set these in the constructor. They are used when the window is opened.
 
 Without a place, forms are put a little further to the right and below for each window that is open. A dialog goes over its owner.
 
-## Show and close
+## Display and close
 
 | Member | What it does |
 |---|---|
@@ -139,7 +139,7 @@ There is no event for the first `Show()`. Do it in the constructor, or in a publ
 
 | Function | What it is for |
 |---|---|
-| `OnClosing()` | Return `false` to stay open. Also called when the system shuts down, which ends the program 15 seconds later. Not asked for the main form when Ctrl+C or `Application::Exit()` ends the program |
+| `OnClosing()` | Return `false` to stay open. Also called when the system shuts down, which terminates the process 15 seconds later. Not asked for the main form when Ctrl+C or `Application::Exit()` terminates the process |
 | `OnClosed()` | Raises `Closed` |
 | `OnKeyDown(pKey)` | Keys that no control used. Return `true` if you did |
 | `OnPaint(pPainter)` | Fills the client area and draws the frame. Call `Form::OnPaint()` first, then draw. Positions are in the window, so add `ClientRect().iX` and `iY` |
@@ -147,7 +147,7 @@ There is no event for the first `Show()`. Do it in the constructor, or in a publ
 | `OnTextChanged()` | Also changes the title of the window |
 | `OnDesktopChanged(uWindow)` | Only for the owner of the desktop, like a taskbar: a window was created, closed, activated, or changed its title or state |
 | `OnMenuKey()` | Only for the owner of the desktop: the Windows key was pressed, in any window |
-| `OnConsoleChanged(uProgramId)` | A console that the program hosts changed. Give it to [ConsoleView::ConsoleChanged()](../Controls/ConsoleView.md) |
+| `OnConsoleChanged(uProgramId)` | A console that the application hosts changed. Give it to [ConsoleView::ConsoleChanged()](../Controls/ConsoleView.md) |
 
 `DoDragDrop()`, `DragSource()`, `DragButton()`, `DragX()`, `DragY()`, `DragModifiers()`, `SetDragEffect()` and `DragEffect()` are in
 [Drag and drop](DragAndDrop.md).
@@ -177,7 +177,7 @@ control has it yet: call `Focus()` in the constructor, after `Add()`, for anothe
 
 - The title bar moves the form, the frame and corners resize it, and a double click on the title maximizes it.
 - The control that a button is pressed on gets the mouse until all buttons are released.
-- A release of the left button over that control is a `Click`. A release of the right button shows its context menu, or the one of the
+- A release of the left button over that control is a `Click`. A release of the right button displays its context menu, or the one of the
   nearest parent that has one.
 
 ## Defaults

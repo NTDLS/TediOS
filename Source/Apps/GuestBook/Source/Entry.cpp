@@ -3,7 +3,7 @@
 #define _GUESTBOOK_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    GUESTBOOK: a page of the web server where visitors leave a message, and an example of a program that makes a page. It is
+    GUESTBOOK: a page of the web server where visitors leave a message, and an example of an application that makes a page. It is
         started by WEBSERV for each request, see "programs" in AppData\WebServ\Settings.yaml and "Common/Web/WebRequest.h".
 
     The messages are in AppData\GuestBook\Messages.txt, a line for each: the time, the name and the text, which are encoded
@@ -122,7 +122,7 @@ static void AddMessage(WebText *pPage, const char *pLine, uint uLength)
 	}
 	if(uCount < 3)
 	{
-		return; //Not from this program.
+		return; //Not from this application.
 	}
 	char sTime[32];
 	char sName[NAME_SIZE];
@@ -206,7 +206,7 @@ extern "C" int ProgramMain(void)
 	WebRequest Request;
 	if(!Request.Read())
 	{
-		printf("\nGUESTBOOK makes a page for WEBSERV, see programs in AppData\\WebServ\\Settings.yaml.\n");
+		printf("\nGUESTBOOK makes a page for WEBSERV, see \"programs\" in AppData\\WebServ\\Settings.yaml.\n");
 		return 1;
 	}
 

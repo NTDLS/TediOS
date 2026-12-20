@@ -143,7 +143,7 @@ bool Optimizer::IsStarted(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//By their place on the disk now. The root folder is the first one, because nothing can be before it.
+//By their place on the disk now. The root directory is the first one, because nothing can be before it.
 void Optimizer::AddToOrder(bool bFolders)
 {
 	for(uint uIndex = this->uRootBlock; uIndex < this->uTotalBlocks; uIndex++)
@@ -197,7 +197,7 @@ void Optimizer::Analyze(ANALYSIS *pOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Moving files only to get the folders first is not worth the time.
+//Moving files only to get the directories first is not worth the time.
 bool Optimizer::IsNecessary(const ANALYSIS *pNow, uint uMethod)
 {
 	return pNow->uFragmented || (pNow->uGaps && uMethod == METHOD_FULL);
@@ -299,7 +299,7 @@ uint Optimizer::StepUnfragment(void)
 
 		if(this->uItem == 0)
 		{
-			//The first block of the root folder can not move. The others can only come after it.
+			//The first block of the root directory can not move. The others can only come after it.
 			this->uTarget = this->uBlock + 1;
 			this->uBlock = this->pMap[this->uBlock];
 			this->uLeft--;
@@ -430,7 +430,7 @@ uint Optimizer::Move(uint uFrom, uint uTo, uint uCount)
 	{
 		this->uBlock = uTo + (this->uBlock - uFrom);
 	}
-	//With a folder, the entries of what is in it have moved.
+	//With a directory, the entries of what is in it have moved.
 	for(uint uIndex = 1; this->pChecker->GetItem(uOwner - 1)->bFolder && uIndex < this->uItems; uIndex++)
 	{
 		if(this->pItems[uIndex].uEntryBlock >= uFrom && this->pItems[uIndex].uEntryBlock < uFrom + uCount)

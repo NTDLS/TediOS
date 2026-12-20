@@ -405,7 +405,7 @@ void RacerView::FollowCar(const RacerCar *pCar, float fSeconds)
 		this->Camera.fFieldOfView = 1.35f + fFast * 0.20f;
 		return;
 	}
-	//Behind it, looking where it goes: it shows how the car slides.
+	//Behind it, looking where it goes: it displays how the car slides.
 	const bool bFar = this->iCamera == 1;
 	const float fGoal = (fSpeed > 4.0f && !pCar->bReverse) ? GameMath::Atan2(pCar->vSpeed.fX, pCar->vSpeed.fY) : pCar->fYaw;
 	const float fTo = GameMath::WrapAngle(pCar->fYaw + GameMath::WrapAngle(fGoal - pCar->fYaw) * 0.55f);

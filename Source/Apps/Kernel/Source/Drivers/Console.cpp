@@ -134,7 +134,7 @@ void TextConsole::UpdateCursor(void)
 
     /* This sends a command to indicies 14 and 15 in the
     *  CRT Control Register of the VGA controller. These
-    *  are the high and low bytes of the index that show
+    *  are the high and low bytes of the index that display
     *  where the hardware cursor is to be 'blinking'. To
     *  learn more, you should look up some VGA specific
     *  programming documents. A great start to graphics:
@@ -538,7 +538,7 @@ static void WriteToConsole(const char *sText, void *pContext)
 	Console->PutS(sText);
 }
 
-//Declared in "Common/sprintf.H", the program API has its own.
+//Declared in "Common/sprintf.H", the application API has its own.
 void printf(const char *fmt, ...)
 {
 	va_list args;

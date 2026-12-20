@@ -3,7 +3,7 @@
 #define _TASKMAN_TASKS_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Tasks: the programs that run, with the part of the CPUs that each one uses, and how busy every CPU is. Update() measures from
+    Tasks: the running processes, with the part of the CPUs that each one uses, and how busy every CPU is. Update() measures from
         the last call to this one.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -44,7 +44,7 @@ public:
 	int Count(void) const { return this->iCount; }
 	const TASK *Get(int iTask) const { return &this->List[iTask]; }
 	const TASK *Find(uint uId) const;	//NULL if it is gone.
-	static const char *FileName(const TASK *pTask);	//Without the folders.
+	static const char *FileName(const TASK *pTask);	//Without the directories.
 
 	int Cpus(void) const { return this->iCpus; }
 	int CpuLoad(int iCpu) const { return this->iLoads[iCpu]; }	//Thousandths.
@@ -62,7 +62,7 @@ private:
 
 	TASK List[TASKS_MAX];
 	int iCount;
-	uint uLastTimes[TASKS_MAX][2];		//The id and the CPU time of each program the last time.
+	uint uLastTimes[TASKS_MAX][2];		//The id and the CPU time of each application the last time.
 	int iLastCount;
 	uint uLastTick;
 

@@ -1,6 +1,6 @@
 # Threads
 
-`API/Threads.h`, `API/Mutex.h`, `API/MutexGuard.h` and `API/Event.h`. The threads of a program run at the same time, on every CPU, and
+`API/Threads.h`, `API/Mutex.h`, `API/MutexGuard.h` and `API/Event.h`. The threads of a process run at the same time, on every CPU, and
 share its memory, files and console.
 
 ```cpp
@@ -56,10 +56,10 @@ extern "C" int ProgramMain(void)
 | `YieldThread()` | Lets another thread run, if one is ready |
 | `GetCpuCount()` | How many threads can run at once |
 | `GetCpuInfo(pInfo, uMaxCount)` | Fills a `SYSCPUINFO` for each CPU, and returns how many there are: `uTime` and `uIdleTime`, in milliseconds since the start. The difference between two calls tells how busy it was |
-| `GetCpuFeatures()` | What programs can use: `CPUFEATURE_SSE2`, which every 64-bit processor has. The kernel keeps the SSE registers of every thread |
+| `GetCpuFeatures()` | What applications can use: `CPUFEATURE_SSE2`, which every 64-bit processor has. The kernel keeps the SSE registers of every thread |
 
-- The program ends when `ProgramMain()` returns, or when any thread calls `Exit()`. Wait for your threads first.
-- Wait once for each thread. Without that, its stack stays until the program ends.
+- The process exits when `ProgramMain()` returns, or when any thread calls `Exit()`. Wait for your threads first.
+- Wait once for each thread. Without that, its stack stays until the process exits.
 - A stack is `THREAD_STACK_SIZE`, 64 KB, and at least 4 KB.
 - There is no function that ends another thread. Use a variable that it looks at, or an `Event`.
 - `malloc()`, `new` and `printf()` work in all threads. An object like a `File` is for one thread at a time.

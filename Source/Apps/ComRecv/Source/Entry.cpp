@@ -3,7 +3,7 @@
 #define _COMRECV_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Receives a file from another computer over a serial port: "ComRecv [name]". The other computer sends it with
+    Receives a file from another system over a serial port: "ComRecv [name]". The other system sends it with
         "SendFile.bat". Listens on COM1 and COM2, the first one that receives something is used.
 
     The file arrives in numbered parts, each with a checksum. This confirms every part, and the sender repeats a part that
@@ -277,7 +277,7 @@ extern "C" int ProgramMain(void)
 	printf("\n");
 	if(Trim(sName) == 0)
 	{
-		printf("Save the file as (in the current folder if no path was provided): ");
+		printf("Save the file as (in the current directory if no path was provided): ");
 		if(!Keyboard::GetText(sName, sizeof(sName), &iLength))
 		{
 			return 1;
@@ -322,10 +322,10 @@ extern "C" int ProgramMain(void)
 	}
 	if(!bHasPort)
 	{
-		printf(" a serial port, but this computer has none.\n");
+		printf(" a serial port, but this system has none.\n");
 		return 1;
 	}
-	printf(".\nSend it from the other computer with SendFile.bat. Ctrl+C stops.\n");
+	printf(".\nSend it from the other system with SendFile.bat. Ctrl+C stops.\n");
 
 	Keyboard::KillCommand(false);
 	const bool bResult = ReceiveFile(sPath);

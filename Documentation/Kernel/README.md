@@ -1,7 +1,7 @@
 # Kernel
 
 The kernel of TediOS is `KERNEL.BIN`, in `Source/Apps/Kernel/Source`. It has no parts that are loaded later: drivers, file systems, the
-network and the desktops are all in it. It is 64-bit, like the programs. These run in user mode, and ask it for everything with [system calls](../API/SystemCalls.md).
+network and the desktops are all in it. It is 64-bit, like the applications. These run in user mode, and ask it for everything with [system calls](../API/SystemCalls.md).
 
 | Page | What is in it |
 |---|---|
@@ -13,25 +13,25 @@ network and the desktops are all in it. It is 64-bit, like the programs. These r
 | [Hyper-V and shutting down](HyperV.md) | The mouse, heartbeat and shutdown of Hyper-V, and the power button |
 | [Forms: how it works](../Forms/Design.md) | Desktops and windows |
 
-## The folders
+## The directories
 
-| Folder | File | What it does |
+| Directory | File | What it does |
 |---|---|---|
 | `Core` | `Start.asm` | The first code, system calls, interrupts and the switch between threads |
 | | `Entry.cpp` | `main()`: starts all parts |
 | | `Scheduler`, `Smp`, `ApStart.asm` | Threads and waiting, and the other CPUs |
-| | `Loader` | Loads and runs programs: processes and their threads |
-| | `Pipes` | The text of a program, for the program that started it |
+| | `Loader` | Loads and runs applications: processes and their threads |
+| | `Pipes` | The text of a process, for the process that started it |
 | | `Random` | [Random numbers](../API/System.md#random-numbers) that nobody can guess |
 | | `SysCall` | Every system call |
 | | `Paging`, `MemoryManager` | Address spaces, and the memory of the PC |
-| | `GDT`, `IDT`, `ISR`, `IRQ` | Tables of the processor, errors of programs, interrupts |
+| | `GDT`, `IDT`, `ISR`, `IRQ` | Tables of the processor, errors of processes, interrupts |
 | | `Acpi`, `Power` | The tables of the BIOS, the power button, and shutting down |
 | | `BIOS` | Calls of the BIOS, for the screen and some disks |
 | | `BSOD` | The blue screen |
 | | `LineEditor` | Typing a line, with the last 10 lines |
 | | `Processor`, `System`, `Startup`, `BootInfo.h`, `Ports.h` | Smaller things |
-| `Drivers` | `Console`, `Consoles` | A text screen, and one for each program |
+| `Drivers` | `Console`, `Consoles` | A text screen, and one for each process |
 | | `GraphicsScreen` | Graphics modes, through VESA |
 | | `PS2Controller`, `Keyboard`, `Mouse` | Input |
 | | `Timer`, `Clock` | Milliseconds, and the date |
@@ -40,7 +40,7 @@ network and the desktops are all in it. It is 64-bit, like the programs. These r
 | `FileSystems` | `SimpleFileSystem`, `CDFileSystem`, `FileManager` | Disks of TediOS, CDs, and the one that picks between them by the letter |
 | `HyperV` | `VMBus`, `Integration`, `SyntheticMouse` | See [Hyper-V](HyperV.md) |
 | `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
-| `Desktop` | `Desktops` | Windows of several programs on one screen |
+| `Desktop` | `Desktops` | Windows of several processes on one screen |
 
 ## The start
 
@@ -49,7 +49,7 @@ network and the desktops are all in it. It is 64-bit, like the programs. These r
 1. The serial ports, for the log, and the consoles.
 2. The processor and the memory manager.
 3. GDT, IDT and ISR: from here, mistakes are reported. Then looking for other CPUs, paging, interrupts, system calls, the timer, the
-   scheduler, the threads for consoles and ended programs, and the desktops.
+   scheduler, the threads for consoles and ended processes, and the desktops.
 4. The keyboard and the mouse. Interrupts are turned on.
 5. ATA disks, other disks through the BIOS, the CD drive, and the file system.
 6. The boot disk `X:`, from the files that the [boot loader](Boot.md) left in memory.
@@ -64,7 +64,7 @@ The kernel uses these everywhere:
 
 | Object | What it is |
 |---|---|
-| `Console` | The console of the current program: `Console->PutS()`. `printf()` writes to it |
+| `Console` | The console of the current process: `Console->PutS()`. `printf()` writes to it |
 | `Serial` | The log: `Serial->Log()` |
 | `KBD`, `Mouse`, `PS2`, `Editor` | Input |
 | `Graphics` | The screen in graphics mode |
@@ -81,14 +81,14 @@ with the same kernel part.
 |---|---|
 | 0x00000000 | Not mapped, to catch `NULL` pointers |
 | 0x00100000 | The kernel. It must end before 0x00200000 |
-| 0x00200000 | The program, different for each process (`PROGRAM_LOAD_ADDRESS`) |
+| 0x00200000 | The process, different for each process (`PROGRAM_LOAD_ADDRESS`) |
 | 0x003F0000 | Its stack, until 0x00400000 |
 | 0x00400000 | Memory that the memory manager gives out (`BASE_MEMORY_ADDRESS`), up to the end of the memory of the PC |
-| 0x8000000000 | The heap of the program (`PROGRAM_HEAP_ADDRESS`) |
+| 0x8000000000 | The heap of the process (`PROGRAM_HEAP_ADDRESS`) |
 | 0xC000000000 | The pixels of its windows (`PROGRAM_WINDOWS_ADDRESS`). The kernel uses the same memory |
 | 0x10000000000 | The memory of the video card (`DEVICE_ADDRESS`), up to 32 MB (`DEVICE_MAX_BYTES`) |
 
-There are four levels of page tables. The memory of the PC is mapped with pages of 2 MB, the first 2 MB and everything of a program with pages of
+There are four levels of page tables. The memory of the PC is mapped with pages of 2 MB, the first 2 MB and everything of a process with pages of
 4 KB.
 
 A PC with more than about 3 GB has a hole in its memory: the addresses below 4 GB are for its devices, and the rest of the memory is above that. The
@@ -100,21 +100,21 @@ Some things must be below 4 GB, because they have only 32 bits:
 | What | Why it is |
 |---|---|
 | The buffers of disk controllers and network cards (`DeviceAddress()`) | Drivers allocate them while the kernel starts, and `malloc()` gives out the lowest memory first. If one is not, the kernel stops with a message |
-| The page tables while the BIOS is called, or another CPU starts | These are the tables of the kernel. `BIOS.asm` changes to them, as those of a program can be anywhere |
+| The page tables while the BIOS is called, or another CPU starts | These are the tables of the kernel. `BIOS.asm` changes to them, as those of a process can be anywhere |
 | The attributes of the memory manager | Until `Paging_Install()`, only the first 4 GB are mapped |
 
-The space between the program and its stack is not mapped, so a stack that grows too large is caught. `malloc()` in the kernel gives out
+The space between the process and its stack is not mapped, so a stack that grows too large is caught. `malloc()` in the kernel gives out
 multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`), always the lowest free place that is large enough (`MemoryManager::FindFree()`).
 
-When memory is taken away from a program, the other CPUs can still remember where it was. `Smp::FlushOthers()` makes them forget it before the
+When memory is taken away from a process, the other CPUs can still remember where it was. `Smp::FlushOthers()` makes them forget it before the
 memory is used again.
 
 ## 64-bit
 
 | What | How it works |
 |---|---|
-| System calls | `syscall` jumps to `syscall_entry` in `Start.asm`, still on the stack of the program. `swapgs` finds the kernel stack of the thread, and `sysret` goes back. `SysCall_InstallCpu()` sets this up on every CPU |
-| 32-bit programs | There are none. The selector `0x1B` would be for their code, its entry in the GDT is empty |
+| System calls | `syscall` jumps to `syscall_entry` in `Start.asm`, still on the stack of the process. `swapgs` finds the kernel stack of the thread, and `sysret` goes back. `SysCall_InstallCpu()` sets this up on every CPU |
+| 32-bit processes | There are none. The selector `0x1B` would be for their code, its entry in the GDT is empty |
 | Switching | `SwitchTo()` in `Start.asm` changes the stack. The registers of the FPU and SSE are saved with `fxsave64`, and only when another thread uses them |
 | Calling the BIOS | It only works in real mode. `BIOS.asm` goes from 64-bit to 32-bit, turns paging off, goes to 16-bit, and all the way back |
 | The other CPUs | They start in real mode, and take the same way up in `ApStart.asm` |
@@ -123,17 +123,17 @@ memory is used again.
 
 | Constant | Where | Value | Meaning |
 |---|---|---|---|
-| `TIME_SLICE` | `Core/Scheduler.h` | 10 | Milliseconds that a program runs while others are ready |
+| `TIME_SLICE` | `Core/Scheduler.h` | 10 | Milliseconds that a process runs while others are ready |
 | `MAX_CPUS` | `Core/GDT.H` | 16 | The most CPUs that are used |
 | `KERNEL_STACK_SIZE` | `Core/Loader.cpp` | 32768 | The stack of a thread while it is in the kernel |
-| `PIPE_SIZE` | `Core/Pipes.h` | 16384 | Text of a program that waits to be read by another one |
+| `PIPE_SIZE` | `Core/Pipes.h` | 16384 | Text of a process that waits to be read by another one |
 | `WAITON_QUEUES` | `Core/Loader.cpp` | 64 | Queues for threads that wait for a `Mutex` or `Event` |
-| `KERNEL_RESERVE` | `Core/Paging.cpp` | 1 MB | Memory that programs do not get, so that the kernel can go on |
+| `KERNEL_RESERVE` | `Core/Paging.cpp` | 1 MB | Memory that processes do not get, so that the kernel can go on |
 | `TIMER_PERIOD` | `Core/Smp.cpp` | 5 | Milliseconds between the timer interrupts of the other CPUs |
 | `LINE_HISTORY_SIZE`, `LINE_HISTORY_LENGTH` | `Core/LineEditor.h` | 10, 255 | The lines that the prompt remembers, and their length |
-| `MAX_EVENTS` | `Desktop/Desktops.cpp` | 64 | Events that wait for one program. Then the oldest ones are dropped |
+| `MAX_EVENTS` | `Desktop/Desktops.cpp` | 64 | Events that wait for one process. Then the oldest ones are dropped |
 | `MAX_WINDOW_SIZE` | `Desktop/Desktops.cpp` | 4096 | Pixels on a side of a window |
-| `HOSTED_KEYS` | `Drivers/Consoles.h` | 32 | Keys that wait for a program in a hosted console |
+| `HOSTED_KEYS` | `Drivers/Consoles.h` | 32 | Keys that wait for a process in a hosted console |
 | `MAX_GRAPHICS_MODES` | `Drivers/GraphicsScreen.h` | 48 | Screen sizes that are listed |
 | `ATA_TIMEOUT`, `CD_TIMEOUT` | `Drivers` | 2000, 10000 | Milliseconds to wait for a disk or a CD |
 | `BIOSDISK_MAX_DISKS` | `Drivers/BiosDisks.h` | 8 | Disks that are used through the BIOS |
@@ -153,7 +153,7 @@ read last. `BIOSDISK_INSTEAD_OF_ATA` in `BiosDisks.h` uses the BIOS for every di
 
 ## When something goes wrong
 
-A program that does something wrong is ended with `CrashProgram()`, and everything goes on. The same in the kernel is `BSOD()`: the blue screen,
+A process that does something wrong is terminated with `CrashProgram()`, and everything goes on. The same in the kernel is `BSOD()`: the blue screen,
 with the registers and the return addresses of the last functions, also in the log. The other CPUs are stopped, and the PC has to be restarted.
 
 To find the function of an address of the kernel:
@@ -162,4 +162,4 @@ To find the function of an address of the kernel:
 x86_64-elf-objdump -d -C Obj\KERNEL\Loader.o
 ```
 
-Scroll Lock writes every thread to the log, with what it waits for and the system call that it is in. That shows why something hangs.
+Scroll Lock writes every thread to the log, with what it waits for and the system call that it is in. That tells why something hangs.

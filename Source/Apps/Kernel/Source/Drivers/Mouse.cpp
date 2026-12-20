@@ -270,7 +270,7 @@ void Mouse::HandlePosition(uint uX, uint uY, byte uButtons, int iWheel)
 		bMove ? (int)(uY * (this->iHeight - 1) / MOUSE_MAX_POSITION) : this->iY, uButtons & PACKET_BUTTONS, iWheel);
 }
 
-//Moves the pointer, and remembers what happened for the program.
+//Moves the pointer, and remembers what happened for the process.
 void Mouse::Update(int iNewX, int iNewY, ushort uNewButtons, int iWheel)
 {
 	const ushort uChanged = uNewButtons ^ this->uButtons;
@@ -302,7 +302,7 @@ void Mouse::AddEvent(int iWheel, ushort uChanged)
 {
 	MOUSEEVENT *pEvent = (this->uEvents > 0) ? &this->Events[this->uEvents - 1] : NULL;
 
-	//Movements in a row become one event, otherwise they would push the clicks out while the program is busy.
+	//Movements in a row become one event, otherwise they would push the clicks out while the process is busy.
 	if(!pEvent || pEvent->uChanged || uChanged)
 	{
 		if(this->uEvents == MOUSE_MAX_EVENTS)

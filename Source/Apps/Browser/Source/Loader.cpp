@@ -140,7 +140,7 @@ int Loader::ThreadMain(void *pArgument)
 	return 0;
 }
 
-//Each thread takes the first job that waits, until the program ends.
+//Each thread takes the first job that waits, until the process exits.
 void Loader::Work(void)
 {
 	while(true)
@@ -164,7 +164,7 @@ void Loader::Work(void)
 		{
 			if(!this->HasWork.Wait())
 			{
-				Sleep(50); //CTRL+C: the program is about to end.
+				Sleep(50); //CTRL+C: the application is about to exit.
 			}
 			continue;
 		}

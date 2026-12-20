@@ -3,7 +3,7 @@
 #define _DESKTOP_SHORTCUT_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The files that Desktop shows, see Desktop.h: shortcuts, programs, folders and other files, and opening them.
+    The files that Desktop displays, see Desktop.h: shortcuts, applications, directories and other files, and opening them.
     A shortcut is a text file in YAML or JSON with the extension .lnk:
 
         name: Computer
@@ -39,7 +39,7 @@ static void CopyText(char *sOut, uint uSize, const char *sText)
 	sOut[uSize - 1] = '\0';
 }
 
-//The folder that a path is in, without the \ at the end: "C:\Apps" of "C:\Apps\DESKTOP.BXE", "C:" of "C:\File".
+//The directory that a path is in, without the \ at the end: "C:\Apps" of "C:\Apps\DESKTOP.BXE", "C:" of "C:\File".
 static void ParentFolder(const char *sPath, char *sOut, uint uSize)
 {
 	CopyText(sOut, uSize, sPath);
@@ -81,7 +81,7 @@ uint DesktopFiles::Color(void)
 
 void DesktopFiles::Folder(const char *sSub, char *sOut)
 {
-	//The disk and folder above the folder of Desktop: "C:" of "C:\Apps\DESKTOP.BXE".
+	//The disk and directory above the directory of Desktop: "C:" of "C:\Apps\DESKTOP.BXE".
 	char sApps[PROGRAM_MAX_PATH];
 	char sRoot[PROGRAM_MAX_PATH];
 	ParentFolder(GetProgramPath(), sApps, sizeof(sApps));
@@ -126,7 +126,7 @@ bool DesktopFiles::LoadShortcut(const char *sPath, Shortcut *pOut, char *sError,
 	Trim(pOut->sProgram);
 	if(!pOut->sProgram[0])
 	{
-		snprintf(sError, uErrorSize, "%s does not say which program to start: it needs \"program:\".", sPath);
+		snprintf(sError, uErrorSize, "%s does not say which application to start: it needs \"program:\".", sPath);
 		return false;
 	}
 	return true;
@@ -148,7 +148,7 @@ static void ShortcutIcon(DesktopEntry *pEntry, const char *sIcon, int iSize)
 	{
 		return;
 	}
-	if(!HasExtension(sIcon, ".png")) //A name can have a folder of System\Icons before it.
+	if(!HasExtension(sIcon, ".png")) //A name can have a directory of System\Icons before it.
 	{
 		pEntry->pIcon = FindIcon(sIcon, iSize);
 		return;
@@ -192,7 +192,7 @@ static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSi
 		sDefaultIcon = "Window";
 		pEntry->sLabel[strlen(pEntry->sLabel) - strlen(SHORTCUT_EXTENSION)] = '\0';
 
-		//A shortcut that can not be read still shows, and says why when it is opened.
+		//A shortcut that can not be read still displays, and says why when it is opened.
 		Shortcut *pShortcut = new Shortcut;
 		char sError[8];
 		if(DesktopFiles::LoadShortcut(pEntry->sPath, pShortcut, sError, sizeof(sError)))
@@ -220,7 +220,7 @@ static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSi
 	}
 }
 
-//Folders first, then by the label.
+//Directories first, then by the label.
 static bool Before(const DesktopEntry *pA, const DesktopEntry *pB)
 {
 	const bool bFolderA = (pA->uKind == ENTRY_FOLDER);
@@ -281,7 +281,7 @@ DesktopEntry *DesktopFiles::ReadEntries(const char *sFolder, int iIconSize, uint
 	return pEntries;
 }
 
-//Adds the files in a folder to the hash, and those in its folders down to uDepth.
+//Adds the files in a directory to the hash, and those in its directories down to uDepth.
 static uint AddSignature(const char *sFolder, uint uDepth, uint uHash)
 {
 	SYSFILEINFO *pFiles = (SYSFILEINFO *)malloc(FILES_PER_READ * sizeof(SYSFILEINFO));
@@ -310,7 +310,7 @@ static uint AddSignature(const char *sFolder, uint uDepth, uint uHash)
 			{
 				char sPath[PROGRAM_MAX_PATH];
 				snprintf(sPath, sizeof(sPath), "%s\\%s", sFolder, pInfo->sName);
-				uHash = AddSignature(sPath, uDepth - 1, uHash * 33 + 1) * 33 + 2; //So that a file that moves to another folder counts.
+				uHash = AddSignature(sPath, uDepth - 1, uHash * 33 + 1) * 33 + 2; //So that a file that moves to another directory counts.
 			}
 		}
 	}
@@ -336,14 +336,14 @@ void DesktopFiles::FreeEntries(DesktopEntry *pEntries, uint uCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Starts a program, in sFolder when it is not "". sProgram is a name found like the shell finds it, or a path.
+//Starts an application, in sFolder when it is not "". sProgram is a name found like the shell finds it, or a path.
 static bool StartIn(const char *sProgram, const char *sArguments, const char *sFolder, Form *pOwner, Taskbar *pTaskbar)
 {
 	char sPath[PROGRAM_MAX_PATH];
 	char sText[PROGRAM_MAX_PATH + 96];
 	if(!FindProgram(sProgram, sPath))
 	{
-		snprintf(sText, sizeof(sText), "There is no program \"%s\".", sProgram);
+		snprintf(sText, sizeof(sText), "There is no application \"%s\".", sProgram);
 		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
 		return false;
 	}
@@ -352,7 +352,7 @@ static bool StartIn(const char *sProgram, const char *sArguments, const char *sF
 	CopyText(sKept, sizeof(sKept), GetCurrentFolder());
 	if(sFolder[0] && !SetCurrentFolder(sFolder))
 	{
-		snprintf(sText, sizeof(sText), "The folder %s is not there.", sFolder);
+		snprintf(sText, sizeof(sText), "The directory %s is not there.", sFolder);
 		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
 		return false;
 	}
@@ -370,7 +370,7 @@ static bool StartIn(const char *sProgram, const char *sArguments, const char *sF
 		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
 		return false;
 	}
-	//printf("Desktop: started %s, program %u\n", sPath, uId);
+	//printf("Desktop: started %s, application %u\n", sPath, uId);
 	pTaskbar->Started(uId);
 	return true;
 }
@@ -381,7 +381,7 @@ bool DesktopFiles::Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTask
 	{
 		case ENTRY_SHORTCUT:
 		{
-			//Read again: it may have changed since it was shown.
+			//Read again: it may have changed since it was displayed.
 			Shortcut *pShortcut = new Shortcut;
 			char sError[PROGRAM_MAX_PATH + 96];
 			bool bStarted = false;

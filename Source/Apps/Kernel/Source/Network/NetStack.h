@@ -118,7 +118,7 @@ namespace NetStack {
 
 	uint Now(void);		//Milliseconds, see GetTickCount().
 
-	//127.x.x.x is this computer: gives its own address for it, and any other address as it is.
+	//127.x.x.x is this system: gives its own address for it, and any other address as it is.
 	inline uint RealAddress(uint uAddress) { return ((uAddress & 0xFF) == 127) ? uIp : uAddress; }
 
 	//The internet checksum. uStart is the sum so far, for the pseudo headers of UDP and TCP.
@@ -126,11 +126,11 @@ namespace NetStack {
 	ushort ChecksumEnd(uint uSum);
 
 	//Sends the IP packet in pFrame, whose data starts at pFrame + IP_DATA_OFFSET. Fills in the headers. Returns false if
-	//	the MAC address of the next computer is not known yet, which also asks for it.
+	//	the MAC address of the next system is not known yet, which also asks for it.
 	bool SendIp(byte *pFrame, uint uTo, byte uProtocol, uint uDataBytes);
 	byte *TxFrame(void);	//The frame that replies are built in.
 
-	//Waits until the MAC address of the next computer on the way to uIp is known. For system calls only.
+	//Waits until the MAC address of the next system on the way to uIp is known. For system calls only.
 	bool Resolve(uint uIp, uint uTimeout);
 	bool Poll(void);		//Handles one received frame. Returns false if there was none. Network thread only.
 

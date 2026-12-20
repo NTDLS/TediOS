@@ -131,8 +131,8 @@ public:
 	bool ReadAnswer(byte *pOut);		//The next byte from the mouse. Returns false if it takes too long.
 	void HandleInterrupt(void);			//Also does no harm without an interrupt.
 
-	//Waits until the console of the program is in front and has a key, or a mouse event (if bMouse), without using
-	//	the CPU. Returns false if CTRL+C (if bBreak) or the end of the program stopped it.
+	//Waits until the console of the process is in front and has a key, or a mouse event (if bMouse), without using
+	//	the CPU. Returns false if CTRL+C (if bBreak) or the end of the process stopped it.
 	static bool WaitForInput(bool bMouse, bool bBreak);
 	static void WaitForDesktopInput(void); //Until the console in front is a desktop, and there is a key or mouse event.
 	static void WakeWaiters(void);		//Something else they wait for has changed, like the console in front.

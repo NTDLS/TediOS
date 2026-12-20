@@ -43,7 +43,7 @@ typedef struct _tag_Enum_Disk {
 } SFSENUMDISK, *LPSFSENUMDISK;
 
 typedef struct _tag_Entry_Location {
-	uint uBlock;	//Block of the folder that contains the entry.
+	uint uBlock;	//Block of the directory that contains the entry.
 	uint uIndex;	//Index of the entry in that block.
 } SFSLOCATION, *LPSFSLOCATION;
 
@@ -51,7 +51,7 @@ typedef struct _tag_File_Handle {
 	SFSENUMDISK *pDisk;			//NULL if the handle is not in use.
 	uint uProgram;				//The process that opened it, see CurrentProcessId().
 	uint uMode;
-	SFSLOCATION Location;		//The folder entry of the file.
+	SFSLOCATION Location;		//The directory entry of the file.
 	uint uFirstBlock;
 	uint uSize;
 	uint uPosition;
@@ -68,7 +68,7 @@ public:
 	bool CreateBootDisk(const BOOTINFO *pBoot);
 	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes);
 
-	//Formats a disk in small steps, so the caller can show progress.
+	//Formats a disk in small steps, so the caller can display progress.
 	//	Call with uStep from 0 to (*uTotalSteps - 1).
 	bool FormatStep(ushort uChannel, ushort uDisk, uint uStep, uint *uTotalSteps);
 
@@ -80,7 +80,7 @@ public:
 	bool GetFreeSpace(const char *sPath, uint *uBytes);
 	bool ReadBlocks(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut); //Also those that are not part of a file.
 
-	//For programs that repair a disk, see SYS_SFS_REPAIR and SYS_SFS_RECOVER. In DiskRepair.cpp.
+	//For applications that repair a disk, see SYS_SFS_REPAIR and SYS_SFS_RECOVER. In DiskRepair.cpp.
 	bool Repair(SFSENUMDISK *pDisk, SFSREPAIR *pRepair);
 	bool Recover(ushort uChannel, ushort uDisk, bool bWrite);
 	bool MoveBlocks(SFSENUMDISK *pDisk, SFSMOVE *pMove); //For Defrag, see SYS_SFS_MOVE.
@@ -103,7 +103,7 @@ public:
 	bool SetFileTime(const char *sPath, const SYSFILETIME *pModified);
 	uint ListDisks(SYSDISKINFO *pOut, uint uMaxCount);
 
-	//Each program can only use its own files. 0 is the kernel.
+	//Each process can only use its own files. 0 is the kernel.
 	void CloseAllFiles(uint uProcess); //That the process opened.
 
 private:
@@ -145,7 +145,7 @@ private:
 	bool FindLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB);
 	bool IsLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB);
 
-	//Folders:
+	//Directories:
 	bool LoadFolder(SFSENUMDISK *pDisk, uint uBlock);
 	bool WriteEntry(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, const INDEXENTRY *pEntry);
 	bool ReadEntry(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, INDEXENTRY *pOut);
@@ -171,7 +171,7 @@ private:
 
 	byte *pData;				//One block, for partial reads and writes.
 	byte *pMove;				//SFS_MAX_MOVE_BYTES for MoveBlocks(), NULL until it is used.
-	byte *pFolder;				//One block of a folder.
+	byte *pFolder;				//One block of a directory.
 	SFSENUMDISK *pFolderDisk;	//Where it came from, or NULL.
 	uint uFolderBlock;
 };

@@ -67,7 +67,7 @@ public:
 
 		ContextMenu *pOptions = this->Bar.Add("&Options");
 		this->pCoachItem = pOptions->Add("&Teach the basic strategy", this, &BlackjackForm::OnCoach);
-		this->pCountItem = pOptions->Add("Show the &count", this, &BlackjackForm::OnCount);
+		this->pCountItem = pOptions->Add("Display the &count", this, &BlackjackForm::OnCount);
 		pOptions->AddSeparator();
 		for(int iItem = 0; iItem < DECK_CHOICES; iItem++)
 		{

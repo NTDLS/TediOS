@@ -1,12 +1,12 @@
 # API reference
 
-What a program can ask of TediOS, with or without forms. One header has all of it, and [Forms.h](../Forms/README.md) includes it:
+What an application can ask of TediOS, with or without forms. One header has all of it, and [Forms.h](../Forms/README.md) includes it:
 
 ```cpp
-#include "../../../Common/Program/API.h"
+#include "../../../Common/Program/API.h../../../Common/Program/API.h../../../Common/Program/API.h../../../Common/Program/API.h"
 ```
 
-Every program gets this library. Nothing has to be named in its `Build.bat`.
+Every application gets this library. Nothing has to be named in its `Build.bat`.
 
 | Page | What is in it |
 |---|---|
@@ -15,10 +15,10 @@ Every program gets this library. Nothing has to be named in its `Build.bat`.
 | [Mouse](Mouse.md) | `Mouse`, `WaitForInput()` |
 | [Files](Files.md) | `File`, `FileSystem` |
 | [Disks](Disks.md) | `ATADisks`, formatting |
-| [Programs](Programs.md) | Arguments, starting programs, `PipedProgram`, variables, paths |
+| [Applications](Programs.md) | Arguments, starting applications, `PipedProgram`, variables, paths |
 | [Threads](Threads.md) | `CreateThread()`, `Mutex`, `MutexGuard`, `Event`, atomic functions |
 | [Settings](Settings.md) | `AppSettings`: settings and best times on the disk |
-| [Preferences](Preferences.md) | `Preferences`: what all programs share, like how the time is shown |
+| [Preferences](Preferences.md) | `Preferences`: what all applications share, like how the time is displayed |
 | [Memory and system](System.md) | `malloc()`, `new`, `Exit()`, `Reboot()` |
 | [Time](Time.md) | The clock, `Sleep()` |
 | [Network](Network.md) | `Network`, `TcpConnection`, `TcpListener`, `UdpSocket` |
@@ -30,15 +30,15 @@ Every program gets this library. Nothing has to be named in its `Build.bat`.
 
 ## How it is made
 
-- **What a program has one of is a namespace**, like `Console`, `Keyboard`, `FileSystem` and `Network`: `Console::Clear()`.
+- **What an application has one of is a namespace**, like `Console`, `Keyboard`, `FileSystem` and `Network`: `Console::Clear()`.
 - **What it opens is a class**, like `File` and `TcpConnection`. The object closes it when it is destroyed, and the kernel closes
-  everything when the program ends. These objects can not be copied, and can not be global, see
+  everything when the process exits. These objects can not be copied, and can not be global, see
   [Programming](../Guide/Programming.md#no-global-objects).
-- **Functions for the program itself** have no namespace: `Sleep()`, `GetArguments()`, `StartProgram()`.
+- **Functions for the application itself** have no namespace: `Sleep()`, `GetArguments()`, `StartProgram()`.
 
-## In a program with forms
+## In an application with forms
 
-Files, programs, threads, time and the network work the same. These do not, because the forms do it:
+Files, applications, threads, time and the network work the same. These do not, because the forms do it:
 
 | Do not use | Use |
 |---|---|

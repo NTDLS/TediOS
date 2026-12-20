@@ -43,7 +43,7 @@ mode"). Messages like "The boot disk could not be read." come from the first sta
 The loader does not read ISO 9660: the build knows where it put each file on the CD, and that each file is in one piece.
 
 Names on the images are letters, digits and `_`, with one dot, up to 30 characters: ISO 9660 level 2 on the CD, in lower
-case. The stick keeps them as they are in the folder `FileSystem` of the source, like `Apps\EXPLORE.BXE` and `System\Icons\Warning_32.png`.
+case. The stick keeps them as they are in the directory `FileSystem` of the source, like `Apps\EXPLORE.BXE` and `System\Icons\Warning_32.png`.
 
 ## A hard disk
 

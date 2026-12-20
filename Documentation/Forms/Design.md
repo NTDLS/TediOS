@@ -1,7 +1,7 @@
 # How forms work
 
-Several programs show forms on one screen. They can be moved, resized, overlapped, minimized and maximized. This page is about what is underneath, for
-changing it. Writing a program does not need it.
+Several applications display forms on one screen. They can be moved, resized, overlapped, minimized and maximized. This page is about what is underneath, for
+changing it. Writing an application does not need it.
 
 There are three layers:
 
@@ -11,34 +11,34 @@ There are three layers:
 2. **[Window and Desktop](../API/Desktop.md)** in the API: thin classes around the system calls.
 3. **The Forms library** (`Source/Common/Forms`). Forms and controls draw themselves, also the title bar and the frame of a form.
 
-`desktop` is an ordinary program made with the Forms library.
+`desktop` is an ordinary application made with the Forms library.
 
 ## Desktops
 
-- A desktop belongs to the console of the program that made it, normally Desktop. That console is in graphics mode until the program ends.
-- **A program is on the desktop of the program that started it.** Programs that Desktop starts are on it. A program
+- A desktop belongs to the console of the process that made it, normally Desktop. That console is in graphics mode until the process exits.
+- **An application is on the desktop of the application that started it.** Applications that Desktop starts are on it. An application
   with forms that was started elsewhere, like by the scheduler, joins the desktop that runs. A
-  program on a desktop still has a text console, where `printf()` goes.
-- **Only Desktop makes one**, with `Application::CreateDesktop()`. When none runs, another program with forms says to start it from Desktop, and ends.
+  application on a desktop still has a text console, where `printf()` goes.
+- **Only Desktop makes one**, with `Application::CreateDesktop()`. When none runs, another application with forms says to start it from Desktop, and ends.
   Without a taskbar there would be no way to bring back a minimized window, and every desktop costs a few copies of the screen in memory. `wintest`
   makes one itself, to test the kernel.
-- When its owner ends, the desktop closes. The programs on it are ended, and the console goes back to text.
+- When its owner ends, the desktop closes. The applications on it are terminated, and the console goes back to text.
 - On the console of a desktop, keys and the mouse belong to the desktop. `SYS_KBD_GETKEY`, `SYS_MOUSE_GETEVENT` and `SYS_GRAPHICS_*` wait there, as if
   the console were in the background. Alt+F1 still goes to the shell.
-- **Ctrl+C goes to the program of the active window**, or to the owner if no window is active. So it ends the program that the user looks at.
+- **Ctrl+C goes to the application of the active window**, or to the owner if no window is active. So it terminates the process that the user looks at.
 - **The work area** is what a maximized window gets. Its owner sets it with `SYS_DESKTOP_SETWORKAREA`: Desktop leaves out its taskbar.
 
 ## Windows
 
-- The program draws all of a window. **The program and the kernel share its pixels**: `SYS_WINDOW_GETPIXELS` says where they are, and
-  `SYS_WINDOW_DRAW` shows a part of them. So nothing is copied between the two, and the kernel can show the window again without asking.
-- Because of that, another window that moves can show a window that is half drawn. It is right again when its program calls `SYS_WINDOW_DRAW`.
-  Programs that draw slowly make their picture somewhere else first, like [GameView](../Libraries/Game.md#gameview) does.
-- The pixels move when the window gets a new size. They belong to the address space of the program, and are freed with it.
+- The application draws all of a window. **The application and the kernel share its pixels**: `SYS_WINDOW_GETPIXELS` says where they are, and
+  `SYS_WINDOW_DRAW` displays a part of them. So nothing is copied between the two, and the kernel can display the window again without asking.
+- Because of that, another window that moves can display a window that is half drawn. It is right again when its application calls `SYS_WINDOW_DRAW`.
+  Applications that draw slowly make their picture somewhere else first, like [GameView](../Libraries/Game.md#gameview) does.
+- The pixels move when the window gets a new size. They belong to the address space of the process, and are freed with it.
 - A new window is hidden, so that it can be drawn first. After a new size, the window appears in that size when it is drawn.
-- Maximized is only a state for the kernel. The program changes the size.
+- Maximized is only a state for the kernel. The application changes the size.
 - **Layers**, from the bottom: `WINDOW_BOTTOM`, normal, `WINDOW_TOPMOST`. Activating a window puts it on top of its layer.
-- The owner of the desktop can also activate a window and change its state. The program of the window then gets `WINDOWEVENT_STATE`.
+- The owner of the desktop can also activate a window and change its state. The application of the window then gets `WINDOWEVENT_STATE`.
 
 ## Input
 
@@ -50,14 +50,14 @@ There are three layers:
 
 ## Events
 
-- Every program has one queue for all of its windows, and waits with `SYS_WINDOW_WAITEVENT`. The timeout is for timers. Nothing polls.
+- Every application has one queue for all of its windows, and waits with `SYS_WINDOW_WAITEVENT`. The timeout is for timers. Nothing polls.
 - A queue holds 64 events (`MAX_EVENTS`). Movements of the mouse in a row become one, and then the oldest ones are dropped.
 
 ## On the screen
 
 - The desktop keeps an image of the whole screen, and copies to it only what can be seen: of each window the parts that no window above it covers. So
-  each pixel is written once, and a program that draws in a window behind others costs little (`DrawVisible()` in `Desktops.cpp`).
-- When a window moves, opens or closes, its area is made again. When a program draws, only the visible parts of its own window change. What changed is
+  each pixel is written once, and an application that draws in a window behind others costs little (`DrawVisible()` in `Desktops.cpp`).
+- When a window moves, opens or closes, its area is made again. When an application draws, only the visible parts of its own window change. What changed is
   copied to the screen, if the desktop is in front.
 - None of this waits, so it needs no locks, see [Scheduler](../Kernel/Scheduler-Design.md).
 
@@ -74,11 +74,11 @@ There are three layers:
 
 ## Consoles in a window
 
-[ConsoleView](../Controls/ConsoleView.md) starts a program with `SYS_CONSOLE_START`, which makes this program the host of its console. The kernel gives the
+[ConsoleView](../Controls/ConsoleView.md) starts an application with `SYS_CONSOLE_START`, which makes this application the host of its console. The kernel gives the
 host the text, also the last 500 lines that scrolled off, and takes keys from it. After a change it sends one `WINDOWEVENT_CONSOLE`, and the next one only
-after the host has looked. The programs on that console do not notice. One that starts graphics gets the whole screen until it stops.
+after the host has looked. The applications on that console do not notice. One that starts graphics gets the whole screen until it stops.
 
-## Programs with windows
+## Applications with windows
 
 They have `PROGRAMFLAG_WINDOWS` in their header, which the build sets for those that name `Forms`. The shell does not wait for them when it is on a
 desktop.
@@ -86,6 +86,6 @@ desktop.
 ## What is missing
 
 - The caret in text boxes does not blink.
-- Dragging and the clipboard stay inside one program.
+- Dragging and the clipboard stay inside one application.
 - There is one font, and no scaling for screens with small pixels.
 - The mouse pointer always looks the same.

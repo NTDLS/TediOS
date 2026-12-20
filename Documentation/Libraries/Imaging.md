@@ -1,13 +1,13 @@
 # Imaging: pictures and icons
 
 `Source/Common/Imaging` reads PNG and BMP files into an `Image`, has the icons of TediOS, and unpacks deflate data.
-`Source/Common/ImageWriter` saves an `Image`. The Forms library uses Imaging, so a program with forms always names it:
+`Source/Common/ImageWriter` saves an `Image`. The Forms library uses Imaging, so an application with forms always names it:
 
 ```bat
 CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" MYAPP Forms Imaging
 ```
 
-| To show a picture | Use |
+| To display a picture | Use |
 |---|---|
 | In a form | [Picture](../Controls/Picture.md) |
 | A large one, with scroll bars and zoom | [ImageBox](../Controls/ImageBox.md) |
@@ -55,7 +55,7 @@ extern "C" int ProgramMain(void)
 | Member | What it does |
 |---|---|
 | `Load(sPath)` | Reads a PNG or BMP file. `false` if it failed, and the image is empty |
-| `LoadMemory(pData, uSize)` | The same from the bytes of a file, like one built into a program |
+| `LoadMemory(pData, uSize)` | The same from the bytes of a file, like one built into an application |
 | `Create(iWidth, iHeight, uColor = 0)` | Makes one to draw on. 0 is transparent |
 | `Clear()`, `IsEmpty()` | Frees the pixels |
 | `Width()`, `Height()` | Its size |
@@ -65,7 +65,7 @@ extern "C" int ProgramMain(void)
 | `Image::ErrorText(uError)` | A message for an error |
 
 An `Image` owns its pixels and frees them when it is destroyed. It can not be copied: pass a pointer. After changing the pixels of an image that
-a control shows, call `Invalidate()` of the control.
+a control displays, call `Invalidate()` of the control.
 
 | Name | What it is |
 |---|---|
@@ -114,14 +114,14 @@ AddressSanitizer.
 The extension says which kind it is. PNG files are RGB, or RGBA when something is transparent. BMP files have 24 bits and no alpha: what is
 transparent gets mixed with white. The file is written under another name first, so the old one stays when the disk is full.
 
-It is a library of its own because it needs zlib, which only a few programs use: name `Imaging ImageWriter Zip Zlib`, with `Forms` in front if
-the program has forms.
+It is a library of its own because it needs zlib, which only a few applications use: name `Imaging ImageWriter Zip Zlib`, with `Forms` in front if
+the application has forms.
 
 `OUTPUT_SIZE` (32768) in `ImageWriter.cpp` is how much is written at once, and `PNG_FILTERS` (5) how many filters it tries for each row.
 
 ## Icons
 
-TediOS comes with icons in `System\Icons`, in 16 and 32 pixels: files like `Folder_16.png` and `Folder_32.png`. A program asks for one by name
+TediOS comes with icons in `System\Icons`, in 16 and 32 pixels: files like `Folder_16.png` and `Folder_32.png`. An application asks for one by name
 and size:
 
 ```cpp
@@ -135,14 +135,14 @@ if(pIcon)
 | Member | What it does |
 |---|---|
 | `Icons::Get(sName, iSize = ICONS_SMALL)` | The icon, `NULL` if there is none. `ICONS_SMALL` is 16 and `ICONS_LARGE` is 32. Those of the taskbar are 24: `Icons::Get("Taskbar\\TaskButton", 24)` |
-| `Icons::Folder()` | The folder, `NULL` if there is none |
+| `Icons::Folder()` | The directory, `NULL` if there is none |
 
-- Each icon is read once and kept until the program ends. All callers get the same `Image`: do not change or delete it.
+- Each icon is read once and kept until the process exits. All callers get the same `Image`: do not change or delete it.
 - A name that is not there gives `NULL` every time, without reading the disk again. Always look at the result.
-- Names are letters, digits and `_`, up to `ICONS_MAX_NAME` (64) with the 0. An icon in a folder of `System\Icons` has the folder and a `\` before it. Capitals do not matter.
-- The folder is `System\Icons` next to the folder of the program: `D:\System\Icons` for `D:\Apps\EXPLORE.BXE`. Otherwise it is the first of
+- Names are letters, digits and `_`, up to `ICONS_MAX_NAME` (64) with the 0. An icon in a directory of `System\Icons` has the directory and a `\` before it. Capitals do not matter.
+- The directory is `System\Icons` next to the directory of the application: `D:\System\Icons` for `D:\Apps\EXPLORE.BXE`. Otherwise it is the first of
   `C:`, the CD and `X:` that has one.
-- [Painter::DrawIcon()](../Forms/Painter.md#icons) draws the ones that lists, trees and message boxes use, and has simple ones when the folder
+- [Painter::DrawIcon()](../Forms/Painter.md#icons) draws the ones that lists, trees and message boxes use, and has simple ones when the directory
   is not there.
 
 To see which there are, look in `FileSystem\System\Icons` of the source. To add one, put both sizes there, named `Name_16.png` and

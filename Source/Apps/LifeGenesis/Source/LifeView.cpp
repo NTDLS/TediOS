@@ -20,7 +20,7 @@
 #define COLOR_MARK			RGB(255, 255, 255)
 #define COLOR_ADVICE		RGB(255, 215, 80)
 
-#define ANSWER_TIME			1.1f	//Seconds to show the turn of the computer.
+#define ANSWER_TIME			1.1f	//Seconds to display the turn of the computer.
 #define GROW_TIME			0.4f
 #define START_PERCENT		32		//Of the squares that have a cell at the start.
 

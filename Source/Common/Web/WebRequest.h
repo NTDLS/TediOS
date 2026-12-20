@@ -3,7 +3,7 @@
 #define _WEB_WEBREQUEST_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    For a program that makes a page of the web server, see "programs" in AppData\WebServ\Settings.yaml: the request that it
+    For an application that makes a page of the web server, see "programs" in AppData\WebServ\Settings.yaml: the request that it
         answers. The answer is what it prints, first its headers, then an empty line and the page:
 
         WebRequest Request;
@@ -18,7 +18,7 @@
         }
 
     The headers of an answer are optional. "Status: 404" is the status, "Location: /other" sends the browser there. Text that
-        does not start with "Content-Type:", "Status:" or "Location:" is shown as it is.
+        does not start with "Content-Type:", "Status:" or "Location:" is displayed as it is.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -31,7 +31,7 @@ public:
 	WebRequest(void);
 	~WebRequest(void);
 
-	bool Read(void);						//False if the web server did not start this program.
+	bool Read(void);						//False if the web server did not start this application.
 
 	const char *Method(void) const { return this->sMethod; }	//"GET", "HEAD" or "POST"
 	const char *Path(void) const { return this->sPath; }		//"/page", as the browser sent it.

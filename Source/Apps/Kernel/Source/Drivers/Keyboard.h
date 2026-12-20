@@ -41,7 +41,7 @@ public:
 	bool Initialize(void);
 
 	//Only for the console in front, or the keys that its host sent for a hosted one, see Consoles.h. GetNextKey() waits for a key, it returns false if the end of the
-	//	program stopped it. GetLastKey() returns false if no key has been pressed.
+	//	process stopped it. GetLastKey() returns false if no key has been pressed.
 	bool GetNextKey(KEYPRESS *pKeyPress);
 	bool GetLastKey(KEYPRESS *pKeyPress);
 	bool TakeKey(KEYPRESS *pKeyPress);	//Like GetLastKey(), for whichever console is in front. For the desktops.
@@ -54,10 +54,10 @@ public:
 	bool KillCommand(bool bValue);	//Returns the previous value.
 	ushort Modifiers(void) { return this->uModifiers | this->uRightModifiers; } //KEYMOD_* that are down now.
 
-	//Does the current program get the keys? Its console is in front, or on a desktop, the active window is its own.
+	//Does the current process get the keys? Its console is in front, or on a desktop, the active window is its own.
 	bool IsMine(void);
 
-	//The keys that are down now. False, and no keys, if the current program does not have the keyboard.
+	//The keys that are down now. False, and no keys, if the current process does not have the keyboard.
 	bool GetState(KEYSTATE *pOut);
 
 	void Pause(void);

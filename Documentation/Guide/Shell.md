@@ -1,39 +1,39 @@
 # The shell
 
-The shell is the command line of TediOS. It is an ordinary program, `SHELL.BXE`, that the kernel starts first. On the desktop, *Cmd* shows
+The shell is the command line of TediOS. It is an ordinary application, `SHELL.BXE`, that the kernel starts first. On the desktop, *Cmd* displays
 it in a window.
 
-A line is one of the commands below, or starts the program with that name, with the rest as its arguments: `sha1 abc`. Capitals do not
+A line is one of the commands below, or starts the application with that name, with the rest as its arguments: `sha1 abc`. Capitals do not
 matter. Names with spaces go in double quotes: `copy "My file.txt" C:\Backup`.
 
-## Finding a program
+## Finding an application
 
-A name without a path is looked for in the current folder, and then in each folder of the `PATH`. `.BXE` is added. Use a path for a
-program somewhere else: `d:\apps\hashcol abc`. A program starts in the current folder of the shell.
+A name without a path is looked for in the current directory, and then in each directory of the `PATH`. `.BXE` is added. Use a path for a
+application somewhere else: `d:\apps\hashcol abc`. An application starts in the current directory of the shell.
 
 ## Files
 
 | Command | What it does |
 |---|---|
-| `dir [folder]` | Lists a folder |
-| `cd <folder>` | Changes the current folder |
+| `dir [folder]` | Lists a directory |
+| `cd <folder>` | Changes the current directory |
 | `c:` | Goes to another disk |
-| `md <folder>`, `rd <folder>` | Makes or removes a folder. Only an empty one can be removed |
-| `type <file>` | Shows a text file |
+| `md <folder>`, `rd <folder>` | Makes or removes a directory. Only an empty one can be removed |
+| `type <file>` | Displays a text file |
 | `write <file>` | Makes a text file from what you type |
 | `copy <from> <to>` | Copies a file |
-| `move <from> <to>` | Moves or renames a file or folder, also to another disk. Ctrl+C stops it |
-| `ren <name> <new name>` | Renames a file or folder |
+| `move <from> <to>` | Moves or renames a file or directory, also to another disk. Ctrl+C stops it |
+| `ren <name> <new name>` | Renames a file or directory |
 | `del <file>` | Deletes a file |
 
-## Programs that run at the same time
+## Running processes at the same time
 
 | Command | What it does |
 |---|---|
-| `start <program> [arguments]` | Starts a program on a console of its own, and shows its id |
-| `switch <id>` | Shows that console. Alt+F1 comes back to the shell |
-| `ps` | Lists the programs: the id, the one that started it, the CPU, threads, CPU time and memory |
-| `kill <id>` | Ends a program, and those that it runs |
+| `start <program> [arguments]` | Starts an application on a console of its own, and displays its id |
+| `switch <id>` | Displays that console. Alt+F1 comes back to the shell |
+| `ps` | Displays the processes: the id, the one that started it, the CPU, threads, CPU time and memory |
+| `kill <id>` | Terminates a process, and those that it runs |
 | `wait <id>` | Waits until it has ended. Ctrl+C stops waiting |
 
 ```
@@ -42,21 +42,21 @@ ps
 switch 5
 ```
 
-There is no limit but memory. Keys, the mouse and Ctrl+C go to the console in front. A program in the background keeps running, and its
-text appears when its console comes to the front. When a started program ends, its console and its text are gone,
-unless it is in front: then it stays until Alt+F1. The log has the text, also why a program crashed.
+There is no limit but memory. Keys, the mouse and Ctrl+C go to the console in front. An application in the background keeps running, and its
+text appears when its console comes to the front. When a started process exits, its console and its text are gone,
+unless it is in front: then it stays until Alt+F1. The log has the text, also why a process crashed.
 
 ## Variables
 
 | Command | What it does |
 |---|---|
-| `set` | Lists all |
-| `set NAME` | Shows one |
+| `set` | Displays all |
+| `set NAME` | Displays one |
 | `set NAME=value` | Sets one. `set NAME=` removes it |
-| `path` | Shows the `PATH` |
-| `path C:\Tools;%PATH%` | Adds a folder to it. `path ;` clears it |
+| `path` | Displays the `PATH` |
+| `path C:\Tools;%PATH%` | Adds a directory to it. `path ;` clears it |
 
-`%NAME%` in a line is replaced by the value, and `%%` is a `%`. A program gets a copy of the variables of the program that started it.
+`%NAME%` in a line is replaced by the value, and `%%` is a `%`. An application gets a copy of the variables of the application that started it.
 What it changes does not come back.
 
 ## The system
@@ -68,7 +68,7 @@ What it changes does not come back.
 | `memory` | The memory of the PC |
 | `ver` | The version |
 | `cls` | Clears the screen |
-| `help` | Lists the commands |
+| `help` | Displays the commands |
 | `reboot` | Restarts the PC, at once |
 | `exit` | Ends the shell. In *Cmd*, that closes the window. The first one ends TediOS: the PC restarts |
 
@@ -78,7 +78,7 @@ For tests: `@crash` and `@crash2` crash the shell, `prints` prints a lot, and `@
 
 | Key | What it does |
 |---|---|
-| Ctrl+C | Stops the command or program |
+| Ctrl+C | Stops the command or application |
 | Alt+F1 | Goes to the first shell, from any console |
 
 ## AUTOEXEC.BAT
@@ -98,13 +98,13 @@ desktop
 So TediOS starts with the desktop. Remove the last line to start with the shell. Things to add: `ipconfig /static ...` for a fixed
 address, or `start fileserv`, before `desktop`. `sshserv` needs [a password or a key](Programs.md#sshserv) first.
 
-Use `start` for a program that keeps running, like a server: it gets a console of its own in the background, and the next line runs at
-once. Without `start`, the lines after it wait until it has ended. `ps` shows its id, `switch` its text, and `kill` ends it.
+Use `start` for an application that keeps running, like a server: it gets a console of its own in the background, and the next line runs at
+once. Without `start`, the lines after it wait until it has ended. `ps` displays its id, `switch` its text, and `kill` ends it.
 
 The file comes from `FileSystem\System` of the source. `install` does not replace one that is there. Without a disk `C:` it does not run,
 and the `PATH` is `C:\Apps;D:\Apps;X:\Apps`. The shell in *Cmd* does not run it either: `shell NOSTARTUP` leaves it out.
 
-`shell /C <command>` runs one command and ends, with the exit code of the program. It is 127 for an unknown command, and 126 if the program
+`shell /C <command>` runs one command and ends, with the exit code of the application. It is 127 for an unknown command, and 126 if the application
 could not be started or crashed. `sshserv` uses this.
 
 There are no batch files otherwise: no `if`, no `goto`, and a `.BAT` file can not be started.
@@ -123,4 +123,4 @@ There are no batch files otherwise: no `if`, no `goto`, and a `.BAT` file can no
 | `DIR_ENTRIES_PER_CALL` | 16 | How many files `dir` asks for at once |
 | `COPY_BUFFER_SIZE` | 32768 | How much `copy` reads at once |
 
-To add a command, add it to `CommandShell::Execute()` and to `DisplayHelp()`. A program of its own is nearly always better.
+To add a command, add it to `CommandShell::Execute()` and to `DisplayHelp()`. An application of its own is nearly always better.

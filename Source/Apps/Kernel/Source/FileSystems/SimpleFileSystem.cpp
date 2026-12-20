@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The Simple File System, the file system of TediOS. Formats disks, and handles their files and folders.
+    The Simple File System, the file system of TediOS. Formats disks, and handles their files and directories.
     See "Documentation/Kernel/SFS-Format.md" for the layout of the disk.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -150,24 +150,24 @@ uint SimpleFileSystem::LastError(void)
 
 /*
 	Copies the files that the boot loader has loaded to a read-only disk in memory. This makes the shell available
-		without a driver for the boot drive, also when there is no formatted disk yet. Each file keeps its folders:
+		without a driver for the boot drive, also when there is no formatted disk yet. Each file keeps its directories:
 		"apps/shell.bxe" becomes X:\apps\shell.bxe.
 */
 bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 {
 	if(!pBoot || pBoot->uFileCount < 1 || pBoot->uFileCount > BOOT_MAX_FILES)
 	{
-		printf("\nThe boot loader has not loaded any programs.\n");
+		printf("\nThe boot loader has not loaded any applications.\n");
 		return false;
 	}
 
-	uint uSectors = pBoot->uFileCount; //Folder entries, there are several in each sector.
+	uint uSectors = pBoot->uFileCount; //Directory entries, there are several in each sector.
 	for(uint uFile = 0; uFile < pBoot->uFileCount; uFile++)
 	{
 		const BOOTFILE *pFile = &pBoot->Files[uFile];
 		if(pFile->uAddress < ONEMEGABYTE || pFile->uSize > BASE_MEMORY_ADDRESS - pFile->uAddress)
 		{
-			printf("\nThe programs that the boot loader has loaded are too large.\n"); //The memory manager uses that memory.
+			printf("\nThe applications that the boot loader has loaded are too large.\n"); //The memory manager uses that memory.
 			return false;
 		}
 		uSectors += (pFile->uSize / SECTOR_SIZE) + 1;
@@ -201,7 +201,7 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 
 	for(uint uFile = 0; uFile < pBoot->uFileCount; uFile++)
 	{
-		//Each folder in the name, like "apps/shell.bxe", is made first.
+		//Each directory in the name, like "apps/shell.bxe", is made first.
 		const BOOTFILE *pFile = &pBoot->Files[uFile];
 		const char *sText = pFile->sName;
 		char sPath[4 + BOOT_NAME_SIZE];
@@ -397,7 +397,7 @@ void SimpleFileSystem::BuildSuperBlock(uint uSectors, SUPERBLOCK *pSB)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Step 0 makes the disk invalid, then one step for each block of the map, and the last step writes the root folder
+	Step 0 makes the disk invalid, then one step for each block of the map, and the last step writes the root directory
 		and the superblock. Formatting that is interrupted therefore never leaves a disk that only looks valid.
 */
 bool SimpleFileSystem::FormatStep(ushort uChannel, ushort uDisk, uint uStep, uint *uTotalSteps)
@@ -697,7 +697,7 @@ bool SimpleFileSystem::WriteNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uCo
 	Block map
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Can this block be part of a file or folder?
+//Can this block be part of a file or directory?
 bool SimpleFileSystem::IsFileBlock(SFSENUMDISK *pDisk, uint uBlock)
 {
 	return uBlock >= pDisk->SB.uRootBlock && uBlock < pDisk->SB.uTotalBlocks;
@@ -849,7 +849,7 @@ uint SimpleFileSystem::CountFreeNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint
 	Makes a chain of the free blocks that CountFreeNeighbours() found, and puts it after uPrevious, the last block of a file. 0 if the
 		file has no blocks yet.
 
-	The link from uPrevious is written last. If the computer stops before that, the new blocks are lost, but the file is as it was.
+	The link from uPrevious is written last. If the system stops before that, the new blocks are lost, but the file is as it was.
 */
 bool SimpleFileSystem::LinkNewBlocks(SFSENUMDISK *pDisk, uint uPrevious, uint uFirst, uint uCount)
 {
@@ -885,7 +885,7 @@ bool SimpleFileSystem::LinkNewBlocks(SFSENUMDISK *pDisk, uint uPrevious, uint uF
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Frees all blocks of a file or folder. Neighboring blocks are usually in the same sector of the map, so each sector
+	Frees all blocks of a file or directory. Neighboring blocks are usually in the same sector of the map, so each sector
 		is changed in memory first and then written once.
 */
 bool SimpleFileSystem::FreeChain(SFSENUMDISK *pDisk, uint uFirstBlock)
@@ -939,10 +939,10 @@ bool SimpleFileSystem::FreeChain(SFSENUMDISK *pDisk, uint uFirstBlock)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Folders
+	Directories
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Makes sure that this->pFolder holds a block of a folder.
+//Makes sure that this->pFolder holds a block of a directory.
 bool SimpleFileSystem::LoadFolder(SFSENUMDISK *pDisk, uint uBlock)
 {
 	if(this->pFolderDisk == pDisk && this->uFolderBlock == uBlock)
@@ -1012,7 +1012,7 @@ void SimpleFileSystem::BuildEntry(INDEXENTRY *pEntry, const char *sName, ushort 
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//uFolder is the first block of the folder.
+//uFolder is the first block of the directory.
 bool SimpleFileSystem::FindEntry(SFSENUMDISK *pDisk, uint uFolder, const char *sName, SFSLOCATION *pLocation, INDEXENTRY *pOut)
 {
 	const uint uEntriesPerBlock = pDisk->SB.uBlockSize / sizeof(INDEXENTRY);
@@ -1052,7 +1052,7 @@ bool SimpleFileSystem::FindEntry(SFSENUMDISK *pDisk, uint uFolder, const char *s
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Adds an entry to a folder. Uses a free entry if there is one, otherwise the folder gets another block.
+//Adds an entry to a directory. Uses a free entry if there is one, otherwise the directory gets another block.
 bool SimpleFileSystem::AddEntry(SFSENUMDISK *pDisk, uint uFolder, const INDEXENTRY *pEntry, SFSLOCATION *pLocation)
 {
 	const uint uEntriesPerBlock = pDisk->SB.uBlockSize / sizeof(INDEXENTRY);
@@ -1111,10 +1111,10 @@ bool SimpleFileSystem::AddEntry(SFSENUMDISK *pDisk, uint uFolder, const INDEXENT
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Finds the folder that contains the last part of the path, and copies that last part to sName (FILE_MAX_NAME
-		characters). The last part does not need to exist. sName is empty for the root folder.
+	Finds the directory that contains the last part of the path, and copies that last part to sName (FILE_MAX_NAME
+		characters). The last part does not need to exist. sName is empty for the root directory.
 */
-//uAvoidFolder is the first block of a folder that the path must not go through.
+//uAvoidFolder is the first block of a directory that the path must not go through.
 bool SimpleFileSystem::FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *uFolder, char *sName, uint uAvoidFolder)
 {
 	if(!(*pDisk = this->GetDisk(sPath)))
@@ -1141,7 +1141,7 @@ bool SimpleFileSystem::FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *
 			return true;
 		}
 
-		//There is another part, so the previous one must be a folder.
+		//There is another part, so the previous one must be a directory.
 		if(sName[0] != '\0')
 		{
 			SFSLOCATION Location;
@@ -1172,7 +1172,7 @@ bool SimpleFileSystem::FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *
 		}
 		sName[uLength] = '\0';
 
-		//Programs have to resolve these themselves, the kernel does not know their current folder.
+		//Processes have to resolve these themselves, the kernel does not know their current directory.
 		if(strcmp(sName, ".") == 0 || strcmp(sName, "..") == 0)
 		{
 			return this->Fail(SFSERROR_INVALID_NAME);
@@ -1181,7 +1181,7 @@ bool SimpleFileSystem::FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Finds an existing file or folder. The root folder has no entry, so one is made up with pLocation->uBlock = 0.
+//Finds an existing file or directory. The root directory has no entry, so one is made up with pLocation->uBlock = 0.
 bool SimpleFileSystem::FindPath(const char *sPath, SFSENUMDISK **pDisk, SFSLOCATION *pLocation, INDEXENTRY *pOut)
 {
 	uint uFolder;
@@ -1258,7 +1258,7 @@ bool SimpleFileSystem::CreateFolder(const char *sPath)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Only changes the folder entries, so it is just as fast for any size. Open files can not be moved, their handles
+//Only changes the directory entries, so it is just as fast for any size. Open files can not be moved, their handles
 //	remember where their entry is.
 bool SimpleFileSystem::Rename(const char *sFrom, const char *sTo)
 {
@@ -1278,7 +1278,7 @@ bool SimpleFileSystem::Rename(const char *sFrom, const char *sTo)
 	}
 	if(Location.uBlock == 0)
 	{
-		return this->Fail(SFSERROR_IN_USE); //The root folder.
+		return this->Fail(SFSERROR_IN_USE); //The root directory.
 	}
 	if(Entry.uAttributes & FILEATTRIB_READONLY)
 	{
@@ -1327,7 +1327,7 @@ bool SimpleFileSystem::Rename(const char *sFrom, const char *sTo)
 	}
 	this->uLastError = SFSERROR_NONE;
 
-	//Add the new entry first: if the power goes in between, the file is in both folders instead of in neither.
+	//Add the new entry first: if the power goes in between, the file is in both directories instead of in neither.
 	INDEXENTRY Moved;
 	memcpy(&Moved, &Entry, sizeof(Moved));
 	memset(Moved.sName, 0, sizeof(Moved.sName));
@@ -1364,7 +1364,7 @@ bool SimpleFileSystem::SetFileTime(const char *sPath, const SYSFILETIME *pModifi
 	}
 	if(Location.uBlock == 0)
 	{
-		return this->Fail(SFSERROR_INVALID_PARAMETER); //The root folder has no entry.
+		return this->Fail(SFSERROR_INVALID_PARAMETER); //The root directory has no entry.
 	}
 	if(Entry.uAttributes & FILEATTRIB_READONLY)
 	{
@@ -1439,7 +1439,7 @@ bool SimpleFileSystem::DeleteFolder(const char *sPath)
 	}
 	if(Location.uBlock == 0)
 	{
-		return this->Fail(SFSERROR_IN_USE); //The root folder.
+		return this->Fail(SFSERROR_IN_USE); //The root directory.
 	}
 	if(Entry.uAttributes & FILEATTRIB_READONLY)
 	{
@@ -1483,7 +1483,7 @@ uint SimpleFileSystem::ReadFolder(const char *sPath, uint *uPosition, SYSFILEINF
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//*uPosition counts all entries of the folder, including the free ones.
+//*uPosition counts all entries of the directory, including the free ones.
 uint SimpleFileSystem::ReadFolderBlocks(SFSENUMDISK *pDisk, uint uFolder, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)
 {
 	const uint uEntriesPerBlock = pDisk->SB.uBlockSize / sizeof(INDEXENTRY);
@@ -1857,7 +1857,7 @@ uint SimpleFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 /*
 	Returns the number of bytes written, which is less than uBytes if it failed.
 
-	The order is important: first the data, then the block map, and finally the folder entry. If the computer stops
+	The order is important: first the data, then the block map, and finally the directory entry. If the system stops
 		halfway, the new blocks are lost but the file is still valid.
 */
 uint SimpleFileSystem::WriteFile(uint uHandle, const void *pIn, uint uBytes)

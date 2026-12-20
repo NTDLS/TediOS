@@ -3,7 +3,7 @@
 #define _THEME_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The colors and sizes that the graphical programs share, so that they look like they belong together.
+    The colors and sizes that the graphical applications share, so that they look like they belong together.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -39,7 +39,7 @@
 #define COLOR_BUTTON_HOT			RGB(229, 241, 251)
 #define COLOR_BUTTON_PRESSED		RGB(204, 228, 247)
 #define COLOR_MENU_HOT				RGB(145, 201, 247)
-#define COLOR_DESKTOP				RGB(48, 96, 128)	//A desktop that a program with forms made for itself.
+#define COLOR_DESKTOP				RGB(48, 96, 128)	//A desktop that an application with forms made for itself.
 
 #define UI_ROW_HEIGHT		18	//A line of text in lists and dialogs.
 

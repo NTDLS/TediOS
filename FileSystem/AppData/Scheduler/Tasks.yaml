@@ -1,5 +1,5 @@
 # The tasks of the scheduler, which AUTOEXEC.BAT starts with "start scheduler". It reads this file again when it changes.
-# "scheduler list" shows the tasks and when each one is next, "scheduler run <name>" runs one now.
+# "scheduler list" displays the tasks and when each one is next, "scheduler run <name>" runs one now.
 #
 # cron has five fields: minute, hour, day of the month, month, day of the week (0 or 7 is Sunday).
 #   "*/15 * * * *"       Every 15 minutes
@@ -9,10 +9,10 @@
 #
 # Each task has name, cron and program. The others may be left out:
 #   arguments:  a text, or a list of texts
-#   folder:     where the program starts
+#   folder:     where the application starts
 #   enabled:    false turns the task off
-#   ifRunning:  when the program still runs from the last time: skip (that is the default), start (a second one) or restart
-#   timeout:    seconds after which the program is stopped
+#   ifRunning:  when the process still runs from the last time: skip (that is the default), start (a second one) or restart
+#   timeout:    seconds after which the application is stopped
 
 log: true       # Write what happens in Log.txt in this folder.
 

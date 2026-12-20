@@ -6,7 +6,7 @@
     Calls the BIOS. The part that switches to 16-bit code and back is in "BIOS.asm".
 
     This uses the memory from 0x1000 to 0x9000. Only the boot loader used it before, and nothing is needed from that once
-        a program is running.
+        a process is running.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

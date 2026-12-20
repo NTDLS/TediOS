@@ -1,7 +1,7 @@
 # Network
 
 TCP/IP over the first network card. The address comes from DHCP while TediOS starts, or from
-[`System\Network.yaml`](../Guide/Network.md). `ipconfig` shows it.
+[`System\Network.yaml`](../Guide/Network.md). `ipconfig` displays it.
 
 | Class | Header | For |
 |---|---|---|
@@ -136,7 +136,7 @@ Up to 16 connections wait until `Accept()`.
 | `GetPeer(&Peer)` | The local port, and who sent the last datagram |
 | `Close()`, `IsOpen()` | Gives the port back |
 
-There are 8 UDP ports in all programs together. A datagram can get lost, also when it was sent: ask again after a timeout.
+There are 8 UDP ports in all applications together. A datagram can get lost, also when it was sent: ask again after a timeout.
 
 ## Constants
 

@@ -15,13 +15,13 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define WAIT_TIME			100		//Milliseconds: how soon a channel sees that it has to stop, or that the terminal has another size.
-#define KEY_WAIT			10		//While the program has not taken all keys.
+#define KEY_WAIT			10		//While the application has not taken all keys.
 #define DRAW_INTERVAL		10		//Changes of the screen within this time are sent together.
 #define WINDOW_STEP			1024	//The client is only told about so many bytes or more.
 #define READ_SIZE			16384
 #define DATA_EXTRA			1		//The kind of extra data: errors.
 
-#define MIN_COLUMNS			80		//Of the console. Programs of TediOS expect at least this.
+#define MIN_COLUMNS			80		//Of the console. Applications of TediOS expect at least this.
 #define MIN_ROWS			25
 #define MAX_COLUMNS			240
 
@@ -247,7 +247,7 @@ void SshChannel::OnRequest(SshReader *pReader)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//What was typed, or for SFTP. CTRL+C goes past the keys that the program did not read yet, and throws those away.
+//What was typed, or for SFTP. CTRL+C goes past the keys that the application did not read yet, and throws those away.
 void SshChannel::OnData(SshReader *pReader)
 {
 	uint uBytes;
@@ -468,7 +468,7 @@ void SshChannel::RunTerminal(void)
 	TerminalScreen *pScreen = new TerminalScreen(this); //Too large for the stack.
 	snprintf(sArguments, sizeof(sArguments), "%s%s", this->sCommand[0] ? "/C " : "NOSTARTUP", this->sCommand);
 
-	//The console is as large as the terminal, but programs expect some size, and there is a limit to all of it together.
+	//The console is as large as the terminal, but applications expect some size, and there is a limit to all of it together.
 	SYSCONSOLESTART Options;
 	memset(&Options, 0, sizeof(Options));
 	const uint uWidth = (this->uColumns < MIN_COLUMNS) ? MIN_COLUMNS : (this->uColumns > MAX_COLUMNS) ? MAX_COLUMNS : this->uColumns;

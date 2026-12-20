@@ -92,7 +92,7 @@ public:
 	//Every pixel of the font becomes iScale x iScale pixels. Returns the width.
 	int DrawTextScaled(int iX, int iY, const char *sText, uint uColor, int iScale);
 	//ICON_*, ICON_SIZE pixels, or ICON_LARGE_SIZE for the large ones. They are icons of System\Icons (see
-	//	Imaging/Icons.h), or drawn here when that folder is not there. Icons::Get() has all the others.
+	//	Imaging/Icons.h), or drawn here when that directory is not there. Icons::Get() has all the others.
 	void DrawIcon(int iX, int iY, uint uIcon);
 
 	//A picture at its size, stretched to rTarget, or a part of it (like one icon of many in a row) stretched to

@@ -16,7 +16,7 @@ typedef struct _tag_Video_Snapshot {
 	byte *pPage;
 } VIDEOSNAPSHOT, *LPVIDEOSNAPSHOT;
 
-//The text screen of the console of the program. Text can also be written with printf().
+//The text screen of the console of the process. Text can also be written with printf().
 namespace Console {
 	void PutCh(uchar c, bool bScroll = true);
 	void PutS(const char *sText);
@@ -37,7 +37,7 @@ namespace Console {
 	void ClearLine(ushort uX, ushort uY, ushort uLength);
 	void FillLine(ushort uX, ushort uY, uchar cChar, ushort uLength);
 
-	//Everything on the screen, to show it again later.
+	//Everything on the screen, to display it again later.
 	VIDEOSNAPSHOT *TakeSnapshot(void);
 	void RestoreSnapshot(VIDEOSNAPSHOT *pVS);
 	void DeleteSnapshot(VIDEOSNAPSHOT *pVS);

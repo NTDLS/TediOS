@@ -3,7 +3,7 @@
 #define _ZIP_FORMAT_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    How a zip file looks, after APPNOTE.TXT of PKWARE. Only for the sources in this folder.
+    How a zip file looks, after APPNOTE.TXT of PKWARE. Only for the sources in this directory.
 
     Each file has a local header, its name and its data. After all of them comes the directory: an entry for each with everything
         about it, and where its local header is. The end record is last and says where the directory is, so a zip file is read from
@@ -20,7 +20,7 @@
 #define ZIP_ENTRY_SIGNATURE		0x02014B50u
 #define ZIP_END_SIGNATURE		0x06054B50u
 
-#define ZIP_VERSION				20	//2.0, what is needed for folders and deflate.
+#define ZIP_VERSION				20	//2.0, what is needed for directories and deflate.
 #define ZIP_FLAG_ENCRYPTED		0x0001
 #define ZIP_METHOD_STORED		0
 #define ZIP_METHOD_DEFLATED		8

@@ -18,7 +18,7 @@
 
 extern "C" int ProgramMain(void)
 {
-	static HashCollider HashCol; //Not on the stack of the program, the threads use it.
+	static HashCollider HashCol; //Not on the stack of the application, the threads use it.
 	unsigned char sText[PROGRAM_MAX_ARGUMENTS];
 	unsigned char sHash[41];
 	int iLength = 0;

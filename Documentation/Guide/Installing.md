@@ -31,7 +31,7 @@ The PC needs:
 - For files, a disk. An IDE disk, or a SATA disk in IDE mode, is the fastest: TediOS uses DMA when the controller and the disk can.
   Other disks that the BIOS knows, like a SATA disk in AHCI mode or a USB stick, are used through the BIOS. That is slower, and
   `diskman` can not format them yet.
-- A serial port, only to send it programs from another computer that way. A USB serial adapter works on the other side.
+- A serial port, only to send it applications from another system that way. A USB serial adapter works on the other side.
 
 From the stick, TediOS runs like from a hard disk: the stick has the next free letter, `C:` if there is no formatted hard disk.
 
@@ -51,7 +51,7 @@ PC.
 
 | What | To | When it is there already |
 |---|---|---|
-| The programs | `\Apps` | Replaced |
+| The applications | `\Apps` | Replaced |
 | The icons and other files of `System` | `\System` | Replaced |
 | `AUTOEXEC.BAT`, `Associations.yaml`, `Network.yaml` and `Preferences.yaml` | `\System` | Kept: they are yours |
 | `AppData` | `\AppData` | Each file that is there is kept: they are yours |
@@ -60,7 +60,7 @@ PC.
 
 Run `install` again after rebuilding, to update the disk. Formatting the disk removes the boot loader.
 
-With TediOS on another disk than `C:`, add its folder to the `PATH`: `path E:\Apps;%PATH%`.
+With TediOS on another disk than `C:`, add its directory to the `PATH`: `path E:\Apps;%PATH%`.
 
 ## Drive letters
 
@@ -72,16 +72,16 @@ With TediOS on another disk than `C:`, add its folder to the `PATH`: `path E:\Ap
 
 IDE disks come before the disks that are used through the BIOS.
 
-Programs are in a folder `Apps` on each disk. The `PATH` starts as `C:\Apps;D:\Apps;X:\Apps`, so a program starts by its name.
+Applications are in a directory `Apps` on each disk. The `PATH` starts as `C:\Apps;D:\Apps;X:\Apps`, so an application starts by its name.
 
 ## After installing
 
 | File | What you can change |
 |---|---|
 | `C:\System\AUTOEXEC.BAT` | [What runs at the start](Shell.md#autoexecbat). It starts `desktop`: remove that line to get the shell |
-| `C:\System\Associations.yaml` | [Which program opens which file](../Libraries/Associations.md) |
-| `C:\System\Preferences.yaml` | [What all programs share](../API/Preferences.md), like how the date and time are shown, the time zone and the mouse |
-| `C:\System\Network.yaml` | [The address of the computer](Network.md), the gateway and the DNS servers |
+| `C:\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
+| `C:\System\Preferences.yaml` | [What all applications share](../API/Preferences.md), like how the date and time are displayed, the time zone and the mouse |
+| `C:\System\Network.yaml` | [The address of the system](Network.md), the gateway and the DNS servers |
 | `C:\AppData\Browser` | [The browser](Programs.md#browser): settings, bookmarks, history and downloads |
 | `C:\AppData\Scheduler` | [The scheduler](Programs.md#scheduler): the tasks and the log |
 | `C:\AppData\WebServ` | [The web server](Programs.md#webserv): its settings, the site and the log |
@@ -90,4 +90,4 @@ Programs are in a folder `Apps` on each disk. The `PATH` starts as `C:\Apps;D:\A
 | `C:\AppData\NTPTime` | The time server of [`ntptime`](Programs.md) |
 | `C:\AppData\Desktop` | [The icons of the desktop, its menu and its color](Desktop.md) |
 
-`System` has what all programs share, and `AppData` has a folder for what belongs to one program.
+`System` has what all applications share, and `AppData` has a directory for what belongs to one application.

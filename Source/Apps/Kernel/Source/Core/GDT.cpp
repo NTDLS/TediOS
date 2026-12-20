@@ -136,7 +136,7 @@ bool GDT_Install()
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The stack that the processor switches to when a program is interrupted or makes a system call.
+//The stack that the processor switches to when a process is interrupted or makes a system call.
 void GDT_SetKernelStack(uintptr_t uStackTop)
 {
     const uint uCpu = GDT_CpuIndex();

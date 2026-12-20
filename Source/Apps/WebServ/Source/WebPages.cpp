@@ -46,7 +46,7 @@ const char *StatusText(uint uStatus)
 		case 504: return "Gateway Timeout";
 		case 505: return "HTTP Version Not Supported";
 	}
-	return (uStatus < 400) ? "OK" : "Error"; //Any other one comes from a program.
+	return (uStatus < 400) ? "OK" : "Error"; //Any other one comes from an application.
 }
 
 static void WriteStart(WebText *pPage, const char *sTitle)
@@ -70,7 +70,7 @@ void WriteErrorPage(WebText *pPage, uint uStatus)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Folders first, then by name.
+//Directories first, then by name.
 static bool ComesBefore(const SYSFILEINFO *pLeft, const SYSFILEINFO *pRight)
 {
 	const bool bLeft = (pLeft->uAttributes & FILEATTRIB_FOLDER) != 0;
@@ -78,7 +78,7 @@ static bool ComesBefore(const SYSFILEINFO *pLeft, const SYSFILEINFO *pRight)
 	return (bLeft != bRight) ? bLeft : strcmpi(pLeft->sName, pRight->sName) < 0;
 }
 
-//Shell sort: a folder can have thousands of files.
+//Shell sort: a directory can have thousands of files.
 static void SortFiles(SYSFILEINFO **ppFiles, uint uCount)
 {
 	for(uint uGap = uCount / 2; uGap > 0; uGap /= 2)
@@ -96,7 +96,7 @@ static void SortFiles(SYSFILEINFO **ppFiles, uint uCount)
 	}
 }
 
-//The row of a file or folder, with a link to it.
+//The row of a file or directory, with a link to it.
 static void WriteRow(WebText *pPage, const SYSFILEINFO *pFile)
 {
 	const char *sSlash = (pFile->uAttributes & FILEATTRIB_FOLDER) ? "/" : "";

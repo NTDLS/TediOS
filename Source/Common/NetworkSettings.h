@@ -3,7 +3,7 @@
 #define _NETWORKSETTINGS_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Reads System\Network.yaml, which says where the computer gets its address. The kernel does when it starts, and
+    Reads System\Network.yaml, which says where the system gets its address. The kernel does when it starts, and
         "ipconfig /reload" when the file has changed, so both understand it in the same way.
 
         dhcp: false

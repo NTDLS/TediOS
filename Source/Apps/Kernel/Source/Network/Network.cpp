@@ -6,7 +6,7 @@
     The network stack, except TCP (TCP.cpp): Ethernet, ARP, IPv4, ICMP (ping), UDP, DHCP and DNS. See Network.h.
 
     Simplifications: no IP fragments (they are dropped, and sent packets have "don't fragment"), no routing table (one
-        gateway), and one ping and one DNS question at a time, which is all that one running program can ask for.
+        gateway), and one ping and one DNS question at a time, which is all that one process can ask for.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -32,7 +32,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define ARP_ENTRIES			16
-#define ARP_LIFETIME		600000	//Forget addresses after 10 minutes, in case a computer got a new card or address.
+#define ARP_LIFETIME		600000	//Forget addresses after 10 minutes, in case a system got a new card or address.
 
 #define DHCP_SERVER_PORT	67
 #define DHCP_CLIENT_PORT	68
@@ -137,7 +137,7 @@ static const byte gBroadcastMac[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
 
 #define PING_ID		0x7ED1
 
-//Packets of this computer to itself do not go to the card: they wait here until the network thread takes them. More than
+//Packets of this system to itself do not go to the card: they wait here until the network thread takes them. More than
 //	fit are lost, like on any network.
 #define LOOP_FRAMES	64
 static byte *gLoopFrames;			//LOOP_FRAMES of ETH_MAX_FRAME, made when they are needed the first time.
@@ -309,7 +309,7 @@ static bool IsLocal(uint uAddress)
 	return uMask && !((uAddress ^ uIp) & uMask);
 }
 
-//The computer that gets the packet: the destination in the local network, else the gateway. 0 if there is none.
+//The system that gets the packet: the destination in the local network, else the gateway. 0 if there is none.
 static uint NextHop(uint uAddress)
 {
 	return IsLocal(uAddress) ? uAddress : uGateway;
@@ -317,7 +317,7 @@ static uint NextHop(uint uAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Puts a frame for this computer itself in the queue.
+//Puts a frame for this system itself in the queue.
 static bool SendToSelf(const byte *pFrame, uint uBytes)
 {
 	if(!gLoopFrames)
@@ -935,7 +935,7 @@ bool Network::Initialize(void)
 	gIpId = (ushort)GetTickCount();
 	SYSNETINFO Settings;
 	ReadSettings(&Settings);
-	SetAddress(&Settings); //The answers of DHCP come while the computer starts.
+	SetAddress(&Settings); //The answers of DHCP come while the system starts.
 
 	gPolling = (gDevice.uIrq == NO_IRQ || gDevice.uIrq < 3 || gDevice.uIrq > 15 || IRQ_InUse(gDevice.uIrq));
 	gThread = Scheduler::CreateThread("Network", NetworkThread, NULL, 32768);

@@ -50,7 +50,7 @@ const char *DiskChecker::FixText(uint uProblem)
 			if(pProblem->uPrevious == 0 && pProblem->uItem != 0)
 			{
 				return this->pItems[pProblem->uItem].bFolder
-					? "Nothing of this folder can be found. ScanDisk can remove it. What was in it may be among the lost blocks."
+					? "Nothing of this directory can be found. ScanDisk can remove it. What was in it may be among the lost blocks."
 					: "Nothing of this file can be found. ScanDisk can make it an empty file.";
 			}
 			return "ScanDisk can end it after the last good block. The rest may be among the lost blocks.";
@@ -61,13 +61,13 @@ const char *DiskChecker::FixText(uint uProblem)
 			}
 			if(this->pItems[pProblem->uItem].bFolder || this->pItems[pProblem->uOther].bFolder)
 			{
-				return "ScanDisk can give the blocks to the folder, and end the file before them.";
+				return "ScanDisk can give the blocks to the directory, and end the file before them.";
 			}
 			return "ScanDisk can give the second file a copy of the blocks. One of the two files probably has the wrong contents.";
 		case PROBLEM_BAD_BLOCK:
-			return "ScanDisk can mark it as bad. If a file or folder has it, what can still be read moves to another block.";
+			return "ScanDisk can mark it as bad. If a file or directory has it, what can still be read moves to another block.";
 		case PROBLEM_LOST:
-			return "ScanDisk can save them as files in the folder " FOUND_FOLDER ", or make them free.";
+			return "ScanDisk can save them as files in the directory " FOUND_FOLDER ", or make them free.";
 	}
 	return NULL;
 }
@@ -166,7 +166,7 @@ uint DiskChecker::Repair(SFSREPAIR *pRepair)
 	}
 	this->uChanges = pRepair->uChanges; //A part can have been written.
 	this->sFixError = (FileSystem::LastError() == SFSERROR_IN_USE)
-		? "A program has a file on this disk open. Close it first" : FileSystem::LastErrorText();
+		? "An application has a file on this disk open. Close it first" : FileSystem::LastErrorText();
 	return FIX_FAILED;
 }
 
@@ -368,7 +368,7 @@ uint DiskChecker::CutChain(uint uItem, uint uLastBlock)
 	}
 	if(uBlocks == 0 && pItem->bFolder)
 	{
-		memset(&Entry, 0, sizeof(Entry)); //A folder always has a block, so it has to go.
+		memset(&Entry, 0, sizeof(Entry)); //A directory always has a block, so it has to go.
 	}
 	else if(!pItem->bFolder)
 	{
@@ -397,7 +397,7 @@ uint DiskChecker::FixCrossed(const CHECKPROBLEM *pProblem)
 		return this->CopyChain(pProblem);
 	}
 
-	//A folder must never be shared: changing one would damage the other. A file has no use for the blocks of a folder.
+	//A directory must never be shared: changing one would damage the other. A file has no use for the blocks of a directory.
 	uint uResult;
 	if(bItemFolder && !bOtherFolder)
 	{
@@ -479,7 +479,7 @@ uint DiskChecker::CopyChain(const CHECKPROBLEM *pProblem)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Marks a block as bad. What a file or folder had in it moves to another block first.
+//Marks a block as bad. What a file or directory had in it moves to another block first.
 uint DiskChecker::FixBadBlock(uint uBlock)
 {
 	if(!this->IsInUse(uBlock) || this->IsLost(uBlock))
@@ -495,7 +495,7 @@ uint DiskChecker::FixBadBlock(uint uBlock)
 	}
 	if(uItem == 0 && uPrevious == 0)
 	{
-		this->sFixError = "The start of the root folder can not move";
+		this->sFixError = "The start of the root directory can not move";
 		return FIX_FAILED;
 	}
 
@@ -523,13 +523,13 @@ uint DiskChecker::FixBadBlock(uint uBlock)
 	{
 		uResult = this->FixLinks(uBlock, 1, SFSMAP_BAD);
 	}
-	//What is in a folder has now moved too.
+	//What is in a directory has now moved too.
 	return (uResult == FIX_DONE && this->pItems[uItem].bFolder) ? (uint)FIX_CHECK_AGAIN : uResult;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Makes the name valid, and different from the others in the folder: "File.txt" becomes "File~1.txt".
+//Makes the name valid, and different from the others in the directory: "File.txt" becomes "File~1.txt".
 uint DiskChecker::FixName(uint uItem)
 {
 	INDEXENTRY Entry;
@@ -642,7 +642,7 @@ uint DiskChecker::SaveChain(uint uFirstBlock, uint *uNumber)
 		snprintf(sPath, sizeof(sPath), "%s%s\\%s", this->sRoot, FOUND_FOLDER, sName);
 		if(*uNumber > FOUND_MAX_FILES)
 		{
-			this->sFixError = "There are too many files in the folder " FOUND_FOLDER;
+			this->sFixError = "There are too many files in the directory " FOUND_FOLDER;
 			return FIX_FAILED;
 		}
 	} while(FileSystem::GetFileInfo(sPath, &Info));
@@ -686,7 +686,7 @@ uint DiskChecker::SaveChain(uint uFirstBlock, uint *uNumber)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Finds an entry in a folder on the disk, as it is now: uBlock, uIndex and Entry of pOut.
+//Finds an entry in a directory on the disk, as it is now: uBlock, uIndex and Entry of pOut.
 uint DiskChecker::FindInFolder(uint uFolderBlock, const char *sName, SFSREPAIR *pOut)
 {
 	const uint uEntriesPerBlock = this->SB.uBlockSize / sizeof(uint);
@@ -709,14 +709,14 @@ uint DiskChecker::FindInFolder(uint uFolderBlock, const char *sName, SFSREPAIR *
 			}
 		}
 
-		//The folder can have grown since the check, so do not use pMap.
+		//The directory can have grown since the check, so do not use pMap.
 		if(!FileSystem::ReadBlocks(this->sRoot, this->SB.uStartingBlock + uBlock / uEntriesPerBlock, 1, this->pBuffer))
 		{
 			break;
 		}
 		uBlock = ((const uint *)this->pBuffer)[uBlock % uEntriesPerBlock];
 	}
-	this->sFixError = "The folder " FOUND_FOLDER " is damaged";
+	this->sFixError = "The directory " FOUND_FOLDER " is damaged";
 	return FIX_FAILED;
 }
 

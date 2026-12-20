@@ -5,28 +5,28 @@
 /*
     Threads, and waiting without using the CPU. See "Documentation/Kernel/Scheduler-Design.md".
 
-    The code that started the kernel becomes the "boot thread", which starts the shell. Every program runs in a thread of
+    The code that started the kernel becomes the "boot thread", which starts the shell. Every process runs in a thread of
         its own process (see Loader.H), with its own kernel stack for its system calls and interrupts. Other threads run
         in the kernel only, like the network thread. When nothing can run, the idle thread halts the CPU.
 
     A switch to a thread of another process loads its address space. The FPU is switched lazily: the first FPU instruction
         after a switch traps, and only then is the state of the previous user of the FPU saved.
 
-    Threads only switch where it is safe: when a thread waits, and when an interrupt or system call returns to a program.
+    Threads only switch where it is safe: when a thread waits, and when an interrupt or system call returns to a process.
         Kernel code is never interrupted by another thread, only by interrupt handlers, which may wake threads but never
         wait. So kernel data needs no locks against other threads, only against interrupt handlers, unless the code waits
         in the middle of using it: then a MUTEX keeps other threads out until it is done (the disks, for example).
 
-    A program that does not wait gets TIME_SLICE milliseconds, then the next ready thread runs. That happens when the
-        timer interrupt returns to the program, so it never interrupts the kernel either.
+    A process that does not wait gets TIME_SLICE milliseconds, then the next ready thread runs. That happens when the
+        timer interrupt returns to the process, so it never interrupts the kernel either.
 
-    With more CPUs (see Smp.h), programs run on all of them, but kernel code only runs on the first CPU. A program that
+    With more CPUs (see Smp.h), processes run on all of them, but kernel code only runs on the first CPU. A process that
         makes a system call, or fails, on another CPU first moves to the first CPU (MoveToFirstCpu()), and the kernel
         works there as it does with one CPU: turning interrupts off still keeps everything else out. The other CPUs only
-        run program code, their own timer and the scheduler, whose ready queues have a spin lock.
+        run process code, their own timer and the scheduler, whose ready queues have a spin lock.
 
         Threads that continue in the kernel wait for the first CPU in the kernel queue: new threads, woken threads, and
-        threads that moved. A program thread that was switched on its way back to its program goes to the program
+        threads that moved. A process thread that was switched on its way back to its process goes to the process
         queue, which every CPU takes threads from. A CPU without work halts until another CPU wakes it.
 
     To wait for something without missing it, read the generation of the queue first, then check the condition, then
@@ -50,13 +50,13 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define TIME_SLICE			10	//Milliseconds that a program can run while others are ready.
+#define TIME_SLICE			10	//Milliseconds that a process can run while others are ready.
 
 #define NO_SYSCALL			0xFFFFFFFFu
 
 #define WAKE_EVENT			1	//The queue was woken.
 #define WAKE_TIMEOUT		2
-#define WAKE_KILLED			3	//CTRL+C or the end of the program, only for a wait that allows it.
+#define WAKE_KILLED			3	//CTRL+C or the end of the process, only for a wait that allows it.
 
 #define THREAD_READY		1
 #define THREAD_RUNNING		2
@@ -82,12 +82,12 @@ typedef struct _tag_Thread {
 	const char *sName;
 	struct _tag_Process *pProcess; //NULL for the threads of the kernel.
 	struct _tag_Thread *pNextInProcess;
-	uintptr_t uStartAddress;			//Where a thread of a program starts in user mode, and its stack. See Loader.cpp.
+	uintptr_t uStartAddress;			//Where a thread of a process starts in user mode, and its stack. See Loader.cpp.
 	uintptr_t uStartArgument;
 	uintptr_t uStartStack;
 	int iExitCode;
 	uintptr_t uCr3;					//Its address space, the page directory of its process.
-	uintptr_t uStackTop;				//For the TSS when it runs a program, 0 if it never does.
+	uintptr_t uStackTop;				//For the TSS when it runs a process, 0 if it never does.
 	byte *pStack;				//NULL for the boot thread, which uses the stack of the kernel.
 	uint uStackSize;
 	uint uState;				//THREAD_*
@@ -95,7 +95,7 @@ typedef struct _tag_Thread {
 	void *pArgument;
 
 	WAITQUEUE *pWaitingOn;
-	uintptr_t uWaitAddress;			//In SYS_THREAD_WAITON: the address in its program that it waits for.
+	uintptr_t uWaitAddress;			//In SYS_THREAD_WAITON: the address in its process that it waits for.
 	bool bTimed;
 	bool bInterruptible;
 	uint uWakeTime;				//In milliseconds, see GetTickCount().
@@ -105,7 +105,7 @@ typedef struct _tag_Thread {
 	struct _tag_Thread *pNextOfAll;
 
 	bool bIdle;					//The idle thread of a CPU, never in a ready queue.
-	bool bAnyCpu;				//It is on the way back to its program, so it may continue on any CPU.
+	bool bAnyCpu;				//It is on the way back to its process, so it may continue on any CPU.
 	uint uCpu;					//The CPU that runs it, or ran it last.
 
 	uint uSysCall;				//The system call it is in, NO_SYSCALL if none. For DumpThreads().
@@ -171,20 +171,20 @@ namespace Scheduler {
 
 	//Waits until the queue is woken after uSeen, or the time is up. Not in interrupt handlers.
 	uint Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterruptible);
-	//Wakes only the threads of one program that wait for one address, see uWaitAddress.
+	//Wakes only the threads of one process that wait for one address, see uWaitAddress.
 	void WakeAddress(WAITQUEUE *pQueue, const struct _tag_Process *pProcess, uintptr_t uAddress);
 	void WakeAll(WAITQUEUE *pQueue); //Also from interrupt handlers.
 	bool CanWait(void);			//False in interrupt handlers, with interrupts off, or before Initialize().
 	bool Sleep(uint uMilliseconds, bool bInterruptible); //False if CTRL+C ended it, only if bInterruptible.
 
-	//Ends a wait of the thread that allows it, with WAKE_KILLED. For CTRL+C and to end a program. Also from interrupts.
+	//Ends a wait of the thread that allows it, with WAKE_KILLED. For CTRL+C and to terminate a process. Also from interrupts.
 	void Interrupt(THREAD *pThread);
 	void Yield(void);			//Switches at the next safe point, if another thread is ready.
 
 	//Waits until no other thread has the mutex. Does nothing where threads can not wait, like on the blue screen.
 	void Lock(MUTEX *pMutex);
 	void Unlock(MUTEX *pMutex);
-	void Abandon(MUTEX *pMutex);	//Gives it back, however often it was taken, if this thread has it. When a program ends.
+	void Abandon(MUTEX *pMutex);	//Gives it back, however often it was taken, if this thread has it. When a process exits.
 
 	void HandleFpuTrap(void);	//The "device not available" exception: an FPU or SSE instruction after a switch.
 
@@ -198,7 +198,7 @@ namespace Scheduler {
 	void Tick(void);
 	void AlarmRang(void);
 	void TickCpu(void);
-	void ReturnToProgram(void);	//Switches if a thread waits. Only on the way back to a program.
+	void ReturnToProgram(void);	//Switches if a thread waits. Only on the way back to a process.
 }
 
 extern "C" void SwitchTo(THREAD *pFrom, THREAD *pTo); //Exists in "Start.asm".

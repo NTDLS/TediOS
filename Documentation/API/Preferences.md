@@ -1,7 +1,7 @@
 # Preferences
 
-`API/Preferences.h`. The settings of the user that all programs share. They are in `System\Preferences.yaml`, on the disk that the program is on or else
-on `C:`. The settings of one program are in [its own folder](Settings.md).
+`API/Preferences.h`. The settings of the user that all applications share. They are in `System\Preferences.yaml`, on the disk that the application is on or else
+on `C:`. The settings of one application are in [its own directory](Settings.md).
 
 ```yaml
 shortTime: hh:mm tt
@@ -42,11 +42,11 @@ Dates and times are written as in C#:
 | `dddd`, `ddd` | The name of the day, or its first three letters |
 | `dd`, `d` | The day of the month |
 
-Everything else is shown as it is, so `HH:mm` is `16:47`. Text between two `'` is too, also with letters from the table. Without the file, without one of
+Everything else is displayed as it is, so `HH:mm` is `16:47`. Text between two `'` is too, also with letters from the table. Without the file, without one of
 the names, or with a number outside of its limits, the default is used. Each setting is one line, a
 value can be in quotes, and lines that start with `#` are comments. `install` does not replace the file.
 
-## In a program
+## In an application
 
 ```cpp
 #include "../../../Common/Program/API.h"
@@ -67,7 +67,7 @@ extern "C" int ProgramMain(void)
 | Member | What it does |
 |---|---|
 | `Preferences()` | Reads the file |
-| `Refresh()` | Reads it again if it has changed, and is `true` then. For a program that shows a clock |
+| `Refresh()` | Reads it again if it has changed, and is `true` then. For an application that displays a clock |
 | `FormatTime(&Time, bSeconds, sOut, uSize)` | The time as `longTime` or `shortTime` |
 | `FormatDate(&Date, bLong, sOut, uSize)` | The date as `longDate` or `shortDate` |
 | `FormatFileTime(&Modified, sOut, uSize)` | The short date and time of a `SYSFILETIME`, or an empty text if the file has none |
@@ -77,10 +77,10 @@ extern "C" int ProgramMain(void)
 | `GetInt(sName, iDefault, iMin, iMax)` | A number, or the default if it is none or outside of the limits |
 | `Get(sName, sDefault)` | The text of any setting, or the default if it is not there or empty |
 
-`PREFERENCES_TEXT_SIZE` (320) has room for a date with a time. A program with forms has the object already: `Application::Prefs()`, which is read again
+`PREFERENCES_TEXT_SIZE` (320) has room for a date with a time. An application with forms has the object already: `Application::Prefs()`, which is read again
 when one of its windows is activated. Do not make a global `Preferences` or put one in a global object, because their constructors do not run. Use a pointer.
 
 Use it for a date or time that a person reads. Logs, the history of the browser and the guest book keep `2026-12-20 16:47`, which sorts by itself and does
 not change when the setting does.
 
-To add a setting, put it in `FileSystem\System\Preferences.yaml` with a comment, and in the table above. Only what more than one program uses belongs there.
+To add a setting, put it in `FileSystem\System\Preferences.yaml` with a comment, and in the table above. Only what more than one application uses belongs there.

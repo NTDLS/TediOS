@@ -3,7 +3,7 @@
 #define _FILEMANAGER_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Files and folders on all disks. Passes each call on to the file system of that disk: CDFileSystem for the CD drive, and
+    Files and directories on all disks. Passes each call on to the file system of that disk: CDFileSystem for the CD drive, and
         SimpleFileSystem for everything else. These match the SYS_FILE_* and SYS_DIR_* calls in "Common/SysCall.H".
 
     The disk drivers wait in the middle of their work, so only one thread at a time may use the disks: whoever uses
@@ -47,7 +47,7 @@ public:
 	bool MoveBlocks(struct _tag_Enum_Disk *pDisk, struct _tag_SFS_Move *pMove);
 	bool Recover(ushort uChannel, ushort uDisk, bool bWrite);
 
-	//Each program can only use its own files. 0 is the kernel.
+	//Each process can only use its own files. 0 is the kernel.
 	void CloseAllFiles(uint uProcess); //That the process opened.
 
 private:

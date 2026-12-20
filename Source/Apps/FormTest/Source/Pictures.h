@@ -108,7 +108,7 @@ public:
 	}
 
 private:
-	//A blue ball with a light spot, opaque in the middle and fading out at the edge, so that it shows the blending.
+	//A blue ball with a light spot, opaque in the middle and fading out at the edge, so that it displays the blending.
 	void MakeOrb(void)
 	{
 		this->Orb.Create(ORB_SIZE, ORB_SIZE);

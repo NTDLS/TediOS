@@ -360,7 +360,7 @@ void Keyboard::HandleKey(ushort uKey)
     }
     if((uModifiers & KEYMOD_ALT) && !(uModifiers & KEYMOD_CTRL) && uKey == KEY_F1)
     {
-        Consoles::RequestSwitch(0); //Back to the shell. "Switch Id" in the shell shows another program.
+        Consoles::RequestSwitch(0); //Back to the shell. "Switch Id" in the shell displays another process.
         return;
     }
 

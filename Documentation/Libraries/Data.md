@@ -2,7 +2,7 @@
 
 `Source/Common/Data` reads settings and other small files in JSON, YAML or XML into one simple tree, to get values
 out of it by a path. It only reads: there is no writing, no schema and no validation beyond what reading needs. A
-program names the folder in its `Build.bat`: `BuildProgram.bat "%~dp0" NAME Data`.
+application names the directory in its `Build.bat`: `BuildProgram.bat "%~dp0" NAME Data`.
 
 ```yaml
 server:
@@ -155,5 +155,5 @@ read whole first, so `Load()` needs its size once more while it reads.
 
 ## Testing
 
-`datatest` runs the tests that are built in, in `Source/Apps/DataTest/Source/Entry.cpp`, and shows the ones that fail.
-`datatest <file>` shows the tree of a file, and `datatest <file> <path>` the value at the path.
+`datatest` runs the tests that are built in, in `Source/Apps/DataTest/Source/Entry.cpp`, and displays the ones that fail.
+`datatest <file>` displays the tree of a file, and `datatest <file> <path>` the value at the path.

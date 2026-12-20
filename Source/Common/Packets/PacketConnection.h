@@ -3,7 +3,7 @@
 #define _PACKETS_PACKETCONNECTION_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    PacketConnection: a TCP connection that sends and receives whole packets, so the program never has to find where
+    PacketConnection: a TCP connection that sends and receives whole packets, so the application never has to find where
         a message ends. Each packet is PACKET_HEADER_SIZE bytes of header and then its data, see Packet.h.
 
             PacketConnection Server;
@@ -16,7 +16,7 @@
             }
 
     A packet with more data than MaxSize() is not taken: the connection is closed instead, so a bad peer can not make
-        the program use all of its memory. Every wait also stops when CTRL+C is pressed.
+        the application use all of its memory. Every wait also stops when CTRL+C is pressed.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

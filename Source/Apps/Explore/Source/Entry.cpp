@@ -3,10 +3,10 @@
 #define _EXPLORE_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Explore, a Forms program laid out like the Explorer of Windows.
+    Explore, a Forms application laid out like the Explorer of Windows.
 
         EXPLORE             Starts on the first hard disk.
-        EXPLORE <folder>    Starts in that folder, like "EXPLORE C:\Games".
+        EXPLORE <directory>    Starts in that directory, like "EXPLORE C:\Games".
 
     The test picture that used to be here is in VidTest.
 */

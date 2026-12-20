@@ -6,7 +6,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>ProgramBuilder</RootNamespace>
-        <AssemblyTitle>ProgramBuilder: compiles the kernel and programs of TediOS</AssemblyTitle>
+        <AssemblyTitle>ProgramBuilder: compiles the kernel and applications of TediOS</AssemblyTitle>
     </PropertyGroup>
 
 </Project>

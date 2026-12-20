@@ -1,11 +1,11 @@
 # Your first app
 
-A program with a form, step by step, and then one for the command line. You need the tools of [Building](Building.md), and nothing has
+An application with a form, step by step, and then one for the command line. You need the tools of [Building](Building.md), and nothing has
 to be known about the kernel.
 
-## 1. Make the folder
+## 1. Make the directory
 
-Every program is a folder in `Source\Apps`:
+Every application is a directory in `Source\Apps`:
 
 ```
 Source\Apps\Todo
@@ -15,16 +15,16 @@ Source\Apps\Todo
         TOSVersion.H
 ```
 
-`Build.bat` has the name of the program, which is the name of the folder, and the libraries it uses:
+`Build.bat` has the name of the application, which is the name of the directory, and the libraries it uses:
 
 ```bat
 @ECHO OFF
 CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" TODO Forms Imaging
 ```
 
-There is no list of programs to change: `Build.bat` in the root builds every folder that has a `Build.bat`.
+There is no list of applications to change: `Build.bat` in the root builds every directory that has a `Build.bat`.
 
-Every program has a `TOSVersion.H`, with who made it, its name, version and description:
+Every application has a `TOSVersion.H`, with who made it, its name, version and description:
 
 ```cpp
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -238,11 +238,11 @@ extern "C" int ProgramMain(void)
 
 What to see in it:
 
-- The form is a class, and its controls are members. `ProgramMain()` is where a program starts.
+- The form is a class, and its controls are members. `ProgramMain()` is where an application starts.
 - The constructor sets the size first, then places the controls for that size, and anchors them. The form can now be resized.
 - A handler is a method with `(Component *pSender)`. `Click.Add(this, &TodoForm::OnAdd)` connects it.
 - `OnClosing()` is not an event but a function to override, because it has an answer.
-- Every program with a window has *About* in its menu, with what `TOSVersion.H` says.
+- Every application with a window has *About* in its menu, with what `TOSVersion.H` says.
 - Errors are return values. There are no exceptions.
 
 ## 3. Build it
@@ -251,18 +251,18 @@ What to see in it:
 Build.bat
 ```
 
-Or only this program, with `Source\Apps\Todo\Build.bat`. That makes `FileSystem\Apps\TODO.BXE`, but not the images.
+Or only this application, with `Source\Apps\Todo\Build.bat`. That makes `FileSystem\Apps\TODO.BXE`, but not the images.
 
 ## 4. Run it
 
 `BuildAndRunHyperV.bat` builds and starts TediOS.
 
 - When it starts with the desktop: the Task button, *Run...*, `todo`.
-- When it starts with the shell: type `desktop` first. A program with forms only runs on the desktop.
+- When it starts with the shell: type `desktop` first. An application with forms only runs on the desktop.
 
 It saves to `C:`. From the CD, without a formatted disk, it says that it could not: see [Installing](Installing.md#on-a-hard-disk).
 
-To try the next version in the TediOS that still runs, see [A new program in a running TediOS](Running.md#a-new-program-in-a-running-tedios).
+To try the next version in the TediOS that still runs, see [A new application in a running TediOS](Running.md#a-new-application-in-a-running-tedios).
 
 ## 5. Put it in the menu
 
@@ -274,10 +274,10 @@ program: todo
 icon: Notes
 ```
 
-After the next build it is in the Task menu, under *Accessories*. In the folder `Contents` instead of `Menu`, it would be an icon on the
+After the next build it is in the Task menu, under *Accessories*. In the directory `Contents` instead of `Menu`, it would be an icon on the
 desktop. See [Desktop](Desktop.md).
 
-To open files with it, add it to `FileSystem\System\Associations.yaml`, see [Associations](../Libraries/Associations.md). The program then
+To open files with it, add it to `FileSystem\System\Associations.yaml`, see [Associations](../Libraries/Associations.md). The application then
 gets the path of the file as its argument:
 
 ```cpp
@@ -294,7 +294,7 @@ if(NextArgument(&sArguments, sPath, sizeof(sPath)))
 Put each class in a file of its own in `Source\Apps\Todo\Source`. All `.cpp` files there are built. `Notepad` is a good example:
 `Entry.cpp` only has `ProgramMain()`, and `NotepadForm.h` and `NotepadForm.cpp` have the form.
 
-## A program for the command line
+## An application for the command line
 
 Without forms it is even shorter. `Build.bat`:
 
@@ -337,11 +337,11 @@ extern "C" int ProgramMain(void)
 
 Run it in the shell, or in *Cmd* on the desktop: `greet Josh 3`.
 
-- Ctrl+C does not end a program by itself. `Keyboard::KillCommand()` says that it was pressed, and the program stops where it can.
+- Ctrl+C does not terminate a process by itself. `Keyboard::KillCommand()` says that it was pressed, and the application stops where it can.
 - The number that `ProgramMain()` returns is the exit code. 0 means that it worked.
 
 ## Next
 
 - [Programming for TediOS](Programming.md): what is different from Windows or Linux.
 - [Forms](../Forms/README.md), [Controls](../Controls/README.md) and the [API](../API/README.md).
-- [Programs](Programs.md): a program in the source that does something like what you want.
+- [Applications](Programs.md): an application in the source that does something like what you want.

@@ -1,11 +1,11 @@
 # TreeView and TreeNode
 
-`Forms/TreeView.h`. Items in a tree, which open and close to show the items below them. The tree owns its nodes: they are made with
+`Forms/TreeView.h`. Items in a tree, which open and close to display the items below them. The tree owns its nodes: they are made with
 `Add()` and never with `new`. Everything of [Control](Control.md) works on the `TreeView`.
 
 ## Example
 
-Folders that are only read when they are opened:
+Directories that are only read when they are opened:
 
 ```cpp
 #include "../../../Common/Forms/Forms.h"
@@ -29,7 +29,7 @@ public:
 		this->Add(&this->Path);
 
 		TreeNode *pDisk = this->Tree.Add("C:", NULL, ICON_DISK);
-		pDisk->SetHasChildren(true);		//Shows the "+", OnExpand() fills it.
+		pDisk->SetHasChildren(true);		//Displays the "+", OnExpand() fills it.
 		this->Tree.SetSelectedNode(pDisk);
 	}
 
@@ -74,7 +74,7 @@ private:
 		}
 		if(!pNode->FirstChild())
 		{
-			pNode->SetHasChildren(false);	//No folders in it: the "+" goes away.
+			pNode->SetHasChildren(false);	//No directories in it: the "+" goes away.
 		}
 	}
 
@@ -106,9 +106,9 @@ extern "C" int ProgramMain(void)
 | `Add(sText, pTag = NULL, uIcon = ICON_NONE)` | Adds a child at the end, and returns it |
 | `Remove(pChild)`, `Clear()` | Deletes one child, or all, with everything below them |
 | `SetText(sText)`, `Text()` | The text |
-| `SetTag(pTag)`, `Tag()` | Any pointer, for the program |
+| `SetTag(pTag)`, `Tag()` | Any pointer, for the application |
 | `SetIcon(uIcon)` | An `ICON_*` of [Painter](../Forms/Painter.md#icons) |
-| `SetHasChildren(bHas)` | Shows the `+` before there are children. They are then added in `BeforeExpand` |
+| `SetHasChildren(bHas)` | Displays the `+` before there are children. They are then added in `BeforeExpand` |
 | `HasChildren()` | It has children, or `SetHasChildren(true)` says so |
 | `Parent()` | The node that it is in, `NULL` at the top |
 | `FirstChild()`, `Next()` | Walks over the children: `for(TreeNode *p = pNode->FirstChild(); p; p = p->Next())` |
@@ -131,7 +131,7 @@ extern "C" int ProgramMain(void)
 | `SetNodeSelected(pNode, bSelected)` | Selects or unselects one, the others stay |
 | `SelectedCount()` | How many are selected |
 | `NextSelected(pAfter)` | The next selected node in the order of the tree, the first one after `NULL` |
-| `SelectAll()`, `ClearSelection()` | All rows that are shown, or none |
+| `SelectAll()`, `ClearSelection()` | All rows that are displayed, or none |
 
 ```cpp
 for(TreeNode *pNode = this->Tree.NextSelected(NULL); pNode; pNode = this->Tree.NextSelected(pNode))

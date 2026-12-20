@@ -3,8 +3,8 @@
 #define _API_APPSETTINGS_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    AppSettings: whole numbers with a name that a program keeps on the disk, like settings and best times. They are in
-        "AppData\<program>\Settings.yaml" on the disk that the program is on, with a line like "best: 42" for each.
+    AppSettings: whole numbers with a name that an application keeps on the disk, like settings and best times. They are in
+        "AppData\<application>\Settings.yaml" on the disk that the application is on, with a line like "best: 42" for each.
 
             AppSettings Data("Snake");				//Reads the file, if there is one.
             if(iScore > Data.Get("best", 0))
@@ -30,7 +30,7 @@ public:
 	void Set(const char *sName, int iValue);	//Letters, digits and _ in the name. Nothing when there are too many.
 	bool Save(void);						//False if it could not be written, like on a CD.
 
-	//The path of a file in the folder of a program, like a picture: GetPath("Solitaire", "Cards.png", sPath) gives
+	//The path of a file in the directory of an application, like a picture: GetPath("Solitaire", "Cards.png", sPath) gives
 	//	"C:\AppData\Solitaire\Cards.png". Room for PROGRAM_MAX_PATH.
 	static void GetPath(const char *sProgramName, const char *sFile, char *sOut);
 

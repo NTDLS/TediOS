@@ -24,7 +24,7 @@ How the source is written. New code that looks the same is easier to read.
 | Handlers | `OnOk()` |
 | Constants | `MAX_PATH_SIZE` |
 | Structures | `SYSFILEINFO` |
-| Programs | The name of the folder, `Notepad`, and in capitals as a file, `NOTEPAD.BXE` |
+| Applications | The name of the directory, `Notepad`, and in capitals as a file, `NOTEPAD.BXE` |
 
 Members are used with `this->`.
 
@@ -60,12 +60,12 @@ of a class says how to use it, with an example. `//Like this.`, without a space.
 
 ## Design
 
-- What more than one program needs goes to `Source\Common`, in a folder of its own, and is named in the `Build.bat` of the programs.
+- What more than one application needs goes to `Source\Common`, in a directory of its own, and is named in the `Build.bat` of the applications.
   Controls go to `Source\Common\Forms`.
-- What a program has one of is a namespace, like `Console`. What it opens is a class that closes it when it is destroyed, like `File`.
+- What an application has one of is a namespace, like `Console`. What it opens is a class that closes it when it is destroyed, like `File`.
 - There are no global objects, see [Programming](Programming.md#no-global-objects).
-- The kernel never gives a program a pointer to its own data, and checks every pointer that it gets.
-- Breaking something that exists is fine when the result is better: there are no old programs to keep working. Then change everything
+- The kernel never gives an application a pointer to its own data, and checks every pointer that it gets.
+- Breaking something that exists is fine when the result is better: there are no old applications to keep working. Then change everything
   that uses it.
 
 ## Tools in C#
@@ -75,5 +75,5 @@ designer, not in code.
 
 ## Documentation
 
-A change of something that this documentation describes changes the page as well. The folder of a page says what it is about, see the
+A change of something that this documentation describes changes the page as well. The directory of a page says what it is about, see the
 [table of contents](README.md).

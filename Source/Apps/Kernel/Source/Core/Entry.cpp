@@ -62,7 +62,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 
 	if(Consoles::Initialize())
 	{
-		//Without the information of the boot loader, there are no programs, and the memory is measured.
+		//Without the information of the boot loader, there are no processes, and the memory is measured.
 		const BOOTINFO *pBoot = (uMagic == BOOTINFO_MAGIC) ? pBootInfo : NULL;
 
 		INITSTATTEXT IST;
@@ -213,7 +213,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 
 		if((uintptr_t)&_end > PROGRAM_LOAD_ADDRESS)
 		{
-			BSOD("The kernel is too large, it overlaps the program area.");
+			BSOD("The kernel is too large, it overlaps the application area.");
 		}
 
 		const char *sShell = "X:\\APPS\\SHELL" PROGRAM_EXTENSION; //On the boot disk, see Documentation/Kernel/Boot.md.
@@ -248,7 +248,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 
 	Console->SetColor(WHITE, BLACK);
 	Console->Clear();
-	printf("It is now safe to shutdown your computer...\n");
+	printf("It is now safe to shutdown your system...\n");
 
 	Hang();
 

@@ -3,8 +3,8 @@
 #define _ASSOCIATIONS_OPENWITH_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Opening files in the right program, for Desktop and Explore. A double click uses the program of System\Associations.yaml, and shows
-        the form "Open with" when there is none:
+    Opening files in the right application, for Desktop and Explore. A double click uses the application of System\Associations.yaml, and
+        displays the form "Open with" when there is none:
 
             char sProgram[PROGRAM_MAX_PATH];
             if(OpenWithDialog::Find(this, "C:\\Notes.txt", sProgram))
@@ -22,11 +22,11 @@
 //The form "Open with": all apps of Associations.yaml, a button to look for another one, and a box to always use it.
 class OpenWithDialog : public Form {
 public:
-	//The program for a file: the one of Associations.yaml, or else the one that the user chooses. A complete path, sOut must have room for
-	//	PROGRAM_MAX_PATH characters. False if the user cancels.
+	//The application for a file: the one of Associations.yaml, or else the one that the user chooses. A complete path, sOut must have room
+	//	for PROGRAM_MAX_PATH characters. False if the user cancels.
 	static bool Find(Form *pOwner, const char *sFile, char *sOut);
 
-	//Always shows the form. When the user wants to keep the choice, it is in Associations.yaml afterwards.
+	//Always displays the form. When the user wants to keep the choice, it is in Associations.yaml afterwards.
 	static bool Ask(Form *pOwner, const char *sFile, char *sOut);
 
 private:
@@ -54,7 +54,7 @@ private:
 
 #define OPENWITH_MAX_PROGRAMS	16
 
-//Two items of a menu: "Open with", a submenu with the programs for this kind of file, and "Open with...", which shows the form.
+//Two items of a menu: "Open with", a submenu with the applications for this kind of file, and "Open with...", which displays the form.
 //
 //		this->OpenWith.AddTo(&this->ItemMenu);
 //		this->OpenWith.Chosen.Add(this, &MainForm::OnOpenWith);		//Start OpenWith.Program() with OpenWith.File().
@@ -68,7 +68,7 @@ public:
 	void AddTo(ContextMenu *pMenu);
 	void SetFile(Form *pOwner, const char *sFile);	//A complete path. NULL if there is none: the items are gray.
 	const char *File(void) { return this->sFile; }
-	const char *Program(void) { return this->sProgram; }	//During Chosen: the complete path of the program.
+	const char *Program(void) { return this->sProgram; }	//During Chosen: the complete path of the application.
 
 	EventHandler Chosen;
 

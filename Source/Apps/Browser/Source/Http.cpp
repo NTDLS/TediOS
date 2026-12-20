@@ -425,7 +425,7 @@ bool HttpFetch(const char *sUrl, const char *sPost, bool bLocal, HTTPPROGRESS *p
 	{
 		if(Url::Is(pOut->sUrl, "file"))
 		{
-			//A page of the web must not see the files of this computer.
+			//A page of the web must not see the files of this system.
 			return bLocal ? ReadLocalFile(pOut->sUrl, pProgress, pOut) : Fail(pOut, "A page of the web can not open files.");
 		}
 		if(Url::Is(pOut->sUrl, "https"))

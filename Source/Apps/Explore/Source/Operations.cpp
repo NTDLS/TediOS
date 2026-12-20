@@ -3,11 +3,11 @@
 #define _OPERATIONS_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    What Explore does to files and folders: open, rename, delete, new folder, copy, cut and paste, extract and make zip files. Questions are
-        message boxes, the progress is in the status bar.
+    What Explore does to files and directories: open, rename, delete, new directory, copy, cut and paste, extract and make zip files.
+        Questions are message boxes, the progress is in the status bar.
 
-    Folders are copied and deleted with everything in them. These functions call themselves for each folder, so they
-        keep paths on the heap: the stack of a program is only 64 KB.
+    Directories are copied and deleted with everything in them. These functions call themselves for each directory, so they
+        keep paths on the heap: the stack of an application is only 64 KB.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -39,7 +39,7 @@ static const char *NameOf(const char *sPath)
 	return sPath + LastIndexOf(sPath, '\\') + 1;
 }
 
-//The folder that contains sPath, "C:\" for something in the root folder.
+//The directory that contains sPath, "C:\" for something in the root directory.
 static void ParentOf(const char *sPath, char *sOut)
 {
 	strcpy(sOut, sPath);
@@ -139,7 +139,7 @@ void ExploreForm::Open(int iItem)
 	}
 }
 
-//Runs at the same time: a Forms program opens its windows on this desktop, a text program gets a console of its own.
+//Runs at the same time: a Forms application opens its windows on this desktop, a text application gets a console of its own.
 void ExploreForm::StartWith(const char *sProgram, const char *sArguments)
 {
 	SetCurrentFolder(this->sFolder);
@@ -165,7 +165,7 @@ void ExploreForm::StartWith(const char *sProgram, const char *sArguments)
 	MessageBox::Show(this, sText, "Open", MB_OK, ICON_ERROR);
 }
 
-//Every other file opens in the program that System\Associations.yaml has for it, or else in the one that the user chooses.
+//Every other file opens in the application that System\Associations.yaml has for it, or else in the one that the user chooses.
 void ExploreForm::OpenFile(const char *sPath)
 {
 	char sProgram[PROGRAM_MAX_PATH];
@@ -192,23 +192,23 @@ void ExploreForm::GoUp(void)
 	ParentOf(this->sFolder, sParent);
 	if(this->Navigate(sParent))
 	{
-		this->SelectName(sChild); //The folder that we came from.
+		this->SelectName(sChild); //The directory that we came from.
 		this->List.Focus();
 	}
 }
 
 void ExploreForm::NewFolder(void)
 {
-	char sName[FILE_MAX_NAME] = "New folder";
+	char sName[FILE_MAX_NAME] = "New directory";
 	char sPath[MAX_PATH_SIZE];
 	SYSFILEINFO Info;
 	JoinPath(sPath, this->sFolder, sName);
 	for(int iNumber = 2; Exists(sPath, &Info) && iNumber < 100; iNumber++)
 	{
-		snprintf(sName, sizeof(sName), "New folder (%d)", iNumber);
+		snprintf(sName, sizeof(sName), "New directory (%d)", iNumber);
 		JoinPath(sPath, this->sFolder, sName);
 	}
-	if(!this->InputName("New folder", "The name of the new folder:", sName, sizeof(sName)))
+	if(!this->InputName("New directory", "The name of the new directory:", sName, sizeof(sName)))
 	{
 		return;
 	}
@@ -254,7 +254,7 @@ void ExploreForm::Rename(void)
 	}
 	if(this->TreeIsSource())
 	{
-		strcpy(this->sFolder, sNew); //Keep showing the same folder, under its new name.
+		strcpy(this->sFolder, sNew); //Keep displaying the same directory, under its new name.
 		this->Refresh();
 		return;
 	}
@@ -279,7 +279,7 @@ void ExploreForm::Delete(void)
 	}
 	if(iCount > 1)
 	{
-		snprintf(sQuestion, sizeof(sQuestion), "Delete these %d items%s?", iCount, bFolder ? ", and everything in the folders" : "");
+		snprintf(sQuestion, sizeof(sQuestion), "Delete these %d items%s?", iCount, bFolder ? ", and everything in the directories" : "");
 	}
 	else{
 		snprintf(sQuestion, sizeof(sQuestion), "Delete \"%s\"%s?", NameOf(sSources[0]), bFolder ? " and everything in it" : "");
@@ -298,7 +298,7 @@ void ExploreForm::Delete(void)
 		this->Status.SetText("");
 		if(bTree)
 		{
-			ParentOf(sSources[0], this->sFolder); //The folder that was shown is gone.
+			ParentOf(sSources[0], this->sFolder); //The directory that was displayed is gone.
 		}
 		this->Refresh();
 	}
@@ -315,19 +315,19 @@ void ExploreForm::ToClipboard(bool bCut)
 		char sWhat[FILE_MAX_NAME];
 		char sText[FILE_MAX_NAME + 64];
 		Describe(this->sClipboard, this->iClipCount, sWhat, sizeof(sWhat));
-		snprintf(sText, sizeof(sText), "%s %s, Paste puts %s in a folder.", bCut ? "Cut" : "Copied", sWhat,
+		snprintf(sText, sizeof(sText), "%s %s, Paste puts %s in a directory.", bCut ? "Cut" : "Copied", sWhat,
 			(this->iClipCount == 1) ? "it" : "them");
 		this->Status.SetText(sText);
 	}
 }
 
-//What a command works on: the selected item in the list, or the current folder if the tree has the focus.
+//What a command works on: the selected item in the list, or the current directory if the tree has the focus.
 int ExploreForm::GetSources(char ***sOut)
 {
 	*sOut = NULL;
 	if(this->TreeIsSource())
 	{
-		//The selected folders. A disk can not be copied, moved, renamed or deleted.
+		//The selected directories. A disk can not be copied, moved, renamed or deleted.
 		const int iSelected = this->Tree.SelectedCount();
 		*sOut = (char **)calloc(iSelected ? iSelected : 1, sizeof(char *));
 		char sPath[MAX_PATH_SIZE];
@@ -401,7 +401,7 @@ void ExploreForm::Paste(const char *sFolder)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Copies or moves files and folders into sFolder. Moving on the same disk only changes the folders, which is instant.
+	Copies or moves files and directories into sFolder. Moving on the same disk only changes the directories, which is instant.
 		Moving to another disk copies, and deletes the original only if the copy succeeded.
 */
 //Drag and drop: like Windows, a drop on the same disk moves and on another disk copies. Ctrl copies, Shift moves.
@@ -416,7 +416,7 @@ void ExploreForm::OnItemDrag(Component *pSender)
 	}
 }
 
-//On a folder of the list it goes into that folder, anywhere else in the list into the current folder.
+//On a directory of the list it goes into that directory, anywhere else in the list into the current directory.
 bool ExploreForm::DropFolder(Component *pTarget, char *sOut)
 {
 	if(pTarget == &this->Tree)
@@ -556,7 +556,7 @@ void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, boo
 	const bool bSameDisk = iCount > 0 && ToUpper(sSources[0][0]) == ToUpper(sFolder[0]);
 	const bool bRename = bMove && bSameDisk;
 
-	//The total size, to show the progress of copying.
+	//The total size, to display the progress of copying.
 	FILEOPERATION Operation;
 	memset(&Operation, 0, sizeof(Operation));
 	Operation.OnProgress = CopyProgress;
@@ -610,7 +610,7 @@ void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, boo
 		}
 		if(bSameFolder)
 		{
-			//A copy in the same folder gets another name, like Windows does.
+			//A copy in the same directory gets another name, like Windows does.
 			char sBase[FILE_MAX_NAME];
 			char sExtension[FILE_MAX_NAME] = "";
 			strcpy(sBase, sName);
@@ -654,7 +654,7 @@ void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, boo
 					break;
 				}
 			}
-			//Two folders are merged: the copy goes into the folder that exists.
+			//Two directories are merged: the copy goes into the directory that exists.
 		}
 
 		bool bResult;
@@ -679,7 +679,7 @@ void ExploreForm::Transfer(char **sSources, int iCount, const char *sFolder, boo
 		}
 		if(bResult && bMove && IsInside(this->sFolder, sSource))
 		{
-			//The folder that is shown moved: show it where it is now.
+			//The directory that is displayed moved: display it where it is now.
 			char sMoved[MAX_PATH_SIZE];
 			snprintf(sMoved, sizeof(sMoved), "%s%s", sTarget, this->sFolder + strlen(sSource));
 			strcpy(this->sFolder, sMoved);
@@ -714,7 +714,7 @@ void ExploreForm::FreePaths(char **sPaths, int iCount)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The names in a folder, folders end with a '\'. Shows the error and returns NULL if it could not be read.
+//The names in a directory, directories end with a '\'. Displays the error and returns NULL if it could not be read.
 char **ExploreForm::ReadNames(const char *sFolder, int *iCount)
 {
 	*iCount = 0;
@@ -774,7 +774,7 @@ char **ExploreForm::ReadNames(const char *sFolder, int *iCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Shows the error if it failed.
+//Displays the error if it failed.
 bool ExploreForm::DeleteTree(const char *sPath)
 {
 	FILEOPERATION Operation;
@@ -826,7 +826,7 @@ bool ExploreForm::ZipProgress(void *pUser, const char *sName, uint uDone, uint u
 	return !pForm->bZipStop;
 }
 
-//The selected zip files, into the folder that they are in.
+//The selected zip files, into the directory that they are in.
 void ExploreForm::ExtractHere(void)
 {
 	char **sSources = NULL;
@@ -937,7 +937,7 @@ uint ExploreForm::Extract(const char *sZip, uint *uFailed, char *sError, int iSi
 	return uFiles;
 }
 
-//What is selected, into a new zip file in the same folder.
+//What is selected, into a new zip file in the same directory.
 void ExploreForm::AddToZip(void)
 {
 	char **sSources = NULL;
@@ -947,7 +947,7 @@ void ExploreForm::AddToZip(void)
 		return;
 	}
 
-	//Named after the file or folder, or after the folder that several are in. A number if there is one already.
+	//Named after the file or directory, or after the directory that several are in. A number if there is one already.
 	char sParent[MAX_PATH_SIZE];
 	char sPath[MAX_PATH_SIZE];
 	char sBase[FILE_MAX_NAME];
@@ -963,7 +963,7 @@ void ExploreForm::AddToZip(void)
 	}
 	if(!sBase[0])
 	{
-		strcpy(sBase, "Files"); //In the root folder.
+		strcpy(sBase, "Files"); //In the root directory.
 	}
 	sBase[FILE_MAX_NAME - 12] = '\0'; //Room for the number and the extension.
 	snprintf(sName, sizeof(sName), "%s" ZIP_EXTENSION, sBase);
@@ -995,7 +995,7 @@ void ExploreForm::AddToZip(void)
 		}
 		if(Info.uAttributes & FILEATTRIB_FOLDER)
 		{
-			MessageBox::Show(this, "There is a folder with that name.", "Add to zip", MB_OK, ICON_WARNING);
+			MessageBox::Show(this, "There is a directory with that name.", "Add to zip", MB_OK, ICON_WARNING);
 			continue;
 		}
 		char sQuestion[FILE_MAX_NAME + 64];

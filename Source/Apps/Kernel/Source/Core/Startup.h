@@ -3,7 +3,7 @@
 #define _STARTUP_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The messages that are shown while the kernel starts, such as "Initializing [Memory]: OK".
+    The messages that are displayed while the kernel starts, such as "Initializing [Memory]: OK".
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -22,7 +22,7 @@ void BeginInitText(INITSTATTEXT *pIST, const char *sText);
 bool EndInitText(INITSTATTEXT *pIST, bool bResult);
 bool EndInitText(INITSTATTEXT *pIST, bool bResult, bool bCritical); //Stops if it is critical and failed.
 
-//Shows the Blue Screen of Death if a part that can not be missed has failed.
+//Displays the Blue Screen of Death if a part that can not be missed has failed.
 #define CriticalInit(sText, bResult) CriticalInitEx(__FILE__, __FUNCTION__, __LINE__, sText, bResult)
 void CriticalInitEx(const char *sFile, const char *sProc, uint ulLine, const char *sText, bool bResult);
 

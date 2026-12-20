@@ -35,26 +35,26 @@ Windows.
 
 ## The log
 
-The kernel writes a log to the first serial port (COM1, 115,200 bits per second). It has all text of the screen, also of programs on the
-desktop and while a program uses graphics, and lines that start with `[Kernel]`: programs that start and end, crashes, and drivers.
+The kernel writes a log to the first serial port (COM1, 115,200 bits per second). It has all text of the screen, also of applications on the
+desktop and while an application uses graphics, and lines that start with `[Kernel]`: applications that start and exit, crashes, and drivers.
 
 | Where | File |
 |---|---|
-| Hyper-V | `Emulators\HyperV\TediOS.log`. `BuildAndRunHyperV.bat` also shows it until the machine is turned off |
+| Hyper-V | `Emulators\HyperV\TediOS.log`. `BuildAndRunHyperV.bat` also displays it until the machine is turned off |
 | Bochs | `Emulators\BOCHS\TediOS.log` |
 
-**`printf()` is how to debug a program, also one with forms.** The text goes to the log, although a program on the desktop has no screen
+**`printf()` is how to debug an application, also one with forms.** The text goes to the log, although an application on the desktop has no screen
 for it. In the kernel, `Serial->Log()` writes to the log only.
 
-The log stops while a program uses COM1, like `comrecv` does.
+The log stops while an application uses COM1, like `comrecv` does.
 
-## When a program crashes
+## When a process crashes
 
-The kernel ends the program, and goes on. The screen of the program and the log say why: the kind of error, the address of the
+The kernel terminates the process, and goes on. The screen of the application and the log say why: the kind of error, the address of the
 instruction, the registers, and for a page fault the address that it tried to read or write.
 
-To find the line, look the address up in the program. Its sections start at 0x200000, and the linker can list all functions with their
-addresses. Run this in the folder `Obj`, with the same objects that the program is linked from:
+To find the line, look the address up in the application. Its sections start at 0x200000, and the linker can list all functions with their
+addresses. Run this in the directory `Obj`, with the same objects that the application is linked from:
 
 ```bat
 x86_64-elf-objdump -d -C NOTEPAD\NotepadForm.o
@@ -70,13 +70,13 @@ Often, a few lines of `printf()` are faster. The most common causes:
 | A large array on the stack of a thread | `Page Fault`: a stack is 64 KB |
 | A division by 0 | `Division By Zero` |
 
-When the kernel itself fails, the screen shows the reason and the registers, and the PC stops. That is always a bug in the kernel.
+When the kernel itself fails, the screen displays the reason and the registers, and the PC stops. That is always a bug in the kernel.
 
-## A new program in a running TediOS
+## A new application in a running TediOS
 
 Starting again after every change is not needed.
 
-**Over the network.** The fastest way. On TediOS, run `fileserv`: it shows its address, and runs until Ctrl+C. On Windows:
+**Over the network.** The fastest way. On TediOS, run `fileserv`: it displays its address, and runs until Ctrl+C. On Windows:
 
 ```bat
 Tools\Bin\tft -s 192.168.1.50 put -y FileSystem\Apps\MYAPP.BXE C:\Apps
@@ -91,38 +91,38 @@ When [`sshserv`](Programs.md#sshserv) runs, the `scp` of Windows does it too, en
 scp FileSystem\Apps\MYAPP.BXE tedios@192.168.1.50:C:/Apps/
 ```
 
-**From the CD**, in Hyper-V: run `BuildAndChangeCD.bat`. Then start the program with `d:\apps\myapp`, or copy all of them to the disk with
-`install`. A program that is also in `C:\Apps` starts from there first. Right after the change, the drive can report for a moment that it
+**From the CD**, in Hyper-V: run `BuildAndChangeCD.bat`. Then start the application with `d:\apps\myapp`, or copy all of them to the disk with
+`install`. An application that is also in `C:\Apps` starts from there first. Right after the change, the drive can report for a moment that it
 is empty.
 
 **Over a serial port**, also on a real PC without a network:
 
-1. On TediOS, run `comrecv myapp.bxe`. Without a path, the file goes to the current folder.
+1. On TediOS, run `comrecv myapp.bxe`. Without a path, the file goes to the current directory.
 2. On Windows, run `SendFile.bat FileSystem\Apps\MYAPP.BXE`. It uses COM2 of the running Hyper-V machine, or else the only serial port of
-   the computer. `SendFile.bat <file> COM3` picks another one.
+   the system. `SendFile.bat <file> COM3` picks another one.
 
 A cable between two PCs has to be a null modem cable. It sends about 11 KB a second, and every part is checked. The file is only saved
 when all of it has arrived. Ctrl+C stops it on either side. This does not work in Bochs, which waits until the other end connects.
 
-## A program that hangs
+## A process that hangs
 
 | What to do | How |
 |---|---|
 | Stop it | Ctrl+C, if it looks at [Keyboard::KillCommand()](../API/Keyboard.md#ctrlc) or uses `Application::Run()` |
-| Leave it | Alt+F1 goes to the first shell, also from the desktop. With `desktop` in `AUTOEXEC.BAT`, `start` programs from *Cmd* instead |
-| End it | `ps` lists all programs, `kill <id>` ends one |
+| Leave it | Alt+F1 goes to the first shell, also from the desktop. With `desktop` in `AUTOEXEC.BAT`, `start` applications from *Cmd* instead |
+| End it | `ps` displays all processes, `kill <id>` terminates one |
 
-## Programs that test TediOS
+## Applications that test TediOS
 
-| Program | What it tests |
+| Application | What it tests |
 |---|---|
 | `formtest` | Every control and dialog of the Forms library |
 | `wintest` | The desktops of the kernel, without the library |
 | `vidtest` | Graphics, the keyboard and the mouse |
-| `datatest` | The readers for JSON, YAML and XML, `setjmp()`, and copying, moving and deleting in a folder on `C:` |
+| `datatest` | The readers for JSON, YAML and XML, `setjmp()`, and copying, moving and deleting in a directory on `C:` |
 | `hashcol abc` | Threads on every CPU |
 
-`@Crash` and `@Crash2` in the shell crash it on purpose, the second one on another CPU. The kernel shows why and starts the shell again.
+`@Crash` and `@Crash2` in the shell crash it on purpose, the second one on another CPU. The kernel displays why and starts the shell again.
 `prints` prints a lot of text.
 
 `ATA_DESTRUCTIVE_TEST` in `Source\Apps\Kernel\Source\Core\Entry.cpp` is a test of the disk driver, off by default. Defining it

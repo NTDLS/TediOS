@@ -4,11 +4,11 @@ using FileTransfer.Protocol;
 
 namespace FileTransfer.Cli
 {
-    /// <summary>get and put: files, folders with -r, wildcards, -y/-n for what is there, and --verify.</summary>
+    /// <summary>get and put: files, directories with -r, wildcards, -y/-n for what is there, and --verify.</summary>
     internal sealed partial class Commands
     {
         /// <summary>
-        /// get remote [local]: into the local folder when it is one, ends with \, or when there are several sources;
+        /// get remote [local]: into the local directory when it is one, ends with \, or when there are several sources;
         /// else to that name. A download goes to "name.tft-part" first, so a broken one never replaces a file.
         /// </summary>
         private async Task GetAsync(CommandLine line)
@@ -48,7 +48,7 @@ namespace FileTransfer.Cli
         {
             if (File.Exists(local))
             {
-                throw new IOException($"{local} is a file, not a folder.");
+                throw new IOException($"{local} is a file, not a directory.");
             }
             Directory.CreateDirectory(local);
             var entries = await WithPath(remote, () => _connection.ListAsync(remote, _cancel));
@@ -71,7 +71,7 @@ namespace FileTransfer.Cli
         {
             if (Directory.Exists(local))
             {
-                throw new IOException($"{local} is a folder.");
+                throw new IOException($"{local} is a directory.");
             }
             if (File.Exists(local))
             {
@@ -114,7 +114,7 @@ namespace FileTransfer.Cli
         }
 
         /// <summary>
-        /// put local... remote: into the remote folder when it is one, ends with \, or when there are several sources;
+        /// put local... remote: into the remote directory when it is one, ends with \, or when there are several sources;
         /// else to that name. FILESERV writes to a file of its own first, so a broken upload never replaces a file.
         /// </summary>
         private async Task PutAsync(CommandLine line)
@@ -174,7 +174,7 @@ namespace FileTransfer.Cli
             {
                 if (existing.IsFolder)
                 {
-                    throw new RemoteException(RemoteError.IsFolder, $"{remote} is a folder.");
+                    throw new RemoteException(RemoteError.IsFolder, $"{remote} is a directory.");
                 }
                 if (line.SkipExisting)
                 {

@@ -307,7 +307,7 @@ void Raster::Sprite(const Vector3 &vPlace, float fWidth, float fHeight, const Mi
 		Points[iCorner] = Points[0];
 		Points[iCorner].fX = fX + (bRight ? fWidth : -fWidth) * 0.5f;
 		Points[iCorner].fY = fY + (bBottom ? -fHeight : fHeight) * 0.5f;
-		//Not up to the edge: the other side of the texture would show there.
+		//Not up to the edge: the other side of the texture would display there.
 		Points[iCorner].fU = bRight ? 0.99f : 0.01f;
 		Points[iCorner].fV = bBottom ? 0.99f : 0.01f;
 		this->Place(&Points[iCorner]);

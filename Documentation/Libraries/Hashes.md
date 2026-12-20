@@ -47,7 +47,7 @@ SHA1 is not safe against someone who makes two files with the same hash on purpo
 
 ## CRC-32
 
-`Source/Common/Crc32.h`. Every program has it, nothing has to be named.
+`Source/Common/Crc32.h`. Every application has it, nothing has to be named.
 
 ```cpp
 uint Crc32(uint uCrc, const byte *pData, uint uSize);

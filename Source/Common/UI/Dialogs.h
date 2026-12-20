@@ -3,10 +3,10 @@
 #define _DIALOGS_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Windows that ask the user something, for programs in graphics mode: messages, questions, typing a text, menus, and
+    Windows that ask the user something, for applications in graphics mode: messages, questions, typing a text, menus, and
         the progress of long operations.
 
-    They are drawn over whatever is on the canvas and wait for an answer. The program redraws everything afterwards.
+    They are drawn over whatever is on the canvas and wait for an answer. The application redraws everything afterwards.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -39,13 +39,13 @@ public:
 	//	bExact the spaces at the ends stay, and it can be empty.
 	bool InputText(const char *sTitle, const char *sPrompt, char *sInOut, int iMaxSize, bool bExact = false);
 
-	//Shows how far a long operation is. Does not wait, call Cancelled() in between.
+	//Displays how far a long operation is. Does not wait, call Cancelled() in between.
 	void ShowProgress(const char *sTitle, const char *sText, uint uDone, uint uTotal);
 	bool Cancelled(void);	//Esc or CTRL+C was pressed since ResetCancel().
 	void ResetCancel(void);
 
 	/*
-		A menu with its top left corner at iX, iY. Each item is "Text", or "Text\tShortcut" to show a key on the right,
+		A menu with its top left corner at iX, iY. Each item is "Text", or "Text\tShortcut" to display a key on the right,
 			or "-" for a line between items. pEnabled can be NULL if all are enabled. Returns the index of the item, or
 			one of MENU_*.
 	*/

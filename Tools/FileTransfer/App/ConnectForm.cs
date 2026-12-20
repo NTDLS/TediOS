@@ -3,7 +3,7 @@ using FileTransfer.Protocol;
 namespace FileTransfer
 {
     /// <summary>
-    /// Asks for the computer, and connects to it before it closes, so a mistake can be fixed right there. The controls
+    /// Asks for the system, and connects to it before it closes, so a mistake can be fixed right there. The controls
     /// are in ConnectForm.Designer.cs.
     /// </summary>
     public partial class ConnectForm : Form

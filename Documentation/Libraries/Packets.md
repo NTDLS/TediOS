@@ -1,13 +1,13 @@
 # Packets: messages over TCP
 
-`Source/Common/Packets` sends messages over TCP, so a program never has to find where one message ends and the next
-begins. It is opt-in: a program names it in its `Build.bat`, and `SHA1` too if it checks passwords:
+`Source/Common/Packets` sends messages over TCP, so an application never has to find where one message ends and the next
+begins. It is opt-in: an application names it in its `Build.bat`, and `SHA1` too if it checks passwords:
 
 ```
 CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" FILESERV Packets SHA1
 ```
 
-and includes `../../../Common/Packets/Packets.h`. FILESERV is the program that uses it, see
+and includes `../../../Common/Packets/Packets.h`. FILESERV is the application that uses it, see
 [FileServ-Protocol.md](../Protocols/FileServ-Protocol.md).
 
 | Class | What it does |
@@ -35,13 +35,13 @@ uint uFlags = In.GetUInt();
 if(In.Failed()) ...	//Something was missing or did not fit: once, at the end.
 ```
 
-A `Get` past the end, or a string that does not fit with its 0, gives 0 or `""` and sets `Failed()`, so a program reads everything and
+A `Get` past the end, or a string that does not fit with its 0, gives 0 or `""` and sets `Failed()`, so an application reads everything and
 checks once.
 
 | Member | What it does |
 |---|---|
 | `Packet()`, `Packet(uType, uId = 0)`, `Reset(uType, uId = 0)` | An empty one |
-| `Type()`, `Id()`, `SetId(uId)` | What it is. The program decides the types. An answer copies the id of its request |
+| `Type()`, `Id()`, `SetId(uId)` | What it is. The application decides the types. An answer copies the id of its request |
 | `PutByte()`, `PutBool()`, `PutUShort()`, `PutUInt()`, `PutString()` | Adds a value. `false` if there was no memory |
 | `PutBlock(pData, uBytes)` | Adds a size and that many bytes |
 | `PutBytes(pData, uBytes)` | Adds only the bytes: the reader must know how many |
@@ -70,7 +70,7 @@ if(Server.Connect(uIp, 2424, 5000))
 `Receive()` waits up to its timeout for a packet to begin (`WAIT_FOREVER` for no limit), then up to 30 seconds for the
 rest of it (`PACKET_DATA_TIMEOUT`). It returns false if the time was up (`TimedOut()` is true, the connection is still good), or if the connection
 ended, failed or sent a packet larger than `MaxSize()` (1 MB by default): those close it, so a bad peer can not make the
-program use all of its memory. Every wait also ends with Ctrl+C.
+application use all of its memory. Every wait also ends with Ctrl+C.
 
 | Member | What it does |
 |---|---|
@@ -81,7 +81,7 @@ program use all of its memory. Every wait also ends with Ctrl+C.
 
 ## PacketServer
 
-A program derives a session class with `OnPacket()`, and a server class that makes them:
+An application derives a session class with `OnPacket()`, and a server class that makes them:
 
 ```cpp
 #include "../../../Common/Packets/Packets.h"
@@ -135,7 +135,7 @@ they share needs a `Mutex`. Each thread has a stack of 64 KB, so large buffers b
 
 ## PacketAuth
 
-For a program that names `SHA1` as well.
+For an application that names `SHA1` as well.
 
 The server sends `PACKET_CHALLENGE_SIZE` (20) random bytes; the client answers with SHA1(challenge + password), and
 `PacketAuth::Check()` compares it with its own. Someone who listens learns neither the password nor an answer that works
@@ -148,9 +148,9 @@ Every packet is a header of `PACKET_HEADER_SIZE` (12) bytes and then its data. A
 | Offset | Size | |
 |---|---|---|
 | 0 | 4 | The size of the data, without the header |
-| 4 | 2 | The type, which the program decides. 0xFF00 and above are for the library: 0xFF00 is `PACKET_BUSY`. |
+| 4 | 2 | The type, which the application decides. 0xFF00 and above are for the library: 0xFF00 is `PACKET_BUSY`. |
 | 6 | 2 | Flags, 0 for now |
-| 8 | 4 | The id. A program sets it in a request, and the answer copies it. |
+| 8 | 4 | The id. An application sets it in a request, and the answer copies it. |
 
 In the data, a `ushort` is 2 bytes, a `uint` 4, a `bool` 1 byte (0 or 1). A string is a `uint` with its length and then
 its bytes, without a 0; TediOS knows no Unicode, so they are Latin-1. A block is a `uint` with its size and then the

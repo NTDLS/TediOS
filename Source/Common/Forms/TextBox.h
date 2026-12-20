@@ -21,7 +21,7 @@ public:
 	uint MaxLength(void) { return this->uMaxLength; }
 	void SetReadOnly(bool bReadOnly);
 	bool ReadOnly(void) { return this->bReadOnly; }
-	void SetPasswordChar(char cPassword);		//Shown instead of every character, 0 for none.
+	void SetPasswordChar(char cPassword);		//Displayed instead of every character, 0 for none.
 
 	void Select(int iStart, int iLength);
 	void SelectAll(void);
@@ -46,7 +46,7 @@ private:
 
 	int iCaret;			//Before this character.
 	int iAnchor;		//The other end of the selection, iCaret if there is none.
-	int iScroll;		//The first character that is shown.
+	int iScroll;		//The first character that is displayed.
 	uint uMaxLength;
 	bool bReadOnly;
 	bool bEditing;		//The text changes by typing, not by SetText().

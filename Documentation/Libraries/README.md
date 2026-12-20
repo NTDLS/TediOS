@@ -1,6 +1,6 @@
 # Libraries
 
-Folders of `Source/Common` that a program can use, next to the [API](../API/README.md) that it always has. A program names them in its
+Directories of `Source/Common` that an application can use, next to the [API](../API/README.md) that it always has. An application names them in its
 `Build.bat`, so that it only gets what it needs:
 
 ```bat
@@ -18,20 +18,20 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" MYAPP Forms Imaging Data
 | [Cards](Cards.md) | Card games for one player | `Forms Imaging Game Cards` | `Cards/Cards.h` |
 | [Game3D](Game3D.md) | 3D objects with textures and light | `Forms Imaging Game Game3D` | `Game3D/Game3D.h` |
 | [Packets](Packets.md) | Messages over TCP, and servers | `Packets SHA1` | `Packets/Packets.h` |
-| [Associations](Associations.md) | Which program opens a file | `Forms Imaging Data Associations` | `Associations/OpenWith.h` |
-| [Web](Web.md) | Programs that make a page of the web server | `Web` | `Web/WebRequest.h` |
+| [Associations](Associations.md) | Which application opens a file | `Forms Imaging Data Associations` | `Associations/OpenWith.h` |
+| [Web](Web.md) | Applications that make a page of the web server | `Web` | `Web/WebRequest.h` |
 | [UI](UI.md) | The whole screen, without forms | `UI` | `UI/Canvas.h`, `UI/Dialogs.h` |
 | [SHA1](Hashes.md) | SHA1 hashes | `SHA1` | `SHA1/SHA1.h` |
 | [Crypto](Crypto.md) | Keys, signatures, encryption, SHA-256 and SHA-512 | `TweetNaCl Crypto` | `TweetNaCl/NaCl.h`, `Crypto/ChaCha20.h`, `Crypto/Sha256.h` |
-| [ServiceLog](#the-log-of-a-service) | The log of a program in the background | `ServiceLog` | `ServiceLog/ServiceLog.h` |
+| [ServiceLog](#the-log-of-a-service) | The log of an application in the background | `ServiceLog` | `ServiceLog/ServiceLog.h` |
 | [Base64](Crypto.md#base64) | Bytes as text | Nothing | `Base64.h` |
 | [CRC-32](Hashes.md#crc-32) | Checksums | Nothing | `Crc32.h` |
 
-A program can name seven at most. Paths for `#include` start with `../../../Common/`.
+An application can name seven at most. Paths for `#include` start with `../../../Common/`.
 
 ## The log of a service
 
-`ServiceLog` is for programs that run in the background, like `webserv` and `sshserv`:
+`ServiceLog` is for running processes in the background, like `webserv` and `sshserv`:
 
 ```cpp
 ServiceLog Log("MyServer", true);		//AppData\MyServer\Log.txt. With false, only the console.
@@ -44,5 +44,5 @@ Several threads can use it. At 1 MB (`LOG_MAX_FILE`) the file becomes `LogOld.tx
 
 ## A library of your own
 
-Make a folder in `Source/Common` with its `.h` and `.cpp` files, and name it in the `Build.bat` of the programs. Nothing else has to be changed:
+Make a directory in `Source/Common` with its `.h` and `.cpp` files, and name it in the `Build.bat` of the applications. Nothing else has to be changed:
 `BuildProgram.bat` compiles every source in it. Two files of one library can not have the same name with another extension.

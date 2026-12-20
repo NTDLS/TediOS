@@ -5,15 +5,15 @@ TediOS is built on Windows 11, with native Windows tools.
 ## What you need
 
 **The compiler and the assembler** belong in `C:\tOSBuildTools`, where the build looks for them, so nothing has to be set. Extract each
-zip file to a folder with its own name:
+zip file to a directory with its own name:
 
-| Folder in `C:\tOSBuildTools` | What it is | Override the place with |
+| Directory in `C:\tOSBuildTools` | What it is | Override the place with |
 |---|---|---|
 | `x86_64-elf-tools-windows` | GCC 15.2 for `x86_64-elf` and its linker, from [i686-elf-tools](https://github.com/lordmilko/i686-elf-tools/releases): `x86_64-elf-tools-windows.zip`, 938 MB | `GCC_HOME` |
 | `nasm-3.02-win64\nasm-3.02` | The assembler, [NASM 3.02](https://nasm.us) for win64 | `NASM_EXE`, the path of `nasm.exe` |
 
 `GCC_HOME` and `NASM_EXE` are environment variables of Windows. Set them when the tools are somewhere else. The kernel and
-the programs are 64-bit.
+the applications are 64-bit.
 
 **The [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)** is for the tools of TediOS itself, like the one that makes the
 images. It needs `dotnet` in the `PATH`.
@@ -29,12 +29,12 @@ images. It needs `dotnet` in the `PATH`.
 Build.bat
 ```
 
-That compiles the kernel and every program, and makes the images:
+That compiles the kernel and every application, and makes the images:
 
 | File | What it is |
 |---|---|
 | `FileSystem\KERNEL.BIN` | The kernel |
-| `FileSystem\Apps\*.BXE` | The programs |
+| `FileSystem\Apps\*.BXE` | The applications |
 | `FileSystem\boot\diskboot.bin` | The boot loader for hard disks, for `install` |
 | `Images\TediOS.iso` | The boot CD |
 | `Images\TediOS.img` | The image for a USB stick, also a hard disk for a virtual machine |
@@ -54,11 +54,11 @@ The first time, it also builds the tools for Windows. These get a library from n
 | `BuildAndChangeCD.bat` | Builds everything and puts the new CD in the running Hyper-V machine |
 | `BuildAndRunBOCHS.bat` | Builds everything and starts it in Bochs |
 | `SendFile.bat <file> [port]` | Sends a file to TediOS over a serial port |
-| `Source\Apps\<Name>\Build.bat` | Builds only that program, or the kernel. Not the images |
-| `Images\Build.bat` | Makes only the images, from the folder `FileSystem` |
+| `Source\Apps\<Name>\Build.bat` | Builds only that application, or the kernel. Not the images |
+| `Images\Build.bat` | Makes only the images, from the directory `FileSystem` |
 | `Emulators\HyperV\Run.bat` | Starts Hyper-V without building |
 
-## The folder FileSystem
+## The directory FileSystem
 
 `FileSystem` is the disk of TediOS: both images get everything in it, at the same place. A file that you put there is on the disks after
 the next build.
@@ -66,18 +66,18 @@ the next build.
 | In `FileSystem` | On TediOS | What it is |
 |---|---|---|
 | `KERNEL.BIN` | `\KERNEL.BIN` | The kernel. Built, not in git |
-| `Apps` | `\Apps` | The programs. Built, not in git. `Build.bat` deletes programs that have no source any more |
+| `Apps` | `\Apps` | The applications. Built, not in git. `Build.bat` deletes applications that have no source any more |
 | `boot` | `\boot` | The boot loader for hard disks. Built, not in git |
 | `System\Icons` | `\System\Icons` | [Icons](../Libraries/Imaging.md#icons) |
-| `System\Associations.yaml` | `\System\Associations.yaml` | [Which program opens which file](../Libraries/Associations.md) |
-| `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all programs share](../API/Preferences.md) |
-| `System\Network.yaml` | `\System\Network.yaml` | [Where the computer gets its address](Network.md) |
+| `System\Associations.yaml` | `\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
+| `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all applications share](../API/Preferences.md) |
+| `System\Network.yaml` | `\System\Network.yaml` | [Where the system gets its address](Network.md) |
 | `System\AUTOEXEC.BAT` | `\System\AUTOEXEC.BAT` | [What runs at the start](Shell.md#autoexecbat) |
-| `AppData` | `\AppData` | What programs start with, like the [shortcuts of Desktop](Desktop.md) |
+| `AppData` | `\AppData` | What applications start with, like the [shortcuts of Desktop](Desktop.md) |
 
 Names are letters, digits and `_` with one dot, up to 30 characters, because of the CD.
 
-## The Build.bat of a program
+## The Build.bat of an application
 
 Two lines:
 
@@ -88,9 +88,9 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" NOTEPAD Forms Imaging
 
 | Part | Meaning |
 |---|---|
-| `"%~dp0"` | The folder of the program. Always this |
-| `NOTEPAD` | The name: `FileSystem\Apps\NOTEPAD.BXE`. It must be the name of the folder |
-| `Forms Imaging` | The folders of `Source\Common` that it uses, at most seven |
+| `"%~dp0"` | The directory of the application. Always this |
+| `NOTEPAD` | The name: `FileSystem\Apps\NOTEPAD.BXE`. It must be the name of the directory |
+| `Forms Imaging` | The directories of `Source\Common` that it uses, at most seven |
 
 | To use | Add | Page |
 |---|---|---|
@@ -108,21 +108,21 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" NOTEPAD Forms Imaging
 | "Open with" | `Forms Imaging Data Associations` | [Associations](../Libraries/Associations.md) |
 | The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |
 
-Every program gets `Source\Common` itself and `Source\Common\Program\API` without naming them. All `.cpp`, `.c` and `.S` files in the
-folder `Source` of the program and in these folders are compiled, so a new file needs no list. Folders in `Source` are not looked at.
+Every application gets `Source\Common` itself and `Source\Common\Program\API` without naming them. All `.cpp`, `.c` and `.S` files in the
+directory `Source` of the application and in these directories are compiled, so a new file needs no list. Directories in `Source` are not looked at.
 
-Naming `Forms` also sets a flag in the program, `PROGRAMFLAG_WINDOWS`: the shell then does not wait for it when it is on the desktop.
+Naming `Forms` also sets a flag in the application, `PROGRAMFLAG_WINDOWS`: the shell then does not wait for it when it is on the desktop.
 
 ## How it works
 
-`BuildProgram.bat` gives the program to `Tools\Bin\ProgramBuilder.exe`. In a full build, each `Build.bat` only adds its program to a list
+`BuildProgram.bat` gives the application to `Tools\Bin\ProgramBuilder.exe`. In a full build, each `Build.bat` only adds its application to a list
 (the file in `BUILD_LIST`), and they are built together.
 
-The objects are in the folder `Obj`, which can always be deleted. Next to each object is a list of the headers it was made from and the
+The objects are in the directory `Obj`, which can always be deleted. Next to each object is a list of the headers it was made from and the
 command that made it. It is compiled again when one of them has changed.
 
-A program is linked with `Source\Common\Program\link.ld`, as plain binary data at the address 0x200000, and starts with the code in
-`Source\Common\Program\Start.asm`. That has the header of the program, clears its memory and calls `ProgramMain()`.
+An application is linked with `Source\Common\Program\link.ld`, as plain binary data at the address 0x200000, and starts with the code in
+`Source\Common\Program\Start.asm`. That has the header of the application, clears its memory and calls `ProgramMain()`.
 
 The compiler settings are in `Source\Common\Toolchain.bat`:
 
@@ -132,8 +132,8 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
 | `C_FLAGS` | For `.c` files, which are only from others: zlib |
-| `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the programs |
-| `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the programs |
+| `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the applications |
+| `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the applications |
 
 The kernel has its own objects of `Source\Common`, in `Obj\KernelCommon`. `KERNEL` is defined in them: `float` and `double` do not work there.
 
@@ -145,7 +145,7 @@ In C#, in `Tools\TOSTools.slnx`:
 
 | Tool | What it does |
 |---|---|
-| `ProgramBuilder <folder> <list> [--all] [--clean]` | Compiles and links the programs in the list |
+| `ProgramBuilder <folder> <list> [--all] [--clean]` | Compiles and links the applications in the list |
 | `ImageBuilder cd <iso> <folder>...` | Makes the CD |
 | `ImageBuilder usb <img> <MB> <folder>...` | Makes the USB image, with the [Simple File System](../Kernel/SFS-Format.md) |
 | `ImageBuilder bochs <img> <cylinders> <heads> <sectors>` | Makes an empty disk for Bochs |
@@ -167,11 +167,11 @@ In C#, in `Tools\TOSTools.slnx`:
 
 | What you see | What it means |
 |---|---|
-| The compiler or `nasm.exe` is not found | Compare the folders with [the table above](#what-you-need), or set `GCC_HOME` and `NASM_EXE` |
+| The compiler or `nasm.exe` is not found | Compare the directories with [the table above](#what-you-need), or set `GCC_HOME` and `NASM_EXE` |
 | `The .NET 10 SDK is missing` | Install it, and open a new command prompt |
 | `*** BUILD FAILED *** Close the tool first if it is running` | FileTransfer, or another tool, is open |
-| `<Name> has not been built yet` | The name in `Build.bat` of the program is not the name of its folder |
+| `<Name> has not been built yet` | The name in `Build.bat` of the application is not the name of its directory |
 | `The name is not valid on the CD` | A file in `FileSystem` has a space, a `-`, a second dot, or more than 30 characters |
-| `Two files make the same object` | Two sources in one folder only differ in their extension |
-| `undefined reference to ...` for something of a library | Its folder is not in the `Build.bat` |
+| `Two files make the same object` | Two sources in one directory only differ in their extension |
+| `undefined reference to ...` for something of a library | Its directory is not in the `Build.bat` |
 | The image can not be written | Bochs keeps the CD image open: close it |

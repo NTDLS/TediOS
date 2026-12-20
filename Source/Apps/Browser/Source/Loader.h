@@ -27,7 +27,7 @@ struct LOADJOB {
 	bool bLocal;			//It may be a file.
 	HTTPPROGRESS Progress;
 	HttpResponse Response;
-	Image *pImage;			//Of LOAD_IMAGE, NULL if it is not a picture that can be shown. The form takes it.
+	Image *pImage;			//Of LOAD_IMAGE, NULL if it is not a picture that can be displayed. The form takes it.
 
 	uint uState;			//For the loader.
 	LOADJOB *pNext;

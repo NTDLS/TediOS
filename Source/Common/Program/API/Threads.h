@@ -3,8 +3,8 @@
 #define _API_THREADS_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Threads of a program: all threads share its memory, files and console, and run on every CPU at once. The
-        program ends when ProgramMain() returns or any thread calls Exit(), also while other threads still run.
+    Threads of a process: all threads share its memory, files and console, and run on every CPU at once. The
+        process exits when ProgramMain() returns or any thread calls Exit(), also while other threads still run.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -37,7 +37,7 @@ inline uint AtomicAdd(volatile uint *pValue, uint uAdd)
 //Runs pProc(pArgument) in a new thread, with a stack from the heap. Returning from pProc ends the thread, like
 //	ExitThread(). False if there was no memory.
 bool CreateThread(THREADPROC pProc, void *pArgument, uint *pId, uint uStackSize = THREAD_STACK_SIZE);
-void ExitThread(int iExitCode); //Does not return. Its stack is freed by WaitThread(), or with the program.
+void ExitThread(int iExitCode); //Does not return. Its stack is freed by WaitThread(), or with the application.
 //PROGRAM_EXITED with its exit code once the thread ended: then the id is gone, wait only once for each thread.
 //	PROGRAM_RUNNING if the time was up or CTRL+C came first, PROGRAM_NOT_FOUND if there is no such thread.
 uint WaitThread(uint uId, uint uTimeout, int *pExitCode);

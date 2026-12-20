@@ -3,7 +3,7 @@ using FileTransfer.Protocol;
 
 namespace FileTransfer.Cli
 {
-    /// <summary>A file or folder on TediOS, with its complete path.</summary>
+    /// <summary>A file or directory on TediOS, with its complete path.</summary>
     internal sealed record RemoteItem(string Path, RemoteEntry Entry);
 
     /// <summary>Paths on TediOS as tft takes them: / for \, any case for the disk, no \ at the end but for a disk.</summary>
@@ -24,14 +24,14 @@ namespace FileTransfer.Cli
             return text.Length <= 3 ? text[..2] + "\\" : text.TrimEnd('\\');
         }
 
-        /// <summary>True for a path that ends with \ or /: its folder, not a name.</summary>
+        /// <summary>True for a path that ends with \ or /: its directory, not a name.</summary>
         public static bool EndsWithSeparator(string path) => path.EndsWith('\\') || path.EndsWith('/');
     }
 
     /// <summary>Paths on Windows, with * and ? in the last part.</summary>
     internal static class LocalPaths
     {
-        /// <summary>The files and folders that a path names: itself, or what its wildcards match, sorted by name.</summary>
+        /// <summary>The files and directories that a path names: itself, or what its wildcards match, sorted by name.</summary>
         public static IReadOnlyList<string> Expand(string path)
         {
             string name = Path.GetFileName(path);
@@ -56,7 +56,7 @@ namespace FileTransfer.Cli
             return matches;
         }
 
-        /// <summary>The name of a file or folder, also for "." and "folder\".</summary>
+        /// <summary>The name of a file or directory, also for "." and "directory\".</summary>
         public static string NameOf(string path) => Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
     }
 

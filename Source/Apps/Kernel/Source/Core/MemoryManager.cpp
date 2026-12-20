@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The memory manager of the kernel. Finds out how much memory is installed, and allocates it in pages of 128 bytes.
-    Programs do not use this directly, see "Paging.cpp", and "Common/Program/API/Heap.cpp" for their heap.
+    Processes do not use this directly, see "Paging.cpp", and "Common/Program/API/Heap.cpp" for their heap.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

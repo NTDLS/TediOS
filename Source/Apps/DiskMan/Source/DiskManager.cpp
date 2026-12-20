@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The full screen disk manager. Lists the hard disks, shows the details of one,
+    The full screen disk manager. Displays the hard disks, displays the details of one,
         and can format it or wipe it (overwrite it with zeros), after the user confirms.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -61,7 +61,7 @@ void DiskManager::ClearWindow(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Shows a line at the bottom of the window, and waits for a key.
+//Displays a line at the bottom of the window, and waits for a key.
 void DiskManager::Alert(const char *sText, uchar uColor)
 {
 	Console::ClearLine(1, Console::Height() - 2, Console::Width() - 2);

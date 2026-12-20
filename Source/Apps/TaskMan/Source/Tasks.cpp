@@ -72,7 +72,7 @@ void Tasks::UpdateCpus(void)
 	}
 }
 
-//The window that is the furthest in front, of those that the taskbar shows.
+//The window that is the furthest in front, of those that the taskbar displays.
 void Tasks::FindWindows(void)
 {
 	SYSDESKTOPINFO Desktop;
@@ -195,7 +195,7 @@ void Tasks::Sort(int iField, bool bDown)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//A program without windows has a console of its own, or shares the one of the program that started it.
+//An application without windows has a console of its own, or shares the one of the application that started it.
 bool Tasks::BringToFront(const TASK *pTask)
 {
 	return pTask->uWindow ? Desktop::Activate(pTask->uWindow) : ShowProgram(pTask->Info.uId);

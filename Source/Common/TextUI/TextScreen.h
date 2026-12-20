@@ -3,7 +3,7 @@
 #define _TEXTSCREEN_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    What full screen programs in text mode have in common, in the style of the tools of MS-DOS: a background with a title, a row of
+    What full screen applications in text mode have in common, in the style of the tools of MS-DOS: a background with a title, a row of
         buttons, boxes and a progress bar. Make a class of it, see ScanDisk and Defrag.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

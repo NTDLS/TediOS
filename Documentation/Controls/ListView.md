@@ -49,11 +49,11 @@ extern "C" int ProgramMain(void)
 | `AddColumn(sText, iWidth, bRight = false)` | Returns its index. At most `LISTVIEW_MAX_COLUMNS` (10) |
 | `SetRowCount(iRows)`, `RowCount()` | New rows are empty |
 | `SetCell(iRow, iColumn, sText)`, `Cell(iRow, iColumn)` | Text of up to 63 characters (`LISTVIEW_CELL_SIZE`). The same text again draws nothing |
-| `SetRowTag(iRow, uTag)`, `RowTag(iRow)` | A number of the program for each row, like an id |
+| `SetRowTag(iRow, uTag)`, `RowTag(iRow)` | A number of the application for each row, like an id |
 | `SetSelectedRow(iRow)`, `SelectedRow()` | -1 for none |
 | `SelectTag(uTag)` | Selects the row with this tag, for rows that were sorted again. Does not scroll |
 | `EnsureVisible(iRow)` | Scrolls to it |
-| `SetSort(iColumn, bDown)`, `SortColumn()`, `SortDown()` | The arrow in the head. The program sorts the rows |
+| `SetSort(iColumn, bDown)`, `SortColumn()`, `SortDown()` | The arrow in the head. The application sorts the rows |
 
 | Event | When |
 |---|---|
@@ -61,4 +61,4 @@ extern "C" int ProgramMain(void)
 | `RowActivated` | A double click on a row, or Enter |
 | `SortClicked` | A click on the head of a column: sort by `SortColumn()` and `SortDown()` |
 
-`Source\Apps\TaskMan` shows a list that changes every second.
+`Source\Apps\TaskMan` displays a list that changes every second.

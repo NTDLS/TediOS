@@ -90,15 +90,15 @@ public:
 
 	void SetTabStop(bool bTabStop) { this->bTabStop = bTabStop; }
 	bool TabStop(void) { return this->bTabStop; }
-	bool CanFocus(void);		//A tab stop that is shown and enabled.
+	bool CanFocus(void);		//A tab stop that is displayed and enabled.
 	bool Focus(void);			//It gets the keys. False if it can not.
 	bool Focused(void);
 
-	void SetContextMenu(ContextMenu *pMenu) { this->pContextMenu = pMenu; }	//Shown on a right click.
+	void SetContextMenu(ContextMenu *pMenu) { this->pContextMenu = pMenu; }	//Displayed on a right click.
 	ContextMenu *GetContextMenu(void) { return this->pContextMenu; }
 	void SetAllowDrop(bool bAllow) { this->bAllowDrop = bAllow; }	//It gets DragOver and DragDrop.
 	bool AllowDrop(void) { return this->bAllowDrop; }
-	void SetTag(void *pTag) { this->pTag = pTag; }	//Anything, for the program.
+	void SetTag(void *pTag) { this->pTag = pTag; }	//Anything, for the application.
 	void *Tag(void) { return this->pTag; }
 
 	void Invalidate(void);					//It is drawn again before the next event.
@@ -140,8 +140,8 @@ protected:
 	virtual void OnResize(void);
 	virtual void OnGotFocus(void);
 	virtual void OnLostFocus(void);
-	virtual void OnDragOver(int iX, int iY);				//Before DragOver: show where a drop would go.
-	virtual void OnDragLeave(void);							//Before DragLeave: stop showing it.
+	virtual void OnDragOver(int iX, int iY);				//Before DragOver: display where a drop would go.
+	virtual void OnDragLeave(void);							//Before DragLeave: stop displaying it.
 	bool DropShown(void);			//Something is dragged over it, and a drop would do something.
 
 	bool IsMouseOver(void);			//The mouse is over it.

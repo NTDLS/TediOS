@@ -3,21 +3,21 @@
 #define _DESKTOP_APP_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Desktop: the desktop, with icons and a taskbar. The taskbar shows the windows of the programs that Desktop started,
+    Desktop: the desktop, with icons and a taskbar. The taskbar displays the windows of the applications that Desktop started,
         and those that they started, like from the command line of Cmd. The round button at its left, Task,
-        opens a menu with the shortcuts of AppData\Desktop\Menu, "Run..." to start a program by its name, and "Exit" to
-        end Desktop and the programs on it. CTRL+C does not end it.
+        opens a menu with the shortcuts of AppData\Desktop\Menu, "Run..." to start an application by its name, and "Exit" to
+        end Desktop and the applications on it. CTRL+C does not end it.
         See Documentation/Guide/Desktop.md.
 
     Background  The whole screen above the taskbar, below every other window, with the icons of
                 AppData\Desktop\Contents: an IconView.
-    IconView    The icons: a double click opens one, the right button shows its menu, and they can be dragged to another place of the grid, which is
-                kept in AppData\Desktop\Layout.yaml.
+    IconView    The icons: a double click opens one, the right button displays its menu, and they can be dragged to another place
+                of the grid, which is kept in AppData\Desktop\Layout.yaml.
     Taskbar     The shortcuts of AppData\Desktop\Taskbar are icons beside the clock.
                 Always on top, and a click on it leaves the keys with the active window: a click on the button of a
-                window activates it, minimizes it when it is active, and shows it again when it is minimized.
-    RunForm     Asks for the name of a program, and starts it.
-    Shortcut.cpp  The files that Desktop shows, shortcuts (*.lnk), and opening them.
+                window activates it, minimizes it when it is active, and displays it again when it is minimized.
+    RunForm     Asks for the name of an application, and starts it.
+    Shortcut.cpp  The files that Desktop displays, shortcuts (*.lnk), and opening them.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -30,7 +30,7 @@
 #define TASKBAR_HEIGHT		34
 #define MAX_PROGRAMS		32		//Started by Desktop and still running.
 #define MAX_TASK_BUTTONS	32
-#define MAX_MENU_DEPTH		8		//Folders in folders of Menu.
+#define MAX_MENU_DEPTH		8		//Directories in directories of Menu.
 #define MAX_SHORTCUTS		16		//Beside the clock.
 
 #define SHORTCUT_EXTENSION	".lnk"
@@ -46,12 +46,12 @@ class Taskbar;
 //  Shortcut.cpp
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//What a .lnk file says. Only the program is needed.
+//What a .lnk file says. Only the application is needed.
 struct Shortcut {
-	char sName[FILE_MAX_NAME];				//name: what is shown, "" for the name of the file.
+	char sName[FILE_MAX_NAME];				//name: what is displayed, "" for the name of the file.
 	char sProgram[PROGRAM_MAX_PATH];		//program: a name found like the shell finds it, or a path.
 	char sArguments[PROGRAM_MAX_ARGUMENTS];	//arguments
-	char sFolder[PROGRAM_MAX_PATH];			//folder: the current folder of the program, "" for Desktop's.
+	char sFolder[PROGRAM_MAX_PATH];			//folder: the current directory of the application, "" for Desktop's.
 	char sIcon[PROGRAM_MAX_PATH];			//icon: the name of an icon of System\Icons, or the path of a PNG file.
 };
 
@@ -60,11 +60,11 @@ struct Shortcut {
 #define ENTRY_PROGRAM		2	//A .BXE
 #define ENTRY_FILE			3	//Anything else: System\Associations.yaml says what opens it.
 
-//A file or a folder of Contents, Menu or Taskbar, as Desktop shows it.
+//A file or a directory of Contents, Menu or Taskbar, as Desktop displays it.
 struct DesktopEntry {
 	char sPath[PROGRAM_MAX_PATH];
 	char sFile[FILE_MAX_NAME];		//The name of the file, which Layout.yaml uses.
-	char sLabel[FILE_MAX_NAME];		//What is shown.
+	char sLabel[FILE_MAX_NAME];		//What is displayed.
 	uint uKind;						//ENTRY_*
 	const Image *pIcon;				//NULL if there is none.
 	Image *pOwnIcon;				//A PNG file that a shortcut names, freed with the entry.
@@ -73,26 +73,26 @@ struct DesktopEntry {
 };
 
 namespace DesktopFiles {
-	//A folder of AppData\Desktop, like "C:\AppData\Desktop\Menu": next to the folder of Desktop, or on C:.
+	//A directory of AppData\Desktop, like "C:\AppData\Desktop\Menu": next to the directory of Desktop, or on C:.
 	//sSub NULL for AppData\Desktop itself.
 	void Folder(const char *sSub, char *sOut);
 
 	//The color of the desktop in Settings.yaml, COLOR_DESKTOP if there is none.
 	uint Color(void);
 
-	//False with the reason in sError when it can not be read or names no program.
+	//False with the reason in sError when it can not be read or names no application.
 	bool LoadShortcut(const char *sPath, Shortcut *pOut, char *sError, uint uErrorSize);
 
-	//The files and folders in sFolder, folders first, each in the order of its label. Icons of iIconSize pixels.
+	//The files and directories in sFolder, directories first, each in the order of its label. Icons of iIconSize pixels.
 	//NULL and 0 when there are none. FreeEntries() frees them.
 	DesktopEntry *ReadEntries(const char *sFolder, int iIconSize, uint *pCount);
 	void FreeEntries(DesktopEntry *pEntries, uint uCount);
-	//Changes when the files in a folder of AppData\Desktop change, and with bSubFolders those in its folders. To see that
+	//Changes when the files in a directory of AppData\Desktop change, and with bSubFolders those in its directories. To see that
 	//without reading all of them again.
 	uint Signature(const char *sSub, bool bSubFolders = false);
 
-	//Starts what the entry is for: the program of a shortcut, a program, Explore for a folder, or the program for a file.
-	//Shows a message on pOwner when it fails. Programs that start get a button on the taskbar.
+	//Starts what the entry is for: the application of a shortcut, an application, Explore for a directory, or the application for a file.
+	//Displays a message on pOwner when it fails. Applications that start get a button on the taskbar.
 	bool Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTaskbar);
 	//Starts sProgram, a complete path, with the file sFile. A shortcut is a file too: that opens the shortcut itself.
 	bool OpenWith(const char *sProgram, const char *sFile, Form *pOwner, Taskbar *pTaskbar);
@@ -158,7 +158,7 @@ public:
 	Taskbar(void);
 	virtual ~Taskbar(void);
 
-	void Started(uint uProgramId);	//A program that Desktop started: its windows get buttons.
+	void Started(uint uProgramId);	//An application that Desktop started: its windows get buttons.
 
 protected:
 	virtual void OnPaint(Painter *pPainter);
@@ -176,7 +176,7 @@ private:
 	//The shortcuts of AppData\Desktop\Taskbar.
 	void LoadShortcuts(void);
 	void FreeShortcuts(void);
-	void CheckShortcuts(void);		//Loads them again when the folder has changed.
+	void CheckShortcuts(void);		//Loads them again when the directory has changed.
 	void OnShortcut(Component *pSender);
 
 	//The menu, from AppData\Desktop\Menu. Reading that takes a while, so it is done before the menu is needed, and again when the
@@ -209,11 +209,11 @@ private:
 	DesktopEntry *pShortcutEntries;
 	uint uShortcutEntries;
 	uint uShortcutSignature;
-	bool bOpening;							//One of them or of the menu, which can show a message: they have to stay.
+	bool bOpening;							//One of them or of the menu, which can display a message: they have to stay.
 	uint uPrograms[MAX_PROGRAMS];
 	uint uProgramCount;
 
-	//The entries that the items of the menu point to, a block for each folder.
+	//The entries that the items of the menu point to, a block for each directory.
 	struct MenuBlock {
 		DesktopEntry *pEntries;
 		uint uCount;

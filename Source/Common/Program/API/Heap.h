@@ -3,7 +3,7 @@
 #define _API_HEAP_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The heap of the program: malloc(), calloc(), realloc() and free(). The heap itself is an object in Heap.cpp that
+    The heap of the application: malloc(), calloc(), realloc() and free(). The heap itself is an object in Heap.cpp that
         nothing else sees, so that nothing can use it but these functions. new and delete use them too, see Runtime.cpp.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -12,7 +12,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The heap of the program. All threads use it, one at a time.
+//The heap of the application. All threads use it, one at a time.
 void *malloc(size_t uBytes);
 void *calloc(size_t uElementCount, size_t uElementSize);	//Zeroed.
 void *realloc(void *pAddress, size_t uTotalBytes);		//pAddress can be NULL. Returns NULL if it failed, pAddress is still valid then.

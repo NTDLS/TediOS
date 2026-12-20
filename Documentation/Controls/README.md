@@ -4,7 +4,7 @@ Every control of the Forms library, with an example that can be copied into `Sou
 (see [Your first app](../Guide/FirstApp.md)). Include all of them with:
 
 ```cpp
-#include "../../../Common/Forms/Forms.h"
+#include "../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h"
 ```
 
 Start with [Control](Control.md): what is there works on every other control.
@@ -26,15 +26,15 @@ Start with [Control](Control.md): what is there works on every other control.
 | [Panel](Panel.md) | Holds other controls, with or without a border |
 | [ProgressBar](ProgressBar.md) | How far something is |
 | [LineChart](LineChart.md) | A value that changes with the time |
-| [ScrollBar](ScrollBar.md) | For a control that shows a part of something larger |
+| [ScrollBar](ScrollBar.md) | For a control that displays a part of something larger |
 | [Picture](Picture.md) | An image on a form |
 | [ImageBox](ImageBox.md) | A large image, with zoom and scroll bars |
-| [ConsoleView](ConsoleView.md) | The console of a program that it starts |
+| [ConsoleView](ConsoleView.md) | The console of a process that it starts |
 | [Timer](Timer.md) | Does something every so many milliseconds. Not a control, it can not be seen |
 
 Forms that are ready to use, like message boxes and the dialogs to open and save a file, are in [Dialogs](../Forms/Dialogs.md).
 
-`formtest` shows nearly all of these at work, and `taskman` has a `ListView` and `LineChart`s. Its source, `Source\Apps\FormTest`, is the largest example.
+`formtest` displays nearly all of these at work, and `taskman` has a `ListView` and `LineChart`s. Its source, `Source\Apps\FormTest`, is the largest example.
 
 ## Which ones can have the focus
 

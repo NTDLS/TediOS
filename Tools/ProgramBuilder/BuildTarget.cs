@@ -1,6 +1,6 @@
 namespace ProgramBuilder
 {
-    /// <summary>A program to build, or the kernel.</summary>
+    /// <summary>An application to build, or the kernel.</summary>
     internal sealed class BuildTarget
     {
         /// <summary>Like C:\TediOS\Source\Apps\Notepad.</summary>
@@ -9,7 +9,7 @@ namespace ProgramBuilder
         /// <summary>Like NOTEPAD.</summary>
         public required string Name { get; init; }
 
-        /// <summary>The folders in Common that it uses besides the program library, like Forms.</summary>
+        /// <summary>The directories in Common that it uses besides the application library, like Forms.</summary>
         public required string[] Libraries { get; init; }
 
         public bool IsKernel => Name == "KERNEL";

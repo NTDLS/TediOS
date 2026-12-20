@@ -3,9 +3,9 @@
 #define _IPCONFIG_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Shows and sets the network address.
+    Displays and sets the network address.
 
-        IPCONFIG                                    Shows the card and the addresses.
+        IPCONFIG                                    Displays the card and the addresses.
         IPCONFIG /RENEW                             Asks DHCP for an address.
         IPCONFIG /RELOAD                            Uses C:\System\Network.yaml again, after changing it.
         IPCONFIG /STATIC ip [mask [gateway [dns...]]]  Sets a fixed address until TediOS starts again.
@@ -42,7 +42,7 @@ static bool NextWord(const char **psText, char *sOut, uint uMaxSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Reads System\Network.yaml. False after showing what is wrong in it. Without the file, it is DHCP.
+//Reads System\Network.yaml. False after displaying what is wrong in it. Without the file, it is DHCP.
 static bool ReadSettings(NETWORKSETTINGS *pOut)
 {
 	memset(pOut, 0, sizeof(NETWORKSETTINGS));
@@ -160,7 +160,7 @@ extern "C" int ProgramMain(void)
 	if(!NextWord(&sArguments, sCommand, sizeof(sCommand)))
 	{
 		const int iResult = Show();
-		(void)ReadSettings(&Settings); //For its error, which made the computer use DHCP.
+		(void)ReadSettings(&Settings); //For its error, which made the system use DHCP.
 		return iResult;
 	}
 	if(!strcmpi(sCommand, "/RENEW"))

@@ -20,7 +20,7 @@ static const char *ActionText(FILEMANAGERACTION Action)
 	{
 		case ACTION_OPEN:		return "Open";
 		case ACTION_UP:			return "Up";
-		case ACTION_NEWFOLDER:	return "New folder";
+		case ACTION_NEWFOLDER:	return "New directory";
 		case ACTION_RENAME:		return "Rename\tF2";
 		case ACTION_DELETE:		return "Delete\tDel";
 		case ACTION_COPY:		return "Copy\tCtrl+C";

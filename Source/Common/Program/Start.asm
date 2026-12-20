@@ -1,4 +1,4 @@
-; Start of every TediOS program. This object must be linked first, because
+; Start of every TediOS application. This object must be linked first, because
 ; the kernel expects the header below at the very beginning of the file.
 [BITS 64]
 DEFAULT REL
@@ -19,7 +19,7 @@ header:
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; The kernel starts the program here, in user mode and on the stack of the program, which is at a multiple of 16: C
+; The kernel starts the application here, in user mode and on the stack of the application, which is at a multiple of 16: C
 ; expects that at every call. There is nothing to return to, so this must end with a call to Exit().
 start:
     extern ProgramMain, Exit

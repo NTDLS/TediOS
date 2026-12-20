@@ -53,7 +53,7 @@ public:
 		this->Options.SetText("Options");
 		this->Options.SetBorderStyle(PANELBORDER_GROUP);
 		this->Options.SetBounds(12, iTop, 200, 128);
-		this->ShowProgress.SetText("Show the progress");
+		this->ShowProgress.SetText("Display the progress");
 		this->ShowProgress.SetChecked(true);
 		this->ShowProgress.SetLocation(6, 4);
 		this->ShowProgress.CheckedChanged.Add(this, &ControlsForm::OnShowProgress);
@@ -162,7 +162,7 @@ private:
 	void OnShowProgress(Component *pSender)
 	{
 		this->Progress.SetVisible(this->ShowProgress.Checked());
-		this->Log(this->ShowProgress.Checked() ? "progress shown" : "progress hidden");
+		this->Log(this->ShowProgress.Checked() ? "progress displayed" : "progress hidden");
 	}
 
 	void OnEnableList(Component *pSender)
@@ -318,7 +318,7 @@ private:
 		const bool bShow = !this->StatusItem->Checked();
 		this->StatusItem->SetChecked(bShow);
 		this->Status.SetVisible(bShow);
-		printf("FormTest %u: status bar %s\n", GetProgramId(), bShow ? "shown" : "hidden");
+		printf("FormTest %u: status bar %s\n", GetProgramId(), bShow ? "displayed" : "hidden");
 	}
 
 	void OnClose(Component *pSender)

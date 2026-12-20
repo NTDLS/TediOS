@@ -95,7 +95,7 @@ Random::Random(void)
 {
 	uint uClock;
 	uint uHigh;
-	__asm__ __volatile__ ("rdtsc" : "=a"(uClock), "=d"(uHigh)); //Two programs that start at the same time differ too.
+	__asm__ __volatile__ ("rdtsc" : "=a"(uClock), "=d"(uHigh)); //Two applications that start at the same time differ too.
 	this->SetSeed(uClock ^ (uHigh << 16) ^ (GetTickCount() * 2654435769u));
 }
 

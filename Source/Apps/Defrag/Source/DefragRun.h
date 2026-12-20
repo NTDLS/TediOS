@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     One optimization from start to end: checks the disk, lets Optimizer move the files, and checks the disk again at the end. When
-        another program writes to the disk meanwhile, it checks and goes on from there. What the user sees of it is behind DefragGuide.
+        another application writes to the disk meanwhile, it checks and goes on from there. What the user sees of it is behind DefragGuide.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -19,9 +19,9 @@ public:
 	virtual ~DefragGuide(void) {}
 
 	//These return false to stop.
-	virtual bool OnChecking(bool bWaiting) = 0;	//During a check. bWaiting: another program is writing.
+	virtual bool OnChecking(bool bWaiting) = 0;	//During a check. bWaiting: another application is writing.
 	virtual bool OnStep(void) = 0;				//After each step of the optimizer.
-	virtual bool OnFilesOpen(void) = 0;			//A program keeps a file on the disk open. True tries again.
+	virtual bool OnFilesOpen(void) = 0;			//An application keeps a file on the disk open. True tries again.
 };
 
 //Results.

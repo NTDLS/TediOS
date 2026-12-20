@@ -75,7 +75,7 @@ SFS_MAGIC			EQU 128
 SFS_VERSION			EQU 2
 MAP_PER_SECTOR		EQU 128			; Entries of 4 bytes in each sector of the block map.
 
-; A folder entry of SFS, see INDEXENTRY in SimpleFileSystem.h.
+; A directory entry of SFS, see INDEXENTRY in SimpleFileSystem.h.
 ENTRY_SIZE			EQU 128
 ENTRY_ATTRIBUTES	EQU 96
 ENTRY_FIRSTBLOCK	EQU 100
@@ -290,7 +290,7 @@ ReadSfsFile:
 	RET
 
 ; ============================================================
-; In: EAX = the first block of a folder, SI = a name in lower case.
+; In: EAX = the first block of a directory, SI = a name in lower case.
 ; Out: EAX = the first block of the entry, ECX = its size. Carry if there is no such entry. Keeps SI.
 
 FindEntry:

@@ -211,7 +211,7 @@ namespace FileTransfer
 			newFolderMenuItem.Name = "newFolderMenuItem";
 			newFolderMenuItem.ShortcutKeys = Keys.Control | Keys.Shift | Keys.N;
 			newFolderMenuItem.Size = new Size(220, 22);
-			newFolderMenuItem.Text = "&New folder";
+			newFolderMenuItem.Text = "&New directory";
 			newFolderMenuItem.Click += NewFolder_Click;
 			//
 			// renameMenuItem
@@ -366,7 +366,7 @@ namespace FileTransfer
 			connectButton.Name = "connectButton";
 			connectButton.Size = new Size(56, 22);
 			connectButton.Text = "Connect";
-			connectButton.ToolTipText = "Connect to a TediOS computer (Ctrl+N)";
+			connectButton.ToolTipText = "Connect to a TediOS system (Ctrl+N)";
 			connectButton.Click += Connect_Click;
 			//
 			// toolSeparator1
@@ -380,7 +380,7 @@ namespace FileTransfer
 			upButton.Name = "upButton";
 			upButton.Size = new Size(26, 22);
 			upButton.Text = "Up";
-			upButton.ToolTipText = "The folder above (Backspace)";
+			upButton.ToolTipText = "The directory above (Backspace)";
 			upButton.Click += Up_Click;
 			//
 			// refreshButton
@@ -389,7 +389,7 @@ namespace FileTransfer
 			refreshButton.Name = "refreshButton";
 			refreshButton.Size = new Size(50, 22);
 			refreshButton.Text = "Refresh";
-			refreshButton.ToolTipText = "Read the folder again (F5)";
+			refreshButton.ToolTipText = "Read the directory again (F5)";
 			refreshButton.Click += Refresh_Click;
 			//
 			// toolSeparator2
@@ -414,7 +414,7 @@ namespace FileTransfer
 			uploadButton.Name = "uploadButton";
 			uploadButton.Size = new Size(49, 22);
 			uploadButton.Text = "Upload";
-			uploadButton.ToolTipText = "Copy files from this PC into this folder (Ctrl+U), or drag them here";
+			uploadButton.ToolTipText = "Copy files from this PC into this directory (Ctrl+U), or drag them here";
 			uploadButton.Click += UploadFiles_Click;
 			//
 			// newFolderButton
@@ -423,8 +423,8 @@ namespace FileTransfer
 			newFolderButton.ImageTransparentColor = Color.Magenta;
 			newFolderButton.Name = "newFolderButton";
 			newFolderButton.Size = new Size(70, 22);
-			newFolderButton.Text = "New folder";
-			newFolderButton.ToolTipText = "Make a folder here (Ctrl+Shift+N)";
+			newFolderButton.Text = "New directory";
+			newFolderButton.ToolTipText = "Make a directory here (Ctrl+Shift+N)";
 			newFolderButton.Click += NewFolder_Click;
 			//
 			// renameButton
@@ -443,7 +443,7 @@ namespace FileTransfer
 			deleteButton.Name = "deleteButton";
 			deleteButton.Size = new Size(44, 22);
 			deleteButton.Text = "Delete";
-			deleteButton.ToolTipText = "Delete what is selected, folders with everything in them (Del)";
+			deleteButton.ToolTipText = "Delete what is selected, directories with everything in them (Del)";
 			deleteButton.Click += Delete_Click;
 			//
 			// toolSeparator3
@@ -552,7 +552,7 @@ namespace FileTransfer
 			//
 			treeNewFolderMenuItem.Name = "treeNewFolderMenuItem";
 			treeNewFolderMenuItem.Size = new Size(139, 22);
-			treeNewFolderMenuItem.Text = "New folder";
+			treeNewFolderMenuItem.Text = "New directory";
 			treeNewFolderMenuItem.Click += NewFolder_Click;
 			//
 			// treeDownloadMenuItem
@@ -682,7 +682,7 @@ namespace FileTransfer
 			//
 			listNewFolderMenuItem.Name = "listNewFolderMenuItem";
 			listNewFolderMenuItem.Size = new Size(189, 22);
-			listNewFolderMenuItem.Text = "New folder";
+			listNewFolderMenuItem.Text = "New directory";
 			listNewFolderMenuItem.Click += NewFolder_Click;
 			//
 			// listRenameMenuItem

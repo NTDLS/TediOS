@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace FileTransfer
 {
-    /// <summary>The icons and type names that Windows shows for files, by their extension, and for disks and folders.</summary>
+    /// <summary>The icons and type names that Windows displays for files, by their extension, and for disks and directories.</summary>
     internal sealed class FileIcons : IDisposable
     {
         private readonly Dictionary<string, (int Index, string TypeName)> _byExtension = new(StringComparer.OrdinalIgnoreCase);

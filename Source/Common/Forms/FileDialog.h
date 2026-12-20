@@ -13,8 +13,8 @@
                 this->Load(Dialog.FileName());
             }
 
-    Open only takes a file that exists. Save asks before it replaces one. A double click on a folder, or its name and
-        Enter, opens it. The folder is the current folder of the program at first.
+    Open only takes a file that exists. Save asks before it replaces one. A double click on a directory, or its name and
+        Enter, opens it. The directory is the current directory of the application at first.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -31,9 +31,9 @@
 
 class FileDialog : public Form {
 public:
-	void SetFolder(const char *sFolder);	//Where it starts. A relative path is from the current folder.
+	void SetFolder(const char *sFolder);	//Where it starts. A relative path is from the current directory.
 	void SetFileName(const char *sName);	//The name it suggests, for Save.
-	void SetExtension(const char *sExtension) { this->sExtension = sExtension; }	//Only shows files that end in it, like ".BXE". NULL for all.
+	void SetExtension(const char *sExtension) { this->sExtension = sExtension; }	//Only displays files that end in it, like ".BXE". NULL for all.
 	const char *FileName(void) { return this->sResult; }	//After DIALOG_OK.
 	const char *Folder(void) { return this->sFolder; }
 
@@ -43,7 +43,7 @@ protected:
 	virtual void OnClosed(void);
 
 private:
-	void Load(const char *sFolder);		//Shows what is in it.
+	void Load(const char *sFolder);		//Displays what is in it.
 	void LoadDisks(void);
 	void Accept(void);
 	void OnDisk(Component *pSender);
@@ -55,7 +55,7 @@ private:
 
 	bool bSave;
 	bool bLoading;
-	bool bLoaded;			//Since it was shown.
+	bool bLoaded;			//Since it was displayed.
 	const char *sExtension;	//NULL for all files.
 	char sFolder[PROGRAM_MAX_PATH];
 	char sResult[PROGRAM_MAX_PATH];

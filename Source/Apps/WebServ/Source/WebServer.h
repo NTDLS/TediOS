@@ -5,8 +5,8 @@
 /*
     The web server: WebServer waits for connections, and gives each one a WebSession on a thread of its own.
 
-    It does HTTP/1.1 with GET and HEAD, and POST for the pages of programs. A connection stays open for the next request. There is no date in the answers,
-        because the clock of the computer has no time zone: a browser knows by the ETag whether a file has changed.
+    It does HTTP/1.1 with GET and HEAD, and POST for the pages of applications. A connection stays open for the next request. There is no date
+        in the answers, because the clock of the system has no time zone: a browser knows by the ETag whether a file has changed.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -21,7 +21,7 @@
 #define WEB_BUFFER_SIZE		32768	//A file is read and sent in pieces of this size.
 #define WEB_HEADER_SIZE		1024	//Of an answer.
 #define WEB_ETAG_SIZE		48
-#define WEB_MAX_PAGE		(4 * 1024 * 1024)	//That a program can make.
+#define WEB_MAX_PAGE		(4 * 1024 * 1024)	//That an application can make.
 
 class WebServer;
 
@@ -51,7 +51,7 @@ private:
 	uint WriteHeader(uint uStatus, const char *sType, uint uLength, const char *sHeaders);
 	void Log(uint uStatus, uint uBytes);
 
-	//The page of a program, see WebPrograms.cpp:
+	//The page of an application, see WebPrograms.cpp:
 	bool SendProgram(const WEBPROGRAM *pProgram);
 	bool ReadBody(char *pOut);							//What comes after the headers.
 	uint RunProgram(const WEBPROGRAM *pProgram, const char *pInput, uint uInput, WebText *pOutput); //The status if it failed, or 0.
@@ -77,7 +77,7 @@ private:
 	bool bHead;					//HEAD: the answer without the file.
 	bool bKeepAlive;
 	char sMatch[256];			//If-None-Match: the ETags that the browser has.
-	char sPath[PROGRAM_MAX_PATH]; //The file or folder.
+	char sPath[PROGRAM_MAX_PATH]; //The file or directory.
 
 	byte Buffer[WEB_HEADER_SIZE + WEB_BUFFER_SIZE];
 };

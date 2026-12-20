@@ -3,7 +3,7 @@
 #define _PACKETS_PACKETSERVER_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    PacketServer: listens on a port and gives each client a PacketSession of its own, on a thread of its own. A program
+    PacketServer: listens on a port and gives each client a PacketSession of its own, on a thread of its own. An application
         makes a session class for what it serves, and a server class that makes them:
 
             class EchoSession : public PacketSession {

@@ -21,7 +21,7 @@
 
 #define DRAW_TIME		60		//Milliseconds between two pictures. Drawing takes longer than moving.
 
-//What a cell of the map shows. The letters are drawn as they are.
+//What a cell of the map displays. The letters are drawn as they are.
 #define CELL_USED		1
 #define CELL_FINISHED	2
 #define CELL_UNUSED		3
@@ -136,10 +136,10 @@ uint DefragScreen::AskStart(void)
 	char sMore[160];
 	if(Now.uFragmented == 0)
 	{
-		snprintf(sText, sizeof(sText), "No file or folder on drive %c is fragmented.", this->pChecker->Drive());
+		snprintf(sText, sizeof(sText), "No file or directory on drive %c is fragmented.", this->pChecker->Drive());
 	}
 	else{
-		snprintf(sText, sizeof(sText), "%u%% of drive %c is not fragmented: %u of %u files and folders are in pieces.",
+		snprintf(sText, sizeof(sText), "%u%% of drive %c is not fragmented: %u of %u files and directories are in pieces.",
 			(Now.uItems - Now.uFragmented) * 100 / Now.uItems, this->pChecker->Drive(), Now.uFragmented, Now.uItems);
 	}
 	if(!Optimizer::IsNecessary(&Now, METHOD_FULL))
@@ -225,7 +225,7 @@ bool DefragScreen::OnChecking(bool bWaiting)
 	if(bWaiting || GetTickCount() - this->uDrawTime > DRAW_TIME)
 	{
 		this->uDrawTime = GetTickCount();
-		this->DrawStatus(bWaiting ? "Another program is writing. Waiting..." : "Reading disk information...");
+		this->DrawStatus(bWaiting ? "Another application is writing. Waiting..." : "Reading disk information...");
 	}
 	return !this->IsStopped();
 }
@@ -254,7 +254,7 @@ bool DefragScreen::OnStep(void)
 bool DefragScreen::OnFilesOpen(void)
 {
 	char sText[128];
-	snprintf(sText, sizeof(sText), "A program has a file on drive %c open. Files can only move when it is closed.", this->pChecker->Drive());
+	snprintf(sText, sizeof(sText), "An application has a file on drive %c open. Files can only move when it is closed.", this->pChecker->Drive());
 	this->ClearButtons();
 	this->AddButton("Try Again");
 	this->AddButton("Stop");

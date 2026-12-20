@@ -297,7 +297,7 @@ bool FileSession::OnList(Packet *pIn)
 	}
 	if(Out.Failed())
 	{
-		return this->Error(pIn, FSERROR_NO_MEMORY, "There is not enough memory for this folder.");
+		return this->Error(pIn, FSERROR_NO_MEMORY, "There is not enough memory for this directory.");
 	}
 	memcpy((byte *)Out.Data(), &uCount, 4);
 	return this->Send(pIn, &Out);
@@ -455,7 +455,7 @@ bool FileSession::OnOpenRead(Packet *pIn)
 	}
 	if(Info.uAttributes & FILEATTRIB_FOLDER)
 	{
-		return this->Error(pIn, SFSERROR_IS_FOLDER, "That is a folder.");
+		return this->Error(pIn, SFSERROR_IS_FOLDER, "That is a directory.");
 	}
 	File *pFile = new File();
 	if(!pFile->Open(sPath, FILE_READ))
@@ -519,7 +519,7 @@ bool FileSession::OnOpenWrite(Packet *pIn)
 	{
 		if(Info.uAttributes & FILEATTRIB_FOLDER)
 		{
-			return this->Error(pIn, SFSERROR_IS_FOLDER, "There is a folder with that name.");
+			return this->Error(pIn, SFSERROR_IS_FOLDER, "There is a directory with that name.");
 		}
 		if(!bReplace)
 		{

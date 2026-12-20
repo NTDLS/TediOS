@@ -3,7 +3,7 @@
 #define _API_HEAP_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The heap of the program. The kernel only hands out whole pages, this divides them into blocks.
+    The heap of the application. The kernel only hands out whole pages, this divides them into blocks.
 
     All memory received from the kernel is one contiguous range, completely filled with blocks. Each block is a
         HEAPBLOCK followed by its data. Two free blocks are never next to each other, they are always joined.
@@ -112,7 +112,7 @@ static void SplitBlock(HEAPBLOCK *pBlock, size_t uBytes, HEAPBLOCK **pLast)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Finds the block of an address returned by Alloc(). Ends the program if it is not one.
+//Finds the block of an address returned by Alloc(). Terminates the process if it is not one.
 HEAPBLOCK *Heap::GetBlock(void *pAddress)
 {
 	HEAPBLOCK *pBlock = ((HEAPBLOCK *)pAddress) - 1;

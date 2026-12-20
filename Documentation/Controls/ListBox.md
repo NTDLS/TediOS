@@ -64,15 +64,15 @@ extern "C" int ProgramMain(void)
 |---|---|
 | `Add(sText, pTag = NULL, uIcon = ICON_NONE)` | Adds an item at the end, and returns its index. The text is copied |
 | `Insert(iIndex, sText, pTag = NULL, uIcon = ICON_NONE)` | Adds it before another one |
-| `Remove(iIndex)`, `Clear()` | Removes one item, or all. The program frees what the tags point to |
+| `Remove(iIndex)`, `Clear()` | Removes one item, or all. The application frees what the tags point to |
 | `Count()` | How many there are |
 | `ItemText(iIndex)`, `SetItemText(iIndex, sText)` | The text. `""` if there is no such item |
 | `SetItemDetail(iIndex, sDetail)` | A text at the right, like the size of a file. `NULL` for none |
-| `ItemTag(iIndex)`, `SetItemTag(iIndex, pTag)` | Any pointer, for the program |
+| `ItemTag(iIndex)`, `SetItemTag(iIndex, pTag)` | Any pointer, for the application |
 | `SetItemIcon(iIndex, uIcon)` | `ICON_NONE`, `ICON_FOLDER`, `ICON_FILE`, `ICON_PROGRAM`, `ICON_DISK` or `ICON_CD` |
 | `IndexOf(sText)` | The index of the item with this text, -1 if there is none. Capitals do not matter |
 
-`LISTITEM` is how the list keeps an item. Programs use the functions above instead.
+`LISTITEM` is how the list keeps an item. Applications use the functions above instead.
 
 ## Selection
 
@@ -112,7 +112,7 @@ for(int iItem = 0; iItem < this->List.Count(); iItem++)
 
 | Event | When |
 |---|---|
-| `SelectedIndexChanged` | The selection or the current item changed, also by the program |
+| `SelectedIndexChanged` | The selection or the current item changed, also by the application |
 | `ItemActivated` | A double click on an item, or Enter. `SelectedIndex()` is the item |
 
 ## Keys and mouse
@@ -131,7 +131,7 @@ for(int iItem = 0; iItem < this->List.Count(); iItem++)
 
 ## Defaults
 
-160 x 120 pixels, a border, a tab stop, `COLOR_WINDOW`. A [ScrollBar](ScrollBar.md) is shown when not all items fit.
+160 x 120 pixels, a border, a tab stop, `COLOR_WINDOW`. A [ScrollBar](ScrollBar.md) is displayed when not all items fit.
 
 ## Constants
 

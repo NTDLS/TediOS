@@ -1,7 +1,7 @@
 # UI: the whole screen
 
-`Source/Common/UI`. Drawing and dialogs for a program that has the whole screen to itself, like `edit`, `fileman` and `vidtest`. Such a program
-runs from the shell, and not on the desktop. **For a new program, [Forms](../Forms/README.md) is nearly always better.**
+`Source/Common/UI`. Drawing and dialogs for an application that has the whole screen to itself, like `edit`, `fileman` and `vidtest`. Such an application
+runs from the shell, and not on the desktop. **For a new application, [Forms](../Forms/README.md) is nearly always better.**
 
 Name `UI` in the `Build.bat`.
 
@@ -41,7 +41,7 @@ extern "C" int ProgramMain(void)
 
 ## Canvas
 
-An image of the whole screen in the memory of the program. Colors are `0x00RRGGBB`. Everything outside of it is ignored.
+An image of the whole screen in the memory of the process. Colors are `0x00RRGGBB`. Everything outside of it is ignored.
 
 | Member | What it does |
 |---|---|
@@ -55,11 +55,11 @@ An image of the whole screen in the memory of the program. Colors are `0x00RRGGB
 | `DrawTextFit(iX, iY, sText, uColor, iMaxWidth)` | Ends with `...` when it is too wide |
 | `DrawCell(iX, iY, c, uColor, uBackground)` | A character with its background, the fast way to draw a grid of text |
 | `SaveRect(iX, iY, iWidth, iHeight, pBuffer)`, `RestoreRect(...)` | Copies a part to memory, and back |
-| `Show()`, `Show(iX, iY, iWidth, iHeight)` | Shows all of it, or a part |
+| `Show()`, `Show(iX, iY, iWidth, iHeight)` | Displays all of it, or a part |
 
 ## Dialogs
 
-They are drawn over what is on the canvas and wait for an answer. The program draws everything again afterwards.
+They are drawn over what is on the canvas and wait for an answer. The application draws everything again afterwards.
 
 | Member | What it does |
 |---|---|
@@ -71,7 +71,7 @@ They are drawn over what is on the canvas and wait for an answer. The program dr
 | `Menu(iX, iY, sItems, pEnabled, iCount)` | A menu. An item is `"Text"`, `"Text\tShortcut"` or `"-"`. Returns the index, or one of `MENU_*` |
 | `MenuWidth(sItems, iCount)` | How wide that would be |
 | `LastEvent` | The click outside of a menu that closed it |
-| `ShowProgress(sTitle, sText, uDone, uTotal)` | Shows how far something is. Does not wait |
+| `ShowProgress(sTitle, sText, uDone, uTotal)` | Displays how far something is. Does not wait |
 | `ResetCancel()`, `Cancelled()` | Esc or Ctrl+C was pressed since then |
 | `DrawDialog(...)`, `DrawButton(...)` | Only the drawing, for a dialog of your own |
 
@@ -96,4 +96,4 @@ Private, in `Dialogs.cpp`:
 
 ## Theme.h
 
-The colors of all graphical programs, also those with forms. They are listed in [Painter](../Forms/Painter.md#colors).
+The colors of all graphical applications, also those with forms. They are listed in [Painter](../Forms/Painter.md#colors).

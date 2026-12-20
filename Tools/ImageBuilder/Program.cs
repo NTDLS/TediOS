@@ -10,11 +10,11 @@ namespace ImageBuilder
             ImageBuilder: creates the bootable images of TediOS, and disks for Bochs.
 
             Usage:
-              ImageBuilder cd <image> <folder...>
-              ImageBuilder usb <image> <size in MB> <folder...>
+              ImageBuilder cd <image> <directory...>
+              ImageBuilder usb <image> <size in MB> <directory...>
               ImageBuilder bochs <image> <cylinders> <heads> <sectors>
 
-            For cd and usb, the contents of the folders are combined into the root of the image. They must have:
+            For cd and usb, the contents of the directories are combined into the root of the image. They must have:
               kernel.bin           The kernel, which the boot loader starts.
               apps\shell.bxe       The shell, which the boot loader puts on disk X:.
               boot\cdboot.bin      For a CD: its boot loader, CDBoot.asm.

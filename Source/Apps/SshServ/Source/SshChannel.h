@@ -3,14 +3,14 @@
 #define _SSHSERV_SSHCHANNEL_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    A channel: one program for the client, of which a connection can have several. "ssh tedios" makes one with the shell on a
+    A channel: one application for the client, of which a connection can have several. "ssh tedios" makes one with the shell on a
         terminal, and "ssh tedios dir" one that runs a command and gets its text.
 
-    Two threads use it. That of the session passes on what the client sends, and the one of the channel waits for the program. Each
+    Two threads use it. That of the session passes on what the client sends, and the one of the channel waits for the process. Each
         side can only send as many bytes as the other one allowed, which is the window: so a client that does not read stops
-        its own program, and not the others of the same connection.
+        its own application, and not the others of the same connection.
 
-    For scp and sftp a channel has no program, but a SftpServer.
+    For scp and sftp a channel has no application, but a SftpServer.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -31,7 +31,7 @@ class SshSession;
 class SshChannel : public TerminalOutput, public SftpStream {
 public:
 	SshChannel(SshSession *pSession, uint uNumber, uint uClientNumber, uint uWindow, uint uMaxData);
-	~SshChannel(void);		//Ends the program, and waits for the thread.
+	~SshChannel(void);		//Terminates the process, and waits for the thread.
 
 	//What the client sent, after the number of the channel. From the thread of the session.
 	void OnRequest(SshReader *pReader);
@@ -57,11 +57,11 @@ private:
 	void RunCommand(void);							//The thread of the channel, one of these three.
 	void RunTerminal(void);
 	void RunSftp(void);
-	void PassKeys(void);							//To the program, as many as it takes.
+	void PassKeys(void);							//To the application, as many as it takes.
 	void SendWindow(uint uMore);					//Tells the client that it can send more.
 	bool SendData(const void *pData, uint uBytes, bool bError);
 	bool SendError(const char *sText) { return this->SendData(sText, strlen(sText), true); }
-	void Finish(uint uExitCode);					//Tells the client that the program ended, and closes this side.
+	void Finish(uint uExitCode);					//Tells the client that the process exited, and closes this side.
 	void SendClose(void);
 
 	SshSession *pSession;
@@ -76,7 +76,7 @@ private:
 	Event WindowOpen;
 	volatile bool bStop;
 
-	uint uThread;				//0 before the program started.
+	uint uThread;				//0 before the application started.
 	char sCommand[CHANNEL_COMMAND];
 	bool bTerminal;				//The client asked for one.
 	volatile uint uProgramId;	//On the terminal, 0 if there is none.
@@ -88,7 +88,7 @@ private:
 
 	Mutex KeyLock;				//For the rest.
 	TerminalKeys Decoder;
-	KEYPRESS Keys[CHANNEL_WINDOW]; //That the program did not take yet, in a circle.
+	KEYPRESS Keys[CHANNEL_WINDOW]; //That the application did not take yet, in a circle.
 	uint uFirstKey;
 	uint uKeyCount;
 	uint uClientWindow;			//Bytes that the client can still send.

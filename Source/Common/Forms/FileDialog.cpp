@@ -22,7 +22,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Folder and name: "C:\" and "A" is "C:\A", "C:\B" and "A" is "C:\B\A".
+//Directory and name: "C:\" and "A" is "C:\A", "C:\B" and "A" is "C:\B\A".
 static void JoinPath(char *sOut, const char *sFolder, const char *sName)
 {
 	const uint uLength = strlen(sFolder);
@@ -135,7 +135,7 @@ void FileDialog::SetFolder(const char *sFolder)
 
 void FileDialog::SetFileName(const char *sName)
 {
-	//Only the name: a path also sets the folder.
+	//Only the name: a path also sets the directory.
 	const char *sOnlyName = sName ? sName : "";
 	for(const char *pChar = sOnlyName; *pChar; pChar++)
 	{
@@ -156,7 +156,7 @@ void FileDialog::SetFileName(const char *sName)
 
 void FileDialog::OnShown(Component *pSender)
 {
-	//Each time it is shown: the disks may have changed.
+	//Each time it is displayed: the disks may have changed.
 	if(!this->bLoaded)
 	{
 		this->bLoaded = true;
@@ -212,7 +212,7 @@ void FileDialog::Load(const char *sFolder)
 			{
 				continue;
 			}
-			//In order of the name, the folders first.
+			//In order of the name, the directories first.
 			int iAt = bFolder ? 0 : iFolders;
 			const int iEnd = bFolder ? iFolders : this->Files.Count();
 			while(iAt < iEnd && strcmpi(this->Files.ItemText(iAt), pInfo->sName) < 0)
@@ -307,7 +307,7 @@ void FileDialog::OnActivated(Component *pSender)
 
 void FileDialog::OnOk(Component *pSender)
 {
-	//With a folder selected in the list and no name: open the folder.
+	//With a directory selected in the list and no name: open the directory.
 	const int iItem = this->Files.SelectedIndex();
 	if(!this->Name.Text()[0] && iItem >= 0 && this->Files.ItemTag(iItem) == TAG_FOLDER)
 	{
@@ -340,7 +340,7 @@ void FileDialog::Accept(void)
 	{
 		return;
 	}
-	//A name with a disk or a "\" is a path of its own, else it is in the folder.
+	//A name with a disk or a "\" is a path of its own, else it is in the directory.
 	char sPath[PROGRAM_MAX_PATH];
 	bool bPath = false;
 	for(const char *pChar = sName; *pChar; pChar++)

@@ -3,10 +3,10 @@
 #define _MODELVIEW_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ModelView: shows 3D models from OBJ files. The arrows go to the other models of the folder.
+    ModelView: displays 3D models from OBJ files. The arrows go to the other models of the directory.
 
         MODELVIEW         Starts with the models in AppData\ModelView.
-        MODELVIEW <file>  Shows this one. The path can be relative.
+        MODELVIEW <file>  Displays this one. The path can be relative.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -19,8 +19,8 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define MAX_MODELS			128		//In one folder, that the arrows go through.
-#define READ_AT_ONCE		16		//Files of a folder.
+#define MAX_MODELS			128		//In one directory, that the arrows go through.
+#define READ_AT_ONCE		16		//Files of a directory.
 #define ZOOM_STEP			1.15f
 
 static const struct {
@@ -92,7 +92,7 @@ public:
 		this->Second.Start();
 	}
 
-	//Shows this file, or the first one of those that come with it.
+	//Displays this file, or the first one of those that come with it.
 	void Open(const char *sPath)
 	{
 		char sFull[PROGRAM_MAX_PATH];
@@ -118,7 +118,7 @@ private:
 		return !(pFile->uAttributes & FILEATTRIB_FOLDER) && iDot >= 0 && strcmpi(pFile->sName + iDot, ".obj") == 0;
 	}
 
-	//The models of a folder by name, with sName as the current one even if it does not end in .obj. sNewFolder ends in a
+	//The models of a directory by name, with sName as the current one even if it does not end in .obj. sNewFolder ends in a
 	//	backslash.
 	void ReadFolder(const char *sNewFolder, const char *sName)
 	{

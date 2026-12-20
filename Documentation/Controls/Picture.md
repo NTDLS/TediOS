@@ -1,6 +1,6 @@
 # Picture
 
-`Forms/Picture.h`. Shows an [Image](../Libraries/Imaging.md), like a PNG or BMP file. Transparent parts show the `BackColor()`, which is
+`Forms/Picture.h`. Displays an [Image](../Libraries/Imaging.md), like a PNG or BMP file. Transparent parts display the `BackColor()`, which is
 the color of the parent unless it is set. To zoom and scroll there is [ImageBox](ImageBox.md). Everything of [Control](Control.md) works
 on it.
 
@@ -61,14 +61,14 @@ extern "C" int ProgramMain(void)
 
 | Member | What it does |
 |---|---|
-| `Load(sPath)` | Reads a file into an image that the picture owns. `false`: it shows nothing, and `LoadError()` says why |
+| `Load(sPath)` | Reads a file into an image that the picture owns. `false`: it displays nothing, and `LoadError()` says why |
 | `LoadError()` | An [IMAGE_* code](../Libraries/Imaging.md#errors) of the last `Load()` |
 | `LoadErrorText()` | The same as a text |
-| `SetImage(pImage)` | Shows an image that the program owns. Many pictures can share one. It must stay until the picture shows something else. Call `Invalidate()` after changing its pixels. `NULL` shows nothing |
-| `GetImage()` | What it shows, `NULL` for nothing |
+| `SetImage(pImage)` | Displays an image that the application owns. Many pictures can share one. It must stay until the picture displays something else. Call `Invalidate()` after changing its pixels. `NULL` displays nothing |
+| `GetImage()` | What it displays, `NULL` for nothing |
 | `SetSizeMode(uMode)`, `SizeMode()` | Where the picture goes, see below |
 | `SetBorder(bBorder)`, `Border()` | A line around it. `false` by default |
-| `ImageRect()` | Where the picture is drawn, in the control. Empty if it shows nothing |
+| `ImageRect()` | Where the picture is drawn, in the control. Empty if it displays nothing |
 
 | Size mode | Value | Where the picture goes |
 |---|---|---|

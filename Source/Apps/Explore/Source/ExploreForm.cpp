@@ -3,7 +3,7 @@
 #define _EXPLORE_EXPLOREFORM_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The window of Explore: the menus, the tree of disks and folders, the list of the current folder and the status
+    The window of Explore: the menus, the tree of disks and directories, the list of the current directory and the status
         bar. See ExploreForm.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -24,7 +24,7 @@ static void JoinPath(char *sOut, const char *sFolder, const char *sName)
 	snprintf(sOut, MAX_PATH_SIZE, "%s%s%s", sFolder, (uLength > 0 && sFolder[uLength - 1] == '\\') ? "" : "\\", sName);
 }
 
-//Folders first, then by name.
+//Directories first, then by name.
 static bool Before(const SYSFILEINFO *pA, const SYSFILEINFO *pB)
 {
 	const bool bFolderA = (pA->uAttributes & FILEATTRIB_FOLDER) != 0;
@@ -73,7 +73,7 @@ ExploreForm::ExploreForm(void)
 	this->OpenItem[0] = pFile->Add("&Open", this, &ExploreForm::OnOpen);
 	this->OpenWith[0].AddTo(pFile);
 	pFile->AddSeparator();
-	this->NewFolderItem[0] = pFile->Add("&New folder...", this, &ExploreForm::OnNewFolder);
+	this->NewFolderItem[0] = pFile->Add("&New directory...", this, &ExploreForm::OnNewFolder);
 	this->RenameItem[0] = pFile->Add("&Rename...", this, &ExploreForm::OnRename);
 	this->RenameItem[0]->SetShortcut(KEY_F2, 0);
 	this->DeleteItem[0] = pFile->Add("&Delete", this, &ExploreForm::OnDelete);
@@ -94,7 +94,7 @@ ExploreForm::ExploreForm(void)
 	this->PasteItem[0]->SetShortcut(KEY_V, KEYMOD_CTRL);
 
 	ContextMenu *pView = this->Menu.Add("&View");
-	pView->Add("&Up one folder", this, &ExploreForm::OnUp);
+	pView->Add("&Up one directory", this, &ExploreForm::OnUp);
 	pView->Add("&Refresh", this, &ExploreForm::OnRefresh)->SetShortcut(KEY_F5, 0);
 
 	ContextMenu *pHelp = this->Menu.Add("&Help");
@@ -117,7 +117,7 @@ ExploreForm::ExploreForm(void)
 	this->ExtractItem[1] = this->ItemMenu.Add("&Extract here", this, &ExploreForm::OnExtract);
 	this->AddToZipItem[1] = this->ItemMenu.Add("Add to &zip...", this, &ExploreForm::OnAddToZip);
 	this->ItemMenu.AddSeparator();
-	this->NewFolderItem[1] = this->ItemMenu.Add("&New folder...", this, &ExploreForm::OnNewFolder);
+	this->NewFolderItem[1] = this->ItemMenu.Add("&New directory...", this, &ExploreForm::OnNewFolder);
 
 	for(int iMenu = 0; iMenu < 2; iMenu++)
 	{
@@ -212,7 +212,7 @@ void ExploreForm::Start(const char *sStart)
 	}
 	if(sPath[0] && !this->Navigate(sPath) && sPath[3])
 	{
-		sPath[3] = '\0'; //The folder is not there: its disk.
+		sPath[3] = '\0'; //The directory is not there: its disk.
 		this->Navigate(sPath);
 	}
 	if(this->Tree.SelectedNode())
@@ -284,7 +284,7 @@ void ExploreForm::AddFolders(TreeNode *pNode)
 	int iCount = 0;
 	char **sNames = this->ReadNames(sPath, &iCount);
 
-	//Sorted, then only the folders, which end with a '\'.
+	//Sorted, then only the directories, which end with a '\'.
 	for(int iName = 1; iName < iCount; iName++)
 	{
 		char *sName = sNames[iName];
@@ -323,7 +323,7 @@ TreeNode *ExploreForm::FindNode(const char *sPath)
 		return pNode;
 	}
 
-	//Each folder in the path, after "C:\".
+	//Each directory in the path, after "C:\".
 	const char *sRest = sPath + 3;
 	while(pNode && *sRest)
 	{
@@ -372,7 +372,7 @@ void ExploreForm::OnTreeSelect(Component *pSender)
 	const int iSelected = this->Tree.SelectedCount();
 	if(iSelected > 1)
 	{
-		snprintf(sPath, sizeof(sPath), "%d folders selected", iSelected);
+		snprintf(sPath, sizeof(sPath), "%d directories selected", iSelected);
 		this->Status.SetText(sPath);
 	}
 }
@@ -416,8 +416,8 @@ bool ExploreForm::Navigate(const char *sPath)
 		{
 			this->Tree.SetSelectedNode(pNode);
 		}
-		//It does not open here: closing a folder selects it, which comes here too, and a double click would close it again.
-		this->AddFolders(pNode); //For the "+", which it only has with folders in it.
+		//It does not open here: closing a directory selects it, which comes here too, and a double click would close it again.
+		this->AddFolders(pNode); //For the "+", which it only has with directories in it.
 		this->Tree.EnsureVisible(pNode);
 	}
 	this->bSyncing = false;
@@ -508,7 +508,7 @@ void ExploreForm::Refresh(void)
 	this->LoadDisks();
 	while(!this->Navigate(sFolder) && strlen(sFolder) > 3)
 	{
-		//It is gone: the folder that held it.
+		//It is gone: the directory that held it.
 		const int iSlash = LastIndexOf(sFolder, '\\');
 		sFolder[(iSlash > 2) ? iSlash : 3] = '\0';
 	}
@@ -553,7 +553,7 @@ void ExploreForm::UpdateStatus(void)
 		const SYSFILEINFO *pInfo = &this->pItems[iSelected];
 		if(pInfo->uAttributes & FILEATTRIB_FOLDER)
 		{
-			snprintf(sText, sizeof(sText), "%s, a folder", pInfo->sName);
+			snprintf(sText, sizeof(sText), "%s, a directory", pInfo->sName);
 		}
 		else{
 			char sSize[24];
@@ -563,7 +563,7 @@ void ExploreForm::UpdateStatus(void)
 		this->Status.SetText(sText);
 	}
 	else{
-		this->Status.SetText(this->iItemCount ? "" : "This folder is empty.");
+		this->Status.SetText(this->iItemCount ? "" : "This directory is empty.");
 	}
 
 	snprintf(sText, sizeof(sText), (this->iItemCount == 1) ? "%d item" : "%d items", this->iItemCount);
@@ -615,7 +615,7 @@ void ExploreForm::OnFileOpening(Component *pSender)
 	this->FreePaths(sSources, iSources);
 	const bool bHasSource = iSources > 0;
 	const bool bOne = iSources == 1;	//Rename works on one item, and Open in the list.
-	//One file, not a folder.
+	//One file, not a directory.
 	const int iItem = this->List.SelectedIndex();
 	const bool bFile = !bTree && bOne && this->List.SelectedCount() == 1 && iItem >= 0 && iItem < this->iItemCount
 		&& !(this->pItems[iItem].uAttributes & FILEATTRIB_FOLDER);

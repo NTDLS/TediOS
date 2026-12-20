@@ -5,7 +5,7 @@
 /*
     Reads the files of the disc in the CD drive (ISO 9660). The disc can be replaced at any time.
 
-    Only the standard names are supported, so long names from other systems are shown as 8.3 names.
+    Only the standard names are supported, so long names from other systems are displayed as 8.3 names.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -16,10 +16,10 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-typedef struct _tag_CD_Entry {	//A file or folder.
+typedef struct _tag_CD_Entry {	//A file or directory.
 	uint uSector;				//The contents are always in one piece.
 	SYSFILEINFO Info;
-	uint uBytes;				//Also for folders.
+	uint uBytes;				//Also for directories.
 } CDENTRY, *LPCDENTRY;
 
 typedef struct _tag_CD_File_Handle {

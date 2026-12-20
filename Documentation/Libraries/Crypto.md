@@ -2,12 +2,12 @@
 
 What [sshserv](../Guide/Programs.md#sshserv) is built on. Two libraries: name `TweetNaCl Crypto` in the `Build.bat`.
 
-| Folder | What is in it |
+| Directory | What is in it |
 |---|---|
-| `TweetNaCl` | [TweetNaCl](https://tweetnacl.cr.yp.to/) by D. J. Bernstein and others, unchanged and in the public domain. `NaCl.h` and `Pbkdf2.h` are what programs use |
+| `TweetNaCl` | [TweetNaCl](https://tweetnacl.cr.yp.to/) by D. J. Bernstein and others, unchanged and in the public domain. `NaCl.h` and `Pbkdf2.h` are what applications use |
 | `Crypto` | SHA-256 and ChaCha20. The kernel uses them too, for [random numbers](../API/System.md#random-numbers) |
 
-`cryptotest` checks all of it with values from the standards, and shows how fast it is.
+`cryptotest` checks all of it with values from the standards, and displays how fast it is.
 
 ## Functions
 
@@ -55,7 +55,7 @@ extern "C" int ProgramMain(void)
 
 ## Base64
 
-`Source/Common/Base64.h`. Every program has it, nothing has to be named.
+`Source/Common/Base64.h`. Every application has it, nothing has to be named.
 
 ```cpp
 char sText[BASE64_SIZE(32)];

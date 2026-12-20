@@ -5,7 +5,7 @@
 /*
     See "DiskChecker.h", and "Documentation/Kernel/SFS-Format.md" for what is on a disk.
 
-    The map is read completely first. Then the folders are read, starting at the root folder, and each file and folder claims the
+    The map is read completely first. Then the directories are read, starting at the root directory, and each file and directory claims the
         blocks of its chain. A block that is claimed twice is cross-linked, and one that is in use but never claimed is lost.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -154,7 +154,7 @@ uint DiskChecker::Step(void)
 	{
 		if(++this->uRestarts > CHECK_MAX_RESTARTS)
 		{
-			return this->Fail("Another program keeps changing the disk");
+			return this->Fail("Another application keeps changing the disk");
 		}
 		this->Reset();
 		this->uChanges = uNow;
@@ -166,12 +166,12 @@ uint DiskChecker::Step(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Starting again at once would only fail again: a program that copies files writes many times a second.
+//Starting again at once would only fail again: an application that copies files writes many times a second.
 uint DiskChecker::WaitForQuiet(void)
 {
 	if(++this->uWaits > CHECK_MAX_WAITS)
 	{
-		return this->Fail("Another program keeps changing the disk");
+		return this->Fail("Another application keeps changing the disk");
 	}
 
 	Sleep(CHECK_WAIT_TIME);
@@ -253,7 +253,7 @@ void DiskChecker::AddProblem(uint uArea, uint uKind, uint uItem, uint uBlock, ui
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Can this block be part of a file, or of a folder other than the root folder?
+//Can this block be part of a file, or of a directory other than the root directory?
 bool DiskChecker::IsFileBlock(uint uBlock)
 {
 	return uBlock > this->SB.uRootBlock && uBlock < this->SB.uTotalBlocks;
@@ -297,7 +297,7 @@ uint DiskChecker::CheckSuperBlock(void)
 		|| pSB->uMapBlocks < (pSB->uTotalBlocks + uEntriesPerBlock - 1) / uEntriesPerBlock
 		|| pSB->uRootBlock != pSB->uStartingBlock + pSB->uMapBlocks || pSB->uRootBlock >= pSB->uTotalBlocks)
 	{
-		sDamage = "the places of the block map and the root folder are wrong";
+		sDamage = "the places of the block map and the root directory are wrong";
 	}
 
 	if(sDamage)
@@ -370,7 +370,7 @@ uint DiskChecker::CheckMap(void)
 		}
 		else if(uValue == SFSMAP_RESERVED)
 		{
-			uReserved += (uBlock > this->SB.uRootBlock); //The root folder is checked with the other folders.
+			uReserved += (uBlock > this->SB.uRootBlock); //The root directory is checked with the other directories.
 		}
 		else{
 			this->Total.uUsedBlocks++; //A wrong link is found with the file that has it, or with the lost blocks.
@@ -400,7 +400,7 @@ uint DiskChecker::CheckMap(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Reads one block of a folder. The items are also the list of the folders that still have to be read.
+//Reads one block of a directory. The items are also the list of the directories that still have to be read.
 uint DiskChecker::CheckFolders(void)
 {
 	if(this->uFolderBlock >= this->pItems[this->uFolder].uBlocks)
@@ -437,21 +437,21 @@ uint DiskChecker::CheckFolders(void)
 	else{
 		char sPath[PATH_SIZE];
 		this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_BAD_BLOCK, this->uFolder, this->uPosition, 0, 0,
-			"%s: block %u of this folder can not be read.",
+			"%s: block %u of this directory can not be read.",
 			this->GetPath(this->uFolder, sPath, sizeof(sPath)), this->uPosition);
 	}
 
-	this->uPosition = this->pMap[this->uPosition]; //Only used if the folder has another block.
+	this->uPosition = this->pMap[this->uPosition]; //Only used if the directory has another block.
 	this->uFolderBlock++;
 	return CHECK_MORE;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//An entry of the folder that is being read.
+//An entry of the directory that is being read.
 void DiskChecker::CheckEntry(const INDEXENTRY *pEntry, uint uBlock, uint uIndex)
 {
-	//Show a damaged name without the characters that would disturb the screen or look like part of the path.
+	//Display a damaged name without the characters that would disturb the screen or look like part of the path.
 	char sName[FILE_MAX_NAME];
 	bool bValid = (pEntry->sName[0] != '\0');
 	uint uLength = 0;
@@ -502,7 +502,7 @@ void DiskChecker::CheckEntry(const INDEXENTRY *pEntry, uint uBlock, uint uIndex)
 	{
 		if(this->pItems[uOther].uNameHash == this->pItems[uItem].uNameHash && strcmpi(this->pItems[uOther].sName, sName) == 0)
 		{
-			this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_SAME_NAME, uItem, 0, 0, 0, "%s: the folder has this name twice.", sPath);
+			this->AddProblem(CHECKAREA_FOLDERS, PROBLEM_SAME_NAME, uItem, 0, 0, 0, "%s: the directory has this name twice.", sPath);
 			break;
 		}
 	}
@@ -561,7 +561,7 @@ bool DiskChecker::AddItem(uint uParent, const char *sName, bool bFolder, uint uF
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Follows the chain of a file or folder, up to its end or the first problem. False if there is one.
+//Follows the chain of a file or directory, up to its end or the first problem. False if there is one.
 bool DiskChecker::ClaimBlocks(uint uItem)
 {
 	CHECKITEM *pItem = &this->pItems[uItem];
@@ -642,7 +642,7 @@ const char *DiskChecker::GetPath(uint uItem, char *sOut, uint uMaxSize)
 
 	if(sOut[uStart] == '\0')
 	{
-		sOut[--uStart] = '\\'; //The root folder itself.
+		sOut[--uStart] = '\\'; //The root directory itself.
 	}
 	sOut[--uStart] = ':';
 	sOut[--uStart] = this->sRoot[0];
@@ -679,7 +679,7 @@ uint DiskChecker::CheckLost(void)
 		char sSize[32];
 		FriendlySize(this->Total.uLostBlocks * this->SB.uBlockSize, sSize, sizeof(sSize), 1);
 		this->AddProblem(CHECKAREA_LOST, PROBLEM_LOST, 0, 0, 0, 0,
-			"%u lost block(s) in %u chain(s) (%s): they are in use, but no file or folder has them.",
+			"%u lost block(s) in %u chain(s) (%s): they are in use, but no file or directory has them.",
 			this->Total.uLostBlocks, uChains ? uChains : 1, sSize);
 	}
 
@@ -714,7 +714,7 @@ void DiskChecker::CheckBadBlocks(void)
 		{
 			this->AddProblem(CHECKAREA_SURFACE, PROBLEM_NOT_FIXABLE, 0, uBlock, 0, 0,
 				"Block %u can not be read. It is part of the %s, which can not move. Save your files on another disk.", uBlock,
-				(uBlock == this->SB.uRootBlock) ? "root folder" : "boot area or the block map");
+				(uBlock == this->SB.uRootBlock) ? "root directory" : "boot area or the block map");
 		}
 		else if(this->pMap[uBlock] == SFSMAP_BAD)
 		{
@@ -809,7 +809,7 @@ bool DiskChecker::IsChecked(uint uArea)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Reading the map is the first part. The folders are done when all blocks that are in use have been claimed.
+//Reading the map is the first part. The directories are done when all blocks that are in use have been claimed.
 uint DiskChecker::Percent(void)
 {
 	switch(this->uArea)

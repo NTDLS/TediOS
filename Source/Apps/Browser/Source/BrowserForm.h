@@ -128,12 +128,12 @@ private:
 	int iVisitWanted;
 	int iScrollWanted;
 	bool bPageLoading;
-	bool bFailed;				//It shows why a page did not come.
+	bool bFailed;				//It displays why a page did not come.
 	uint uStarted;				//GetTickCount()
 
 	VISIT Visits[MAX_VISITS];
 	int iVisits;
-	int iVisit;					//The one that is shown, -1 for none.
+	int iVisit;					//The one that is displayed, -1 for none.
 
 	TextBuffer Source;			//The page as it came, for "Save" and "Page source".
 	char sRefresh[URL_MAX];		//Where the page wants to go on to, "" for nowhere.

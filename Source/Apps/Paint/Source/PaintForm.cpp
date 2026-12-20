@@ -31,7 +31,7 @@ static const char *sKeysText =
 	"\n"
 	"Click a color with the left or the right button to choose it. The last one, with gray squares, is transparent.\n"
 	"\n"
-	"P, E, L, R, S, F and K choose a tool. + and - zoom, 1 shows the actual size, and the wheel zooms with Ctrl. The arrows scroll.\n"
+	"P, E, L, R, S, F and K choose a tool. + and - zoom, 1 displays the actual size, and the wheel zooms with Ctrl. The arrows scroll.\n"
 	"\n"
 	"Ctrl+Z undoes, Ctrl+Y redoes. Ctrl+N, Ctrl+O and Ctrl+S: new, open and save.";
 

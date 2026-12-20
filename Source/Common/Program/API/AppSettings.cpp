@@ -21,7 +21,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Reads what the program saved the last time. The first time there is no file, and it starts empty.
+//Reads what the application saved the last time. The first time there is no file, and it starts empty.
 AppSettings::AppSettings(const char *sProgramName)
 {
 	GetPath(sProgramName, "", this->sFolder);
@@ -31,10 +31,10 @@ AppSettings::AppSettings(const char *sProgramName)
 	this->Load();
 }
 
-//The complete path of a file in AppData\<program>, on the disk that the program was started from. The file does not have to exist.
+//The complete path of a file in AppData\<application>, on the disk that the application was started from. The file does not have to exist.
 void AppSettings::GetPath(const char *sProgramName, const char *sFile, char *sOut)
 {
-	//The disk is the one of the program: "C:" of "C:\Apps\SNAKE.BXE".
+	//The disk is the one of the application: "C:" of "C:\Apps\SNAKE.BXE".
 	const char *sProgram = GetProgramPath();
 	const char cDisk = (sProgram && sProgram[0] && sProgram[1] == ':') ? sProgram[0] : 'C';
 	snprintf(sOut, PROGRAM_MAX_PATH, "%c:\\AppData\\%s\\%s", cDisk, sProgramName, sFile);
@@ -55,7 +55,7 @@ int AppSettings::Find(const char *sName) const
 	return -1;
 }
 
-//The value with this name, or iDefault if it was never set: a program does not have to check if it runs for the first time.
+//The value with this name, or iDefault if it was never set: an application does not have to check if it runs for the first time.
 int AppSettings::Get(const char *sName, int iDefault) const
 {
 	const int iValue = this->Find(sName);

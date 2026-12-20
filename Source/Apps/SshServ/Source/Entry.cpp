@@ -3,7 +3,7 @@
 #define _SSHSERV_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    SSHSERV: an SSH server, to use this computer from another one with any SSH client, like the ssh of Windows.
+    SSHSERV: an SSH server, to use this system from another one with any SSH client, like the ssh of Windows.
         SshServ                     runs the server until CTRL+C. To have it in the background: "start sshserv", also in
                                     AUTOEXEC.BAT.
         SshServ password            asks for the password that clients need, and stores it.
@@ -22,7 +22,7 @@
 #define KEY_INTERVAL	20	//Milliseconds
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Shows a star for each character. False if CTRL+C came, or it was too long.
+//Displays a star for each character. False if CTRL+C came, or it was too long.
 static bool AskPassword(const char *sQuestion, char *sOut, uint uMaxSize)
 {
 	uint uLength = 0;

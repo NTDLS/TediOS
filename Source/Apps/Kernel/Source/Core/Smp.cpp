@@ -198,7 +198,7 @@ void Smp::DropBiosInterrupts(void)
 
 	if(gIoApicCount == 0)
 	{
-		gIoApics[gIoApicCount++] = IOAPIC_DEFAULT; //Without the ACPI tables. The version shows if it is there.
+		gIoApics[gIoApicCount++] = IOAPIC_DEFAULT; //Without the ACPI tables. The version displays if it is there.
 	}
 	for(uint uIndex = 0; uIndex < gIoApicCount; uIndex++)
 	{

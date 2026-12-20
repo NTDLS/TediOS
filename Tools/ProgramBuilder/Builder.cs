@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 namespace ProgramBuilder
 {
     /// <summary>
-    /// Compiles and links the programs. Each file is compiled once, also when many programs use it, and only when something has
-    /// changed (see ObjectState). The objects stay in the folder Obj, which can always be deleted. Assembling and linking take no
+    /// Compiles and links the applications. Each file is compiled once, also when many applications use it, and only when something has
+    /// changed (see ObjectState). The objects stay in the directory Obj, which can always be deleted. Assembling and linking take no
     /// time, so they are always done.
     /// </summary>
     internal sealed partial class Builder
@@ -22,7 +22,7 @@ namespace ProgramBuilder
         private readonly Dictionary<string, Job> _compile = new(StringComparer.OrdinalIgnoreCase);      //By the path of the object.
         private readonly List<Job> _assemble = [];
 
-        /// <param name="root">The folder of TediOS.</param>
+        /// <param name="root">The directory of TediOS.</param>
         public Builder(string root, Toolchain programTools, Toolchain kernelTools)
         {
             _programTools = programTools;
@@ -33,7 +33,7 @@ namespace ProgramBuilder
             _appsFolder = Path.Combine(_systemFolder, "Apps");
         }
 
-        /// <param name="all">The targets are all programs that exist, others in FileSystem\Apps are deleted.</param>
+        /// <param name="all">The targets are all applications that exist, others in FileSystem\Apps are deleted.</param>
         /// <param name="clean">Compiles everything again.</param>
         public void Build(List<BuildTarget> targets, bool all, bool clean)
         {
@@ -59,11 +59,11 @@ namespace ProgramBuilder
             Console.WriteLine("Linking...");
             Job.RunAll(targets.Select(GetLinkJob));
 
-            string what = targets.Count == 1 ? Path.GetFileName(GetOutput(targets[0])) : $"the kernel and {targets.Count - 1} programs";
+            string what = targets.Count == 1 ? Path.GetFileName(GetOutput(targets[0])) : $"the kernel and {targets.Count - 1} applications";
             Console.WriteLine($"Build succeeded: {what}, {timer.Elapsed.TotalSeconds:0.0} seconds");
         }
 
-        /// <summary>Never leave a stale program behind to be mistaken for a good build.</summary>
+        /// <summary>Never leave a stale application behind to be mistaken for a good build.</summary>
         private void DeletePrograms(List<BuildTarget> targets, bool all)
         {
             Directory.CreateDirectory(_appsFolder);
@@ -93,8 +93,8 @@ namespace ProgramBuilder
         }
 
         /// <summary>
-        /// Finds all sources of a target. The objects with the start come first: they contain the header of the kernel or program.
-        /// The others are by name, so that the same files always give exactly the same program.
+        /// Finds all sources of a target. The objects with the start come first: they contain the header of the kernel or application.
+        /// The others are by name, so that the same files always give exactly the same application.
         /// </summary>
         private void AddTarget(BuildTarget target, string version)
         {
@@ -112,12 +112,12 @@ namespace ProgramBuilder
             }
             else
             {
-                //PROGRAMFLAG_WINDOWS for a program with forms.
+                //PROGRAMFLAG_WINDOWS for an application with forms.
                 int flags = target.Libraries.Contains("Forms", StringComparer.OrdinalIgnoreCase) ? 1 : 0;
                 AddAssembly(target, folder, "start", Path.Combine(_commonFolder, @"Program\Start.asm"),
                     $"-DSYSCALL_VERSION={version} -DPROGRAM_FLAGS={flags} ");
 
-                //From the folder Apps, so that errors say which program they are in.
+                //From the directory Apps, so that errors say which application they are in.
                 string apps = Path.GetDirectoryName(target.Folder)!;
                 target.Objects.AddRange(SortByName(AddSources(_programTools, apps, Path.GetRelativePath(apps, target.SourceFolder), folder)));
 
@@ -152,7 +152,7 @@ namespace ProgramBuilder
         }
 
         /// <summary>
-        /// A folder in Common, or Common itself without a name. All programs share its objects. The kernel has others, which do not
+        /// A directory in Common, or Common itself without a name. All applications share its objects. The kernel has others, which do not
         /// use the registers of the FPU and SSE.
         /// </summary>
         private IEnumerable<string> AddLibrary(Toolchain tools, string objectFolder, string name)
@@ -162,7 +162,7 @@ namespace ProgramBuilder
             return AddSources(tools, _commonFolder, name, folder);
         }
 
-        /// <summary>Adds the sources in a folder, and returns their objects.</summary>
+        /// <summary>Adds the sources in a directory, and returns their objects.</summary>
         /// <param name="baseFolder">Where the compiler runs: __FILE__ and errors have the path from there.</param>
         private List<string> AddSources(Toolchain tools, string baseFolder, string subFolder, string objectFolder)
         {

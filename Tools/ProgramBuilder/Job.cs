@@ -6,7 +6,7 @@ namespace ProgramBuilder
     /// <summary>One run of a compiler, assembler or linker.</summary>
     internal sealed class Job
     {
-        /// <summary>For messages: the source, or the program.</summary>
+        /// <summary>For messages: the source, or the application.</summary>
         public required string Name { get; init; }
 
         public required string Program { get; init; }
@@ -24,7 +24,7 @@ namespace ProgramBuilder
         public DateTime StartTime { get; private set; }
 
         /// <summary>
-        /// Runs jobs at the same time, on all processors but two, so that the computer can still be used. After one fails no
+        /// Runs jobs at the same time, on all processors but two, so that the system can still be used. After one fails no
         /// others start, and this throws when those that run have ended.
         /// </summary>
         public static void RunAll(IEnumerable<Job> jobs, Action<Job>? whenDone = null)
@@ -53,7 +53,7 @@ namespace ProgramBuilder
             }
         }
 
-        /// <summary>Shows what the program says when it has ended, so that the messages of two do not mix.</summary>
+        /// <summary>Displays what the application says when it has ended, so that the messages of two do not mix.</summary>
         private async Task<bool> RunAsync()
         {
             var start = new ProcessStartInfo(Program, Arguments)

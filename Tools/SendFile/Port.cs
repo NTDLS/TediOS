@@ -35,7 +35,7 @@ namespace SendFile
             string[] ports = SerialPort.GetPortNames().Distinct().Order().ToArray();
             return ports.Length switch
             {
-                0 => throw new IOException("This computer has no serial port, and no virtual machine with TediOS is running."),
+                0 => throw new IOException("This system has no serial port, and no virtual machine with TediOS is running."),
                 1 => ports[0],
                 _ => throw new IOException($"Add the port to use after the name of the file: {string.Join(", ", ports)}")
             };

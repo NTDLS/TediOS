@@ -1,5 +1,5 @@
 @ECHO OFF
-REM Builds everything, then starts the boot CD in the Hyper-V virtual machine "TediOS" and shows its log.
+REM Builds everything, then starts the boot CD in the Hyper-V virtual machine "TediOS" and displays its log.
 SETLOCAL
 
 CALL "%~dp0Build.bat" || GOTO Failed

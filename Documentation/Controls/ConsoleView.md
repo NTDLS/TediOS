@@ -1,6 +1,6 @@
 # ConsoleView
 
-`Forms/ConsoleView.h`. Shows the console of a program that it starts, like the shell in `cmd`. The program works as on a screen of its
+`Forms/ConsoleView.h`. Displays the console of a process that it starts, like the shell in `cmd`. The application works as on a screen of its
 own, and gets the keys. Everything of [Control](Control.md) works on it.
 
 ## Example
@@ -43,7 +43,7 @@ private:
 
 extern "C" int ProgramMain(void)
 {
-	Application::SetExitOnCtrlC(false);		//Ctrl+C goes to the program in the view.
+	Application::SetExitOnCtrlC(false);		//Ctrl+C goes to the application in the view.
 	ConsoleForm Main;
 	if(!Main.Start())
 	{
@@ -58,23 +58,23 @@ extern "C" int ProgramMain(void)
 
 | Member | What it does |
 |---|---|
-| `Start(sPath, sArguments)` | Starts a program on a console that this control shows. Only once. Returns `PROGRAM_EXITED` if it started, otherwise another [PROGRAMRESULT](../API/Programs.md#programresult) |
+| `Start(sPath, sArguments)` | Starts an application on a console that this control displays. Only once. Returns `PROGRAM_EXITED` if it started, otherwise another [PROGRAMRESULT](../API/Programs.md#programresult) |
 | `ConsoleChanged(uProgramId)` | Call it from `OnConsoleChanged()` of the form. Without it, nothing is drawn |
-| `FullWidth()`, `FullHeight()` | The size that shows the whole screen of the program, after `Start()` |
-| `IsRunning()` | The program has not ended |
+| `FullWidth()`, `FullHeight()` | The size that displays the whole screen of the application, after `Start()` |
+| `IsRunning()` | The process has not exited |
 | `Result()` | How it ended, a `PROGRAMRESULT` |
-| `Ended` | Event: the program has ended. Its last text is still shown |
+| `Ended` | Event: the process has exited. Its last text is still displayed |
 
-The program is ended when the control is destroyed.
+The process is terminated when the control is destroyed.
 
 ## Keys and mouse
 
 | Input | What it does |
 |---|---|
-| Shift+Page Up, Shift+Page Down, the wheel, the scroll bar | Shows the last lines that scrolled off |
-| Ctrl+C | Stops the program in the view, if `Application::SetExitOnCtrlC(false)` was called. Otherwise it ends your own program |
-| Enter | Shows a program that uses graphics again: such a program gets the whole screen |
-| Every other key | Goes to the program |
+| Shift+Page Up, Shift+Page Down, the wheel, the scroll bar | Displays the last lines that scrolled off |
+| Ctrl+C | Stops the application in the view, if `Application::SetExitOnCtrlC(false)` was called. Otherwise it ends your own application |
+| Enter | Displays an application that uses graphics again: such an application gets the whole screen |
+| Every other key | Goes to the application |
 
 ## Defaults
 
@@ -86,6 +86,6 @@ Private, in `ConsoleView.cpp`:
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `BLINK_INTERVAL` | 500 | Milliseconds that the cursor is shown, and then hidden |
+| `BLINK_INTERVAL` | 500 | Milliseconds that the cursor is displayed, and then hidden |
 
-[HostedConsole](../API/Desktop.md#hostedconsole) is the API below this control, for a program that wants to read the console itself.
+[HostedConsole](../API/Desktop.md#hostedconsole) is the API below this control, for an application that wants to read the console itself.

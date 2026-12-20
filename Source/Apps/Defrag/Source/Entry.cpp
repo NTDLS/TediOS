@@ -3,10 +3,10 @@
 #define _DEFRAG_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Puts the pieces of files on a disk together: "Defrag [-t] [-a] [-u] [drive]". Without a drive, that of the current folder.
+    Puts the pieces of files on a disk together: "Defrag [-t] [-a] [-u] [drive]". Without a drive, that of the current directory.
         -t only prints the result, for batch files. -a only prints how the disk is. -u only puts files together, without moving the
         free space to the end.
-    Other programs can go on using the disk, but files only move while none on it are open.
+    Other applications can go on using the disk, but files only move while none on it are open.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -50,7 +50,7 @@ public:
 	{
 		if(bWaiting && !this->bToldWaiting)
 		{
-			printf("Another program is writing to the disk. Defrag goes on when it is done.\n");
+			printf("Another application is writing to the disk. Defrag goes on when it is done.\n");
 			this->bToldWaiting = true;
 		}
 		return !Keyboard::KillCommand();
@@ -63,7 +63,7 @@ public:
 
 	bool OnFilesOpen(void)
 	{
-		printf("A program has a file on the disk open. Close it first.\n");
+		printf("An application has a file on the disk open. Close it first.\n");
 		return false;
 	}
 
@@ -78,7 +78,7 @@ static bool PrintAnalysis(DiskChecker *pChecker, Optimizer *pOptimizer, uint uMe
 {
 	ANALYSIS Now;
 	pOptimizer->Analyze(&Now);
-	printf("Drive %c: %u of %u files and folders in pieces, %u free blocks between them\n", pChecker->Drive(),
+	printf("Drive %c: %u of %u files and directories in pieces, %u free blocks between them\n", pChecker->Drive(),
 		Now.uFragmented, Now.uItems, Now.uGaps);
 	return Optimizer::IsNecessary(&Now, uMethod);
 }

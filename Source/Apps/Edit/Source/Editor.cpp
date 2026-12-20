@@ -347,7 +347,7 @@ void Editor::DrawLine(int iRow, int iLine, TEXTPOS SelStart, TEXTPOS SelEnd, boo
 		iScreenColumn += iCells;
 	}
 
-	//A selected line break shows as one selected space at the end of the line.
+	//A selected line break displays as one selected space at the end of the line.
 	if(bSelection && iLine >= SelStart.iLine && iLine < SelEnd.iLine)
 	{
 		const int iColumn = iScreenColumn - this->iLeftColumn;

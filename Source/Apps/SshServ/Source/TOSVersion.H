@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"SshServ"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"SSH server, to use this computer from another one."
+#define TOS_APP_DESCRIPTION	"SSH server, to use this system from another one."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

@@ -203,7 +203,7 @@ bool BrowserSettings::Load(char *sError, uint uSize)
 	const char *sSearch = Data.GetText("search", DEFAULT_SEARCH);
 	CopyText(this->sSearch, sizeof(this->sSearch), sSearch);
 
-	//A name is a file or a folder in AppData\Browser.
+	//A name is a file or a directory in AppData\Browser.
 	const char *sDownloads = Data.GetText("downloads", "Downloads");
 	if(sDownloads[0] && sDownloads[1] == ':')
 	{

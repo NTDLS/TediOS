@@ -3,7 +3,7 @@
 #define _CFILES_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The shell commands for files and folders: Dir, Cd, Md, Rd, Type, Write, Copy and Del. Also runs and starts programs.
+    The shell commands for files and directories: Dir, Cd, Md, Rd, Type, Write, Copy and Del. Also runs and starts applications.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -12,7 +12,7 @@
 #include "../../../Common/Program/API/File.h"
 
 #define MAX_PATH_SIZE PROGRAM_MAX_PATH
-#define EXIT_FAILED		126		//The exit code for a program that could not start, crashed or was killed.
+#define EXIT_FAILED		126		//The exit code for an application that could not start, crashed or was killed.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -43,7 +43,7 @@ private:
 	void Copy(const char *sSource, char *sTarget);
 	void Move(const char *sSource, char *sTarget);
 
-	char sFolder[MAX_PATH_SIZE]; //The current folder, like "C:\Folder". Empty if there are no formatted disks.
+	char sFolder[MAX_PATH_SIZE]; //The current directory, like "C:\Folder". Empty if there are no formatted disks.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

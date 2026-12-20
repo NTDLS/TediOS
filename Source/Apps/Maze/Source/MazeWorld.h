@@ -43,7 +43,7 @@ typedef struct _tag_Maze_Thing {
 	float fY;
 	int iHealth;					//Of a monster, 0 when it is dead: it stays there.
 	float fBite;					//Seconds until a monster can bite again.
-	float fHurt;					//Seconds that it still shows that it was hit.
+	float fHurt;					//Seconds that it still displays that it was hit.
 	bool bAwake;					//It has seen the player.
 	bool bGone;						//Taken.
 } MAZETHING;
@@ -79,7 +79,7 @@ public:
 	bool HasKey(void) const { return this->bKey; }
 	uint State(void) const { return this->uState; }			//MAZE_*
 
-	//The cells that were on the screen. The renderer sets them, the map shows them.
+	//The cells that were on the screen. The renderer sets them, the map displays them.
 	byte uSeen[MAZE_MAX_SIZE][MAZE_MAX_SIZE];
 
 private:

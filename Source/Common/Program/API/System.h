@@ -3,7 +3,7 @@
 #define _API_SYSTEM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The PC, and ending the program.
+    The PC, and ending the process.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -14,8 +14,8 @@
 void GetMemoryInfo(SYSMEMORYINFO *pOut); //The memory of the PC, from the kernel.
 void GetRandomBytes(void *pOut, uint uBytes); //That nobody can guess, like for keys. For a game, rand() is enough.
 void Reboot(void); //Does not return.
-void Abort(const char *sReason); //Ends the program as crashed, does not return.
-extern "C" void Exit(int iExitCode); //Ends the program, does not return.
+void Abort(const char *sReason); //Terminates the process as crashed, does not return.
+extern "C" void Exit(int iExitCode); //Terminates the process, does not return.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

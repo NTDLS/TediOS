@@ -12,7 +12,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define STARTUP_FILE	"C:\\System\\AUTOEXEC.BAT"
-#define NO_STARTUP_FILE	"NOSTARTUP"	//The argument that leaves it out, for a shell that another program starts, like Cmd.
+#define NO_STARTUP_FILE	"NOSTARTUP"	//The argument that leaves it out, for a shell that another application starts, like Cmd.
 #define ONE_COMMAND		"/C "		//Before a command: the shell only runs that, and returns its exit code. Like for SshServ.
 #define EXIT_UNKNOWN	127			//The exit code for a command that does not exist, as elsewhere.
 #define DEFAULT_PATH	"C:\\Apps;D:\\Apps;X:\\Apps" //Until the startup file sets it: installed, CD, boot disk.
@@ -31,7 +31,7 @@ private:
 	void PathCommand(const char *sArguments);
 
 	FileCommands Files;
-	int iExitCode;						//Of the last program, 0 after another command.
+	int iExitCode;						//Of the last application, 0 after another command.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -18,9 +18,9 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define CD_VOLUME_SECTOR	16		//Describes the disc.
-#define CD_ROOT_OFFSET		156		//The entry of the root folder in that sector.
+#define CD_ROOT_OFFSET		156		//The entry of the root directory in that sector.
 
-//An entry in a folder. Numbers are stored twice, the first time in the byte order of Intel.
+//An entry in a directory. Numbers are stored twice, the first time in the byte order of Intel.
 #define RECORD_LENGTH		0
 #define RECORD_SECTOR		2
 #define RECORD_BYTES		10
@@ -176,7 +176,7 @@ bool CDFileSystem::ParseEntry(const byte *pRecord, uint uMaxBytes, CDENTRY *pOut
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Returns false at the end of the folder, or if it failed. *uPosition is the offset of the next entry, in bytes.
+//Returns false at the end of the directory, or if it failed. *uPosition is the offset of the next entry, in bytes.
 bool CDFileSystem::ReadNextEntry(const CDENTRY *pFolder, uint *uPosition, CDENTRY *pOut)
 {
 	while(*uPosition < pFolder->uBytes)
@@ -199,7 +199,7 @@ bool CDFileSystem::ReadNextEntry(const CDENTRY *pFolder, uint *uPosition, CDENTR
 		}
 		*uPosition += pRecord[RECORD_LENGTH];
 
-		//The first two entries are the folder itself and the one that contains it. Their names are a byte 0 and 1.
+		//The first two entries are the directory itself and the one that contains it. Their names are a byte 0 and 1.
 		const bool bIsName = (pRecord[RECORD_NAME_LENGTH] != 1 || pRecord[RECORD_NAME] > 1);
 		if(bIsName && !(pRecord[RECORD_FLAGS] & RECORDFLAG_SPECIAL))
 		{

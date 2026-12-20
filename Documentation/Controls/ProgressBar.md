@@ -1,6 +1,6 @@
 # ProgressBar
 
-`Forms/ProgressBar.h`. Shows how far something is. Everything of [Control](Control.md) works on it.
+`Forms/ProgressBar.h`. Displays how far something is. Everything of [Control](Control.md) works on it.
 
 ## Example
 

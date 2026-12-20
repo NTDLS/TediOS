@@ -3,7 +3,7 @@
 #define _ACPI_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Reads the ACPI tables, turns the computer off and looks at the power button, see Acpi.h.
+    Reads the ACPI tables, turns the system off and looks at the power button, see Acpi.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -248,7 +248,7 @@ bool Acpi::StartPowerButton(void)
 			outportb(gGpePorts[uSet] + uByte, (byte)0);
 		}
 	}
-	(void)PowerButtonPressed(); //The press that turned the computer on.
+	(void)PowerButtonPressed(); //The press that turned the system on.
 	Serial->Log("ACPI: power button, %s", sOff);
 	return true;
 }
@@ -275,7 +275,7 @@ void Acpi::PowerOff(void)
 	{
 		return;
 	}
-	(void)TurnOn(); //Many computers also turn off without it.
+	(void)TurnOn(); //Many systems also turn off without it.
 	for(uint uSet = 0; uSet < 2; uSet++)
 	{
 		if(gControlPorts[uSet])

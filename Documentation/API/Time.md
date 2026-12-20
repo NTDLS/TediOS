@@ -31,4 +31,4 @@ extern "C" int ProgramMain(void)
 
 The time is the one of the clock of the PC, which is local time. It can not be set. How far it is from UTC is in the [Preferences](Preferences.md). `WAIT_FOREVER` is for timeouts, not for `Sleep()`.
 
-In a program with forms, a [Timer](../Controls/Timer.md) does something every so often.
+In an application with forms, a [Timer](../Controls/Timer.md) does something every so often.

@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Desktop: the desktop with icons and a taskbar, see Desktop.h. Start it from the shell: "desktop". Task, Exit ends it,
-        and the programs on its desktop with it.
+        and the applications on its desktop with it.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -24,7 +24,7 @@ RunForm::RunForm(Taskbar *pTaskbar)
 	this->SetShowInTaskbar(false);
 	this->SetClientSize(380, 128);
 
-	this->Prompt.SetText("The name of a program, and what it needs:");
+	this->Prompt.SetText("The application and its arguments:");
 	this->Prompt.SetLocation(12, 12);
 	this->Command.SetBounds(12, 36, 356, 24);
 	this->Error.SetForeColor(COLOR_ERROR);
@@ -59,7 +59,7 @@ void RunForm::Open(void)
 
 void RunForm::OnOk(Component *pSender)
 {
-	//The first word is the program, the rest is for it.
+	//The first word is the application, the rest is for it.
 	const char *sCommand = this->Command.Text();
 	while(*sCommand == ' ')
 	{
@@ -87,7 +87,7 @@ void RunForm::OnOk(Component *pSender)
 	if(!FindProgram(sName, sPath))
 	{
 		char sError[PROGRAM_MAX_PATH + 32];
-		snprintf(sError, sizeof(sError), "There is no program \"%s\".", sName);
+		snprintf(sError, sizeof(sError), "There is no application \"%s\".", sName);
 		this->Error.SetText(sError);
 		return;
 	}
@@ -100,7 +100,7 @@ void RunForm::OnOk(Component *pSender)
 			: (uResult == PROGRAM_NO_MEMORY) ? "There is not enough memory for it." : "It could not be started.");
 		return;
 	}
-	//printf("Desktop: started %s, program %u\n", sPath, uId);
+	//printf("Desktop: started %s, application %u\n", sPath, uId);
 	this->Close();
 	this->pTaskbar->Started(uId);
 }
@@ -117,7 +117,7 @@ extern "C" int ProgramMain(void)
 	SYSDESKTOPINFO Info;
 	if(Desktop::GetInfo(&Info))
 	{
-		printf("Desktop is running already: start programs with Task, Run...\n");
+		printf("Desktop is running already: start applications with Task, Run...\n");
 		return 1;
 	}
 	if(!Application::CreateDesktop(DesktopFiles::Color()))

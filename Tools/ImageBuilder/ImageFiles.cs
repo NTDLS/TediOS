@@ -14,17 +14,17 @@ namespace ImageBuilder
 
         public ImageFolder Root => Folders[0];
 
-        /// <summary>The files of all folders, in the order of the folders.</summary>
+        /// <summary>The files of all directories, in the order of the directories.</summary>
         public IEnumerable<ImageFile> Files => Folders.SelectMany(folder => folder.Items).OfType<ImageFile>();
 
-        /// <summary>Reads all files. The contents of the folders are combined into the root of the image.</summary>
+        /// <summary>Reads all files. The contents of the directories are combined into the root of the image.</summary>
         public ImageFiles(IEnumerable<string> sourceFolders)
         {
             var root = new ImageFolder { Name = "", DisplayName = "", Path = "", Number = 1 };
             root.Sources.AddRange(sourceFolders);
             Folders.Add(root);
 
-            //The list grows while this reads the folders.
+            //The list grows while this reads the directories.
             for (int index = 0; index < Folders.Count; index++)
             {
                 ReadFolder(Folders[index]);
@@ -57,7 +57,7 @@ namespace ImageBuilder
 
                     if (items.TryGetValue(name, out var existing))
                     {
-                        //The same folder in two places becomes one folder.
+                        //The same directory in two places becomes one directory.
                         if (!isFolder || existing is not ImageFolder same)
                         {
                             throw new ImageException($"There are two files with this name: {path}");

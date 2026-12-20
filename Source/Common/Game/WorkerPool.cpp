@@ -86,7 +86,7 @@ int WorkerPool::WorkerThread(void *pArgument)
 	{
 		while(!pPool->Go[uRound % 2].Wait())
 		{
-			YieldThread(); //CTRL+C: the program ends soon.
+			YieldThread(); //CTRL+C: the process exits soon.
 		}
 		if(pPool->bStop)
 		{
@@ -117,7 +117,7 @@ void WorkerPool::Work(void)
 	}
 }
 
-//Wakes the workers, works along with them, and waits until they are all done. Each wake is a system call that all programs
+//Wakes the workers, works along with them, and waits until they are all done. Each wake is a system call that all applications
 //	wait in line for, so there is one for all workers.
 void WorkerPool::Run(WORKPROC pProc, void *pContext, int iCount)
 {

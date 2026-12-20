@@ -78,7 +78,7 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
         {
             if(!PS2Controller::WaitForInput(false, true))
             {
-                //Like the command prompt of Windows: show that it was cancelled, and leave the line.
+                //Like the command prompt of Windows: display that it was cancelled, and leave the line.
                 for(; iPos < iLength; iPos++)
                 {
                     Console->MoveCursorForward();

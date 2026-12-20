@@ -3,8 +3,8 @@
 #define _CMD_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Cmd: the command line in a window of the desktop. It is the shell itself, on a console that a ConsoleView shows, so
-        everything works as it does without a desktop: its commands, PATH, and the programs that it starts. "Exit"
+    Cmd: the command line in a window of the desktop. It is the shell itself, on a console that a ConsoleView displays, so
+        everything works as it does without a desktop: its commands, PATH, and the applications that it starts. "Exit"
         closes the window, and closing the window ends the shell and what it runs.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -27,7 +27,7 @@ public:
 	CmdForm(void)
 	{
 		this->SetText("Cmd");
-		//No "&" in the name: Alt and a letter are for the program in the window.
+		//No "&" in the name: Alt and a letter are for the application in the window.
 		this->Bar.Add("Help")->Add("&About " TOS_APP_NAME, this, &CmdForm::OnAbout);
 		this->SetMainMenu(&this->Bar);
 		this->View.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
@@ -88,7 +88,7 @@ private:
 			this->Close(); //"Exit"
 		}
 		else{
-			this->SetText("Cmd - the shell has ended, Enter closes"); //Its text says why.
+			this->SetText("Cmd - the shell has exited, Enter closes"); //Its text says why.
 		}
 	}
 
@@ -104,7 +104,7 @@ extern "C" int ProgramMain(void)
 	{
 		return 1; //Not on a desktop.
 	}
-	Application::SetExitOnCtrlC(false); //It is for the program in the window.
+	Application::SetExitOnCtrlC(false); //It is for the application in the window.
 	CmdForm Main;
 	return Main.Start() ? Application::Run(&Main) : 1;
 }

@@ -1,6 +1,6 @@
 # Serial file transfer
 
-How `comrecv` on TediOS receives a file from `SendFile` on Windows, over a serial port. [Running](../Guide/Running.md#a-new-program-in-a-running-tedios)
+How `comrecv` on TediOS receives a file from `SendFile` on Windows, over a serial port. [Running](../Guide/Running.md#a-new-application-in-a-running-tedios)
 says how to use it. The code is in `Source/Apps/ComRecv` and `Tools/SendFile`.
 
 The line is 115,200 bits per second, 8 bits, no parity, 1 stop bit. `comrecv` listens on COM1 and COM2, and uses the first one that receives something.

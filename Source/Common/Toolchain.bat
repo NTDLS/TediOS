@@ -16,7 +16,7 @@ SET LDFLAGS=-m elf_x86_64
 SET NASMFLAGS=-f elf64
 SET CFLAGS=-m64 -std=gnu++98 -Wno-write-strings -Wformat -ffreestanding -nostdlib -fno-builtin -fno-rtti -fno-exceptions
 
-REM The kernel must not use the registers of the FPU and SSE, they belong to the program that was interrupted. And an interrupt uses
+REM The kernel must not use the registers of the FPU and SSE, they belong to the application that was interrupted. And an interrupt uses
 REM the stack right below the function that it interrupts, so that function can not keep anything there (the red zone).
 SET KERNEL_CFLAGS=%CFLAGS% -mno-red-zone -mgeneral-regs-only -DKERNEL
 

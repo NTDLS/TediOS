@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The serial ports, see "SerialPort.h". The log does not use interrupts, so that it works from the very start and while
-    the kernel is crashing. Programs need them to not lose anything that is received.
+    the kernel is crashing. Processes need them to not lose anything that is received.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -170,7 +170,7 @@ void SerialPort::Log(const char *sFormat, ...)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	For programs
+	For processes
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -213,7 +213,7 @@ bool SerialPort::Open(void)
 		return this->uOwner == CurrentProcessId();
 	}
 
-	//The last part of the log must not become a part of what the program sends.
+	//The last part of the log must not become a part of what the process sends.
 	for(uint uWait = 0; uWait < SERIAL_MAX_WAIT && !(inportb(this->uBase + SERIAL_STATUS) & SERIAL_IS_DONE); uWait++);
 
 	StopInterrupts();

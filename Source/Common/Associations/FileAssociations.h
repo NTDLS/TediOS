@@ -3,12 +3,12 @@
 #define _ASSOCIATIONS_FILEASSOCIATIONS_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Which programs open a file, from System\Associations.yaml, see Documentation/Libraries/Associations.md. It is read again each time, so a
-        change works at once. Programs themselves (.BXE) and folders are not in it.
+    Which applications open a file, from System\Associations.yaml, see Documentation/Libraries/Associations.md. It is read again each
+        time, so a change works at once. Applications themselves (.BXE) and directories are not in it.
 
-    Most programs only need OpenWith.h, which also asks the user when there is no program for a file.
+    Most applications only need OpenWith.h, which also asks the user when there is no application for a file.
 
-    A program that uses it names these in its Build.bat: BuildProgram.bat "%~dp0" NAME Forms Imaging Data Associations
+    An application that uses it names these in its Build.bat: BuildProgram.bat "%~dp0" NAME Forms Imaging Data Associations
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -26,21 +26,21 @@ namespace FileAssociations {
 	//"txt" of "C:\Notes.txt", "" if there is none.
 	const char *ExtensionOf(const char *sFile);
 
-	//The programs for a file as "name" or "[name, name]", the one that opens it first. NULL if there are none.
+	//The applications for a file as "name" or "[name, name]", the one that opens it first. NULL if there are none.
 	const DataNode *ProgramsFor(const DataDocument *pDocument, const char *sFile);
 
 	//The values of "key: value" and "key: [value, value]". A value can be without Text(). NULL after the last.
 	const DataNode *FirstValue(const DataNode *pNode);
 	const DataNode *NextValue(const DataNode *pNode, const DataNode *pValue);
 
-	//The program that a file opens with, as a complete path. sOut must have room for PROGRAM_MAX_PATH characters. False if there is none:
-	//	sWhy then has what is wrong, or is empty if there is just no program for this kind of file.
+	//The application that a file opens with, as a complete path. sOut must have room for PROGRAM_MAX_PATH characters. False if there is none:
+	//	sWhy then has what is wrong, or is empty if there is just no application for this kind of file.
 	bool Find(const char *sFile, char *sOut, char *sWhy);
 
-	//The two names are the same program: "Paint" and "C:\Apps\PAINT.BXE".
+	//The two names are the same application: "Paint" and "C:\Apps\PAINT.BXE".
 	bool SameProgram(const char *sOne, const char *sOther);
 
-	//From now on all files with the extension of sFile open with sProgram, a name or a complete path. The programs that they had stay in
+	//From now on all files with the extension of sFile open with sProgram, a name or a complete path. The applications that they had stay in
 	//	the menu. Writes the file again, without its comments. False if that did not work, with the reason in sWhy.
 	bool SetDefault(const char *sFile, const char *sProgram, char *sWhy);
 }

@@ -51,7 +51,7 @@ private:
 	int iSpeed;
 	int iScore;
 	float fStep;							//How much of the next step has passed, 0 to 1.
-	float fTime;							//Seconds since the program started, for what moves by itself.
+	float fTime;							//Seconds since the application started, for what moves by itself.
 	float fDead;							//Seconds since the end of the game.
 };
 

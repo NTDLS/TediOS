@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Calculates SHA1 hashes. Used by the programs SHA1 and HashCol.
+    Calculates SHA1 hashes. Used by the applications SHA1 and HashCol.
 
     SimpleSHA1() returns the hash of a buffer as text. The others calculate a hash in steps: SHA1Init(), then
         SHA1Update() for each part of the data, then SHA1Final().

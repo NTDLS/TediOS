@@ -3,7 +3,7 @@
 #define _WEBSERV_WEBPROGRAMS_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The part of WebSession that makes a page by running a program: "programs" in Settings.yaml. The program gets the request,
+    The part of WebSession that makes a page by running a program: "programs" in Settings.yaml. The application gets the request,
         see "Common/Web/WebRequest.h", and what it prints is the page.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -114,9 +114,9 @@ uint WebSession::RunProgram(const WEBPROGRAM *pProgram, const char *pInput, uint
 		}
 		if(uGot == PIPE_TIMEOUT || uGot == PIPE_ERROR)
 		{
-			//The destructor of Program ends it. CTRL+C ends the wait too, before the time is up.
+			//The destructor of PipedProgram terminates it. CTRL+C ends the wait too, before the time is up.
 			const bool bStopped = GetTickCount() - uStart < uLimit;
-			return this->ProgramFailed(pProgram, bStopped ? "was ended with the server" : "took too long", bStopped ? 503 : 504);
+			return this->ProgramFailed(pProgram, bStopped ? "was terminated with the server" : "took too long", bStopped ? 503 : 504);
 		}
 		pOutput->AddBytes((const char *)this->Buffer, uGot);
 		if(pOutput->Length() > WEB_MAX_PAGE || pOutput->Failed())
@@ -133,12 +133,12 @@ uint WebSession::RunProgram(const WEBPROGRAM *pProgram, const char *pInput, uint
 			{
 				return 0;
 			}
-			snprintf(sWhy, sizeof(sWhy), "ended with exit code %d", iExitCode);
+			snprintf(sWhy, sizeof(sWhy), "exited with exit code %d", iExitCode);
 			return this->ProgramFailed(pProgram, sWhy, 500);
 		case PROGRAM_CRASHED:
 			return this->ProgramFailed(pProgram, "crashed", 500);
 		case PROGRAM_KILLED:
-			return this->ProgramFailed(pProgram, "was ended", 500);
+			return this->ProgramFailed(pProgram, "was terminated", 500);
 	}
 	return this->ProgramFailed(pProgram, "could not be loaded", 503);
 }
@@ -192,7 +192,7 @@ static const char *HeaderValue(const char *sLine, const char *sName)
 	return sLine;
 }
 
-//What the program printed: headers, an empty line and the page. Text without headers is from a program that knows nothing of
+//What the application printed: headers, an empty line and the page. Text without headers is from an application that knows nothing of
 //	the web, like IPCONFIG.
 bool WebSession::SendOutput(const WEBPROGRAM *pProgram, WebText *pOutput)
 {

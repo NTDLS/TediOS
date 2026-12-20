@@ -39,7 +39,7 @@ class PaintView : public ImageBox {
 public:
 	PaintView(Drawing *pDrawing);
 
-	void Refresh(void);			//Shows what changed in the drawing. After everything that changes it.
+	void Refresh(void);			//Displays what changed in the drawing. After everything that changes it.
 	void Stop(void);			//Ends what is being drawn now.
 
 	uint uTool;					//TOOL_*

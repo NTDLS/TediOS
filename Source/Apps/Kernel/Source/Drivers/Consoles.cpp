@@ -8,7 +8,7 @@
     The console in front owns the screen: its text is in video memory, or it is in graphics mode. The others write to
         their own copy. A switch takes the old one off the screen (a graphics console copies the screen first) and puts
         the new one on it. It runs in the "Consoles" thread, which RequestSwitch() wakes.
-    gConsoles is a table that grows. A console is made when a program is started, and freed when its program
+    gConsoles is a table that grows. A console is made when a process is started, and freed when its process
         ends, see Consoles.h. Only threads of the first CPU change the table, and nothing in between waits.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -83,7 +83,7 @@ TextConsole *CurrentTextConsole(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//On a desktop, its programs never own the keyboard, mouse or screen: they wait as if they were in the background.
+//On a desktop, its processes never own the keyboard, mouse or screen: they wait as if they were in the background.
 bool Consoles::IsFront(void)
 {
 	return !Scheduler::CanWait() || (Current() == gFront && !gFront->pDesktop);
@@ -143,7 +143,7 @@ VCONSOLE *Consoles::Allocate(void)
 	return pConsole;
 }
 
-//Only for a console that is not in front, and whose program ended.
+//Only for a console that is not in front, and whose process exited.
 static void FreeConsole(VCONSOLE *pConsole)
 {
 	Consoles::StopGraphics(pConsole);
@@ -188,7 +188,7 @@ void Consoles::RequestSwitch(uint uIndex)
 
 void Consoles::Break(void)
 {
-	//On a desktop, the program that is looked at: the one of the active window, which may have a console of its own.
+	//On a desktop, the process that is looked at: the one of the active window, which may have a console of its own.
 	VCONSOLE *pConsole = gFront;
 	PROCESS *pProcess = gFront->pForeground;
 	const uint uActive = Desktops::ActiveProgram(gFront);
@@ -403,7 +403,7 @@ static void Switch(VCONSOLE *pNew)
 	{
 		pOld->bPointer = Graphics->IsPointerShown();
 		Graphics->ShowPointer(false);
-		//Without memory, the program gets an empty screen back. A desktop draws itself again.
+		//Without memory, the process gets an empty screen back. A desktop draws itself again.
 		pOld->pSaved = pOld->pDesktop ? NULL : (byte *)malloc(Graphics->ScreenBytes());
 		if(pOld->pSaved)
 		{
@@ -428,7 +428,7 @@ static void Switch(VCONSOLE *pNew)
 		Graphics->ShowPointer(pNew->bPointer);
 	}
 	else{
-		pNew->uGraphicsWidth = 0; //The mode could not be set again: the program gets text mode.
+		pNew->uGraphicsWidth = 0; //The mode could not be set again: the process gets text mode.
 		pNew->Text.Attach();
 	}
 	if(pNew->pSaved)
@@ -440,10 +440,10 @@ static void Switch(VCONSOLE *pNew)
 	Serial->Log("Console %u is in front", pNew->uIndex);
 	if(!pOld->bInUse && pOld != &gShellConsole)
 	{
-		FreeConsole(pOld); //Its program ended while it was in front.
+		FreeConsole(pOld); //Its process exited while it was in front.
 	}
 	Scheduler::WakeAll(&gFrontQueue);
-	PS2Controller::WakeWaiters(); //Programs that wait for input look again whether they are in front.
+	PS2Controller::WakeWaiters(); //Processes that wait for input look again whether they are in front.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

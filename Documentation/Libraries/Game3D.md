@@ -1,7 +1,7 @@
 # Game3D: objects made of triangles
 
 `Source/Common/Game3D`: meshes with textures, light and a camera. The CPUs do all the work, in bands of the picture. Name
-`Forms Imaging Game Game3D` in the `Build.bat`. This is nearly the program `cube`, and `demo3d` is a larger example.
+`Forms Imaging Game Game3D` in the `Build.bat`. This is nearly the application `cube`, and `demo3d` is a larger example.
 
 ```cpp
 #include "../../../Common/STDLib.H"
@@ -99,10 +99,10 @@ this->Model.Fit(2.0f);
 - The file has the shape and the places in the texture. Load the picture itself with a [Texture](Game.md#texture).
 - A mesh has one texture: materials (`.mtl` files) are skipped, and so are groups, lines and curves. There is no animation.
 - A file without normals gets them: edges of less than 60 degrees look round, the others sharp.
-- Faces with more than three corners become triangles. Faces with a dent in them can come out wrong: let the 3D program make triangles.
+- Faces with more than three corners become triangles. Faces with a dent in them can come out wrong: let the 3D application make triangles.
 - In the file Z goes towards the viewer, and here away. Loading turns that around, so the model is not a mirror image.
 
-The program `modelview` shows any OBJ file.
+The application `modelview` displays any OBJ file.
 
 ## Vector3 and Matrix3D
 

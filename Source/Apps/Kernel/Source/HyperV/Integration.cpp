@@ -56,7 +56,7 @@ typedef struct _tag_Service_Negotiate {
 typedef struct _tag_Service_Shutdown {
 	uint uReason;
 	uint uTimeout;					//In seconds.
-	uint uAction;					//Bit 0: also if a program does not want to. The rest is SHUTDOWN_*.
+	uint uAction;					//Bit 0: also if a process does not want to. The rest is SHUTDOWN_*.
 } SERVICESHUTDOWN;
 
 #define SHUTDOWN_OFF				0

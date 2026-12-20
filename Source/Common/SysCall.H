@@ -3,17 +3,17 @@
 #define _COMMON_SYSCALL_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The contract between the kernel and the programs it runs.
+    The contract between the kernel and the processes it runs.
 
-    A program calls the kernel with the instruction "syscall":
+    A process calls the kernel with the instruction "syscall":
         EAX = SYS_* number, RSI/RDX/R10/R8/R9 = parameters, result is returned in RAX. RCX and R11 are lost, the processor
-        uses them. SysCall() in Start.asm of the program does this.
+        uses them. SysCall() in Start.asm of the application does this.
 
-    Programs run in user mode (ring 3), which gives these rules:
-        - The kernel never calls back into a program.
+    Processes run in user mode (ring 3), which gives these rules:
+        - The kernel never calls back into a process.
         - The kernel never returns pointers to its own data, it fills in a buffer supplied by the caller.
-        - Programs cannot use privileged instructions or I/O ports, or touch memory that is not theirs.
-            The kernel ends a program that tries.
+        - Processes cannot use privileged instructions or I/O ports, or touch memory that is not theirs.
+            The kernel terminates a process that tries.
 
     Increment SYSCALL_VERSION when changing any number, parameter or structure in this file.
 */
@@ -49,7 +49,7 @@ enum SYSCALLNUMBER {
 	SYS_SCREEN_READ,			//(void *pOut, uint uBytes) -> bool
 	SYS_SCREEN_WRITE,			//(const void *pIn, uint uBytes) -> bool
 
-	//Graphics. Every program starts in text mode, and the kernel returns to it when the program ends or starts another one.
+	//Graphics. Every process starts in text mode, and the kernel returns to it when the process exits or starts another one.
 	//	Text that is printed in graphics mode becomes visible after that.
 	SYS_GRAPHICS_GETMODE,		//(uint uIndex, GRAPHICSMODE *pOut) -> bool, false if there are no more modes
 	SYS_GRAPHICS_START,			//(uint uWidth, uint uHeight) -> bool, only the sizes of SYS_GRAPHICS_GETMODE
@@ -57,51 +57,51 @@ enum SYSCALLNUMBER {
 	SYS_GRAPHICS_DRAW,			//(const GRAPHICSIMAGE *pImage) -> bool, false in text mode or if it does not fit on the screen
 	SYS_GRAPHICS_GETFONT,		//(void *pOut) -> bool, the font of the BIOS, GRAPHICS_FONT_BYTES in size
 
-	//Desktops and windows, see "Documentation/Forms/Design.md". A program belongs to the desktop of the program that
-	//	started it. Programs use the Forms library, not these.
-	SYS_DESKTOP_CREATE,			//(uint uWidth, uint uHeight, uint uColor) -> bool. Turns the console of this program into a
+	//Desktops and windows, see "Documentation/Forms/Design.md". A process belongs to the desktop of the process that
+	//	started it. Processes use the Forms library, not these.
+	SYS_DESKTOP_CREATE,			//(uint uWidth, uint uHeight, uint uColor) -> bool. Turns the console of this process into a
 								//	desktop, in a size of SYS_GRAPHICS_GETMODE. False if it is on a desktop already.
-	SYS_DESKTOP_GETINFO,		//(SYSDESKTOPINFO *pOut) -> bool, false if this program is on no desktop.
-	SYS_DESKTOP_LIST,			//(SYSWINDOWINFO *pOut, uint uMaxCount) -> number of windows on the desktop of this program,
+	SYS_DESKTOP_GETINFO,		//(SYSDESKTOPINFO *pOut) -> bool, false if this process is on no desktop.
+	SYS_DESKTOP_LIST,			//(SYSWINDOWINFO *pOut, uint uMaxCount) -> number of windows on the desktop of this process,
 								//	from the top down, also those that did not fit.
 	SYS_DESKTOP_SETWORKAREA,	//(int iX, int iY, uint uWidth, uint uHeight) -> bool. For the owner of the desktop: the
 								//	part of the screen that maximized windows get, all but the taskbar.
 	SYS_WINDOW_CREATE,			//(const WINDOWCREATE *pIn) -> the handle of a new window, 0 if it failed. It is hidden.
 	SYS_WINDOW_DESTROY,			//(uint uWindow) -> bool
 	SYS_WINDOW_SETBOUNDS,		//(uint uWindow, int iX, int iY, uint uWidth, uint uHeight) -> bool. A new size keeps the
-								//	pixels at the top left, and it is shown in that size when it is drawn.
+								//	pixels at the top left, and it is displayed in that size when it is drawn.
 	SYS_WINDOW_SETSTATE,		//(uint uWindow, uint uState) -> bool, WINDOWSTATE_*. Also for the owner of the desktop.
 	SYS_WINDOW_SETTITLE,		//(uint uWindow, const char *sTitle) -> bool
 	SYS_WINDOW_ACTIVATE,		//(uint uWindow) -> bool. To the top of its layer, it gets the keys. For any window of the
-								//	desktop that this program is on, a minimized one is shown again.
+								//	desktop that this process is on, a minimized one is displayed again.
 	SYS_WINDOW_GETPIXELS,		//(uint uWindow) -> address of the pixels of the window, uWidth * uHeight of 0x00RRGGBB. The
 								//	kernel uses the same memory. It moves when the window gets a new size.
-	SYS_WINDOW_DRAW,			//(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight) -> bool. Shows a part of the
-								//	window, after the program has changed its pixels.
+	SYS_WINDOW_DRAW,			//(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight) -> bool. Displays a part of the
+								//	window, after the process has changed its pixels.
 	SYS_WINDOW_WAITEVENT,		//(WINDOWEVENT *pOut, uint uTimeout) -> bool, false if the time was up or CTRL+C came.
-								//	For all windows of this program.
+								//	For all windows of this process.
 
 	//Keyboard:
 	SYS_KBD_GETTEXT,			//(char *sOut, int iMaxSize, int *iOutSize) -> bool, false if CTRL+C cancelled it
 	SYS_KBD_GETKEY,				//(KEYPRESS *pOut, bool bWait) -> bool, false if no key has been pressed and bWait is false
 	SYS_KBD_GETBREAK,			//() -> bool, CTRL+C has been pressed
 	SYS_KBD_SETBREAK,			//(bool bValue) -> previous value
-	SYS_KBD_GETSTATE,			//(KEYSTATE *pOut) -> bool, the keys that are down now. False, and no keys, if another program has the
+	SYS_KBD_GETSTATE,			//(KEYSTATE *pOut) -> bool, the keys that are down now. False, and no keys, if another process has the
 								//	keyboard: its console must be in front, or on a desktop, the active window must be its own.
 
 	//Mouse, only in graphics mode:
-	SYS_MOUSE_SHOWPOINTER,		//(bool bShow) -> bool, false if there is no mouse. Every program starts without the pointer.
+	SYS_MOUSE_SHOWPOINTER,		//(bool bShow) -> bool, false if there is no mouse. Every process starts without the pointer.
 	SYS_MOUSE_GETEVENT,			//(MOUSEEVENT *pOut) -> bool, false if nothing has happened. Does not wait.
 	SYS_MOUSE_CAPTURE,			//(bool bCapture) -> bool. Hides the pointer and keeps it where it is, for SYS_MOUSE_GETMOTION. Only for the
-								//	program that has the keyboard, see SYS_KBD_GETSTATE. Ends when another window or console gets it.
+								//	process that has the keyboard, see SYS_KBD_GETSTATE. Ends when another window or console gets it.
 	SYS_MOUSE_GETMOTION,		//(MOUSEMOTION *pOut) -> bool, how far the mouse moved since the last time. False when it is not captured
 								//	(anymore).
 
-	SYS_INPUT_WAIT,				//() Waits for a key or a mouse event, which the program can then get without waiting.
+	SYS_INPUT_WAIT,				//() Waits for a key or a mouse event, which the process can then get without waiting.
 								//	Also returns when CTRL+C has been pressed, see SYS_KBD_GETBREAK.
 
-	//Serial ports, 0 is COM1. The log of the kernel stops while a program uses COM1. The kernel closes the ports when the
-	//	program ends or starts another one.
+	//Serial ports, 0 is COM1. The log of the kernel stops while a process uses COM1. The kernel closes the ports when the
+	//	process exits or starts another one.
 	SYS_SERIAL_OPEN,			//(uint uPort) -> bool, false if there is no such port
 	SYS_SERIAL_CLOSE,			//(uint uPort)
 	SYS_SERIAL_READ,			//(uint uPort, void *pOut, uint uBytes) -> bytes read. Does not wait.
@@ -135,13 +135,14 @@ enum SYSCALLNUMBER {
 								//	see "Common/SFSFormat.H". At most SFS_MAX_READ_BLOCKS. Block 0 has the size of a block.
 	SYS_SFS_GETCHANGES,			//(const char *sPath) -> a number that changes when anything is written to the disk
 
-	SYS_SFS_REPAIR,				//(const char *sPath, SFSREPAIR *pInOut) -> bool, changes the map, a folder entry or a block of a disk
+	SYS_SFS_REPAIR,				//(const char *sPath, SFSREPAIR *pInOut) -> bool, changes the map, a directory entry or a block of a disk
 								//	directly, see "Common/SFSFormat.H". Refused while a file on the disk is open.
 	SYS_SFS_RECOVER,			//(ushort uChannel, ushort uDisk, bool bWrite) -> bool. Makes the superblock of a disk again, from what
 								//	else is on it. Without bWrite, only says if a disk without a letter needs it and if it can be done.
-	SYS_SFS_MOVE,				//(const char *sPath, SFSMOVE *pInOut) -> bool, moves blocks of a file or folder to free ones, see "SFSFormat.H"
+	SYS_SFS_MOVE,				//(const char *sPath, SFSMOVE *pInOut) -> bool, moves blocks of a file or directory to free ones,
+								//	see "SFSFormat.H"
 
-	//Files and folders. Paths look like "C:\Folder\File.txt", and always start at the root folder.
+	//Files and directories. Paths look like "C:\Folder\File.txt", and always start at the root directory.
 	//New calls for disks and files go before SYS_DIR_READ: the kernel locks the disks for all from SYS_ATA_GETCHANNELCOUNT to there.
 	SYS_FILE_OPEN,				//(const char *sPath, uint uMode) -> handle, or 0 if it failed
 	SYS_FILE_CLOSE,				//(uint uHandle) -> bool
@@ -149,74 +150,74 @@ enum SYSCALLNUMBER {
 	SYS_FILE_WRITE,				//(uint uHandle, const void *pIn, uint uBytes) -> bytes written, less than uBytes if it failed
 	SYS_FILE_SEEK,				//(uint uHandle, uint uPosition) -> bool, not past the end of the file
 	SYS_FILE_SETSIZE,			//(uint uHandle, uint uSize) -> bool, makes an open file smaller. Needs FILE_WRITE.
-	SYS_FILE_GETINFO,			//(const char *sPath, SYSFILEINFO *pOut) -> bool, also for folders
+	SYS_FILE_GETINFO,			//(const char *sPath, SYSFILEINFO *pOut) -> bool, also for directories
 	SYS_FILE_DELETE,			//(const char *sPath) -> bool
 	SYS_DIR_CREATE,				//(const char *sPath) -> bool
 	SYS_DIR_DELETE,				//(const char *sPath) -> bool, only if it is empty
-	SYS_FILE_RENAME,			//(const char *sFrom, const char *sTo) -> bool, renames or moves a file or folder
+	SYS_FILE_RENAME,			//(const char *sFrom, const char *sTo) -> bool, renames or moves a file or directory
 								//	Only on the same disk, and never into a file that exists.
-	SYS_FILE_SETTIME,			//(const char *sPath, const SYSFILETIME *pModified) -> bool, when a file or folder was changed
+	SYS_FILE_SETTIME,			//(const char *sPath, const SYSFILETIME *pModified) -> bool, when a file or directory was changed
 	SYS_DIR_READ,				//(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount) -> count, 0 at the end
 								//	Start with *uPosition = 0, the kernel updates it. Returns FILE_ERROR if it failed.
 
-	//Programs:
+	//Processes:
 	SYS_PROGRAM_RUN,			//(const char *sPath, const char *sArguments, int *pExitCode) -> PROGRAMRESULT, returns when the
-								//	program ends
+								//	process exits
 	SYS_PROGRAM_GETARGUMENTS,	//(char *sOut, uint uMaxSize), the text that SYS_PROGRAM_RUN was called with
-	SYS_PROGRAM_GETPATH,		//(char *sOut, uint uMaxSize), the file of the running program, like "C:\APPS\FILEMAN.BXE".
-	SYS_PROGRAM_GETFOLDER,		//(char *sOut, uint uMaxSize), the current folder, like "C:\Folder". Empty if it has none.
-	SYS_PROGRAM_SETFOLDER,		//(const char *sPath) -> bool, a complete path of a folder that exists.
-								//	A program starts in the current folder of the program that started it.
+	SYS_PROGRAM_GETPATH,		//(char *sOut, uint uMaxSize), the file of the process, like "C:\APPS\FILEMAN.BXE".
+	SYS_PROGRAM_GETFOLDER,		//(char *sOut, uint uMaxSize), the current directory, like "C:\Folder". Empty if it has none.
+	SYS_PROGRAM_SETFOLDER,		//(const char *sPath) -> bool, a complete path of a directory that exists.
+								//	A process starts in the current directory of the process that started it.
 	SYS_PROGRAM_START,			//(const char *sPath, const char *sArguments, uint *pId) -> PROGRAMRESULT, PROGRAM_EXITED
 								//	if it started. It runs at the same time, on a console of its own: see SYS_PROGRAM_SHOW.
-	SYS_PROGRAM_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROGRAMRESULT of the program when it ended,
+	SYS_PROGRAM_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROGRAMRESULT of the process when it exited,
 								//	PROGRAM_RUNNING if the time was up or CTRL+C came first. PROGRAM_NOT_FOUND once the
-								//	kernel has freed a started program: wait before it ends to get its result.
-	SYS_PROGRAM_KILL,			//(uint uId) -> bool. Ends the program, and the programs that it runs and waits for. For a
-								//	program that ended and whose console this one hosts: throws that away.
-	SYS_PROGRAM_SHOW,			//(uint uId) -> bool. Brings the console of the program to the front, false if there is no
-								//	such program. Alt+F1 goes back to the console of the shell.
-	SYS_PROGRAM_LIST,			//(PROGRAMINFO *pOut, uint uMaxCount) -> number of programs, also those that did not fit.
-								//	Nothing is kept of a program that has ended.
-	SYS_PROGRAM_GETID,			//() -> the id of this program.
+								//	kernel has freed a started process: wait before it exits to get its result.
+	SYS_PROGRAM_KILL,			//(uint uId) -> bool. Terminates the process, and the processes that it runs and waits for. For a
+								//	process that exited and whose console this one hosts: throws that away.
+	SYS_PROGRAM_SHOW,			//(uint uId) -> bool. Brings the console of the process to the front, false if there is no
+								//	such process. Alt+F1 goes back to the console of the shell.
+	SYS_PROGRAM_LIST,			//(PROGRAMINFO *pOut, uint uMaxCount) -> number of processes, also those that did not fit.
+								//	Nothing is kept of a process that has exited.
+	SYS_PROGRAM_GETID,			//() -> the id of this process.
 
-	//Hosted consoles: a program that shows the console of another one in its window, like Cmd. Programs use the
-	//	ConsoleView of the Forms library, not these. uId is the program that SYS_CONSOLE_START started, only its host can
-	//	use these. When the host ends, so does that program.
+	//Hosted consoles: a process that displays the console of another one in its window, like Cmd. Processes use the
+	//	ConsoleView of the Forms library, not these. uId is the process that SYS_CONSOLE_START started, only its host can
+	//	use these. When the host ends, so does that process.
 	SYS_CONSOLE_START,			//(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions) ->
-								//	PROGRAMRESULT, like SYS_PROGRAM_START, but this program is the host of its console. A program
+								//	PROGRAMRESULT, like SYS_PROGRAM_START, but this process is the host of its console. A process
 								//	on it that uses graphics gets the whole screen until it stops. pOptions can be NULL.
 	SYS_CONSOLE_GETINFO,		//(uint uId, SYSCONSOLEINFO *pOut) -> bool. After this, the next change of the console posts
 								//	a WINDOWEVENT_CONSOLE. False once it was killed, its text is gone then.
 	SYS_CONSOLE_READ,			//(uint uId, uint uLine, uint uCount, ushort *pOut) -> bool. Lines as SYSCONSOLEINFO counts
 								//	them, uWidth characters each: the low byte is the character, the high one its colors.
 	SYS_CONSOLE_SENDKEY,		//(uint uId, const KEYPRESS *pKey) -> bool, false if it ended or does not read its keys.
-	SYS_CONSOLE_BREAK,			//(uint uId) -> bool. CTRL+C, for the program that runs on the console now.
+	SYS_CONSOLE_BREAK,			//(uint uId) -> bool. CTRL+C, for the process that runs on the console now.
 	SYS_CONSOLE_WAIT,			//(uint uId, uint uTimeout) -> bool. Waits for the next change after SYS_CONSOLE_GETINFO, for a
 								//	host without windows. False if the time was up, CTRL+C came, or there is no such console.
 
-	//Threads of a program. They share its memory, files and console, and run on all CPUs at once. Use CreateThread()
+	//Threads of a process. They share its memory, files and console, and run on all CPUs at once. Use CreateThread()
 	//	and the MUTEX and EVENT of "Common/Program/API.h", which only make these calls when a thread has to wait.
 	SYS_THREAD_CREATE,			//(void *pEntry, void *pStack, void *pArgument, uint *pId) -> bool. The thread starts at
 								//	the entry address, with rsp at the stack address and the argument in rdi, like a function
-								//	that was called with it. The program provides the stack.
-	SYS_THREAD_EXIT,			//(int iExitCode), ends this thread. The program ends when its last thread did, or when
+								//	that was called with it. The process provides the stack.
+	SYS_THREAD_EXIT,			//(int iExitCode), ends this thread. The process exits when its last thread did, or when
 								//	any thread calls SYS_PROGRAM_EXIT or crashes.
 	SYS_THREAD_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROGRAMRESULT: PROGRAM_EXITED once the
 								//	thread ended, then its id is gone. PROGRAM_RUNNING if the time was up or CTRL+C came,
-								//	PROGRAM_NOT_FOUND if this program has no such thread.
+								//	PROGRAM_NOT_FOUND if this process has no such thread.
 	SYS_THREAD_GETID,			//() -> the id of this thread, unique in the whole system.
 	SYS_THREAD_WAITON,			//(const uint *pAddress, uint uExpected, uint uTimeout) -> WAITON_*. Waits until
 								//	SYS_THREAD_WAKE for the address, if it still holds uExpected. A wake can also come
 								//	for another address: check again.
-	SYS_THREAD_WAKE,			//(const uint *pAddress), wakes every thread of this program that waits on the address.
+	SYS_THREAD_WAKE,			//(const uint *pAddress), wakes every thread of this process that waits on the address.
 	SYS_THREAD_YIELD,			//(), gives the rest of the time slice to another thread that is ready.
 	SYS_THREAD_CPUCOUNT,		//() -> the number of CPUs that run threads, 1 or more. That many threads can run at once.
 	SYS_CPU_GETINFO,			//(SYSCPUINFO *pOut, uint uMaxCount) -> number of CPUs, also those that did not fit. Two calls tell
 								//	how busy each one was in between: what it was not idle.
-	SYS_CPU_GETFEATURES,		//() -> CPUFEATURE_*, what a program may use.
+	SYS_CPU_GETFEATURES,		//() -> CPUFEATURE_*, what a process may use.
 
-	//Environment variables, like PATH. Each program has its own, and starts with a copy of those of the program that
+	//Environment variables, like PATH. Each process has its own, and starts with a copy of those of the process that
 	//	started it. Names are not case sensitive.
 	SYS_ENV_GET,				//(const char *sName, char *sOut, uint uMaxSize) -> bool, false if there is no such variable
 	SYS_ENV_SET,				//(const char *sName, const char *sValue) -> bool, an empty value removes it
@@ -225,7 +226,7 @@ enum SYSCALLNUMBER {
 
 	//Network: TCP/IP over the first network card that is found. An IP address is a uint with its 4 numbers as the bytes
 	//	in memory order, so 10.0.0.1 is 0x0100000A. Ports are normal numbers. A timeout is in milliseconds, and every
-	//	wait also stops when CTRL+C is pressed. Connections are closed when the program that opened them ends.
+	//	wait also stops when CTRL+C is pressed. Connections are closed when the process that opened them exits.
 	SYS_NET_GETINFO,			//(SYSNETINFO *pOut) -> bool, false if there is no network card
 	SYS_NET_CONFIGURE,			//(const SYSNETINFO *pIn) -> bool, sets uIp, uMask, uGateway and uDns
 								//	With uIp 0, asks DHCP and waits up to 10 seconds for an address. False if none came.
@@ -252,29 +253,29 @@ enum SYSCALLNUMBER {
 	//System:
 	SYS_RANDOM_GET,				//(void *pOut, uint uBytes), random numbers that nobody can guess, for keys.
 	SYS_REBOOT,					//() Does not return.
-	SYS_EXIT,					//(int iExitCode) Ends the program, does not return.
-	SYS_ABORT,					//(const char *sReason) Ends the program as crashed, does not return.
+	SYS_EXIT,					//(int iExitCode) Terminates the process, does not return.
+	SYS_ABORT,					//(const char *sReason) Terminates the process as crashed, does not return.
 
 	//Desktop:
-	SYS_DESKTOP_JOIN,			//(bool bJoin) -> bool, false if no desktop runs. With bJoin, a program that is on no
+	SYS_DESKTOP_JOIN,			//(bool bJoin) -> bool, false if no desktop runs. With bJoin, a process that is on no
 								//	desktop gets on the one that runs, else it only looks.
 
-	//Pipes: a program whose text goes to the program that started it. Use PipedProgram, not these.
+	//Pipes: a process whose text goes to the process that started it. Use PipedProgram, not these.
 	SYS_PIPE_START,				//(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)
 								//	-> PROGRAMRESULT, like SYS_PROGRAM_START. At most PIPE_MAX_INPUT bytes, for SYS_PIPE_GETINPUT.
-	SYS_PIPE_READ,				//(uint uId, void *pOut, uint uBytes, uint uTimeout) -> bytes read, 0 when the program ended
+	SYS_PIPE_READ,				//(uint uId, void *pOut, uint uBytes, uint uTimeout) -> bytes read, 0 when the process exited
 								//	and all was read, PIPE_TIMEOUT if the time was up or CTRL+C came, or PIPE_ERROR.
 	SYS_PIPE_CLOSE,				//(uint uId, int *pExitCode) -> PROGRAMRESULT, PROGRAM_RUNNING if it had not ended: this ends it.
-	SYS_PIPE_GETINPUT			//(void *pOut, uint uBytes) -> bytes, 0 at the end. For the program that was started.
+	SYS_PIPE_GETINPUT			//(void *pOut, uint uBytes) -> bytes, 0 at the end. For the process that was started.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Program image header. Every program file starts with this, see Start.asm of the program.
+//Process image header. Every application file starts with this, see Start.asm of the application.
 
 #define PROGRAM_MAGIC			0x49444554u	//"TEDI"
-#define PROGRAM_LOAD_ADDRESS	0x00200000u	//Must match link.ld of the program. The kernel is below it.
+#define PROGRAM_LOAD_ADDRESS	0x00200000u	//Must match link.ld of the application. The kernel is below it.
 #define PROGRAM_LIMIT_ADDRESS	0x00400000u	//The memory manager owns everything from here up.
-#define PROGRAM_STACK_SIZE		0x00010000u	//The stack is at the top of the program area, below PROGRAM_LIMIT_ADDRESS.
+#define PROGRAM_STACK_SIZE		0x00010000u	//The stack is at the top of the application area, below PROGRAM_LIMIT_ADDRESS.
 
 #define MEMORY_PAGE_SIZE		4096u
 #define PROGRAM_HEAP_ADDRESS	0x8000000000ull	//512 GB. Physical memory is mapped below this address.
@@ -284,61 +285,61 @@ enum SYSCALLNUMBER {
 
 typedef struct _tag_Program_Header {
 	uint uMagic;				//PROGRAM_MAGIC. This and the version stay at the start, also when the rest changes.
-	uint uVersion;				//SYSCALL_VERSION the program was built with.
+	uint uVersion;				//SYSCALL_VERSION the application was built with.
 	uint uFlags;				//PROGRAMFLAG_*
 	uint uReserved;				//0. The addresses are at a multiple of 8.
 	uintptr_t uLoadAddress;		//PROGRAM_LOAD_ADDRESS
 	uintptr_t uBSSAddress;		//End of the data in the file, start of the memory to clear.
-	uintptr_t uEndAddress;		//End of the memory used by the program.
+	uintptr_t uEndAddress;		//End of the memory used by the process.
 	uintptr_t uEntryAddress;	//void Entry(void), must end with SYS_EXIT.
 } PROGRAMHEADER, *LPPROGRAMHEADER;
 
-#define PROGRAMFLAG_WINDOWS		0x0001	//It uses the Forms library: it has windows on a desktop, and no text to show.
+#define PROGRAMFLAG_WINDOWS		0x0001	//It uses the Forms library: it has windows on a desktop, and no text to display.
 
-#define PROGRAM_EXTENSION		".BXE" //Binary executable: the programs of TediOS.
+#define PROGRAM_EXTENSION		".BXE" //Binary executable: the applications of TediOS.
 #define PROGRAM_MAX_ARGUMENTS	512	//Including the terminating null.
-#define PROGRAM_MAX_PATH		512	//Including the terminating null, for paths and the current folder.
-#define ENV_MAX_SIZE			2048	//All the variables of a program together, as "NAME=value" and a null for each.
+#define PROGRAM_MAX_PATH		512	//Including the terminating null, for paths and the current directory.
+#define ENV_MAX_SIZE			2048	//All the variables of a process together, as "NAME=value" and a null for each.
 #define ENV_MAX_NAME			32		//Including the terminating null.
 
 enum PROGRAMRESULT {
 	PROGRAM_EXITED = 0,
-	PROGRAM_CRASHED,			//The kernel has already shown why.
+	PROGRAM_CRASHED,			//The kernel has already displayed why.
 
-	//The program was not started:
+	//The process was not started:
 	PROGRAM_FILE_ERROR,			//See SYS_SFS_GETERROR.
-	PROGRAM_INVALID,			//The file is not a program, or it is damaged.
+	PROGRAM_INVALID,			//The file is not an application, or it is damaged.
 	PROGRAM_WRONG_VERSION,		//It was built with another SYSCALL_VERSION.
 	PROGRAM_NO_MEMORY,
 
 
 	PROGRAM_KILLED,				//SYS_PROGRAM_KILL ended it.
 	PROGRAM_RUNNING,			//SYS_PROGRAM_WAIT: it has not ended yet.
-	PROGRAM_NOT_FOUND			//SYS_PROGRAM_WAIT and SYS_PROGRAM_KILL: there is no program with that id.
+	PROGRAM_NOT_FOUND			//SYS_PROGRAM_WAIT and SYS_PROGRAM_KILL: there is no process with that id.
 };
 
 enum WAITONRESULT {
 	WAITON_WOKEN = 0,			//Or the value was not uExpected anymore.
 	WAITON_TIMEOUT,
-	WAITON_INTERRUPTED			//CTRL+C, or the program is ending.
+	WAITON_INTERRUPTED			//CTRL+C, or the process is exiting.
 };
 
 #define PROGRAMINFO_PATH		128	//The path is cut off at this size, including the terminating null.
 
 enum PROGRAMSTATE {
 	PROGRAMSTATE_RUNNING = 0,	//Or ready to run.
-	PROGRAMSTATE_WAITING		//For input, the network, a disk, time, or a program that it runs.
+	PROGRAMSTATE_WAITING		//For input, the network, a disk, time, or a process that it runs.
 };
 
 typedef struct _tag_Program_Info {
 	uint uId;
-	uint uParentId;				//The program that started it, 0 for the kernel.
+	uint uParentId;				//The process that started it, 0 for the kernel.
 
 	uint uState;				//PROGRAMSTATE_*
 	uint uCpu;					//The CPU that runs it, or ran it last. 0 is the first one.
 	uint uCpuTime;				//Milliseconds it has run, all of its threads together.
 	uint uThreads;
-	ui64 uMemory;				//Bytes of the program, its stack and its heap.
+	ui64 uMemory;				//Bytes of the process, its stack and its heap.
 	char sPath[PROGRAMINFO_PATH];
 } PROGRAMINFO;
 
@@ -416,9 +417,9 @@ typedef struct _tag_Sys_Console_Info {
 	ushort uY;
 	uint uFirstLine;	//The oldest line that can still be read.
 	uint uTopLine;		//The first line of its screen, the last one is uTopLine + uHeight - 1.
-	bool bCursor;		//The cursor is shown.
-	bool bGraphics;		//A program on it uses graphics: it has the whole screen. SYS_PROGRAM_SHOW goes back to it.
-	uint uResult;		//PROGRAM_RUNNING, or how the program ended: PROGRAMRESULT.
+	bool bCursor;		//The cursor is displayed.
+	bool bGraphics;		//A process on it uses graphics: it has the whole screen. SYS_PROGRAM_SHOW goes back to it.
+	uint uResult;		//PROGRAM_RUNNING, or how the process exited: PROGRAMRESULT.
 	int iExitCode;		//Once it ended.
 } SYSCONSOLEINFO, *LPSYSCONSOLEINFO;
 
@@ -429,7 +430,7 @@ typedef struct _tag_Sys_Console_Info {
 typedef struct _tag_Sys_Console_Start {
 	ushort uWidth;		//The size of its screen, 0 for that of the first console. At most CONSOLE_MAX_CELLS together.
 	ushort uHeight;
-	bool bTextOnly;		//It is not on this computer, like over the network: programs on it can not start graphics. The host
+	bool bTextOnly;		//It is not on this system, like over the network: processes on it can not start graphics. The host
 						//	gets no WINDOWEVENT_CONSOLE, use SYS_CONSOLE_WAIT.
 } SYSCONSOLESTART;
 
@@ -575,7 +576,7 @@ typedef struct _tag_Graphics_Image {
 //Flags of a window.
 #define WINDOW_BOTTOM			0x0001	//Always below the others, like the background of Desktop.
 #define WINDOW_TOPMOST			0x0002	//Always above the others, like the taskbar.
-#define WINDOW_NOTASKBAR		0x0004	//Not shown on the taskbar, for dialogs and menus.
+#define WINDOW_NOTASKBAR		0x0004	//Not displayed on the taskbar, for dialogs and menus.
 #define WINDOW_NOACTIVATE		0x0008	//A click does not take the keys from the active window, like the taskbar.
 
 //States of a window. Only normal and maximized ones can be seen.
@@ -587,7 +588,7 @@ typedef struct _tag_Graphics_Image {
 typedef struct _tag_Desktop_Info {
 	uint uWidth;		//Of the screen, in pixels.
 	uint uHeight;
-	uint uOwnerId;		//The program that created it.
+	uint uOwnerId;		//The process that created it.
 	int iWorkX;			//The work area: what a maximized window gets, see SYS_DESKTOP_SETWORKAREA.
 	int iWorkY;
 	uint uWorkWidth;
@@ -605,7 +606,7 @@ typedef struct _tag_Window_Create {
 
 typedef struct _tag_Window_Info {
 	uint uWindow;		//Its handle.
-	uint uProgramId;	//The program it belongs to.
+	uint uProgramId;	//The process it belongs to.
 	int iX;
 	int iY;
 	uint uWidth;
@@ -624,9 +625,9 @@ typedef struct _tag_Window_Info {
 #define WINDOWEVENT_STATE		6	//The owner of the desktop changed its state, uData is the new one.
 #define WINDOWEVENT_DESKTOP		7	//Only for the owner of the desktop: a window was created, closed, changed its title
 									//	or state, or was activated. uWindow is that window, see SYS_DESKTOP_LIST.
-#define WINDOWEVENT_CONSOLE		8	//A console that this program hosts changed, uData is the id of its program.
+#define WINDOWEVENT_CONSOLE		8	//A console that this process hosts changed, uData is the id of its process.
 #define WINDOWEVENT_MENUKEY		9	//Only for the owner of the desktop: the Windows key was pressed, in any window.
-#define WINDOWEVENT_CLOSE		10	//The system shuts down. If the window does not close soon, its program is ended.
+#define WINDOWEVENT_CLOSE		10	//The system shuts down. If the window does not close soon, its process is terminated.
 
 typedef struct _tag_Window_Event {
 	uint uType;			//WINDOWEVENT_*
@@ -719,7 +720,7 @@ enum SFSERROR {
 	SFSERROR_NONE = 0,
 	SFSERROR_NO_DISK,			//There is no formatted disk with that letter.
 	SFSERROR_NOT_FOUND,
-	SFSERROR_PATH_NOT_FOUND,	//One of the folders in the path does not exist.
+	SFSERROR_PATH_NOT_FOUND,	//One of the directories in the path does not exist.
 	SFSERROR_INVALID_NAME,
 	SFSERROR_EXISTS,
 	SFSERROR_IS_FOLDER,
@@ -735,7 +736,7 @@ enum SFSERROR {
 	SFSERROR_NO_DISC,			//The CD drive is empty.
 	SFSERROR_NOT_SUPPORTED,		//The disc has another kind of contents, like music.
 	SFSERROR_NOT_SAME_DISK,		//Moving to another disk: copy and delete instead.
-	SFSERROR_INTO_ITSELF,		//Moving a folder into itself, or into one of its subfolders.
+	SFSERROR_INTO_ITSELF,		//Moving a directory into itself, or into one of its subdirectories.
 	//The kernel does not use these, they are for copying and deleting with FileSystem.h.
 	SFSERROR_NO_MEMORY,
 	SFSERROR_CANCELED,
@@ -794,7 +795,7 @@ typedef struct _tag_Net_Peer {
 typedef struct _tag_File_Info {
 	char sName[FILE_MAX_NAME];
 	uint uAttributes;	//FILEATTRIB_*
-	uint uSize;			//In bytes, 0 for folders.
+	uint uSize;			//In bytes, 0 for directories.
 	SYSFILETIME Created;
 	SYSFILETIME Modified;
 } SYSFILEINFO, *LPSYSFILEINFO;

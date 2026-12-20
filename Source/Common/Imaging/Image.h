@@ -17,7 +17,7 @@
 
     Load() and LoadMemory() read PNG and BMP, see PNG.h and BMP.h. "../ImageWriter" saves them.
         Create() makes one to draw on, with SetPixel() or Pixels().
-    A program that uses it names the folder in its Build.bat: BuildProgram.bat "%~dp0" NAME Imaging (the Forms
+    An application that uses it names the directory in its Build.bat: BuildProgram.bat "%~dp0" NAME Imaging (the Forms
         library needs it too: Forms Imaging).
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -51,7 +51,7 @@ public:
 	~Image(void);
 
 	bool Load(const char *sPath);						//False: Error() says why, and it is empty.
-	bool LoadMemory(const void *pData, uint uSize);		//The bytes of a file, like a PNG built into a program.
+	bool LoadMemory(const void *pData, uint uSize);		//The bytes of a file, like a PNG built into an application.
 	bool Create(int iWidth, int iHeight, uint uColor = 0);	//Every pixel uColor, 0 is transparent.
 	void Clear(void);									//Empty: no pixels.
 

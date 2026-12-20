@@ -1,6 +1,6 @@
 # Application
 
-`Forms/Application.h`. Runs the forms of the program. There is no message loop to write:
+`Forms/Application.h`. Runs the forms of the application. There is no message loop to write:
 
 ```cpp
 extern "C" int ProgramMain(void)
@@ -10,7 +10,7 @@ extern "C" int ProgramMain(void)
 }
 ```
 
-`Run()` shows the form. Then it draws what changed, waits for the next event, sends it to its form and control, and runs the timers,
+`Run()` displays the form. Then it draws what changed, waits for the next event, sends it to its form and control, and runs the timers,
 until the form is closed or Ctrl+C is pressed.
 
 ## Functions
@@ -19,16 +19,16 @@ until the form is closed or Ctrl+C is pressed.
 
 | Function | What it does |
 |---|---|
-| `Run(pMainForm)` | Runs until this form is closed. Returns 0, or 1 if it could not be shown or Ctrl+C ended it |
-| `Run()` | Runs until every form is closed. Show at least one before it |
+| `Run(pMainForm)` | Runs until this form is closed. Returns 0, or 1 if it could not be displayed or Ctrl+C ended it |
+| `Run()` | Runs until every form is closed. Display at least one before it |
 | `Exit()` | `Run()` returns after this event. Open dialogs close first, with `DIALOG_CANCEL` |
 | `SetExitOnCtrlC(bExit)` | `true`, the default: Ctrl+C ends `Run()`. `false`: the active form gets Ctrl+C as a key, for Copy |
 | `Update()` | Draws what changed now, in the middle of long work. Input waits until the handler is done |
 | `DesktopWidth()`, `DesktopHeight()` | The size of the screen in pixels |
-| `Prefs()` | The [Preferences](../API/Preferences.md) of the user. They are read again when a window of the program is activated |
+| `Prefs()` | The [Preferences](../API/Preferences.md) of the user. They are read again when a window of the application is activated |
 | `WorkArea()` | The desktop without the taskbar, as a [Rect](Painter.md#rect): what a maximized form gets |
-| `Initialize()` | Gets the desktop and the font. `Form::Show()` does this. Call it before using `DesktopWidth()` earlier than that. `false`, with a message, if the program is on no desktop |
-| `CreateDesktop(uColor)` | Only for the Desktop program: makes a desktop of this color, the largest size up to 1024 x 768. `false` if the program is on one already |
+| `Initialize()` | Gets the desktop and the font. `Form::Show()` does this. Call it before using `DesktopWidth()` earlier than that. `false`, with a message, if the application is on no desktop |
+| `CreateDesktop(uColor)` | Only for the Desktop application: makes a desktop of this color, the largest size up to 1024 x 768. `false` if the application is on one already |
 
 ## Several forms
 
@@ -130,7 +130,7 @@ Private, in `Application.cpp`:
 
 ## ApplicationLoop
 
-The class `ApplicationLoop` in the same header is for the library itself: the list of forms, timers and the open menu. Programs do not
+The class `ApplicationLoop` in the same header is for the library itself: the list of forms, timers and the open menu. Applications do not
 use it.
 
 | Member | What it does |

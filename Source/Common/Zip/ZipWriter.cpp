@@ -15,7 +15,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define DIRECTORY_STEP	16384
-#define MAX_DEPTH		(PROGRAM_MAX_PATH / 2)	//Folders in each other: each needs a letter and a "\".
+#define MAX_DEPTH		(PROGRAM_MAX_PATH / 2)	//Directories in each other: each needs a letter and a "\".
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -196,7 +196,7 @@ uint ZipWriter::Flush(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Is there already a file or folder with this name at the top of the zip file?
+//Is there already a file or directory with this name at the top of the zip file?
 bool ZipWriter::HasName(const char *sName)
 {
 	const uint uLength = strlen(sName);
@@ -260,7 +260,7 @@ uint ZipWriter::AddEntry(const char *sName, ZIPDIRECTORYENTRY *pEntry)
 	return (uError == ZIP_OK) ? this->Write(sName, uLength) : uError;
 }
 
-//Copies a name with "/" between the folders, and at the end for a folder.
+//Copies a name with "/" between the directories, and at the end for a directory.
 static void CopyName(const char *sName, bool bFolder, char *sOut)
 {
 	uint uPos = 0;
@@ -440,10 +440,10 @@ uint ZipWriter::Add(const char *sPath, ZIPPROGRESS Progress, void *pUser)
 	return (uError == ZIP_OK) ? ZIP_OK : this->Stop(uError);
 }
 
-//Everything in the folder in sCurrent. Not recursive, the stack of a program is too small for deep folders.
+//Everything in the directory in sCurrent. Not recursive, the stack of an application is too small for deep directories.
 uint ZipWriter::AddTree(uint uPathLength, uint uNameStart, ZIPPROGRESS Progress, void *pUser)
 {
-	uint uPositions[MAX_DEPTH];		//Of ReadFolder(), for each folder that it is in.
+	uint uPositions[MAX_DEPTH];		//Of ReadFolder(), for each directory that it is in.
 	ushort uLengths[MAX_DEPTH];		//Of the path of each.
 	uint uDepth = 0;
 

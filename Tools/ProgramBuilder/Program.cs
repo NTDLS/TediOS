@@ -1,20 +1,20 @@
 namespace ProgramBuilder
 {
     /// <summary>
-    /// Builds the kernel and programs of TediOS, for Source\Common\BuildProgram.bat and for Build.bat in the root. See Builder
+    /// Builds the kernel and applications of TediOS, for Source\Common\BuildProgram.bat and for Build.bat in the root. See Builder
     /// for how.
     /// </summary>
     internal static class Program
     {
         private const string HelpText = """
-            ProgramBuilder: compiles the kernel and programs of TediOS.
+            ProgramBuilder: compiles the kernel and applications of TediOS.
 
-            Usage: ProgramBuilder <folder of TediOS> <list> [--all] [--clean]
+            Usage: ProgramBuilder <directory of TediOS> <list> [--all] [--clean]
 
-            The list is a text file with a line for each program: "folder" NAME [folders in Common that it also uses].
+            The list is a text file with a line for each program: "folder" NAME [directories in Common that it also uses].
             KERNEL is the kernel. The list is deleted.
 
-              --all      The list has every program. Others in FileSystem\Apps do not exist anymore, and are deleted.
+              --all      The list has every application. Others in FileSystem\Apps do not exist anymore, and are deleted.
               --clean    Compiles everything again.
 
             The compilers come from the variables that Source\Common\Toolchain.bat sets.

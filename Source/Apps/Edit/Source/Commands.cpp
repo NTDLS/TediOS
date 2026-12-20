@@ -126,7 +126,7 @@ void Editor::OpenMenu(int iMenu)
 				case CMD_PASTE:			bEnabled[iItem] = this->pClipboard != NULL; break;
 				case CMD_FINDNEXT:		bEnabled[iItem] = this->sFind[0] != '\0'; break;
 				case CMD_LINENUMBERS:
-					sItems[iItem] = this->bLineNumbers ? "Hide line numbers\tCtrl+L" : "Show line numbers\tCtrl+L";
+					sItems[iItem] = this->bLineNumbers ? "Hide line numbers\tCtrl+L" : "Display line numbers\tCtrl+L";
 					bEnabled[iItem] = true;
 					break;
 				case CMD_OVERWRITE:
@@ -393,7 +393,7 @@ bool Editor::LoadFile(const char *sPath, bool bNewIfMissing)
 	}
 	if(Info.uAttributes & FILEATTRIB_FOLDER)
 	{
-		snprintf(sText, sizeof(sText), "%s is a folder.", sPath);
+		snprintf(sText, sizeof(sText), "%s is a directory.", sPath);
 		this->UI.Message("Open", sText);
 		return false;
 	}
@@ -559,7 +559,7 @@ bool Editor::SaveAs(void)
 		char sText[PROGRAM_MAX_PATH + 64];
 		if(Info.uAttributes & FILEATTRIB_FOLDER)
 		{
-			snprintf(sText, sizeof(sText), "%s is a folder.", sFull);
+			snprintf(sText, sizeof(sText), "%s is a directory.", sFull);
 			this->UI.Message("Save as", sText);
 			return false;
 		}
@@ -698,7 +698,7 @@ void Editor::Replace(void)
 
 		if(!bAll)
 		{
-			//Shown near the top, so that the question does not cover it.
+			//Displayed near the top, so that the question does not cover it.
 			this->MoveCursor(Start, false);
 			this->MoveCursor(End, true);
 			this->ScrollTo(Start.iLine - 3, this->iLeftColumn);

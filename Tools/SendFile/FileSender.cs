@@ -61,7 +61,7 @@ namespace SendFile
 
                 if (reply == Reply.Refused)
                 {
-                    throw new IOException("TediOS stopped, its screen shows why.");
+                    throw new IOException("TediOS stopped, the reason is on its screen.");
                 }
                 if (reply != Reply.Saved)
                 {

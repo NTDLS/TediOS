@@ -3,7 +3,7 @@
 #define _NOTEPAD_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Notepad: a text editor, a Forms program.
+    Notepad: a text editor, a Forms application.
 
         NOTEPAD         Starts with a new file.
         NOTEPAD <file>  Opens the file, or starts a new file with that name. The path can be relative.

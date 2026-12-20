@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The functions of Application.h: the loop that draws, waits for events and runs the timers.
-    The lists are plain pointers, because a program runs no constructors of globals.
+    The lists are plain pointers, because a process runs no constructors of globals.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -27,9 +27,9 @@ static ContextMenu *gOpenMenu;
 static Form *gOpenMenuOwner;
 static Form *gPopupOwner;
 static bool gExit;
-static bool gKeepOnCtrlC;		//Zero at first: CTRL+C ends the program.
+static bool gKeepOnCtrlC;		//Zero at first: CTRL+C terminates the process.
 static bool gInitialized;
-static bool gToldNoDesktop;		//The message is shown once.
+static bool gToldNoDesktop;		//The message is displayed once.
 static int gDesktopWidth;
 static int gDesktopHeight;
 static Preferences *gPreferences;	//NULL until Prefs().
@@ -78,7 +78,7 @@ bool Application::Initialize(void)
 	{
 		if(!gToldNoDesktop)
 		{
-			printf("This program runs on Desktop: type desktop, then start it with Task, Run...\n");
+			printf("This application runs on Desktop: type desktop, then start it with Task, Run...\n");
 			gToldNoDesktop = true;
 		}
 		return false;
@@ -301,7 +301,7 @@ void ApplicationLoop::RemoveForm(Form *pForm)
 	}
 }
 
-//Down and to the right of the last one, also of other programs: by the number of windows on the desktop.
+//Down and to the right of the last one, also of other applications: by the number of windows on the desktop.
 void ApplicationLoop::NextPlace(int *pX, int *pY)
 {
 	SYSWINDOWINFO Info;

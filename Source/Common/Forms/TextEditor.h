@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     TextEditor: text of many lines, with a cursor, a selection, scroll bars, undo and redo. The text is a TextDocument.
-        The clipboard is shared by every TextEditor of the program.
+        The clipboard is shared by every TextEditor of the application.
 
     The keys: the arrows, Home, End, Page Up and Page Down, with Shift to select and with Ctrl by words or to the
         start and end. Ctrl+Z undo, Ctrl+Y redo, Ctrl+X, Ctrl+C and Ctrl+V the clipboard (and Shift+Delete,

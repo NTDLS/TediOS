@@ -1,6 +1,6 @@
 # Files
 
-`API/File.h` reads and writes a file. `API/FileSystem.h` has everything else: copying, moving, deleting, folders,
+`API/File.h` reads and writes a file. `API/FileSystem.h` has everything else: copying, moving, deleting, directories,
 names, sizes and disks.
 
 Paths are complete, like `C:\Folder\File.txt`. [FullPath()](Programs.md#paths) makes one of what the user typed.
@@ -12,7 +12,7 @@ Paths are complete, like `C:\Folder\File.txt`. [FullPath()](Programs.md#paths) m
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 
-//Lists a folder, the current one if none is given.
+//Lists a directory, the current one if none is given.
 static void List(const char *sFolder)
 {
 	SYSFILEINFO Info[16];
@@ -44,7 +44,7 @@ extern "C" int ProgramMain(void)
 
 	//Add a line to a log.
 	File Log;
-	const char *sLine = "Listed a folder.\r\n";
+	const char *sLine = "Listed a directory.\r\n";
 	if(!Log.Open("C:\\List.log", FILE_WRITE | FILE_CREATE | FILE_APPEND) || Log.Write(sLine, strlen(sLine)) != strlen(sLine))
 	{
 		printf("\nC:\\List.log: %s", FileSystem::LastErrorText());
@@ -88,13 +88,13 @@ A file can be open several times to read, or once to write. Lines end with `\n` 
 
 | Member | What it does |
 |---|---|
-| `GetFileInfo(sPath, &Info)` | Everything about a file or folder, a `SYSFILEINFO`. `false` if it does not exist |
-| `ReadFolder(sPath, &uPosition, pInfo, uMaxCount)` | The next files of a folder: how many, 0 at the end, or `FILE_ERROR`. Start with `uPosition = 0`. In no particular order, without `.` and `..` |
-| `CreateFolder(sPath)` | Makes a folder. The one it is in must exist |
+| `GetFileInfo(sPath, &Info)` | Everything about a file or directory, a `SYSFILEINFO`. `false` if it does not exist |
+| `ReadFolder(sPath, &uPosition, pInfo, uMaxCount)` | The next files of a directory: how many, 0 at the end, or `FILE_ERROR`. Start with `uPosition = 0`. In no particular order, without `.` and `..` |
+| `CreateFolder(sPath)` | Makes a directory. The one it is in must exist |
 | `DeleteFile(sPath)` | Deletes a file, for good |
-| `DeleteFolder(sPath)` | Deletes an empty folder |
-| `CopyFile()`, `CopyTree()`, `CountTree()`, `DeleteTree()`, `Move()` | [Files and whole folders](#copying-moving-and-deleting) |
-| `Rename(sFrom, sTo)` | Renames or moves a file or folder, on the same disk. Never replaces one that exists. `Move()` also goes to another disk |
+| `DeleteFolder(sPath)` | Deletes an empty directory |
+| `CopyFile()`, `CopyTree()`, `CountTree()`, `DeleteTree()`, `Move()` | [Files and whole directories](#copying-moving-and-deleting) |
+| `Rename(sFrom, sTo)` | Renames or moves a file or directory, on the same disk. Never replaces one that exists. `Move()` also goes to another disk |
 | `SetFileTime(sPath, &Time)` | When it was changed last. The file must be closed |
 | `MakeTemporary(sPath, sOut)`, `Replace(sTemporary, sPath)` | [Saving safely](#saving-without-losing-the-old-file) |
 | `LastError()`, `LastErrorText()`, `ErrorText(uError)` | Why the last call failed, see [Errors](#errors) |
@@ -102,7 +102,7 @@ A file can be open several times to read, or once to write. Lines end with `\n` 
 | `GetFreeSpace(sPath, &uBytes)` | The free space of the disk of a path |
 | `GetDisk(sPath, &Info)`, `FormatDisk(...)`, `WriteBootCode(...)` | See [Disks](Disks.md) |
 
-While a folder is read, do not make or delete files in it: collect the names first.
+While a directory is read, do not make or delete files in it: collect the names first.
 
 ### SYSFILEINFO
 
@@ -110,7 +110,7 @@ While a folder is read, do not make or delete files in it: collect the names fir
 |---|---|
 | `sName` | The name, without the path. Up to `FILE_MAX_NAME` (96) with the 0 |
 | `uAttributes` | `FILEATTRIB_FOLDER` (2), `FILEATTRIB_READONLY` (4). `FILEATTRIB_USED` (1) is always there |
-| `uSize` | In bytes, 0 for a folder |
+| `uSize` | In bytes, 0 for a directory |
 | `Created`, `Modified` | A `SYSFILETIME`: `uYear`, `uMonth`, `uDay`, `uHour`, `uMinute`, `uSecond` |
 
 ### SYSDISKINFO
@@ -130,12 +130,12 @@ While a folder is read, do not make or delete files in it: collect the names fir
 | Member | What it does |
 |---|---|
 | `CopyFile(sFrom, sTo, pOperation)` | Copies a file, and replaces `sTo`. When it fails or is stopped, `sTo` is deleted: never half a file |
-| `CopyTree(sFrom, sTo, pOperation)` | Also a folder, with everything in it. `sTo` is the new name. A folder that exists is added to |
-| `CountTree(sPath, pOperation)` | Adds the size of everything in it to `uTotal`, to show how far a copy is |
-| `DeleteTree(sPath, pOperation)` | Also a folder, with everything in it, for good |
+| `CopyTree(sFrom, sTo, pOperation)` | Also a directory, with everything in it. `sTo` is the new name. A directory that exists is added to |
+| `CountTree(sPath, pOperation)` | Adds the size of everything in it to `uTotal`, to display how far a copy is |
+| `DeleteTree(sPath, pOperation)` | Also a directory, with everything in it, for good |
 | `Move(sFrom, sTo, pOperation)` | Renames on the same disk. To another disk it copies, and then deletes the original. Never replaces anything |
 
-`pOperation` can be left out. With it, the program knows why it failed, can show how far it is, and can stop it:
+`pOperation` can be left out. With it, the application knows why it failed, can display how far it is, and can stop it:
 
 ```cpp
 static bool ShowProgress(FILEOPERATION *pOperation)
@@ -160,7 +160,7 @@ static bool Backup(void)
 
 | Member of `FILEOPERATION` | Meaning |
 |---|---|
-| `OnProgress` | Called for every 64 KB of a copy, everything that is deleted, and every folder that is counted. Return `false` to stop. Can be `NULL` |
+| `OnProgress` | Called for every 64 KB of a copy, everything that is deleted, and every directory that is counted. Return `false` to stop. Can be `NULL` |
 | `pUserData` | For `OnProgress()` |
 | `uDone` | The bytes that were copied. It is only added to, so that one operation can count several calls |
 | `uTotal` | What `CountTree()` counted, in bytes |
@@ -201,7 +201,7 @@ static bool SaveText(const char *sPath, const char *sText)
 
 ## Errors
 
-`LastErrorText()` is a sentence to show to the user. `LastError()` is one of these. Ask right after the call that failed, before closing
+`LastErrorText()` is a sentence to display to the user. `LastError()` is one of these. Ask right after the call that failed, before closing
 or deleting anything: each call changes it. Each thread has its own.
 
 | Error | Value | Meaning |
@@ -209,12 +209,12 @@ or deleting anything: each call changes it. Each thread has its own.
 | `SFSERROR_NONE` | 0 | It worked |
 | `SFSERROR_NO_DISK` | 1 | There is no formatted disk with that letter |
 | `SFSERROR_NOT_FOUND` | 2 | The file does not exist |
-| `SFSERROR_PATH_NOT_FOUND` | 3 | One of the folders in the path does not exist |
+| `SFSERROR_PATH_NOT_FOUND` | 3 | One of the directories in the path does not exist |
 | `SFSERROR_INVALID_NAME` | 4 | The name is not valid |
-| `SFSERROR_EXISTS` | 5 | There is a file or folder with that name |
-| `SFSERROR_IS_FOLDER` | 6 | It is a folder, not a file |
-| `SFSERROR_NOT_FOLDER` | 7 | It is a file, not a folder |
-| `SFSERROR_NOT_EMPTY` | 8 | The folder is not empty |
+| `SFSERROR_EXISTS` | 5 | There is a file or directory with that name |
+| `SFSERROR_IS_FOLDER` | 6 | It is a directory, not a file |
+| `SFSERROR_NOT_FOLDER` | 7 | It is a file, not a directory |
+| `SFSERROR_NOT_EMPTY` | 8 | The directory is not empty |
 | `SFSERROR_IN_USE` | 9 | The file is open |
 | `SFSERROR_READ_ONLY` | 10 | The file or the disk can not be written |
 | `SFSERROR_DISK_FULL` | 11 | The disk is full |
@@ -225,13 +225,13 @@ or deleting anything: each call changes it. Each thread has its own.
 | `SFSERROR_NO_DISC` | 16 | The CD drive is empty |
 | `SFSERROR_NOT_SUPPORTED` | 17 | The disc has another kind of contents, like music |
 | `SFSERROR_NOT_SAME_DISK` | 18 | Moving to another disk: copy and delete instead |
-| `SFSERROR_INTO_ITSELF` | 19 | Moving or copying a folder into itself, or a folder in it |
+| `SFSERROR_INTO_ITSELF` | 19 | Moving or copying a directory into itself, or a directory in it |
 | `SFSERROR_NO_MEMORY` | 20 | Only in a `FILEOPERATION`: there is not enough memory |
 | `SFSERROR_CANCELED` | 21 | Only in a `FILEOPERATION`: `OnProgress()` stopped it |
 | `SFSERROR_CHANGED` | 22 | Only from `FileSystem::Repair()`: the disk has changed since it was checked |
 
 ## Names
 
-Up to 95 characters. `\` and `/` separate folders, so a name can not have them, and neither a `:` or control characters. `.` and `..` are not
+Up to 95 characters. `\` and `/` separate directories, so a name can not have them, and neither a `:` or control characters. `.` and `..` are not
 names for the kernel: `FullPath()` takes them out. Capitals are kept, but `Notes.txt` and `NOTES.TXT` are the same file. The
 [format of the disk](../Kernel/SFS-Format.md) has the details.

@@ -7,7 +7,7 @@
         SHA1(challenge + password), and the server compares that with its own. Someone who listens learns neither the
         password nor an answer that works again. The data itself is not encrypted.
 
-    The program also names SHA1 in its Build.bat, after Packets.
+    The application also names SHA1 in its Build.bat, after Packets.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

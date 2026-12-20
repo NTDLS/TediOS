@@ -3,7 +3,7 @@
 #define _FILEMANAGER_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The layout, the drawing and the input of File Manager, and reading the disks, the folder tree and the file list.
+    The layout, the drawing and the input of File Manager, and reading the disks, the directory tree and the file list.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -18,7 +18,7 @@
 static int Min(int iA, int iB) { return (iA < iB) ? iA : iB; }
 static int Max(int iA, int iB) { return (iA > iB) ? iA : iB; }
 
-//Folders first, then by name.
+//Directories first, then by name.
 static int CompareItems(const LISTITEM *pA, const LISTITEM *pB)
 {
 	const bool bFolderA = (pA->Info.uAttributes & FILEATTRIB_FOLDER) != 0;
@@ -212,7 +212,7 @@ void FileManager::Layout(void)
 	this->iNameWidth = this->iSizeRight - 12 * GRAPHICS_FONT_WIDTH - (this->iListX + 26);
 
 	static const struct { const char *sText; FILEMANAGERACTION Action; } Toolbar[] = {
-		{"Up", ACTION_UP}, {"New folder", ACTION_NEWFOLDER}, {"Rename", ACTION_RENAME}, {"Delete", ACTION_DELETE},
+		{"Up", ACTION_UP}, {"New directory", ACTION_NEWFOLDER}, {"Rename", ACTION_RENAME}, {"Delete", ACTION_DELETE},
 		{"Copy", ACTION_COPY}, {"Cut", ACTION_CUT}, {"Paste", ACTION_PASTE}, {"Refresh", ACTION_REFRESH},
 		{"About", ACTION_ABOUT}, {"Exit", ACTION_EXIT}
 	};
@@ -412,7 +412,7 @@ void FileManager::DrawList(void)
 	}
 	else if(this->iItemCount == 0)
 	{
-		this->Screen.DrawText(this->iListX + 8, this->iListRowsTop + 8, "This folder is empty.", COLOR_GRAY_TEXT, 1);
+		this->Screen.DrawText(this->iListX + 8, this->iListRowsTop + 8, "This directory is empty.", COLOR_GRAY_TEXT, 1);
 	}
 
 	for(int iRow = 0; iRow < this->iListRows; iRow++)
@@ -490,7 +490,7 @@ void FileManager::DrawStatus(void)
 		snprintf(sLeft, sizeof(sLeft), "%d selected (%s)", iSelected, sSize);
 	}
 	else{
-		snprintf(sLeft, sizeof(sLeft), "%d folders, %d files", iFolders, this->iItemCount - iFolders);
+		snprintf(sLeft, sizeof(sLeft), "%d directories, %d files", iFolders, this->iItemCount - iFolders);
 	}
 	if(this->iClipCount > 0)
 	{
@@ -639,7 +639,7 @@ void FileManager::HandleTreeKey(const KEYPRESS *pKey)
 			}
 			if(iNode + 1 >= this->iNodeCount || this->pNodes[iNode + 1].uDepth <= this->pNodes[iNode].uDepth)
 			{
-				return; //It has no folders.
+				return; //It has no directories.
 			}
 			iNode++;
 			break;
@@ -1172,7 +1172,7 @@ void FileManager::MoveDrag(int iX, int iY)
 	this->HideDragLabel();
 	if(iOldNode != this->iDropNode || iOldItem != this->iDropItem)
 	{
-		this->Draw(); //Only to show where it would be dropped.
+		this->Draw(); //Only to display where it would be dropped.
 	}
 	this->DrawDragLabel(iX, iY);
 }
@@ -1283,7 +1283,7 @@ void FileManager::HideDragLabel(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//A disk or folder in the tree, or a folder in the list that is not being dragged itself.
+//A disk or directory in the tree, or a directory in the list that is not being dragged itself.
 bool FileManager::DropTarget(int iX, int iY, char *sOut)
 {
 	this->iDropNode = -1;
@@ -1307,7 +1307,7 @@ bool FileManager::DropTarget(int iX, int iY, char *sOut)
 		return false;
 	}
 
-	//Not into the folder it is already in, not onto a disk that can not be written, and not into itself.
+	//Not into the directory it is already in, not onto a disk that can not be written, and not into itself.
 	if(strcmpi(sTarget, this->sFolder) == 0)
 	{
 		return false;
@@ -1395,7 +1395,7 @@ void FileManager::NodePath(int iNode, char *sOut)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Reads the folders in it, and puts them below it in the tree.
+//Reads the directories in it, and puts them below it in the tree.
 void FileManager::Expand(int iNode)
 {
 	TREENODE *pNode = &this->pNodes[iNode];
@@ -1412,7 +1412,7 @@ void FileManager::Expand(int iNode)
 	int iFolders = 0;
 	for(int iName = 0; iName < iCount; iName++)
 	{
-		//ReadNames() marks folders with a '\' at the end.
+		//ReadNames() marks directories with a '\' at the end.
 		const int iLength = strlen(sNames[iName]);
 		if(iLength > 0 && sNames[iName][iLength - 1] == '\\')
 		{
@@ -1465,7 +1465,7 @@ void FileManager::Collapse(int iNode)
 
 	if(this->iTreeCursor > iNode && this->iTreeCursor < iEnd)
 	{
-		//The current folder is no longer visible, so show the one that was collapsed.
+		//The current directory is no longer visible, so display the one that was collapsed.
 		char sPath[MAX_PATH_SIZE];
 		this->NodePath(iNode, sPath);
 		this->Navigate(sPath);
@@ -1536,7 +1536,7 @@ int FileManager::FindNode(const char *sPath)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Shows the contents of a folder, like "C:\" or "C:\Folder". Returns false if it could not be read.
+//Displays the contents of a directory, like "C:\" or "C:\Folder". Returns false if it could not be read.
 bool FileManager::Navigate(const char *sPath)
 {
 	char sNew[MAX_PATH_SIZE];
@@ -1564,7 +1564,7 @@ bool FileManager::Navigate(const char *sPath)
 	if(iNode >= 0)
 	{
 		this->iTreeCursor = iNode;
-		this->Expand(iNode); //Show its folders too, like Windows.
+		this->Expand(iNode); //Display its directories too, like Windows.
 		this->KeepTreeVisible();
 	}
 
@@ -1618,7 +1618,7 @@ void FileManager::LoadList(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//After a change: reads everything again, keeps the expanded folders and the selection where they still exist.
+//After a change: reads everything again, keeps the expanded directories and the selection where they still exist.
 void FileManager::Refresh(void)
 {
 	char sFolder[MAX_PATH_SIZE];
@@ -1643,7 +1643,7 @@ void FileManager::Refresh(void)
 		strcpy(sCursor, this->pItems[this->iCursor].Info.sName);
 	}
 
-	//The expanded folders, parents before their folders.
+	//The expanded directories, parents before their directories.
 	int iExpanded = 0;
 	char **sExpanded = (char **)calloc(this->iNodeCount + 1, sizeof(char *));
 	for(int iNode = 0; sExpanded && iNode < this->iNodeCount; iNode++)
@@ -1665,7 +1665,7 @@ void FileManager::Refresh(void)
 		}
 	}
 
-	//Go up until the folder exists, it may have been moved or deleted.
+	//Go up until the directory exists, it may have been moved or deleted.
 	SYSFILEINFO Info;
 	while(strlen(sFolder) > 3 && (!FileSystem::GetFileInfo(sFolder, &Info) || !(Info.uAttributes & FILEATTRIB_FOLDER)))
 	{

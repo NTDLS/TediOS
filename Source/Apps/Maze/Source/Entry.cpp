@@ -57,7 +57,7 @@ public:
 		this->Second.Start();
 	}
 
-	//Shows the first maze. False if the pictures are missing.
+	//Displays the first maze. False if the pictures are missing.
 	bool Start(int iNumber)
 	{
 		if(!this->View.Load())

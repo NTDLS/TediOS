@@ -42,7 +42,7 @@ void Processor::EnableFPU(void)
 	__asm__ volatile ("movq %%cr0, %0" : "=r" (uControl));
 	__asm__ volatile ("movq %0, %%cr0; fninit" : : "r" (uControl & ~(uintptr_t)0x08u)); //TS off, and the FPU in a known state.
 
-	//Programs may use SSE once CR4.OSFXSR says that the kernel saves its registers, see Scheduler.cpp. The other CPUs start with
+	//Processes may use SSE once CR4.OSFXSR says that the kernel saves its registers, see Scheduler.cpp. The other CPUs start with
 	//	the same CR4.
 	__asm__ volatile ("movq %%cr4, %0" : "=r" (uControl));
 	__asm__ volatile ("movq %0, %%cr4" : : "r" (uControl | 0x200u));

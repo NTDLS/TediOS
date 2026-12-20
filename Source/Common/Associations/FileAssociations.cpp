@@ -16,8 +16,8 @@
 #define ASSOCIATIONS_FILE	ASSOCIATIONS_FOLDER "\\Associations.yaml"
 
 static const char sHeader[] =
-	"# Which programs open which files, for Desktop and Explore. It is read each time a file is opened, so a change works at once.\r\n"
-	"# The first program opens the file, all of them are in the menu \"Open with\". The form \"Open with\" writes this file again when it\r\n"
+	"# Which applications open which files, for Desktop and Explore. It is read each time a file is opened, so a change works at once.\r\n"
+	"# The first application opens the file, all of them are in the menu \"Open with\". The form \"Open with\" writes this file again when it\r\n"
 	"# remembers a choice, without comments that were added. See Documentation/Libraries/Associations.md.\r\n"
 	"\r\n"
 	"associations:\r\n";
@@ -177,8 +177,8 @@ static bool AddAssociation(DataText *pOut, const DataText *pExtensions, const Da
 		&& AddText(pOut, "]\r\n    programs: ") && pOut->Add(pPrograms->sText, pPrograms->uLength) && AddText(pOut, "]\r\n");
 }
 
-//The whole file, with pNew as the programs for the extension. It goes to the first association with the same programs, or else to one of
-//	its own at the end.
+//The whole file, with pNew as the applications for the extension. It goes to the first association with the same applications, or else to
+//	one of its own at the end.
 static bool MakeFile(DataText *pOut, const DataDocument *pDocument, const char *sExtension, const DataText *pNew)
 {
 	bool bAdded = false;
@@ -267,7 +267,7 @@ bool FileAssociations::SetDefault(const char *sFile, const char *sProgram, char 
 	{
 		if(!FindSystemFile(ASSOCIATIONS_FOLDER, sPath) || strlen(sPath) + sizeof(ASSOCIATIONS_FILE) > sizeof(sPath))
 		{
-			snprintf(sWhy, ASSOCIATIONS_WHY_SIZE, "There is no folder " ASSOCIATIONS_FOLDER ".");
+			snprintf(sWhy, ASSOCIATIONS_WHY_SIZE, "There is no directory " ASSOCIATIONS_FOLDER ".");
 			return false;
 		}
 		strcat(sPath, ASSOCIATIONS_FILE + sizeof(ASSOCIATIONS_FOLDER) - 1);

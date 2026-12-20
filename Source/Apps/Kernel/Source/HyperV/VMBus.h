@@ -16,7 +16,7 @@
         for what must not wait, like the mouse.
 
     There is no complete document about this from Microsoft: the "Hypervisor Top Level Functional Specification" has the
-        hypervisor calls and registers, and the drivers of Linux and FreeBSD show the rest.
+        hypervisor calls and registers, and the drivers of Linux and FreeBSD display the rest.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

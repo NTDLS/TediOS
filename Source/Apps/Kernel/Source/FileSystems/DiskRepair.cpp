@@ -3,7 +3,7 @@
 #define _DISKREPAIR_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The part of SimpleFileSystem that repairs disks and moves files, for programs like ScanDisk and Defrag. The program decides what
+    The part of SimpleFileSystem that repairs disks and moves files, for applications like ScanDisk and Defrag. The process decides what
         has to be changed, and the kernel only makes sure that nothing else happens to the disk between looking at it and changing it.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -17,7 +17,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Can the program change the disk now? uChanges is what it knows.
+//Can the process change the disk now? uChanges is what it knows.
 bool SimpleFileSystem::BeforeRepair(SFSENUMDISK *pDisk, uint uChanges)
 {
 	this->uLastError = SFSERROR_NONE;
@@ -155,10 +155,10 @@ bool SimpleFileSystem::RepairCopy(SFSENUMDISK *pDisk, SFSREPAIR *pRepair)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /*
-	Moves blocks of a file or folder to free ones. The order is what makes it safe: first the data, then the map of the new blocks,
-		then the one link that makes them part of the file, and last the old blocks become free. If the computer stops in between,
+	Moves blocks of a file or directory to free ones. The order is what makes it safe: first the data, then the map of the new blocks,
+		then the one link that makes them part of the file, and last the old blocks become free. If the system stops in between,
 		the file is complete at its old or its new place, and the blocks at the other one are lost.
-	Everything that the program says about the blocks is checked first, so a mistake in it can not damage a file.
+	Everything that the process says about the blocks is checked first, so a mistake in it can not damage a file.
 */
 bool SimpleFileSystem::MoveBlocks(SFSENUMDISK *pDisk, SFSMOVE *pMove)
 {
@@ -206,7 +206,7 @@ bool SimpleFileSystem::MoveBlocks(SFSENUMDISK *pDisk, SFSMOVE *pMove)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Are the blocks of a move what the program thinks they are? *uNext is what comes after them in the file.
+//Are the blocks of a move what the process thinks they are? *uNext is what comes after them in the file.
 bool SimpleFileSystem::CheckMove(SFSENUMDISK *pDisk, SFSMOVE *pMove, uint *uNext)
 {
 	const uint uFrom = pMove->uFrom;
@@ -348,9 +348,9 @@ bool SimpleFileSystem::Recover(ushort uChannel, ushort uDisk, bool bWrite)
 
 /*
 	Works out the superblock of a formatted disk. The map always starts at the same sector, and its first entries are those of the
-		boot area and the map itself, all marked as reserved. Their number is the block of the root folder. The size of the map is
+		boot area and the map itself, all marked as reserved. Their number is the block of the root directory. The size of the map is
 		what is left after the boot area, so each block size gives one layout. Often more than one of them fits on the disk, so
-		the map and the root folder must also look right: a wrong layout would make everything on the disk lost.
+		the map and the root directory must also look right: a wrong layout would make everything on the disk lost.
 	The boot code and what else is in the sector stay as they are.
 */
 bool SimpleFileSystem::FindLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB)
@@ -481,7 +481,7 @@ bool SimpleFileSystem::IsLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB)
 		return false;
 	}
 
-	//The root folder must have more good entries than damaged ones.
+	//The root directory must have more good entries than damaged ones.
 	if(!this->ReadSectors(pDisk, pSB->uRootBlock * uSectorsPerBlock, uSectorsPerBlock, this->pData))
 	{
 		return false;
@@ -510,7 +510,7 @@ bool SimpleFileSystem::IsLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB)
 	{
 		return uGood > uDamaged;
 	}
-	//An empty root folder says nothing, zeros are everywhere. But then the layout must at least be that of the whole disk.
+	//An empty root directory says nothing, zeros are everywhere. But then the layout must at least be that of the whole disk.
 	const uint uUsable = (pDisk->uSectors > SFS_MAX_SECTORS) ? SFS_MAX_SECTORS : pDisk->uSectors;
 	return pSB->uTotalBlocks == uUsable / uSectorsPerBlock;
 }

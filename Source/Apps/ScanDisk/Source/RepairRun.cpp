@@ -137,7 +137,7 @@ uint RepairRun::FixOne(uint uProblem)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Lost blocks can belong to a folder that was not repaired, so leave them as they are then.
+//Lost blocks can belong to a directory that was not repaired, so leave them as they are then.
 bool RepairRun::CanFixLost(void)
 {
 	if(this->pChecker->ProblemCount() > this->pChecker->DescribedProblems())

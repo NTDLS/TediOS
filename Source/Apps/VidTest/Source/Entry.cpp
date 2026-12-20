@@ -5,7 +5,7 @@
 /*
     Tests graphics mode:
 
-        VIDTEST                     Shows a test picture, in 1024 x 768 if that is available.
+        VIDTEST                     Displays a test picture, in 1024 x 768 if that is available.
         VIDTEST <width> <height>    The same in another size.
         VIDTEST MODES               Lists the available sizes.
 */
@@ -53,7 +53,7 @@ static int ListModes(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Finds the mode with this size, only to show its details.
+//Finds the mode with this size, only to display its details.
 static bool FindMode(uint uWidth, uint uHeight, GRAPHICSMODE *pOut)
 {
 	for(uint uIndex = 0; Graphics::GetMode(uIndex, pOut); uIndex++)
@@ -84,7 +84,7 @@ static void DrawTestPicture(const GRAPHICSMODE *pMode)
 	snprintf(sText, sizeof(sText), "%u x %u, %u bits per pixel", pMode->uWidth, pMode->uHeight, pMode->uBitsPerPixel);
 	Screen.DrawText(16, 56, sText, PICTURE_TEXT, 1);
 
-	//Solid colors. The order shows if red and blue are swapped.
+	//Solid colors. The order displays if red and blue are swapped.
 	static const struct { const char *sName; uint uColor; } Colors[] = {
 		{"Red", RGB(255, 0, 0)}, {"Green", RGB(0, 255, 0)}, {"Blue", RGB(0, 0, 255)}, {"Yellow", RGB(255, 255, 0)},
 		{"Cyan", RGB(0, 255, 255)}, {"Magenta", RGB(255, 0, 255)}, {"White", RGB(255, 255, 255)}, {"Black", RGB(0, 0, 0)}
@@ -150,7 +150,7 @@ static void ShowAbout(const GRAPHICSMODE *pMode)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Measures how often the whole screen can be shown. The moving box shows that this does not flicker.
+//Measures how often the whole screen can be displayed. The moving box proves that this does not flicker.
 static void TestSpeed(const GRAPHICSMODE *pMode)
 {
 	const int iSize = 64;
@@ -179,7 +179,7 @@ static void TestSpeed(const GRAPHICSMODE *pMode)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Shows what the keyboard or the mouse just did.
+//Displays what the keyboard or the mouse just did.
 static void ShowStatus(const char *sText)
 {
 	const int iX = Screen.Width() / 2;
@@ -191,7 +191,7 @@ static void ShowStatus(const char *sText)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//All keys and clicks are also in the log, and in text mode after this program ends.
+//All keys and clicks are also in the log, and in text mode after this process exits.
 static void ShowKey(const KEYPRESS *pKeyPress)
 {
 	char sText[128];

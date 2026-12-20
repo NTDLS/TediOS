@@ -1,29 +1,29 @@
 # Programming for TediOS
 
-What every program has to know, with or without forms.
+What every application has to know, with or without forms.
 
-## The program
+## The application
 
 - It starts in `extern "C" int ProgramMain(void)`. The number that it returns is the exit code, 0 when all is well. `Exit(iCode)` ends it
   from anywhere.
 - It ends when `ProgramMain()` returns, also when other threads still run. The kernel closes its files, connections and windows, and
   frees its memory.
 - `GetArguments()` is what was typed after its name. `NextArgument()` takes it apart.
-- It runs in user mode. It can not touch the kernel, another program or the hardware. When it tries, the kernel ends it, and everything
+- It runs in user mode. It can not touch the kernel, another application or the hardware. When it tries, the kernel terminates it, and everything
   else goes on.
 
 ## Name and version
 
-`TOSVersion.H` in the `Source` folder of every program:
+`TOSVersion.H` in the `Source` directory of every application:
 
 | Define | What it is |
 |---|---|
 | `TOS_APP_COMPANY` | `"NetworkDLS"` |
-| `TOS_APP_NAME` | The name of the program |
+| `TOS_APP_NAME` | The name of the application |
 | `TOS_APP_VERSION` | `"1.0.0"` |
 | `TOS_APP_DESCRIPTION` | What it is, for now the same as the name |
 
-A program with a window shows them with *About*, the last item of its *Help* menu. See `OnAbout()` in [Your first app](FirstApp.md).
+An application with a window displays them with *About*, the last item of its *Help* menu. See `OnAbout()` in [Your first app](FirstApp.md).
 
 ## Headers
 
@@ -63,7 +63,7 @@ The types are in `Source\Common\Types.h`:
 
 ## No global objects
 
-**A program runs no constructors or destructors of global objects.** This compiles, but does not work:
+**A process runs no constructors or destructors of global objects.** This compiles, but does not work:
 
 ```cpp
 Form gMain;			//Wrong: its constructor never runs.
@@ -80,14 +80,14 @@ A `static` object inside a function is also not supported.
 
 | What | Where | Size |
 |---|---|---|
-| The program, with its global data | From 0x200000 | 1.9 MB at most |
+| The application, with its global data | From 0x200000 | 1.9 MB at most |
 | The stack of `ProgramMain()` | Below 0x400000 | 64 KB |
 | The stack of a thread | On the heap | 64 KB, or what `CreateThread()` is given |
 | The heap | From 0x8000000000 (512 GB) | As much as the PC has, up to 256 GB |
 | The pixels of its windows | From 0xC000000000 | As much as the PC has |
 
 - Put large things on the heap: `malloc()` or `new`. An array of 32 KB on the stack is too much.
-- `malloc()` returns `NULL` when there is no memory. `new` never does: the program ends with a message instead.
+- `malloc()` returns `NULL` when there is no memory. `new` never does: the process exits with a message instead.
 - Memory is not cleared, except by `calloc()`. Set every member in the constructor.
 - `new` goes with `delete`, `new[]` with `delete[]`, and `malloc()` with `free()`.
 
@@ -95,7 +95,7 @@ See [Memory and system](../API/System.md).
 
 ## 64-bit
 
-Programs are 64-bit: a pointer has 8 bytes, and a `uint` has 4.
+Applications are 64-bit: a pointer has 8 bytes, and a `uint` has 4.
 
 - An address never goes into a `uint` or an `int`: what `malloc()` returns is always above 4 GB. Use a pointer, or `uintptr_t` when it has to be a number.
 - A mask for a size or an address must be as wide as it is: `~15u` has 32 bits, and clears the upper half. Use `~(size_t)15`.
@@ -117,16 +117,16 @@ The compiler checks the values of `printf()` against the format.
 
 | What | Where |
 |---|---|
-| Programs | `\Apps` |
-| What one program uses: its settings, scores, pictures and logs | `\AppData\<Name>`, a folder for each program, see [Settings](../API/Settings.md) |
-| What several programs use: icons, [associations](../Libraries/Associations.md), [preferences](../API/Preferences.md) | `\System`. `FindSystemFile("System\\Icons", sPath)` finds it on the right disk |
+| Applications | `\Apps` |
+| What one application uses: its settings, scores, pictures and logs | `\AppData\<Name>`, a directory for each application, see [Settings](../API/Settings.md) |
+| What several applications use: icons, [associations](../Libraries/Associations.md), [preferences](../API/Preferences.md) | `\System`. `FindSystemFile("System\\Icons", sPath)` finds it on the right disk |
 | The files of the user | Where the user wants: use the [file dialogs](../Forms/Dialogs.md#openfiledialog-and-savefiledialog) |
 
-**One program: `AppData`. More than one: `System`.** A program never reads or writes in the `AppData` folder of another one. When a second program
-needs a setting, move it to `System\Preferences.yaml`. When a second program needs a file that has to be different for each, like the cards of the
+**One application: `AppData`. More than one: `System`.** An application never reads or writes in the `AppData` directory of another one. When a second application
+needs a setting, move it to `System\Preferences.yaml`. When a second application needs a file that has to be different for each, like the cards of the
 card games, each has its own copy.
 
-A program can run from the CD, which can not be written. Handle that as an error, and go on.
+An application can run from the CD, which can not be written. Handle that as an error, and go on.
 
 ## Errors
 
@@ -135,7 +135,7 @@ right after the call that failed: the next call changes it.
 
 ## Ctrl+C
 
-Ctrl+C does not end a program at once. It stops a wait, and `Keyboard::KillCommand()` returns `true`. The program then ends by itself,
+Ctrl+C does not terminate a process at once. It stops a wait, and `Keyboard::KillCommand()` returns `true`. The application then exits by itself,
 and can clean up. `Application::Run()` does that. A loop that takes long has to ask for it:
 
 ```cpp
@@ -154,16 +154,16 @@ network use no CPU while they wait. Times are in milliseconds, and `WAIT_FOREVER
 
 | What | At most |
 |---|---|
-| The arguments of a program | `PROGRAM_MAX_ARGUMENTS`, 512 characters |
+| The arguments of an application | `PROGRAM_MAX_ARGUMENTS`, 512 characters |
 | All environment variables together | `ENV_MAX_SIZE`, 2048 characters. The name of one: `ENV_MAX_NAME`, 32 |
-| Files open at the same time, in all programs together | 16, and 16 more on the CD |
+| Files open at the same time, in all applications together | 16, and 16 more on the CD |
 | The size of a file | What fits on the disk, less than 4 GB |
-| TCP connections, in all programs together | 16,384, and memory |
+| TCP connections, in all applications together | 16,384, and memory |
 | UDP ports | 8 |
-| Programs and threads | Memory |
+| Applications and threads | Memory |
 
 ## The version of the system calls
 
-Each program has the `SYSCALL_VERSION` that it was built with, and the kernel only starts programs with its own. After a new build of
-TediOS, use the programs of that build: `install` copies them all. "Was built for another version of TediOS" means that a program has to
+Each application has the `SYSCALL_VERSION` that it was built with, and the kernel only starts applications with its own. After a new build of
+TediOS, use the applications of that build: `install` copies them all. "Was built for another version of TediOS" means that an application has to
 be built again.

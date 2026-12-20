@@ -218,7 +218,7 @@ bool NotepadForm::LoadFile(const char *sPath, bool bNewIfMissing)
 	}
 	if(Info.uAttributes & FILEATTRIB_FOLDER)
 	{
-		snprintf(sText, sizeof(sText), "%s is a folder.", sPath);
+		snprintf(sText, sizeof(sText), "%s is a directory.", sPath);
 		this->Error("Open", sText);
 		return false;
 	}

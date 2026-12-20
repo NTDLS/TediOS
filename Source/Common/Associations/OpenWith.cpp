@@ -3,7 +3,7 @@
 #define _ASSOCIATIONS_OPENWITH_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The form and the menu to choose a program for a file, see OpenWith.h.
+    The form and the menu to choose an application for a file, see OpenWith.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -47,7 +47,7 @@ static char *CopyOf(const char *sText)
 	return sCopy;
 }
 
-//The folder of this program, where the others are too.
+//The directory of this application, where the others are too.
 static void ProgramFolder(char *sOut)
 {
 	strcpy(sOut, GetProgramPath());
@@ -81,7 +81,7 @@ OpenWithDialog::OpenWithDialog(const char *sFile, const DataDocument *pDocument,
 	this->Search.SetAnchor(ANCHOR_LEFT | ANCHOR_BOTTOM);
 	this->Search.Click.Add(this, &OpenWithDialog::OnSearch);
 
-	//Only what has an extension can be remembered, and programs start by themselves.
+	//Only what has an extension can be remembered, and applications start by themselves.
 	const char *sExtension = FileAssociations::ExtensionOf(sFile);
 	const bool bKind = sExtension[0] && strcmpi(sExtension, PROGRAM_EXTENSION + 1) != 0;
 	if(bKind)
@@ -115,7 +115,7 @@ OpenWithDialog::OpenWithDialog(const char *sFile, const DataDocument *pDocument,
 	this->SetAcceptButton(&this->Ok);
 	this->SetCancelButton(&this->Cancel);
 
-	//The programs for this kind of file first, then those for the others.
+	//The applications for this kind of file first, then those for the others.
 	this->AddApps(FileAssociations::ProgramsFor(pDocument, sFile));
 	const DataNode *pList = pDocument->Find("associations");
 	for(const DataNode *pItem = pList ? pList->First() : NULL; pItem; pItem = pItem->Next())
@@ -205,7 +205,7 @@ void OpenWithDialog::OnSearch(Component *pSender)
 		return;
 	}
 
-	//One next to this program goes by its name alone, which also works when TediOS is on another disk.
+	//One next to this application goes by its name alone, which also works when TediOS is on another disk.
 	char sName[FILE_MAX_NAME];
 	ShownName(sPath, sName);
 	const uint uFolder = NameOf(sPath) - sPath;

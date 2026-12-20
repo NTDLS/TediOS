@@ -3,8 +3,8 @@
 #define _BROWSER_PAGEVIEW_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    PageView: shows a page, with scroll bars. It owns the document and what belongs to it: the style sheets, the pictures
-        and the controls of its forms. ShowHtml() shows the page at once, and asks the loader for the rest, which the
+    PageView: displays a page, with scroll bars. It owns the document and what belongs to it: the style sheets, the pictures
+        and the controls of its forms. ShowHtml() displays the page at once, and asks the loader for the rest, which the
         form gives to ResourceDone() when it is there.
     PageCanvas: the part of it that is drawn, without the scroll bars. The controls of the page are on it.
 */
@@ -87,7 +87,7 @@ private:
 
 	struct PICTURE {
 		char *sUrl;
-		Image *pImage;		//NULL until it is there, or when it can not be shown.
+		Image *pImage;		//NULL until it is there, or when it can not be displayed.
 		bool bDone;
 	};
 	struct SHEET {

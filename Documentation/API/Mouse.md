@@ -1,6 +1,6 @@
 # Mouse
 
-`API/Mouse.h`. The mouse only works in [graphics mode](Graphics.md). In a program with forms, controls get the same `MOUSEEVENT` in
+`API/Mouse.h`. The mouse only works in [graphics mode](Graphics.md). In an application with forms, controls get the same `MOUSEEVENT` in
 `OnMouseDown()` and the others.
 
 ```cpp
@@ -42,8 +42,8 @@ extern "C" int ProgramMain(void)
 
 | Member | What it does |
 |---|---|
-| `Mouse::ShowPointer()` | Shows the pointer, which the kernel draws. `false` if there is no mouse |
-| `Mouse::HidePointer()` | Hides it. A program starts without it |
+| `Mouse::ShowPointer()` | Displays the pointer, which the kernel draws. `false` if there is no mouse |
+| `Mouse::HidePointer()` | Hides it. An application starts without it |
 | `Mouse::TryGetEvent(&Event)` | The next event, `false` if there is none. Never waits |
 | `WaitForInput()` | Waits for a key or the mouse. Also returns after Ctrl+C |
 
@@ -68,10 +68,10 @@ For games where the mouse turns the player: it can move on and on, without an ed
 
 | Member | What it does |
 |---|---|
-| `Mouse::Capture()` | Hides the pointer, which stays where it is. `false` if there is no mouse, or another program has the keyboard |
+| `Mouse::Capture()` | Hides the pointer, which stays where it is. `false` if there is no mouse, or another application has the keyboard |
 | `Mouse::GetMotion(&Motion)` | How far it moved since the last time, as `iX` and `iY` of a `MOUSEMOTION`. `false` when it is not captured any more |
-| `Mouse::Release()` | Shows the pointer again |
+| `Mouse::Release()` | Displays the pointer again |
 
-It also ends when another window or console gets the keyboard, and with the program. Clicks still come, to the active window. In a form,
+It also ends when another window or console gets the keyboard, and with the application. Clicks still come, to the active window. In a form,
 [GameView](../Libraries/Game.md#gameview) does all of this. Another control calls `Form::SetMouseOwner(this)` too, to get the clicks wherever
 the hidden pointer is.

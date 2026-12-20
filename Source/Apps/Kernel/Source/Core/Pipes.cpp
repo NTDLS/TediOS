@@ -186,7 +186,7 @@ PIPE *Pipes::Current(void)
 	return Consoles::Current()->pPipe;
 }
 
-//The pipe stays meanwhile: the console only lets go of it when the program has ended.
+//The pipe stays meanwhile: the console only lets go of it when the process has exited.
 void Pipes::Write(PIPE *pPipe, const char *pText, uint uBytes)
 {
 	while(uBytes && pPipe->uReaderId)

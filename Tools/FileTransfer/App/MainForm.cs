@@ -4,7 +4,7 @@ using System.Diagnostics;
 namespace FileTransfer
 {
     /// <summary>
-    /// The window: disks and folders on the left, what is in the folder on the right, transfers at the bottom.
+    /// The window: disks and directories on the left, what is in the directory on the right, transfers at the bottom.
     /// Browsing uses one connection, transfers another (see TransferQueue). The controls are in MainForm.Designer.cs.
     /// </summary>
     public partial class MainForm : Form
@@ -23,7 +23,7 @@ namespace FileTransfer
         private int _port;
         private string _password = "";
         private IReadOnlyList<RemoteDisk> _disks = Array.Empty<RemoteDisk>();
-        private string? _folder;                    //The folder shown, null for the list of disks.
+        private string? _folder;                    //The directory displayed, null for the list of disks.
         private bool _syncingTree;
         private int _sortColumn;
         private bool _sortDescending;
@@ -258,7 +258,7 @@ namespace FileTransfer
             var uploadedInto = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             queue.Finished += async item =>
             {
-                //When the queue is empty, the folder shown is read again if something was uploaded into it.
+                //When the queue is empty, the directory displayed is read again if something was uploaded into it.
                 if (item.State == TransferState.Done && item.Direction == TransferDirection.Upload)
                 {
                     uploadedInto.Add(RemotePath.GetParent(item.RemotePath));
@@ -316,7 +316,7 @@ namespace FileTransfer
         }
 
         /// <summary>
-        /// Runs something on the connection. What the server refuses is shown; a lost connection is made again once,
+        /// Runs something on the connection. What the server refuses is displayed; a lost connection is made again once,
         /// and the action tried again.
         /// </summary>
         private async Task<bool> RunAsync(Func<TediConnection, Task> action)
@@ -375,7 +375,7 @@ namespace FileTransfer
         }
 
         // ------------------------------------------------------------------------------------------------------------
-        // Disks, folders and the tree.
+        // Disks, directories and the tree.
 
         private async Task LoadDisksAsync()
         {
@@ -408,7 +408,7 @@ namespace FileTransfer
 
         private static bool NotLoaded(TreeNode node) => node.Nodes.Count == 1 && node.Nodes[0].Tag == null;
 
-        /// <summary>Reads the folders below a node the first time it opens, or again.</summary>
+        /// <summary>Reads the directories below a node the first time it opens, or again.</summary>
         private async Task LoadChildrenAsync(TreeNode node, bool again = false)
         {
             if (node.Tag is not string path || (!again && !NotLoaded(node)))
@@ -439,7 +439,7 @@ namespace FileTransfer
             }
         }
 
-        /// <summary>Opens the tree down to the folder, and selects it there.</summary>
+        /// <summary>Opens the tree down to the directory, and selects it there.</summary>
         private async Task SelectInTreeAsync(string? path)
         {
             _syncingTree = true;
@@ -516,7 +516,7 @@ namespace FileTransfer
             return null;
         }
 
-        /// <summary>Reads the folders of a node again, if it was read already: after something changed in it.</summary>
+        /// <summary>Reads the directories of a node again, if it was read already: after something changed in it.</summary>
         private async Task RefreshTreeAsync(string folder)
         {
             var node = FindNode(folder);
@@ -532,7 +532,7 @@ namespace FileTransfer
         // ------------------------------------------------------------------------------------------------------------
         // The list.
 
-        /// <summary>Shows a folder, or the disks for null.</summary>
+        /// <summary>Displays a directory, or the disks for null.</summary>
         private async Task NavigateAsync(string? folder, string? select = null)
         {
             if (folder != null)
@@ -595,7 +595,7 @@ namespace FileTransfer
             if (entry.IsFolder)
             {
                 image = _icons.Folder;
-                type = "File folder";
+                type = "Directory";
             }
             else
             {
@@ -713,7 +713,7 @@ namespace FileTransfer
             }
         }
 
-        /// <summary>A copy in the temporary folder, opened with what Windows opens it with.</summary>
+        /// <summary>A copy in the temporary directory, opened with what Windows opens it with.</summary>
         private void OpenFile(TransferQueue queue, RemoteEntry file)
         {
             string local = Path.Combine(Path.GetTempPath(), "FileTransfer", _host.Replace(':', '_'), file.Name);
@@ -748,7 +748,7 @@ namespace FileTransfer
             {
                 return;
             }
-            string? name = InputForm.Ask(this, "New folder", $"A name for the new folder in {folder}:", "New folder");
+            string? name = InputForm.Ask(this, "New directory", $"A name for the new directory in {folder}:", "New directory");
             if (name == null)
             {
                 return;
@@ -780,7 +780,7 @@ namespace FileTransfer
             }
             bool folders = entries.Any(e => e.IsFolder);
             string question = entries.Count == 1
-                ? (folders ? $"Delete the folder \"{entries[0].Name}\" and everything in it?" : $"Delete \"{entries[0].Name}\"?")
+                ? (folders ? $"Delete the directory \"{entries[0].Name}\" and everything in it?" : $"Delete \"{entries[0].Name}\"?")
                 : $"Delete these {entries.Count} items{(folders ? ", and everything in the folders" : "")}?";
             if (MessageBox.Show(this, question + " This can not be undone.", "Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             {
@@ -803,7 +803,7 @@ namespace FileTransfer
             if (paths.Length > 0)
             {
                 _clipboard = (paths, move);
-                itemsStatusLabel.Text = $"{paths.Length} items to {(move ? "move" : "copy")}: Paste them in another folder";
+                itemsStatusLabel.Text = $"{paths.Length} items to {(move ? "move" : "copy")}: Paste them in another directory";
             }
         }
 
@@ -902,7 +902,7 @@ namespace FileTransfer
             var entries = SelectedEntries();
             if (_folder == null || entries.Count == 0)
             {
-                MessageBox.Show(this, "Select the files and folders to download first.", "Download", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "Select the files and directories to download first.", "Download", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             await DownloadAsync(_folder, entries);
@@ -958,7 +958,7 @@ namespace FileTransfer
                 return;
             }
 
-            //The folders are read here, the files go to the queue.
+            //The directories are read here, the files go to the queue.
             var files = new List<TransferItem>();
             bool ok = await RunAsync(async c =>
             {
@@ -995,7 +995,7 @@ namespace FileTransfer
         {
             if (_folder == null)
             {
-                MessageBox.Show(this, "Open the folder to upload into first.", "Upload", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "Open the directory to upload into first.", "Upload", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             using var dialog = new OpenFileDialog { Multiselect = true, Title = $"Upload into {_folder}" };
@@ -1011,14 +1011,14 @@ namespace FileTransfer
             {
                 return;
             }
-            using var dialog = new FolderBrowserDialog { Description = $"A folder to upload into {_folder}", UseDescriptionForTitle = true };
+            using var dialog = new FolderBrowserDialog { Description = $"A directory to upload into {_folder}", UseDescriptionForTitle = true };
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 await UploadAsync(new[] { dialog.SelectedPath }, _folder);
             }
         }
 
-        /// <summary>Files and folders of this PC go into a folder on TediOS. The folders are made here, the files queued.</summary>
+        /// <summary>Files and directories of this PC go into a directory on TediOS. The directories are made here, the files queued.</summary>
         private async Task UploadAsync(string[] localPaths, string target)
         {
             if (_queue == null)
@@ -1066,7 +1066,7 @@ namespace FileTransfer
                     }
                     else if (!info.IsFolder)
                     {
-                        throw new RemoteException(RemoteError.Exists, $"{remote} is a file, not a folder.");
+                        throw new RemoteException(RemoteError.Exists, $"{remote} is a file, not a directory.");
                     }
                     foreach (string child in Directory.EnumerateFileSystemEntries(local))
                     {
@@ -1158,7 +1158,7 @@ namespace FileTransfer
         }
 
         // ------------------------------------------------------------------------------------------------------------
-        // Dragging: files from Windows are uploaded, items of TediOS are moved (or copied with Ctrl) to another folder.
+        // Dragging: files from Windows are uploaded, items of TediOS are moved (or copied with Ctrl) to another directory.
 
         private static DataObject RemoteData(string[] paths)
         {
@@ -1177,7 +1177,7 @@ namespace FileTransfer
             }
         }
 
-        /// <summary>The folder under the mouse in the list, or else the one shown.</summary>
+        /// <summary>The directory under the mouse in the list, or else the one displayed.</summary>
         private string? DropFolderInList(DragEventArgs e)
         {
             var point = fileList.PointToClient(new Point(e.X, e.Y));
@@ -1235,7 +1235,7 @@ namespace FileTransfer
 
         // ------------------------------------------------------------------------------------------------------------
 
-        /// <summary>Folders first, then by the column that was clicked.</summary>
+        /// <summary>Directories first, then by the column that was clicked.</summary>
         private sealed class EntrySorter(MainForm form) : System.Collections.IComparer
         {
             public int Compare(object? x, object? y)

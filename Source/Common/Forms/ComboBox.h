@@ -3,7 +3,7 @@
 #define _FORMS_COMBOBOX_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ComboBox: shows the item that is chosen, and opens a list of them all to choose another. The items work like those
+    ComboBox: displays the item that is chosen, and opens a list of them all to choose another. The items work like those
         of a ListBox.
 
             this->Color.Add("Red");
@@ -22,7 +22,7 @@
 class ComboPopup;
 class ListBox;
 
-#define COMBOBOX_MAX_ROWS	8		//That the open list shows at once.
+#define COMBOBOX_MAX_ROWS	8		//That the open list displays at once.
 
 class ComboBox : public Control {
 public:

@@ -1,6 +1,6 @@
 # Web
 
-`Source/Common/Web` is for programs that make a page of [the web server](../Guide/Programs.md#webserv). Name `Web` in the `Build.bat`.
+`Source/Common/Web` is for applications that make a page of [the web server](../Guide/Programs.md#webserv). Name `Web` in the `Build.bat`.
 
 This one says hello to the name in `http://10.0.0.5/hello?name=Ted`:
 
@@ -40,7 +40,7 @@ programs:
 
 ## The answer
 
-What the program prints: headers, an empty line, and the page.
+What the application prints: headers, an empty line, and the page.
 
 | Header | Meaning |
 |---|---|
@@ -49,17 +49,17 @@ What the program prints: headers, an empty line, and the page.
 | `Location:` | Sends the browser to another address, with status 302 if there is no `Status:` |
 | Others | Go to the browser as they are, like `Set-Cookie:`. All together up to about 480 characters |
 
-The first one has to be one of these three. Text that starts with something else has no headers: the browser shows it as plain text. The web server adds
+The first one has to be one of these three. Text that starts with something else has no headers: the browser displays it as plain text. The web server adds
 `Content-Length`, and `Cache-Control: no-store` if there is no `Cache-Control`. A page can be 4 MB.
 
-The browser only gets it when the program has ended with exit code 0. After a form was sent with `POST`, answer with `Status: 303` and a `Location:`,
+The browser only gets it when the process has exited with exit code 0. After a form was sent with `POST`, answer with `Status: 303` and a `Location:`,
 so that loading the page again does not send the form again.
 
 ## WebRequest
 
 | Function | What it does |
 |---|---|
-| `Read()` | Reads the request, first. `false` if the web server did not start this program |
+| `Read()` | Reads the request, first. `false` if the web server did not start this application |
 | `Method()` | `GET`, `HEAD` or `POST`. For `HEAD` the web server leaves the page out |
 | `Path()` | The address without the query, like `/hello`, as the browser sent it |
 | `Query()` | What comes after the `?`, or empty |
@@ -83,5 +83,5 @@ A text that grows, to build the page.
 | `Text()`, `Length()` | All of it |
 | `Failed()` | There was not enough memory for all of it |
 
-`printf()` works for the page too. `Source/Apps/GuestBook` is a larger example, with a form and a file. Two copies of a program can run at the same time, for two
+`printf()` works for the page too. `Source/Apps/GuestBook` is a larger example, with a form and a file. Two copies of an application can run at the same time, for two
 visitors: when one writes a file, the other one can not open it, so try again after a moment.

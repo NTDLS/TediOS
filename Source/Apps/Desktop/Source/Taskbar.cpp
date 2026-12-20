@@ -384,7 +384,7 @@ void Taskbar::FreeMenuEntries(void)
 	}
 }
 
-//The shortcuts and the other files of AppData\Desktop\Menu, its folders as submenus, then Run..., About and Exit.
+//The shortcuts and the other files of AppData\Desktop\Menu, its directories as submenus, then Run..., About and Exit.
 void Taskbar::BuildMenu(void)
 {
 	this->Menu.Clear();
@@ -488,7 +488,7 @@ void Taskbar::OnAbout(Component *pSender)
 
 void Taskbar::OnExit(Component *pSender)
 {
-	Application::Exit(); //The kernel ends the programs on the desktop when it closes.
+	Application::Exit(); //The kernel terminates the processes on the desktop when it closes.
 }
 
 void Taskbar::OnWindowButton(Component *pSender)
@@ -496,7 +496,7 @@ void Taskbar::OnWindowButton(Component *pSender)
 	const TaskButton *pButton = static_cast<TaskButton *>(pSender);
 	if(pButton->uState == WINDOWSTATE_MINIMIZED)
 	{
-		Desktop::SetState(pButton->uWindow, WINDOWSTATE_NORMAL); //Shown again, and active.
+		Desktop::SetState(pButton->uWindow, WINDOWSTATE_NORMAL); //Displayed again, and active.
 	}
 	else if(pButton->bActive)
 	{
@@ -512,7 +512,7 @@ void Taskbar::OnTick(Component *pSender)
 	this->UpdateClock();
 	this->CheckShortcuts();
 
-	//Programs that ended are forgotten, which also frees what the kernel keeps of them.
+	//Processes that ended are forgotten, which also frees what the kernel keeps of them.
 	bool bEnded = false;
 	for(uint uIndex = 0; uIndex < this->uProgramCount; )
 	{

@@ -3,7 +3,7 @@
 #define _PAGING_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Paging, protects the memory of the kernel from programs, and programs from each other. See Paging.H.
+    Paging, protects the memory of the kernel from processes, and processes from each other. See Paging.H.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -18,7 +18,7 @@
 
 #define PAGE_PRESENT		0x001u
 #define PAGE_WRITABLE		0x002u
-#define PAGE_USER			0x004u //Programs have access.
+#define PAGE_USER			0x004u //Processes have access.
 #define PAGE_WRITE_THROUGH	0x008u
 #define PAGE_NO_CACHE		0x010u
 #define PAGE_WRITE_COMBINING	PAGE_WRITE_THROUGH	//Without PAGE_NO_CACHE, see Processor::EnableWriteCombining().
@@ -31,19 +31,19 @@
 #define FIRST_LEVEL_SHIFT	39		//The bits of an address from here up are the entry in the first table.
 #define PAGE_SHIFT			12
 #define LEVEL_BITS			9
-#define SPACE_BITS			47		//Programs can only have addresses below 128 TB.
+#define SPACE_BITS			47		//Processes can only have addresses below 128 TB.
 
-//Memory that a program can not use up, so that the kernel can keep working.
+//Memory that a process can not use up, so that the kernel can keep working.
 #define KERNEL_RESERVE		ONEMEGABYTE
 
-//Devices can be at any physical address, also where programs have their heap. So they get an address of their own.
+//Devices can be at any physical address, also where processes have their heap. So they get an address of their own.
 #define DEVICE_ADDRESS		PROGRAM_WINDOWS_LIMIT
 
 #define HEAP_ENTRY			(PROGRAM_HEAP_ADDRESS >> FIRST_LEVEL_SHIFT) //In the first table. Also has the windows.
 #define IMAGE_TABLE			(PROGRAM_LOAD_ADDRESS / TABLE_SPAN)
 
 #if PROGRAM_LOAD_ADDRESS % TABLE_SPAN != 0 || PROGRAM_LIMIT_ADDRESS - PROGRAM_LOAD_ADDRESS != TABLE_SPAN || IMAGE_TABLE >= ENTRIES_PER_TABLE
-	#error "The program image must have exactly one page table, in the first GB."
+	#error "The process image must have exactly one page table, in the first GB."
 #endif
 
 #if HEAP_ENTRY < 1 || HEAP_ENTRY != ((PROGRAM_WINDOWS_LIMIT - 1) >> FIRST_LEVEL_SHIFT) || PROGRAM_WINDOWS_LIMIT % (1ull << FIRST_LEVEL_SHIFT)
@@ -167,7 +167,7 @@ PAGEENTRY *Paging_KernelSpace(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//What programs can get, in bytes.
+//What processes can get, in bytes.
 static ui64 GetFreeMemory(void)
 {
 	const ui64 uFreeBytes = (Mem->Pages.uCount - Mem->Pages.uHardware - Mem->Pages.uUsed) * Mem->Pages.uSize;
@@ -224,7 +224,7 @@ PAGEENTRY *Paging_CreateSpace(uintptr_t uImageEndAddress)
 	pSpace[0] = PointerToPhysical(pGigabytes) | PAGE_TABLE;
 	pGigabytes[0] = PointerToPhysical(pFirstGigabyte) | PAGE_TABLE;
 
-	//The kernel memory under the program goes away in this copy, the program pages take its place.
+	//The kernel memory under the process goes away in this copy, the process pages take its place.
 	pFirstGigabyte[IMAGE_TABLE] = PointerToPhysical(pTables[3]) | PAGE_TABLE;
 
 	if(!MapProgramPages(pSpace, PROGRAM_LOAD_ADDRESS, uImageEndAddress)
@@ -367,7 +367,7 @@ void Paging_UnmapShared(PAGEENTRY *pSpace, uintptr_t uProgramAddress, uint uByte
 		*GetEntry(pSpace, uProgramAddress + (uPage * MEMORY_PAGE_SIZE), false) = 0;
 	}
 
-	//Other threads of the program can run on other CPUs, which remember the old entries. Only then it can be used again.
+	//Other threads of the process can run on other CPUs, which remember the old entries. Only then it can be used again.
 	FlushTLB();
 	Smp::FlushOthers();
 	for(uint uPage = 0; uPage < uPages; uPage++)
@@ -406,7 +406,7 @@ void *Paging_MapRegisters(uintptr_t uPhysicalAddress)
 	const uintptr_t uPage = uPhysicalAddress & PAGE_ADDRESS_MASK;
 	if(uPage >= PROGRAM_HEAP_ADDRESS || Mem->IsMemory(uPage))
 	{
-		return NULL; //Memory is there, or the heap of programs and the other devices.
+		return NULL; //Memory is there, or the heap of processes and the other devices.
 	}
 	PAGEENTRY *pEntry = GetEntry(pKernelSpace, uPage, true);
 	if(!pEntry)
@@ -427,7 +427,7 @@ bool Paging_IsProgramRange(PAGEENTRY *pSpace, uintptr_t uAddress, uintptr_t uByt
 	uintptr_t uLastAddress = uAddress + (uBytes > 0 ? uBytes - 1 : 0);
 	if(uLastAddress < uAddress || (uLastAddress >> SPACE_BITS) != 0)
 	{
-		return false; //Wraps around the end of memory, or is above what a program can have.
+		return false; //Wraps around the end of memory, or is above what a process can have.
 	}
 
 	uintptr_t uPage = uAddress / MEMORY_PAGE_SIZE;

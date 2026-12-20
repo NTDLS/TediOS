@@ -3,8 +3,8 @@
 #define _FILEMANAGER_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    A graphical file manager, laid out like the Explorer of Windows: the disks and their folders on the left, the
-        contents of the selected folder on the right.
+    A graphical file manager, laid out like the Explorer of Windows: the disks and their directories on the left, the
+        contents of the selected directory on the right.
 
     FileManager.cpp has the layout, the drawing and the input, Operations.cpp changes files, Prompts.cpp asks the user.
 */
@@ -65,17 +65,17 @@ enum FILEMANAGERACTION {
 	ACTION_MOVEHERE
 };
 
-//A disk or a folder in the tree on the left. The tree is a list in the order that it is drawn: the parent of a node is
+//A disk or a directory in the tree on the left. The tree is a list in the order that it is drawn: the parent of a node is
 //	the closest node above it with one less depth.
 typedef struct _tag_Tree_Node {
 	char sName[FILE_MAX_NAME];	//"C:" for a disk.
 	int iDisk;					//Index in Disks, for every node.
 	byte uDepth;				//0 for a disk.
 	bool bExpanded;
-	bool bEmpty;				//It has been expanded once, and has no folders.
+	bool bEmpty;				//It has been expanded once, and has no directories.
 } TREENODE;
 
-//A file or folder in the list on the right.
+//A file or directory in the list on the right.
 typedef struct _tag_List_Item {
 	SYSFILEINFO Info;
 	bool bSelected;
@@ -148,7 +148,7 @@ private:
 	void EndDrag(int iX, int iY, bool bAsk);
 	void DrawDragLabel(int iX, int iY);
 	void HideDragLabel(void);
-	bool DropTarget(int iX, int iY, char *sOut);	//The folder under the pointer, if something can be dropped there.
+	bool DropTarget(int iX, int iY, char *sOut);	//The directory under the pointer, if something can be dropped there.
 
 	//FileManager.cpp, disks, tree and list:
 	void LoadDisks(void);
@@ -170,7 +170,7 @@ private:
 	void ShowAbout(void);
 	void ShowContextMenu(int iX, int iY, int iListItem);
 	void Open(int iItem);
-	//In the current folder of File Manager. Text programs get a moment to be read before File Manager comes back.
+	//In the current directory of File Manager. Text applications get a moment to be read before File Manager comes back.
 	void RunProgram(const char *sPath, const char *sArguments, bool bGraphical);
 	void EditFile(const char *sPath);
 	void GoUp(void);
@@ -182,10 +182,10 @@ private:
 	void Transfer(char **sSources, int iCount, const char *sFolder, bool bMove);
 	int GetSources(char ***sOut);	//The selected items as full paths. Free them with FreePaths().
 	void FreePaths(char **sPaths, int iCount);
-	bool DeleteTree(const char *sPath);	//Shows the error if it failed.
-	char **ReadNames(const char *sFolder, int *iCount);	//The names in a folder, NULL if it failed.
-	void Fail(const char *sWhat, const char *sPath);	//Shows the last error of the file system.
-	void Fail(const FILEOPERATION *pOperation);			//Shows why copying or deleting failed, nothing if it was stopped.
+	bool DeleteTree(const char *sPath);	//Displays the error if it failed.
+	char **ReadNames(const char *sFolder, int *iCount);	//The names in a directory, NULL if it failed.
+	void Fail(const char *sWhat, const char *sPath);	//Displays the last error of the file system.
+	void Fail(const FILEOPERATION *pOperation);			//Displays why copying or deleting failed, nothing if it was stopped.
 
 	//Prompts.cpp, using "Common/UI/Dialogs.h":
 	FILEMANAGERACTION ContextMenu(int iX, int iY, const FILEMANAGERACTION *pActions, int iCount);
@@ -216,12 +216,12 @@ private:
 	int iDiskCount;
 	TREENODE *pNodes;
 	int iNodeCount;
-	int iTreeCursor;		//The node of the current folder.
+	int iTreeCursor;		//The node of the current directory.
 	int iTreeTop;			//The first node that is visible.
 
-	//The current folder:
+	//The current directory:
 	char sFolder[MAX_PATH_SIZE];
-	char sListError[128];	//Shown instead of the files if the folder could not be read.
+	char sListError[128];	//Displayed instead of the files if the directory could not be read.
 	LISTITEM *pItems;
 	int iItemCount;
 	int iItemSpace;

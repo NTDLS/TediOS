@@ -1,8 +1,8 @@
 @ECHO OFF
-REM Sends a file to the program "comrecv" of TediOS, over a serial port:
+REM Sends a file to the application "comrecv" of TediOS, over a serial port:
 REM   SendFile.bat <file> [port]
 REM The port is COM1, COM2 and so on, or the name of the pipe of a virtual machine. Without it, a running virtual machine is
-REM used, and otherwise the only serial port of this computer.
+REM used, and otherwise the only serial port of this system.
 SETLOCAL
 
 IF "%~1"=="" (

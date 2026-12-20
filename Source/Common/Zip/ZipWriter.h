@@ -10,7 +10,7 @@
             || Zip.Add("C:\\Docs") != ZIP_OK
             || Zip.Finish() != ZIP_OK) ... Zip.ErrorText()
 
-    Until Finish() everything goes to a temporary file in the same folder. Without it, or after an error, that is deleted and a file
+    Until Finish() everything goes to a temporary file in the same directory. Without it, or after an error, that is deleted and a file
         that was there already stays as it was.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -29,12 +29,12 @@ public:
 
 	uint Create(const char *sPath);	//ZIP_*. The path must be complete. Finish() replaces a file that is there.
 
-	//Adds a file, or a folder with everything in it: "C:\Docs" becomes the folder "Docs". Of a whole disk, "C:\", what is in it.
+	//Adds a file, or a directory with everything in it: "C:\Docs" becomes the directory "Docs". Of a whole disk, "C:\", what is in it.
 	//	The path must be complete. The zip file itself is left out. After an error nothing more can be added.
 	uint Add(const char *sPath, ZIPPROGRESS Progress = NULL, void *pUser = NULL);
 	uint Finish(void);
 
-	uint Count(void);		//Files, without the folders.
+	uint Count(void);		//Files, without the directories.
 	uint Size(void);		//Of the zip file until now.
 
 private:

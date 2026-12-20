@@ -221,7 +221,7 @@ bool IconView::SaveLayout(void)
 	{
 		return false;
 	}
-	strcpy(sText, "# Where Desktop shows the icons of Contents: the column and the row of each, from 0.\r\n"
+	strcpy(sText, "# Where Desktop displays the icons of Contents: the column and the row of each, from 0.\r\n"
 		"# Desktop writes this file when an icon is moved.\r\nicons:\r\n");
 	for(uint i = 0; i < this->uCount; i++)
 	{

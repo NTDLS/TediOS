@@ -75,7 +75,7 @@ extern "C" int ProgramMain(void)
 }
 ```
 
-Without `Application::SetExitOnCtrlC(false)`, Ctrl+C ends the program.
+Without `Application::SetExitOnCtrlC(false)`, Ctrl+C terminates the process.
 
 ## TextEditor
 
@@ -101,7 +101,7 @@ Without `Application::SetExitOnCtrlC(false)`, Ctrl+C ends the program.
 |---|---|
 | `Undo()`, `Redo()`, `CanUndo()`, `CanRedo()` | One step at a time. Typing a word is one step |
 | `Cut()`, `Copy()`, `Paste()`, `Delete()` | `Delete()` removes the selection, or the character after the cursor |
-| `CanPaste()` | Static: there is something to paste. All editors of one program share the clipboard, other programs do not see it |
+| `CanPaste()` | Static: there is something to paste. All editors of one application share the clipboard, other applications do not see it |
 | `Find(sText, &bWrapped)` | Finds the text after the selection, and selects it. Capitals do not matter. `bWrapped`: it started again at the top. `false` if it is not there |
 | `ReplaceAll(sFind, sReplace)` | Returns how many. One step to undo |
 
