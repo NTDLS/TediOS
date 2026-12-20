@@ -64,7 +64,7 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" HELLO Forms Imaging
 
 - Forms and controls are never global objects: a program runs no constructors of globals. Make them in `ProgramMain()`, as members, or
   with `new`.
-- A Forms program only runs on the desktop. Type `desktop` in the shell, and start it there with *Task*, *Run...*. From the shell it
+- A Forms program only runs on the desktop. Type `desktop` in the shell, and start it there with the Task button, *Run...*. From the shell it
   says so, and ends.
 - Do not delete the sender of an event in its own handler. Close a form with `Close()`, and delete it later.
 - Colors are `0x00RRGGBB`. The pixels of an `Image` are `0xAARRGGBB`.

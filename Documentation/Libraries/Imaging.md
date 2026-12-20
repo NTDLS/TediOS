@@ -134,7 +134,7 @@ if(pIcon)
 
 | Member | What it does |
 |---|---|
-| `Icons::Get(sName, iSize = ICONS_SMALL)` | The icon, `NULL` if there is none. `ICONS_SMALL` is 16 and `ICONS_LARGE` is 32 |
+| `Icons::Get(sName, iSize = ICONS_SMALL)` | The icon, `NULL` if there is none. `ICONS_SMALL` is 16 and `ICONS_LARGE` is 32. `TaskButton`, on the taskbar, also has 24 |
 | `Icons::Folder()` | The folder, `NULL` if there is none |
 
 - Each icon is read once and kept until the program ends. All callers get the same `Image`: do not change or delete it.

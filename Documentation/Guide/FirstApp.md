@@ -257,7 +257,7 @@ Or only this program, with `Source\Apps\Todo\Build.bat`. That makes `FileSystem\
 
 `BuildAndRunHyperV.bat` builds and starts TediOS.
 
-- When it starts with the desktop: *Task*, *Run...*, `todo`.
+- When it starts with the desktop: the Task button, *Run...*, `todo`.
 - When it starts with the shell: type `desktop` first. A program with forms only runs on the desktop.
 
 It saves to `C:`. From the CD, without a formatted disk, it says that it could not: see [Installing](Installing.md#on-a-hard-disk).

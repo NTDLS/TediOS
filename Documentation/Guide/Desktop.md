@@ -1,6 +1,6 @@
 # Desktop
 
-`desktop` starts the desktop: icons on the background, and a taskbar with the Task button, a button for each window
+`desktop` starts the desktop: icons on the background, and a taskbar with the round Task button, a button for each window
 and a clock. Its settings are files in `AppData\Desktop`, next to the folder `Apps` it was started from (`C:\AppData\Desktop`
 for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The folder `AppData` of the source goes to the CD and the USB stick, and
 `install` copies it, only the files that are not there yet: once installed they are yours to change.
