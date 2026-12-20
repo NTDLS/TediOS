@@ -27,6 +27,8 @@ typedef struct _tag_File_Operation {
 	char sPath[PROGRAM_MAX_PATH];	//Where it failed. For OnProgress(): what is copied or deleted now.
 } FILEOPERATION;
 
+struct _tag_SFS_Repair;
+
 namespace FileSystem {
 	bool GetDisk(const char *sPath, SYSSFSDISKINFO *pOut);
 	bool FormatDisk(ushort uChannel, ushort uDisk, DISKPROGRESSCALLBACK pCallback, void *pUserData);
@@ -58,6 +60,13 @@ namespace FileSystem {
 	bool Replace(const char *sTemporary, const char *sPath);	//Gives sTemporary the name sPath, instead of the file that has it.
 
 	uint ListDisks(SYSDISKINFO *pOut, uint uMaxCount);	//All disks with a letter, by letter.
+
+	//For programs that check a disk, see "Common/SFSFormat.H". At most SFS_MAX_READ_BLOCKS, and room for blocks of 8 KB unless the
+	//	size is known: it is in the superblock, at the start of block 0.
+	bool ReadBlocks(const char *sPath, uint uBlock, uint uCount, void *pOut);
+	uint GetChanges(const char *sPath);		//Another number than before: something was written to the disk.
+	bool Repair(const char *sPath, struct _tag_SFS_Repair *pRepair);	//An SFSREPAIR. See SYS_SFS_REPAIR.
+	bool Recover(ushort uChannel, ushort uDisk, bool bWrite);			//Makes a damaged superblock again. See SYS_SFS_RECOVER.
 };
 
 

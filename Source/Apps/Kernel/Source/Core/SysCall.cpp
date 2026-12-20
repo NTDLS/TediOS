@@ -202,6 +202,33 @@ static void RequireText(struct regs *r, uintptr_t uAddress)
 	} while(*(const char *)uAddress++);
 }
 
+static bool ReadDiskBlocks(struct regs *r, const char *sPath, uint uBlock, uint uCount, uintptr_t uOut)
+{
+	SFSENUMDISK *pDisk = SFS->GetDisk(sPath);
+	if(!pDisk || uCount > SFS_MAX_READ_BLOCKS)
+	{
+		return false;
+	}
+	RequireBuffer(r, uOut, uCount * pDisk->SB.uBlockSize);
+	return Files->ReadBlocks(pDisk, uBlock, uCount, (void *)uOut);
+}
+
+static bool RepairDisk(struct regs *r, const char *sPath, uintptr_t uAddress)
+{
+	SFSREPAIR Repair;
+	RequireBuffer(r, uAddress, sizeof(SFSREPAIR));
+	memcpy(&Repair, (const void *)uAddress, sizeof(SFSREPAIR)); //Another thread of the program could change it.
+
+	SFSENUMDISK *pDisk = SFS->GetDisk(sPath);
+	if(!pDisk)
+	{
+		return false;
+	}
+	const bool bResult = Files->Repair(pDisk, &Repair);
+	memcpy((void *)uAddress, &Repair, sizeof(SFSREPAIR));
+	return bResult;
+}
+
 static uint CreateWindow(struct regs *r, uintptr_t uAddress)
 {
 	WINDOWCREATE Create;
@@ -560,6 +587,25 @@ static uintptr_t Dispatch(struct regs *r)
 			RequireText(r, uP1);
 			RequireBuffer(r, uP2, uP3);
 			uResult = Files->WriteBootCode((const char *)uP1, (const byte *)uP2, uP3);
+			break;
+
+		case SYS_SFS_READBLOCKS:
+			RequireText(r, uP1);
+			uResult = ReadDiskBlocks(r, (const char *)uP1, uP2, uP3, uP4);
+			break;
+		case SYS_SFS_GETCHANGES:
+		{
+			RequireText(r, uP1);
+			const SFSENUMDISK *pDisk = SFS->GetDisk((const char *)uP1);
+			uResult = pDisk ? pDisk->uChanges : 0;
+			break;
+		}
+		case SYS_SFS_REPAIR:
+			RequireText(r, uP1);
+			uResult = RepairDisk(r, (const char *)uP1, uP2);
+			break;
+		case SYS_SFS_RECOVER:
+			uResult = Files->Recover(uP1, uP2, uP3 != 0);
 			break;
 
 		//Files and folders:

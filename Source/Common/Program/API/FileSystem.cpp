@@ -85,6 +85,30 @@ uint FileSystem::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool FileSystem::ReadBlocks(const char *sPath, uint uBlock, uint uCount, void *pOut)
+{
+	return SysCall(SYS_SFS_READBLOCKS, (uintptr_t)sPath, uBlock, uCount, (uintptr_t)pOut) != 0;
+}
+
+uint FileSystem::GetChanges(const char *sPath)
+{
+	return SysCall(SYS_SFS_GETCHANGES, (uintptr_t)sPath);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::Repair(const char *sPath, struct _tag_SFS_Repair *pRepair)
+{
+	return SysCall(SYS_SFS_REPAIR, (uintptr_t)sPath, (uintptr_t)pRepair) != 0;
+}
+
+bool FileSystem::Recover(ushort uChannel, ushort uDisk, bool bWrite)
+{
+	return SysCall(SYS_SFS_RECOVER, uChannel, uDisk, bWrite) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 const char *FileSystem::LastErrorText(void)
 {
 	return ErrorText(LastError());
@@ -116,6 +140,7 @@ const char *FileSystem::ErrorText(uint uError)
 		case SFSERROR_INTO_ITSELF:		return "A folder can not be moved or copied into itself";
 		case SFSERROR_NO_MEMORY:		return "There is not enough memory";
 		case SFSERROR_CANCELED:			return "It was stopped";
+		case SFSERROR_CHANGED:			return "Another program has changed the disk";
 	}
 	return "Unknown error";
 }

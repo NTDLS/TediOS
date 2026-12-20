@@ -9,6 +9,7 @@
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
+#include "../../../../Common/SFSFormat.H"
 
 #include "../Core/BootInfo.h"
 
@@ -16,63 +17,12 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SFS_MAGICNUMBER			128
-#define SFS_CURRENTVERSION		2
-#define SFS_SIGNATURE			"TediSFS"		//8 bytes, including the terminating null.
-#define SFS_BOOT_SIGNATURE		0xAA55			//At the end of the first sector, the BIOS only starts a disk with it.
-
-#define SFS_RESERVED_SECTORS	64u			//The superblock and space for a boot loader.
-#define SFS_MAX_BLOCK_SIZE		8192u
 #define SFS_MAX_SECTORS			0x007FFFFFu	//Just below 4 GB, sizes in bytes must fit in 32 bits.
 #define SFS_MAX_OPEN_FILES		16
 #define SFS_MAX_DISKS			8				//Not including the boot disk.
 #define SFS_BOOT_CHANNEL		0xFFFF			//The boot disk is not connected to a controller.
-#define SFS_BIOS_CHANNEL		0xFFFE			//Disks of BiosDisks, the disk is their index there.
-
-//Values in the block map, anything else is the number of the next block of the file.
-#define SFSMAP_FREE				0x00000000u
-#define SFSMAP_BAD				0xFFFFFFFDu
-#define SFSMAP_RESERVED			0xFFFFFFFEu
-#define SFSMAP_END				0xFFFFFFFFu
 
 #define SFS_NO_BLOCK			0xFFFFFFFFu	//Nothing is cached.
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-#pragma pack(push, 1)
-typedef struct _tag_SuperBlock { //Must be exactly 512 bytes (1 sector).
-	byte uBootCode[404];
-	uint uMapBlocks;		//Number of blocks in the block map.
-	uint uRootBlock;		//First block of the root folder.
-	ushort uMagicNumber;
-	ushort uVersion;
-	uint uTotalBlocks;		//All blocks on the disk, including block 0.
-	uint uStartingBlock;	//First block of the block map.
-	ushort uBlockSize;		//In bytes.
-	ushort uSectorsPerBlock;
-	ushort uChecksum;
-	uint uUID;
-	uint uReserved;
-	char sSignature[8];
-	byte uPartitionTable[64];
-	ushort uBootSignature;	//SFS_BOOT_SIGNATURE if the BIOS can start TediOS from the disk, see WriteBootCode().
-} SUPERBLOCK, *LPSUPERBLOCK;
-
-typedef struct _tag_IndexEntry { //One file or folder, must be exactly 128 bytes (4 per sector).
-	char sName[FILE_MAX_NAME];
-	ushort uAttributes;		//FILEATTRIB_*, 0 if the entry is free.
-	ushort uReserved1;
-	uint uFirstBlock;		//0 if the file is empty.
-	uint uSize;				//In bytes, not used for folders.
-	SYSFILETIME Created;
-	SYSFILETIME Modified;
-	uint uReserved2;
-} INDEXENTRY, *LPINDEXENTRY;
-#pragma pack(pop)
-
-//Fails to compile if the size is wrong.
-typedef char SUPERBLOCK_SIZE_CHECK[sizeof(SUPERBLOCK) == 512 ? 1 : -1];
-typedef char INDEXENTRY_SIZE_CHECK[sizeof(INDEXENTRY) == 128 ? 1 : -1];
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -90,6 +40,7 @@ typedef struct _tag_Enum_Disk {
 	uint uNextFree;				//Where to start searching for a free block.
 	uint uFreeBlocks;
 	bool bFreeBlocksKnown;		//Counting them is slow on a large disk, so it is only done when needed.
+	uint uChanges;				//Goes up with everything that is written, see SYS_SFS_GETCHANGES.
 } SFSENUMDISK, *LPSFSENUMDISK;
 
 typedef struct _tag_Entry_Location {
@@ -128,6 +79,11 @@ public:
 	SFSENUMDISK *GetDisk(ushort uChannel, ushort uDisk);
 	SFSENUMDISK *GetDisk(const char *sPath); //Returns NULL if the disk is not formatted.
 	bool GetFreeSpace(const char *sPath, uint *uBytes);
+	bool ReadBlocks(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut); //Also those that are not part of a file.
+
+	//For programs that repair a disk, see SYS_SFS_REPAIR and SYS_SFS_RECOVER. In DiskRepair.cpp.
+	bool Repair(SFSENUMDISK *pDisk, SFSREPAIR *pRepair);
+	bool Recover(ushort uChannel, ushort uDisk, bool bWrite);
 
 	uint LastError(void);
 
@@ -155,7 +111,6 @@ private:
 	//Disks:
 	void AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sDisks, uint uMaxDisks);
 	void BuildSuperBlock(uint uSectors, SUPERBLOCK *pSB);
-	ushort Checksum(const SUPERBLOCK *pSB);
 	bool MountDisk(SFSENUMDISK *pDisk);
 	void UnmountDisk(SFSENUMDISK *pDisk);
 	bool IsWritable(SFSENUMDISK *pDisk);
@@ -174,6 +129,13 @@ private:
 	bool GetNextBlock(SFSENUMDISK *pDisk, uint uBlock, uint *uNextBlock);
 	bool FindFreeBlock(SFSENUMDISK *pDisk, uint *uBlock);
 	bool FreeChain(SFSENUMDISK *pDisk, uint uFirstBlock);
+
+	//Repairs:
+	bool RepairLinks(SFSENUMDISK *pDisk, const SFSREPAIR *pRepair);
+	bool RepairEntry(SFSENUMDISK *pDisk, const SFSREPAIR *pRepair);
+	bool RepairCopy(SFSENUMDISK *pDisk, SFSREPAIR *pRepair);
+	bool FindLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB);
+	bool IsLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB);
 
 	//Folders:
 	bool LoadFolder(SFSENUMDISK *pDisk, uint uBlock);

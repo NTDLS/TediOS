@@ -203,12 +203,47 @@ there are changes. F1 lists the keys.
 | Program | What it is | Its source shows |
 |---|---|---|
 | `diskman` | Formats disks. **Erases them** | [Physical disks](../API/Disks.md) |
+| `scandisk [-t] [drive]` | [Checks a disk](#scandisk) for problems | A full screen in text mode, reading the [blocks of a disk](../Kernel/SFS-Format.md) |
 | `install [disk]` | Puts TediOS on a disk, see [Installing](Installing.md#on-a-hard-disk) | Copying folders, the boot loader |
 | `zip [-y] <zip file> <file or folder>...` | Makes a zip file, with everything in the folders. `-y` replaces an existing one | [The Zip library](../Libraries/Zip.md) |
 | `unzip [-l] [-t] [-y] <zip file> [folder]` | Extracts one. `-l` only lists, `-t` only tests, `-y` replaces files | The Zip library |
 | `sha1 <text>` | The SHA1 hash of a text | A very small program |
 | `hashcol [-t threads] <text>` | Searches for a text with the same SHA1 hash, on every CPU | [Threads](../API/Threads.md) |
 | `datatest [file] [path]` | Tests the JSON, YAML and XML readers, `setjmp()`, and copying and deleting folders, or shows what is in a file | [The Data library](../Libraries/Data.md) |
+
+### scandisk
+
+Checks the file system of a disk and repairs it: `scandisk D:`, or without a drive that of the current folder. It looks like the ScanDisk of
+MS-DOS, and also runs in a Cmd window.
+
+| Area | What it checks | The repair |
+|---|---|---|
+| Superblock | The signature, checksum, sizes and places | Writes it again |
+| Block map | The area of the kernel is marked as not available, and no other blocks are | Marks them as they should be |
+| Folder structure | Names, attributes, and two files with the same name | A valid name, or one like `File~1.txt` |
+| | The blocks of each file and folder: an end, no circle, no free or bad blocks, and as many as its size needs | Ends it after the last good block, and makes the size fit |
+| Lost and cross-linked blocks | Blocks that two files have | The second file gets a copy. A folder keeps its blocks, and the other is cut off before them |
+| | Blocks in use that no file has | Saves them as `Found\File1.chk` and so on, or makes them free |
+| Surface scan | Only if you choose it: reads every block of the disk | What can still be read moves to another block, and the bad one is not used any more |
+
+Left, Right and Tab choose a button and Enter presses it, or type its first letter. Escape leaves. *Details* shows the numbers of the disk and
+every problem. *Fix* shows the problems one by one, with what ScanDisk can do about each. *All* repairs the others without asking, and saves the lost blocks.
+
+| Option | What it does |
+|---|---|
+| `-t` | Prints the result instead, for batch files |
+| `-f` | With `-t`: repairs everything, and saves the lost blocks |
+| `-s` | With `-t`: also does the surface scan |
+
+The exit code is 0 without problems or if all were repaired, 1 if there are problems left, and 2 if the disk could not be checked.
+
+- **A repair makes the disk usable again, but can not bring back data that is gone.** A file that was cut off is shorter, and of two cross-linked
+  files one usually has the wrong contents. Look at the files that it names, and in the folder `Found`.
+- Other programs can go on using the disk during a check. When one of them writes to it, the check waits until it is done and starts again. It
+  gives up after a minute. Repairs are only possible while no program has a file on the disk open.
+- A disk whose superblock is damaged has no drive letter. Give any letter that does not exist: if ScanDisk finds such a disk, it offers to make
+  the superblock again.
+- Bad blocks in the map or at the start of the root folder can not be repaired, those have a fixed place. Save the files on another disk.
 
 ## The network
 

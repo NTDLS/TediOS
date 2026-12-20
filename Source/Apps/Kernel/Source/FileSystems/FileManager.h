@@ -18,6 +18,8 @@
 
 extern MUTEX gStorageLock;
 
+struct _tag_Enum_Disk;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 class FileManager {
@@ -39,6 +41,9 @@ public:
 	bool Rename(const char *sFrom, const char *sTo);
 	bool SetFileTime(const char *sPath, const SYSFILETIME *pModified);
 	uint ListDisks(SYSDISKINFO *pOut, uint uMaxCount);
+	bool ReadBlocks(struct _tag_Enum_Disk *pDisk, uint uBlock, uint uCount, void *pOut);
+	bool Repair(struct _tag_Enum_Disk *pDisk, struct _tag_SFS_Repair *pRepair);
+	bool Recover(ushort uChannel, ushort uDisk, bool bWrite);
 
 	//Each program can only use its own files. 0 is the kernel.
 	void CloseAllFiles(uint uProcess); //That the process opened.

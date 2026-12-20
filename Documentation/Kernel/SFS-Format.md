@@ -98,10 +98,50 @@ If the computer stops halfway, the worst result must be some lost space, never t
 - **Create or extend:** write the data, then the map, then the folder entry.
 - **Delete:** clear the folder entry, then free the blocks in the map.
 
-Lost blocks are in use in the map but not part of any file. A check command could find and free them, but there is none yet.
+Lost blocks are in use in the map but not part of any file. `scandisk` finds them, and can save or free them.
 
 This relies on the disk writing in the order that it is told to. A disk with a write cache can change the order when it loses
 power, the driver does not flush that cache.
+
+## Checking a disk
+
+[scandisk](../Guide/Programs.md#scandisk) looks for everything that does not fit this description. It reads the disk with two system calls:
+
+- `SYS_SFS_READBLOCKS` gives the blocks as they are. It only reads.
+- `SYS_SFS_GETCHANGES` gives a number that goes up with everything that is written to the disk. Other programs can use the disk during the check:
+  if the number is the same after reading as it was at the start, then everything that was read belongs together. If not, the check waits until nothing is written for half a second, and starts again.
+
+The structures are in `Source/Common/SFSFormat.H`, for the kernel and for programs.
+
+## Repairing a disk
+
+There is no call that writes any block: a program with a mistake could destroy the disk with it. `SYS_SFS_REPAIR` makes one small change
+at a time, described by an `SFSREPAIR`:
+
+| `uAction` | What it does |
+|---|---|
+| `SFSREPAIR_LINKS` | Sets `uCount` entries of the map, from `uBlock`, to `uValue` |
+| `SFSREPAIR_ENTRY` | Writes `Entry` to place `uIndex` of the folder block `uBlock`. Zeros remove the entry |
+| `SFSREPAIR_COPY` | Copies block `uBlock` to the free block `uValue`. Sectors that can not be read become zeros, `uLostSectors` is how many |
+
+`uChanges` is the number of `SYS_SFS_GETCHANGES` during the check. If the disk has changed since, the call fails with `SFSERROR_CHANGED`, and the
+program has to check again. After a repair it has the new number. The call also fails while any file on the disk is open
+(`SFSERROR_IN_USE`), because an open file remembers where its blocks are.
+
+`scandisk` makes the repairs in an order that loses nothing if the computer stops halfway: a copy is complete before a file gets it, and what
+a file loses becomes lost blocks. They are the last thing that it repairs.
+
+### The superblock
+
+A disk with a damaged superblock has no letter. `SYS_SFS_RECOVER` can make the superblock again, because the rest of the disk says what was
+in it:
+
+- The map always starts at sector 64, and begins with the entries of the boot area and the map itself, which are reserved. How many there are is the block of the root folder.
+- The reserved entries at the end of the map are for blocks that the disk does not have. That gives the number of blocks.
+- The size of a block is the one with which the map and the root folder make sense. If that is none or more than one, the call fails: it does
+  not guess.
+
+The boot code in the superblock can not be made again this way. If it was damaged, [install](../Guide/Programs.md) writes it again.
 
 ## Limits
 

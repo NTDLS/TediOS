@@ -276,7 +276,7 @@ bool SimpleFileSystem::WriteBootCode(const char *sPath, const byte *pCode, uint 
 	memcpy(&SB, &pDisk->SB, sizeof(SB));
 	memcpy(SB.uBootCode, pCodeSector->uBootCode, sizeof(SB.uBootCode));
 	SB.uBootSignature = SFS_BOOT_SIGNATURE;
-	SB.uChecksum = this->Checksum(&SB);
+	SB.uChecksum = SuperBlockChecksum(&SB);
 
 	//The rest of the loader first: until the first sector is written, the BIOS does not start it.
 	if((uSectors > 1 && !this->WriteSectors(pDisk, 1, uSectors - 1, pCode + SECTOR_SIZE))
@@ -309,6 +309,7 @@ bool SimpleFileSystem::ReadSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount
 
 bool SimpleFileSystem::WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn)
 {
+	pDisk->uChanges++;
 	if(pDisk->pMemory)
 	{
 		memcpy(pDisk->pMemory + (uSector * SECTOR_SIZE), pIn, uCount * SECTOR_SIZE);
@@ -325,6 +326,7 @@ bool SimpleFileSystem::WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCoun
 
 bool SimpleFileSystem::ZeroSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount)
 {
+	pDisk->uChanges++;
 	if(pDisk->pMemory)
 	{
 		memset(pDisk->pMemory + (uSector * SECTOR_SIZE), 0, uCount * SECTOR_SIZE);
@@ -351,21 +353,6 @@ bool SimpleFileSystem::IsWritable(SFSENUMDISK *pDisk)
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-ushort SimpleFileSystem::Checksum(const SUPERBLOCK *pSB)
-{
-	SUPERBLOCK SB;
-	memcpy(&SB, pSB, sizeof(SB));
-	SB.uChecksum = 0;
-
-	ushort uSum = 0;
-	for(uint uWord = 0; uWord < sizeof(SB) / sizeof(ushort); uWord++)
-	{
-		uSum += ((ushort *)&SB)[uWord];
-	}
-	return uSum;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Calculates the layout of a newly formatted disk.
 void SimpleFileSystem::BuildSuperBlock(uint uSectors, SUPERBLOCK *pSB)
 {
@@ -471,7 +458,7 @@ bool SimpleFileSystem::FormatStep(ushort uChannel, ushort uDisk, uint uStep, uin
 	GetTime(&Time);
 	SB.uUID = (((((Date.Year * 12 + Date.Month) * 31 + Date.Date) * 24 + Time.Hour) * 60 + Time.Minute) * 60 + Time.Second)
 		^ (GetTickCount() << 16);
-	SB.uChecksum = this->Checksum(&SB);
+	SB.uChecksum = SuperBlockChecksum(&SB);
 
 	if(!this->ZeroSectors(pDisk, SB.uRootBlock * SB.uSectorsPerBlock, SB.uSectorsPerBlock)
 		|| !this->WriteSectors(pDisk, 0, 1, &SB))
@@ -500,7 +487,7 @@ bool SimpleFileSystem::MountDisk(SFSENUMDISK *pDisk)
 
 	if(pSB->uMagicNumber != SFS_MAGICNUMBER || pSB->uVersion != SFS_CURRENTVERSION
 		|| strncmp(pSB->sSignature, SFS_SIGNATURE, sizeof(pSB->sSignature)) != 0
-		|| pSB->uChecksum != this->Checksum(pSB))
+		|| pSB->uChecksum != SuperBlockChecksum(pSB))
 	{
 		return this->Fail(SFSERROR_NO_DISK);
 	}
@@ -665,6 +652,25 @@ bool SimpleFileSystem::ReadBlock(SFSENUMDISK *pDisk, uint uBlock, void *pOut)
 {
 	return this->ReadSectors(pDisk, uBlock * pDisk->SB.uSectorsPerBlock,
 		pDisk->SB.uSectorsPerBlock, pOut) || this->Fail(SFSERROR_DISK_ERROR);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool SimpleFileSystem::ReadBlocks(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut)
+{
+	this->uLastError = SFSERROR_NONE;
+	if(uBlock >= pDisk->SB.uTotalBlocks || uCount > pDisk->SB.uTotalBlocks - uBlock)
+	{
+		return this->Fail(SFSERROR_INVALID_PARAMETER);
+	}
+	for(uint uIndex = 0; uIndex < uCount; uIndex++)
+	{
+		if(!this->ReadBlock(pDisk, uBlock + uIndex, (byte *)pOut + uIndex * pDisk->SB.uBlockSize))
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

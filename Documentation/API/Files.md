@@ -227,6 +227,7 @@ or deleting anything: each call changes it.
 | `SFSERROR_INTO_ITSELF` | 19 | Moving or copying a folder into itself, or a folder in it |
 | `SFSERROR_NO_MEMORY` | 20 | Only in a `FILEOPERATION`: there is not enough memory |
 | `SFSERROR_CANCELED` | 21 | Only in a `FILEOPERATION`: `OnProgress()` stopped it |
+| `SFSERROR_CHANGED` | 22 | Only from `FileSystem::Repair()`: the disk has changed since it was checked |
 
 ## Names
 

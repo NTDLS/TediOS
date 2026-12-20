@@ -43,6 +43,7 @@ Compiled into every program, and most of it into the kernel:
 | File | What is in it | Page |
 |---|---|---|
 | `SysCall.H` | The contract between the kernel and the programs: every system call, structure and constant | [System calls](../API/SystemCalls.md) |
+| `SFSFormat.H` | What is on a disk, for the kernel and `scandisk` | [Simple File System](../Kernel/SFS-Format.md) |
 | `STDLib`, `String`, `sprintf`, `float`, `Math`, `VAList.H`, `Types.h` | What a standard library would have | [Text and numbers](../API/Text.md) |
 | `setjmp`, `memcpy.S`, `memset.S`, `memmove.S` | Parts in assembly | |
 | `Crc32` | CRC-32 | [Hashes](../Libraries/Hashes.md) |
