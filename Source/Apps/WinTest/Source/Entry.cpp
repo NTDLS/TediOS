@@ -11,6 +11,7 @@
     Drag a window by its title bar, click inside it to change its color. Keys go to the active window:
         Arrows      Move it.
         Tab         Activates the next window of this program.
+        A           Shows the version, or hides it again.
         C           Changes its color.
         M           Minimizes it.
         R           Shows every window of the desktop again (only for the program that made the desktop).
@@ -24,6 +25,7 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/String.H"
 #include "../../../Common/Program/API.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -47,6 +49,7 @@ typedef struct _tag_Test_Window {
 	uint uColor;			//Index in gColors.
 	bool bActive;
 	bool bDragging;
+	bool bAbout;			//Shows the version.
 	int iGrabX;				//Where the title bar was grabbed, in the window.
 	int iGrabY;
 	char sTitle[32];
@@ -96,7 +99,12 @@ static void Paint(TESTWINDOW *pTest)
 	Fill(pTest, 1, TITLE_HEIGHT, iWidth - 2, iHeight - TITLE_HEIGHT - 1, gColors[pTest->uColor]);
 	Text(pTest, 6, 2, pTest->sTitle, COLOR_TEXT);
 	Text(pTest, 8, TITLE_HEIGHT + 8, "Drag the title bar.", COLOR_BORDER);
-	Text(pTest, 8, TITLE_HEIGHT + 28, "Arrows, Tab, C, M, R, N, Esc.", COLOR_BORDER);
+	Text(pTest, 8, TITLE_HEIGHT + 28, "Arrows, Tab, A, C, M, R, N, Esc.", COLOR_BORDER);
+	if(pTest->bAbout)
+	{
+		Text(pTest, 8, TITLE_HEIGHT + 68, TOS_APP_NAME " v" TOS_APP_VERSION " by " TOS_APP_COMPANY, COLOR_BORDER);
+		Text(pTest, 8, TITLE_HEIGHT + 108, TOS_APP_DESCRIPTION, COLOR_BORDER);
+	}
 	pTest->Win.Draw(0, 0, iWidth, iHeight);
 }
 
@@ -195,6 +203,11 @@ static void HandleKey(TESTWINDOW *pWindows, TESTWINDOW *pTest, const KEYPRESS *p
 			}
 		}
 	}
+	else if(cKey == 'A')
+	{
+		pTest->bAbout = !pTest->bAbout;
+		Paint(pTest);
+	}
 	else if(cKey == 'C')
 	{
 		pTest->uColor = (pTest->uColor + 1) % COLOR_COUNT;
@@ -238,6 +251,7 @@ extern "C" int ProgramMain(void)
 		pTest->uColor = (uId + iIndex) % COLOR_COUNT;
 		pTest->bActive = false;
 		pTest->bDragging = false;
+		pTest->bAbout = false;
 		snprintf(pTest->sTitle, sizeof(pTest->sTitle), "WinTest %u, window %d", uId, iIndex + 1);
 		const int iOffset = ((uId * 40) % 300) + iIndex * 160;
 		if(pTest->Win.Create(40 + iOffset, 40 + iOffset / 2, WINDOW_WIDTH, WINDOW_HEIGHT, pTest->sTitle))

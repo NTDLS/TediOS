@@ -82,6 +82,7 @@ public:
 
 	//Commands.cpp:
 	void Execute(EDITCOMMAND Command);
+	void ShowAbout(void);
 	void OpenMenu(int iMenu);
 
 private:

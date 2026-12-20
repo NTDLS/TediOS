@@ -14,6 +14,7 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Cards/Cards.h"
 #include "FreeCell.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -38,6 +39,9 @@ class FreeCellForm : public CardForm {
 public:
 	FreeCellForm(void) : CardForm(&gFreeCell, &this->Rules)
 	{
+		this->pHelpMenu->AddSeparator();
+		this->pHelpMenu->Add("&About " TOS_APP_NAME, this, &FreeCellForm::OnAbout);
+
 		for(int iPile = 0; iPile < 4; iPile++)
 		{
 			this->Table.SetPlace(PILE_CELL + iPile, TABLE_GAP + iPile * TABLE_STEP, TABLE_GAP, FRAME_EMPTY);
@@ -53,6 +57,17 @@ public:
 	}
 
 private:
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
+
 	FreeCell Rules;
 };
 

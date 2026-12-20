@@ -14,6 +14,7 @@
 #include "../../../Common/Program/API.h"
 
 #include "ExploreForm.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -97,7 +98,9 @@ ExploreForm::ExploreForm(void)
 	pView->Add("&Refresh", this, &ExploreForm::OnRefresh)->SetShortcut(KEY_F5, 0);
 
 	ContextMenu *pHelp = this->Menu.Add("&Help");
-	pHelp->Add("&About Explore", this, &ExploreForm::OnAbout);
+	pHelp->Add("&Keys", this, &ExploreForm::OnKeys)->SetShortcut(KEY_F1, 0);
+	pHelp->AddSeparator();
+	pHelp->Add("&About " TOS_APP_NAME, this, &ExploreForm::OnAbout);
 	this->SetMainMenu(&this->Menu);
 
 	this->ItemMenu.Opening.Add(this, &ExploreForm::OnFileOpening);
@@ -728,11 +731,21 @@ void ExploreForm::OnRefresh(Component *pSender)
 	this->Refresh();
 }
 
+void ExploreForm::OnKeys(Component *pSender)
+{
+	MessageBox::Show(this, "Enter opens, Backspace goes up, F2 renames, Del deletes, F5 refreshes. Ctrl+X, Ctrl+C and "
+		"Ctrl+V cut, copy and paste files.", "Keys", MB_OK, ICON_INFORMATION);
+}
+
 void ExploreForm::OnAbout(Component *pSender)
 {
-	MessageBox::Show(this, "Explore for TediOS, made with Forms.\n\nEnter opens, Backspace goes up, F2 renames, Del "
-		"deletes, F5 refreshes. Ctrl+X, Ctrl+C and Ctrl+V cut, copy and paste files.", "About Explore", MB_OK,
-		ICON_INFORMATION);
+	char sVerBlurb[255];
+	char sVerTitle[255];
+
+	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+	MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
 }
 
 bool ExploreForm::OnKeyDown(const KEYPRESS *pKey)

@@ -11,6 +11,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Forms/Forms.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -104,15 +105,17 @@ public:
 	ClockForm(void)
 	{
 		this->SetText("Clock");
-		this->SetClientSize(220, 250);
-		this->SetMinimumSize(160, 190);
+		this->SetClientSize(220, MAINMENU_HEIGHT + 250);
+		this->SetMinimumSize(160, MAINMENU_HEIGHT + 190);
+		this->Bar.Add("&Help")->Add("&About " TOS_APP_NAME, this, &ClockForm::OnAbout);
+		this->SetMainMenu(&this->Bar);
 
 		this->Face.SetBackColor(COLOR_FACE_BACK);
-		this->Face.SetBounds(0, 0, 220, 220);
+		this->Face.SetBounds(0, MAINMENU_HEIGHT, 220, 220);
 		this->Face.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 		this->Digital.SetAutoSize(false);
 		this->Digital.SetTextAlign(TEXTALIGN_CENTER);
-		this->Digital.SetBounds(0, 227, 220, LINE_HEIGHT);
+		this->Digital.SetBounds(0, MAINMENU_HEIGHT + 227, 220, LINE_HEIGHT);
 		this->Digital.SetAnchor(ANCHOR_LEFT | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 		this->Add(&this->Face);
 		this->Add(&this->Digital);
@@ -124,6 +127,17 @@ public:
 	}
 
 private:
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
+
 	void OnTick(Component *pSender)
 	{
 		SystemTime Time;
@@ -134,6 +148,7 @@ private:
 		this->Digital.SetText(sTime);
 	}
 
+	MainMenu Bar;
 	ClockFace Face;
 	Label Digital;
 	Timer Ticker;

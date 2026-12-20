@@ -54,6 +54,7 @@ protected:
 	virtual void StatusText(char *sOut, uint uSize);	//The line at the bottom, while a game is played.
 
 	CardTable Table;
+	ContextMenu *pHelpMenu;			//For what the game adds, like its About.
 
 private:
 	void StartGame(int iNumber);

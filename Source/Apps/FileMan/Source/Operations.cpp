@@ -15,6 +15,7 @@
 #include "../../../Common/Program/API.h"
 
 #include "FileManager.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -66,6 +67,19 @@ static bool IsValidName(const char *sName)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void FileManager::ShowAbout(void)
+{
+	char sVerBlurb[255];
+	char sVerTitle[255];
+
+	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+	this->Message(sVerTitle, sVerBlurb);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void FileManager::DoAction(FILEMANAGERACTION Action, int iListItem)
 {
 	if(!this->IsEnabled(Action))
@@ -98,6 +112,7 @@ void FileManager::DoAction(FILEMANAGERACTION Action, int iListItem)
 		case ACTION_COPY:		this->ToClipboard(false); break;
 		case ACTION_CUT:		this->ToClipboard(true); break;
 		case ACTION_REFRESH:	this->Refresh(); break;
+		case ACTION_ABOUT:		this->ShowAbout(); break;
 		case ACTION_EXIT:		this->bExit = true; break;
 		case ACTION_PASTE:
 			if(iListItem >= 0 && iListItem < this->iItemCount && (this->pItems[iListItem].Info.uAttributes & FILEATTRIB_FOLDER))

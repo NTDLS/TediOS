@@ -13,6 +13,7 @@
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Forms/Forms.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -26,6 +27,9 @@ public:
 	CmdForm(void)
 	{
 		this->SetText("Cmd");
+		//No "&" in the name: Alt and a letter are for the program in the window.
+		this->Bar.Add("Help")->Add("&About " TOS_APP_NAME, this, &CmdForm::OnAbout);
+		this->SetMainMenu(&this->Bar);
 		this->View.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 		this->View.Ended.Add(this, &CmdForm::OnEnded);
 		this->Add(&this->View);
@@ -42,9 +46,9 @@ public:
 				: "The shell, " SHELL_NAME PROGRAM_EXTENSION ", could not be started. Is it in PATH?", "Cmd", MB_OK, ICON_ERROR);
 			return false;
 		}
-		this->SetClientSize(this->View.FullWidth(), this->View.FullHeight());
+		this->SetClientSize(this->View.FullWidth(), MAINMENU_HEIGHT + this->View.FullHeight());
 		this->SetMinimumSize(240, 120);
-		this->View.SetBounds(0, 0, this->ClientWidth(), this->ClientHeight());
+		this->View.SetBounds(0, MAINMENU_HEIGHT, this->ClientWidth(), this->ClientHeight() - MAINMENU_HEIGHT);
 		this->View.Focus();
 		return true;
 	}
@@ -66,6 +70,17 @@ protected:
 	}
 
 private:
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
+
 	void OnEnded(Component *pSender)
 	{
 		if(this->View.Result() == PROGRAM_EXITED)
@@ -77,6 +92,7 @@ private:
 		}
 	}
 
+	MainMenu Bar;
 	ConsoleView View;
 };
 

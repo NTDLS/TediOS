@@ -55,6 +55,7 @@ private:
 	void OnGoTo(Component *pSender);
 	void OnLineNumbers(Component *pSender);
 	void OnKeys(Component *pSender);
+	void OnAbout(Component *pSender);
 	void OnCursorMoved(Component *pSender);
 	void OnChanged(Component *pSender);
 

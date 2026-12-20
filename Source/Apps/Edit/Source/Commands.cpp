@@ -12,6 +12,7 @@
 #include "../../../Common/Program/API.h"
 
 #include "Editor.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -61,7 +62,9 @@ static const MENUITEM gViewMenu[] = {
 };
 
 static const MENUITEM gHelpMenu[] = {
-	{ "Keys\tF1", CMD_KEYS }
+	{ "Keys\tF1", CMD_KEYS },
+	{ "-", CMD_NONE },
+	{ "About " TOS_APP_NAME, CMD_ABOUT }
 };
 
 static const MENUITEM *gMenus[MENU_COUNT] = { gFileMenu, gEditMenu, gSearchMenu, gViewMenu, gHelpMenu };
@@ -84,6 +87,19 @@ static const char *sKeysText =
 	"\n"
 	"Alt and the underlined letter opens a menu, so does F10. The mouse selects, a double-click selects a word,"
 	" and a click on a line number selects the line.";
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Editor::ShowAbout(void)
+{
+	char sVerBlurb[255];
+	char sVerTitle[255];
+
+	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+	this->UI.Message(sVerTitle, sVerBlurb);
+}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -281,6 +297,9 @@ void Editor::Execute(EDITCOMMAND Command)
 
 		case CMD_KEYS:
 			this->UI.Message("Keys", sKeysText);
+			break;
+		case CMD_ABOUT:
+			this->ShowAbout();
 			break;
 
 		default:

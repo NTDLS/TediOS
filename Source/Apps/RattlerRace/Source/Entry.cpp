@@ -11,6 +11,7 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Game/Game.h"
 #include "RattlerView.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -69,7 +70,10 @@ public:
 		}
 		pOptions->AddSeparator();
 		this->pRelativeItem = pOptions->Add("&Turn left and right only", this, &RattlerForm::OnRelative);
-		this->Bar.Add("&Help")->Add("&How to play", this, &RattlerForm::OnHelp)->SetShortcut(KEY_F1, 0);
+		ContextMenu *pHelp = this->Bar.Add("&Help");
+		pHelp->Add("&How to play", this, &RattlerForm::OnHelp)->SetShortcut(KEY_F1, 0);
+		pHelp->AddSeparator();
+		pHelp->Add("&About " TOS_APP_NAME, this, &RattlerForm::OnAbout);
 		this->SetMainMenu(&this->Bar);
 
 		this->SetStatusBar(&this->Status);
@@ -197,6 +201,17 @@ private:
 
 	void OnPause(Component *pSender) { this->View.Pause(); }
 	void OnExit(Component *pSender) { this->Close(); }
+
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
 
 	void OnHelp(Component *pSender)
 	{

@@ -14,6 +14,7 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Cards/Cards.h"
 #include "SpiderGame.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -43,6 +44,9 @@ class SpiderForm : public CardForm {
 public:
 	SpiderForm(void) : CardForm(&gSpider, &this->Rules)
 	{
+		this->pHelpMenu->AddSeparator();
+		this->pHelpMenu->Add("&About " TOS_APP_NAME, this, &SpiderForm::OnAbout);
+
 		this->Table.SetPlace(PILE_STOCK, TABLE_GAP, TABLE_GAP, FRAME_EMPTY);
 		for(int iPile = 0; iPile < 8; iPile++)
 		{
@@ -65,6 +69,17 @@ protected:
 	}
 
 private:
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
+
 	SpiderGame Rules;
 };
 

@@ -63,6 +63,7 @@ private:
 	void OnAddToZip(Component *pSender);
 	void OnUp(Component *pSender);
 	void OnRefresh(Component *pSender);
+	void OnKeys(Component *pSender);
 	void OnAbout(Component *pSender);
 	void OnItemDrag(Component *pSender);
 	void OnDragOver(Component *pSender);

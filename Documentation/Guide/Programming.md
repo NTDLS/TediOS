@@ -12,6 +12,19 @@ What every program has to know, with or without forms.
 - It runs in user mode. It can not touch the kernel, another program or the hardware. When it tries, the kernel ends it, and everything
   else goes on.
 
+## Name and version
+
+`TOSVersion.H` in the `Source` folder of every program:
+
+| Define | What it is |
+|---|---|
+| `TOS_APP_COMPANY` | `"NetworkDLS"` |
+| `TOS_APP_NAME` | The name of the program |
+| `TOS_APP_VERSION` | `"1.0.0"` |
+| `TOS_APP_DESCRIPTION` | What it is, for now the same as the name |
+
+A program with a window shows them with *About*, the last item of its *Help* menu. See `OnAbout()` in [Your first app](FirstApp.md).
+
 ## Headers
 
 | Header | What it has |

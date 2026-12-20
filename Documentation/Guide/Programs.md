@@ -4,7 +4,7 @@ Every program that comes with TediOS. The source of each is in `Source\Apps\<Nam
 
 ## On the desktop
 
-These need the desktop: start them from its Task menu, with *Run...*, or from *Cmd*.
+These need the desktop: start them from its Task menu, with *Run...*, or from *Cmd*. *About* in the *Help* menu has the version.
 
 | Program | What it is | Its source shows |
 |---|---|---|
@@ -182,7 +182,7 @@ They draw the screen themselves, with the [UI library](../Libraries/UI.md), and 
 |---|---|---|
 | `fileman [folder]` | File manager, laid out like Explorer | `Canvas`, `Dialogs` |
 | `edit [file]` | Text editor in the spirit of the Edit of MS-DOS | A large program without forms |
-| `vidtest [width height]`, `vidtest modes` | Test picture, what keyboard and mouse do, speed with `S` | [Graphics](../API/Graphics.md) and [Mouse](../API/Mouse.md) |
+| `vidtest [width height]`, `vidtest modes` | Test picture, what keyboard and mouse do, speed with `S`, about with `A` | [Graphics](../API/Graphics.md) and [Mouse](../API/Mouse.md) |
 | `wintest` | Tests the desktops of the kernel with plain windows | [Windows without the library](../API/Desktop.md) |
 
 ### fileman

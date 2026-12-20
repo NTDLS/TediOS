@@ -14,6 +14,7 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Cards/Cards.h"
 #include "TriPeaksGame.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -41,6 +42,9 @@ class TriPeaksForm : public CardForm {
 public:
 	TriPeaksForm(void) : CardForm(&gTriPeaks, &this->Rules)
 	{
+		this->pHelpMenu->AddSeparator();
+		this->pHelpMenu->Add("&About " TOS_APP_NAME, this, &TriPeaksForm::OnAbout);
+
 		for(int iCard = 0; iCard < PEAK_CARDS; iCard++)
 		{
 			int iRow;
@@ -62,6 +66,17 @@ protected:
 	}
 
 private:
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
+
 	TriPeaksGame Rules;
 };
 

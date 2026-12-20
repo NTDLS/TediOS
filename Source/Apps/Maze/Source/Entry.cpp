@@ -15,6 +15,7 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Game/Game.h"
 #include "MazeView.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -36,6 +37,9 @@ public:
 		pGame->AddSeparator();
 		pGame->Add("E&xit", this, &MazeForm::OnExit);
 		pGame->Opening.Add(this, &MazeForm::OnOpening);
+
+		ContextMenu *pHelp = this->Bar.Add("&Help");
+		pHelp->Add("&About " TOS_APP_NAME, this, &MazeForm::OnAbout);
 
 		this->SetMainMenu(&this->Bar);
 		this->SetStatusBar(&this->Status);
@@ -111,6 +115,18 @@ private:
 	void OnMap(Component *pSender) { this->View.ToggleMap(); }
 	void OnOpening(Component *pSender) { this->pMapItem->SetChecked(this->View.IsMapShown()); }
 	void OnExit(Component *pSender) { this->Close(); }
+
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
+
 
 	MazeView View;
 	MainMenu Bar;

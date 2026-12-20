@@ -11,8 +11,10 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
+#include "../../../Common/sprintf.H"
 #include "../../../Common/Cards/Cards.h"
 #include "Klondike.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -39,6 +41,9 @@ class SolitaireForm : public CardForm {
 public:
 	SolitaireForm(void) : CardForm(&gSolitaire, &this->Rules)
 	{
+		this->pHelpMenu->AddSeparator();
+		this->pHelpMenu->Add("&About " TOS_APP_NAME, this, &SolitaireForm::OnAbout);
+
 		this->Table.SetPlace(PILE_STOCK, TABLE_GAP, TABLE_GAP, FRAME_EMPTY);
 		this->Table.SetPlace(PILE_WASTE, TABLE_GAP + TABLE_STEP, TABLE_GAP, FRAME_EMPTY);
 		this->Table.SetFan(PILE_WASTE);
@@ -58,6 +63,17 @@ protected:
 	virtual void OnOption(int iValue) { this->Rules.SetDrawCount(iValue); }
 
 private:
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
+
 	Klondike Rules;
 };
 

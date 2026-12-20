@@ -152,6 +152,7 @@ private:
 	void OnTask(Component *pSender);
 	void OnMenuEntry(Component *pSender);
 	void OnRun(Component *pSender);
+	void OnAbout(Component *pSender);
 	void OnExit(Component *pSender);
 	void OnWindowButton(Component *pSender);
 	void OnTick(Component *pSender);

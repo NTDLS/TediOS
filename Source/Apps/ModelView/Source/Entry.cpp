@@ -15,6 +15,7 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Game3D/Game3D.h"
 #include "ModelBox.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -70,6 +71,9 @@ public:
 			this->pColorItems[iItem] = pView->Add(gColors[iItem].sName, this, &ModelViewForm::OnColor);
 		}
 		pView->Opening.Add(this, &ModelViewForm::OnViewOpening);
+
+		ContextMenu *pHelp = this->Bar.Add("&Help");
+		pHelp->Add("&About " TOS_APP_NAME, this, &ModelViewForm::OnAbout);
 
 		this->SetMainMenu(&this->Bar);
 		this->SetStatusBar(&this->Status);
@@ -219,6 +223,18 @@ private:
 	void OnPrevious(Component *pSender) { this->Go(-1); }
 	void OnNext(Component *pSender) { this->Go(1); }
 	void OnExit(Component *pSender) { this->Close(); }
+
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
+
 	void OnTurn(Component *pSender) { this->View.bTurning = !this->View.bTurning; }
 	void OnPicture(Component *pSender) { this->View.bPicture = !this->View.bPicture; }
 	void OnZoomIn(Component *pSender) { this->View.Zoom(ZOOM_STEP); }

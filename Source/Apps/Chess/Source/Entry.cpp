@@ -11,6 +11,7 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Game/Game.h"
 #include "ChessView.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -62,7 +63,10 @@ public:
 		pMove->Add("&Take back", this, &ChessForm::OnTakeBack)->SetShortcut(KEY_Z, KEYMOD_CTRL);
 		pMove->Add("&Hint", this, &ChessForm::OnHint)->SetShortcut(KEY_H, 0);
 		pMove->Add("&Flip the board", this, &ChessForm::OnFlip)->SetShortcut(KEY_F, 0);
-		this->Bar.Add("&Help")->Add("&How to play", this, &ChessForm::OnHelp)->SetShortcut(KEY_F1, 0);
+		ContextMenu *pHelp = this->Bar.Add("&Help");
+		pHelp->Add("&How to play", this, &ChessForm::OnHelp)->SetShortcut(KEY_F1, 0);
+		pHelp->AddSeparator();
+		pHelp->Add("&About " TOS_APP_NAME, this, &ChessForm::OnAbout);
 		this->SetMainMenu(&this->Bar);
 		this->SetStatusBar(&this->Status);
 		this->iLevelPanel = this->Status.AddPanel(112);
@@ -207,6 +211,17 @@ private:
 	void OnHint(Component *pSender) { this->View.Hint(); }
 	void OnFlip(Component *pSender) { this->View.Flip(); }
 	void OnExit(Component *pSender) { this->Close(); }
+
+	void OnAbout(Component *pSender)
+	{
+		char sVerBlurb[255];
+		char sVerTitle[255];
+
+		snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+		snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+		MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	}
 
 	void OnHelp(Component *pSender)
 	{

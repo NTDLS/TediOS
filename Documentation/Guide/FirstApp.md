@@ -12,6 +12,7 @@ Source\Apps\Todo
     Build.bat
     Source
         Entry.cpp
+        TOSVersion.H
 ```
 
 `Build.bat` has the name of the program, which is the name of the folder, and the libraries it uses:
@@ -22,6 +23,23 @@ CALL "%~dp0..\..\Common\BuildProgram.bat" "%~dp0" TODO Forms Imaging
 ```
 
 There is no list of programs to change: `Build.bat` in the root builds every folder that has a `Build.bat`.
+
+Every program has a `TOSVersion.H`, with who made it, its name, version and description:
+
+```cpp
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _TODO_TOSVERSION_H_
+#define _TODO_TOSVERSION_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define TOS_APP_COMPANY		"NetworkDLS"
+#define TOS_APP_NAME		"Todo"
+#define TOS_APP_VERSION		"1.0.0"
+#define TOS_APP_DESCRIPTION	"Todo"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif
+```
 
 ## 2. Write Entry.cpp
 
@@ -39,6 +57,7 @@ There is no list of programs to change: `Build.bat` in the root builds every fol
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -52,12 +71,14 @@ protected:
 	virtual bool OnClosing(void);
 
 private:
+	void OnAbout(Component *pSender);
 	void OnAdd(Component *pSender);
 	void OnRemove(Component *pSender);
 	void OnSelected(Component *pSender);
 	void Load(void);
 	bool Save(void);
 
+	MainMenu Bar;
 	TextBox NewItem;
 	Button AddButton;
 	Button RemoveButton;
@@ -69,27 +90,30 @@ private:
 TodoForm::TodoForm(void)
 {
 	this->SetText("Todo");
-	this->SetClientSize(360, 260);
-	this->SetMinimumSize(280, 200);
+	this->SetClientSize(360, MAINMENU_HEIGHT + 260);
+	this->SetMinimumSize(280, MAINMENU_HEIGHT + 200);
 
-	this->NewItem.SetBounds(12, 13, 240, 24);
+	this->Bar.Add("&Help")->Add("&About " TOS_APP_NAME, this, &TodoForm::OnAbout);
+	this->SetMainMenu(&this->Bar);				//At the top, the controls go below it.
+
+	this->NewItem.SetBounds(12, MAINMENU_HEIGHT + 13, 240, 24);
 	this->NewItem.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT);
 	this->Add(&this->NewItem);
 
 	this->AddButton.SetText("&Add");
-	this->AddButton.SetLocation(260, 12);
+	this->AddButton.SetLocation(260, MAINMENU_HEIGHT + 12);
 	this->AddButton.SetAnchor(ANCHOR_TOP | ANCHOR_RIGHT);
 	this->AddButton.Click.Add(this, &TodoForm::OnAdd);
 	this->Add(&this->AddButton);
 	this->SetAcceptButton(&this->AddButton);		//Enter in the text box clicks it.
 
-	this->Items.SetBounds(12, 48, 336, 164);
+	this->Items.SetBounds(12, MAINMENU_HEIGHT + 48, 336, 164);
 	this->Items.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 	this->Items.SelectedIndexChanged.Add(this, &TodoForm::OnSelected);
 	this->Add(&this->Items);
 
 	this->RemoveButton.SetText("&Done");
-	this->RemoveButton.SetLocation(260, 222);
+	this->RemoveButton.SetLocation(260, MAINMENU_HEIGHT + 222);
 	this->RemoveButton.SetAnchor(ANCHOR_RIGHT | ANCHOR_BOTTOM);
 	this->RemoveButton.SetEnabled(false);
 	this->RemoveButton.Click.Add(this, &TodoForm::OnRemove);
@@ -99,6 +123,17 @@ TodoForm::TodoForm(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void TodoForm::OnAbout(Component *pSender)
+{
+	char sVerBlurb[255];
+	char sVerTitle[255];
+
+	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+	MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+}
 
 void TodoForm::OnAdd(Component *pSender)
 {
@@ -207,6 +242,7 @@ What to see in it:
 - The constructor sets the size first, then places the controls for that size, and anchors them. The form can now be resized.
 - A handler is a method with `(Component *pSender)`. `Click.Add(this, &TodoForm::OnAdd)` connects it.
 - `OnClosing()` is not an event but a function to override, because it has an answer.
+- Every program with a window has *About* in its menu, with what `TOSVersion.H` says.
 - Errors are return values. There are no exceptions.
 
 ## 3. Build it

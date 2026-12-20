@@ -13,6 +13,7 @@
 #include "../../../Common/Program/API.h"
 
 #include "NotepadForm.h"
+#include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -80,6 +81,8 @@ NotepadForm::NotepadForm(void)
 
 	ContextMenu *pHelp = this->Menu.Add("&Help");
 	pHelp->Add("&Keys", this, &NotepadForm::OnKeys)->SetShortcut(KEY_F1, 0);
+	pHelp->AddSeparator();
+	pHelp->Add("&About " TOS_APP_NAME, this, &NotepadForm::OnAbout);
 	this->SetMainMenu(&this->Menu);
 
 	this->iPositionPanel = this->Status.AddPanel(150);
@@ -540,6 +543,17 @@ void NotepadForm::OnLineNumbers(Component *pSender)
 void NotepadForm::OnKeys(Component *pSender)
 {
 	MessageBox::Show(this, sKeysText, "Keys", MB_OK, ICON_INFORMATION);
+}
+
+void NotepadForm::OnAbout(Component *pSender)
+{
+	char sVerBlurb[255];
+	char sVerTitle[255];
+
+	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
+	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
+
+	MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
