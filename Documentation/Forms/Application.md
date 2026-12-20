@@ -25,9 +25,10 @@ until the form is closed or Ctrl+C is pressed.
 | `SetExitOnCtrlC(bExit)` | `true`, the default: Ctrl+C ends `Run()`. `false`: the active form gets Ctrl+C as a key, for Copy |
 | `Update()` | Draws what changed now, in the middle of long work. Input waits until the handler is done |
 | `DesktopWidth()`, `DesktopHeight()` | The size of the screen in pixels |
+| `Prefs()` | The [Preferences](../API/Preferences.md) of the user. They are read again when a window of the program is activated |
 | `WorkArea()` | The desktop without the taskbar, as a [Rect](Painter.md#rect): what a maximized form gets |
 | `Initialize()` | Gets the desktop and the font. `Form::Show()` does this. Call it before using `DesktopWidth()` earlier than that. `false`, with a message, if the program is on no desktop |
-| `CreateDesktop()` | Only for the Desktop program: makes a desktop, the largest size up to 1024 x 768. `false` if the program is on one already |
+| `CreateDesktop(uColor)` | Only for the Desktop program: makes a desktop of this color, the largest size up to 1024 x 768. `false` if the program is on one already |
 
 ## Several forms
 

@@ -283,7 +283,7 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `ipconfig /static ip [mask [gateway [dns]]]` | Sets a fixed address, until TediOS starts again. Put it in `AUTOEXEC.BAT` to keep it | |
 | `ping <name> [count]` | Sends pings, 4 if not given. 0 goes on until Ctrl+C | `Network::Ping()` |
 | `fetch http://name[:port]/path [file]` | Gets a page over HTTP, and shows or saves it. No HTTPS | `TcpConnection` |
-| `ntptime [server]` | Asks a time server for the time, `pool.ntp.org` if not given | `UdpSocket` |
+| `ntptime [server]` | Asks a time server for the time, and shows it in [your time zone](../API/Preferences.md). Without a server, it is the one of `AppData\NTPTime\Settings.yaml`: `pool.ntp.org` | `UdpSocket` |
 | `fileserv [port] [password]` | Lets other computers manage the files, up to 8 at once. Port 2424 if not given | [Packets](../Libraries/Packets.md), see the [protocol](../Protocols/FileServ-Protocol.md) |
 | `scheduler [list]`, `scheduler run <name>` | [Runs programs at set times](#scheduler) | Cron expressions, waiting for programs in threads |
 | `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what a program prints |

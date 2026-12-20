@@ -51,6 +51,7 @@ static int MulDiv(int iValue, int iTimes, int iDivide)
 
 bool Editor::Initialize(int iWidth, int iHeight)
 {
+	this->pPrefs = new Preferences();
 	this->iWidth = iWidth;
 	this->iHeight = iHeight;
 	this->bDirty = true;
@@ -89,6 +90,8 @@ bool Editor::Initialize(int iWidth, int iHeight)
 
 void Editor::Destroy(void)
 {
+	delete this->pPrefs;
+	this->pPrefs = NULL;
 	this->Doc.Destroy();
 	this->Screen.Destroy();
 	if(this->pClipboard)
@@ -1095,7 +1098,7 @@ void Editor::HandleMouse(MOUSEEVENT *pEvent)
 
 	if(pEvent->iWheel)
 	{
-		this->ScrollTo(this->iTopLine + pEvent->iWheel * this->Prefs.WheelLines(), this->iLeftColumn);
+		this->ScrollTo(this->iTopLine + pEvent->iWheel * this->pPrefs->WheelLines(), this->iLeftColumn);
 	}
 
 	const ushort uPressed = pEvent->uChanged & pEvent->uButtons;
@@ -1174,7 +1177,7 @@ void Editor::HandleTextPress(MOUSEEVENT *pEvent)
 	}
 
 	const uint uTicks = GetTickCount();
-	const bool bDouble = !bShift && uTicks - this->uLastClickTicks < this->Prefs.DoubleClickTime()
+	const bool bDouble = !bShift && uTicks - this->uLastClickTicks < this->pPrefs->DoubleClickTime()
 		&& Document::Compare(Pos, this->LastClick) == 0;
 	this->uLastClickTicks = bDouble ? 0 : uTicks;
 	this->LastClick = Pos;

@@ -232,7 +232,7 @@ private:
 
 	//Mouse:
 	uint uLastClickTicks;
-	Preferences Prefs;
+	Preferences *pPrefs;	//A pointer, because the constructors of global objects do not run.
 	int iLastClickItem;
 	bool bLastClickTree;
 	bool bPressPending;		//A button is down on an item, which may become a drag.

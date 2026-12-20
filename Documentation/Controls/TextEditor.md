@@ -139,7 +139,7 @@ Without `Application::SetExitOnCtrlC(false)`, Ctrl+C ends the program.
 | Tab, Shift+Tab | With lines selected: indents them, or takes an indent away. Tab without a selection types one |
 | Escape | Removes the selection. Without one, the key goes to the form |
 | A click, dragging, a double click | Places the cursor, selects, selects a word |
-| The wheel | Scrolls three lines |
+| The wheel | Scrolls [`wheelLines`](../API/Preferences.md), 3 by default |
 
 Tab does not go to the next control here.
 
@@ -153,7 +153,6 @@ Tab does not go to the next control here.
 |---|---|---|---|
 | `TEXTEDITOR_TAB_SIZE` | `TextEditor.h` | 4 | Columns from one tab stop to the next |
 | `TEXT_MARGIN` | `TextEditor.cpp` | 4 | Pixels at the left of the text |
-| `WHEEL_LINES` | `TextEditor.cpp` | 3 | Lines that one step of the wheel scrolls |
 | `MAX_VISIBLE` | `TextEditor.cpp` | 512 | The most columns of one line that are drawn |
 | `COLOR_GUTTER` | `TextEditor.cpp` | | Behind the line numbers |
 | `COLOR_CURRENT_LINE` | `TextEditor.cpp` | | Behind the line with the cursor |

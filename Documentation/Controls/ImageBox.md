@@ -102,7 +102,7 @@ A tab stop, 100%, no panning. Beside the image it is `COLOR_THUMB`. Transparent 
 | `IMAGEBOX_ACTUAL` | `ImageBox.h` | 8 | 100% |
 | `IMAGEBOX_MAX_ZOOM` | `ImageBox.h` | 256 | 3200% |
 | `SQUARE_SIZE` | `ImageBox.cpp` | 8 | The size of the squares behind transparent parts |
-| `SCROLL_STEP` | `ImageBox.cpp` | 16 | Pixels that an arrow scrolls. The wheel scrolls three times this |
+| `SCROLL_STEP` | `ImageBox.cpp` | 16 | Pixels that an arrow scrolls. The wheel scrolls this for each of the [`wheelLines`](../API/Preferences.md) |
 | `COLOR_SQUARE`, `COLOR_SQUARE_2` | `ImageBox.cpp` | | The two grays of the squares |
 
 The zoom doubles with each step, so that every pixel of the image has the same size on the screen.

@@ -181,7 +181,7 @@ private:
 	DRAGPART Drag;
 	int iDragOffset;		//Where in the thumb it was taken, in pixels.
 	uint uLastClickTicks;
-	Preferences Prefs;
+	Preferences *pPrefs;	//A pointer, because the constructors of global objects do not run.
 	TEXTPOS LastClick;
 	int iOpenMenu;			//The highlighted title in the menu bar, -1 for none.
 };

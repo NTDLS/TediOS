@@ -192,7 +192,6 @@ control has it yet: call `Focus()` in the constructor, after `Add()`, for anothe
 | `TITLE_BUTTON_WIDTH` | `Form.cpp` | 34 | The width of each button in the title bar |
 | `SIZABLE_BORDER` | `Form.cpp` | 4 | The width of the frame of a sizable form. A fixed one has 1 |
 | `CORNER_SIZE` | `Form.cpp` | 16 | How close to a corner the frame resizes in both directions |
-| `DOUBLE_CLICK_TIME` | `Form.cpp` | 500 | Milliseconds between the two clicks of a double click, at most |
 | `DRAG_DISTANCE` | `Form.cpp` | 5 | Pixels that the mouse moves with a button down before it drags an item |
 | `HIT_NONE`, `HIT_CLIENT`, `HIT_CAPTION`, `HIT_MINIMIZE`, `HIT_MAXIMIZE`, `HIT_CLOSE`, `HIT_FRAME` | `Form.cpp` | 0 to 6 | Which part of the window is under the mouse |
 | `HIT_RESIZE` | `Form.cpp` | 0x100 | Added to the sides that are resized |

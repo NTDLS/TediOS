@@ -86,6 +86,7 @@ static bool IsProgram(const char *sName)
 
 bool FileManager::Initialize(int iWidth, int iHeight, const char *sStartFolder)
 {
+	this->pPrefs = new Preferences();
 	this->iWidth = iWidth;
 	this->iHeight = iHeight;
 	this->pItems = NULL;
@@ -137,6 +138,8 @@ bool FileManager::Initialize(int iWidth, int iHeight, const char *sStartFolder)
 
 void FileManager::Destroy(void)
 {
+	delete this->pPrefs;
+	this->pPrefs = NULL;
 	this->FreePaths(this->sClipboard, this->iClipCount);
 	this->sClipboard = NULL;
 	this->iClipCount = 0;
@@ -204,7 +207,7 @@ void FileManager::Layout(void)
 	this->iListRows = (this->iPaneBottom - this->iListRowsTop - 4) / ROW_HEIGHT;
 
 	const int iListRight = this->iWidth - SCROLL_WIDTH;
-	this->iDateX = iListRight - 8 - (int)this->Prefs.FileTimeWidth() * GRAPHICS_FONT_WIDTH;
+	this->iDateX = iListRight - 8 - (int)this->pPrefs->FileTimeWidth() * GRAPHICS_FONT_WIDTH;
 	this->iSizeRight = this->iDateX - 24;
 	this->iNameWidth = this->iSizeRight - 12 * GRAPHICS_FONT_WIDTH - (this->iListX + 26);
 
@@ -449,7 +452,7 @@ void FileManager::DrawList(void)
 		}
 
 		char sModified[PREFERENCES_TEXT_SIZE];
-		this->Prefs.FormatFileTime(&pItem->Info.Modified, sModified, sizeof(sModified));
+		this->pPrefs->FormatFileTime(&pItem->Info.Modified, sModified, sizeof(sModified));
 		this->Screen.DrawText(this->iDateX, iY + 1, sModified, uText, 1);
 	}
 
@@ -946,7 +949,7 @@ void FileManager::HandleLeftDown(const MOUSEEVENT *pEvent)
 		this->bDirty = true;
 
 		const int iArrowX = 4 + this->pNodes[iNode].uDepth * TREE_INDENT;
-		const bool bDouble = this->bLastClickTree && this->iLastClickItem == iNode && uTicks - this->uLastClickTicks < this->Prefs.DoubleClickTime();
+		const bool bDouble = this->bLastClickTree && this->iLastClickItem == iNode && uTicks - this->uLastClickTicks < this->pPrefs->DoubleClickTime();
 		this->bLastClickTree = true;
 		this->iLastClickItem = bDouble ? -1 : iNode;
 		this->uLastClickTicks = uTicks;
@@ -986,7 +989,7 @@ void FileManager::HandleLeftDown(const MOUSEEVENT *pEvent)
 		return;
 	}
 
-	const bool bDouble = !this->bLastClickTree && this->iLastClickItem == iItem && uTicks - this->uLastClickTicks < this->Prefs.DoubleClickTime();
+	const bool bDouble = !this->bLastClickTree && this->iLastClickItem == iItem && uTicks - this->uLastClickTicks < this->pPrefs->DoubleClickTime();
 	this->bLastClickTree = false;
 	this->iLastClickItem = bDouble ? -1 : iItem;
 	this->uLastClickTicks = uTicks;
@@ -1134,10 +1137,10 @@ void FileManager::HandleWheel(const MOUSEEVENT *pEvent)
 {
 	if(pEvent->iX < this->iTreeWidth)
 	{
-		this->ScrollTree(pEvent->iWheel * this->Prefs.WheelLines());
+		this->ScrollTree(pEvent->iWheel * this->pPrefs->WheelLines());
 	}
 	else{
-		this->ScrollList(pEvent->iWheel * this->Prefs.WheelLines());
+		this->ScrollList(pEvent->iWheel * this->pPrefs->WheelLines());
 	}
 }
 

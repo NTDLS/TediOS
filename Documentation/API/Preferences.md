@@ -6,14 +6,28 @@ on `C:`. The settings of one program are in [its own folder](Settings.md).
 ```yaml
 shortTime: hh:mm tt
 longTime: hh:mm:ss tt
+shortDate: yyyy-MM-dd
+longDate: dddd, MMMM d, yyyy
+timeZone: +00:00
+summerTime: none
+doubleClickTime: 500
+wheelLines: 3
 ```
 
 | Name | Default | What it is |
 |---|---|---|
 | `shortTime` | `hh:mm tt` | The time without seconds, like on the taskbar: `04:47 PM` |
 | `longTime` | `hh:mm:ss tt` | The time with seconds, like in Clock and the command `time`: `04:47:09 PM` |
+| `shortDate` | `yyyy-MM-dd` | The date in lists, like in `dir`, FileMan, `unzip -l` and `scheduler list`. There, `shortTime` follows it |
+| `longDate` | `dddd, MMMM d, yyyy` | The date of the command `date`: `Sunday, December 20, 2026` |
+| `timeZone` | `+00:00` | How far the clock is ahead of UTC in winter: `-05:00` for New York, `+01:00` for Berlin |
+| `summerTime` | `none` | When it is an hour more: `us` for the rules of the USA and Canada, `eu` for those of Europe |
+| `doubleClickTime` | `500` | The longest time between the clicks of a double click, in milliseconds. From 100 to 5000 |
+| `wheelLines` | `3` | How many lines one step of the wheel scrolls. From 1 to 100 |
 
-A time is written as in C#:
+The time zone does not change the clock of the PC, which already has the time of the user. It is for times that come in UTC, like in `ntptime`.
+
+Dates and times are written as in C#:
 
 | Part | What it is |
 |---|---|
@@ -22,8 +36,14 @@ A time is written as in C#:
 | `mm`, `m` | The minutes |
 | `ss`, `s` | The seconds |
 | `tt` | `AM` or `PM` |
+| `yyyy`, `yy` | The year, with four or two digits |
+| `MMMM`, `MMM` | The name of the month, or its first three letters |
+| `MM`, `M` | Its number, with or without a zero in front |
+| `dddd`, `ddd` | The name of the day, or its first three letters |
+| `dd`, `d` | The day of the month |
 
-Everything else is shown as it is, so `HH:mm` is `16:47`. Without the file, or without one of the names, the default is used. Each setting is one line, a
+Everything else is shown as it is, so `HH:mm` is `16:47`. Text between two `'` is too, also with letters from the table. Without the file, without one of
+the names, or with a number outside of its limits, the default is used. Each setting is one line, a
 value can be in quotes, and lines that start with `#` are comments. `install` does not replace the file.
 
 ## In a program
@@ -37,7 +57,7 @@ extern "C" int ProgramMain(void)
 	Preferences Prefs;
 	SystemTime Now;
 	GetTime(&Now);
-	char sTime[PREFERENCES_TIME_SIZE];
+	char sTime[PREFERENCES_TEXT_SIZE];
 	Prefs.FormatTime(&Now, false, sTime, sizeof(sTime));
 	printf("\nIt is %s.", sTime);
 	return 0;
@@ -49,8 +69,18 @@ extern "C" int ProgramMain(void)
 | `Preferences()` | Reads the file |
 | `Refresh()` | Reads it again if it has changed, and is `true` then. For a program that shows a clock |
 | `FormatTime(&Time, bSeconds, sOut, uSize)` | The time as `longTime` or `shortTime` |
+| `FormatDate(&Date, bLong, sOut, uSize)` | The date as `longDate` or `shortDate` |
+| `FormatFileTime(&Modified, sOut, uSize)` | The short date and time of a `SYSFILETIME`, or an empty text if the file has none |
+| `FileTimeWidth()` | How many characters the longest one of those has, for a column |
+| `UtcOffset(uTime)` | The minutes that the user is ahead of UTC at a time in seconds since 1970, with summer time |
+| `DoubleClickTime()`, `WheelLines()` | The settings of the mouse |
+| `GetInt(sName, iDefault, iMin, iMax)` | A number, or the default if it is none or outside of the limits |
 | `Get(sName, sDefault)` | The text of any setting, or the default if it is not there or empty |
 
-Use it for a time that a person reads. Logs and lists of files keep `2026-12-20 16:47`, which sorts by itself.
+`PREFERENCES_TEXT_SIZE` (320) has room for a date with a time. A program with forms has the object already: `Application::Prefs()`, which is read again
+when one of its windows is activated. Do not make a global `Preferences` or put one in a global object, because their constructors do not run. Use a pointer.
+
+Use it for a date or time that a person reads. Logs, the history of the browser and the guest book keep `2026-12-20 16:47`, which sorts by itself and does
+not change when the setting does.
 
 To add a setting, put it in `FileSystem\System\Preferences.yaml` with a comment, and in the table above. Only what more than one program uses belongs there.

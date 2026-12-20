@@ -46,7 +46,7 @@ protected:
 
 	virtual bool OnMouseWheel(const MOUSEEVENT *pMouse)
 	{
-		this->Bar.SetValue(this->Bar.Value() + 3 * pMouse->iWheel);
+		this->Bar.SetValue(this->Bar.Value() + Application::Prefs()->WheelLines() * pMouse->iWheel);
 		this->Invalidate();			//SetValue() does not raise Scroll.
 		return true;
 	}
@@ -98,7 +98,7 @@ extern "C" int ProgramMain(void)
 | An arrow | One `SmallChange()` |
 | Beside the thumb | One `Page()` |
 | Dragging the thumb | Any value |
-| The wheel over it | Three times `SmallChange()` |
+| The wheel over it | `SmallChange()` for each of the [`wheelLines`](../API/Preferences.md), 3 by default |
 
 ## Defaults
 

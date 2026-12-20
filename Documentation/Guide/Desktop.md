@@ -11,6 +11,13 @@ for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The folder `AppData` of the sourc
 | `AppData\Desktop\Menu` | Everything in it is an item of the Task menu, a folder is a submenu, also in folders (8 deep). |
 | `AppData\Desktop\Taskbar` | Everything in it is an icon on the taskbar, beside the clock. |
 | `AppData\Desktop\Layout.yaml` | Where each icon is. Desktop writes it. |
+| `AppData\Desktop\Settings.yaml` | The color of the desktop. |
+
+The color is red, green and blue, each from `00` to `FF`, in quotes because `#` starts a comment. Desktop sees a change within two seconds:
+
+```yaml
+color: "#306080"
+```
 
 ## Shortcuts
 

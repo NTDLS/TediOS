@@ -96,7 +96,7 @@ Every event is an [EventHandler](../Forms/Events.md). Handlers get the control a
 | Event | When |
 |---|---|
 | `Click` | It was clicked with the left button, and the button was released over it. Also by the keyboard, where a control has a key for it |
-| `DoubleClick` | Twice within half a second. After the `Click` of the second click |
+| `DoubleClick` | Twice within [`doubleClickTime`](../API/Preferences.md), half a second by default. After the `Click` of the second click |
 | `TextChanged` | `Text()` changed, by the user or by the program |
 | `Resize` | Its size changed |
 | `GotFocus`, `LostFocus` | It got or lost the keys |
