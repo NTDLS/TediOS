@@ -20,9 +20,11 @@
 #define MAX_DESKTOP_WIDTH	1024
 #define MAX_DESKTOP_HEIGHT	768
 #define MAX_TIMER_TICKS		64		//Ticks in one go, so that timers can not keep the events away.
+#define MAX_EVENTS_FIRST	16		//Events in a row before the timers get a turn, so that events can not keep them away either.
 
 static Form *gForms;
 static Timer *gTimers;
+static uint gEventsInRow;		//Handled since the timers had their turn.
 static ContextMenu *gOpenMenu;
 static Form *gOpenMenuOwner;
 static Form *gPopupOwner;
@@ -190,14 +192,22 @@ void ApplicationLoop::PaintAll(void)
 	}
 }
 
+//Runs the timers and handles one event. Events that wait already go before the timers: a game that needs longer for a frame than the time
+//	between two frames has a timer that is always due, and would handle one key or one move of the mouse for each frame.
 bool ApplicationLoop::HandleOne(void)
 {
-	RunTimers();
+	const bool bEventsFirst = gEventsInRow > 0 && gEventsInRow < MAX_EVENTS_FIRST;
+	if(!bEventsFirst)
+	{
+		gEventsInRow = 0;
+		RunTimers();
+	}
 	PaintAll();
 
 	WINDOWEVENT Event;
-	if(!Desktop::WaitEvent(&Event, TimeToNextTimer()))
+	if(!Desktop::WaitEvent(&Event, bEventsFirst ? 0 : TimeToNextTimer()))
 	{
+		gEventsInRow = 0;
 		if(Keyboard::KillCommand() && gKeepOnCtrlC)
 		{
 			//The kernel does not send CTRL+C as a key: the active form gets it as one, for Copy.
@@ -220,6 +230,7 @@ bool ApplicationLoop::HandleOne(void)
 		}
 		return !Keyboard::KillCommand(); //Else the time was up, for a timer.
 	}
+	gEventsInRow++;
 	if(Event.uType == WINDOWEVENT_ACTIVATED)
 	{
 		Application::Prefs()->Refresh();

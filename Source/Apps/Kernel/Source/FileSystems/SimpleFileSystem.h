@@ -22,6 +22,7 @@
 #define SFS_BOOT_CHANNEL		0xFFFF			//The boot disk is not connected to a controller.
 
 #define SFS_NO_BLOCK			0xFFFFFFFFu	//Nothing is cached.
+#define SFS_CACHE_BLOCKS		32			//Blocks of directories and of the map that stay in memory, at most 256 KB.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -41,6 +42,14 @@ typedef struct _tag_Enum_Disk {
 	bool bFreeBlocksKnown;		//Counting them is slow on a large disk, so it is only done when needed.
 	uint uChanges;				//Goes up with everything that is written, see SYS_SFS_GETCHANGES.
 } SFSENUMDISK, *LPSFSENUMDISK;
+
+//A block that was read before, so that looking for a file does not need the disk each time.
+typedef struct _tag_Cached_Block {
+	SFSENUMDISK *pDisk;			//NULL if there is nothing in it.
+	uint uBlock;
+	uint uLastUsed;				//The one with the lowest is replaced.
+	byte *pData;				//SFS_MAX_BLOCK_SIZE, NULL until it is used.
+} SFSCACHEDBLOCK, *LPSFSCACHEDBLOCK;
 
 typedef struct _tag_Entry_Location {
 	uint uBlock;	//Block of the directory that contains the entry.
@@ -119,6 +128,9 @@ private:
 	bool WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn);
 	bool ZeroSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount);
 	bool ReadBlock(SFSENUMDISK *pDisk, uint uBlock, void *pOut);
+	bool ReadCachedBlock(SFSENUMDISK *pDisk, uint uBlock, void *pOut);
+	void UpdateCache(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn);
+	void ForgetDisk(SFSENUMDISK *pDisk);
 	bool ReadNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut);
 	bool WriteBlock(SFSENUMDISK *pDisk, uint uBlock, const void *pIn);
 	bool WriteNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uCount, const void *pIn);
@@ -174,6 +186,9 @@ private:
 	byte *pDirectory;			//One block of a directory.
 	SFSENUMDISK *pDirectoryDisk;	//Where it came from, or NULL.
 	uint uDirectoryBlock;
+
+	SFSCACHEDBLOCK Cache[SFS_CACHE_BLOCKS];
+	uint uCacheUses;			//Counts up, for uLastUsed.
 };
 
 extern SimpleFileSystem *SFS;

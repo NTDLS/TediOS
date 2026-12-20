@@ -44,6 +44,7 @@ char MenuKeyLetter(uint uKey); //In Menu.cpp.
 Form::Form(void)
 {
 	this->bForm = true;
+	this->iDirty = 0;
 	this->iWidth = 400;
 	this->iHeight = 300;
 
@@ -197,7 +198,7 @@ void Form::SetBounds(int iX, int iY, int iWidth, int iHeight)
 	}
 	this->MoveTo(iX, iY, iWidth, iHeight);
 	this->OnResize();
-	this->rDirty = Rect(0, 0, iWidth, iHeight);
+	this->InvalidateAll();
 	this->Paint(); //At once: the kernel displays the new size when it is drawn.
 }
 
@@ -253,7 +254,7 @@ bool Form::Show(void)
 			this->SetFocusTo(pFirst);
 		}
 	}
-	this->rDirty = Rect(0, 0, this->iWidth, this->iHeight);
+	this->InvalidateAll();
 	this->Paint();
 	this->Win.SetState(WINDOWSTATE_NORMAL); //Visible now, and active.
 	return true;
@@ -277,7 +278,7 @@ void Form::Close(void)
 	this->uPressedButton = HIT_NONE;
 	this->bActive = false;
 	this->Win.Destroy();
-	this->rDirty = Rect();
+	this->iDirty = 0;
 	this->OnClosed();
 }
 
@@ -523,22 +524,73 @@ void Form::OnTextChanged(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static int Pixels(const Rect &rArea)
+{
+	return rArea.iWidth * rArea.iHeight;
+}
+
+//Remembers what to draw. Two changes far from each other stay apart, so that nothing between them is drawn. They become one when that
+//	costs no more pixels than both, or when there is no room for another one: then with the one that grows the least.
 void Form::InvalidateWindow(const Rect &rArea)
 {
-	this->rDirty = this->rDirty.Union(rArea.Intersect(Rect(0, 0, this->iWidth, this->iHeight)));
+	Rect rNew = rArea.Intersect(Rect(0, 0, this->iWidth, this->iHeight));
+	if(rNew.IsEmpty())
+	{
+		return;
+	}
+	for(;;)
+	{
+		int iBest = -1;
+		int iLeast = 0;
+		for(int iArea = 0; iArea < this->iDirty; iArea++)
+		{
+			const int iMore = Pixels(this->rDirty[iArea].Union(rNew)) - Pixels(this->rDirty[iArea]) - Pixels(rNew);
+			if(iBest < 0 || iMore < iLeast)
+			{
+				iBest = iArea;
+				iLeast = iMore;
+			}
+		}
+		if(iBest < 0 || (iLeast > 0 && this->iDirty < FORM_DIRTY_AREAS))
+		{
+			break;
+		}
+		rNew = rNew.Union(this->rDirty[iBest]);
+		this->rDirty[iBest] = this->rDirty[--this->iDirty]; //The larger one can touch others now: look again.
+	}
+	this->rDirty[this->iDirty++] = rNew;
+}
+
+void Form::InvalidateAll(void)
+{
+	this->rDirty[0] = Rect(0, 0, this->iWidth, this->iHeight);
+	this->iDirty = 1;
 }
 
 void Form::Paint(void)
 {
-	const Rect rArea = this->rDirty.Intersect(Rect(0, 0, this->iWidth, this->iHeight));
-	this->rDirty = Rect();
-	if(!this->IsOpen() || rArea.IsEmpty())
+	//A copy, because a control can invalidate something while it is drawn: that is for the next time.
+	Rect rAreas[FORM_DIRTY_AREAS];
+	const int iAreas = this->iDirty;
+	for(int iArea = 0; iArea < iAreas; iArea++)
+	{
+		rAreas[iArea] = this->rDirty[iArea].Intersect(Rect(0, 0, this->iWidth, this->iHeight));
+	}
+	this->iDirty = 0;
+	if(!this->IsOpen())
 	{
 		return;
 	}
-	Painter Paint(this->Win.Pixels(), this->iWidth, this->iHeight);
-	Control::Paint(&Paint, rArea);
-	this->Win.Draw(rArea.iX, rArea.iY, rArea.iWidth, rArea.iHeight);
+	for(int iArea = 0; iArea < iAreas; iArea++)
+	{
+		const Rect rArea = rAreas[iArea];
+		if(!rArea.IsEmpty())
+		{
+			Painter Paint(this->Win.Pixels(), this->iWidth, this->iHeight);
+			Control::Paint(&Paint, rArea);
+			this->Win.Draw(rArea.iX, rArea.iY, rArea.iWidth, rArea.iHeight);
+		}
+	}
 }
 
 void Form::OnPaint(Painter *pPainter)

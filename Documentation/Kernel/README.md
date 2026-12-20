@@ -136,6 +136,7 @@ memory is used again.
 | `HOSTED_KEYS` | `Drivers/Consoles.h` | 32 | Keys that wait for a process in a hosted console |
 | `MAX_GRAPHICS_MODES` | `Drivers/GraphicsScreen.h` | 48 | Screen sizes that are listed |
 | `ATA_TIMEOUT`, `CD_TIMEOUT` | `Drivers` | 2000, 10000 | Milliseconds to wait for a disk or a CD |
+| `SFS_CACHE_BLOCKS` | `FileSystems/SimpleFileSystem.h` | 32 | Blocks of directories and of the map that stay in memory |
 | `BIOSDISK_MAX_DISKS` | `Drivers/BiosDisks.h` | 8 | Disks that are used through the BIOS |
 | `CACHE_LINES`, `LINE_SECTORS` | `Drivers/BiosDisks.cpp` | 64, 16 | Their cache: 512 KB |
 

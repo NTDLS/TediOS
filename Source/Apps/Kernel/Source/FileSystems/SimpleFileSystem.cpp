@@ -65,6 +65,8 @@ bool SimpleFileSystem::Initialize(void)
 	this->uDiskCount = 0;
 	this->pDirectoryDisk = NULL;
 	this->pMove = NULL;
+	memset(this->Cache, 0, sizeof(this->Cache));
+	this->uCacheUses = 0;
 	this->pData = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
 	this->pDirectory = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
 	if(!this->pData || !this->pDirectory)
@@ -317,11 +319,11 @@ bool SimpleFileSystem::WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCoun
 		memcpy(pDisk->pMemory + (uSector * SECTOR_SIZE), pIn, uCount * SECTOR_SIZE);
 		return true;
 	}
-	if(pDisk->uChannel == SFS_BIOS_CHANNEL)
-	{
-		return BIOSDisks->WriteSectors(pDisk->uDisk, uSector, uCount, pIn);
-	}
-	return ATA->WriteSectors(pDisk->uChannel, pDisk->uDisk, uSector, uCount, pIn);
+	const bool bWritten = (pDisk->uChannel == SFS_BIOS_CHANNEL)
+		? BIOSDisks->WriteSectors(pDisk->uDisk, uSector, uCount, pIn)
+		: ATA->WriteSectors(pDisk->uChannel, pDisk->uDisk, uSector, uCount, pIn);
+	this->UpdateCache(pDisk, uSector, uCount, bWritten ? pIn : NULL);
+	return bWritten;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -329,6 +331,7 @@ bool SimpleFileSystem::WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCoun
 bool SimpleFileSystem::ZeroSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount)
 {
 	pDisk->uChanges++;
+	this->UpdateCache(pDisk, uSector, uCount, NULL);
 	if(pDisk->pMemory)
 	{
 		memset(pDisk->pMemory + (uSector * SECTOR_SIZE), 0, uCount * SECTOR_SIZE);
@@ -478,6 +481,7 @@ bool SimpleFileSystem::MountDisk(SFSENUMDISK *pDisk)
 {
 	SUPERBLOCK *pSB = &pDisk->SB;
 
+	this->ForgetDisk(pDisk);
 	pDisk->uMapBlock = SFS_NO_BLOCK;
 	pDisk->uNextFree = 0;
 	pDisk->bFreeBlocksKnown = false;
@@ -551,6 +555,7 @@ void SimpleFileSystem::UnmountDisk(SFSENUMDISK *pDisk)
 		this->pDirectoryDisk = NULL;
 	}
 
+	this->ForgetDisk(pDisk);
 	pDisk->cIdentifier = 0;
 	pDisk->uMapBlock = SFS_NO_BLOCK;
 }
@@ -657,6 +662,95 @@ bool SimpleFileSystem::ReadBlock(SFSENUMDISK *pDisk, uint uBlock, void *pOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//For directories and the block map: Desktop and others look at the same few files all the time, to see if they changed. What is written
+//	goes to the disk at once, see UpdateCache(), so the cache never has anything that the disk does not have.
+bool SimpleFileSystem::ReadCachedBlock(SFSENUMDISK *pDisk, uint uBlock, void *pOut)
+{
+	if(pDisk->pMemory)
+	{
+		return this->ReadBlock(pDisk, uBlock, pOut); //It is in memory already.
+	}
+
+	SFSCACHEDBLOCK *pOldest = &this->Cache[0];
+	for(uint uIndex = 0; uIndex < SFS_CACHE_BLOCKS; uIndex++)
+	{
+		SFSCACHEDBLOCK *pCached = &this->Cache[uIndex];
+		if(pCached->pDisk == pDisk && pCached->uBlock == uBlock)
+		{
+			pCached->uLastUsed = ++this->uCacheUses;
+			memcpy(pOut, pCached->pData, pDisk->SB.uBlockSize);
+			return true;
+		}
+		if(pOldest->pDisk && (!pCached->pDisk || pCached->uLastUsed < pOldest->uLastUsed))
+		{
+			pOldest = pCached;
+		}
+	}
+
+	if(!this->ReadBlock(pDisk, uBlock, pOut))
+	{
+		return false;
+	}
+	if(!pOldest->pData)
+	{
+		pOldest->pData = (byte *)malloc(SFS_MAX_BLOCK_SIZE);
+	}
+	if(pOldest->pData) //Without memory it works too, only slower.
+	{
+		memcpy(pOldest->pData, pOut, pDisk->SB.uBlockSize);
+		pOldest->pDisk = pDisk;
+		pOldest->uBlock = uBlock;
+		pOldest->uLastUsed = ++this->uCacheUses;
+	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Puts what was written to the disk in the cached blocks with these sectors. With NULL for pIn they are forgotten, because nobody knows
+//	what the disk has now.
+void SimpleFileSystem::UpdateCache(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn)
+{
+	for(uint uIndex = 0; uIndex < SFS_CACHE_BLOCKS; uIndex++)
+	{
+		SFSCACHEDBLOCK *pCached = &this->Cache[uIndex];
+		if(pCached->pDisk != pDisk)
+		{
+			continue;
+		}
+		const uint uStart = pCached->uBlock * pDisk->SB.uSectorsPerBlock;
+		const uint uFirst = (uSector > uStart) ? uSector : uStart;
+		const uint uEnd = (uSector + uCount < uStart + pDisk->SB.uSectorsPerBlock) ? uSector + uCount : uStart + pDisk->SB.uSectorsPerBlock;
+		if(uFirst >= uEnd)
+		{
+			continue;
+		}
+		if(pIn)
+		{
+			memcpy(pCached->pData + (uFirst - uStart) * SECTOR_SIZE, (const byte *)pIn + (uFirst - uSector) * SECTOR_SIZE,
+				(uEnd - uFirst) * SECTOR_SIZE);
+		}
+		else{
+			pCached->pDisk = NULL;
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void SimpleFileSystem::ForgetDisk(SFSENUMDISK *pDisk)
+{
+	for(uint uIndex = 0; uIndex < SFS_CACHE_BLOCKS; uIndex++)
+	{
+		if(this->Cache[uIndex].pDisk == pDisk)
+		{
+			this->Cache[uIndex].pDisk = NULL;
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 //Reads blocks that are next to each other on the disk in one go. A command to the disk takes about as long for one block as for many.
 bool SimpleFileSystem::ReadNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut)
 {
@@ -712,7 +806,7 @@ bool SimpleFileSystem::LoadMap(SFSENUMDISK *pDisk, uint uBlock)
 	if(pDisk->uMapBlock != uMapBlock)
 	{
 		pDisk->uMapBlock = SFS_NO_BLOCK;
-		if(!this->ReadBlock(pDisk, pDisk->SB.uStartingBlock + uMapBlock, pDisk->pMap))
+		if(!this->ReadCachedBlock(pDisk, pDisk->SB.uStartingBlock + uMapBlock, pDisk->pMap))
 		{
 			return false;
 		}
@@ -955,7 +1049,7 @@ bool SimpleFileSystem::LoadDirectory(SFSENUMDISK *pDisk, uint uBlock)
 	{
 		return this->Fail(SFSERROR_DAMAGED);
 	}
-	if(!this->ReadBlock(pDisk, uBlock, this->pDirectory))
+	if(!this->ReadCachedBlock(pDisk, uBlock, this->pDirectory))
 	{
 		return false;
 	}

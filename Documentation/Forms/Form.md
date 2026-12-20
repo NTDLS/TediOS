@@ -189,6 +189,7 @@ control has it yet: call `Focus()` in the constructor, after `Add()`, for anothe
 | Constant | Where | Value | Meaning |
 |---|---|---|---|
 | `FORM_TITLE_HEIGHT` | `Form.h` | 24 | The height of the title bar |
+| `FORM_DIRTY_AREAS` | `Form.h` | 8 | Rectangles that are remembered to draw |
 | `TITLE_BUTTON_WIDTH` | `Form.cpp` | 34 | The width of each button in the title bar |
 | `SIZABLE_BORDER` | `Form.cpp` | 4 | The width of the frame of a sizable form. A fixed one has 1 |
 | `CORNER_SIZE` | `Form.cpp` | 16 | How close to a corner the frame resizes in both directions |

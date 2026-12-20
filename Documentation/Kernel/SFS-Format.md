@@ -164,7 +164,9 @@ The kernel closes all files of a process when it exits or crashes.
 
 - Disk `X:` has the same format, but is in memory. The kernel creates it at startup from the files that the boot loader has loaded, and
   then makes it read-only.
-- The map of disk 1 is 2 MB, so the driver keeps only the block it is working on in memory.
+- The map of disk 1 is 2 MB, so the driver does not keep all of it in memory. It keeps the last 32 blocks of directories and of the map that it
+  used. Without them, an application that looks every second if a file changed would read the disk every second. Writes go to the disk at once, in
+  the same order, and change the blocks in memory too.
 - Blocks of a file that are next to each other on the disk are read and written with one command. A command takes about as long for one block
   as for many, so a process should read and write in large pieces. A file in many pieces on the disk is slower. In Hyper-V, in MB per second:
 

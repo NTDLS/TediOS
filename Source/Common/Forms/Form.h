@@ -24,6 +24,8 @@
 #define FORM_TITLE_HEIGHT	24
 
 //What ShowDialog() returns: the button that closed the dialog, see Button::SetDialogResult().
+#define FORM_DIRTY_AREAS	8	//Rectangles that are remembered to draw, more become one that is larger.
+
 #define DIALOG_NONE		0
 #define DIALOG_OK		1
 #define DIALOG_CANCEL	2		//Also when it was closed by its title bar, Alt+F4 or Escape.
@@ -128,6 +130,7 @@ private:
 
 	void Paint(void);								//What was invalidated.
 	void InvalidateWindow(const Rect &rArea);
+	void InvalidateAll(void);
 	void Forget(Control *pControl);					//It goes away: it can not have the focus or the mouse.
 	bool SetFocusTo(Control *pControl);
 	void MoveFocus(bool bForward);
@@ -147,7 +150,8 @@ private:
 	bool IsDrawnActive(void);						//Active, or a menu of it is open.
 
 	Window Win;
-	Rect rDirty;			//To draw again, in the window.
+	Rect rDirty[FORM_DIRTY_AREAS];	//To draw again, in the window.
+	int iDirty;				//How many of them.
 
 	uint uBorder;
 	uint uLayer;

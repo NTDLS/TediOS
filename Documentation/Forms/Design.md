@@ -67,7 +67,10 @@ There are three layers:
   same loop, until the dialog is closed.
 - **Drawing**: every form has the pixels of its window. `Invalidate()` adds a rectangle to what has to be drawn. Before the next event, the form
   draws that rectangle: itself, then its children from the first to the last. A `Painter` has the place of the control and the part that may change.
-  Then the rectangle goes to the kernel. There is one rectangle for each form: two changes far from each other draw all between them.
+  Then the rectangle goes to the kernel. A form remembers up to 8 rectangles, so two changes far from each other do not draw what is between them.
+  Rectangles become one when that costs no more pixels, or when there are too many.
+- **Events go before timers.** After an event, those that wait already are handled first, up to 16 in a row. So an application with a timer that
+  is always due, like a game on a slow computer, still reacts to keys and the mouse.
 - **Menus and drop down lists** are forms of their own, with `WINDOW_TOPMOST`. The first menu is active and gets the keys, and passes them to its submenu.
 - **A parent does not own its children.** A control leaves its parent when it is destroyed, so members are destroyed in any order.
 - **Ctrl+C as a key**: after `SetExitOnCtrlC(false)`, the library turns it into a `KEY_C` for the active form.

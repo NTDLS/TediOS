@@ -127,6 +127,7 @@ Private, in `Application.cpp`:
 |---|---|---|
 | `MAX_DESKTOP_WIDTH`, `MAX_DESKTOP_HEIGHT` | 1024, 768 | The largest desktop that `CreateDesktop()` makes. A desktop needs a few copies of the screen in memory |
 | `MAX_TIMER_TICKS` | 64 | Timer ticks handled in one go |
+| `MAX_EVENTS_FIRST` | 16 | Events handled in a row before the timers get a turn |
 
 ## ApplicationLoop
 

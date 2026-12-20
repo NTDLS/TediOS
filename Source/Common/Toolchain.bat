@@ -14,7 +14,10 @@ SET LD=x86_64-elf-ld.exe
 
 SET LDFLAGS=-m elf_x86_64
 SET NASMFLAGS=-f elf64
-SET CFLAGS=-m64 -std=gnu++98 -Wno-write-strings -Wformat -ffreestanding -nostdlib -fno-builtin -fno-rtti -fno-exceptions
+
+REM Files are compiled without optimization, except those with "#pragma GCC optimize". Those need -finline: without it, GCC calls even the
+REM smallest function for each pixel, whatever the pragma says. It changes nothing for the others.
+SET CFLAGS=-m64 -std=gnu++98 -finline -Wno-write-strings -Wformat -ffreestanding -nostdlib -fno-builtin -fno-rtti -fno-exceptions
 
 REM The kernel must not use the registers of the FPU and SSE, they belong to the application that was interrupted. And an interrupt uses
 REM the stack right below the function that it interrupts, so that function can not keep anything there (the red zone).

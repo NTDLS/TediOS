@@ -105,7 +105,7 @@ Angles are in radians: `PI` is half a turn, `TWO_PI` a whole one.
 ### Optimization and SSE
 
 Applications are compiled without optimization. For a file that works on many pixels, put `#pragma GCC optimize ("O2")` at its top, before
-the includes. Small functions in a header need `GAME_INLINE` instead of `inline` then, or they are still called.
+the includes. Small functions in a header have `GAME_INLINE` instead of `inline`, so that they are not called in the other files either.
 
 SSE calculates four values at once. `Source\Apps\Racer\Source\Raster.cpp` demonstrates how to use it:
 

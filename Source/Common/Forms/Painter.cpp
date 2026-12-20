@@ -618,15 +618,23 @@ void Painter::BlendPixel(int iX, int iY, uint uColor, uint uAlpha)
 	}
 }
 
+//Most pixels have the same color as the one before, so the last result is kept.
 void Painter::BlendRect(const Rect &rArea, uint uColor, uint uAlpha)
 {
+	uint uUnder = 0;
+	uint uResult = Blend(uUnder, uColor, uAlpha);
 	const Rect rVisible = rArea.Offset(this->iOriginX, this->iOriginY).Intersect(this->rClip);
 	for(int iLine = rVisible.iY; iLine < rVisible.Bottom(); iLine++)
 	{
 		uint *pPixel = &this->pPixels[iLine * this->iWidth + rVisible.iX];
 		for(int iColumn = 0; iColumn < rVisible.iWidth; iColumn++, pPixel++)
 		{
-			*pPixel = Blend(*pPixel, uColor, uAlpha);
+			if(*pPixel != uUnder)
+			{
+				uUnder = *pPixel;
+				uResult = Blend(uUnder, uColor, uAlpha);
+			}
+			*pPixel = uResult;
 		}
 	}
 }

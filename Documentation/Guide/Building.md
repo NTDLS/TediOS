@@ -131,6 +131,7 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-std=gnu++98` | C++98, with the extensions of GCC |
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
+| `-finline` | Only for files with `#pragma GCC optimize`. Without it, they still call every small function |
 | `C_FLAGS` | For `.c` files, which are only from others: zlib |
 | `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the applications |
 | `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the applications |

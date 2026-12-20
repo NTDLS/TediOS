@@ -17,7 +17,7 @@
 #define TWO_PI	6.28318531f
 
 //For the small functions below. The applications are compiled without optimization, except for the files that ask for it, and
-//	"inline" alone does nothing then.
+//	"inline" alone does nothing in the others.
 #define GAME_INLINE		inline __attribute__((always_inline))
 
 namespace GameMath {
