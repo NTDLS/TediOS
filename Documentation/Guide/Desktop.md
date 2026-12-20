@@ -26,9 +26,9 @@ A shortcut is a text file with the extension `.lnk`, in YAML or JSON, that only 
 
 ```yaml
 name: Computer          # What is displayed. Without it: the name of the file, without .lnk.
-program: explore        # Needed. A name found like the shell finds it (PATH, .BXE added), or a complete path.
+application: explore    # Needed. A name found like the shell finds it (PATH, .BXE added), or a complete path.
 arguments: C:\Files     # For the application.
-folder: C:\Files        # Its current directory. Without it: the one of Desktop.
+directory: C:\Files     # Its current directory. Without it: the one of Desktop.
 icon: Computer          # An icon of System\Icons by its name, or the path of a PNG file.
 ```
 

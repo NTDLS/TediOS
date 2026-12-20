@@ -31,10 +31,10 @@ extern "C" int ApplicationMain(void)
 }
 ```
 
-Add it to `programs` in `AppData\WebServ\Settings.yaml`, and start `webserv` again:
+Add it to `applications` in `AppData\WebServ\Settings.yaml`, and start `webserv` again:
 
 ```yaml
-programs:
+applications:
   /hello: Hello
 ```
 

@@ -3,7 +3,7 @@
 #define _WEBSERV_WEBAPPLICATIONS_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The part of WebSession that makes a page by running an application: "programs" in Settings.yaml. The application gets the request,
+    The part of WebSession that makes a page by running an application: "applications" in Settings.yaml. The application gets the request,
         see "Common/Web/WebRequest.h", and what it prints is the page.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

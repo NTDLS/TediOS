@@ -59,7 +59,7 @@ const DataNode *FileAssociations::ApplicationsFor(const DataDocument *pDocument,
 	const DataNode *pList = sExtension[0] ? pDocument->Find("associations") : NULL;
 	for(const DataNode *pItem = pList ? pList->First() : NULL; pItem; pItem = pItem->Next())
 	{
-		const DataNode *pApplications = pItem->Child("programs");
+		const DataNode *pApplications = pItem->Child("applications");
 		const DataNode *pExtensions = pItem->Child("extensions");
 		const DataNode *pApplication = FirstValue(pApplications);
 		if(!pApplication || !pApplication->Text())
@@ -174,7 +174,7 @@ static bool AddValues(DataText *pOut, const DataNode *pNode, const char *sExtens
 static bool AddAssociation(DataText *pOut, const DataText *pExtensions, const DataText *pApplications)
 {
 	return AddText(pOut, "  - extensions: ") && pOut->Add(pExtensions->sText, pExtensions->uLength)
-		&& AddText(pOut, "]\r\n    programs: ") && pOut->Add(pApplications->sText, pApplications->uLength) && AddText(pOut, "]\r\n");
+		&& AddText(pOut, "]\r\n    applications: ") && pOut->Add(pApplications->sText, pApplications->uLength) && AddText(pOut, "]\r\n");
 }
 
 //The whole file, with pNew as the applications for the extension. It goes to the first association with the same applications, or else to
@@ -190,7 +190,7 @@ static bool MakeFile(DataText *pOut, const DataDocument *pDocument, const char *
 		DataText Applications;
 		Extensions.Init();
 		Applications.Init();
-		bOk = AddValues(&Extensions, pItem->Child("extensions"), sExtension, NULL) && AddValues(&Applications, pItem->Child("programs"), NULL, NULL);
+		bOk = AddValues(&Extensions, pItem->Child("extensions"), sExtension, NULL) && AddValues(&Applications, pItem->Child("applications"), NULL, NULL);
 		if(bOk && !bAdded && Applications.uLength == pNew->uLength && strncmp(Applications.sText, pNew->sText, pNew->uLength) == 0)
 		{
 			bAdded = true;

@@ -7,19 +7,19 @@ Desktop not for shortcuts.
 associations:
   # Pictures
   - extensions: [png, bmp]
-    programs: [ImageView, Paint]
+    applications: [ImageView, Paint]
 
   # Text files
   - extensions: [txt, log, md, ini, csv, json, yaml, xml, bat, lnk]
-    programs: [Notepad]
+    applications: [Notepad]
 ```
 
 - `extensions` are the ends of the names, without the dot. Capitals do not matter.
-- `programs` are names found like the shell finds them (`PATH`, `.BXE` added), or complete paths. The first one opens the file, so another
+- `applications` are names found like the shell finds them (`PATH`, `.BXE` added), or complete paths. The first one opens the file, so another
   order makes another one the default. They get the path of the file, in double quotes.
 - One extension or one application can be without a list: `extensions: png`.
 
-The first association that has the extension is used. To add one, add another `- extensions:` with its `programs:` below the others. The file is
+The first association that has the extension is used. To add one, add another `- extensions:` with its `applications:` below the others. The file is
 read again each time something is opened, so a change works at once.
 
 It is `System\Associations.yaml` next to the directory of the application, like `C:\System` for `C:\Apps`, or else the one on `C:`, the CD or the boot

@@ -1,4 +1,4 @@
 # A shortcut of Desktop, see Documentation/Guide/Desktop.md.
 name: Computer        # The text under the icon.
-program: explore      # Found like the shell finds it, or a complete path.
+application: explore  # Found like the shell finds it, or a complete path.
 icon: Computer        # An icon of System\Icons by its name: Computer_32.png on the desktop, Computer_16.png in menus.

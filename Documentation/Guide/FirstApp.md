@@ -270,7 +270,7 @@ Make the file `FileSystem\AppData\Desktop\Menu\Accessories\Todo.lnk`:
 
 ```yaml
 name: Todo
-program: todo
+application: todo
 icon: Notes
 ```
 

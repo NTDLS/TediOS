@@ -120,7 +120,7 @@ OpenWithDialog::OpenWithDialog(const char *sFile, const DataDocument *pDocument,
 	const DataNode *pList = pDocument->Find("associations");
 	for(const DataNode *pItem = pList ? pList->First() : NULL; pItem; pItem = pItem->Next())
 	{
-		this->AddApps(pItem->Child("programs"));
+		this->AddApps(pItem->Child("applications"));
 	}
 	if(this->Apps.Count() > 0)
 	{

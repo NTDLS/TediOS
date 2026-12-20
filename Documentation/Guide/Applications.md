@@ -303,7 +303,7 @@ Runs applications at the times in `AppData\Scheduler\Tasks.yaml`. [AUTOEXEC.BAT]
 tasks:
   - name: Back up AppData
     cron: "30 3 * * sun"
-    program: zip
+    application: zip
     arguments: [C:\Backup.zip, C:\AppData]
     timeout: 600
 ```
@@ -312,9 +312,9 @@ tasks:
 |---|---|
 | `name` | Each task has another one |
 | `cron` | When it runs, see below. Use quotes: a `*` means something else in YAML |
-| `program` | A name, as in the shell, or a path |
+| `application` | A name, as in the shell, or a path |
 | `arguments` | A text as it would be typed, or a list. Items with spaces get quotes |
-| `folder` | The directory that the application starts in |
+| `directory` | The directory that the application starts in |
 | `enabled` | `false` turns the task off |
 | `ifRunning` | When the process still runs from the last time: `skip` (the default), `start` another one, or `restart` it |
 | `timeout` | Seconds after which the process is terminated |
@@ -434,8 +434,8 @@ The site is in `AppData\WebServ\Site`, and the settings are in `AppData\WebServ\
 | `idleSeconds` | 15 | A connection that asks for nothing for this long is closed |
 | `log` | `true` | Print each request: the time, the address, the status, the bytes and the path |
 | `logFile` | `true` | Write them to `AppData\WebServ\Log.txt` too, with the date |
-| `programs` | `/guestbook: GuestBook` | [Pages that are made by an application](#pages-made-by-applications) |
-| `programSeconds` | 10 | An application that needs longer for a page is terminated |
+| `applications` | `/guestbook: GuestBook` | [Pages that are made by an application](#pages-made-by-applications) |
+| `applicationSeconds` | 10 | An application that needs longer for a page is terminated |
 | `maxUploadKB` | 1024 | The most that a browser can send to an application, up to 8192 |
 | `types` | | The content type for more extensions, like `log: text/plain`. It also replaces one that is built in |
 
@@ -448,10 +448,10 @@ The log file is written about once a second, so `kill` can lose the last lines. 
 
 #### Pages made by applications
 
-`programs` gives an address to an application, with its arguments:
+`applications` gives an address to an application, with its arguments:
 
 ```yaml
-programs:
+applications:
   /guestbook: GuestBook
   /network: IpConfig
   /: MyHomePage

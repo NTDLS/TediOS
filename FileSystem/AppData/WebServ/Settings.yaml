@@ -26,12 +26,12 @@ logFile: true
 
 # Pages that are made by running an application: the address, then the application and its arguments. An application that knows nothing of
 # the web works too, the browser then displays its text. An application can do anything on this system, so choose them with care.
-programs:
+applications:
   /guestbook: GuestBook
   #/network: IpConfig
 
 # An application that needs more seconds than this for a page is terminated.
-programSeconds: 10
+applicationSeconds: 10
 
 # The most that a browser can send to an application, up to 8192.
 maxUploadKB: 1024

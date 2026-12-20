@@ -3,7 +3,7 @@
 #define _WEB_WEBREQUEST_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    For an application that makes a page of the web server, see "programs" in AppData\WebServ\Settings.yaml: the request that it
+    For an application that makes a page of the web server, see "applications" in AppData\WebServ\Settings.yaml: the request that it
         answers. The answer is what it prints, first its headers, then an empty line and the page:
 
         WebRequest Request;

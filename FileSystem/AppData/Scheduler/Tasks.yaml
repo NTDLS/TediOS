@@ -7,9 +7,9 @@
 #   "0 0 1,15 * *"       At midnight on the 1st and the 15th
 #   @startup             Once, when the scheduler starts. Also: @hourly, @daily, @weekly, @monthly, @yearly
 #
-# Each task has name, cron and program. The others may be left out:
+# Each task has name, cron and application. The others may be left out:
 #   arguments:  a text, or a list of texts
-#   folder:     where the application starts
+#   directory:  where the application starts
 #   enabled:    false turns the task off
 #   ifRunning:  when the process still runs from the last time: skip (that is the default), start (a second one) or restart
 #   timeout:    seconds after which the application is stopped
@@ -19,19 +19,19 @@ log: true       # Write what happens in Log.txt in this directory.
 tasks:
   - name: Set the clock
     cron: "0 4 * * *"
-    program: ntptime
+    application: ntptime
     timeout: 60
     enabled: false
 
   - name: Back up AppData
     cron: "30 3 * * sun"
-    program: zip
+    application: zip
     arguments: [C:\Backup.zip, C:\AppData]
     ifRunning: skip
     enabled: false
 
   - name: Good morning
     cron: "0 9 * * mon-fri"
-    program: notepad
+    application: notepad
     arguments: C:\Notes.txt
     enabled: false

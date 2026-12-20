@@ -96,11 +96,11 @@ bool WebSettings::Load(void)
 		printf("%s: port is 1 to 65535, maxClients 1 to %u, and idleSeconds 1 to 3600.\n", sPath, WEB_MAX_CLIENTS);
 		return false;
 	}
-	const int iSeconds = Data.GetInt("programSeconds", WEB_DEFAULT_SECONDS);
+	const int iSeconds = Data.GetInt("applicationSeconds", WEB_DEFAULT_SECONDS);
 	const int iUpload = Data.GetInt("maxUploadKB", WEB_DEFAULT_UPLOAD);
 	if(iSeconds < 1 || iSeconds > 3600 || iUpload < 1 || iUpload > WEB_MAX_UPLOAD)
 	{
-		printf("%s: programSeconds is 1 to 3600, and maxUploadKB 1 to %u.\n", sPath, WEB_MAX_UPLOAD);
+		printf("%s: applicationSeconds is 1 to 3600, and maxUploadKB 1 to %u.\n", sPath, WEB_MAX_UPLOAD);
 		return false;
 	}
 	this->uApplicationTime = iSeconds * 1000;
@@ -140,7 +140,7 @@ bool WebSettings::Load(void)
 		}
 	}
 
-	const DataNode *pApplications = Data.Find("programs");
+	const DataNode *pApplications = Data.Find("applications");
 	for(const DataNode *pApplication = pApplications ? pApplications->First() : NULL; pApplication; pApplication = pApplication->Next())
 	{
 		if(!this->AddApplication(pApplication->Name(), pApplication->Text()))
@@ -156,7 +156,7 @@ bool WebSettings::AddApplication(const char *sUrl, const char *sCommand)
 {
 	if(!sUrl || !sCommand || this->uApplicationCount == WEB_MAX_APPLICATIONS)
 	{
-		printf("programs: each line is an address and an application, like \"/guestbook: GuestBook\", and there are at most %u.\n",
+		printf("applications: each line is an address and an application, like \"/guestbook: GuestBook\", and there are at most %u.\n",
 			WEB_MAX_APPLICATIONS);
 		return false;
 	}
@@ -183,12 +183,12 @@ bool WebSettings::AddApplication(const char *sUrl, const char *sCommand)
 	char sApplication[APPLICATION_MAX_PATH] = "";
 	if(!NextArgument(&sCommand, sApplication, sizeof(sApplication)) || !FindInstalledApplication(sApplication, pNew->sPath))
 	{
-		printf("programs: there is no application %s for /%s.\n", sApplication, sUrl);
+		printf("applications: there is no application %s for /%s.\n", sApplication, sUrl);
 		return false;
 	}
 	if(IsWindowApplication(pNew->sPath))
 	{
-		printf("programs: %s has a window, so it can not make a page.\n", sApplication);
+		printf("applications: %s has a window, so it can not make a page.\n", sApplication);
 		return false;
 	}
 	while(*sCommand == ' ')

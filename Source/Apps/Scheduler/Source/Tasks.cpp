@@ -124,7 +124,7 @@ static bool ReadTask(const DataNode *pNode, TASK *pTask, char *sError, uint uErr
 			CopyText(pTask->sCron, sizeof(pTask->sCron), sText);
 			bRight = strlen(sText) < sizeof(pTask->sCron);
 		}
-		else if(strcmpi(sName, "program") == 0)
+		else if(strcmpi(sName, "application") == 0)
 		{
 			CopyText(pTask->sApplication, sizeof(pTask->sApplication), sText);
 		}
@@ -132,7 +132,7 @@ static bool ReadTask(const DataNode *pNode, TASK *pTask, char *sError, uint uErr
 		{
 			bRight = ReadArguments(pItem, pTask->sArguments);
 		}
-		else if(strcmpi(sName, "folder") == 0)
+		else if(strcmpi(sName, "directory") == 0)
 		{
 			CopyText(pTask->sDirectory, sizeof(pTask->sDirectory), sText);
 		}
@@ -164,7 +164,7 @@ static bool ReadTask(const DataNode *pNode, TASK *pTask, char *sError, uint uErr
 	}
 	if(!pTask->sName[0] || !pTask->sCron[0] || !pTask->sApplication[0])
 	{
-		snprintf(sError, uErrorSize, "task \"%s\" needs a name, cron and program", pTask->sName);
+		snprintf(sError, uErrorSize, "task \"%s\" needs a name, cron and application", pTask->sName);
 		return false;
 	}
 	char sReason[200];

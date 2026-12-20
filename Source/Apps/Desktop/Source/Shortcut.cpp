@@ -7,9 +7,9 @@
     A shortcut is a text file in YAML or JSON with the extension .lnk:
 
         name: Computer
-        program: explore
+        application: explore
         arguments: C:\Files
-        folder: C:\Files
+        directory: C:\Files
         icon: Computer
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -119,14 +119,14 @@ bool DesktopFiles::LoadShortcut(const char *sPath, Shortcut *pOut, char *sError,
 		return false;
 	}
 	CopyText(pOut->sName, sizeof(pOut->sName), Document.GetText("name", ""));
-	CopyText(pOut->sApplication, sizeof(pOut->sApplication), Document.GetText("program", ""));
+	CopyText(pOut->sApplication, sizeof(pOut->sApplication), Document.GetText("application", ""));
 	CopyText(pOut->sArguments, sizeof(pOut->sArguments), Document.GetText("arguments", ""));
-	CopyText(pOut->sDirectory, sizeof(pOut->sDirectory), Document.GetText("folder", ""));
+	CopyText(pOut->sDirectory, sizeof(pOut->sDirectory), Document.GetText("directory", ""));
 	CopyText(pOut->sIcon, sizeof(pOut->sIcon), Document.GetText("icon", ""));
 	Trim(pOut->sApplication);
 	if(!pOut->sApplication[0])
 	{
-		snprintf(sError, uErrorSize, "%s does not say which application to start: it needs \"program:\".", sPath);
+		snprintf(sError, uErrorSize, "%s does not say which application to start: it needs \"application:\".", sPath);
 		return false;
 	}
 	return true;
