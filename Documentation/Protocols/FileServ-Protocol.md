@@ -80,7 +80,7 @@ In `Source/Apps/FileServ/Source/Protocol.h`:
 |---|---|---|
 | `FILESERV_PORT` | 2424 | The port, if none is given |
 | `FILESERV_MAX_CLIENTS` | 8 | Clients at the same time |
-| `FILESERV_MAX_FILES` | 4 | Files that each client can have open. The disks allow 16 in all |
+| `FILESERV_MAX_FILES` | 4 | Files that each client can have open |
 | `FILESERV_MAX_READ` | 65536 | The most bytes in one read or write |
 | `FILESERV_IDLE_TIME` | 900000 | Milliseconds that a client can be silent: 15 minutes |
 | `FILESERV_PATH_SIZE`, `FILESERV_PASSWORD_SIZE` | 512, 64 | The longest path and password, with the 0 |

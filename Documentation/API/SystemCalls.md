@@ -88,7 +88,7 @@ See [Desktop and windows](Desktop.md). A program belongs to the desktop of the p
 | 27 | `SYS_WINDOW_GETPIXELS` | `(uint uWindow)` -> address of the pixels of the window, `uWidth * uHeight` of 0x00RRGGBB. The kernel uses the same memory. It moves when the window gets a new size. |
 | 28 | `SYS_WINDOW_DRAW` | `(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)` -> bool. Shows a part of the window, after the program has changed its pixels. |
 | 29 | `SYS_WINDOW_WAITEVENT` | `(WINDOWEVENT *pOut, uint uTimeout)` -> bool, false if the time was up or CTRL+C came. For all windows of this program. |
-| 125 | `SYS_DESKTOP_JOIN` | `(bool bJoin)` -> bool, false if no desktop runs. With `bJoin`, a program that is on no desktop gets on the one that runs, else it only looks. |
+| 126 | `SYS_DESKTOP_JOIN` | `(bool bJoin)` -> bool, false if no desktop runs. With `bJoin`, a program that is on no desktop gets on the one that runs, else it only looks. |
 
 ### Keyboard
 
@@ -170,29 +170,30 @@ Paths look like "C:\Folder\File.txt", and always start at the root folder.
 | 67 | `SYS_FILE_READ` | `(uint uHandle, void *pOut, uint uBytes)` -> bytes read, 0 at the end of the file, or `FILE_ERROR` |
 | 68 | `SYS_FILE_WRITE` | `(uint uHandle, const void *pIn, uint uBytes)` -> bytes written, less than uBytes if it failed |
 | 69 | `SYS_FILE_SEEK` | `(uint uHandle, uint uPosition)` -> bool, not past the end of the file |
-| 70 | `SYS_FILE_GETINFO` | `(const char *sPath, SYSFILEINFO *pOut)` -> bool, also for folders |
-| 71 | `SYS_FILE_DELETE` | `(const char *sPath)` -> bool |
-| 72 | `SYS_DIR_CREATE` | `(const char *sPath)` -> bool |
-| 73 | `SYS_DIR_DELETE` | `(const char *sPath)` -> bool, only if it is empty |
-| 74 | `SYS_FILE_RENAME` | `(const char *sFrom, const char *sTo)` -> bool, renames or moves a file or folder. Only on the same disk, and never into a file that exists. |
-| 75 | `SYS_FILE_SETTIME` | `(const char *sPath, const SYSFILETIME *pModified)` -> bool, when a file or folder was changed |
-| 76 | `SYS_DIR_READ` | `(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)` -> count, 0 at the end. Start with `*uPosition` = 0, the kernel updates it. Returns `FILE_ERROR` if it failed. |
+| 70 | `SYS_FILE_SETSIZE` | `(uint uHandle, uint uSize)` -> bool, makes an open file smaller. Needs `FILE_WRITE` |
+| 71 | `SYS_FILE_GETINFO` | `(const char *sPath, SYSFILEINFO *pOut)` -> bool, also for folders |
+| 72 | `SYS_FILE_DELETE` | `(const char *sPath)` -> bool |
+| 73 | `SYS_DIR_CREATE` | `(const char *sPath)` -> bool |
+| 74 | `SYS_DIR_DELETE` | `(const char *sPath)` -> bool, only if it is empty |
+| 75 | `SYS_FILE_RENAME` | `(const char *sFrom, const char *sTo)` -> bool, renames or moves a file or folder. Only on the same disk, and never into a file that exists. |
+| 76 | `SYS_FILE_SETTIME` | `(const char *sPath, const SYSFILETIME *pModified)` -> bool, when a file or folder was changed |
+| 77 | `SYS_DIR_READ` | `(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)` -> count, 0 at the end. Start with `*uPosition` = 0, the kernel updates it. Returns `FILE_ERROR` if it failed. |
 
 ### Programs
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 77 | `SYS_PROGRAM_RUN` | `(const char *sPath, const char *sArguments, int *pExitCode)` -> PROGRAMRESULT, returns when the program ends. pExitCode can be `NULL` |
-| 78 | `SYS_PROGRAM_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROGRAM_RUN` was called with |
-| 79 | `SYS_PROGRAM_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the running program, like "C:\APPS\FILEMAN.BXE". |
-| 80 | `SYS_PROGRAM_GETFOLDER` | `(char *sOut, uint uMaxSize)` the current folder, like "C:\Folder". Empty if it has none. |
-| 81 | `SYS_PROGRAM_SETFOLDER` | `(const char *sPath)` -> bool, a complete path of a folder that exists. A program starts in the current folder of the program that started it. |
-| 82 | `SYS_PROGRAM_START` | `(const char *sPath, const char *sArguments, uint *pId)` -> PROGRAMRESULT, `PROGRAM_EXITED` if it started. It runs at the same time, on a console of its own: see `SYS_PROGRAM_SHOW`. |
-| 83 | `SYS_PROGRAM_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROGRAMRESULT of the program when it ended, `PROGRAM_RUNNING` if the time was up or CTRL+C came first. `PROGRAM_NOT_FOUND` once the kernel has freed a started program: wait before it ends to get its result. |
-| 84 | `SYS_PROGRAM_KILL` | `(uint uId)` -> bool. Ends the program, and the programs that it runs and waits for. For a program that ended and whose console this one hosts: throws that away. |
-| 85 | `SYS_PROGRAM_SHOW` | `(uint uId)` -> bool. Brings the console of the program to the front, false if there is no such program. Alt+F1 goes back to the console of the shell. |
-| 86 | `SYS_PROGRAM_LIST` | `(PROGRAMINFO *pOut, uint uMaxCount)` -> number of programs, also those that did not fit. Nothing is kept of a program that has ended. |
-| 87 | `SYS_PROGRAM_GETID` | `()` -> the id of this program. |
+| 78 | `SYS_PROGRAM_RUN` | `(const char *sPath, const char *sArguments, int *pExitCode)` -> PROGRAMRESULT, returns when the program ends. pExitCode can be `NULL` |
+| 79 | `SYS_PROGRAM_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROGRAM_RUN` was called with |
+| 80 | `SYS_PROGRAM_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the running program, like "C:\APPS\FILEMAN.BXE". |
+| 81 | `SYS_PROGRAM_GETFOLDER` | `(char *sOut, uint uMaxSize)` the current folder, like "C:\Folder". Empty if it has none. |
+| 82 | `SYS_PROGRAM_SETFOLDER` | `(const char *sPath)` -> bool, a complete path of a folder that exists. A program starts in the current folder of the program that started it. |
+| 83 | `SYS_PROGRAM_START` | `(const char *sPath, const char *sArguments, uint *pId)` -> PROGRAMRESULT, `PROGRAM_EXITED` if it started. It runs at the same time, on a console of its own: see `SYS_PROGRAM_SHOW`. |
+| 84 | `SYS_PROGRAM_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROGRAMRESULT of the program when it ended, `PROGRAM_RUNNING` if the time was up or CTRL+C came first. `PROGRAM_NOT_FOUND` once the kernel has freed a started program: wait before it ends to get its result. |
+| 85 | `SYS_PROGRAM_KILL` | `(uint uId)` -> bool. Ends the program, and the programs that it runs and waits for. For a program that ended and whose console this one hosts: throws that away. |
+| 86 | `SYS_PROGRAM_SHOW` | `(uint uId)` -> bool. Brings the console of the program to the front, false if there is no such program. Alt+F1 goes back to the console of the shell. |
+| 87 | `SYS_PROGRAM_LIST` | `(PROGRAMINFO *pOut, uint uMaxCount)` -> number of programs, also those that did not fit. Nothing is kept of a program that has ended. |
+| 88 | `SYS_PROGRAM_GETID` | `()` -> the id of this program. |
 
 ### Hosted consoles
 
@@ -200,12 +201,12 @@ A program that shows the console of another one, see [HostedConsole](Desktop.md#
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 88 | `SYS_CONSOLE_START` | `(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions)` -> PROGRAMRESULT, like `SYS_PROGRAM_START`, but this program is the host of its console. A program on it that uses graphics gets the whole screen until it stops. |
-| 89 | `SYS_CONSOLE_GETINFO` | `(uint uId, SYSCONSOLEINFO *pOut)` -> bool. After this, the next change of the console posts a `WINDOWEVENT_CONSOLE`. False once it was killed, its text is gone then. |
-| 90 | `SYS_CONSOLE_READ` | `(uint uId, uint uLine, uint uCount, ushort *pOut)` -> bool. Lines as SYSCONSOLEINFO counts them, uWidth characters each: the low byte is the character, the high one its colors. |
-| 91 | `SYS_CONSOLE_SENDKEY` | `(uint uId, const KEYPRESS *pKey)` -> bool, false if it ended or does not read its keys. |
-| 92 | `SYS_CONSOLE_BREAK` | `(uint uId)` -> bool. CTRL+C, for the program that runs on the console now. |
-| 93 | `SYS_CONSOLE_WAIT` | `(uint uId, uint uTimeout)` -> bool. Waits for the next change after `SYS_CONSOLE_GETINFO`, for a program without windows. False if the time was up, or the console is gone. |
+| 89 | `SYS_CONSOLE_START` | `(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions)` -> PROGRAMRESULT, like `SYS_PROGRAM_START`, but this program is the host of its console. A program on it that uses graphics gets the whole screen until it stops. |
+| 90 | `SYS_CONSOLE_GETINFO` | `(uint uId, SYSCONSOLEINFO *pOut)` -> bool. After this, the next change of the console posts a `WINDOWEVENT_CONSOLE`. False once it was killed, its text is gone then. |
+| 91 | `SYS_CONSOLE_READ` | `(uint uId, uint uLine, uint uCount, ushort *pOut)` -> bool. Lines as SYSCONSOLEINFO counts them, uWidth characters each: the low byte is the character, the high one its colors. |
+| 92 | `SYS_CONSOLE_SENDKEY` | `(uint uId, const KEYPRESS *pKey)` -> bool, false if it ended or does not read its keys. |
+| 93 | `SYS_CONSOLE_BREAK` | `(uint uId)` -> bool. CTRL+C, for the program that runs on the console now. |
+| 94 | `SYS_CONSOLE_WAIT` | `(uint uId, uint uTimeout)` -> bool. Waits for the next change after `SYS_CONSOLE_GETINFO`, for a program without windows. False if the time was up, or the console is gone. |
 
 ### Pipes
 
@@ -213,10 +214,10 @@ A program whose text goes to the program that started it, instead of to the scre
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 126 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)` -> PROGRAMRESULT, like `SYS_PROGRAM_START`. At most `PIPE_MAX_INPUT` bytes, for `SYS_PIPE_GETINPUT`. |
-| 127 | `SYS_PIPE_READ` | `(uint uId, void *pOut, uint uBytes, uint uTimeout)` -> bytes read, 0 when the program ended and all was read, `PIPE_TIMEOUT` if the time was up or CTRL+C came, or `PIPE_ERROR`. |
-| 128 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROGRAMRESULT, `PROGRAM_RUNNING` if it had not ended: this ends it. |
-| 129 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end. For the program that was started. |
+| 127 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)` -> PROGRAMRESULT, like `SYS_PROGRAM_START`. At most `PIPE_MAX_INPUT` bytes, for `SYS_PIPE_GETINPUT`. |
+| 128 | `SYS_PIPE_READ` | `(uint uId, void *pOut, uint uBytes, uint uTimeout)` -> bytes read, 0 when the program ended and all was read, `PIPE_TIMEOUT` if the time was up or CTRL+C came, or `PIPE_ERROR`. |
+| 129 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROGRAMRESULT, `PROGRAM_RUNNING` if it had not ended: this ends it. |
+| 130 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end. For the program that was started. |
 
 ### Threads of a program
 
@@ -224,16 +225,16 @@ They share its memory, files and console, and run on all CPUs at once. The [func
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 94 | `SYS_THREAD_CREATE` | `(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId)` -> bool. The thread starts at the entry address, with RSP at the stack address and the argument in RDI. The program provides the stack. |
-| 95 | `SYS_THREAD_EXIT` | `(int iExitCode)` ends this thread. The program ends when its last thread did, or when any thread calls `SYS_PROGRAM_EXIT` or crashes. |
-| 96 | `SYS_THREAD_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROGRAMRESULT: `PROGRAM_EXITED` once the thread ended, then its id is gone. `PROGRAM_RUNNING` if the time was up or CTRL+C came, `PROGRAM_NOT_FOUND` if this program has no such thread. |
-| 97 | `SYS_THREAD_GETID` | `()` -> the id of this thread, unique in the whole system. |
-| 98 | `SYS_THREAD_WAITON` | `(const uint *pAddress, uint uExpected, uint uTimeout)` -> `WAITON_*`. Waits until `SYS_THREAD_WAKE` for the address, if it still holds uExpected. A wake can also come for another address: check again. |
-| 99 | `SYS_THREAD_WAKE` | `(const uint *pAddress)` wakes every thread of this program that waits on the address. |
-| 100 | `SYS_THREAD_YIELD` | `()` gives the rest of the time slice to another thread that is ready. |
-| 101 | `SYS_THREAD_CPUCOUNT` | `()` -> the number of CPUs that run threads, 1 or more. That many threads can run at once. |
-| 102 | `SYS_CPU_GETINFO` | `(SYSCPUINFO *pOut, uint uMaxCount)` -> number of CPUs, also those that did not fit. Two calls tell how busy each one was in between: what it was not idle. |
-| 103 | `SYS_CPU_GETFEATURES` | `()` -> CPUFEATURE_*, what a program may use. |
+| 95 | `SYS_THREAD_CREATE` | `(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId)` -> bool. The thread starts at the entry address, with RSP at the stack address and the argument in RDI. The program provides the stack. |
+| 96 | `SYS_THREAD_EXIT` | `(int iExitCode)` ends this thread. The program ends when its last thread did, or when any thread calls `SYS_PROGRAM_EXIT` or crashes. |
+| 97 | `SYS_THREAD_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROGRAMRESULT: `PROGRAM_EXITED` once the thread ended, then its id is gone. `PROGRAM_RUNNING` if the time was up or CTRL+C came, `PROGRAM_NOT_FOUND` if this program has no such thread. |
+| 98 | `SYS_THREAD_GETID` | `()` -> the id of this thread, unique in the whole system. |
+| 99 | `SYS_THREAD_WAITON` | `(const uint *pAddress, uint uExpected, uint uTimeout)` -> `WAITON_*`. Waits until `SYS_THREAD_WAKE` for the address, if it still holds uExpected. A wake can also come for another address: check again. |
+| 100 | `SYS_THREAD_WAKE` | `(const uint *pAddress)` wakes every thread of this program that waits on the address. |
+| 101 | `SYS_THREAD_YIELD` | `()` gives the rest of the time slice to another thread that is ready. |
+| 102 | `SYS_THREAD_CPUCOUNT` | `()` -> the number of CPUs that run threads, 1 or more. That many threads can run at once. |
+| 103 | `SYS_CPU_GETINFO` | `(SYSCPUINFO *pOut, uint uMaxCount)` -> number of CPUs, also those that did not fit. Two calls tell how busy each one was in between: what it was not idle. |
+| 104 | `SYS_CPU_GETFEATURES` | `()` -> CPUFEATURE_*, what a program may use. |
 
 ### Environment variables
 
@@ -241,9 +242,9 @@ Like PATH. Each program has its own, and starts with a copy of those of the prog
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 104 | `SYS_ENV_GET` | `(const char *sName, char *sOut, uint uMaxSize)` -> bool, false if there is no such variable |
-| 105 | `SYS_ENV_SET` | `(const char *sName, const char *sValue)` -> bool, an empty value removes it. False if the name is not valid (letters, digits and _) or there is no room. |
-| 106 | `SYS_ENV_ENUM` | `(uint uIndex, char *sOut, uint uMaxSize)` -> bool, "NAME=value" of each, false after the last |
+| 105 | `SYS_ENV_GET` | `(const char *sName, char *sOut, uint uMaxSize)` -> bool, false if there is no such variable |
+| 106 | `SYS_ENV_SET` | `(const char *sName, const char *sValue)` -> bool, an empty value removes it. False if the name is not valid (letters, digits and _) or there is no room. |
+| 107 | `SYS_ENV_ENUM` | `(uint uIndex, char *sOut, uint uMaxSize)` -> bool, "NAME=value" of each, false after the last |
 
 ### Network
 
@@ -251,29 +252,29 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 107 | `SYS_NET_GETINFO` | `(SYSNETINFO *pOut)` -> bool, false if there is no network card |
-| 108 | `SYS_NET_CONFIGURE` | `(const SYSNETINFO *pIn)` -> bool, sets uIp, uMask, uGateway and uDns. With uIp 0, asks DHCP and waits up to 10 seconds for an address. False if none came. uDns is then used instead of the DNS servers of DHCP, if it has any. |
-| 109 | `SYS_NET_PING` | `(uint uIp, uint uTimeout, uint uSequence)` -> round trip in milliseconds, or `NET_TIMEOUT` |
-| 110 | `SYS_NET_RESOLVE` | `(const char *sName, uint *pIp)` -> bool, a name like "example.com", or "10.0.0.1" |
-| 111 | `SYS_NET_CONNECT` | `(uint uIp, uint uPort, uint uTimeout)` -> handle of a TCP connection, 0 if it failed |
-| 112 | `SYS_NET_LISTEN` | `(uint uPort)` -> handle that waits for TCP connections, 0 if it failed |
-| 113 | `SYS_NET_ACCEPT` | `(uint uHandle, uint uTimeout)` -> handle of the next connection, 0 if none came in time |
-| 114 | `SYS_NET_SEND` | `(uint uHandle, const void *pIn, uint uBytes)` -> uBytes, or `NET_ERROR`. Returns when the data is in the send buffer, which can mean waiting for the other side. |
-| 115 | `SYS_NET_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout)` -> bytes, 0 when the other side has closed the connection and everything was read, `NET_TIMEOUT` or `NET_ERROR` |
-| 116 | `SYS_NET_CLOSE` | `(uint uHandle)` -> bool, sends what is left and closes the connection, does not wait |
-| 117 | `SYS_NET_GETPEER` | `(uint uHandle, SYSNETPEER *pOut)` -> bool, both ends of a connection. For UDP: the local port, and where the last datagram came from. |
-| 118 | `SYS_NET_UDP_OPEN` | `(uint uPort)` -> handle for UDP on this local port, 0 picks a free one. 0 if it failed. `SYS_NET_CLOSE` closes it. |
-| 119 | `SYS_NET_UDP_SEND` | `(uint uHandle, uint uIp, uint uPort, const void *pIn, uint uBytes)` -> uBytes, `NET_TIMEOUT` if the receiver was not found, or `NET_ERROR`. At most `NET_UDP_MAX_DATA` bytes. |
-| 120 | `SYS_NET_UDP_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout, SYSNETPEER *pFrom)` -> bytes of one datagram, cut off at uMaxBytes, or `NET_TIMEOUT` / `NET_ERROR`. pFrom can be NULL. |
+| 108 | `SYS_NET_GETINFO` | `(SYSNETINFO *pOut)` -> bool, false if there is no network card |
+| 109 | `SYS_NET_CONFIGURE` | `(const SYSNETINFO *pIn)` -> bool, sets uIp, uMask, uGateway and uDns. With uIp 0, asks DHCP and waits up to 10 seconds for an address. False if none came. uDns is then used instead of the DNS servers of DHCP, if it has any. |
+| 110 | `SYS_NET_PING` | `(uint uIp, uint uTimeout, uint uSequence)` -> round trip in milliseconds, or `NET_TIMEOUT` |
+| 111 | `SYS_NET_RESOLVE` | `(const char *sName, uint *pIp)` -> bool, a name like "example.com", or "10.0.0.1" |
+| 112 | `SYS_NET_CONNECT` | `(uint uIp, uint uPort, uint uTimeout)` -> handle of a TCP connection, 0 if it failed |
+| 113 | `SYS_NET_LISTEN` | `(uint uPort)` -> handle that waits for TCP connections, 0 if it failed |
+| 114 | `SYS_NET_ACCEPT` | `(uint uHandle, uint uTimeout)` -> handle of the next connection, 0 if none came in time |
+| 115 | `SYS_NET_SEND` | `(uint uHandle, const void *pIn, uint uBytes)` -> uBytes, or `NET_ERROR`. Returns when the data is in the send buffer, which can mean waiting for the other side. |
+| 116 | `SYS_NET_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout)` -> bytes, 0 when the other side has closed the connection and everything was read, `NET_TIMEOUT` or `NET_ERROR` |
+| 117 | `SYS_NET_CLOSE` | `(uint uHandle)` -> bool, sends what is left and closes the connection, does not wait |
+| 118 | `SYS_NET_GETPEER` | `(uint uHandle, SYSNETPEER *pOut)` -> bool, both ends of a connection. For UDP: the local port, and where the last datagram came from. |
+| 119 | `SYS_NET_UDP_OPEN` | `(uint uPort)` -> handle for UDP on this local port, 0 picks a free one. 0 if it failed. `SYS_NET_CLOSE` closes it. |
+| 120 | `SYS_NET_UDP_SEND` | `(uint uHandle, uint uIp, uint uPort, const void *pIn, uint uBytes)` -> uBytes, `NET_TIMEOUT` if the receiver was not found, or `NET_ERROR`. At most `NET_UDP_MAX_DATA` bytes. |
+| 121 | `SYS_NET_UDP_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout, SYSNETPEER *pFrom)` -> bytes of one datagram, cut off at uMaxBytes, or `NET_TIMEOUT` / `NET_ERROR`. pFrom can be NULL. |
 
 ### System
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 121 | `SYS_RANDOM_GET` | `(void *pOut, uint uBytes)` random numbers that nobody can guess, for keys. |
-| 122 | `SYS_REBOOT` | `()` Does not return. |
-| 123 | `SYS_EXIT` | `(int iExitCode)` Ends the program, does not return. |
-| 124 | `SYS_ABORT` | `(const char *sReason)` Ends the program as crashed, does not return. |
+| 122 | `SYS_RANDOM_GET` | `(void *pOut, uint uBytes)` random numbers that nobody can guess, for keys. |
+| 123 | `SYS_REBOOT` | `()` Does not return. |
+| 124 | `SYS_EXIT` | `(int iExitCode)` Ends the program, does not return. |
+| 125 | `SYS_ABORT` | `(const char *sReason)` Ends the program as crashed, does not return. |
 
 ## The header of a program
 

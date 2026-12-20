@@ -17,7 +17,7 @@ maxClients: 8
 # A client that has not logged in after this long is disconnected.
 loginSeconds: 60
 
-# Print who connects and what they run.
+# Print who connects, what they run, and which files they change.
 log: true
 
 # Write that to Log.txt next to this file too. At 1 MB that becomes LogOld.txt, and a new one starts.

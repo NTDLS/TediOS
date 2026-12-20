@@ -348,6 +348,9 @@ To have it always, remove the `REM` of `start sshserv` in [AUTOEXEC.BAT](Shell.m
 | `ssh tedios@10.0.0.5` | A shell in the terminal. `exit` ends it |
 | `ssh tedios@10.0.0.5 "dir C:\Apps"` | Runs one command and prints its text. `ssh` ends with its exit code |
 | `ssh -t tedios@10.0.0.5 defrag` | Runs one program that needs a screen and keys |
+| `scp Notes.txt tedios@10.0.0.5:C:/Temp/` | Copies a file to TediOS. `-r` for a folder, `-p` to keep the times |
+| `scp tedios@10.0.0.5:C:/Temp/Notes.txt .` | Copies a file from TediOS |
+| `sftp tedios@10.0.0.5` | Many file commands on one connection: `ls`, `get`, `put`, `rm`, `rename`, `mkdir`, `df`. `help` lists them |
 
 TediOS has no users, so every name is accepted. Whoever logs in can do everything.
 
@@ -365,13 +368,26 @@ The settings are in `AppData\SshServ\Settings.yaml`, and are read at the start:
 | `passwordLogin`, `keyLogin` | `true` | How clients can log in |
 | `maxClients` | 8 | Connections at the same time, up to 64 |
 | `loginSeconds` | 60 | A client that has not logged in by then is disconnected |
-| `log` | `true` | Print who connects and what they run |
+| `log` | `true` | Print who connects, what they run, and which files they change |
 | `logFile` | `true` | Write that to `AppData\SshServ\Log.txt` too |
 
 | Other file | What is in it |
 |---|---|
 | `HostKey.yaml`, `HostKey.pub` | The key of the server. Keep the first one secret. Without it a new one is made, and clients warn about that |
 | `Password.yaml` | The password, as a hash |
+
+**Files.** `scp` and `sftp` use SFTP, and so do programs with windows, like WinSCP. What to know about it:
+
+- Paths are like `C:/Apps/EDIT.BXE` or `/C:/Apps/EDIT.BXE`. `/` has the disks as its folders, and a path without a disk is on `C:`.
+- `scp` has to be of OpenSSH 9.0 or later, from 2022. `scp -s` does the same with 8.7 and later. The old protocol (`scp -O`) does not work.
+- Times are converted with the [time zone](../API/Preferences.md) of TediOS. If that is not set, they are taken as UTC.
+- An upload that is cut off leaves what has arrived. `reput` in `sftp` goes on with it.
+- TediOS has no owners, rights or links. `chmod` and `chown` do nothing, and a link can not be made.
+- `cp` in `sftp` copies on TediOS itself, without the network. Older clients do not have it.
+- A file that a program is writing can not be opened. And a program that runs can not be replaced while its file is open.
+
+[`fileserv`](../Protocols/FileServ-Protocol.md) is the other way to copy files, with a protocol of its own. It is not encrypted. Its source is a good
+example of how to write a server.
 
 What works in the terminal, and what does not:
 
@@ -381,7 +397,7 @@ What works in the terminal, and what does not:
   there is a desktop, and not in the terminal.
 - Without `-t` a program gets no keys, so one that waits for a key does not end. Press Ctrl+C in the client.
 - When the connection is lost, its programs are ended.
-- There is no `scp` or `sftp`, and no forwarding of ports. Use [`fileserv`](../Protocols/FileServ-Protocol.md) for files.
+- There is no forwarding of ports.
 
 **Security.** It uses Curve25519, Ed25519 and ChaCha20-Poly1305, what current versions of OpenSSH use too. Each wrong password makes the next answer to that
 address slower, up to 10 seconds, and 6 end the connection. But nobody has checked this code the way OpenSSH is checked: use it in your own
@@ -396,6 +412,7 @@ In the source, `Source\Apps\SshServ\Source`:
 | `SshTransport`, `SshPacket` | Encryption, the key exchange, and the messages |
 | `SshSession` | One connection: the login, and its channels |
 | `SshChannel` | One program of a connection, with or without a terminal |
+| `SftpServer` | The files, for `scp` and `sftp` |
 | `TerminalScreen`, `TerminalKeys` | A console as the sequences that terminals understand, and keys back |
 | `SshSettings` | The files in `AppData\SshServ` |
 
@@ -425,8 +442,7 @@ The site is in `AppData\WebServ\Site`, and the settings are in `AppData\WebServ\
 It does HTTP/1.1 with `GET` and `HEAD`, and `POST` for programs. Connections stay open for the next request, and files that the browser already has are not sent
 again. Nothing outside of `root` can be reached. There is no HTTPS and there are no passwords: everybody on the network can read the site.
 
-A disk has at most 16 files open at the same time, for all programs. A file of up to 32 KB is only open while it is read. When a larger
-one can not be opened, the browser gets a 503.
+A file of up to 32 KB is only open while it is read. When a larger one can not be opened, the browser gets a 503.
 
 The log file is written about once a second, so `kill` can lose the last lines. Ctrl+C does not. At 1 MB it becomes `LogOld.txt`, and a new one starts.
 

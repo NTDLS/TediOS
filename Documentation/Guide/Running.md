@@ -85,6 +85,12 @@ Tools\Bin\tft -s 192.168.1.50 put -y FileSystem\Apps\MYAPP.BXE C:\Apps
 `Tools\Bin\FileTransfer.exe` does the same with windows. On the desktop, start *Cmd* from the Task menu and run `fileserv` there. See
 [FileServ protocol](../Protocols/FileServ-Protocol.md).
 
+When [`sshserv`](Programs.md#sshserv) runs, the `scp` of Windows does it too, encrypted:
+
+```bat
+scp FileSystem\Apps\MYAPP.BXE tedios@192.168.1.50:C:/Apps/
+```
+
 **From the CD**, in Hyper-V: run `BuildAndChangeCD.bat`. Then start the program with `d:\apps\myapp`, or copy all of them to the disk with
 `install`. A program that is also in `C:\Apps` starts from there first. Right after the change, the drive can report for a moment that it
 is empty.

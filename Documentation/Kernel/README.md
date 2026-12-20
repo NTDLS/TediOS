@@ -135,7 +135,6 @@ memory is used again.
 | `MAX_WINDOW_SIZE` | `Desktop/Desktops.cpp` | 4096 | Pixels on a side of a window |
 | `HOSTED_KEYS` | `Drivers/Consoles.h` | 32 | Keys that wait for a program in a hosted console |
 | `MAX_GRAPHICS_MODES` | `Drivers/GraphicsScreen.h` | 48 | Screen sizes that are listed |
-| `SFS_MAX_OPEN_FILES`, `CDFS_MAX_OPEN_FILES` | `FileSystems` | 16, 16 | Files open at the same time, in all programs together |
 | `ATA_TIMEOUT`, `CD_TIMEOUT` | `Drivers` | 2000, 10000 | Milliseconds to wait for a disk or a CD |
 | `BIOSDISK_MAX_DISKS` | `Drivers/BiosDisks.h` | 8 | Disks that are used through the BIOS |
 | `CACHE_LINES`, `LINE_SECTORS` | `Drivers/BiosDisks.cpp` | 64, 16 | Their cache: 512 KB |

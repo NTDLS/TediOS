@@ -150,7 +150,7 @@ The boot code in the superblock can not be made again this way. If it was damage
 - Files smaller than 4 GB.
 - Finding a position in a file means following the map from the first block. This is fast when reading from start to end, and
   slower when jumping around in a large file.
-- 16 files can be open at the same time, in all programs together (`SFS_MAX_OPEN_FILES`). A file can be open several times for reading, or
+- Any number of files can be open at the same time, the table of them grows (`GrowFileTable()`). A file can be open several times for reading, or
   once for writing.
 
 ## Programming interface

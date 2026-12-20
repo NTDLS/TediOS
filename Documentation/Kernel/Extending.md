@@ -20,7 +20,8 @@
 ## A new system call
 
 1. **`Source/Common/SysCall.H`**: add the number to `SYSCALLNUMBER`, at the group where it belongs, with its parameters and result as a comment.
-   Add its structures. Raise `SYSCALL_VERSION`.
+   Add its structures. Raise `SYSCALL_VERSION`. A call for disks or files has to be before `SYS_DIR_READ`: the kernel locks the disks for the
+   numbers from `SYS_ATA_GETCHANNELCOUNT` to there. Without the lock, two programs at once can damage a disk.
 
    ```cpp
    SYS_TIME_GETUPTIME,			//(SYSUPTIME *pOut) -> bool, how long the PC has been on

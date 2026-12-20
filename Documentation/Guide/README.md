@@ -108,7 +108,7 @@ Everything about the kernel can be skipped when writing a program.
 
 | Page | What is in it |
 |---|---|
-| [FileServ protocol](../Protocols/FileServ-Protocol.md) | Files over the network: `fileserv`, `tft` and FileTransfer |
+| [FileServ protocol](../Protocols/FileServ-Protocol.md) | Files over the network: `fileserv`, `tft` and FileTransfer. For `scp` and `sftp`, see [`sshserv`](Programs.md#sshserv) |
 | [Serial file transfer](../Protocols/Serial-Transfer.md) | `comrecv` and `SendFile` |
 
 ## License

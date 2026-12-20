@@ -65,6 +65,7 @@ extern "C" int ProgramMain(void)
 | `Read(pOut, uBytes)` | Returns how many bytes it read, 0 at the end, or `FILE_ERROR` |
 | `Write(pIn, uBytes)` | Returns how many bytes it wrote. Fewer than asked, or `FILE_ERROR`, means that it failed, like on a full disk |
 | `Seek(uPosition)` | Goes to a byte, from 0. `false` past the end |
+| `SetSize(uSize)` | Makes the file smaller: what is after that is gone. Needs `FILE_WRITE` |
 
 | Mode | Meaning |
 |---|---|
@@ -201,7 +202,7 @@ static bool SaveText(const char *sPath, const char *sText)
 ## Errors
 
 `LastErrorText()` is a sentence to show to the user. `LastError()` is one of these. Ask right after the call that failed, before closing
-or deleting anything: each call changes it.
+or deleting anything: each call changes it. Each thread has its own.
 
 | Error | Value | Meaning |
 |---|---|---|
@@ -219,7 +220,7 @@ or deleting anything: each call changes it.
 | `SFSERROR_DISK_FULL` | 11 | The disk is full |
 | `SFSERROR_DISK_ERROR` | 12 | The disk could not be read or written |
 | `SFSERROR_DAMAGED` | 13 | The file system on the disk is damaged |
-| `SFSERROR_TOO_MANY_FILES` | 14 | No more files can be open: 16 in all programs together, and 16 on the CD |
+| `SFSERROR_TOO_MANY_FILES` | 14 | There is no memory for another open file. There is no other limit |
 | `SFSERROR_INVALID_PARAMETER` | 15 | Something else in the call is wrong |
 | `SFSERROR_NO_DISC` | 16 | The CD drive is empty |
 | `SFSERROR_NOT_SUPPORTED` | 17 | The disc has another kind of contents, like music |
