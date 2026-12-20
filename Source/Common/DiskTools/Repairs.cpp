@@ -11,9 +11,9 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/STDLib.H"
-#include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../STDLib.H"
+#include "../String.H"
+#include "../Program/API.h"
 
 #include "DiskChecker.h"
 

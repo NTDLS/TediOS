@@ -11,17 +11,10 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define LEFT			4
+#define LEFT			TEXTSCREEN_LEFT
 #define AREAS_TOP		6
 #define RESULT_TOP		(AREAS_TOP + CHECKAREA_COUNT + 1)
-#define BUTTONS_Y		(this->uHeight - 5)
-#define PROGRESS_Y		(this->uHeight - 2)
-#define PROGRESS_WIDTH	50
 #define DETAILS_TOP		3
-
-#define BOX_TOP			6
-#define BOX_WIDTH		64
-#define BOX_LEFT		((this->uWidth - BOX_WIDTH) / 2)
 
 #define SURFACE_TOP		6
 #define SURFACE_COLUMNS	50
@@ -31,19 +24,8 @@
 //Characters of code page 437.
 #define CHAR_DONE		251	//A check mark.
 #define CHAR_BUSY		175	//>>
-#define CHAR_LINE		196
-#define CHAR_BAR		219
-#define CHAR_BAR_EMPTY	176
 #define CHAR_USED		178
 #define CHAR_UNUSED		176
-#define CHAR_TOP_LEFT	218
-#define CHAR_TOP_RIGHT	191
-#define CHAR_BOT_LEFT	192
-#define CHAR_BOT_RIGHT	217
-#define CHAR_VERTICAL	179
-
-#define NO_BUTTON		0xFFFFFFFFu
-#define BUTTON_CANCEL	0xFFFFFFFEu	//Escape or CTRL+C.
 
 static const char *sAreas[CHECKAREA_COUNT] = {
 	"Superblock",
@@ -58,10 +40,6 @@ static const char *sAreas[CHECKAREA_COUNT] = {
 ScanScreen::ScanScreen(DiskChecker *pChecker)
 {
 	this->pChecker = pChecker;
-	this->uWidth = Console::Width();
-	this->uHeight = Console::Height();
-	this->uButtons = 0;
-	this->uSelected = 0;
 	this->bFixAll = false;
 	this->uRepaired = 0;
 	this->uBlocksPerCell = 1;
@@ -237,44 +215,6 @@ bool ScanScreen::Repair(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//A box over the screen, with two texts and the buttons below it. Returns the button.
-uint ScanScreen::ShowBox(const char *sTitle, const char *sText, const char *sMore)
-{
-	const uint uLeft = BOX_LEFT;
-	char sLine[BOX_WIDTH];
-	uint uY = BOX_TOP;
-
-	Console::SetColor(BLACK, LIGHTGRAY);
-	Console::GotoXY(uLeft, uY);
-	Console::PutCh(CHAR_TOP_LEFT, false);
-	Console::FillLine(uLeft + 1, uY, CHAR_LINE, BOX_WIDTH - 2);
-	Console::PutCh(CHAR_TOP_RIGHT, false);
-	printf(uLeft + (BOX_WIDTH - strlen(sTitle) - 2) / 2, uY++, " %s ", sTitle);
-
-	const char *sParts[] = { "", sText, "", sMore, "" };
-	for(uint uPart = 0; uPart < sizeof(sParts) / sizeof(sParts[0]); uPart++)
-	{
-		do {
-			CutLine(&sParts[uPart], BOX_WIDTH - 6, sLine);
-			Console::GotoXY(uLeft, uY);
-			Console::PutCh(CHAR_VERTICAL, false);
-			Console::FillLine(uLeft + 1, uY, ' ', BOX_WIDTH - 2);
-			Console::PutCh(CHAR_VERTICAL, false);
-			printf(uLeft + 3, uY++, "%s", sLine);
-		} while(*sParts[uPart] && uY < BUTTONS_Y - 2u);
-	}
-
-	Console::GotoXY(uLeft, uY);
-	Console::PutCh(CHAR_BOT_LEFT, false);
-	Console::FillLine(uLeft + 1, uY, CHAR_LINE, BOX_WIDTH - 2);
-	Console::PutCh(CHAR_BOT_RIGHT, false);
-
-	this->DrawButtons();
-	return this->WaitForButton();
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
 //For RepairRun: what to do with a problem.
 uint ScanScreen::Ask(uint uProblem)
 {
@@ -426,7 +366,7 @@ bool ScanScreen::ScanSurface(void)
 		if(uNow != uPercent)
 		{
 			uPercent = uNow;
-			this->DrawProgress(uPercent);
+			TextScreen::DrawProgress(uPercent);
 		}
 	}
 
@@ -569,57 +509,6 @@ uint ScanScreen::DrawWrapped(const char *sText, uint uLine, uint uTop, uint uRow
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Takes the next line of at most uMax characters from a text. sLine must have room for one more.
-uint ScanScreen::CutLine(const char **sText, uint uMax, char *sLine)
-{
-	uint uLength = strlen(*sText);
-	if(uLength > uMax)
-	{
-		//Break at the last space that fits, or in the middle of a very long name.
-		uLength = uMax;
-		while(uLength && (*sText)[uLength] != ' ')
-		{
-			uLength--;
-		}
-		uLength = uLength ? uLength : uMax;
-	}
-	memcpy(sLine, *sText, uLength);
-	sLine[uLength] = '\0';
-
-	*sText += uLength;
-	while(**sText == ' ')
-	{
-		(*sText)++;
-	}
-	return uLength;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-void ScanScreen::DrawBackground(const char *sTitle)
-{
-	Console::SetColor(WHITE, BLUE);
-	Console::Clear();
-	this->DrawText(1, WHITE, sTitle);
-	Console::FillLine(1, 2, CHAR_LINE, this->uWidth - 2);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//Replaces a whole line.
-void ScanScreen::DrawText(ushort uY, uchar uColor, const char *sText)
-{
-	const uint uLength = strlen(sText);
-	Console::SetColor(uColor, BLUE);
-	Console::GotoXY(LEFT, uY);
-	for(uint uX = LEFT; uX < (uint)this->uWidth - 1; uX++)
-	{
-		Console::PutCh((uX - LEFT < uLength) ? sText[uX - LEFT] : ' ', false);
-	}
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
 //A check mark for an area that is fine, and an X for one with problems.
 void ScanScreen::DrawAreas(void)
 {
@@ -662,124 +551,7 @@ void ScanScreen::DrawAreas(void)
 
 void ScanScreen::DrawProgress(void)
 {
-	this->DrawProgress(this->pChecker->Percent());
-}
-
-void ScanScreen::DrawProgress(uint uPercent)
-{
-	const uint uDone = uPercent * PROGRESS_WIDTH / 100;
-
-	Console::SetColor(YELLOW, BLUE);
-	Console::FillLine(LEFT, PROGRESS_Y, CHAR_BAR, uDone);
-	Console::FillLine(LEFT + uDone, PROGRESS_Y, CHAR_BAR_EMPTY, PROGRESS_WIDTH - uDone);
-	printf(LEFT + PROGRESS_WIDTH + 2, PROGRESS_Y, "%u%% complete   ", uPercent);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//The first one that is added is selected.
-void ScanScreen::ClearButtons(void)
-{
-	this->uButtons = 0;
-	this->uSelected = 0;
-}
-
-void ScanScreen::AddButton(const char *sText)
-{
-	this->sButtons[this->uButtons++] = sText;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-void ScanScreen::DrawButtons(void)
-{
-	this->DrawText(BUTTONS_Y, WHITE, "");
-	ushort uX = LEFT;
-	for(uint uButton = 0; uButton < this->uButtons; uButton++)
-	{
-		const bool bSelected = (uButton == this->uSelected);
-		const uchar uBack = bSelected ? LIGHTGRAY : BLUE;
-		Console::SetColor(bSelected ? BLACK : WHITE, uBack);
-		printf(uX, BUTTONS_Y, "< %s >", this->sButtons[uButton]);
-
-		//Its first letter also chooses it.
-		Console::SetColor(bSelected ? RED : YELLOW, uBack);
-		Console::GotoXY(uX + 2, BUTTONS_Y);
-		Console::PutCh(this->sButtons[uButton][0], false);
-		uX += strlen(this->sButtons[uButton]) + 4 + 2;
-	}
-	Console::SetColor(WHITE, BLUE);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//Returns the button that the key chooses, BUTTON_CANCEL or NO_BUTTON.
-uint ScanScreen::HandleKey(const KEYPRESS *pKey)
-{
-	switch(pKey->uKey)
-	{
-		case KEY_ESCAPE:
-			return BUTTON_CANCEL;
-		case KEY_RETURN:
-		case KEY_SPACE:
-			return this->uSelected;
-		case KEY_ARROWLEFT:
-			this->uSelected = (this->uSelected + this->uButtons - 1) % this->uButtons;
-			this->DrawButtons();
-			return NO_BUTTON;
-		case KEY_ARROWRIGHT:
-			this->uSelected = (this->uSelected + 1) % this->uButtons;
-			this->DrawButtons();
-			return NO_BUTTON;
-		case KEY_TAB:
-			this->uSelected = (this->uSelected + ((pKey->uModifiers & KEYMOD_SHIFT) ? this->uButtons - 1 : 1)) % this->uButtons;
-			this->DrawButtons();
-			return NO_BUTTON;
-	}
-
-	for(uint uButton = 0; pKey->cCharacter && uButton < this->uButtons; uButton++)
-	{
-		if(ToUpper((char)pKey->cCharacter) == this->sButtons[uButton][0])
-		{
-			return uButton;
-		}
-	}
-	return NO_BUTTON;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-uint ScanScreen::WaitForButton(void)
-{
-	while(true)
-	{
-		KEYPRESS Key;
-		if(!this->WaitForKey(&Key))
-		{
-			return BUTTON_CANCEL;
-		}
-		const uint uButton = this->HandleKey(&Key);
-		if(uButton != NO_BUTTON)
-		{
-			return uButton;
-		}
-	}
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//False if CTRL+C came. Keyboard::GetKey() would go on waiting then.
-bool ScanScreen::WaitForKey(KEYPRESS *pOut)
-{
-	while(!Keyboard::KillCommand())
-	{
-		if(Keyboard::TryGetKey(pOut))
-		{
-			return true;
-		}
-		Sleep(20);
-	}
-	return false;
+	TextScreen::DrawProgress(this->pChecker->Percent());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

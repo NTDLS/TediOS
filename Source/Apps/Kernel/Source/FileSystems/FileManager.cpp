@@ -234,6 +234,13 @@ bool FileManager::Repair(SFSENUMDISK *pDisk, SFSREPAIR *pRepair)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool FileManager::MoveBlocks(SFSENUMDISK *pDisk, SFSMOVE *pMove)
+{
+	return this->Result(SFS->MoveBlocks(pDisk, pMove), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool FileManager::Recover(ushort uChannel, ushort uDisk, bool bWrite)
 {
 	return this->Result(SFS->Recover(uChannel, uDisk, bWrite), false);

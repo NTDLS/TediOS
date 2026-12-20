@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			36
+#define SYSCALL_VERSION			37
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -139,6 +139,7 @@ enum SYSCALLNUMBER {
 								//	directly, see "Common/SFSFormat.H". Refused while a file on the disk is open.
 	SYS_SFS_RECOVER,			//(ushort uChannel, ushort uDisk, bool bWrite) -> bool. Makes the superblock of a disk again, from what
 								//	else is on it. Without bWrite, only says if a disk without a letter needs it and if it can be done.
+	SYS_SFS_MOVE,				//(const char *sPath, SFSMOVE *pInOut) -> bool, moves blocks of a file or folder to free ones, see "SFSFormat.H"
 
 	//Files and folders. Paths look like "C:\Folder\File.txt", and always start at the root folder.
 	SYS_FILE_OPEN,				//(const char *sPath, uint uMode) -> handle, or 0 if it failed

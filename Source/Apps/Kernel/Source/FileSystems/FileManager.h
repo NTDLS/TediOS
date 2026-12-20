@@ -43,6 +43,7 @@ public:
 	uint ListDisks(SYSDISKINFO *pOut, uint uMaxCount);
 	bool ReadBlocks(struct _tag_Enum_Disk *pDisk, uint uBlock, uint uCount, void *pOut);
 	bool Repair(struct _tag_Enum_Disk *pDisk, struct _tag_SFS_Repair *pRepair);
+	bool MoveBlocks(struct _tag_Enum_Disk *pDisk, struct _tag_SFS_Move *pMove);
 	bool Recover(ushort uChannel, ushort uDisk, bool bWrite);
 
 	//Each program can only use its own files. 0 is the kernel.

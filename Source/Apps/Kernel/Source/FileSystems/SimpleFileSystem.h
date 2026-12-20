@@ -84,6 +84,7 @@ public:
 	//For programs that repair a disk, see SYS_SFS_REPAIR and SYS_SFS_RECOVER. In DiskRepair.cpp.
 	bool Repair(SFSENUMDISK *pDisk, SFSREPAIR *pRepair);
 	bool Recover(ushort uChannel, ushort uDisk, bool bWrite);
+	bool MoveBlocks(SFSENUMDISK *pDisk, SFSMOVE *pMove); //For Defrag, see SYS_SFS_MOVE.
 
 	uint LastError(void);
 
@@ -135,9 +136,12 @@ private:
 	bool FreeChain(SFSENUMDISK *pDisk, uint uFirstBlock);
 
 	//Repairs:
+	bool BeforeRepair(SFSENUMDISK *pDisk, uint uChanges);
 	bool RepairLinks(SFSENUMDISK *pDisk, const SFSREPAIR *pRepair);
 	bool RepairEntry(SFSENUMDISK *pDisk, const SFSREPAIR *pRepair);
 	bool RepairCopy(SFSENUMDISK *pDisk, SFSREPAIR *pRepair);
+	bool CheckMove(SFSENUMDISK *pDisk, SFSMOVE *pMove, uint *uNext);
+	bool SetChain(SFSENUMDISK *pDisk, uint uFirst, uint uCount, uint uNext);
 	bool FindLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB);
 	bool IsLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB);
 
@@ -165,6 +169,7 @@ private:
 	uint uLastError;
 
 	byte *pData;				//One block, for partial reads and writes.
+	byte *pMove;				//SFS_MAX_MOVE_BYTES for MoveBlocks(), NULL until it is used.
 	byte *pFolder;				//One block of a folder.
 	SFSENUMDISK *pFolderDisk;	//Where it came from, or NULL.
 	uint uFolderBlock;

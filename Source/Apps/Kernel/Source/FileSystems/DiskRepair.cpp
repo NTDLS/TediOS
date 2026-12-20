@@ -3,20 +3,22 @@
 #define _DISKREPAIR_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The part of SimpleFileSystem that repairs disks, for programs like ScanDisk. The program decides what has to be changed, and
-        the kernel only makes sure that nothing else happens to the disk between looking at it and changing it.
+    The part of SimpleFileSystem that repairs disks and moves files, for programs like ScanDisk and Defrag. The program decides what
+        has to be changed, and the kernel only makes sure that nothing else happens to the disk between looking at it and changing it.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/STDLib.H"
 
+#include "../Core/MemoryManager.h"
 #include "../Drivers/ATADisks.h"
 
 #include "SimpleFileSystem.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SimpleFileSystem::Repair(SFSENUMDISK *pDisk, SFSREPAIR *pRepair)
+//Can the program change the disk now? uChanges is what it knows.
+bool SimpleFileSystem::BeforeRepair(SFSENUMDISK *pDisk, uint uChanges)
 {
 	this->uLastError = SFSERROR_NONE;
 
@@ -24,7 +26,7 @@ bool SimpleFileSystem::Repair(SFSENUMDISK *pDisk, SFSREPAIR *pRepair)
 	{
 		return false;
 	}
-	if(pRepair->uChanges != pDisk->uChanges)
+	if(uChanges != pDisk->uChanges)
 	{
 		return this->Fail(SFSERROR_CHANGED);
 	}
@@ -35,6 +37,17 @@ bool SimpleFileSystem::Repair(SFSENUMDISK *pDisk, SFSREPAIR *pRepair)
 		{
 			return this->Fail(SFSERROR_IN_USE);
 		}
+	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool SimpleFileSystem::Repair(SFSENUMDISK *pDisk, SFSREPAIR *pRepair)
+{
+	if(!this->BeforeRepair(pDisk, pRepair->uChanges))
+	{
+		return false;
 	}
 
 	pRepair->uLostSectors = 0;
@@ -137,6 +150,151 @@ bool SimpleFileSystem::RepairCopy(SFSENUMDISK *pDisk, SFSREPAIR *pRepair)
 		}
 	}
 	return this->WriteBlock(pDisk, pRepair->uValue, this->pData);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/*
+	Moves blocks of a file or folder to free ones. The order is what makes it safe: first the data, then the map of the new blocks,
+		then the one link that makes them part of the file, and last the old blocks become free. If the computer stops in between,
+		the file is complete at its old or its new place, and the blocks at the other one are lost.
+	Everything that the program says about the blocks is checked first, so a mistake in it can not damage a file.
+*/
+bool SimpleFileSystem::MoveBlocks(SFSENUMDISK *pDisk, SFSMOVE *pMove)
+{
+	uint uNext;
+	if(!this->BeforeRepair(pDisk, pMove->uChanges) || !this->CheckMove(pDisk, pMove, &uNext))
+	{
+		return false;
+	}
+	if(!this->pMove && !(this->pMove = (byte *)malloc(SFS_MAX_MOVE_BYTES)))
+	{
+		return this->Fail(SFSERROR_NO_MEMORY);
+	}
+
+	bool bResult = this->ReadNeighbours(pDisk, pMove->uFrom, pMove->uCount, this->pMove)
+		&& this->WriteNeighbours(pDisk, pMove->uTo, pMove->uCount, this->pMove)
+		&& this->SetChain(pDisk, pMove->uTo, pMove->uCount, uNext);
+	if(bResult && pMove->uPrevious)
+	{
+		bResult = this->SetMap(pDisk, pMove->uPrevious, pMove->uTo);
+	}
+	else if(bResult)
+	{
+		SFSLOCATION Location;
+		Location.uBlock = pMove->uEntryBlock;
+		Location.uIndex = pMove->uEntryIndex;
+		INDEXENTRY Entry;
+		bResult = this->ReadEntry(pDisk, &Location, &Entry);
+		if(bResult)
+		{
+			Entry.uFirstBlock = pMove->uTo;
+			bResult = this->WriteEntry(pDisk, &Location, &Entry);
+		}
+	}
+	this->pFolderDisk = NULL; //It can be one of the blocks.
+	bResult = bResult && this->SetChain(pDisk, pMove->uFrom, pMove->uCount, SFSMAP_FREE);
+
+	//New files go into the space at the start of the disk again.
+	if(bResult && pMove->uFrom < pDisk->uNextFree)
+	{
+		pDisk->uNextFree = pMove->uFrom;
+	}
+	pMove->uChanges = pDisk->uChanges;
+	return bResult;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Are the blocks of a move what the program thinks they are? *uNext is what comes after them in the file.
+bool SimpleFileSystem::CheckMove(SFSENUMDISK *pDisk, SFSMOVE *pMove, uint *uNext)
+{
+	const uint uFrom = pMove->uFrom;
+	const uint uTo = pMove->uTo;
+	const uint uCount = pMove->uCount;
+	const uint uTotal = pDisk->SB.uTotalBlocks;
+	if(uCount == 0 || uCount > SFS_MAX_MOVE_BYTES / pDisk->SB.uBlockSize || uFrom <= pDisk->SB.uRootBlock || uTo <= pDisk->SB.uRootBlock
+		|| uFrom >= uTotal || uTo >= uTotal || uCount > uTotal - uFrom || uCount > uTotal - uTo
+		|| (uFrom < uTo + uCount && uTo < uFrom + uCount))
+	{
+		return this->Fail(SFSERROR_INVALID_PARAMETER);
+	}
+
+	uint uValue;
+	for(uint uIndex = 0; uIndex < uCount; uIndex++)
+	{
+		if(!this->GetMap(pDisk, uTo + uIndex, &uValue))
+		{
+			return false;
+		}
+		if(uValue != SFSMAP_FREE)
+		{
+			return this->Fail(SFSERROR_INVALID_PARAMETER);
+		}
+	}
+	for(uint uIndex = 0; uIndex < uCount; uIndex++)
+	{
+		if(!this->GetMap(pDisk, uFrom + uIndex, uNext))
+		{
+			return false;
+		}
+		if(uIndex + 1 < uCount && *uNext != uFrom + uIndex + 1)
+		{
+			return this->Fail(SFSERROR_INVALID_PARAMETER);
+		}
+	}
+	if(*uNext != SFSMAP_END && !this->IsFileBlock(pDisk, *uNext))
+	{
+		return this->Fail(SFSERROR_DAMAGED);
+	}
+
+	//What links to them?
+	if(pMove->uPrevious)
+	{
+		if(!this->GetMap(pDisk, pMove->uPrevious, &uValue))
+		{
+			return false;
+		}
+		return uValue == uFrom || this->Fail(SFSERROR_INVALID_PARAMETER);
+	}
+	if(!this->IsFileBlock(pDisk, pMove->uEntryBlock) || pMove->uEntryIndex >= pDisk->SB.uBlockSize / sizeof(INDEXENTRY))
+	{
+		return this->Fail(SFSERROR_INVALID_PARAMETER);
+	}
+	SFSLOCATION Location;
+	Location.uBlock = pMove->uEntryBlock;
+	Location.uIndex = pMove->uEntryIndex;
+	INDEXENTRY Entry;
+	if(!this->ReadEntry(pDisk, &Location, &Entry))
+	{
+		return false;
+	}
+	return ((Entry.uAttributes & FILEATTRIB_USED) && Entry.uFirstBlock == uFrom) || this->Fail(SFSERROR_INVALID_PARAMETER);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Links neighbouring blocks to each other, and the last one to uNext. Or makes all of them free, if that is SFSMAP_FREE.
+bool SimpleFileSystem::SetChain(SFSENUMDISK *pDisk, uint uFirst, uint uCount, uint uNext)
+{
+	const uint uEnd = uFirst + uCount;
+	for(uint uBlock = uFirst; uBlock < uEnd; uBlock++)
+	{
+		if(!this->LoadMap(pDisk, uBlock))
+		{
+			pDisk->bFreeBlocksKnown = false;
+			return false;
+		}
+		pDisk->pMap[uBlock % (pDisk->SB.uBlockSize / sizeof(uint))] = (uNext == SFSMAP_FREE || uBlock + 1 == uEnd) ? uNext : uBlock + 1;
+
+		//Each sector once, when its last entry is changed.
+		if((uBlock + 1 == uEnd || (uBlock + 1) % (SECTOR_SIZE / sizeof(uint)) == 0) && !this->WriteMapSector(pDisk, uBlock))
+		{
+			return false;
+		}
+	}
+	pDisk->uFreeBlocks += (uNext == SFSMAP_FREE) ? uCount : 0 - uCount;
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

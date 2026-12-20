@@ -10,9 +10,9 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Types.H"
-#include "../../../Common/SysCall.H"
-#include "../../../Common/SFSFormat.H"
+#include "../Types.H"
+#include "../SysCall.H"
+#include "../SFSFormat.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -121,6 +121,13 @@ public:
 	bool SetBadBlocks(const uint *pBlocks, uint uCount);
 	const char *Root(void);					//Like "C:\\".
 	uint BlockState(uint uBlock);			//Its value in the map.
+
+	//What was found, after a check without problems. For programs that move files.
+	uint ItemCount(void);
+	const CHECKITEM *GetItem(uint uItem);	//0 is the root folder.
+	uint BlockOwner(uint uBlock);			//The item that has the block + 1, or 0.
+	uint RootBlock(void);					//The first block that is not of the boot area or the map.
+	uint Changes(void);						//Of SYS_SFS_GETCHANGES when the disk was checked.
 
 	uint Area(void);			//CHECKAREA_* that it is working on, or CHECKAREA_COUNT at the end.
 	bool IsChecked(uint uArea);	//False for the areas after damage that stopped the check.

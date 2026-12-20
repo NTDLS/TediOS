@@ -10,9 +10,9 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/STDLib.H"
-#include "../../../Common/String.H"
-#include "../../../Common/Program/API.h"
+#include "../STDLib.H"
+#include "../String.H"
+#include "../Program/API.h"
 
 #include "DiskChecker.h"
 
@@ -760,6 +760,33 @@ const char *DiskChecker::Root(void)
 uint DiskChecker::BlockState(uint uBlock)
 {
 	return this->pMap[uBlock];
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint DiskChecker::ItemCount(void)
+{
+	return this->uItems;
+}
+
+const CHECKITEM *DiskChecker::GetItem(uint uItem)
+{
+	return &this->pItems[uItem];
+}
+
+uint DiskChecker::BlockOwner(uint uBlock)
+{
+	return this->pOwners[uBlock];
+}
+
+uint DiskChecker::RootBlock(void)
+{
+	return this->SB.uRootBlock;
+}
+
+uint DiskChecker::Changes(void)
+{
+	return this->uChanges;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

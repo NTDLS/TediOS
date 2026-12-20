@@ -14,7 +14,7 @@
 #include "../../../Common/String.H"
 #include "../../../Common/Program/API.h"
 
-#include "DiskChecker.h"
+#include "../../../Common/DiskTools/DiskChecker.h"
 #include "RepairRun.h"
 #include "ScanScreen.h"
 #include "SurfaceScan.h"

@@ -102,6 +102,11 @@ bool FileSystem::Repair(const char *sPath, struct _tag_SFS_Repair *pRepair)
 	return SysCall(SYS_SFS_REPAIR, (uintptr_t)sPath, (uintptr_t)pRepair) != 0;
 }
 
+bool FileSystem::MoveBlocks(const char *sPath, struct _tag_SFS_Move *pMove)
+{
+	return SysCall(SYS_SFS_MOVE, (uintptr_t)sPath, (uintptr_t)pMove) != 0;
+}
+
 bool FileSystem::Recover(ushort uChannel, ushort uDisk, bool bWrite)
 {
 	return SysCall(SYS_SFS_RECOVER, uChannel, uDisk, bWrite) != 0;

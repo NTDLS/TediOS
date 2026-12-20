@@ -63,6 +63,7 @@ bool SimpleFileSystem::Initialize(void)
 {
 	this->uDiskCount = 0;
 	this->pFolderDisk = NULL;
+	this->pMove = NULL;
 	this->pData = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
 	this->pFolder = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
 	if(!this->pData || !this->pFolder)

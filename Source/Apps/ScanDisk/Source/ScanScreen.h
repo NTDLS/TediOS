@@ -10,15 +10,15 @@
 
 #include "../../../Common/Types.H"
 
-#include "DiskChecker.h"
+#include "../../../Common/DiskTools/DiskChecker.h"
+#include "../../../Common/TextUI/TextScreen.h"
+
 #include "RepairRun.h"
 #include "SurfaceScan.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SCANSCREEN_MAX_BUTTONS	5
-
-class ScanScreen : public RepairGuide {
+class ScanScreen : public TextScreen, public RepairGuide {
 public:
 	ScanScreen(DiskChecker *pChecker);
 
@@ -36,36 +36,17 @@ private:
 	bool Repair(void);
 	bool ScanSurface(void);
 	void DrawSurfaceCell(SurfaceScan *pScan, uint uCell, bool bDone);
-	uint ShowBox(const char *sTitle, const char *sText, const char *sMore);
 	void ShowDetails(void);
 
-	void DrawBackground(const char *sTitle);
-	void DrawText(ushort uY, uchar uColor, const char *sText);
 	void DrawAreas(void);
 	void DrawProgress(void);
-	void DrawProgress(uint uPercent);
 	uint DrawDetails(uint uTop, uint uRows);
 	uint DrawWrapped(const char *sText, uint uLine, uint uTop, uint uRows);
-	static uint CutLine(const char **sText, uint uMax, char *sLine);
-
-	void ClearButtons(void);
-	void AddButton(const char *sText);
-	void DrawButtons(void);
-	uint HandleKey(const KEYPRESS *pKey);
-	uint WaitForButton(void);
-	bool WaitForKey(KEYPRESS *pOut);
 
 	DiskChecker *pChecker;
 	bool bFixAll;				//Do not ask about each problem any more.
 	uint uRepaired;				//Since the start.
 	uint uBlocksPerCell;		//Of the map of the surface scan.
-
-	ushort uWidth;
-	ushort uHeight;
-
-	const char *sButtons[SCANSCREEN_MAX_BUTTONS];
-	uint uButtons;
-	uint uSelected;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -177,3 +177,27 @@ The kernel closes all files of a program when it ends or crashes.
 
 - Each write also changes the map and the folder entry, which is why small ones are slow.
 - Read and write errors are returned to the program, they do not show the Blue Screen of Death.
+
+## Moving files
+
+[defrag](../Guide/Programs.md#defrag) moves files so that their blocks are next to each other. `SYS_SFS_MOVE` moves up to 64 KB of one file or
+folder at a time (`SFS_MAX_MOVE_BYTES`), described by an `SFSMOVE`:
+
+| Member | What it is |
+|---|---|
+| `uChanges` | The same as for a repair |
+| `uFrom`, `uTo`, `uCount` | The blocks. Those from `uFrom` on must be linked to each other, and those from `uTo` on must be free |
+| `uPrevious` | The block of the file before `uFrom`, or 0 if `uFrom` is its first one |
+| `uEntryBlock`, `uEntryIndex` | If it is the first one: the folder entry that has its number |
+
+The kernel checks all of it, so a mistake in the program can not damage a file. It refuses a move for the same reasons as a repair. The first
+block of the root folder can not move.
+
+The order makes it safe to stop at any moment:
+
+1. Copy the data.
+2. Link the new blocks to each other, and the last one to the rest of the file.
+3. Change the one link to them, in the map or in the folder entry. That is one sector. Until then the file has its old blocks, and from then on the new ones.
+4. Make the old blocks free.
+
+If the computer stops in between, every file is complete, and the only problem is up to 64 KB of lost blocks.

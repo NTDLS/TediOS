@@ -204,6 +204,7 @@ there are changes. F1 lists the keys.
 |---|---|---|
 | `diskman` | Formats disks. **Erases them** | [Physical disks](../API/Disks.md) |
 | `scandisk [-t] [drive]` | [Checks a disk](#scandisk) for problems | A full screen in text mode, reading the [blocks of a disk](../Kernel/SFS-Format.md) |
+| `defrag [-t] [drive]` | [Puts the pieces of files together](#defrag) | Moving blocks [without risk](../Kernel/SFS-Format.md#moving-files) |
 | `install [disk]` | Puts TediOS on a disk, see [Installing](Installing.md#on-a-hard-disk) | Copying folders, the boot loader |
 | `zip [-y] <zip file> <file or folder>...` | Makes a zip file, with everything in the folders. `-y` replaces an existing one | [The Zip library](../Libraries/Zip.md) |
 | `unzip [-l] [-t] [-y] <zip file> [folder]` | Extracts one. `-l` only lists, `-t` only tests, `-y` replaces files | The Zip library |
@@ -244,6 +245,34 @@ The exit code is 0 without problems or if all were repaired, 1 if there are prob
 - A disk whose superblock is damaged has no drive letter. Give any letter that does not exist: if ScanDisk finds such a disk, it offers to make
   the superblock again.
 - Bad blocks in the map or at the start of the root folder can not be repaired, those have a fixed place. Save the files on another disk.
+
+### defrag
+
+A file gets the blocks that are free when it is written, so on a disk that has been in use for a while it can be in pieces. Reading it then
+takes longer. `defrag D:` puts the pieces together, or without a drive it does the disk of the current folder. It looks like the Defrag of MS-DOS 6, with a map
+of the disk in which you see the blocks move. It also runs in a Cmd window.
+
+| Method | What it does |
+|---|---|
+| Full Optimization | First the folders, then every file in one piece, without free space in between. All free space ends up together at the end |
+| Unfragment Files Only | Only moves the files that are in pieces, each to a free space that is large enough. Quicker, but the gaps stay, and a file for which there is no such space stays in pieces |
+
+*Configure* chooses the method. Escape stops it at any time: all files are complete then, and it goes on from there the next time.
+
+| Option | What it does |
+|---|---|
+| `-t` | Prints the result instead, for batch files |
+| `-a` | Only prints how many files are in pieces, and changes nothing |
+| `-u` | Unfragment Files Only |
+
+The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possible.
+
+- It checks the disk before and after. A disk with problems is not touched, [scandisk](#scandisk) must repair it first.
+- **If the computer stops during a move, no file is damaged.** The check finds some lost blocks then, which `scandisk` can make free.
+- Other programs can go on using the disk. When one of them writes to it, Defrag checks the disk again and goes on. Files only move while no program has a file
+  on the disk open: Defrag waits three seconds, and then asks, or stops with `-t`.
+- It needs at least one free block. With only a few, it is slow, because it can only move small pieces.
+- Bad blocks stay where they are, and files go around them.
 
 ## The network
 

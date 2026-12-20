@@ -229,6 +229,22 @@ static bool RepairDisk(struct regs *r, const char *sPath, uintptr_t uAddress)
 	return bResult;
 }
 
+static bool MoveDiskBlocks(struct regs *r, const char *sPath, uintptr_t uAddress)
+{
+	SFSMOVE Move;
+	RequireBuffer(r, uAddress, sizeof(SFSMOVE));
+	memcpy(&Move, (const void *)uAddress, sizeof(SFSMOVE));
+
+	SFSENUMDISK *pDisk = SFS->GetDisk(sPath);
+	if(!pDisk)
+	{
+		return false;
+	}
+	const bool bResult = Files->MoveBlocks(pDisk, &Move);
+	memcpy((void *)uAddress, &Move, sizeof(SFSMOVE));
+	return bResult;
+}
+
 static uint CreateWindow(struct regs *r, uintptr_t uAddress)
 {
 	WINDOWCREATE Create;
@@ -603,6 +619,10 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_SFS_REPAIR:
 			RequireText(r, uP1);
 			uResult = RepairDisk(r, (const char *)uP1, uP2);
+			break;
+		case SYS_SFS_MOVE:
+			RequireText(r, uP1);
+			uResult = MoveDiskBlocks(r, (const char *)uP1, uP2);
 			break;
 		case SYS_SFS_RECOVER:
 			uResult = Files->Recover(uP1, uP2, uP3 != 0);

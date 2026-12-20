@@ -28,6 +28,7 @@ typedef struct _tag_File_Operation {
 } FILEOPERATION;
 
 struct _tag_SFS_Repair;
+struct _tag_SFS_Move;
 
 namespace FileSystem {
 	bool GetDisk(const char *sPath, SYSSFSDISKINFO *pOut);
@@ -66,6 +67,7 @@ namespace FileSystem {
 	bool ReadBlocks(const char *sPath, uint uBlock, uint uCount, void *pOut);
 	uint GetChanges(const char *sPath);		//Another number than before: something was written to the disk.
 	bool Repair(const char *sPath, struct _tag_SFS_Repair *pRepair);	//An SFSREPAIR. See SYS_SFS_REPAIR.
+	bool MoveBlocks(const char *sPath, struct _tag_SFS_Move *pMove);	//An SFSMOVE. See SYS_SFS_MOVE.
 	bool Recover(ushort uChannel, ushort uDisk, bool bWrite);			//Makes a damaged superblock again. See SYS_SFS_RECOVER.
 };
 

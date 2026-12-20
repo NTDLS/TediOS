@@ -85,6 +85,19 @@ typedef struct _tag_SFS_Repair {
 	INDEXENTRY Entry;
 } SFSREPAIR;
 
+#define SFS_MAX_MOVE_BYTES	65536u
+
+//Moves neighbouring blocks of one file or folder to free blocks that are next to each other, for SYS_SFS_MOVE.
+typedef struct _tag_SFS_Move {
+	uint uChanges;		//The same as in SFSREPAIR.
+	uint uFrom;
+	uint uTo;
+	uint uCount;		//At most SFS_MAX_MOVE_BYTES.
+	uint uPrevious;		//The block of the file before uFrom. 0 if uFrom is the first one, then the folder entry has the link to it:
+	uint uEntryBlock;
+	uint uEntryIndex;
+} SFSMOVE;
+
 //The value that uChecksum must have.
 inline ushort SuperBlockChecksum(const SUPERBLOCK *pSB)
 {
