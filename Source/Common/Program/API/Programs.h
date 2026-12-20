@@ -11,7 +11,8 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint RunProgram(const char *sPath, const char *sArguments);	//Returns a PROGRAMRESULT when the program ends.
+//Returns a PROGRAMRESULT when the program ends. What its ProgramMain() returned is in *pExitCode.
+uint RunProgram(const char *sPath, const char *sArguments, int *pExitCode = NULL);
 const char *GetArguments(void);								//What was typed after the name of this program.
 
 //Starts a program that runs at the same time, on a console of its own. Returns PROGRAM_EXITED and its id if it

@@ -12,6 +12,7 @@
 #include "../../../Common/Program/API/File.h"
 
 #define MAX_PATH_SIZE PROGRAM_MAX_PATH
+#define EXIT_FAILED		126		//The exit code for a program that could not start, crashed or was killed.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -21,7 +22,7 @@ public:
 
 	void PrintPrompt(void);
 	bool Execute(const char *sCommand);
-	bool RunProgram(const char *sCommand, bool bStart); //bStart: at the same time, on another console.
+	bool RunProgram(const char *sCommand, bool bStart, int *pExitCode); //bStart: at the same time, on another console.
 
 private:
 	void CheckFolder(void);

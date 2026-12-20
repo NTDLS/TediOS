@@ -401,7 +401,7 @@ static void FreeProcess(PROCESS *pProcess)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint RunProgram(const char *sPath, const char *sArguments)
+uint RunProgram(const char *sPath, const char *sArguments, int *pExitCode)
 {
 	PROCESS *pParent = CurrentProcess();
 	VCONSOLE *pConsole = Consoles::Current();
@@ -426,13 +426,17 @@ uint RunProgram(const char *sPath, const char *sArguments)
 	pConsole->pForeground = pParentForeground;
 
 	uResult = pProcess->uResult;
+	if(pExitCode)
+	{
+		*pExitCode = pProcess->iExitCode;
+	}
 	FreeProcess(pProcess);
 	return uResult;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHosted, PIPE *pPipe)
+uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHosted, const SYSCONSOLESTART *pOptions, PIPE *pPipe)
 {
 	VCONSOLE *pConsole = Consoles::Allocate();
 	if(!pConsole)
@@ -452,7 +456,7 @@ uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHo
 	pConsole->pPipe = pPipe;
 	if(bHosted)
 	{
-		Consoles::StartHosting(pConsole); //The program did not run yet.
+		Consoles::StartHosting(pConsole, pOptions); //The program did not run yet.
 	}
 	*pId = pProcess->uId;
 	return PROGRAM_EXITED;
@@ -492,11 +496,14 @@ static void ReaperThread(void *pArgument)
 			Pipes::WriterEnded(pConsole->pPipe, uResult, iExitCode);
 			pConsole->pPipe = NULL;
 		}
-		if(bKeep || pConsole == Consoles::Front())
+		//The host of one that is text only tells it itself.
+		const bool bTell = !pConsole->bTextOnly || uResult != PROGRAM_EXITED;
+		if(bTell && (bKeep || pConsole == Consoles::Front()))
 		{
 			pConsole->Text.PutS(sText);
 		}
 		pConsole->uResult = uResult;
+		pConsole->iExitCode = iExitCode;
 		Consoles::TellHost(pConsole->uIndex); //Nothing for a console without a host.
 		Consoles::Release(pConsole, bKeep);
 	}

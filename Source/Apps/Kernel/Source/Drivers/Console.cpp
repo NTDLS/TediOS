@@ -517,6 +517,22 @@ void TextConsole::InitializeLike(uint uIndex, const TextConsole *pFirst)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool TextConsole::SetSize(uint uWidth, uint uHeight)
+{
+	if(this->bAttached || this->pHistory || uWidth == 0 || uHeight == 0 || uWidth > TEXT_MAX_CELLS
+		|| uHeight > TEXT_MAX_CELLS / uWidth)
+	{
+		return false;
+	}
+	this->uWidth = uWidth;
+	this->uHeight = uHeight;
+	this->uPageBytes = uWidth * uHeight * sizeof(ushort);
+	this->Clear();
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 static void WriteToConsole(const char *sText, void *pContext)
 {
 	Console->PutS(sText);

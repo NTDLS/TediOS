@@ -21,6 +21,7 @@
 #include "Mouse.h"
 #include "PS2Controller.h"
 #include "SerialPort.h"
+#include "Timer.H"
 #include "../Desktop/Desktops.h"
 
 #include "../Core/Loader.H"
@@ -37,6 +38,7 @@ static VCONSOLE **gConsoles;		//By index, NULL where there is none. The first on
 static uint gTableSize;
 static VCONSOLE *gFront = &gShellConsole;
 static WAITQUEUE gFrontQueue;		//Woken after every switch.
+static WAITQUEUE gHostQueue;		//Woken when a hosted console changed, whichever it is.
 static WAITQUEUE gSwitchQueue;		//Wakes the thread that switches.
 static volatile int gRequested = -1; //The console that RequestSwitch() asked for.
 
@@ -254,8 +256,16 @@ void Consoles::GraphicsStarted(uint uWidth, uint uHeight)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Hosted consoles.
 
-void Consoles::StartHosting(VCONSOLE *pConsole)
+void Consoles::StartHosting(VCONSOLE *pConsole, const SYSCONSOLESTART *pOptions)
 {
+	if(pOptions)
+	{
+		pConsole->bTextOnly = pOptions->bTextOnly;
+		if(pOptions->uWidth && pOptions->uHeight && pOptions->bTextOnly)
+		{
+			(void)pConsole->Text.SetSize(pOptions->uWidth, pOptions->uHeight);
+		}
+	}
 	pConsole->bHosted = true;
 	pConsole->uHostId = CurrentProcessId();
 	pConsole->uHome = Desktops::CurrentConsole();
@@ -312,8 +322,45 @@ void Consoles::TellHost(uint uIndex)
 	VCONSOLE *pConsole = Get(uIndex);
 	if(pConsole && pConsole->uHostId)
 	{
-		Desktops::ConsoleChanged(pConsole->uHostId, pConsole->uProgramId);
+		if(!pConsole->bTextOnly)
+		{
+			Desktops::ConsoleChanged(pConsole->uHostId, pConsole->uProgramId);
+		}
+		Scheduler::WakeAll(&gHostQueue);
 	}
+}
+
+//The console can be freed while it waits, so it is looked up each time.
+bool Consoles::WaitForChange(uint uProgramId, uint uTimeout)
+{
+	const uint uStart = GetTickCount();
+	for(;;)
+	{
+		const uint uSeen = gHostQueue.uGeneration;
+		VCONSOLE *pConsole = FindHosted(uProgramId);
+		if(!pConsole)
+		{
+			return false;
+		}
+		if(pConsole->Text.HasChanged() || pConsole->uResult != PROGRAM_RUNNING)
+		{
+			return true;
+		}
+		const uint uPassed = GetTickCount() - uStart;
+		if(uTimeout != WAIT_FOREVER && uPassed >= uTimeout)
+		{
+			return false;
+		}
+		if(Scheduler::Wait(&gHostQueue, uSeen, (uTimeout == WAIT_FOREVER) ? WAIT_FOREVER : uTimeout - uPassed, true) == WAKE_KILLED)
+		{
+			return false;
+		}
+	}
+}
+
+bool Consoles::CanUseGraphics(void)
+{
+	return !Current()->bTextOnly && !Current()->pPipe;
 }
 
 void Consoles::CloseHost(uint uProgramId)

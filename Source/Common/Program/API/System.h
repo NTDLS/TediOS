@@ -12,6 +12,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void GetMemoryInfo(SYSMEMORYINFO *pOut); //The memory of the PC, from the kernel.
+void GetRandomBytes(void *pOut, uint uBytes); //That nobody can guess, like for keys. For a game, rand() is enough.
 void Reboot(void); //Does not return.
 void Abort(const char *sReason); //Ends the program as crashed, does not return.
 extern "C" void Exit(int iExitCode); //Ends the program, does not return.

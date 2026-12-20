@@ -59,13 +59,14 @@ uint CurrentProcessId(void);			//Files and sockets belong to it.
 uint CheckProgram(const char *sPath);
 
 //Runs a program in a new process, returns when it ends.
-uint RunProgram(const char *sPath, const char *sArguments);
+uint RunProgram(const char *sPath, const char *sArguments, int *pExitCode = NULL);
 
 //Starts a program in a new process on a free console, and returns. See SYS_PROGRAM_START, WAIT, KILL and LIST.
 bool StartReaper(void);					//The thread that frees them, after the scheduler.
 //	With bHosted, the current program shows that console: see Consoles.h.
 //	With pPipe, its text goes there.
-uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHosted, struct _tag_Pipe *pPipe = NULL);
+uint StartProgram(const char *sPath, const char *sArguments, uint *pId, bool bHosted, const SYSCONSOLESTART *pOptions = NULL,
+	struct _tag_Pipe *pPipe = NULL);
 uint WaitProgram(uint uId, uint uTimeout, int *pExitCode);
 bool KillProgram(uint uId);
 void KillAllPrograms(void);	//All but the shell that the kernel started, for shutting down.

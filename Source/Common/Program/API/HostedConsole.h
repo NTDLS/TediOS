@@ -15,12 +15,14 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 namespace HostedConsole {
-	uint Start(const char *sPath, const char *sArguments, uint *pId);	//Like StartProgram().
+	uint Start(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions = NULL);	//Like StartProgram().
 	bool GetInfo(uint uId, SYSCONSOLEINFO *pOut);	//False once the program was killed.
 	//uWidth characters for each line: the low byte is the character, the high one its colors.
 	bool ReadLines(uint uId, uint uLine, uint uCount, ushort *pOut);
 	bool SendKey(uint uId, const KEYPRESS *pKey);
 	bool Break(uint uId);							//CTRL+C
+	//For a program without windows: waits for the next change after GetInfo(). False if the time was up, or it is gone.
+	bool WaitForChange(uint uId, uint uTimeout);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

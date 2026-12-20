@@ -57,6 +57,8 @@ typedef struct _tag_Virtual_Console {
 	uint uHostId;				//The program that shows it, 0 when that ended.
 	uint uHome;					//The console with the desktop of the host.
 	uint uResult;				//PROGRAM_RUNNING, or how its program ended.
+	int iExitCode;
+	bool bTextOnly;				//Its host is somewhere else, see SYSCONSOLESTART.
 	KEYPRESS Keys[HOSTED_KEYS];	//From the host, the oldest first.
 	uint uKeyCount;
 
@@ -89,12 +91,14 @@ namespace Consoles {
 	bool WaitForGraphics(void); //Like WaitForFront(), before graphics start. Brings a hosted console to the front.
 	void GraphicsStarted(uint uWidth, uint uHeight); //For the console of the current process, which is in front.
 	//Hosted consoles:
-	void StartHosting(VCONSOLE *pConsole); //The current process is the host.
+	void StartHosting(VCONSOLE *pConsole, const SYSCONSOLESTART *pOptions); //The current process is the host. pOptions can be NULL.
 	VCONSOLE *FindHosted(uint uProgramId); //Started and hosted by the current process, NULL if there is no such console.
 	bool SendKey(VCONSOLE *pConsole, const KEYPRESS *pKey);
 	bool TakeHostedKey(VCONSOLE *pConsole, KEYPRESS *pKey);
 	void BreakHosted(VCONSOLE *pConsole); //CTRL+C
-	void TellHost(uint uIndex);	//It changed: WINDOWEVENT_CONSOLE.
+	void TellHost(uint uIndex);	//It changed: WINDOWEVENT_CONSOLE, or the end of WaitForChange().
+	bool WaitForChange(uint uProgramId, uint uTimeout); //See SYS_CONSOLE_WAIT.
+	bool CanUseGraphics(void);	//False for the current process if what it shows goes to another computer, or into a pipe.
 	void CloseHost(uint uProgramId); //The host ended: so do the programs on its consoles.
 	void ShowHome(VCONSOLE *pConsole); //Brings the desktop of the host to the front.
 
