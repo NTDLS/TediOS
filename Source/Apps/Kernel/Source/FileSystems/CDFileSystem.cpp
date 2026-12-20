@@ -308,7 +308,7 @@ uint CDFileSystem::OpenFile(const char *sPath, uint uMode)
 {
 	CDENTRY Entry;
 
-	if(uMode != FILE_READ)
+	if((uMode & ~FILE_SHARED) != FILE_READ) //Everybody can read the same file.
 	{
 		return this->Fail((uMode & FILE_WRITE) ? SFSERROR_READ_ONLY : SFSERROR_INVALID_PARAMETER);
 	}
@@ -395,6 +395,16 @@ bool CDFileSystem::SeekFile(uint uHandle, uint uPosition)
 	}
 	pFile->uPosition = uPosition;
 	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint CDFileSystem::GetFileSize(uint uHandle)
+{
+	this->uLastError = SFSERROR_NONE;
+
+	CDFILEHANDLE *pFile = this->GetHandle(uHandle);
+	return pFile ? pFile->uSize : FILE_ERROR;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

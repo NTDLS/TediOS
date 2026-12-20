@@ -7,6 +7,7 @@
         SQLTest                 runs the tests, and displays the ones that fail and how long the slow ones took.
         SQLTest crash <file>    changes the database a lot in a transaction, and exits without committing. The tests run this,
                                     and then check that the database is as it was before.
+        SQLTest add <file> <n>  adds 1 to the number in a database n times, each in a transaction. The tests run several at once.
         SQLTest power <file>    commits transactions until it is stopped, for turning off the power in the middle of one. Each
                                     adds rows and changes a total, so that they must agree afterwards:
                                     SQL <file> "PRAGMA integrity_check; SELECT count(*) = (SELECT total FROM s) FROM r;"
@@ -28,6 +29,8 @@
 #define TEST_BLOBS			40
 #define TEST_BLOB_SIZE		(128 * 1024)
 #define TEST_DEPTH			900		//Of an expression. SQLite allows 1000.
+#define TEST_PROCESSES		3		//That add to one number at the same time as this one.
+#define TEST_ADDS			100		//Transactions of each.
 
 static int gPassed;
 static int gFailed;
@@ -75,6 +78,18 @@ static void Check(sqlite3 *pDb, const char *sSql, const char *sExpected)
 	}
 	Report((!sGot && !sExpected) || (sGot && sExpected && strcmp(sGot, sExpected) == 0), sSql, sGot, sExpected);
 	sqlite3_finalize(pStatement);
+}
+
+//sSql must fail with SQLITE_BUSY: another connection has the lock that it needs.
+static void Busy(sqlite3 *pDb, const char *sSql)
+{
+	const int iResult = sqlite3_exec(pDb, sSql, NULL, NULL, NULL);
+	Report(iResult == SQLITE_BUSY, sSql, sqlite3_errstr(iResult), sqlite3_errstr(SQLITE_BUSY));
+}
+
+static void Expect(bool bPassed, const char *sWhat)
+{
+	Report(bPassed, sWhat, FileSystem::LastErrorText(), "it works");
 }
 
 static bool Exists(const char *sPath)
@@ -261,6 +276,46 @@ static void TestDepth(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The calls of the kernel under SQLite: two handles of a file with FILE_SHARED, and the locks of SYS_FILE_LOCK.
+static void TestLocks(const char *sDirectory)
+{
+	char sPath[APPLICATION_MAX_PATH];
+	snprintf(sPath, sizeof(sPath), "%s\\Locks.bin", sDirectory);
+	File A(sPath, FILE_READ | FILE_WRITE | FILE_CREATE | FILE_SHARED);
+	File B(sPath, FILE_READ | FILE_WRITE | FILE_SHARED);
+	Expect(A.IsOpen() && B.IsOpen(), "Two handles with FILE_SHARED");
+	File C(sPath, FILE_READ);
+	Expect(!C.IsOpen() && FileSystem::LastError() == SFSERROR_IN_USE, "No handle without FILE_SHARED");
+
+	//Each sees what the other one wrote, and how large the file is.
+	char sText[8] = "";
+	Expect(A.Write("0123456789", 10) == 10 && B.Size() == 10, "The size for the other handle");
+	Expect(B.Seek(4) && B.Read(sText, 3) == 3 && strncmp(sText, "456", 3) == 0, "Reading what the other handle wrote");
+	Expect(A.SetSize(2) && B.Size() == 2, "A smaller size for the other handle");
+	Expect(B.Read(sText, 3) == 0, "Reading past the new end");
+	Expect(B.Write("x", 1) != 1 && B.Seek(2) && B.Write("abc", 3) == 3 && A.Size() == 5, "Writing after the new end");
+
+	//Locks, past the end of the file.
+	Expect(A.Lock(100, 10, FILE_LOCK_EXCLUSIVE), "An exclusive lock");
+	Expect(!B.Lock(105, 1, FILE_LOCK_SHARED) && FileSystem::LastError() == SFSERROR_LOCKED, "No lock in an exclusive one");
+	Expect(B.Lock(110, 5, FILE_LOCK_EXCLUSIVE), "A lock right after it");
+	Expect(A.Lock(100, 5, FILE_LOCK_NONE) && B.Lock(100, 5, FILE_LOCK_SHARED), "Unlocking a part of a lock");
+	Expect(!B.Lock(105, 1, FILE_LOCK_SHARED), "The rest is still locked");
+	Expect(A.Lock(100, 10, FILE_LOCK_SHARED) && B.Lock(105, 1, FILE_LOCK_SHARED), "An exclusive lock that becomes shared");
+	Expect(!B.Lock(100, 1, FILE_LOCK_EXCLUSIVE), "No exclusive lock in a shared one");
+	uint uLocks = 1;
+	while(A.Lock(1000 + uLocks * 2, 1, FILE_LOCK_SHARED))
+	{
+		uLocks++;
+	}
+	Expect(uLocks == FILE_MAX_LOCKS && FileSystem::LastError() == SFSERROR_TOO_MANY_LOCKS, "FILE_MAX_LOCKS locks");
+	Expect(!A.Lock(0xFFFFFFF0u, 0x20, FILE_LOCK_SHARED), "No lock past 4 GB");
+	A.Close();
+	Expect(B.Lock(100, 10, FILE_LOCK_EXCLUSIVE), "The locks are gone with the handle");
+	B.Close();
+	Expect(FileSystem::DeleteFile(sPath), "Deleting it after the last handle");
+}
+
 //Changes in a file: transactions, rollback, a second connection, large values and VACUUM.
 static void TestFile(const char *sDirectory)
 {
@@ -300,10 +355,21 @@ static void TestFile(const char *sDirectory)
 	printf("50 transactions: %u ms\n", GetTickCount() - uStart);
 	Check(pDb, "SELECT value FROM t WHERE id = 1", "50.25");
 
-	//A second connection can not open the file while this one has it.
-	sqlite3 *pSecond = NULL;
-	const int iSecond = sqlite3_open(sPath, &pSecond);
-	Report(iSecond == SQLITE_BUSY, "A second connection", sqlite3_errstr(iSecond), sqlite3_errstr(SQLITE_BUSY));
+	//A second connection reads while the first one writes, and waits for it. Without sqlite3_busy_timeout() it gets SQLITE_BUSY.
+	sqlite3 *pSecond = OpenFile(sPath);
+	Check(pSecond, "SELECT count(*) FROM t", "10000");
+	Run(pDb, "BEGIN IMMEDIATE; UPDATE t SET value = 0 WHERE id = 2;");
+	Check(pSecond, "SELECT value FROM t WHERE id = 2", "0.5");
+	Busy(pSecond, "BEGIN IMMEDIATE");
+	Run(pDb, "COMMIT");
+	Check(pSecond, "SELECT value FROM t WHERE id = 2", "0.0");
+	Run(pSecond, "BEGIN; SELECT count(*) FROM t;");
+	Run(pDb, "BEGIN; UPDATE t SET value = 1 WHERE id = 2;");
+	Busy(pDb, "COMMIT");	//While the second one reads.
+	Check(pSecond, "SELECT value FROM t WHERE id = 2", "0.0");
+	Run(pSecond, "COMMIT");
+	Run(pDb, "COMMIT");
+	Check(pSecond, "SELECT value FROM t WHERE id = 2", "1.0");
 	sqlite3_close(pSecond);
 
 	Run(pDb, "BEGIN; DELETE FROM t WHERE id > 100; UPDATE t SET name = 'changed';");
@@ -403,7 +469,9 @@ static void TestCrash(const char *sDirectory)
 static int Power(const char *sPath)
 {
 	sqlite3 *pDb = NULL;
-	if(sqlite3_open(sPath, &pDb) != SQLITE_OK
+	const int iOpen = sqlite3_open(sPath, &pDb);
+	sqlite3_busy_timeout(pDb, 20000); //Several can run on one database.
+	if(iOpen != SQLITE_OK
 		|| sqlite3_exec(pDb, "CREATE TABLE IF NOT EXISTS r(id INTEGER PRIMARY KEY, data BLOB);"
 			"CREATE TABLE IF NOT EXISTS s(total INTEGER, commits INTEGER);"
 			"INSERT INTO s SELECT 0, 0 WHERE NOT EXISTS (SELECT * FROM s);", NULL, NULL, NULL) != SQLITE_OK)
@@ -413,11 +481,12 @@ static int Power(const char *sPath)
 	}
 	while(!Keyboard::KillCommand())
 	{
-		if(sqlite3_exec(pDb, "BEGIN; INSERT INTO r(data) VALUES (randomblob(3000)), (randomblob(3000)), (randomblob(3000));"
+		//IMMEDIATE: it locks for writing at the start. With BEGIN, two that read first would wait for each other.
+		if(sqlite3_exec(pDb, "BEGIN IMMEDIATE; INSERT INTO r(data) VALUES (randomblob(3000)), (randomblob(3000)), (randomblob(3000));"
 			"DELETE FROM r WHERE id = (SELECT min(id) FROM r); UPDATE s SET total = total + 2, commits = commits + 1; COMMIT;",
 			NULL, NULL, NULL) != SQLITE_OK)
 		{
-			printf("power: %s\n", sqlite3_errmsg(pDb));
+			printf("power, in a transaction: %s\n", sqlite3_errmsg(pDb));
 			return 1;
 		}
 		sqlite3_stmt *pStatement = NULL;
@@ -427,6 +496,67 @@ static int Power(const char *sPath)
 			printf("%d commits\n", sqlite3_column_int(pStatement, 0));
 		}
 		sqlite3_finalize(pStatement);
+	}
+	sqlite3_close(pDb);
+	return 0;
+}
+
+//Processes that add to a number at the same time, each in transactions of its own: none may get lost.
+static void TestProcesses(const char *sDirectory)
+{
+	char sPath[APPLICATION_MAX_PATH], sArguments[APPLICATION_MAX_PATH + 16];
+	snprintf(sPath, sizeof(sPath), "%s\\Count.db", sDirectory);
+	snprintf(sArguments, sizeof(sArguments), "add \"%s\" %d", sPath, TEST_ADDS);
+	sqlite3 *pDb = OpenFile(sPath);
+	Run(pDb, "CREATE TABLE c(n INTEGER); INSERT INTO c VALUES (0);");
+	sqlite3_busy_timeout(pDb, 20000);
+
+	const uint uStart = GetTickCount();
+	uint Ids[TEST_PROCESSES];
+	for(uint u = 0; u < TEST_PROCESSES; u++)
+	{
+		const uint uResult = StartApplication(GetApplicationPath(), sArguments, &Ids[u]);
+		Report(uResult == PROCESS_EXITED, "Starting a process that adds", StartErrorText(uResult), "starts");
+	}
+	int iResult = SQLITE_OK;
+	for(int i = 0; i < TEST_ADDS && iResult == SQLITE_OK; i++)
+	{
+		iResult = sqlite3_exec(pDb, "UPDATE c SET n = n + 1", NULL, NULL, NULL);
+	}
+	Report(iResult == SQLITE_OK, "Adding at the same time as the processes", sqlite3_errstr(iResult), "OK");
+	//A started process is gone once it exited, and its exit code with it: then the number says if it did its part.
+	for(uint u = 0; u < TEST_PROCESSES; u++)
+	{
+		int iExitCode = -1;
+		const uint uResult = WaitProcess(Ids[u], 120000, &iExitCode);
+		Report((uResult == PROCESS_EXITED && iExitCode == 0) || uResult == PROCESS_NOT_FOUND, "A process that adds",
+			StartErrorText(uResult), "exits with 0");
+	}
+	char sExpected[16];
+	itoa(TEST_ADDS * (TEST_PROCESSES + 1), sExpected);
+	Check(pDb, "SELECT n FROM c", sExpected);
+	printf("%d processes, %d transactions each, on one database: %u ms\n", TEST_PROCESSES + 1, TEST_ADDS, GetTickCount() - uStart);
+	sqlite3_close(pDb);
+	FileSystem::DeleteFile(sPath);
+}
+
+//For TestProcesses(), in another process.
+static int Add(const char *sPath, int iCount)
+{
+	sqlite3 *pDb = NULL;
+	if(sqlite3_open(sPath, &pDb) != SQLITE_OK)
+	{
+		printf("add: %s\n", sqlite3_errmsg(pDb));
+		return 1;
+	}
+	sqlite3_busy_timeout(pDb, 20000);
+	for(int i = 0; i < iCount; i++)
+	{
+		if(sqlite3_exec(pDb, "UPDATE c SET n = n + 1", NULL, NULL, NULL) != SQLITE_OK)
+		{
+			printf("add: %s\n", sqlite3_errmsg(pDb));
+			return 1;
+		}
 	}
 	sqlite3_close(pDb);
 	return 0;
@@ -479,6 +609,12 @@ extern "C" int ApplicationMain(void)
 	{
 		return NextArgument(&sArguments, sWord, sizeof(sWord)) ? Crash(sWord) : 1;
 	}
+	if(strcmpi(sWord, "add") == 0)
+	{
+		char sPath[APPLICATION_MAX_PATH];
+		return (NextArgument(&sArguments, sPath, sizeof(sPath)) && NextArgument(&sArguments, sWord, sizeof(sWord)))
+			? Add(sPath, atoi(sWord)) : 1;
+	}
 	if(strcmpi(sWord, "power") == 0)
 	{
 		return NextArgument(&sArguments, sWord, sizeof(sWord)) ? Power(sWord) : 1;
@@ -505,9 +641,11 @@ extern "C" int ApplicationMain(void)
 	TestValues();
 	TestQueries();
 	TestDepth();
+	TestLocks(sDirectory);
 	TestFile(sDirectory);
 	TestAttach(sDirectory);
 	TestCrash(sDirectory);
+	TestProcesses(sDirectory);
 	TestStack();
 	printf("%d tests passed, %d failed, in %u ms.\n", gPassed, gFailed, GetTickCount() - uStart);
 	return gFailed ? 1 : 0;

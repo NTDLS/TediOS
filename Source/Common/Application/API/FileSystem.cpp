@@ -146,6 +146,8 @@ const char *FileSystem::ErrorText(uint uError)
 		case SFSERROR_NO_MEMORY:		return "There is not enough memory";
 		case SFSERROR_CANCELED:			return "It was stopped";
 		case SFSERROR_CHANGED:			return "Another application has changed the disk";
+		case SFSERROR_LOCKED:			return "Another application has locked that part of the file";
+		case SFSERROR_TOO_MANY_LOCKS:	return "Too many locks on the file";
 	}
 	return "Unknown error";
 }

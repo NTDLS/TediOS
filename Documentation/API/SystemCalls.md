@@ -225,6 +225,8 @@ A process whose text goes to the process that started it, instead of to the scre
 |---|---|---|
 | 131 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
 | 132 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
+| 133 | `SYS_FILE_LOCK` | `(uint uHandle, uint uStart, uint uLength, uint uMode)` -> bool. Locks the bytes with `FILE_LOCK_SHARED` or `FILE_LOCK_EXCLUSIVE`, or unlocks them with `FILE_LOCK_NONE`. Never waits: `false` with `SFSERROR_LOCKED` when another handle has a lock there. See [Sharing a file](Files.md#sharing-a-file). |
+| 134 | `SYS_FILE_GETSIZE` | `(uint uHandle)` -> the size of the open file now, also after another handle changed it, or `FILE_ERROR`. |
 
 ### Threads of a process
 

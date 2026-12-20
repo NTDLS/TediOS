@@ -1378,7 +1378,7 @@ bool SimpleFileSystem::Rename(const char *sFrom, const char *sTo)
 	{
 		return this->Fail(SFSERROR_READ_ONLY);
 	}
-	if(this->IsOpen(pDisk, &Location, true))
+	if(this->IsOpen(pDisk, &Location, FILE_WRITE))
 	{
 		return this->Fail(SFSERROR_IN_USE);
 	}
@@ -1464,7 +1464,7 @@ bool SimpleFileSystem::SetFileTime(const char *sPath, const SYSFILETIME *pModifi
 	{
 		return this->Fail(SFSERROR_READ_ONLY);
 	}
-	if(this->IsOpen(pDisk, &Location, true))
+	if(this->IsOpen(pDisk, &Location, FILE_WRITE))
 	{
 		return this->Fail(SFSERROR_IN_USE); //Writing to it would change the time again.
 	}
@@ -1637,8 +1637,8 @@ FILEHANDLE *SimpleFileSystem::GetHandle(uint uHandle)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Is the file open in a way that does not allow it to be opened again?
-bool SimpleFileSystem::IsOpen(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, bool bForWriting)
+//Is the file open in a way that does not allow it to be opened with uMode? FILE_WRITE without FILE_SHARED: is it open at all?
+bool SimpleFileSystem::IsOpen(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, uint uMode)
 {
 	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{
@@ -1646,12 +1646,41 @@ bool SimpleFileSystem::IsOpen(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, bool b
 		if(pFile->pDisk == pDisk
 			&& pFile->Location.uBlock == pLocation->uBlock
 			&& pFile->Location.uIndex == pLocation->uIndex
-			&& (bForWriting || (pFile->uMode & FILE_WRITE)))
+			&& !((uMode & FILE_SHARED) && (pFile->uMode & FILE_SHARED))
+			&& ((uMode & FILE_WRITE) || (pFile->uMode & FILE_WRITE)))
 		{
 			return true;
 		}
 	}
 	return false;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool SimpleFileSystem::IsSameFile(const FILEHANDLE *pFile, const FILEHANDLE *pOther)
+{
+	return pOther != pFile && pOther->pDisk == pFile->pDisk
+		&& pOther->Location.uBlock == pFile->Location.uBlock && pOther->Location.uIndex == pFile->Location.uIndex;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Gives the other handles of a shared file its size and first block, after pFile changed them. When blocks were freed, the block that
+//	another handle remembers may be one of them, so it forgets it.
+void SimpleFileSystem::ShareChanges(FILEHANDLE *pFile, bool bChainChanged)
+{
+	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
+	{
+		FILEHANDLE *pOther = &this->Files[uFile];
+		if(this->IsSameFile(pFile, pOther))
+		{
+			pOther->uSize = pFile->uSize;
+			pOther->uFirstBlock = pFile->uFirstBlock;
+			if(bChainChanged || !pOther->uFirstBlock)
+			{
+				pOther->uCurrentIndex = SFS_NO_BLOCK;
+			}
+		}
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1705,7 +1734,7 @@ uint SimpleFileSystem::OpenFile(const char *sPath, uint uMode)
 		{
 			return this->Fail(SFSERROR_READ_ONLY);
 		}
-		if(this->IsOpen(pDisk, &Location, (uMode & FILE_WRITE) != 0))
+		if(this->IsOpen(pDisk, &Location, uMode))
 		{
 			return this->Fail(SFSERROR_IN_USE);
 		}
@@ -1746,6 +1775,10 @@ uint SimpleFileSystem::OpenFile(const char *sPath, uint uMode)
 	pFile->uSize = Entry.uSize;
 	pFile->uPosition = (uMode & FILE_APPEND) ? Entry.uSize : 0;
 	pFile->uCurrentIndex = SFS_NO_BLOCK;
+	if(uMode & FILE_TRUNCATE)
+	{
+		this->ShareChanges(pFile, true); //Other handles of a shared file.
+	}
 
 	return uFile + 1;
 }
@@ -1796,6 +1829,96 @@ bool SimpleFileSystem::SeekFile(uint uHandle, uint uPosition)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint SimpleFileSystem::GetFileSize(uint uHandle)
+{
+	this->uLastError = SFSERROR_NONE;
+
+	FILEHANDLE *pFile = this->GetHandle(uHandle);
+	return pFile ? pFile->uSize : FILE_ERROR;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//First checks the locks of the other handles of the file. Then the locks of this handle in the range are cut out, and the new one is
+//	added: a lock can become shared or exclusive, and a part of a lock can be unlocked.
+bool SimpleFileSystem::LockFile(uint uHandle, uint uStart, uint uLength, uint uMode)
+{
+	this->uLastError = SFSERROR_NONE;
+
+	FILEHANDLE *pFile = this->GetHandle(uHandle);
+	const ui64 uEnd = (ui64)uStart + uLength;
+	if(!pFile || uLength == 0 || uEnd > 0x100000000ull || uMode > FILE_LOCK_EXCLUSIVE)
+	{
+		return this->Fail(SFSERROR_INVALID_PARAMETER);
+	}
+
+	if(uMode != FILE_LOCK_NONE)
+	{
+		for(uint uFile = 0; uFile < this->uFileCount; uFile++)
+		{
+			const FILEHANDLE *pOther = &this->Files[uFile];
+			if(!this->IsSameFile(pFile, pOther))
+			{
+				continue;
+			}
+			for(uint uLock = 0; uLock < FILE_MAX_LOCKS; uLock++)
+			{
+				const FILELOCK *pLock = &pOther->Locks[uLock];
+				if(pLock->uLength && pLock->uStart < uEnd && (ui64)pLock->uStart + pLock->uLength > uStart
+					&& (pLock->uMode == FILE_LOCK_EXCLUSIVE || uMode == FILE_LOCK_EXCLUSIVE))
+				{
+					return this->Fail(SFSERROR_LOCKED);
+				}
+			}
+		}
+	}
+
+	//Each old lock can become two parts, around the range.
+	FILELOCK New[(2 * FILE_MAX_LOCKS) + 1];
+	uint uCount = 0;
+	for(uint uLock = 0; uLock < FILE_MAX_LOCKS; uLock++)
+	{
+		const FILELOCK *pLock = &pFile->Locks[uLock];
+		const ui64 uLockEnd = (ui64)pLock->uStart + pLock->uLength;
+		if(!pLock->uLength)
+		{
+			continue;
+		}
+		if(uLockEnd <= uStart || pLock->uStart >= uEnd)
+		{
+			New[uCount++] = *pLock;
+			continue;
+		}
+		if(pLock->uStart < uStart)
+		{
+			New[uCount].uStart = pLock->uStart;
+			New[uCount].uLength = uStart - pLock->uStart;
+			New[uCount++].uMode = pLock->uMode;
+		}
+		if(uLockEnd > uEnd)
+		{
+			New[uCount].uStart = (uint)uEnd;
+			New[uCount].uLength = (uint)(uLockEnd - uEnd);
+			New[uCount++].uMode = pLock->uMode;
+		}
+	}
+	if(uMode != FILE_LOCK_NONE)
+	{
+		New[uCount].uStart = uStart;
+		New[uCount].uLength = uLength;
+		New[uCount++].uMode = uMode;
+	}
+	if(uCount > FILE_MAX_LOCKS)
+	{
+		return this->Fail(SFSERROR_TOO_MANY_LOCKS);
+	}
+
+	memset(pFile->Locks, 0, sizeof(pFile->Locks));
+	memcpy(pFile->Locks, New, uCount * sizeof(FILELOCK));
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Only smaller. The entry changes first: when that is all that gets on the disk, the file has blocks that it does not need, and
 //	not a size without blocks.
 bool SimpleFileSystem::SetFileSize(uint uHandle, uint uSize)
@@ -1828,6 +1951,7 @@ bool SimpleFileSystem::SetFileSize(uint uHandle, uint uSize)
 		pFile->uFirstBlock = 0;
 		pFile->uCurrentIndex = SFS_NO_BLOCK;
 	}
+	this->ShareChanges(pFile, true);
 	if(!this->UpdateFileEntry(pFile))
 	{
 		return false;
@@ -1899,6 +2023,10 @@ uint SimpleFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 		return FILE_ERROR;
 	}
 
+	if(pFile->uPosition >= pFile->uSize)
+	{
+		return 0; //Also when another handle made a shared file smaller.
+	}
 	if(uBytes > pFile->uSize - pFile->uPosition)
 	{
 		uBytes = pFile->uSize - pFile->uPosition;
@@ -1959,7 +2087,7 @@ uint SimpleFileSystem::WriteFile(uint uHandle, const void *pIn, uint uBytes)
 	this->uLastError = SFSERROR_NONE;
 
 	FILEHANDLE *pFile = this->GetHandle(uHandle);
-	if(!pFile || !(pFile->uMode & FILE_WRITE))
+	if(!pFile || !(pFile->uMode & FILE_WRITE) || pFile->uPosition > pFile->uSize) //Another handle can make a shared file smaller.
 	{
 		return this->Fail(SFSERROR_INVALID_PARAMETER);
 	}
@@ -2043,6 +2171,7 @@ uint SimpleFileSystem::WriteFile(uint uHandle, const void *pIn, uint uBytes)
 
 	if(uDone > 0)
 	{
+		this->ShareChanges(pFile, false);
 		const uint uError = this->uLastError;
 		if(!this->UpdateFileEntry(pFile))
 		{
@@ -2115,7 +2244,7 @@ bool SimpleFileSystem::DeleteFile(const char *sPath)
 	{
 		return this->Fail(SFSERROR_READ_ONLY);
 	}
-	if(this->IsOpen(pDisk, &Location, true))
+	if(this->IsOpen(pDisk, &Location, FILE_WRITE))
 	{
 		return this->Fail(SFSERROR_IN_USE);
 	}

@@ -270,8 +270,12 @@ enum SYSCALLNUMBER {
 
 	//Libraries:
 	SYS_LIBRARY_LIST,			//(LIBRARYINFO *pOut, uint uMaxCount) -> number of libraries in memory, also those that did not fit.
-	SYS_LIBRARY_GETFAILED		//(char *sOut, uint uMaxSize), the library that made SYS_PROCESS_RUN or START return
+	SYS_LIBRARY_GETFAILED,		//(char *sOut, uint uMaxSize), the library that made SYS_PROCESS_RUN or START return
 								//	PROCESS_NO_LIBRARY or PROCESS_WRONG_LIBRARY, like "FORMS".
+	SYS_FILE_LOCK,				//(uint uHandle, uint uStart, uint uLength, uint uMode) -> bool. Locks bytes uStart to uStart + uLength - 1,
+								//	or unlocks them with FILE_LOCK_NONE. Never waits: false with SFSERROR_LOCKED when another handle
+								//	has a lock there that does not allow it. A lock can be past the end of the file.
+	SYS_FILE_GETSIZE			//(uint uHandle) -> the size of the open file, also after another handle changed it, or FILE_ERROR
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -773,6 +777,14 @@ typedef struct _tag_Sys_SFS_Disk_Info {
 #define FILE_CREATE				0x0004u //Create the file if it does not exist.
 #define FILE_TRUNCATE			0x0008u //Remove the current contents. Requires FILE_WRITE.
 #define FILE_APPEND				0x0010u //Start at the end of the file.
+#define FILE_SHARED				0x0020u //Others can open it at the same time with FILE_SHARED, also for writing. See SYS_FILE_LOCK.
+
+//Locks of SYS_FILE_LOCK. They belong to the handle, and go when it is closed. Reading and writing do not look at them: they are for
+//	handles that agree to use them. Each handle has at most FILE_MAX_LOCKS ranges.
+#define FILE_LOCK_NONE			0	//Unlocks.
+#define FILE_LOCK_SHARED		1	//Others can also have a shared lock on these bytes, but no exclusive one.
+#define FILE_LOCK_EXCLUSIVE		2	//Others can have no lock on these bytes.
+#define FILE_MAX_LOCKS			8
 
 #define FILE_MAX_NAME			96 //Including the terminating null.
 
@@ -804,7 +816,10 @@ enum SFSERROR {
 	//The kernel does not use these, they are for copying and deleting with FileSystem.h.
 	SFSERROR_NO_MEMORY,
 	SFSERROR_CANCELED,
-	SFSERROR_CHANGED			//Something else was written to the disk, see SYS_SFS_REPAIR.
+	SFSERROR_CHANGED,			//Something else was written to the disk, see SYS_SFS_REPAIR.
+	//The kernel uses these again.
+	SFSERROR_LOCKED,			//Another handle has a lock on those bytes, see SYS_FILE_LOCK.
+	SFSERROR_TOO_MANY_LOCKS		//The handle has FILE_MAX_LOCKS ranges already.
 };
 
 typedef struct _tag_File_Time { //Also the format on the disk, must be 8 bytes.

@@ -661,6 +661,12 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_FILE_SETSIZE:
 			uResult = Files->SetFileSize(uP1, uP2);
 			break;
+		case SYS_FILE_GETSIZE:
+			uResult = Files->GetFileSize(uP1);
+			break;
+		case SYS_FILE_LOCK:
+			uResult = Files->LockFile(uP1, uP2, uP3, uP4);
+			break;
 		case SYS_FILE_GETINFO:
 			RequireText(r, uP1);
 			RequireOutput(r, uP2, sizeof(SYSFILEINFO));

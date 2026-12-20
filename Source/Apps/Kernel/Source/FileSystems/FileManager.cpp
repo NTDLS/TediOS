@@ -138,6 +138,28 @@ bool FileManager::SetFileSize(uint uHandle, uint uSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+uint FileManager::GetFileSize(uint uHandle)
+{
+	if(uHandle & CD_HANDLE)
+	{
+		return this->Result(CDFS->GetFileSize(uHandle & ~CD_HANDLE), true);
+	}
+	return this->Result(SFS->GetFileSize(uHandle), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Nothing can change a file on a CD, so every lock is granted there: there is nobody to keep out.
+bool FileManager::LockFile(uint uHandle, uint uStart, uint uLength, uint uMode)
+{
+	if(uHandle & CD_HANDLE)
+	{
+		return this->Result(CDFS->GetFileSize(uHandle & ~CD_HANDLE) != FILE_ERROR, true);
+	}
+	return this->Result(SFS->LockFile(uHandle, uStart, uLength, uMode), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool FileManager::GetFileInfo(const char *sPath, SYSFILEINFO *pOut)
 {
 	if(this->IsCD(sPath))

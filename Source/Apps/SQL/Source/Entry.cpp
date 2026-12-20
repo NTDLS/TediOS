@@ -25,6 +25,7 @@
 #define SQL_MAX_WIDTH		40		//Of a column. Longer values end with "~".
 #define SQL_MAX_ROWS		500		//That are kept to find the widths. Results with more are displayed in parts.
 #define SQL_NULL_TEXT		"NULL"
+#define SQL_BUSY_WAIT		10000	//Milliseconds that a statement waits for another connection that has the database.
 
 struct SQLSTATE {
 	sqlite3 *pDb;
@@ -227,6 +228,7 @@ static bool OpenDatabase(SQLSTATE *pState, const char *sPath)
 		sqlite3_close(pDb);
 		return false;
 	}
+	sqlite3_busy_timeout(pDb, SQL_BUSY_WAIT);
 	sqlite3_close(pState->pDb);
 	pState->pDb = pDb;
 	strcpy(pState->sPath, *sPath ? sFull : "");

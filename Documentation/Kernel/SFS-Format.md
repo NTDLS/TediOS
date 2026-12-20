@@ -151,7 +151,8 @@ The boot code in the superblock can not be made again this way. If it was damage
 - Finding a position in a file means following the map from the first block. This is fast when reading from start to end, and
   slower when jumping around in a large file.
 - Any number of files can be open at the same time, the table of them grows (`GrowFileTable()`). A file can be open several times for reading, or
-  once for writing.
+  once for writing, or any number of times with `FILE_SHARED`. Shared handles get the size and the first block from each other
+  (`ShareChanges()`), and have the locks of `SYS_FILE_LOCK` in their entry of the table: closing it takes them away.
 
 ## Programming interface
 

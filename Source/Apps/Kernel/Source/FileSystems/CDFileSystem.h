@@ -41,6 +41,7 @@ public:
 	bool CloseFile(uint uHandle);
 	uint ReadFile(uint uHandle, void *pOut, uint uBytes);
 	bool SeekFile(uint uHandle, uint uPosition);
+	uint GetFileSize(uint uHandle);
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
 	uint ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
 

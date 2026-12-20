@@ -27,6 +27,10 @@ public:
 	uint Write(const void *pIn, uint uBytes);	//The bytes written, or FILE_ERROR.
 	bool Seek(uint uPosition);
 	bool SetSize(uint uSize);					//Makes it smaller, what is after it is gone. Needs FILE_WRITE.
+	uint Size(void);							//Now, also when another handle of a FILE_SHARED file changed it. FILE_ERROR if it is not open.
+	//Locks bytes, see SYS_FILE_LOCK: FILE_LOCK_SHARED, FILE_LOCK_EXCLUSIVE, or FILE_LOCK_NONE to unlock. Never waits: false with
+	//	SFSERROR_LOCKED when another handle has a lock there.
+	bool Lock(uint uStart, uint uLength, uint uMode);
 
 private:
 	//Not copied: two objects would close the same handle.

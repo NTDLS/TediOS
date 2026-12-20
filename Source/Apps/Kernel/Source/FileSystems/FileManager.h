@@ -32,6 +32,8 @@ public:
 	uint WriteFile(uint uHandle, const void *pIn, uint uBytes);
 	bool SeekFile(uint uHandle, uint uPosition);
 	bool SetFileSize(uint uHandle, uint uSize);
+	uint GetFileSize(uint uHandle);
+	bool LockFile(uint uHandle, uint uStart, uint uLength, uint uMode);
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
 	bool DeleteFile(const char *sPath);
 	bool CreateDirectory(const char *sPath);

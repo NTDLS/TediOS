@@ -66,6 +66,8 @@ extern "C" int ApplicationMain(void)
 | `Write(pIn, uBytes)` | Returns how many bytes it wrote. Fewer than asked, or `FILE_ERROR`, means that it failed, like on a full disk |
 | `Seek(uPosition)` | Goes to a byte, from 0. `false` past the end |
 | `SetSize(uSize)` | Makes the file smaller: what is after that is gone. Needs `FILE_WRITE` |
+| `Size()` | How large it is now, also after another handle changed it. `FILE_ERROR` when it is not open |
+| `Lock(uStart, uLength, uMode)` | [Locks bytes](#sharing-a-file), or unlocks them. `false` when another handle has a lock there |
 
 | Mode | Meaning |
 |---|---|
@@ -74,6 +76,7 @@ extern "C" int ApplicationMain(void)
 | `FILE_CREATE` | Makes the file if it does not exist |
 | `FILE_TRUNCATE` | Empties it first. Needs `FILE_WRITE` |
 | `FILE_APPEND` | Starts at the end |
+| `FILE_SHARED` | Others can have it open at the same time with `FILE_SHARED`, also to write. See [Sharing a file](#sharing-a-file) |
 
 | To | Use |
 |---|---|
@@ -82,7 +85,43 @@ extern "C" int ApplicationMain(void)
 | Add to it | `FILE_WRITE \| FILE_CREATE \| FILE_APPEND` |
 | Change a part of it | `FILE_READ \| FILE_WRITE`, with `Seek()` |
 
-A file can be open several times to read, or once to write. Lines end with `\n` or `\r\n`: the bytes are read and written as they are.
+A file can be open several times to read, or once to write, unless all of them use `FILE_SHARED`. Lines end with `\n` or `\r\n`: the bytes are
+read and written as they are.
+
+### Sharing a file
+
+With `FILE_SHARED`, several handles, of one process or of several, can read and write the same file. Each sees what the others wrote as soon as
+the call returns, and `Size()` says how large the file is now. A handle without `FILE_SHARED` still gets `SFSERROR_IN_USE` while a shared one
+is open, and the other way around.
+
+Locks say who may do what. They are on bytes, and can be past the end of the file:
+
+| Mode | Meaning |
+|---|---|
+| `FILE_LOCK_SHARED` | Others can also have a shared lock on these bytes, but no exclusive one |
+| `FILE_LOCK_EXCLUSIVE` | Others can have no lock on them |
+| `FILE_LOCK_NONE` | Unlocks them. Also a part of a lock |
+
+```cpp
+File Data("C:\\Shop\\Stock.dat", FILE_READ | FILE_WRITE | FILE_SHARED);
+while(!Data.Lock(0, 1, FILE_LOCK_EXCLUSIVE))	//Byte 0 says: I change the file.
+{
+	Sleep(10);								//Lock() never waits.
+}
+Data.Seek(Data.Size());
+Data.Write(sLine, strlen(sLine));
+Data.Lock(0, 1, FILE_LOCK_NONE);
+```
+
+- A lock belongs to the handle: two handles of one process keep each other out too. Closing the handle unlocks everything, also when the
+  process exits or crashes.
+- Locking a range again changes it: an exclusive lock can become a shared one, and the other way around when nobody else has one there.
+- Reading and writing do not look at locks. They only work when every handle locks before it reads or writes.
+- A handle has at most `FILE_MAX_LOCKS` (8) ranges. Ranges end below 4 GB.
+- A handle whose file another handle made smaller reads nothing past the new end, and can not write there before it uses `Seek()`.
+- On a CD every lock works: nobody can change the file.
+
+[SQLite](../Libraries/SQLite.md) uses this, so that several connections can use one database.
 
 ## FileSystem
 
@@ -229,6 +268,8 @@ or deleting anything: each call changes it. Each thread has its own.
 | `SFSERROR_NO_MEMORY` | 20 | Only in a `FILEOPERATION`: there is not enough memory |
 | `SFSERROR_CANCELED` | 21 | Only in a `FILEOPERATION`: `OnProgress()` stopped it |
 | `SFSERROR_CHANGED` | 22 | Only from `FileSystem::Repair()`: the disk has changed since it was checked |
+| `SFSERROR_LOCKED` | 23 | Another handle has a lock on those bytes, see [Sharing a file](#sharing-a-file) |
+| `SFSERROR_TOO_MANY_LOCKS` | 24 | The handle has `FILE_MAX_LOCKS` ranges already |
 
 ## Names
 

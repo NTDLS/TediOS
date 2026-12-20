@@ -56,6 +56,12 @@ typedef struct _tag_Entry_Location {
 	uint uIndex;	//Index of the entry in that block.
 } SFSLOCATION, *LPSFSLOCATION;
 
+typedef struct _tag_File_Lock {
+	uint uStart;
+	uint uLength;				//0 if this one is not used.
+	uint uMode;					//FILE_LOCK_SHARED or FILE_LOCK_EXCLUSIVE.
+} FILELOCK, *LPFILELOCK;
+
 typedef struct _tag_File_Handle {
 	SFSENUMDISK *pDisk;			//NULL if the handle is not in use.
 	uint uProcess;				//The process that opened it, see CurrentProcessId().
@@ -66,6 +72,7 @@ typedef struct _tag_File_Handle {
 	uint uPosition;
 	uint uCurrentBlock;			//The last used block, so that it does not have to be found from the start every time.
 	uint uCurrentIndex;			//Its position in the file, SFS_NO_BLOCK if there is none.
+	FILELOCK Locks[FILE_MAX_LOCKS];	//See SYS_FILE_LOCK. They go when the handle is not used anymore.
 } FILEHANDLE, *LPFILEHANDLE;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -103,6 +110,8 @@ public:
 	uint WriteFile(uint uHandle, const void *pIn, uint uBytes);
 	bool SeekFile(uint uHandle, uint uPosition);
 	bool SetFileSize(uint uHandle, uint uSize);
+	uint GetFileSize(uint uHandle);
+	bool LockFile(uint uHandle, uint uStart, uint uLength, uint uMode);
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
 	bool DeleteFile(const char *sPath);
 	bool CreateDirectory(const char *sPath);
@@ -170,7 +179,9 @@ private:
 
 	//Files:
 	FILEHANDLE *GetHandle(uint uHandle);
-	bool IsOpen(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, bool bForWriting);
+	bool IsOpen(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, uint uMode);
+	bool IsSameFile(const FILEHANDLE *pFile, const FILEHANDLE *pOther);
+	void ShareChanges(FILEHANDLE *pFile, bool bChainChanged);
 	bool FindFileBlock(FILEHANDLE *pFile, uint uIndex);
 	uint CountNeighbours(FILEHANDLE *pFile, uint uMaxCount);
 	bool UpdateFileEntry(FILEHANDLE *pFile);
