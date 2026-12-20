@@ -37,7 +37,7 @@ static void FindFolder(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Letters, digits and "_" only, so that a name can not reach another folder.
+//Letters, digits and "_", with a "\" between the names of folders. No dots, so that a name can not leave the folder of the icons.
 static bool IsValidName(const char *sName)
 {
 	if(!sName || !sName[0] || strlen(sName) >= ICONS_MAX_NAME)
@@ -47,6 +47,10 @@ static bool IsValidName(const char *sName)
 	for(const char *sChar = sName; *sChar; sChar++)
 	{
 		const char c = *sChar;
+		if(c == '\\' && sChar > sName && sChar[-1] != '\\' && sChar[1])
+		{
+			continue;
+		}
 		if(!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
 		{
 			return false;

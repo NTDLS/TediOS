@@ -109,7 +109,7 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The button that opens the menu: the icon TaskButton, without a frame. With its text if the icon is not there.
+//The button that opens the menu: the icon TASK_ICON, without a frame. With its text if the icon is not there.
 class MenuButton : public Button {
 protected:
 	virtual void OnPaint(Painter *pPainter);

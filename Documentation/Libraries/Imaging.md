@@ -134,12 +134,12 @@ if(pIcon)
 
 | Member | What it does |
 |---|---|
-| `Icons::Get(sName, iSize = ICONS_SMALL)` | The icon, `NULL` if there is none. `ICONS_SMALL` is 16 and `ICONS_LARGE` is 32. `TaskButton`, on the taskbar, also has 24 |
+| `Icons::Get(sName, iSize = ICONS_SMALL)` | The icon, `NULL` if there is none. `ICONS_SMALL` is 16 and `ICONS_LARGE` is 32. Those of the taskbar are 24: `Icons::Get("Taskbar\\TaskButton", 24)` |
 | `Icons::Folder()` | The folder, `NULL` if there is none |
 
 - Each icon is read once and kept until the program ends. All callers get the same `Image`: do not change or delete it.
 - A name that is not there gives `NULL` every time, without reading the disk again. Always look at the result.
-- Names are letters, digits and `_`, up to `ICONS_MAX_NAME` (32) with the 0. Capitals do not matter.
+- Names are letters, digits and `_`, up to `ICONS_MAX_NAME` (64) with the 0. An icon in a folder of `System\Icons` has the folder and a `\` before it. Capitals do not matter.
 - The folder is `System\Icons` next to the folder of the program: `D:\System\Icons` for `D:\Apps\EXPLORE.BXE`. Otherwise it is the first of
   `C:`, the CD and `X:` that has one.
 - [Painter::DrawIcon()](../Forms/Painter.md#icons) draws the ones that lists, trees and message boxes use, and has simple ones when the folder

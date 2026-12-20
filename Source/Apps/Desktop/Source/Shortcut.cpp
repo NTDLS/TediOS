@@ -105,7 +105,7 @@ static void ShortcutIcon(DesktopEntry *pEntry, const char *sIcon, int iSize)
 	{
 		return;
 	}
-	if(IndexOf(sIcon, '\\') < 0 && !HasExtension(sIcon, ".png"))
+	if(!HasExtension(sIcon, ".png")) //A name can have a folder of System\Icons before it.
 	{
 		pEntry->pIcon = Icons::Get(sIcon, iSize);
 		return;

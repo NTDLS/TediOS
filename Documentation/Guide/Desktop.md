@@ -1,6 +1,6 @@
 # Desktop
 
-`desktop` starts the desktop: icons on the background, and a taskbar with the round Task button, a button for each window
+`desktop` starts the desktop: icons on the background, and a taskbar with the Task button, a button for each window
 and a clock. Its settings are files in `AppData\Desktop`, next to the folder `Apps` it was started from (`C:\AppData\Desktop`
 for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The folder `AppData` of the source goes to the CD and the USB stick, and
 `install` copies it, only the files that are not there yet: once installed they are yours to change.
@@ -25,7 +25,7 @@ icon: Computer          # An icon of System\Icons by its name, or the path of a 
 ```
 
 `icon: Computer` is `System\Icons\Computer_32.png` on the desktop and `Computer_16.png` in the menu: the name is
-without the size. A path, complete or next to the shortcut like `icon: Mine.png`, is one picture, made 32 or 16
+without the size. An icon in a folder of `System\Icons` has that folder before it: `icon: Games\Dice`. The path of a PNG file, complete or next to the shortcut like `icon: Mine.png`, is one picture, made 32 or 16
 pixels. Without an icon, or when it is not there, a shortcut shows `Window`.
 
 A shortcut is read again each time it is opened, so a change works at once. One that can not be read, or names no

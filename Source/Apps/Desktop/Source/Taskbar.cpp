@@ -22,6 +22,7 @@
 #define COLOR_TASKBAR_HOT	RGB(58, 72, 92)		//Behind the icon, with the mouse on it.
 #define COLOR_TASKBAR_PRESSED	RGB(84, 102, 128)
 #define TASK_WIDTH			40
+#define TASK_ICON			"Taskbar\\TaskButton"	//In System\Icons, see Icons::Get().
 #define TASK_ICON_SIZE		24
 #define CLOCK_WIDTH			80
 #define MAX_BUTTON_WIDTH	180
@@ -32,7 +33,7 @@
 
 void MenuButton::OnPaint(Painter *pPainter)
 {
-	const Image *pIcon = Icons::Get("TaskButton", TASK_ICON_SIZE);
+	const Image *pIcon = Icons::Get(TASK_ICON, TASK_ICON_SIZE);
 	if(!pIcon)
 	{
 		Button::OnPaint(pPainter);
