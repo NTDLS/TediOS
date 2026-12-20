@@ -12,7 +12,7 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Base64.h"
 #include "../../../Common/Crypto/Sha256.h"
-#include "../../../Common/Data/Data.h"
+#include "../../../Common/Text/Text.h"
 #include "../../../Common/TweetNaCl/Pbkdf2.h"
 #include "SshPacket.h"
 #include "SshSettings.h"

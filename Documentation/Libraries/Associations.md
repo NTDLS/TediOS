@@ -42,7 +42,7 @@ mistake is not replaced, and nothing can be saved on a CD. The box is gray for f
 
 ## In an application
 
-Name `Forms Imaging Data Associations` in the `Build.bat`. This opens a file like Explore does, and has the two items in a menu:
+Name `Forms Imaging Text Associations` in the `Build.bat`. This opens a file like Explore does, and has the two items in a menu:
 
 ```cpp
 #include "../../../Common/Forms/Forms.h"
@@ -131,13 +131,13 @@ The submenu has up to `OPENWITH_MAX_APPLICATIONS` (16) applications.
 
 ### FileAssociations
 
-Reads and changes the file, without asking anything. `FileAssociations.h` only needs the library Data.
+Reads and changes the file, without asking anything. `FileAssociations.h` only needs the library Text.
 
 | Function | What it does |
 |---|---|
 | `Find(sFile, sOut, sWhy)` | The application that a file opens with, as a complete path. `false` if there is none: `sWhy` has what is wrong, or is empty if there is just no application |
 | `SetDefault(sFile, sApplication, sWhy)` | From now on this application opens all files with this extension. `false` with the reason in `sWhy` |
-| `Load(&Document, sWhy)` | The whole file, as a [DataDocument](Data.md). Empty when there is no file |
+| `Load(&Document, sWhy)` | The whole file, as a [DataDocument](Text.md). Empty when there is no file |
 | `ApplicationsFor(&Document, sFile)` | The applications for a file, `NULL` if there are none |
 | `FirstValue(pNode)`, `NextValue(pNode, pValue)` | Goes through them, whether it is one value or a list |
 | `ExtensionOf(sFile)` | `txt` of `C:\Notes.txt` |

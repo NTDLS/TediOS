@@ -82,7 +82,7 @@ Everything about the kernel can be skipped when writing an application.
 | Page | What is in it |
 |---|---|
 | [Imaging](../Libraries/Imaging.md) | PNG and BMP pictures, icons, saving |
-| [Data](../Libraries/Data.md) | JSON, YAML and XML |
+| [Text](../Libraries/Text.md) | JSON, YAML and XML |
 | [Zip](../Libraries/Zip.md) | Zip files |
 | [Game](../Libraries/Game.md) | What games need: frames, held keys, sprites, several CPUs |
 | [Cards](../Libraries/Cards.md) | Card games for one player |

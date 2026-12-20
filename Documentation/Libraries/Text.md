@@ -1,8 +1,8 @@
-# Data: JSON, YAML and XML
+# Text: JSON, YAML and XML
 
-`Source/Common/Data` reads settings and other small files in JSON, YAML or XML into one simple tree, to get values
+`Source/Common/Text` reads settings and other small files in JSON, YAML or XML into one simple tree, to get values
 out of it by a path. It only reads: there is no writing, no schema and no validation beyond what reading needs. A
-application names the directory in its `Build.bat`: `BuildApplication.bat "%~dp0" NAME Data`.
+application names the directory in its `Build.bat`: `BuildApplication.bat "%~dp0" NAME Text`.
 
 ```yaml
 server:
@@ -16,7 +16,7 @@ users:
 
 ```cpp
 #include "../../../Common/Application/API.h"
-#include "../../../Common/Data/Data.h"
+#include "../../../Common/Text/Text.h"
 #include "../../../Common/sprintf.H"
 
 extern "C" int ApplicationMain(void)

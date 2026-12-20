@@ -10,7 +10,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
-#include "../../../Common/Data/Data.h"
+#include "../../../Common/Text/Text.h"
 
 #include "BrowserData.h"
 

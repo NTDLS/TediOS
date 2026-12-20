@@ -13,7 +13,7 @@
 #include "../../../Common/setjmp.h"
 #include "../../../Common/Application/API.h"
 
-#include "../../../Common/Data/Data.h"
+#include "../../../Common/Text/Text.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

@@ -7,7 +7,7 @@
 #include "../String.H"
 #include "../sprintf.H"
 #include "../Application/API.h"
-#include "../Data/DataParser.h"
+#include "../Text/TextParser.h"
 #include "FileAssociations.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

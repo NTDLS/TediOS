@@ -98,7 +98,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
 | Forms and controls | `Forms Imaging` | [Forms](../Forms/README.md) |
 | Reading pictures, without forms | `Imaging` | [Imaging](../Libraries/Imaging.md) |
 | Saving pictures | `Imaging ImageWriter Zip Zlib` | [Imaging](../Libraries/Imaging.md#saving) |
-| JSON, YAML, XML | `Data` | [Data](../Libraries/Data.md) |
+| JSON, YAML, XML | `Text` | [Text](../Libraries/Text.md) |
 | Zip files | `Zip Zlib` | [Zip](../Libraries/Zip.md) |
 | Games | `Forms Imaging Game` | [Game](../Libraries/Game.md) |
 | 3D objects | `Forms Imaging Game Game3D` | [Game3D](../Libraries/Game3D.md) |
@@ -106,7 +106,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
 | Messages over TCP | `Packets SHA1` | [Packets](../Libraries/Packets.md) |
 | SHA1 | `SHA1` | [Hashes](../Libraries/Hashes.md) |
 | Cryptography | `TweetNaCl Crypto` | [Crypto](../Libraries/Crypto.md) |
-| "Open with" | `Forms Imaging Data Associations` | [Associations](../Libraries/Associations.md) |
+| "Open with" | `Forms Imaging Text Associations` | [Associations](../Libraries/Associations.md) |
 | The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |
 
 Every application uses `TEDIOS.BXL`, which is `Source\Common` itself with `Source\Common\Application\API`, without naming it. All `.cpp`, `.c`

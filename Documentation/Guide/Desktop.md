@@ -22,7 +22,7 @@ color: "#306080"
 ## Shortcuts
 
 A shortcut is a text file with the extension `.lnk`, in YAML or JSON, that only Desktop reads (with
-[the Data library](../Libraries/Data.md)):
+[the Text library](../Libraries/Text.md)):
 
 ```yaml
 name: Computer          # What is displayed. Without it: the name of the file, without .lnk.

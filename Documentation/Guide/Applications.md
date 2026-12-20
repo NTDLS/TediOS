@@ -211,7 +211,7 @@ there are changes. F1 lists the keys.
 | `unzip [-l] [-t] [-y] <zip file> [directory]` | Extracts one. `-l` only lists, `-t` only tests, `-y` replaces files | The Zip library |
 | `sha1 <text>` | The SHA1 hash of a text | A very small application |
 | `hashcol [-t threads] <text>` | Searches for a text with the same SHA1 hash, on every CPU | [Threads](../API/Threads.md) |
-| `datatest [file] [path]` | Tests the JSON, YAML and XML readers, `setjmp()`, and copying and deleting directories, or displays what is in a file | [The Data library](../Libraries/Data.md) |
+| `datatest [file] [path]` | Tests the JSON, YAML and XML readers, `setjmp()`, and copying and deleting directories, or displays what is in a file | [The Text library](../Libraries/Text.md) |
 
 ### scandisk
 
