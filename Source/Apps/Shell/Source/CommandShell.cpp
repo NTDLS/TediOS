@@ -46,10 +46,10 @@ void CommandShell::DisplayHelp(void)
     printf("\t Ren         : Renames a file or directory.\n");
     printf("\t Del         : Deletes a file.\n");
 
-    printf("\t Set         : Lists, shows or changes variables: Set, Set NAME, Set NAME=value.\n");
-    printf("\t Path        : Shows or sets the directories with applications: Path C:\\Tools;%%PATH%%.\n");
+    printf("\t Set         : Displays, sets, or removes shell environment variables.\n");
+    printf("\t Path        : Displays or sets a search path for executable files.\n");
 
-    printf("\t Start       : Starts a process on its own console and shows its process id\n");
+    printf("\t Start       : Starts a process with its own console and displays its process id\n");
     printf("\t Switch      : Swithces to the console of a process, Alt+F1 comes back.\n");
     printf("\t Ps          : Lists running processes.\n");
     printf("\t Kill        : Terminates a process tree.\n");
