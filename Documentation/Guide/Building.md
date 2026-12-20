@@ -100,6 +100,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
 | Saving pictures | `Imaging ImageWriter Zip Zlib` | [Imaging](../Libraries/Imaging.md#saving) |
 | JSON, YAML, XML | `Text` | [Text](../Libraries/Text.md) |
 | Zip files | `Zip Zlib` | [Zip](../Libraries/Zip.md) |
+| Databases | `SQLite` | [SQLite](../Libraries/SQLite.md) |
 | Games | `Forms Imaging Game` | [Game](../Libraries/Game.md) |
 | 3D objects | `Forms Imaging Game Game3D` | [Game3D](../Libraries/Game3D.md) |
 | Card games | `Forms Imaging Game Cards` | [Cards](../Libraries/Cards.md) |
@@ -141,7 +142,7 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
 | `-finline` | Only for files with `#pragma GCC optimize`. Without it, they still call every small function |
-| `C_FLAGS` | For `.c` files, which are only from others: zlib |
+| `C_FLAGS` | For `.c` files, which are only from others: zlib and SQLite. They find the headers of [CRuntime](../Libraries/CRuntime.md) |
 | `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the applications |
 | `-fpie` | Only for applications and libraries: code that works at every address, because the kernel decides where a library goes |
 | `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the applications |

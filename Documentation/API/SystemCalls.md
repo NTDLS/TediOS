@@ -310,7 +310,8 @@ places in a library that have an address in the library itself.
 |---|---|---|
 | `PROCESS_IMAGE_ADDRESS` | 0x8000000000 (512 GB) | Where the application is. Below it, the kernel has the memory of the system |
 | `PROCESS_LIMIT_ADDRESS` | 0x8010000000 | The end of its area. Its stack is right below this |
-| `PROCESS_STACK_SIZE` | 0x00010000 | The stack of `ApplicationMain()` |
+| `PROCESS_STACK_SIZE` | 0x00010000 | What the stack of `ApplicationMain()` starts with |
+| `PROCESS_STACK_MAX` | 0x00800000 | What it can grow to. A page fault below the stack gives it the pages up to there, and the instruction runs again |
 | `PROCESS_LIBRARY_ADDRESS` | 0x8010000000 | Where the libraries start |
 | `PROCESS_LIBRARY_LIMIT` | 0x8070000000 | Where they end |
 | `PROCESS_HEAP_ADDRESS` | 0x8080000000 | Where the heap starts |

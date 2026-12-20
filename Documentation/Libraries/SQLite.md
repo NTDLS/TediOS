@@ -1,0 +1,143 @@
+# SQLite
+
+[SQLite](https://sqlite.org) is a database in one file: tables, indexes, transactions and SQL. `SQLITE.BXL` is version 3.55.0, unchanged, with
+the settings and the files of TediOS around it.
+
+## The sql command
+
+```
+sql [file] ["statements"]
+```
+
+- `sql C:\Docs\Shop.db` opens the database, and creates it when it does not exist. Without a file it is in memory, and gone when `sql` exits.
+- Statements end with a `;`, and can take several lines: `...>` asks for the rest. Rows are displayed in columns, cut off with `~` after 40
+  characters.
+- `sql Shop.db "SELECT count(*) FROM orders;"` runs the statements, displays what they give and exits, with exit code 1 when one failed.
+- Ctrl+C stops a statement that takes long, or forgets what was typed.
+
+| Command | What it does |
+|---|---|
+| `.tables` | The names of the tables and views |
+| `.schema [table]` | The statements that made them |
+| `.open <file>` | Opens another database |
+| `.read <file>` | Runs the statements in a file |
+| `.databases` | The file that is open |
+| `.help` | These commands |
+| `.quit`, `.exit` | Exits |
+
+```
+sql> CREATE TABLE p(name TEXT, age INT);
+sql> INSERT INTO p VALUES ('Ann', 31), ('Bob', 4);
+2 rows changed
+sql> SELECT name, age * 2 AS twice FROM p
+   ...> ORDER BY age;
+name  twice
+----  -----
+Bob   8
+Ann   62
+2 rows
+```
+
+## In an application
+
+Name `SQLite` in the `Build.bat` of the application. It uses [CRuntime](CRuntime.md) by itself.
+
+```bat
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" SHOP SQLite
+```
+
+```cpp
+#include "../../../Common/Application/API.h"
+#include "../../../Common/SQLite/sqlite3.h"
+
+extern "C" int ApplicationMain(void)
+{
+	sqlite3 *pDb = NULL;
+	if(sqlite3_open("C:\\AppData\\Shop\\Shop.db", &pDb) != SQLITE_OK)
+	{
+		printf("\n%s", sqlite3_errmsg(pDb));
+		sqlite3_close(pDb);
+		return 1;
+	}
+	sqlite3_exec(pDb, "CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, item TEXT, price REAL);", NULL, NULL, NULL);
+
+	sqlite3_stmt *pInsert = NULL;
+	sqlite3_prepare_v2(pDb, "INSERT INTO orders(item, price) VALUES (?, ?)", -1, &pInsert, NULL);
+	sqlite3_bind_text(pInsert, 1, "Tea", -1, SQLITE_STATIC);
+	sqlite3_bind_double(pInsert, 2, 3.5);
+	sqlite3_step(pInsert);
+	sqlite3_finalize(pInsert);
+
+	sqlite3_stmt *pSelect = NULL;
+	sqlite3_prepare_v2(pDb, "SELECT item, price FROM orders", -1, &pSelect, NULL);
+	while(sqlite3_step(pSelect) == SQLITE_ROW)
+	{
+		printf("\n%s costs %s", sqlite3_column_text(pSelect, 0), sqlite3_column_text(pSelect, 1));
+	}
+	sqlite3_finalize(pSelect);
+	sqlite3_close(pDb);
+	return 0;
+}
+```
+
+The whole C API of SQLite is there, see [its documentation](https://sqlite.org/cintro.html). Paths are those of TediOS, and can be relative to the
+current directory. `":memory:"` is a database in memory.
+
+- Many changes go much faster in one transaction: 10,000 rows take 0.1 seconds with `BEGIN` and `COMMIT` around them, while each transaction of
+  its own takes about 20 ms.
+- Use `?` and `sqlite3_bind_...()` for values, never text put together with `sprintf()`: a `'` in a value would end the text. `sqlite3_mprintf()`
+  has `%Q`, which quotes a text.
+
+## What is there
+
+| Part | |
+|---|---|
+| SQL | Everything of SQLite: joins, views, triggers, window functions, common table expressions, `UPSERT`, `RETURNING`, `VACUUM`, `ATTACH` |
+| [JSON](https://sqlite.org/json1.html) | `json_extract()`, `->>`, `json_object()` and the others |
+| [FTS5](https://sqlite.org/fts5.html) | Searching for words in text: `CREATE VIRTUAL TABLE f USING fts5(body)` |
+| [R*Tree](https://sqlite.org/rtree.html) | Searching in areas |
+| [Math functions](https://sqlite.org/lang_mathfunc.html) | `sqrt()`, `pow()`, `sin()`, `log()` and the others |
+| Dates | `date('now')` and the others are in UTC, from the clock and the time zone of [Preferences.yaml](../API/Preferences.md) |
+
+## What is different
+
+`Source/Common/SQLite/SQLite.c` has the settings, and `SQLiteFiles.cpp` how SQLite uses files on TediOS: its VFS.
+
+| | Why |
+|---|---|
+| One connection has a database at a time | TediOS opens a file for writing only once, and then not for reading. Another connection gets `SQLITE_BUSY`, "database is locked", when it opens the file, also in another process. Close it when you are done |
+| One thread uses a connection | `SQLITE_THREADSAFE` is 0. Each thread can have its own connection, to another file |
+| No WAL | `PRAGMA journal_mode = WAL` needs memory that processes share. The journal is a file next to the database, like `Shop.db-journal`, which is gone after the transaction |
+| Temporary tables are in memory | `SQLITE_TEMP_STORE` is 3: there is no directory for temporary files |
+| No `localtime` | SQLite does not know the time zone. `datetime('now')` is UTC |
+| No extensions from files | `load_extension()` is left out |
+| Files up to 4 GB | Like every file on TediOS |
+| "text" is a name | `SQLITE_DQS` is 0: text is between single quotes, as in other databases. `"text"` is the name of a column or a table |
+
+### When the power goes out
+
+TediOS writes to the disk before a write returns, so `xSync()` has nothing to do: what SQLite wrote is on the disk. When the power goes out in the
+middle of a transaction, the journal is still there. The next connection that opens the database finds it, and puts the database back as it was
+before the transaction. Then the journal is gone.
+
+`sqltest power C:\Power.db` commits transactions until it is stopped. Turning off a virtual machine while it runs, and starting it again, must give
+`ok` and `1`:
+
+```
+sql C:\Power.db "PRAGMA integrity_check; SELECT count(*) = (SELECT total FROM s) FROM r;"
+```
+
+A journal that is only a header may stay behind when the power went out before the database was changed. SQLite sees that it has nothing to undo,
+and the next transaction replaces it.
+
+## Tests
+
+`sqltest` runs 214 tests, in memory and in `AppData\SQLTest`: values and the [C functions](CRuntime.md) under them, queries, a deep expression,
+transactions and rollback, a second connection, 5 MB of blobs and `VACUUM`, a transaction over two files, a process that exits in the middle of a
+transaction, and a stack that grows. It displays the ones that fail, and how long the slow ones took.
+
+## A newer version
+
+Download the amalgamation from [sqlite.org](https://sqlite.org/download.html), and replace `Source/Common/SQLite/Original/sqlite3.c` and
+`Source/Common/SQLite/sqlite3.h` with its files. A new function of C that it needs is a link error: add it to [CRuntime](CRuntime.md). Then run
+`sqltest`.

@@ -280,7 +280,8 @@ enum SYSCALLNUMBER {
 #define MEMORY_PAGE_SIZE		4096u
 #define PROCESS_IMAGE_ADDRESS	0x8000000000ull	//512 GB. The application. Must match link.ld of the application.
 #define PROCESS_LIMIT_ADDRESS	0x8010000000ull	//The stack is right below this address.
-#define PROCESS_STACK_SIZE		0x00010000u
+#define PROCESS_STACK_SIZE		0x00010000u	//What the stack of the first thread starts with.
+#define PROCESS_STACK_MAX		0x00800000u	//It grows when it is used, up to this. Other threads have the stack they were given.
 #define PROCESS_LIBRARY_ADDRESS	PROCESS_LIMIT_ADDRESS	//The libraries. Code can only reach what is at most 2 GB away.
 #define PROCESS_LIBRARY_LIMIT	0x8070000000ull
 #define PROCESS_HEAP_ADDRESS	0x8080000000ull

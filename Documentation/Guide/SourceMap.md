@@ -63,6 +63,8 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 | `DiskTools` | `DiskChecker` finds and repairs problems on a disk, and knows which file has each block | [Checking a disk](../Kernel/SFS-Format.md#checking-a-disk) |
 | `TextUI` | `TextScreen`, the base of full screen applications in text mode: buttons, boxes and a progress bar, like the tools of MS-DOS | [scandisk](Applications.md#scandisk), [defrag](Applications.md#defrag) |
 | `Zip`, `Zlib` | Zip files. [zlib](https://zlib.net/) is from others, unchanged | [Zip](../Libraries/Zip.md) |
+| `SQLite` | Databases. `Original` is [SQLite](https://sqlite.org) from others, unchanged, `SQLite.c` has the settings and `SQLiteFiles.cpp` the files of TediOS | [SQLite](../Libraries/SQLite.md) |
+| `CRuntime` | The C functions and headers that `.c` files from others need | [CRuntime](../Libraries/CRuntime.md) |
 | `Game` | What games need | [Game](../Libraries/Game.md) |
 | `Game3D` | 3D objects | [Game3D](../Libraries/Game3D.md) |
 | `Cards` | Card games for one player | [Cards](../Libraries/Cards.md) |

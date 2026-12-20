@@ -112,7 +112,13 @@ extern "C" void ISR_FaultHandler(struct regs *r)
 		{
 			const uintptr_t uFaultAddress = Paging_FaultAddress(); //CR2 belongs to this CPU.
 			Scheduler::MoveToFirstCpu();
-			CrashProcess((const char *)gsISR_Msssages[r->int_no], r, uFaultAddress); //Does not return.
+			//A page that is not there, below the stack: the stack grows, and the instruction runs again.
+			const bool bStack = (r->int_no == INT_PAGE_FAULT) && !(r->err_code & 1) && Paging_IsStackRoom(uFaultAddress);
+			if(bStack && GrowProcessStack(uFaultAddress))
+			{
+				return;
+			}
+			CrashProcess(bStack ? "Stack Overflow" : (const char *)gsISR_Msssages[r->int_no], r, uFaultAddress); //Does not return.
 		}
 		Smp::StopOthers();
 

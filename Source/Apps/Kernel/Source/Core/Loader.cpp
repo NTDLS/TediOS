@@ -310,6 +310,7 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	strcpy(pProcess->sDirectory, pCreator->sDirectory);
 	memcpy(pProcess->sEnvironment, pCreator->sEnvironment, ENV_MAX_SIZE);
 	pProcess->uHeapEnd = PROCESS_HEAP_ADDRESS;
+	pProcess->uStackStart = PROCESS_LIMIT_ADDRESS - PROCESS_STACK_SIZE;
 
 	const uint uResult = PrepareMemory(pProcess);
 	if(uResult != PROCESS_EXITED)
@@ -663,7 +664,8 @@ uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 				pInfo->uCpu = pThread->uCpu;
 			}
 		}
-		pInfo->uMemory = pProcess->Image.Header.uMemoryBytes + Libraries::PrivateBytes(&pProcess->Libraries) + PROCESS_STACK_SIZE
+		pInfo->uMemory = pProcess->Image.Header.uMemoryBytes + Libraries::PrivateBytes(&pProcess->Libraries)
+			+ (PROCESS_LIMIT_ADDRESS - pProcess->uStackStart)
 			+ (pProcess->uHeapEnd - PROCESS_HEAP_ADDRESS) + pProcess->uWindowBytes;
 		CopyText(pInfo->sPath, pProcess->sPath, PROCESSINFO_PATH);
 	}
@@ -804,10 +806,25 @@ uintptr_t GrowProcessHeap(uint uPages)
 	return (pProcess == &gKernelProcess) ? 0 : Paging_GrowHeap(pProcess->pDirectory, &pProcess->uHeapEnd, uPages);
 }
 
+bool GrowProcessStack(uintptr_t uAddress)
+{
+	PROCESS *pProcess = CurrentProcess();
+	return pProcess != &gKernelProcess && Paging_GrowStack(pProcess->pDirectory, &pProcess->uStackStart, uAddress);
+}
+
+//A system call can get a buffer on the stack, below the pages that it has so far.
 bool IsProcessRange(uintptr_t uAddress, uintptr_t uBytes, bool bWrite)
 {
 	PROCESS *pProcess = CurrentProcess();
-	return pProcess != &gKernelProcess && Paging_IsProcessRange(pProcess->pDirectory, uAddress, uBytes, bWrite);
+	if(pProcess == &gKernelProcess)
+	{
+		return false;
+	}
+	if(uAddress < pProcess->uStackStart && uBytes <= PROCESS_STACK_MAX && uAddress + uBytes <= PROCESS_LIMIT_ADDRESS)
+	{
+		(void)Paging_GrowStack(pProcess->pDirectory, &pProcess->uStackStart, uAddress);
+	}
+	return Paging_IsProcessRange(pProcess->pDirectory, uAddress, uBytes, bWrite);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
