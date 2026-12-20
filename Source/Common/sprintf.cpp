@@ -80,7 +80,7 @@ static void AddText(TEXTOUTPUT *pOut, const char *sText)
 /*
 	Formats text of any length, and passes it to Writer in one or more pieces. Returns the length of all of them.
 
-	Supports: %s %c %d %l %u %x %X %f %%
+	Supports: %s %c %d %l %u %x %X %p %f %%
 	%.2f sets the number of decimal places (15 at most). %8u and %08u set the minimum width of a number, also for %d, %x
 	and %X.
 */
@@ -151,7 +151,7 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 				AddText(&Out, va_arg(args, const char *));
 				break;
 			case 'c':
-				AddChar(&Out, va_arg(args, char));
+				AddChar(&Out, (char)va_arg(args, int));
 				break;
 			case 'd':
 			case 'l':
@@ -167,10 +167,26 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 				(void)HexToText(va_arg(args, uint), sValue, *sFormat == 'X');
 				AddPadded(&Out, sValue, iMinWidth, cPadWith);
 				break;
+			case 'p':
+			{
+				//At least 8 digits, and 16 if the address does not fit in them. In two parts, HexToText() takes 32 bits.
+				const uintptr_t uAddress = (uintptr_t)va_arg(args, void *);
+				const uint uHigh = (uint)(uAddress >> 16 >> 16);
+				if(uHigh)
+				{
+					(void)HexToText(uHigh, sValue, true);
+					AddPadded(&Out, sValue, 8, '0');
+				}
+				(void)HexToText((uint)uAddress, sValue, true);
+				AddPadded(&Out, sValue, 8, '0');
+				break;
+			}
+#ifndef KERNEL //It has no floating point.
 			case 'f':
 				ftoa(va_arg(args, double), iDecPlaces, sValue);
 				AddText(&Out, sValue);
 				break;
+#endif
 			case '\0':
 				sFormat--; //The text ends with a %, do not read past its end.
 				break;

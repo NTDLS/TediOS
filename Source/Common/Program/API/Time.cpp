@@ -43,19 +43,19 @@ static const char months[13][10] = {
 
 void GetTime(SystemTime *pOut)
 {
-	SysCall(SYS_TIME_GETTIME, (uint)pOut);
+	SysCall(SYS_TIME_GETTIME, (uintptr_t)pOut);
 }
 
 void GetDate(SystemDate *pOut)
 {
-	SysCall(SYS_TIME_GETDATE, (uint)pOut);
+	SysCall(SYS_TIME_GETDATE, (uintptr_t)pOut);
 }
 
 void PrintTime(void)
 {
     SystemTime ST;
 
-    SysCall(SYS_TIME_GETTIME, (uint)&ST);
+    SysCall(SYS_TIME_GETTIME, (uintptr_t)&ST);
 
     if(ST.Hour < 10) printf("0");
 	if((ST.Hour % 12) == 0)
@@ -93,7 +93,7 @@ void PrintDate(void)
 {
 	SystemDate date;
 
-	SysCall(SYS_TIME_GETDATE, (uint)&date);
+	SysCall(SYS_TIME_GETDATE, (uintptr_t)&date);
 
 	printf("%s, %s %d, %d",
         days[date.Day],

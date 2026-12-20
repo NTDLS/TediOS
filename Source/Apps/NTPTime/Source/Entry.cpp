@@ -19,7 +19,7 @@
 
 #define NTP_PORT			123
 #define NTP_PACKET_SIZE		48
-#define NTP_TO_UNIX			2208988800ul	//Seconds from 1900 to 1970.
+#define NTP_TO_UNIX			2208988800u	//Seconds from 1900 to 1970.
 #define NTP_TIMEOUT			3000
 #define NTP_TRIES			3
 

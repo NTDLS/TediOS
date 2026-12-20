@@ -5,8 +5,9 @@
 /*
     The contract between the kernel and the programs it runs.
 
-    A program calls the kernel with "int 0x80":
-        EAX = SYS_* number, EBX/ECX/EDX/ESI/EDI = parameters, result is returned in EAX.
+    A program calls the kernel with the instruction "syscall":
+        EAX = SYS_* number, RSI/RDX/R10/R8/R9 = parameters, result is returned in RAX. RCX and R11 are lost, the processor
+        uses them. SysCall() in Start.asm of the program does this.
 
     Programs run in user mode (ring 3), which gives these rules:
         - The kernel never calls back into a program.
@@ -22,13 +23,12 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			31
-#define SYSCALL_INTERRUPT		0x80
-#define SYSCALL_INVALID			0xFFFFFFFFul //Returned for an unknown SYS_* number.
-#define PIPE_TIMEOUT			0xFFFFFFFFul //SYS_PIPE_READ
-#define PIPE_ERROR				0xFFFFFFFEul
+#define SYSCALL_VERSION			33
+#define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
+#define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
+#define PIPE_ERROR				0xFFFFFFFEu
 #define PIPE_MAX_INPUT			(16 * 1024 * 1024)
-#define WAIT_FOREVER			0xFFFFFFFFul //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
+#define WAIT_FOREVER			0xFFFFFFFFu //A timeout, for SYS_PROGRAM_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -182,8 +182,9 @@ enum SYSCALLNUMBER {
 
 	//Threads of a program. They share its memory, files and console, and run on all CPUs at once. Use CreateThread()
 	//	and the MUTEX and EVENT of "Common/Program/API.h", which only make these calls when a thread has to wait.
-	SYS_THREAD_CREATE,			//(uint uEntryAddress, uint uStackAddress, uint *pId) -> bool. The thread starts at the
-								//	entry address with esp at the stack address. The program provides the stack.
+	SYS_THREAD_CREATE,			//(void *pEntry, void *pStack, void *pArgument, uint *pId) -> bool. The thread starts at
+								//	the entry address, with rsp at the stack address and the argument in rdi, like a function
+								//	that was called with it. The program provides the stack.
 	SYS_THREAD_EXIT,			//(int iExitCode), ends this thread. The program ends when its last thread did, or when
 								//	any thread calls SYS_PROGRAM_EXIT or crashes.
 	SYS_THREAD_WAIT,			//(uint uId, uint uTimeout, int *pExitCode) -> PROGRAMRESULT: PROGRAM_EXITED once the
@@ -253,25 +254,26 @@ enum SYSCALLNUMBER {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Program image header. Every program file starts with this, see Start.asm of the program.
 
-#define PROGRAM_MAGIC			0x49444554ul	//"TEDI"
-#define PROGRAM_LOAD_ADDRESS	0x00180000ul	//Must match link.ld of the program.
-#define PROGRAM_LIMIT_ADDRESS	0x00200000ul	//The memory manager owns everything from here up.
-#define PROGRAM_STACK_SIZE		0x00010000ul	//The stack is at the top of the program area, below PROGRAM_LIMIT_ADDRESS.
+#define PROGRAM_MAGIC			0x49444554u	//"TEDI"
+#define PROGRAM_LOAD_ADDRESS	0x00200000u	//Must match link.ld of the program. The kernel is below it.
+#define PROGRAM_LIMIT_ADDRESS	0x00400000u	//The memory manager owns everything from here up.
+#define PROGRAM_STACK_SIZE		0x00010000u	//The stack is at the top of the program area, below PROGRAM_LIMIT_ADDRESS.
 
-#define MEMORY_PAGE_SIZE		4096ul
-#define PROGRAM_HEAP_ADDRESS	0xC0000000ul	//Physical memory is mapped below this address.
-#define PROGRAM_HEAP_LIMIT		0xD8000000ul
+#define MEMORY_PAGE_SIZE		4096u
+#define PROGRAM_HEAP_ADDRESS	0xC0000000u	//Physical memory is mapped below this address.
+#define PROGRAM_HEAP_LIMIT		0xD8000000u
 #define PROGRAM_WINDOWS_ADDRESS	PROGRAM_HEAP_LIMIT	//The pixels of its windows, see SYS_WINDOW_GETPIXELS.
-#define PROGRAM_WINDOWS_LIMIT	0xE0000000ul
+#define PROGRAM_WINDOWS_LIMIT	0xE0000000u
 
 typedef struct _tag_Program_Header {
-	uint uMagic;		//PROGRAM_MAGIC
-	uint uVersion;		//SYSCALL_VERSION the program was built with.
-	uint uLoadAddress;	//PROGRAM_LOAD_ADDRESS
-	uint uBSSAddress;	//End of the data in the file, start of the memory to clear.
-	uint uEndAddress;	//End of the memory used by the program.
-	uint uEntryAddress;	//void Entry(void), must end with SYS_EXIT.
-	uint uFlags;		//PROGRAMFLAG_*
+	uint uMagic;				//PROGRAM_MAGIC. This and the version stay at the start, also when the rest changes.
+	uint uVersion;				//SYSCALL_VERSION the program was built with.
+	uint uFlags;				//PROGRAMFLAG_*
+	uint uReserved;				//0. The addresses are at a multiple of 8.
+	uintptr_t uLoadAddress;		//PROGRAM_LOAD_ADDRESS
+	uintptr_t uBSSAddress;		//End of the data in the file, start of the memory to clear.
+	uintptr_t uEndAddress;		//End of the memory used by the program.
+	uintptr_t uEntryAddress;	//void Entry(void), must end with SYS_EXIT.
 } PROGRAMHEADER, *LPPROGRAMHEADER;
 
 #define PROGRAMFLAG_WINDOWS		0x0001	//It uses the Forms library: it has windows on a desktop, and no text to show.
@@ -668,14 +670,14 @@ typedef struct _tag_Sys_SFS_Disk_Info {
 #define BOOT_DISK_LETTER		'X' //Read-only disk in memory, with the files that the boot loader has loaded.
 #define CD_DISK_LETTER			'D' //Only if there is a CD drive, otherwise a hard disk can have this letter.
 
-#define FILE_ERROR				0xFFFFFFFFul
+#define FILE_ERROR				0xFFFFFFFFu
 
 //Modes of SYS_FILE_OPEN. A file can be open several times for reading, or once for writing.
-#define FILE_READ				0x0001ul
-#define FILE_WRITE				0x0002ul
-#define FILE_CREATE				0x0004ul //Create the file if it does not exist.
-#define FILE_TRUNCATE			0x0008ul //Remove the current contents. Requires FILE_WRITE.
-#define FILE_APPEND				0x0010ul //Start at the end of the file.
+#define FILE_READ				0x0001u
+#define FILE_WRITE				0x0002u
+#define FILE_CREATE				0x0004u //Create the file if it does not exist.
+#define FILE_TRUNCATE			0x0008u //Remove the current contents. Requires FILE_WRITE.
+#define FILE_APPEND				0x0010u //Start at the end of the file.
 
 #define FILE_MAX_NAME			96 //Including the terminating null.
 
@@ -729,8 +731,8 @@ typedef struct _tag_Disk_Info {
 	uint uFree;			//In bytes.
 } SYSDISKINFO, *LPSYSDISKINFO;
 
-#define NET_ERROR				0xFFFFFFFFul
-#define NET_TIMEOUT				0xFFFFFFFEul
+#define NET_ERROR				0xFFFFFFFFu
+#define NET_TIMEOUT				0xFFFFFFFEu
 #define NET_UDP_MAX_DATA		1472 //The most that fits in one Ethernet frame.
 
 typedef struct _tag_Net_Info {

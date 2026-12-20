@@ -28,7 +28,7 @@ void ATADisks::GetADI(ATAATTACHEDINFO *pADI)
 
 		SYSCHANNELINFO Info;
 		memset(&Info, 0, sizeof(Info));
-		SysCall(SYS_ATA_GETCHANNEL, uChannel, (uint)&Info);
+		SysCall(SYS_ATA_GETCHANNEL, uChannel, (uintptr_t)&Info);
 
 		pChannel->uDisks = Info.uDisks;
 		pChannel->uMaxDisks = Info.uMaxDisks;
@@ -60,7 +60,7 @@ void ATADisks::DestroyADI(ATAATTACHEDINFO *pADI)
 
 bool ATADisks::GetDisk(ushort uChannel, ushort uDisk, ATADISKINFO *pOut)
 {
-	return SysCall(SYS_ATA_GETDISK, uChannel, uDisk, (uint)pOut) != 0;
+	return SysCall(SYS_ATA_GETDISK, uChannel, uDisk, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

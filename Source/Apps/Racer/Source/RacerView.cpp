@@ -8,7 +8,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #pragma GCC optimize ("O2")
-#pragma GCC target ("sse2,fpmath=sse")
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
@@ -297,7 +296,7 @@ void RacerView::ReadKeys(float fSeconds)
 	}
 }
 
-__attribute__((force_align_arg_pointer)) void RacerView::OnUpdate(float fSeconds)
+void RacerView::OnUpdate(float fSeconds)
 {
 	this->fClock += fSeconds;
 	if(this->iLoad > 0 && --this->iLoad == 0 && this->iLoadedTrack != this->iTrack)
@@ -467,7 +466,7 @@ void RacerView::WatchCar(const RacerCar *pCar, float fSeconds)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Drawing.
 
-__attribute__((force_align_arg_pointer)) void RacerView::OnRender(Painter *pPainter)
+void RacerView::OnRender(Painter *pPainter)
 {
 	const int iWidth = this->ViewWidth();
 	const int iHeight = this->ViewHeight();

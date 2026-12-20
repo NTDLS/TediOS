@@ -12,7 +12,8 @@ namespace ProgramBuilder
     {
         private static readonly string[] KernelFolders = ["Core", "Drivers", "FileSystems", "Network", "Desktop"];
 
-        private readonly Toolchain _tools;
+        private readonly Toolchain _programTools;
+        private readonly Toolchain _kernelTools;
         private readonly string _commonFolder;
         private readonly string _objectsFolder;
         private readonly string _systemFolder;
@@ -21,9 +22,10 @@ namespace ProgramBuilder
         private readonly List<Job> _assemble = [];
 
         /// <param name="root">The folder of TediOS.</param>
-        public Builder(string root, Toolchain tools)
+        public Builder(string root, Toolchain programTools, Toolchain kernelTools)
         {
-            _tools = tools;
+            _programTools = programTools;
+            _kernelTools = kernelTools;
             _commonFolder = Path.Combine(root, @"Source\Common");
             _objectsFolder = Path.Combine(root, "Obj");
             _systemFolder = Path.Combine(root, "FileSystem");
@@ -101,12 +103,11 @@ namespace ProgramBuilder
             if (target.IsKernel)
             {
                 AddAssembly(target, folder, "start", Path.Combine(target.SourceFolder, @"Core\Start.asm"));
-                AddAssembly(target, folder, "setjmp", Path.Combine(_commonFolder, "setjmp.asm"));
                 AddAssembly(target, folder, "bios", Path.Combine(target.SourceFolder, @"Core\BIOS.asm"));
                 AddAssembly(target, folder, "apstart", Path.Combine(target.SourceFolder, @"Core\ApStart.asm"));
 
-                var objects = KernelFolders.SelectMany(name => AddSources(target.SourceFolder, name, folder));
-                target.Objects.AddRange(SortByName(objects.Concat(AddLibrary(""))));
+                var objects = KernelFolders.SelectMany(name => AddSources(_kernelTools, target.SourceFolder, name, folder));
+                target.Objects.AddRange(SortByName(objects.Concat(AddLibrary(_kernelTools, "KernelCommon", ""))));
             }
             else
             {
@@ -117,10 +118,10 @@ namespace ProgramBuilder
 
                 //From the folder Apps, so that errors say which program they are in.
                 string apps = Path.GetDirectoryName(target.Folder)!;
-                target.Objects.AddRange(SortByName(AddSources(apps, Path.GetRelativePath(apps, target.SourceFolder), folder)));
+                target.Objects.AddRange(SortByName(AddSources(_programTools, apps, Path.GetRelativePath(apps, target.SourceFolder), folder)));
 
                 string[] libraries = ["", @"Program\API", .. target.Libraries];
-                target.Objects.AddRange(SortByName(libraries.SelectMany(AddLibrary)));
+                target.Objects.AddRange(SortByName(libraries.SelectMany(name => AddLibrary(_programTools, "Common", name))));
             }
         }
 
@@ -131,29 +132,38 @@ namespace ProgramBuilder
 
         private void AddAssembly(BuildTarget target, string folder, string name, string source, string defines = "")
         {
+            var tools = GetTools(target);
             string output = Path.Combine(folder, name + ".obj");
             _assemble.Add(new Job
             {
                 Name = source,
-                Program = _tools.Assembler,
-                Arguments = $"-f coff {defines}-o \"{output}\" \"{source}\"",
+                Program = tools.Assembler,
+                Arguments = $"{tools.AssemblerOptions} {defines}-o \"{output}\" \"{source}\"",
                 Folder = target.SourceFolder,
                 Output = output
             });
             target.Objects.Add(output);
         }
 
-        /// <summary>A folder in Common, or Common itself without a name. All programs share its objects.</summary>
-        private IEnumerable<string> AddLibrary(string name)
+        private Toolchain GetTools(BuildTarget target)
         {
-            string folder = Path.Combine(_objectsFolder, "Common", name);
+            return target.IsKernel ? _kernelTools : _programTools;
+        }
+
+        /// <summary>
+        /// A folder in Common, or Common itself without a name. All programs share its objects. The kernel has others, which do not
+        /// use the registers of the FPU and SSE.
+        /// </summary>
+        private IEnumerable<string> AddLibrary(Toolchain tools, string objectFolder, string name)
+        {
+            string folder = Path.Combine(_objectsFolder, objectFolder, name);
             Directory.CreateDirectory(folder);
-            return AddSources(_commonFolder, name, folder);
+            return AddSources(tools, _commonFolder, name, folder);
         }
 
         /// <summary>Adds the sources in a folder, and returns their objects.</summary>
         /// <param name="baseFolder">Where the compiler runs: __FILE__ and errors have the path from there.</param>
-        private List<string> AddSources(string baseFolder, string subFolder, string objectFolder)
+        private List<string> AddSources(Toolchain tools, string baseFolder, string subFolder, string objectFolder)
         {
             var objects = new List<string>();
             foreach (string path in Directory.GetFiles(Path.Combine(baseFolder, subFolder)))
@@ -173,8 +183,8 @@ namespace ProgramBuilder
                 _compile[output] = new Job
                 {
                     Name = source,
-                    Program = isC ? _tools.CCompiler : _tools.Compiler,
-                    Arguments = $"-c \"{source}\" {(isC ? _tools.CCompilerOptions : _tools.CompilerOptions)} -MMD -MF \"{ObjectState.GetListPath(output)}\" -o \"{output}\"",
+                    Program = isC ? tools.CCompiler : tools.Compiler,
+                    Arguments = $"-c \"{source}\" {(isC ? tools.CCompilerOptions : tools.CompilerOptions)} -MMD -MF \"{ObjectState.GetListPath(output)}\" -o \"{output}\"",
                     Folder = baseFolder,
                     Output = output
                 };
@@ -187,12 +197,13 @@ namespace ProgramBuilder
         {
             string script = target.IsKernel ? Path.Combine(target.SourceFolder, "link.ld") : Path.Combine(_commonFolder, @"Program\link.ld");
             string output = GetOutput(target);
+            var tools = GetTools(target);
             var objects = target.Objects.Select(path => $"\"{Path.GetRelativePath(_objectsFolder, path)}\"");
             return new Job
             {
                 Name = target.Name,
-                Program = _tools.Linker,
-                Arguments = $"-T \"{script}\" -o \"{output}\" {string.Join(' ', objects)}",
+                Program = tools.Linker,
+                Arguments = $"{tools.LinkerOptions} -T \"{script}\" -o \"{output}\" {string.Join(' ', objects)}",
                 Folder = _objectsFolder,
                 Output = output
             };

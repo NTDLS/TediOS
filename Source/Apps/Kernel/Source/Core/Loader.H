@@ -27,11 +27,11 @@ typedef struct _tag_Process {
 	uint uConsole;						//See Consoles.h, 0 for the one of the shell.
 	uint uDesktop;						//See "Desktop/Desktops.h", 0 if it is on none. From the program that started it.
 	bool bStarted;						//With SYS_PROGRAM_START: nobody waits to free it, the reaper does.
-	uint *pDirectory;					//Its address space, see Paging.H.
-	uint uHeapEnd;
+	PAGEENTRY *pDirectory;					//Its address space, see Paging.H.
+	uintptr_t uHeapEnd;
 	uint uWindowBytes;			//Of the pixels of its windows, see Desktops.cpp.
-	uint uEntryAddress;
-	uint uImageEndAddress;
+	uintptr_t uEntryAddress;
+	uintptr_t uImageEndAddress;
 	char sPath[PROGRAM_MAX_PATH];
 	char sArguments[PROGRAM_MAX_ARGUMENTS];
 	char sFolder[PROGRAM_MAX_PATH];		//A program starts in the folder of the one that started it.
@@ -81,11 +81,11 @@ void InterruptProgram(PROCESS *pProcess);
 PROCESS *FindProcess(uint uId);	//NULL if no program has that id.
 
 //The threads of the running program, see SYS_THREAD_*.
-bool CreateProgramThread(uint uEntryAddress, uint uStackAddress, uint *pId);
+bool CreateProgramThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId);
 void ExitProgramThread(int iExitCode);	//Does not return.
 uint WaitProgramThread(uint uId, uint uTimeout, int *pExitCode);
-uint WaitOnAddress(uint uAddress, uint uExpected, uint uTimeout); //WAITON_*
-void WakeAddress(uint uAddress);
+uint WaitOnAddress(uintptr_t uAddress, uint uExpected, uint uTimeout); //WAITON_*
+void WakeAddress(uintptr_t uAddress);
 
 //Copies the arguments of the running program.
 void GetProgramArguments(char *sOut, uint uMaxSize);
@@ -103,18 +103,18 @@ void GetProgramFolder(char *sOut, uint uMaxSize);
 bool SetProgramFolder(const char *sPath);
 
 //Ends the running program because of an error. Does not return, RunProgram() returns PROGRAM_CRASHED.
-void CrashProgram(const char *sReason, struct regs *r, uint uFaultAddress); //The address for a page fault.
+void CrashProgram(const char *sReason, struct regs *r, uintptr_t uFaultAddress); //The address for a page fault.
 
 //Ends the running program because it asked for it. Does not return, RunProgram() returns PROGRAM_EXITED.
 void ExitProgram(int iExitCode);
 
 //Adds pages to the heap of the running program, see SYS_MEM_GROWHEAP.
-uint GrowProgramHeap(uint uPages);
+uintptr_t GrowProgramHeap(uint uPages);
 
 //Does the running program have access to all of this memory?
-bool IsProgramRange(uint uAddress, uint uBytes);
+bool IsProgramRange(uintptr_t uAddress, uintptr_t uBytes);
 
-extern "C" void StartUserMode(uint uEntryAddress, uint uStackAddress); //Exists in "Start.asm". Does not return.
+extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument); //Exists in "Start.asm". Does not return.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

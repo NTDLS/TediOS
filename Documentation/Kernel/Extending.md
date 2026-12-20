@@ -12,8 +12,9 @@
   pattern. `Delay()` is only for microseconds that a device needs.
 - **Never trust a pointer of a program.** Check all of it before using it. Copy what is used more than once: another thread of the program can
   change it meanwhile.
-- **A stack is 16 KB.** Large buffers go on the heap, or are `static` where a lock keeps others out.
+- **A stack is 32 KB**, and that of some kernel threads 16 KB. Large buffers go on the heap, or are `static` where a lock keeps others out.
 - **There are no constructors of globals.** Objects are made with `calloc()` in `main()`, and have an `Initialize()`.
+- **No `float` or `double`.** Their registers belong to the program that called the kernel. The compiler refuses them.
 - Memory from `malloc()` can be `NULL`. `new` does not exist in the kernel.
 
 ## A new system call
@@ -42,7 +43,7 @@
    ```cpp
    bool GetUptime(SYSUPTIME *pOut)
    {
-   	return SysCall(SYS_TIME_GETUPTIME, (uint)pOut) != 0;
+   	return SysCall(SYS_TIME_GETUPTIME, (uintptr_t)pOut) != 0;
    }
    ```
 
@@ -51,8 +52,21 @@
 
 The kernel only fills in buffers of the caller. It never returns a pointer to its own data, and never calls a program.
 
+In the kernel, `uP1` to `uP5` are `uintptr_t`, as they can be addresses. Never keep an address in a `uint`.
+
 Before adding one, look whether the program library can do it with what there is. `Mutex`, for example, only calls the kernel when a thread has to
 wait.
+
+## Physical addresses
+
+Devices, page tables and the BIOS use physical addresses, the kernel uses pointers. `Paging.H` has the functions between them. Use these and not
+a cast, so that only one place knows where the memory is:
+
+| Function | For |
+|---|---|
+| `PhysicalToPointer(uPhysicalAddress)` | Memory that the BIOS or a table of the hardware points at |
+| `PointerToPhysical(pMemory)` | The entry of a page table, CR3 |
+| `DeviceAddress(pMemory)` | A buffer that a device reads or writes by itself. 32 bits, that is all the devices take |
 
 ## A new network card
 

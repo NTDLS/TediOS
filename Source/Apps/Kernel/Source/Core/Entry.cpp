@@ -85,7 +85,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		Smp::DropBiosInterrupts(); //Also before paging, and after the IDT.
 		CriticalInit("Paging", Paging_Install()); //After the ISRs, so that mistakes are reported.
 		CriticalInit("IRQ", IRQ_Install());
-		CriticalInit("SysCall", SysCall_Install());
+		SysCall_InstallCpu();
 		CriticalInit("Timer", Timer_Install());
 		CriticalInit("Scheduler", Scheduler::Initialize());
 		CriticalInit("Consoles", Consoles::StartSwitching());
@@ -201,7 +201,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		BeginInitText(&IST, "Shell");
 		VisualSpin(2);
 
-		if((uint)&_end > PROGRAM_LOAD_ADDRESS)
+		if((uintptr_t)&_end > PROGRAM_LOAD_ADDRESS)
 		{
 			BSOD("The kernel is too large, it overlaps the program area.");
 		}

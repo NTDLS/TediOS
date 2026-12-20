@@ -20,33 +20,33 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define ONEKILOBYTE                       1024ul
-#define ONEMEGABYTE                    1048576ul
-#define ONEGIGABYTE                 1073741824ul
+#define ONEKILOBYTE                       1024u
+#define ONEMEGABYTE                    1048576u
+#define ONEGIGABYTE                 1073741824u
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //BOKS Memory Manager Defines:
-#define MEMORY_MANAGER_PAGE_SIZE		128ul    //Memory allocation granularity.
+#define MEMORY_MANAGER_PAGE_SIZE		128u    //Memory allocation granularity.
 
-#define MEMORY_SEARCH_SIZES				26ul     //Powers of two, up to 4 GB of pages. See MemoryManager::FindFree().
+#define MEMORY_SEARCH_SIZES				26u     //Powers of two, up to 4 GB of pages. See MemoryManager::FindFree().
 
-#define MEMORY_PAGE_ATTRIB_USED			0x0001ul //Pages that are allocated.
-#define MEMORY_PAGE_ATTRIB_ENDOFCHAIN	0x0002ul //Pages that are the tail of a "chain" of pages.
-#define MEMORY_PAGE_ATTRIB_MANAGER		0x0004ul //Pages that are used by the memory manager itsself.
-#define MEMORY_PAGE_ATTRIB_HARDWARE		0x0010ul //Pages that are reserved by various peices of hardware.
-#define MEMORY_PAGE_ATTRIB_POTECTED		0x0020ul
-#define MEMORY_PAGE_ATTRIB_PROGRAM		0x0040ul //Pages that are in use by a program.
-#define MEMORY_PAGE_ATTRIB_RESERVED_3	0x0080ul //Reserved
-#define MEMORY_PAGE_ATTRIB_RESERVED_4	0x0100ul //Reserved
+#define MEMORY_PAGE_ATTRIB_USED			0x0001u //Pages that are allocated.
+#define MEMORY_PAGE_ATTRIB_ENDOFCHAIN	0x0002u //Pages that are the tail of a "chain" of pages.
+#define MEMORY_PAGE_ATTRIB_MANAGER		0x0004u //Pages that are used by the memory manager itsself.
+#define MEMORY_PAGE_ATTRIB_HARDWARE		0x0010u //Pages that are reserved by various peices of hardware.
+#define MEMORY_PAGE_ATTRIB_POTECTED		0x0020u
+#define MEMORY_PAGE_ATTRIB_PROGRAM		0x0040u //Pages that are in use by a program.
+#define MEMORY_PAGE_ATTRIB_RESERVED_3	0x0080u //Reserved
+#define MEMORY_PAGE_ATTRIB_RESERVED_4	0x0100u //Reserved
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Generic Memory Manager Defines:
 
-#define MAX_MEMORY                  4294967296ul // Max memory supported by the OS.
-#define BASE_MEMORY_ADDRESS            4194304ul // Base of the manager memory (4 megabyte barrier).
-#define SHADOW_RAM                      393216ul // 384k Shadow RAM.
-#define BIOS_AND_VIDEO_MEMORY_START   0x0a0000ul //  (655,360) - BIOS & Video physical memory position on a PC.
-#define BIOS_AND_VIDEO_MEMORY_END     0x100000ul //(1,048,576) - BIOS & Video physical memory position on a PC.
+#define MAX_MEMORY                  4294967296u // Max memory supported by the OS.
+#define BASE_MEMORY_ADDRESS            4194304u // Base of the manager memory (4 megabyte barrier).
+#define SHADOW_RAM                      393216u // 384k Shadow RAM.
+#define BIOS_AND_VIDEO_MEMORY_START   0x0a0000u //  (655,360) - BIOS & Video physical memory position on a PC.
+#define BIOS_AND_VIDEO_MEMORY_END     0x100000u //(1,048,576) - BIOS & Video physical memory position on a PC.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -69,16 +69,16 @@ typedef struct _tag_Memory_Manager_Info {
 	uint uCount;		//The total number of memory manager pages (([Total Mamory] - [Kernel Reserved]) / [Allocation Granularity]).
 	uint uManagerPages;	//The number of pages reserved my the memory manager for its internal use.
 	uint uSize;			//Number of bytes in each page.
-	uint uBaseAddress;	//The base address for all allocations.
+	uintptr_t uBaseAddress;	//The base address for all allocations.
 } MEMORYMANAGERPAGES, *LPMEMORYMANAGERPAGES;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 class MemoryManager {
 public:
-	void *Alloc(uint uBytes);
-	void *AllocZ(uint uElementCount, uint uElementSize);
-	void *ReAlloc(void *pAddress, uint uTotalBytes);
+	void *Alloc(size_t uBytes);
+	void *AllocZ(size_t uElementCount, size_t uElementSize);
+	void *ReAlloc(void *pAddress, size_t uTotalBytes);
 	bool Free(void *pAddress);
 
 	bool Initialize(const BOOTINFO *pBoot);
@@ -103,9 +103,9 @@ private:
 	void *ProtectRange(uint uStartAddress, uint uLength);
 	uint FindFree(uint uRequired, uint uAlignment);
 
-	void *Alloc(uint uBytes, uint uAttributes);
-	void *AllocZ(uint uElementCount, uint uElementSize, uint uAttributes);
-	void *ReAlloc(void *pAddress, uint uTotalBytes, uint uAttributes);
+	void *Alloc(size_t uBytes, uint uAttributes);
+	void *AllocZ(size_t uElementCount, size_t uElementSize, uint uAttributes);
+	void *ReAlloc(void *pAddress, size_t uTotalBytes, uint uAttributes);
 
 	byte *pBaseMemAddress;		//Base of system memory.
 	byte *pKernelEndAddress;

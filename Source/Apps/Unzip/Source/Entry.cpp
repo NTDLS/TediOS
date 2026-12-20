@@ -49,7 +49,7 @@ static int List(ZipReader *pZip)
 		printf("  %04u-%02u-%02u %02u:%02u  %s%s\n", pTime->uYear, pTime->uMonth, pTime->uDay, pTime->uHour, pTime->uMinute,
 			Entry.sName, Entry.bPassword ? " (password)" : "");
 	}
-	const bool bLarge = (uTotal > 0xFFFFFFFFul);
+	const bool bLarge = (uTotal > 0xFFFFFFFFu);
 	printf("%u files, %u %s\n", uFiles, (uint)(bLarge ? (uTotal >> 20) : uTotal), bLarge ? "MB" : "bytes");
 	return 0;
 }

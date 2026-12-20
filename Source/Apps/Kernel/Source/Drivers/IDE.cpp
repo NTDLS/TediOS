@@ -17,6 +17,7 @@
 
 #include "../Core/IRQ.H"
 #include "../Core/MemoryManager.h"
+#include "../Core/Paging.H"
 #include "../Core/Ports.h"
 #include "../Core/Scheduler.h"
 
@@ -115,8 +116,8 @@ static void FindBusMaster(void)
 		}
 		return;
 	}
-	gDmaBuffer = (byte *)(((uint)pBlock + IDE_DMA_BYTES - 1) & ~(IDE_DMA_BYTES - 1));
-	gDmaTable = (volatile PRDENTRY *)(((uint)pTable + 7) & ~7ul);
+	gDmaBuffer = (byte *)(((uintptr_t)pBlock + IDE_DMA_BYTES - 1) & ~(uintptr_t)(IDE_DMA_BYTES - 1));
+	gDmaTable = (volatile PRDENTRY *)(((uintptr_t)pTable + 7) & ~(uintptr_t)7);
 
 	PCI::Enable(&Controller, PCI_COMMAND_IO | PCI_COMMAND_BUSMASTER);
 	gChannels[0].uBusMaster = uBusMaster;
@@ -213,14 +214,14 @@ bool IDE::DmaCommand(uint uChannel, uchar uCommand, bool bToDrive, uint uBytes)
 	const ushort uBusMaster = pChannel->uBusMaster;
 	const uchar uDirection = bToDrive ? 0 : BM_TO_MEMORY;
 
-	gDmaTable->uAddress = (uint)gDmaBuffer;
+	gDmaTable->uAddress = DeviceAddress(gDmaBuffer);
 	gDmaTable->uBytes = (uBytes >= IDE_DMA_BYTES) ? 0 : uBytes;
 	gDmaTable->uFlags = PRD_LAST;
 	BARRIER(); //The table and the data must be in memory before the controller starts.
 
 	outportb(uBusMaster + BM_COMMAND, 0);
 	outportb(uBusMaster + BM_STATUS, inportb(uBusMaster + BM_STATUS) | BM_INTERRUPT | BM_ERROR);
-	outportl(uBusMaster + BM_TABLE, (uint)gDmaTable);
+	outportl(uBusMaster + BM_TABLE, DeviceAddress(gDmaTable));
 	outportb(uBusMaster + BM_COMMAND, uDirection);
 	outportb(pChannel->uBase + PORT_ATA_COMMAND, uCommand);
 	outportb(uBusMaster + BM_COMMAND, uDirection | BM_START);

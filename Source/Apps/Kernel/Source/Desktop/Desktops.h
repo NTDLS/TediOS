@@ -36,7 +36,7 @@ namespace Desktops {
 	bool SetState(uint uWindow, uint uState);
 	bool SetTitle(uint uWindow, const char *sTitle);
 	bool Activate(uint uWindow);
-	uint GetPixels(uint uWindow); //Where the program has them.
+	uintptr_t GetPixels(uint uWindow); //Where the program has them.
 	bool Draw(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight);
 	bool WaitEvent(WINDOWEVENT *pOut, uint uTimeout);
 

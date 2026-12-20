@@ -18,19 +18,19 @@
 
 uint RunProgram(const char *sPath, const char *sArguments)
 {
-	return SysCall(SYS_PROGRAM_RUN, (uint)sPath, (uint)sArguments);
+	return SysCall(SYS_PROGRAM_RUN, (uintptr_t)sPath, (uintptr_t)sArguments);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 uint StartProgram(const char *sPath, const char *sArguments, uint *pId)
 {
-	return SysCall(SYS_PROGRAM_START, (uint)sPath, (uint)sArguments, (uint)pId);
+	return SysCall(SYS_PROGRAM_START, (uintptr_t)sPath, (uintptr_t)sArguments, (uintptr_t)pId);
 }
 
 uint WaitProgram(uint uId, uint uTimeout, int *pExitCode)
 {
-	return SysCall(SYS_PROGRAM_WAIT, uId, uTimeout, (uint)pExitCode);
+	return SysCall(SYS_PROGRAM_WAIT, uId, uTimeout, (uintptr_t)pExitCode);
 }
 
 bool KillProgram(uint uId)
@@ -45,7 +45,7 @@ bool ShowProgram(uint uId)
 
 uint ListPrograms(PROGRAMINFO *pOut, uint uMaxCount)
 {
-	return SysCall(SYS_PROGRAM_LIST, (uint)pOut, uMaxCount);
+	return SysCall(SYS_PROGRAM_LIST, (uintptr_t)pOut, uMaxCount);
 }
 
 uint GetProgramId(void)
@@ -68,7 +68,7 @@ bool IsWindowProgram(const char *sPath)
 const char *GetArguments(void)
 {
 	static char sArguments[PROGRAM_MAX_ARGUMENTS];
-	SysCall(SYS_PROGRAM_GETARGUMENTS, (uint)sArguments, sizeof(sArguments));
+	SysCall(SYS_PROGRAM_GETARGUMENTS, (uintptr_t)sArguments, sizeof(sArguments));
 	return sArguments;
 }
 
@@ -107,7 +107,7 @@ bool NextArgument(const char **sArguments, char *sOut, uint uMaxSize)
 const char *GetProgramPath(void)
 {
 	static char sPath[PROGRAM_MAX_PATH];
-	SysCall(SYS_PROGRAM_GETPATH, (uint)sPath, sizeof(sPath));
+	SysCall(SYS_PROGRAM_GETPATH, (uintptr_t)sPath, sizeof(sPath));
 	return sPath;
 }
 
@@ -116,7 +116,7 @@ const char *GetProgramPath(void)
 const char *GetCurrentFolder(void)
 {
 	static char sFolder[PROGRAM_MAX_PATH];
-	SysCall(SYS_PROGRAM_GETFOLDER, (uint)sFolder, sizeof(sFolder));
+	SysCall(SYS_PROGRAM_GETFOLDER, (uintptr_t)sFolder, sizeof(sFolder));
 	return sFolder;
 }
 
@@ -124,28 +124,28 @@ const char *GetCurrentFolder(void)
 
 bool SetCurrentFolder(const char *sPath)
 {
-	return SysCall(SYS_PROGRAM_SETFOLDER, (uint)sPath) != 0;
+	return SysCall(SYS_PROGRAM_SETFOLDER, (uintptr_t)sPath) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool GetEnv(const char *sName, char *sOut, uint uMaxSize)
 {
-	return SysCall(SYS_ENV_GET, (uint)sName, (uint)sOut, uMaxSize) != 0;
+	return SysCall(SYS_ENV_GET, (uintptr_t)sName, (uintptr_t)sOut, uMaxSize) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool SetEnv(const char *sName, const char *sValue)
 {
-	return SysCall(SYS_ENV_SET, (uint)sName, (uint)sValue) != 0;
+	return SysCall(SYS_ENV_SET, (uintptr_t)sName, (uintptr_t)sValue) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool GetEnvAt(uint uIndex, char *sOut, uint uMaxSize)
 {
-	return SysCall(SYS_ENV_ENUM, uIndex, (uint)sOut, uMaxSize) != 0;
+	return SysCall(SYS_ENV_ENUM, uIndex, (uintptr_t)sOut, uMaxSize) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

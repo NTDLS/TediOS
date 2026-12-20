@@ -485,7 +485,7 @@ bool TextConsole::Initialize(uint uIndex)
 		}
 	}
 	else { //Unsupported.
-		this->pText = (ushort *)0xB0000L; //Monochrome Video Address.
+		this->pText = (ushort *)0xB0000; //Monochrome Video Address.
 		this->uWidth = *(ushort *)0x44A;
 		this->uHeight = *(unsigned char *)0x484 + 1;
 		this->Clear();

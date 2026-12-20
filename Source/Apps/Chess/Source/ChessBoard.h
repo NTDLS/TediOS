@@ -38,8 +38,8 @@ typedef uint MOVE;
 #define MOVE_FROM(uMove)	((int)((uMove) & 0x7F))
 #define MOVE_TO(uMove)		((int)(((uMove) >> 7) & 0x7F))
 #define MOVE_PROMOTE(uMove)	(((uMove) >> 14) & 7)	//The new piece, PIECE_NONE if it is not a promotion.
-#define MOVE_PASSANT		0x00020000ul
-#define MOVE_CASTLE			0x00040000ul
+#define MOVE_PASSANT		0x00020000u
+#define MOVE_CASTLE			0x00040000u
 
 #define CHESS_MAX_MOVES		220		//In one position. More than 218 are not possible.
 #define CHESS_MAX_HISTORY	2048

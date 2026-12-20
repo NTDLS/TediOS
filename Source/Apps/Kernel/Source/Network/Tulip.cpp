@@ -15,6 +15,7 @@
 #include "../../../../Common/STDLib.H"
 
 #include "../Core/MemoryManager.h"
+#include "../Core/Paging.H"
 #include "../Core/Ports.h"
 #include "../Drivers/PCI.h"
 #include "../Drivers/SerialPort.h"
@@ -26,28 +27,28 @@
 
 #define CSR(n)				(gBase + (n) * 8)
 
-#define CSR0_RESET			0x00000001ul
-#define CSR0_BURST_8		0x00000800ul	//Bus transfers of 8 longwords.
-#define CSR5_RX_STOPPED		0x00000100ul
-#define CSR7_RX				0x00000040ul	//Interrupt for a received frame.
-#define CSR7_RX_UNAVAILABLE	0x00000080ul	//And when the ring is full.
-#define CSR7_ABNORMAL		0x00008000ul
-#define CSR7_NORMAL			0x00010000ul
-#define CSR6_START_RX		0x00000002ul
-#define CSR6_START_TX		0x00002000ul
-#define CSR6_FULL_DUPLEX	0x00000200ul
-#define CSR6_PORT_MII		0x00040000ul	//100 Mbit/s, which is all the emulated card supports.
-#define CSR6_STORE_FORWARD	0x00200000ul	//Starts sending only when the whole frame is in the card.
+#define CSR0_RESET			0x00000001u
+#define CSR0_BURST_8		0x00000800u	//Bus transfers of 8 longwords.
+#define CSR5_RX_STOPPED		0x00000100u
+#define CSR7_RX				0x00000040u	//Interrupt for a received frame.
+#define CSR7_RX_UNAVAILABLE	0x00000080u	//And when the ring is full.
+#define CSR7_ABNORMAL		0x00008000u
+#define CSR7_NORMAL			0x00010000u
+#define CSR6_START_RX		0x00000002u
+#define CSR6_START_TX		0x00002000u
+#define CSR6_FULL_DUPLEX	0x00000200u
+#define CSR6_PORT_MII		0x00040000u	//100 Mbit/s, which is all the emulated card supports.
+#define CSR6_STORE_FORWARD	0x00200000u	//Starts sending only when the whole frame is in the card.
 
-#define DESC_OWN			0x80000000ul	//The card owns the descriptor.
-#define RDES0_ERROR			0x00008000ul
-#define RDES0_FIRST			0x00000200ul
-#define RDES0_LAST			0x00000100ul
-#define RDES1_END_OF_RING	0x02000000ul
-#define TDES1_END_OF_RING	0x02000000ul
-#define TDES1_SETUP			0x08000000ul
-#define TDES1_FIRST			0x20000000ul
-#define TDES1_LAST			0x40000000ul
+#define DESC_OWN			0x80000000u	//The card owns the descriptor.
+#define RDES0_ERROR			0x00008000u
+#define RDES0_FIRST			0x00000200u
+#define RDES0_LAST			0x00000100u
+#define RDES1_END_OF_RING	0x02000000u
+#define TDES1_END_OF_RING	0x02000000u
+#define TDES1_SETUP			0x08000000u
+#define TDES1_FIRST			0x20000000u
+#define TDES1_LAST			0x40000000u
 
 #define RX_COUNT			16
 #define TX_COUNT			8
@@ -55,11 +56,11 @@
 #define SETUP_FRAME_SIZE	192
 
 //The serial EEPROM, through CSR9.
-#define SROM_SELECT			0x4800ul	//Serial ROM, read.
-#define SROM_CS				0x0001ul
-#define SROM_CLOCK			0x0002ul
-#define SROM_DATA_IN		0x0004ul	//To the ROM.
-#define SROM_DATA_OUT		0x0008ul	//From the ROM.
+#define SROM_SELECT			0x4800u	//Serial ROM, read.
+#define SROM_CS				0x0001u
+#define SROM_CLOCK			0x0002u
+#define SROM_DATA_IN		0x0004u	//To the ROM.
+#define SROM_DATA_OUT		0x0008u	//From the ROM.
 
 typedef struct _tag_Tulip_Descriptor {
 	volatile uint uStatus;
@@ -260,7 +261,7 @@ static bool SendSetupFrame(const byte *pMac)
 
 static void TulipAcknowledge(void)
 {
-	outportl(CSR(5), inportl(CSR(5)) & 0x0001FFFFul); //The status bits are cleared by writing 1.
+	outportl(CSR(5), inportl(CSR(5)) & 0x0001FFFFu); //The status bits are cleared by writing 1.
 }
 
 static void TulipEnableInterrupts(void)
@@ -285,7 +286,7 @@ bool Tulip_Probe(NETDEVICE *pDevice)
 	outportl(CSR(0), CSR0_BURST_8);
 	Sleep(1);
 	outportl(CSR(7), 0);			//No interrupts until EnableInterrupts().
-	outportl(CSR(5), 0xFFFFFFFFul);	//Clear all status bits.
+	outportl(CSR(5), 0xFFFFFFFFu);	//Clear all status bits.
 
 	if(!ReadMac(pDevice->uMac))
 	{
@@ -305,20 +306,20 @@ bool Tulip_Probe(NETDEVICE *pDevice)
 	//Physical memory is mapped at its own address in the kernel, so pointers are what the card needs.
 	for(uint uDesc = 0; uDesc < RX_COUNT; uDesc++)
 	{
-		gRx[uDesc].uBuffer1 = (uint)(gRxBuffers + uDesc * BUFFER_SIZE);
+		gRx[uDesc].uBuffer1 = DeviceAddress(gRxBuffers + uDesc * BUFFER_SIZE);
 		gRx[uDesc].uControl = BUFFER_SIZE | ((uDesc == RX_COUNT - 1) ? RDES1_END_OF_RING : 0);
 		gRx[uDesc].uStatus = DESC_OWN;
 	}
 	for(uint uDesc = 0; uDesc < TX_COUNT; uDesc++)
 	{
-		gTx[uDesc].uBuffer1 = (uint)(gTxBuffers + uDesc * BUFFER_SIZE);
+		gTx[uDesc].uBuffer1 = DeviceAddress(gTxBuffers + uDesc * BUFFER_SIZE);
 		gTx[uDesc].uControl = (uDesc == TX_COUNT - 1) ? TDES1_END_OF_RING : 0;
 	}
 	gRxNext = 0;
 	gTxNext = 0;
 
-	outportl(CSR(3), (uint)gRx);
-	outportl(CSR(4), (uint)gTx);
+	outportl(CSR(3), DeviceAddress(gRx));
+	outportl(CSR(4), DeviceAddress(gTx));
 	outportl(CSR(6), CSR6_STORE_FORWARD | CSR6_PORT_MII | CSR6_FULL_DUPLEX | CSR6_START_TX);
 	if(!SendSetupFrame(pDevice->uMac))
 	{

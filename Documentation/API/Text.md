@@ -41,14 +41,15 @@ extern "C" int ProgramMain(void)
 |---|---|
 | `%s` | Text. `NULL` becomes `(null)` |
 | `%c` | One character |
-| `%d`, `%l` | `int` or `long` |
+| `%d`, `%l` | `int` |
 | `%u` | `uint` |
 | `%x`, `%X` | Hexadecimal |
+| `%p` | A pointer: 8 hexadecimal digits, or 16 if it does not fit. Cast a `uintptr_t` to `void *` |
 | `%f`, `%.2f` | `double`, with this many decimals. 8 if not given, 15 at most |
 | `%%` | A `%` |
 | `%8u`, `%08u` | A minimum width for a number, with spaces or zeros in front. Not for text |
 
-**Others do not exist**, like `%i`, `%p`, `%lu`, `%lld`, `%-10s`, `%10s` and `%*d`. To line up text, use `PadRight()`. There is no
+**Others do not exist**, like `%i`, `%lu`, `%lld`, `%-10s`, `%10s` and `%*d`. To line up text, use `PadRight()`. There is no
 `sprintf()`, `sscanf()` or `strtok()`.
 
 ## STDLib.H
@@ -60,7 +61,7 @@ extern "C" int ProgramMain(void)
 | `strcat(sTo, sFrom)`, `strncat(sTo, sFrom, uMax)` | Adds at the end |
 | `strcmp(s1, s2)`, `strncmp(s1, s2, uMax)` | Compares. 0 if they are the same |
 | `strcmpi(s1, s2)`, `strnicmp(s1, s2, uMax)` | The same, and capitals do not matter |
-| `memcpy(pTo, pFrom, iBytes)`, `memmove(...)`, `memset(pTo, iByte, uBytes)`, `memsetw(pTo, uValue, iCount)` | Memory. `memmove()` when they overlap, `memsetw()` sets `ushort` values |
+| `memcpy(pTo, pFrom, uBytes)`, `memmove(...)`, `memset(pTo, iByte, uBytes)`, `memsetw(pTo, uValue, iCount)` | Memory. `memmove()` when they overlap, `memsetw()` sets `ushort` values |
 | `memcmp(p1, p2, iBytes)` | Compares memory |
 | `atoi(sText)`, `HexToDec(sText)` | A number from text, and from hexadecimal text |
 | `itoa(iValue, sOut)`, `utoa(uValue, sOut)` | Text from a number. Returns its length |
@@ -127,7 +128,7 @@ and `FarAddress` are for real mode. Nothing uses them.
 
 ## VAList.H
 
-`va_list`, `va_start(args, Last)`, `va_arg(args, Type)` and `va_end(args)`, like everywhere else:
+`va_list`, `va_start(args, Last)`, `va_arg(args, Type)` and `va_end(args)`, like everywhere else. Small types arrive as an `int` or `double`: `(char)va_arg(args, int)`.
 
 ```cpp
 static void Put(const char *sText, void *pContext)
@@ -152,12 +153,13 @@ static void WriteFormat(File *pFile, const char *sFormat, ...)
 
 | Type | Is |
 |---|---|
-| `uint`, `dword`, `uint32`, `size_t`, `uintptr_t` | 32 bits, without a sign |
-| `ulong`, `slong` | `unsigned long` and `signed long`, 32 bits |
+| `uint`, `dword`, `uint32` | 32 bits, without a sign |
+| `size_t` | The size of something in memory, what `sizeof()` gives |
+| `uintptr_t` | A number that can hold an address, see [Programming](../Guide/Programming.md#64-bit) |
 | `ushort`, `usint`, `word`, `sshort`, `sint` | 16 bits. The first three without a sign |
 | `byte`, `uchar`, `schar` | 8 bits. The first two without a sign |
 | `ui64`, `si64` | 64 bits. They can not be [divided](../Guide/Programming.md#the-compiler) |
-| `true`, `false`, `NULL` | 1, 0 and 0 |
+| `true`, `false`, `NULL` | 1, 0 and an empty pointer. `NULL` is not for numbers |
 
 `S_OK`, `E_FAIL`, `E_INVALIDARG`, `E_NOMEM`, `E_NOSYS` and `E_BUSY` (0 to 5) are results that parts of the kernel use. `LITTLE_ENDIAN` says
 how numbers are in memory.

@@ -33,7 +33,7 @@ public:
 	void HandleInterrupt(void);
 
 	//Writes a line to only the log. The text can have up to 1,023 characters.
-	void Log(const char *sFormat, ...);
+	void Log(const char *sFormat, ...) __attribute__((format(printf, 2, 3)));
 
 	void PutCh(uchar c);
 	void EndLine(void); //Only ends the current line if there is text on it.
@@ -54,7 +54,7 @@ private:
 	volatile uint uBufferCount;
 };
 
-#define ALL_PROCESSES	0xFFFFFFFFul
+#define ALL_PROCESSES	0xFFFFFFFFu
 
 extern SerialPort SerialPorts[SERIAL_PORTS];
 extern SerialPort *Serial; //COM1, for the log.

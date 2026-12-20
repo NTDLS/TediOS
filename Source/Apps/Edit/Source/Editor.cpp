@@ -39,7 +39,7 @@ static int MulDiv(int iValue, int iTimes, int iDivide)
 	}
 	uint uTimes = iTimes;
 	uint uDivide = iDivide;
-	while(uTimes > 0xFFFFFFFFul / (uint)iValue)
+	while(uTimes > 0xFFFFFFFFu / (uint)iValue)
 	{
 		uTimes >>= 1;
 		uDivide = (uDivide >> 1) ? (uDivide >> 1) : 1;

@@ -3,38 +3,62 @@
 ;
 ; Purpose: Calls the BIOS: the video BIOS (int 0x10) and the disk functions (int 0x13).
 ;
-; The BIOS is 16-bit code that only works in real mode, so this leaves protected mode, makes the call, and comes back.
+; The BIOS is 16-bit code that only works in real mode, so this leaves 64-bit mode, makes the call, and comes back. That
+;	takes steps: 64-bit code, 32-bit code, paging off (which ends 64-bit mode), 16-bit code, real mode. And back.
 ;	In real mode only the first megabyte can be reached, so "BIOS.cpp" copies this code to BIOS_CODE_ADDRESS first.
 ;	Everything here must therefore be addressed with LOW(), not with the address that the linker gives it.
-;	"BIOS.cpp" also writes the number of the interrupt into the copy, at _BIOSInterrupt.
+;	"BIOS.cpp" also writes the number of the interrupt into the copy, at BIOSInterrupt.
 ; ============================================================
 
 ; These must match "BIOS.cpp".
 BIOS_CODE_ADDRESS	EQU 0x7000	; The stack of the BIOS is below it.
 BIOS_REGS_ADDRESS	EQU 0x7800	; BIOSREGS.
 
-%define LOW(Label) (BIOS_CODE_ADDRESS + (Label - _BIOSCode))
+%define LOW(Label) (BIOS_CODE_ADDRESS + (Label - BIOSCode))
 
 ; Selectors in the GDT below. The first two are the same as in the GDT of the kernel.
-CODE_32		EQU 0x08
+CODE_64		EQU 0x08
 DATA_32		EQU 0x10
-CODE_16		EQU 0x18
-DATA_16		EQU 0x20
+CODE_32		EQU 0x18
+CODE_16		EQU 0x20
+DATA_16		EQU 0x28
+
+MSR_EFER	EQU 0xC0000080
+LONG_MODE	EQU 0x100				; In EFER: paging turns 64-bit mode on.
+LONG_ACTIVE	EQU 0x400				; In EFER, set by the processor.
+CR4_PAE		EQU 0x20
 
 SECTION .text
 
-global _BIOSCode, _BIOSCodeEnd, _BIOSInterrupt
+global BIOSCode, BIOSCodeEnd, BIOSInterrupt
 
 ; extern "C" void BIOSCode(void)
-[BITS 32]
-_BIOSCode:
-	pushfd
-	pushad
+[BITS 64]
+BIOSCode:
+	push rbx						; The registers that a function must keep.
+	push rbp
+	push r12
+	push r13
+	push r14
+	push r15
+	pushfq
 	cli
-	mov [LOW(saved_esp)], esp
-	sgdt [LOW(saved_gdt)]
-	sidt [LOW(saved_idt)]
+	mov [abs LOW(saved_rsp)], rsp
+	sgdt [abs LOW(saved_gdt)]
+	sidt [abs LOW(saved_idt)]
+	lgdt [abs LOW(bios_gdtr)]
+	push CODE_32
+	push LOW(compatible_32)
+	retfq							; A far jump, which 64-bit code does not have.
 
+[BITS 32]
+compatible_32:
+	mov ax, DATA_32
+	mov ds, ax
+	mov es, ax
+	mov ss, ax
+	mov eax, cr3
+	mov [LOW(saved_cr3)], eax		; The page tables are below 4 GB.
 	mov eax, cr0
 	mov [LOW(saved_cr0)], eax
 	and eax, 0x7FFFFFFF				; Paging off. This code is at the same address with and without it.
@@ -42,7 +66,15 @@ _BIOSCode:
 	jmp short .NoPaging
 .NoPaging:
 
-	lgdt [LOW(bios_gdtr)]
+	; As the BIOS had them: if it turns paging on for itself, it must not get 64-bit mode.
+	mov ecx, MSR_EFER
+	rdmsr
+	and eax, ~(LONG_MODE | LONG_ACTIVE)
+	wrmsr
+	mov eax, cr4
+	mov [LOW(saved_cr4)], eax
+	and eax, ~CR4_PAE
+	mov cr4, eax
 	jmp CODE_16:LOW(protected_16)
 
 [BITS 16]
@@ -79,7 +111,7 @@ real_mode:
 	xor ebp, ebp
 
 	db 0xCD							; INT, with the number that "BIOS.cpp" puts here.
-_BIOSInterrupt:
+BIOSInterrupt:
 	db 0x10
 
 	cli
@@ -112,16 +144,31 @@ protected_32:
 	mov fs, ax
 	mov gs, ax
 	mov ss, ax
-	mov esp, [LOW(saved_esp)]
 
+	mov eax, [LOW(saved_cr4)]
+	mov cr4, eax
+	mov eax, [LOW(saved_cr3)]
+	mov cr3, eax
+	mov ecx, MSR_EFER
+	rdmsr
+	or eax, LONG_MODE
+	wrmsr
 	mov eax, [LOW(saved_cr0)]
 	mov cr0, eax
-	jmp short .Paging
-.Paging:
-	lgdt [LOW(saved_gdt)]
-	lidt [LOW(saved_idt)]
-	popad
-	popfd							; Enables interrupts again, if they were.
+	jmp CODE_64:LOW(long_64)
+
+[BITS 64]
+long_64:
+	lgdt [abs LOW(saved_gdt)]
+	lidt [abs LOW(saved_idt)]
+	mov rsp, [abs LOW(saved_rsp)]
+	popfq							; Enables interrupts again, if they were.
+	pop r15
+	pop r14
+	pop r13
+	pop r12
+	pop rbp
+	pop rbx
 	ret
 
 ; ============================================================
@@ -129,22 +176,25 @@ protected_32:
 ALIGN 8
 bios_gdt:
 	dq 0
-	dq 0x00CF9A000000FFFF			; CODE_32
+	dq 0x00AF9A000000FFFF			; CODE_64
 	dq 0x00CF92000000FFFF			; DATA_32
+	dq 0x00CF9A000000FFFF			; CODE_32
 	dq 0x00009A000000FFFF			; CODE_16
 	dq 0x000092000000FFFF			; DATA_16
 bios_gdtr:
 	dw bios_gdtr - bios_gdt - 1
-	dd LOW(bios_gdt)
+	dq LOW(bios_gdt)				; 64-bit code reads 8 bytes, the others 4.
 
 real_idt:							; The interrupt table of real mode is at address 0.
 	dw 0x3FF
 	dd 0
 
-ALIGN 4
-saved_esp	dd 0
+ALIGN 8
+saved_rsp	dq 0
 saved_cr0	dd 0
-saved_gdt	dw 0, 0, 0
-saved_idt	dw 0, 0, 0
+saved_cr3	dd 0
+saved_cr4	dd 0
+saved_gdt	dw 0, 0, 0, 0, 0
+saved_idt	dw 0, 0, 0, 0, 0
 
-_BIOSCodeEnd:
+BIOSCodeEnd:

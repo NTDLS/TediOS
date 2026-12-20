@@ -109,10 +109,8 @@ the includes. Small functions in a header need `GAME_INLINE` instead of `inline`
 
 SSE calculates four values at once. `Source\Apps\Racer\Source\Raster.cpp` shows how to use it:
 
-- `#pragma GCC target ("sse2,fpmath=sse")` goes after the other one, at the top of the file.
 - Put `#define _MM_MALLOC_H_INCLUDED` before `#include <emmintrin.h>`.
-- A function that other files call, like `OnRender()` or the one of a `WorkerPool`, needs `__attribute__((force_align_arg_pointer))`.
-- Look at [`GetCpuFeatures()`](../API/Threads.md#functions) at the start, and say so if the CPU has no SSE2.
+- Every processor that runs TediOS has SSE2. `float` and `double` use it too, without any setting.
 
 ## SpriteSheet
 

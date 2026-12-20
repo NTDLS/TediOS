@@ -37,7 +37,7 @@ File::~File(void)
 bool File::Open(const char *sPath, uint uMode)
 {
 	this->Close();
-	this->uHandle = SysCall(SYS_FILE_OPEN, (uint)sPath, uMode);
+	this->uHandle = SysCall(SYS_FILE_OPEN, (uintptr_t)sPath, uMode);
 	return this->uHandle != 0;
 }
 
@@ -63,14 +63,14 @@ bool File::IsOpen(void)
 
 uint File::Read(void *pOut, uint uBytes)
 {
-	return this->uHandle ? SysCall(SYS_FILE_READ, this->uHandle, (uint)pOut, uBytes) : FILE_ERROR;
+	return this->uHandle ? SysCall(SYS_FILE_READ, this->uHandle, (uintptr_t)pOut, uBytes) : FILE_ERROR;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 uint File::Write(const void *pIn, uint uBytes)
 {
-	return this->uHandle ? SysCall(SYS_FILE_WRITE, this->uHandle, (uint)pIn, uBytes) : FILE_ERROR;
+	return this->uHandle ? SysCall(SYS_FILE_WRITE, this->uHandle, (uintptr_t)pIn, uBytes) : FILE_ERROR;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

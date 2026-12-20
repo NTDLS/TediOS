@@ -37,7 +37,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define INPUT_STACK_SIZE	8192
+#define INPUT_STACK_SIZE	16384
 #define MAX_EVENTS			64		//In the queue of one program. Then the oldest ones are dropped.
 #define MAX_WINDOW_SIZE		4096	//Width and height, in pixels.
 
@@ -62,7 +62,7 @@ typedef struct _tag_Kernel_Window {
 	uint uState;				//WINDOWSTATE_*
 	char sTitle[WINDOW_TITLE_SIZE];
 	uint *pPixels;				//uWidth * uHeight, line by line. The program draws in them too, at uProgramPixels.
-	uint uProgramPixels;
+	uintptr_t uProgramPixels;
 	struct _tag_Kernel_Window *pAbove; //The next one up, NULL for the top one.
 } KWINDOW;
 
@@ -519,7 +519,7 @@ static void Forget(KWINDOW *pWindow)
 }
 
 //Memory for the pixels of a window of the current program, black. Returns where the kernel has it, NULL without memory.
-static uint *AllocPixels(uint uWidth, uint uHeight, uint *pProgramPixels)
+static uint *AllocPixels(uint uWidth, uint uHeight, uintptr_t *pProgramPixels)
 {
 	PROCESS *pProcess = CurrentProcess();
 	const uint uBytes = uWidth * uHeight * sizeof(uint);
@@ -528,7 +528,7 @@ static uint *AllocPixels(uint uWidth, uint uHeight, uint *pProgramPixels)
 	return pPixels;
 }
 
-static void FreePixels(uint uProgramPixels, uint uWidth, uint uHeight)
+static void FreePixels(uintptr_t uProgramPixels, uint uWidth, uint uHeight)
 {
 	PROCESS *pProcess = CurrentProcess();
 	const uint uBytes = uWidth * uHeight * sizeof(uint);
@@ -941,7 +941,7 @@ uint Desktops::CreateWindow(const WINDOWCREATE *pIn)
 	}
 
 	KWINDOW *pWindow = (KWINDOW *)calloc(1, sizeof(KWINDOW));
-	uint uProgramPixels = 0;
+	uintptr_t uProgramPixels = 0;
 	uint *pPixels = pWindow ? AllocPixels(pIn->uWidth, pIn->uHeight, &uProgramPixels) : NULL;
 	if(!pPixels)
 	{
@@ -977,7 +977,7 @@ bool Desktops::DestroyWindow(uint uWindow)
 	{
 		return false;
 	}
-	const uint uProgramPixels = pWindow->uProgramPixels;
+	const uintptr_t uProgramPixels = pWindow->uProgramPixels;
 	const uint uWidth = pWindow->uWidth;
 	const uint uHeight = pWindow->uHeight;
 	FreeWindow(pWindow);
@@ -995,7 +995,7 @@ bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight
 
 	if(uWidth != pWindow->uWidth || uHeight != pWindow->uHeight)
 	{
-		uint uProgramPixels = 0;
+		uintptr_t uProgramPixels = 0;
 		uint *pPixels = AllocPixels(uWidth, uHeight, &uProgramPixels);
 		if(!pPixels)
 		{
@@ -1109,7 +1109,7 @@ bool Desktops::Activate(uint uWindow)
 	return true;
 }
 
-uint Desktops::GetPixels(uint uWindow)
+uintptr_t Desktops::GetPixels(uint uWindow)
 {
 	const KWINDOW *pWindow = GetWindow(uWindow, false);
 	return pWindow ? pWindow->uProgramPixels : 0;

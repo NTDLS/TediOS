@@ -5,9 +5,8 @@
 /*
     Threads of a program, see Threads.h.
     A new thread gets one block from the heap: a THREADSTART at its start, its stack after it. The kernel starts the
-        thread at ThreadEntry() with esp at the top of that block, where CreateThread() put a return address that is
-        never used and the THREADSTART, as if ThreadEntry() had been called. WaitThread() frees the block once the
-        thread ended.
+        thread at ThreadEntry(THREADSTART *) with rsp at the top of that block, where CreateThread() put a return address
+        that is never used, as if ThreadEntry() had been called. WaitThread() frees the block once the thread ended.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -21,7 +20,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define MIN_STACK_SIZE		4096ul
+#define MIN_STACK_SIZE		4096u
 
 struct THREADSTART {
 	THREADPROC pProc;
@@ -56,13 +55,13 @@ bool CreateThread(THREADPROC pProc, void *pArgument, uint *pId, uint uStackSize)
 	pStart->pArgument = pArgument;
 	pStart->uId = 0;
 
-	uint *pStack = (uint *)(((uint)pBlock + uStackSize) & ~15ul);
-	*--pStack = (uint)pStart;	//The argument of ThreadEntry().
-	*--pStack = 0;				//Its return address, never used.
+	//The stack is at a multiple of 16 before a call, which then puts the return address on it.
+	uintptr_t *pStack = (uintptr_t *)(((uintptr_t)pBlock + uStackSize) & ~(uintptr_t)15);
+	*--pStack = 0;				//The return address of ThreadEntry(), never used.
 
 	MutexGuard Guard(&gThreadsLock);
 	uint uId;
-	if(!SysCall(SYS_THREAD_CREATE, (uint)&ThreadEntry, (uint)pStack, (uint)&uId))
+	if(!SysCall(SYS_THREAD_CREATE, (uintptr_t)&ThreadEntry, (uintptr_t)pStack, (uintptr_t)pStart, (uintptr_t)&uId))
 	{
 		free(pBlock);
 		return false;
@@ -82,7 +81,7 @@ bool CreateThread(THREADPROC pProc, void *pArgument, uint *pId, uint uStackSize)
 uint WaitThread(uint uId, uint uTimeout, int *pExitCode)
 {
 	int iExitCode = 0;
-	const uint uResult = SysCall(SYS_THREAD_WAIT, uId, uTimeout, (uint)&iExitCode);
+	const uint uResult = SysCall(SYS_THREAD_WAIT, uId, uTimeout, (uintptr_t)&iExitCode);
 	if(uResult == PROGRAM_EXITED)
 	{
 		//The thread is gone, so is the last use of its stack.
@@ -124,7 +123,7 @@ uint GetCpuCount(void)
 
 uint GetCpuInfo(SYSCPUINFO *pOut, uint uMaxCount)
 {
-	return SysCall(SYS_CPU_GETINFO, (uint)pOut, uMaxCount);
+	return SysCall(SYS_CPU_GETINFO, (uintptr_t)pOut, uMaxCount);
 }
 
 uint GetCpuFeatures(void)

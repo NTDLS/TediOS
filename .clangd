@@ -1,5 +1,5 @@
 # Editor code intelligence only; the real build is Build.bat.
-# Approximates the DJGPP cross-compiler: 32-bit x86, freestanding, GNU C++98.
+# Approximates GCC with the options of Source/Common/Toolchain.bat: 32-bit x86, freestanding, GNU C++98.
 If:
   PathMatch: Source/(Apps|Common)/.*\.([Cc][Pp][Pp]|[Hh])
 CompileFlags:

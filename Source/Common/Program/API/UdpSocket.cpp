@@ -55,21 +55,21 @@ bool UdpSocket::Open(uint uPort)
 
 uint UdpSocket::Send(uint uIp, uint uPort, const void *pIn, uint uBytes)
 {
-	return this->uHandle ? SysCall(SYS_NET_UDP_SEND, this->uHandle, uIp, uPort, (uint)pIn, uBytes) : NET_ERROR;
+	return this->uHandle ? SysCall(SYS_NET_UDP_SEND, this->uHandle, uIp, uPort, (uintptr_t)pIn, uBytes) : NET_ERROR;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 uint UdpSocket::Receive(void *pOut, uint uMaxBytes, uint uTimeout, SYSNETPEER *pFrom)
 {
-	return this->uHandle ? SysCall(SYS_NET_UDP_RECEIVE, this->uHandle, (uint)pOut, uMaxBytes, uTimeout, (uint)pFrom) : NET_ERROR;
+	return this->uHandle ? SysCall(SYS_NET_UDP_RECEIVE, this->uHandle, (uintptr_t)pOut, uMaxBytes, uTimeout, (uintptr_t)pFrom) : NET_ERROR;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool UdpSocket::GetPeer(SYSNETPEER *pOut)
 {
-	return this->uHandle && SysCall(SYS_NET_GETPEER, this->uHandle, (uint)pOut) != 0;
+	return this->uHandle && SysCall(SYS_NET_GETPEER, this->uHandle, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

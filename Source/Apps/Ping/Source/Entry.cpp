@@ -71,7 +71,7 @@ extern "C" int ProgramMain(void)
 	Network::FormatIp(uIp, sIp);
 	printf("\nPinging %s [%s] with 32 bytes of data:\n", sName, sIp);
 
-	uint uSent = 0, uReceived = 0, uMin = 0xFFFFFFFFul, uMax = 0, uTotal = 0;
+	uint uSent = 0, uReceived = 0, uMin = 0xFFFFFFFFu, uMax = 0, uTotal = 0;
 	for(uint uSequence = 1; (uCount == 0 || uSequence <= uCount) && !Keyboard::KillCommand(); uSequence++)
 	{
 		const uint uStart = GetTickCount();

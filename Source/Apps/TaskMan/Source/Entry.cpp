@@ -314,7 +314,7 @@ private:
 		//The list goes on while the question is open, so remember which one it was.
 		const uint uId = pTask->Info.uId;
 		char sText[200];
-		snprintf(sText, sizeof(sText), "End %s?\nWhat it did not save is lost.", pTask->uWindow ? pTask->sTitle : Tasks::FileName(pTask));
+		snprintf(sText, sizeof(sText), "Terminate %s?", pTask->uWindow ? pTask->sTitle : Tasks::FileName(pTask));
 		if(MessageBox::Show(this, sText, "End task", MB_YESNO, ICON_WARNING) != DIALOG_YES)
 		{
 			return;

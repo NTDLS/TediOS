@@ -100,7 +100,7 @@ void RunForm::OnOk(Component *pSender)
 			: (uResult == PROGRAM_NO_MEMORY) ? "There is not enough memory for it." : "It could not be started.");
 		return;
 	}
-	printf("Desktop: started %s, program %u\n", sPath, uId);
+	//printf("Desktop: started %s, program %u\n", sPath, uId);
 	this->Close();
 	this->pTaskbar->Started(uId);
 }
@@ -140,7 +140,7 @@ extern "C" int ProgramMain(void)
 		return 1;
 	}
 	const int iResult = Application::Run(&Back);
-	printf("Desktop: ended\n");
+	//printf("Desktop: ended\n");
 	return iResult;
 }
 

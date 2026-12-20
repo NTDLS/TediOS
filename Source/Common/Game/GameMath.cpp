@@ -42,15 +42,15 @@ float GameMath::Atan2(float fY, float fX)
 float GameMath::Sqrt(float fValue)
 {
 	float fResult;
-	__asm__ ("fsqrt" : "=t"(fResult) : "0"(fValue));
+	__asm__ ("sqrtss %1, %0" : "=x"(fResult) : "x"(fValue));
 	return fResult;
 }
 
-//One instruction, a lot faster than a cast: that has to change how the CPU rounds, and change it back.
+//To the nearest number. A cast takes off what is behind the point instead.
 int GameMath::Round(float fValue)
 {
 	int iResult;
-	__asm__ ("fistpl %0" : "=m"(iResult) : "t"(fValue) : "st");
+	__asm__ ("cvtss2si %1, %0" : "=r"(iResult) : "x"(fValue));
 	return iResult;
 }
 
@@ -96,16 +96,16 @@ Random::Random(void)
 	uint uClock;
 	uint uHigh;
 	__asm__ __volatile__ ("rdtsc" : "=a"(uClock), "=d"(uHigh)); //Two programs that start at the same time differ too.
-	this->SetSeed(uClock ^ (uHigh << 16) ^ (GetTickCount() * 2654435769ul));
+	this->SetSeed(uClock ^ (uHigh << 16) ^ (GetTickCount() * 2654435769u));
 }
 
 void Random::SetSeed(uint uSeed)
 {
 	//Seeds next to each other, like 1 and 2, have to give very different numbers.
-	uSeed = (uSeed ^ (uSeed >> 16)) * 0x45D9F3Bul;
-	uSeed = (uSeed ^ (uSeed >> 16)) * 0x45D9F3Bul;
+	uSeed = (uSeed ^ (uSeed >> 16)) * 0x45D9F3Bu;
+	uSeed = (uSeed ^ (uSeed >> 16)) * 0x45D9F3Bu;
 	uSeed ^= uSeed >> 16;
-	this->uState = uSeed ? uSeed : 2463534242ul;
+	this->uState = uSeed ? uSeed : 2463534242u;
 }
 
 uint Random::Next(void)

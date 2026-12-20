@@ -44,7 +44,7 @@ namespace Console {
 	void RestoreAndDeleteSnapshot(VIDEOSNAPSHOT *pVS);
 };
 
-void printf(ushort uX, ushort uY, const char *fmt, ...); //At a position on the screen. printf() itself is in "Common/sprintf.H".
+void printf(ushort uX, ushort uY, const char *fmt, ...) __attribute__((format(printf, 3, 4))); //At a position on the screen. printf() itself is in "Common/sprintf.H".
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

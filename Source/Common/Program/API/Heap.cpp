@@ -23,15 +23,15 @@
 //The only one. All memory comes from the kernel when needed, so it needs no constructor: it starts zeroed.
 class Heap {
 public:
-	void *Alloc(uint uBytes);
-	void *AllocZ(uint uElementCount, uint uElementSize);
-	void *ReAlloc(void *pAddress, uint uTotalBytes);
+	void *Alloc(size_t uBytes);
+	void *AllocZ(size_t uElementCount, size_t uElementSize);
+	void *ReAlloc(void *pAddress, size_t uTotalBytes);
 	bool Free(void *pAddress);
 
 private:
 	struct HEAPBLOCK *GetBlock(void *pAddress);
-	bool Grow(uint uBytes);
-	void *AllocLocked(uint uBytes);
+	bool Grow(size_t uBytes);
+	void *AllocLocked(size_t uBytes);
 	bool FreeLocked(void *pAddress);
 
 	Mutex Lock;
@@ -44,18 +44,19 @@ static Heap gHeap;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define BLOCK_USED			0x44455355ul //"USED"
-#define BLOCK_FREE			0x45455246ul //"FREE"
-#define BLOCK_ALIGNMENT		16ul
+#define BLOCK_USED			0x44455355u //"USED"
+#define BLOCK_FREE			0x45455246u //"FREE"
+#define BLOCK_ALIGNMENT		16u
 #define MAX_ALLOCATION		(PROGRAM_HEAP_LIMIT - PROGRAM_HEAP_ADDRESS)
-#define MIN_GROW_PAGES		16ul //Ask the kernel for at least this much.
+#define MIN_GROW_PAGES		16u //Ask the kernel for at least this much.
 
 struct HEAPBLOCK { //The size must be a multiple of BLOCK_ALIGNMENT.
 	uint uState;	//BLOCK_USED or BLOCK_FREE, anything else means that the heap is damaged.
-	uint uBytes;	//Size of the data.
+	size_t uBytes;	//Size of the data.
 	HEAPBLOCK *pPrevious;
 	HEAPBLOCK *pNext;
 };
+typedef char HEAPBLOCK_SIZE_IS_WRONG[(sizeof(HEAPBLOCK) % BLOCK_ALIGNMENT == 0) ? 1 : -1]; //Does not compile otherwise.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -79,7 +80,7 @@ static void JoinWithNext(HEAPBLOCK *pBlock, HEAPBLOCK **pLast)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Reduces pBlock to uBytes and makes a free block of what is left, if that is large enough to be useful.
-static void SplitBlock(HEAPBLOCK *pBlock, uint uBytes, HEAPBLOCK **pLast)
+static void SplitBlock(HEAPBLOCK *pBlock, size_t uBytes, HEAPBLOCK **pLast)
 {
 	if(pBlock->uBytes < uBytes + sizeof(HEAPBLOCK) + BLOCK_ALIGNMENT)
 	{
@@ -117,7 +118,7 @@ HEAPBLOCK *Heap::GetBlock(void *pAddress)
 	HEAPBLOCK *pBlock = ((HEAPBLOCK *)pAddress) - 1;
 
 	if(!this->pFirst || pBlock < this->pFirst || pBlock > this->pLast
-		|| ((uint)pAddress % BLOCK_ALIGNMENT) != 0 || pBlock->uState != BLOCK_USED)
+		|| ((uintptr_t)pAddress % BLOCK_ALIGNMENT) != 0 || pBlock->uState != BLOCK_USED)
 	{
 		Abort("Invalid or already freed memory address, or damaged heap");
 	}
@@ -128,11 +129,11 @@ HEAPBLOCK *Heap::GetBlock(void *pAddress)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Adds a free block of at least uBytes to the end of the heap.
-bool Heap::Grow(uint uBytes)
+bool Heap::Grow(size_t uBytes)
 {
 	uint uPages = (uBytes + sizeof(HEAPBLOCK) + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
 
-	uint uAddress = 0;
+	uintptr_t uAddress = 0;
 	if(uPages < MIN_GROW_PAGES && (uAddress = SysCall(SYS_MEM_GROWHEAP, MIN_GROW_PAGES)))
 	{
 		uPages = MIN_GROW_PAGES;
@@ -167,13 +168,13 @@ bool Heap::Grow(uint uBytes)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void *Heap::Alloc(uint uBytes)
+void *Heap::Alloc(size_t uBytes)
 {
 	MutexGuard Guard(&this->Lock);
 	return this->AllocLocked(uBytes);
 }
 
-void *Heap::AllocLocked(uint uBytes)
+void *Heap::AllocLocked(size_t uBytes)
 {
 	if(uBytes < 1 || uBytes > MAX_ALLOCATION)
 	{
@@ -203,14 +204,14 @@ void *Heap::AllocLocked(uint uBytes)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void *Heap::AllocZ(uint uElementCount, uint uElementSize)
+void *Heap::AllocZ(size_t uElementCount, size_t uElementSize)
 {
 	if(uElementSize > 0 && uElementCount > MAX_ALLOCATION / uElementSize)
 	{
 		return NULL;
 	}
 
-	uint uBytes = uElementCount * uElementSize;
+	const size_t uBytes = uElementCount * uElementSize;
 	void *pMemory = this->Alloc(uBytes);
 	if(pMemory)
 	{
@@ -221,7 +222,7 @@ void *Heap::AllocZ(uint uElementCount, uint uElementSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void *Heap::ReAlloc(void *pAddress, uint uTotalBytes)
+void *Heap::ReAlloc(void *pAddress, size_t uTotalBytes)
 {
 	MutexGuard Guard(&this->Lock);
 	if(!pAddress)
@@ -276,17 +277,17 @@ bool Heap::FreeLocked(void *pAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void *malloc(uint uBytes)
+void *malloc(size_t uBytes)
 {
 	return gHeap.Alloc(uBytes);
 }
 
-void *calloc(uint uElementCount, uint uElementSize)
+void *calloc(size_t uElementCount, size_t uElementSize)
 {
 	return gHeap.AllocZ(uElementCount, uElementSize);
 }
 
-void *realloc(void *pAddress, uint uTotalBytes)
+void *realloc(void *pAddress, size_t uTotalBytes)
 {
 	return gHeap.ReAlloc(pAddress, uTotalBytes);
 }

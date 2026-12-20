@@ -818,13 +818,13 @@ void BrowserForm::OnMarksOpening(Component *pSender)
 			Title.Add(*pChar == '&' ? "&" : "");
 			Title.Add(*pChar);
 		}
-		this->pMarksMenu->Add(Title.Text(), this, &BrowserForm::OnMarkItem)->SetTag((void *)uMark);
+		this->pMarksMenu->Add(Title.Text(), this, &BrowserForm::OnMarkItem)->SetTag((void *)(uintptr_t)uMark);
 	}
 }
 
 void BrowserForm::OnMarkItem(Component *pSender)
 {
-	const uint uMark = (uint)((MenuItem *)pSender)->Tag();
+	const uint uMark = (uint)(uintptr_t)((MenuItem *)pSender)->Tag();
 	if(uMark < this->Marks.Count())
 	{
 		this->Open(this->Marks.Page(uMark)->sUrl, NULL, OPEN_NEW);
@@ -854,8 +854,7 @@ void BrowserForm::OnStyles(Component *pSender)
 
 void BrowserForm::OnAbout(Component *pSender)
 {
-	MessageBox::Show(this, "Browser for TediOS\n\nHTTP, HTML with tables, forms and simple styles, PNG and BMP pictures.\n"
-		"No HTTPS and no scripts yet.", "About Browser", MB_OK, ICON_INFORMATION);
+    MessageBox::Show(this, "Web browser for TediOS\n\nHTTP only, HTML with tables, forms and simple styles.\n\nKeepin' it simple!", "About Browser", MB_OK, ICON_INFORMATION);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

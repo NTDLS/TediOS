@@ -1,46 +1,40 @@
 ; Start of every TediOS program. This object must be linked first, because
 ; the kernel expects the header below at the very beginning of the file.
-[BITS 32]
-SECTION .text ; Must be explicit, or NASM 2.05 loses the global symbols in COFF output.
+[BITS 64]
+DEFAULT REL
+SECTION .text
 
-EXTERN __code, __bss, __end
+EXTERN _code, _bss, _end
 
 ; Must match PROGRAMHEADER in "Common/SysCall.H".
 header:
     dd 0x49444554                      ; PROGRAM_MAGIC, "TEDI"
-    dd SYSCALL_VERSION                 ; Passed in by BuildProgram.bat.
-    dd __code
-    dd __bss
-    dd __end
-    dd start
-    dd PROGRAM_FLAGS                   ; Passed in by BuildProgram.bat.
+    dd SYSCALL_VERSION                 ; Passed in by ProgramBuilder.
+    dd PROGRAM_FLAGS                   ; Passed in by ProgramBuilder.
+    dd 0
+    dq _code
+    dq _bss
+    dq _end
+    dq start
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; The kernel starts the program here, in user mode and on the stack of the program.
-; There is nothing to return to, so this must end with a call to Exit().
+; The kernel starts the program here, in user mode and on the stack of the program, which is at a multiple of 16: C
+; expects that at every call. There is nothing to return to, so this must end with a call to Exit().
 start:
-    extern _ProgramMain, _Exit
-    call _ProgramMain
-    push eax
-    call _Exit
+    extern ProgramMain, Exit
+    call ProgramMain
+    mov edi, eax
+    call Exit
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; extern "C" uint SysCall(uint uNumber, uint uP1, uint uP2, uint uP3, uint uP4, uint uP5)
-global _SysCall
-_SysCall:
-    push ebx
-    push esi
-    push edi
-    mov eax, [esp+16]
-    mov ebx, [esp+20]
-    mov ecx, [esp+24]
-    mov edx, [esp+28]
-    mov esi, [esp+32]
-    mov edi, [esp+36]
-    int 0x80
-    pop edi
-    pop esi
-    pop ebx
+; extern "C" uintptr_t SysCall(uint uNumber, uintptr_t uP1, uintptr_t uP2, uintptr_t uP3, uintptr_t uP4, uintptr_t uP5)
+; C has the parameters in RDI, RSI, RDX, RCX, R8 and R9. The kernel takes them where they are, but the processor puts the
+; return address in RCX, so that one moves. The kernel keeps all registers except RAX, RCX and R11.
+global $SysCall
+$SysCall:
+    mov eax, edi
+    mov r10, rcx
+    syscall
     ret

@@ -8,7 +8,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #pragma GCC optimize ("O2")
-#pragma GCC target ("sse2,fpmath=sse")
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/Forms/Forms.h"
@@ -47,8 +46,8 @@ static GAME_INLINE float NoiseAt(int iX, int iY, int iPeriod, uint uSeed)
 		iX = ((iX % iPeriod) + iPeriod) % iPeriod;
 		iY = ((iY % iPeriod) + iPeriod) % iPeriod;
 	}
-	uint uHash = (uint)iX * 374761393ul + (uint)iY * 668265263ul + uSeed * 1274126177ul;
-	uHash = (uHash ^ (uHash >> 13)) * 1274126177ul;
+	uint uHash = (uint)iX * 374761393u + (uint)iY * 668265263u + uSeed * 1274126177u;
+	uHash = (uHash ^ (uHash >> 13)) * 1274126177u;
 	uHash ^= uHash >> 16;
 	return (float)(int)(uHash & 0xFFFF) / 32767.5f - 1.0f;
 }
@@ -95,7 +94,7 @@ static uint Scale(uint uColor, float fLight, int iAlpha = 255)
 
 static uint Mix(uint uFrom, uint uTo, float fPart)
 {
-	return GameMath::MixColors(uFrom, uTo, (uint)(GameMath::Clamp(fPart, 0.0f, 1.0f) * 256.0f)) | 0xFF000000ul;
+	return GameMath::MixColors(uFrom, uTo, (uint)(GameMath::Clamp(fPart, 0.0f, 1.0f) * 256.0f)) | 0xFF000000u;
 }
 
 static float Smooth(float fFrom, float fTo, float fValue)
@@ -339,7 +338,7 @@ void RacerArt::MakeSigns(void)
 	}
 	for(int iPixel = 0; iPixel < 256 * 256; iPixel++)
 	{
-		pOut[iPixel] |= 0xFF000000ul;
+		pOut[iPixel] |= 0xFF000000u;
 	}
 	this->Finish(TEXTURE_ADS);
 
@@ -374,13 +373,13 @@ void RacerArt::MakeSigns(void)
 			const int iY = iRow * 16 + Chance.Range(0, 2);
 			static const uint gShirts[6] = { RGB(220, 60, 50), RGB(240, 240, 240), RGB(50, 110, 210), RGB(240, 200, 60), RGB(60, 160, 90), RGB(240, 130, 40) };
 			static const uint gSkins[4] = { RGB(240, 200, 170), RGB(200, 150, 110), RGB(140, 95, 65), RGB(95, 62, 42) };
-			Crowd.FillRect(iX, iY + 6, 6, 8, gShirts[Chance.Range(0, 5)] | 0xFF000000ul);
-			Crowd.FillRect(iX + 1, iY + 1, 4, 5, gSkins[Chance.Range(0, 3)] | 0xFF000000ul);
+			Crowd.FillRect(iX, iY + 6, 6, 8, gShirts[Chance.Range(0, 5)] | 0xFF000000u);
+			Crowd.FillRect(iX + 1, iY + 1, 4, 5, gSkins[Chance.Range(0, 3)] | 0xFF000000u);
 		}
 	}
 	for(int iPixel = 0; iPixel < 256 * 128; iPixel++)
 	{
-		pOut[iPixel] |= 0xFF000000ul;
+		pOut[iPixel] |= 0xFF000000u;
 	}
 	this->Finish(TEXTURE_CROWD);
 }
@@ -653,10 +652,10 @@ void RacerArt::MakeSky(const THEME *pTheme, int iTheme)
 			uint uColor = SkyColor(pTheme, fYaw, fPitch);
 			if(pTheme->bNight)
 			{
-				const uint uHash = ((uint)iX * 7919ul + (uint)iY * 104729ul) * 2654435769ul;
+				const uint uHash = ((uint)iX * 7919u + (uint)iY * 104729u) * 2654435769u;
 				if((uHash >> 21) == 5 && fUp > 0.08f)
 				{
-					uColor = Scale(uColor, 1.0f) + (((uHash >> 8) & 63) + 70) * 0x010101ul;
+					uColor = Scale(uColor, 1.0f) + (((uHash >> 8) & 63) + 70) * 0x010101u;
 				}
 			}
 
@@ -680,7 +679,7 @@ void RacerArt::MakeSky(const THEME *pTheme, int iTheme)
 				}
 			}
 			uColor = Mix(uColor, pTheme->uFog, Smooth(0.02f, -0.03f, fPitch));
-			*pOut++ = uColor | 0xFF000000ul;
+			*pOut++ = uColor | 0xFF000000u;
 		}
 	}
 	this->Finish(TEXTURE_SKY);
@@ -720,7 +719,7 @@ void RacerArt::MakeEffects(const THEME *pTheme)
 		const float fX = ((float)(iPixel & 63) - 31.5f) / 31.0f;
 		const float fY = ((float)(iPixel >> 6) - 31.5f) / 31.0f;
 		const float fPart = GameMath::Max(1.0f - GameMath::Sqrt(fX * fX + fY * fY), 0.0f);
-		*pOut++ = 0x00FFFFFFul | ((uint)(fPart * fPart * (0.5f + 0.5f * fPart) * 255.0f) << 24);
+		*pOut++ = 0x00FFFFFFu | ((uint)(fPart * fPart * (0.5f + 0.5f * fPart) * 255.0f) << 24);
 	}
 	this->Finish(TEXTURE_GLOW, false);
 

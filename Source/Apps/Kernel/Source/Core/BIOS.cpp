@@ -14,6 +14,7 @@
 
 #include "BIOS.H"
 #include "IRQ.H"
+#include "Paging.H"
 #include "Ports.h"
 #include "Scheduler.h"
 #include "Smp.h"
@@ -22,8 +23,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //These must match "BIOS.asm".
-#define BIOS_CODE_ADDRESS	0x7000ul
-#define BIOS_REGS_ADDRESS	0x7800ul
+#define BIOS_CODE_ADDRESS	0x7000u
+#define BIOS_REGS_ADDRESS	0x7800u
 
 //Where the BIOS has the interrupts of the interrupt controller: IRQ 0 to 7 at 0x08, IRQ 8 to 15 at 0x70.
 #define BIOS_MASTER_VECTOR	0x08
@@ -40,13 +41,13 @@ extern "C" void BIOSInterrupt(void);
 //Copies the code below 1 MB with the number of the interrupt, and runs it.
 static void RunBIOSCode(byte uInterrupt, BIOSREGS *pRegs)
 {
-	memcpy((void *)BIOS_CODE_ADDRESS, (const void *)BIOSCode, (uint)BIOSCodeEnd - (uint)BIOSCode);
-	*(byte *)(BIOS_CODE_ADDRESS + ((uint)BIOSInterrupt - (uint)BIOSCode)) = uInterrupt;
-	memcpy((void *)BIOS_REGS_ADDRESS, pRegs, sizeof(BIOSREGS));
+	memcpy(PhysicalToPointer(BIOS_CODE_ADDRESS), (const void *)BIOSCode, (uintptr_t)BIOSCodeEnd - (uintptr_t)BIOSCode);
+	*(byte *)PhysicalToPointer(BIOS_CODE_ADDRESS + ((uintptr_t)BIOSInterrupt - (uintptr_t)BIOSCode)) = uInterrupt;
+	memcpy(PhysicalToPointer(BIOS_REGS_ADDRESS), pRegs, sizeof(BIOSREGS));
 
-	((void (*)(void))BIOS_CODE_ADDRESS)();
+	((void (*)(void))(uintptr_t)BIOS_CODE_ADDRESS)(); //The start of memory is mapped at its own address.
 
-	memcpy(pRegs, (const void *)BIOS_REGS_ADDRESS, sizeof(BIOSREGS));
+	memcpy(pRegs, PhysicalToPointer(BIOS_REGS_ADDRESS), sizeof(BIOSREGS));
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

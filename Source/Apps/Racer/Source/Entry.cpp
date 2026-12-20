@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Racer: a race with cars against the computer, on three tracks. Everything in the picture is three-dimensional and drawn by the CPUs, all of
-        them at once. Needs a CPU with SSE2.
+        them at once.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -103,11 +103,6 @@ extern "C" int ProgramMain(void)
 	if(!Application::Initialize())
 	{
 		return 1; //Not started from Desktop.
-	}
-	if(!(GetCpuFeatures() & CPUFEATURE_SSE2))
-	{
-		MessageBox::Show(NULL, "This game needs a CPU with SSE2.", "TediOS Grand Prix", MB_OK, ICON_ERROR);
-		return 1;
 	}
 	RacerForm *pMain = new RacerForm(); //Too large for the stack.
 	const int iResult = Application::Run(pMain);

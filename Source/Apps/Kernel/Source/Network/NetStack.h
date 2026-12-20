@@ -24,7 +24,7 @@
 #define IPPROTO_TCP		6
 #define IPPROTO_UDP		17
 
-#define IP_BROADCAST	0xFFFFFFFFul
+#define IP_BROADCAST	0xFFFFFFFFu
 
 #define PACKED __attribute__((packed))
 

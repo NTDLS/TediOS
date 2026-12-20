@@ -16,7 +16,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define NO_COLOR		0xFF000000ul
+#define NO_COLOR		0xFF000000u
 #define CSS_AUTO		(-1)			//A width or height that is not given.
 #define CSS_PERCENT(i)	(-(i) - 100)	//A width as a part of the room: 50% is CSS_PERCENT(50).
 #define CSS_IS_PERCENT(i)	((i) <= -100)

@@ -10,34 +10,15 @@
 
 #include "../../../../Common/STDLib.H"
 
+#include "GDT.H"
 #include "IRQ.H"
 #include "IDT.H"
+#include "ISR.H"
 #include "Loader.H"
 #include "Ports.h"
 #include "Scheduler.h"
 #include "Smp.h"
 #include "System.h"
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//These are our own ISRs that point to our special IRQ handler
-//	instead of the regular 'ISR_FaultHandler' function.
-extern "C" void irq0();
-extern "C" void irq1();
-extern "C" void irq2();
-extern "C" void irq3();
-extern "C" void irq4();
-extern "C" void irq5();
-extern "C" void irq6();
-extern "C" void irq7();
-extern "C" void irq8();
-extern "C" void irq9();
-extern "C" void irq10();
-extern "C" void irq11();
-extern "C" void irq12();
-extern "C" void irq13();
-extern "C" void irq14();
-extern "C" void irq15();
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -124,23 +105,10 @@ bool IRQ_Install(void)
 {
     IRQ_Remap();
 
-    IDT_Set_Gate(32, (unsigned)irq0, 0x08, 0x8E);
-    IDT_Set_Gate(33, (unsigned)irq1, 0x08, 0x8E);
-    IDT_Set_Gate(34, (unsigned)irq2, 0x08, 0x8E);
-    IDT_Set_Gate(35, (unsigned)irq3, 0x08, 0x8E);
-    IDT_Set_Gate(36, (unsigned)irq4, 0x08, 0x8E);
-    IDT_Set_Gate(37, (unsigned)irq5, 0x08, 0x8E);
-    IDT_Set_Gate(38, (unsigned)irq6, 0x08, 0x8E);
-    IDT_Set_Gate(39, (unsigned)irq7, 0x08, 0x8E);
-
-    IDT_Set_Gate(40, (unsigned)irq8, 0x08, 0x8E);
-    IDT_Set_Gate(41, (unsigned)irq9, 0x08, 0x8E);
-    IDT_Set_Gate(42, (unsigned)irq10, 0x08, 0x8E);
-    IDT_Set_Gate(43, (unsigned)irq11, 0x08, 0x8E);
-    IDT_Set_Gate(44, (unsigned)irq12, 0x08, 0x8E);
-    IDT_Set_Gate(45, (unsigned)irq13, 0x08, 0x8E);
-    IDT_Set_Gate(46, (unsigned)irq14, 0x08, 0x8E);
-    IDT_Set_Gate(47, (unsigned)irq15, 0x08, 0x8E);
+    for(uint uNumber = EXCEPTIONS; uNumber < INTERRUPT_STUBS; uNumber++)
+    {
+        IDT_Set_Gate(uNumber, InterruptStubs[uNumber], KERNEL_CODE_SELECTOR, 0x8E);
+    }
 
 	return true;
 }

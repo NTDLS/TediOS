@@ -29,7 +29,7 @@
 #define VBE_MODE_REQUIRED		(0x0001 | 0x0010 | 0x0080)
 #define VBE_MODEL_DIRECT_COLOR	6
 
-#define MODE_INFO_ADDRESS		(BIOS_BUFFER_ADDRESS + 0x800ul) //The list of modes can be in the first part.
+#define MODE_INFO_ADDRESS		(BIOS_BUFFER_ADDRESS + 0x800u) //The list of modes can be in the first part.
 
 #define MAX_LISTED_MODES		256
 
@@ -155,7 +155,7 @@ void GraphicsScreen::FindModes(void)
 	}
 	this->bModesKnown = true;
 
-	VBEINFO *pInfo = (VBEINFO *)BIOS_BUFFER_ADDRESS;
+	VBEINFO *pInfo = (VBEINFO *)PhysicalToPointer(BIOS_BUFFER_ADDRESS);
 	memset(pInfo, 0, BIOS_BUFFER_SIZE);
 	memcpy(pInfo->sSignature, "VBE2", 4); //Asks for the information of version 2.0 and newer.
 
@@ -166,11 +166,12 @@ void GraphicsScreen::FindModes(void)
 
 	//Copy the list, the BIOS is allowed to reuse its memory in the next call.
 	static ushort uNumbers[MAX_LISTED_MODES];
-	const ushort *pList = (const ushort *)BIOS_LINEAR(pInfo->uModesSegment, pInfo->uModesOffset);
+	const uint uList = BIOS_LINEAR(pInfo->uModesSegment, pInfo->uModesOffset);
+	const ushort *pList = (const ushort *)PhysicalToPointer(uList);
 	const ushort uVersion = pInfo->uVersion;
 	uint uCount = 0;
 
-	if((uint)pList < MEMORY_PAGE_SIZE)
+	if(uList < MEMORY_PAGE_SIZE)
 	{
 		return; //Not a valid address, and it is not mapped.
 	}
@@ -182,7 +183,7 @@ void GraphicsScreen::FindModes(void)
 
 	for(uint uIndex = 0; uIndex < uCount; uIndex++)
 	{
-		VBEMODEINFO *pMode = (VBEMODEINFO *)MODE_INFO_ADDRESS;
+		VBEMODEINFO *pMode = (VBEMODEINFO *)PhysicalToPointer(MODE_INFO_ADDRESS);
 		memset(pMode, 0, 256);
 
 		if(!CallVBE(0x4F01, 0, uNumbers[uIndex], MODE_INFO_ADDRESS)
@@ -528,11 +529,11 @@ bool GraphicsScreen::GetFont(void *pOut)
 	CallBIOS(BIOS_INT_VIDEO, &Regs);
 
 	const uint uAddress = BIOS_LINEAR(Regs.es, Regs.ebp & 0xFFFF);
-	if(uAddress < MEMORY_PAGE_SIZE || uAddress > 0x100000ul - GRAPHICS_FONT_BYTES)
+	if(uAddress < MEMORY_PAGE_SIZE || uAddress > 0x100000u - GRAPHICS_FONT_BYTES)
 	{
 		return false;
 	}
-	memcpy(pOut, (const void *)uAddress, GRAPHICS_FONT_BYTES);
+	memcpy(pOut, PhysicalToPointer(uAddress), GRAPHICS_FONT_BYTES);
 	return true;
 }
 

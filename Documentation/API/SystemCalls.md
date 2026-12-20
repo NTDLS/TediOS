@@ -5,16 +5,20 @@ functions of the [API](README.md), which make these calls. This page is for chan
 
 ## A call
 
-A program calls the kernel with `int 0x80` (`SYSCALL_INTERRUPT`): the number in EAX, up to five parameters in EBX, ECX, EDX, ESI and EDI. The
-result comes back in EAX. An unknown number gives `SYSCALL_INVALID`. `API/SystemCall.h` has the function for it:
+A program calls the kernel with the instruction `syscall`: the number in EAX, up to five parameters in RSI, RDX, R10, R8 and R9. The result
+comes back in RAX. RCX and R11 are lost, because the processor uses them for the way back. All other registers stay as they were. An unknown
+number gives `SYSCALL_INVALID`. `API/SystemCall.h` has the function for it:
 
 ```cpp
-uint SysCall(uint uNumber, uint uP1 = 0, uint uP2 = 0, uint uP3 = 0, uint uP4 = 0, uint uP5 = 0);
+uintptr_t SysCall(uint uNumber, uintptr_t uP1 = 0, uintptr_t uP2 = 0, uintptr_t uP3 = 0, uintptr_t uP4 = 0, uintptr_t uP5 = 0);
 ```
 
 ```cpp
 uint uTicks = SysCall(SYS_TIME_GETTICKS);
+SysCall(SYS_SCREEN_PUTS, (uintptr_t)"Hello");
 ```
+
+A parameter and the result can be a number or an address, so they are `uintptr_t`: as large as a pointer.
 
 ## Rules
 
@@ -26,7 +30,7 @@ uint uTicks = SysCall(SYS_TIME_GETTICKS);
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts programs with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 29. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 33. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -36,7 +40,7 @@ The version now is 29. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 1 | `SYS_MEM_GROWHEAP` | `(uint uPages)` -> address of the new zeroed pages or NULL. The first call returns `PROGRAM_HEAP_ADDRESS`, every next call continues where the last one ended. |
+| 1 | `SYS_MEM_GROWHEAP` | `(uint uPages)` -> address of the new zeroed pages or 0. The first call returns `PROGRAM_HEAP_ADDRESS`, every next call continues where the last one ended. |
 | 2 | `SYS_MEM_GETINFO` | `(SYSMEMORYINFO *pOut)` |
 
 ### Screen
@@ -214,7 +218,7 @@ They share its memory, files and console, and run on all CPUs at once. The [func
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 88 | `SYS_THREAD_CREATE` | `(uint uEntryAddress, uint uStackAddress, uint *pId)` -> bool. The thread starts at the entry address with esp at the stack address. The program provides the stack. |
+| 88 | `SYS_THREAD_CREATE` | `(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId)` -> bool. The thread starts at the entry address, with RSP at the stack address and the argument in RDI. The program provides the stack. |
 | 89 | `SYS_THREAD_EXIT` | `(int iExitCode)` ends this thread. The program ends when its last thread did, or when any thread calls `SYS_PROGRAM_EXIT` or crashes. |
 | 90 | `SYS_THREAD_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROGRAMRESULT: `PROGRAM_EXITED` once the thread ended, then its id is gone. `PROGRAM_RUNNING` if the time was up or CTRL+C came, `PROGRAM_NOT_FOUND` if this program has no such thread. |
 | 91 | `SYS_THREAD_GETID` | `()` -> the id of this thread, unique in the whole system. |
@@ -272,16 +276,19 @@ Every `.BXE` file starts with a `PROGRAMHEADER`, from `Source/Common/Program/Sta
 |---|---|
 | `uMagic` | `PROGRAM_MAGIC` (0x49444554, the letters `TEDI`) |
 | `uVersion` | The `SYSCALL_VERSION` that it was built with |
+| `uFlags` | `PROGRAMFLAG_WINDOWS` (1): it uses forms, and has no text to show |
+| `uReserved` | 0 |
 | `uLoadAddress` | `PROGRAM_LOAD_ADDRESS` |
 | `uBSSAddress` | The end of the data in the file, where the memory to clear starts |
 | `uEndAddress` | The end of the memory that the program uses |
 | `uEntryAddress` | Where it starts |
-| `uFlags` | `PROGRAMFLAG_WINDOWS` (1): it uses forms, and has no text to show |
+
+The addresses have 8 bytes, the others 4.
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `PROGRAM_LOAD_ADDRESS` | 0x00180000 | Where a program is in memory. The same as in `link.ld` |
-| `PROGRAM_LIMIT_ADDRESS` | 0x00200000 | Where its area ends |
+| `PROGRAM_LOAD_ADDRESS` | 0x00200000 | Where a program is in memory. The same as in `link.ld` |
+| `PROGRAM_LIMIT_ADDRESS` | 0x00400000 | Where its area ends |
 | `PROGRAM_STACK_SIZE` | 0x00010000 | The stack, at the top of that area |
 | `PROGRAM_HEAP_ADDRESS` | 0xC0000000 | Where the heap starts. Below it, the kernel has the memory of the PC |
 | `PROGRAM_HEAP_LIMIT` | 0xD8000000 | Where it ends |

@@ -19,7 +19,7 @@
 
 #define NEW_WIDTH		640
 #define NEW_HEIGHT		400
-#define NEW_COLOR		0xFFFFFFFFul
+#define NEW_COLOR		0xFFFFFFFFu
 
 #define TOOLS_WIDTH		120
 #define MARGIN			4

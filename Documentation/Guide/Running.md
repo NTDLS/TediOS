@@ -49,11 +49,11 @@ The log stops while a program uses COM1, like `comrecv` does.
 The kernel ends the program, and goes on. The screen of the program and the log say why: the kind of error, the address of the
 instruction, the registers, and for a page fault the address that it tried to read or write.
 
-To find the line, look the address up in the program. Its sections start at 0x180000, and the linker can list all functions with their
+To find the line, look the address up in the program. Its sections start at 0x200000, and the linker can list all functions with their
 addresses. Run this in the folder `Obj`, with the same objects that the program is linked from:
 
 ```bat
-i586-pc-msdosdjgpp-objdump -d -C NOTEPAD\NotepadForm.o
+x86_64-elf-objdump -d -C NOTEPAD\NotepadForm.o
 ```
 
 Often, a few lines of `printf()` are faster. The most common causes:
@@ -109,7 +109,7 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 | `formtest` | Every control and dialog of the Forms library |
 | `wintest` | The desktops of the kernel, without the library |
 | `vidtest` | Graphics, the keyboard and the mouse |
-| `datatest` | The readers for JSON, YAML and XML |
+| `datatest` | The readers for JSON, YAML and XML, and `setjmp()` |
 | `hashcol abc` | Threads on every CPU |
 
 `@Crash` and `@Crash2` in the shell crash it on purpose, the second one on another CPU. The kernel shows why and starts the shell again.

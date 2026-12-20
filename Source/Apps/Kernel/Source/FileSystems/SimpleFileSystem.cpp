@@ -12,6 +12,7 @@
 
 #include "../Core/Loader.H"
 #include "../Core/MemoryManager.h"
+#include "../Core/Paging.H"
 
 #include "../Drivers/ATADisks.h"
 #include "../Drivers/BiosDisks.h"
@@ -226,7 +227,7 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 		sPath[uLength] = '\0';
 
 		const uint uHandle = this->OpenFile(sPath, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE);
-		const bool bResult = uHandle && this->WriteFile(uHandle, (void *)pFile->uAddress, pFile->uSize) == pFile->uSize;
+		const bool bResult = uHandle && this->WriteFile(uHandle, PhysicalToPointer(pFile->uAddress), pFile->uSize) == pFile->uSize;
 		if(uHandle)
 		{
 			this->CloseFile(uHandle);
@@ -379,7 +380,7 @@ void SimpleFileSystem::BuildSuperBlock(uint uSectors, SUPERBLOCK *pSB)
 	memcpy(pSB->sSignature, SFS_SIGNATURE, sizeof(pSB->sSignature));
 
 	//Auto-Select a block size:
-	const uint uMegabytes = uSectors / (1024ul*1024ul / SECTOR_SIZE);
+	const uint uMegabytes = uSectors / (1024u*1024u / SECTOR_SIZE);
 	if(uMegabytes > 3072) {
 		pSB->uBlockSize = 8192;
 	}
@@ -1329,7 +1330,7 @@ uint SimpleFileSystem::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
 		pInfo->bReadOnly = pDisk->bReadOnly;
 
 		const uint uBlocks = pDisk->SB.uTotalBlocks;
-		pInfo->uCapacity = (uBlocks > 0xFFFFFFFFul / pDisk->SB.uBlockSize) ? 0xFFFFFFFFul : uBlocks * pDisk->SB.uBlockSize;
+		pInfo->uCapacity = (uBlocks > 0xFFFFFFFFu / pDisk->SB.uBlockSize) ? 0xFFFFFFFFu : uBlocks * pDisk->SB.uBlockSize;
 
 		char sPath[4] = "C:\\";
 		sPath[0] = pDisk->cIdentifier;

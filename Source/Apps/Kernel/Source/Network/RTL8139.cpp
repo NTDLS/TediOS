@@ -13,6 +13,7 @@
 #include "../../../../Common/STDLib.H"
 
 #include "../Core/MemoryManager.h"
+#include "../Core/Paging.H"
 #include "../Core/Ports.h"
 #include "../Drivers/PCI.h"
 #include "../Drivers/SerialPort.h"
@@ -38,7 +39,7 @@
 #define CR_TX_ENABLE	0x04
 #define CR_RX_ENABLE	0x08
 #define CR_RESET		0x10
-#define TSD_OWN			0x2000ul					//Set when the card has copied the frame.
+#define TSD_OWN			0x2000u					//Set when the card has copied the frame.
 
 #define RX_SIZE			8192						//The ring, and 16 + 1536 more because frames do not wrap.
 #define TX_BUFFERS		4
@@ -78,7 +79,7 @@ static bool RTL8139Send(const byte *pFrame, uint uLength)
 		memset(pBuffer + uLength, 0, ETH_MIN_FRAME - uLength);
 		uLength = ETH_MIN_FRAME;
 	}
-	outportl(RTL_TSAD(gTxNext), (uint)pBuffer);
+	outportl(RTL_TSAD(gTxNext), DeviceAddress(pBuffer));
 	outportl(RTL_TSD(gTxNext), uLength); //Clearing the OWN bit starts sending.
 	gTxUsed[gTxNext] = true;
 	gTxNext = (gTxNext + 1) % TX_BUFFERS;
@@ -159,7 +160,7 @@ bool RTL8139_Probe(NETDEVICE *pDevice)
 	gTxNext = 0;
 	memset(gTxUsed, 0, sizeof(gTxUsed));
 
-	outportl(RTL_RBSTART, (uint)gRxBuffer);
+	outportl(RTL_RBSTART, DeviceAddress(gRxBuffer));
 	outportw(RTL_IMR, 0);		//No interrupts until EnableInterrupts().
 	outportw(RTL_ISR, 0xFFFF);
 	outportb(RTL_CR, CR_RX_ENABLE | CR_TX_ENABLE);

@@ -21,7 +21,7 @@ void Event::Set(void)
 {
 	if(AtomicSwap(&this->uState, 1) == 2)
 	{
-		SysCall(SYS_THREAD_WAKE, (uint)&this->uState);
+		SysCall(SYS_THREAD_WAKE, (uintptr_t)&this->uState);
 	}
 }
 
@@ -60,7 +60,7 @@ bool Event::Wait(uint uTimeout)
 			}
 			uLeft = uTimeout - uPassed;
 		}
-		if(SysCall(SYS_THREAD_WAITON, (uint)&this->uState, 2, uLeft) == WAITON_INTERRUPTED)
+		if(SysCall(SYS_THREAD_WAITON, (uintptr_t)&this->uState, 2, uLeft) == WAITON_INTERRUPTED)
 		{
 			return this->uState == 1;
 		}

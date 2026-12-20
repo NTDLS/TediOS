@@ -756,12 +756,14 @@ char *ReverseString(char *sBuf, int iBufSz)
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#ifndef KERNEL //It has no floating point.
 char *FormatNumeric(char *sOut, int iMaxSz, double dValue, int iDecimalPlaces)
 {
 	char sValue[_CVTBUFSIZE];
 	ftoa(dValue, iDecimalPlaces, sValue);
 	return FormatDString(sOut, iMaxSz, sValue);
 }
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -853,41 +855,49 @@ char *FormatDString(char *sOut, int iMaxSz, const char *sIn)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//With whole numbers only: the kernel uses this too, and it must not use the FPU.
 char *FriendlySize(uint uFileSize, char *sOut, int iMaxOut, int iDecimalPlaces)
 {
-	double dDivideBy = 1;
+	static const char *sUnits[] = { "B", "KB", "MB", "GB" }; //A uint does not go further than 4 GB.
+	uint uUnit = 0;
+	while(uUnit < 3 && (uFileSize >> (uUnit * 10)) >= 1024)
+	{
+		uUnit++;
+	}
+	const uint uShift = uUnit * 10;
 
-	char *sSzStr = "";
+	//The size in units, times 10 for each decimal place. Adding a half first rounds it.
+	uint uScale = 1;
+	int iPlaces = 0;
+	while(iPlaces < iDecimalPlaces && iPlaces < 6)
+	{
+		uScale *= 10;
+		iPlaces++;
+	}
+	const ui64 uHalf = uShift ? ((ui64)1 << (uShift - 1)) : 0;
+	uint uWhole = uFileSize >> uShift;
+	uint uDecimals = (uint)((((ui64)(uFileSize - (uWhole << uShift)) * uScale) + uHalf) >> uShift);
+	if(uDecimals >= uScale) //Rounded up to the next whole number.
+	{
+		uDecimals -= uScale;
+		uWhole++;
+	}
+
+	char sNumber[32];
+	int iLength = snprintf(sNumber, sizeof(sNumber), "%u", uWhole);
+	if(iPlaces > 0)
+	{
+		sNumber[iLength++] = '.';
+		for(int iPlace = iPlaces - 1; iPlace >= 0; iPlace--)
+		{
+			sNumber[iLength + iPlace] = '0' + (uDecimals % 10);
+			uDecimals /= 10;
+		}
+		sNumber[iLength + iPlaces] = '\0';
+	}
+
 	char sValue[64];
-
-	if(uFileSize >= PETABYTE) {
-		dDivideBy = PETABYTE;
-		sSzStr = "PB";
-	}
-	else if(uFileSize >= TERABYTE) {
-		dDivideBy = TERABYTE;
-		sSzStr = "TB";
-	}
-	else if(uFileSize >= GIGABYTE) {
-		dDivideBy = GIGABYTE;
-		sSzStr = "GB";
-	}
-	else if(uFileSize >= MEGABYTE) {
-		dDivideBy = MEGABYTE;
-		sSzStr = "MB";
-	}
-	else if(uFileSize >= KILOBYTE) {
-		dDivideBy = KILOBYTE;
-		sSzStr = "KB";
-	}
-	else{
-		dDivideBy = 1;
-		sSzStr = "B";
-	}
-
-	snprintf(sOut, iMaxOut, "%s %s", FormatNumeric(sValue,
-		sizeof(sValue), uFileSize / dDivideBy, iDecimalPlaces), sSzStr);
-
+	snprintf(sOut, iMaxOut, "%s %s", FormatDString(sValue, sizeof(sValue), sNumber), sUnits[uUnit]);
 	return sOut;
 }
 

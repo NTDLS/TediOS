@@ -35,7 +35,7 @@
 #define WAIT_TIME			300		//Milliseconds. The rest of a part never takes this long.
 #define LOST_TIME			10000	//The sender has disappeared.
 
-#define NO_PORT				0xFFFFFFFFul
+#define NO_PORT				0xFFFFFFFFu
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -63,13 +63,13 @@ static uint GetNumber(const byte *pBytes)
 
 static uint Checksum(const byte *pBytes, uint uCount)
 {
-	uint uSum = 0xFFFFFFFFul;
+	uint uSum = 0xFFFFFFFFu;
 	while(uCount--)
 	{
 		uSum ^= *pBytes++;
 		for(int iBit = 0; iBit < 8; iBit++)
 		{
-			uSum = (uSum >> 1) ^ ((uSum & 1) ? 0xEDB88320ul : 0);
+			uSum = (uSum >> 1) ^ ((uSum & 1) ? 0xEDB88320u : 0);
 		}
 	}
 	return ~uSum;
@@ -220,7 +220,7 @@ static bool ReceiveFile(const char *sPath)
 				uReceived += uSize;
 				uNextPart++;
 				Reply(uPort, REPLY_OK, uPart);
-				printf("%u%%\r", (uFileSize < 0x02000000ul) ? (uReceived * 100) / uFileSize : uReceived / (uFileSize / 100));
+				printf("%u%%\r", (uFileSize < 0x02000000u) ? (uReceived * 100) / uFileSize : uReceived / (uFileSize / 100));
 			}
 			else if(uType == 'E' && uPart == uNextPart && uReceived == uFileSize)
 			{

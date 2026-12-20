@@ -160,7 +160,7 @@ static bool ParseField(const char *sField, uint uField, uint *pBits)
 		for(int iValue = iFirst; iValue <= iLast; iValue += iStep)
 		{
 			const int iBit = (uField == 4) ? iValue % 7 : iValue;
-			pBits[iBit / 32] |= 1ul << (iBit % 32);
+			pBits[iBit / 32] |= 1u << (iBit % 32);
 		}
 		if(*sField != ',')
 		{

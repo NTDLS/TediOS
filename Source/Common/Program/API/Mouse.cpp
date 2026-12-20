@@ -31,7 +31,7 @@ void Mouse::HidePointer(void)
 
 bool Mouse::TryGetEvent(MOUSEEVENT *pOut)
 {
-	return SysCall(SYS_MOUSE_GETEVENT, (uint)pOut) != 0;
+	return SysCall(SYS_MOUSE_GETEVENT, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -48,7 +48,7 @@ void Mouse::Release(void)
 
 bool Mouse::GetMotion(MOUSEMOTION *pOut)
 {
-	return SysCall(SYS_MOUSE_GETMOTION, (uint)pOut) != 0;
+	return SysCall(SYS_MOUSE_GETMOTION, (uintptr_t)pOut) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

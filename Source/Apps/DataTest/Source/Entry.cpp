@@ -3,13 +3,14 @@
 #define _DATATEST_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Tests the JSON, YAML and XML readers in Common/Data.
+    Tests the JSON, YAML and XML readers in Common/Data, and setjmp().
         DataTest                    runs the tests that are built in, and shows the ones that fail.
         DataTest <file> [path]      reads a file and shows the value at the path, or the whole tree without one.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
+#include "../../../Common/setjmp.h"
 #include "../../../Common/Program/API.h"
 
 #include "../../../Common/Data/Data.h"
@@ -347,6 +348,36 @@ static void TestXML(TESTS *pTests)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //The tree under pNode, a line for each node.
+static jmp_buf gPlace;
+
+//Jumps back from a few functions deep.
+static void JumpBack(int iDepth, int iValue)
+{
+	if(iDepth > 0)
+	{
+		JumpBack(iDepth - 1, iValue);
+	}
+	longjmp(gPlace, iValue);
+}
+
+static void TestJump(TESTS *pTests)
+{
+	pTests->sName = "setjmp";
+	volatile int iRound = 0;
+	const int iValue = setjmp(gPlace);
+	char sGot[16], sExpected[16];
+	itoa(iValue, sGot);
+	itoa((iRound == 2) ? 1 : iRound * 7, sExpected); //longjmp() makes 1 of the 0 of the second round.
+	Report(pTests, strcmp(sGot, sExpected) == 0, "the value", sGot, sExpected);
+	if(iRound < 2)
+	{
+		iRound = iRound + 1;
+		JumpBack(5, (iRound == 2) ? 0 : iRound * 7);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 static void ShowTree(const DataNode *pNode, int iDepth)
 {
 	for(const DataNode *pChild = pNode->First(); pChild; pChild = pChild->Next())
@@ -429,6 +460,7 @@ extern "C" int ProgramMain(void)
 	TestJSON(&Tests);
 	TestYAML(&Tests);
 	TestXML(&Tests);
+	TestJump(&Tests);
 	printf("\n%d passed, %d failed.\n", Tests.iPassed, Tests.iFailed);
 	return Tests.iFailed ? 1 : 0;
 }

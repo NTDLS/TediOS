@@ -4,20 +4,19 @@ TediOS is built on Windows 11, with native Windows tools.
 
 ## What you need
 
-**The compilers and linkers** are all in one zip file, 143 MB:
-[compilers-and-linkers.zip](https://networkdls.com/File/Entity/tedios/compilers-and-linkers.zip). Extract it to `C:\`. That makes the
-folder `C:\OCAL`, where the build looks for them, so nothing has to be set.
+**The compiler and the assembler** belong in `C:\tOSBuildTools`, where the build looks for them, so nothing has to be set. Extract each
+zip file to a folder with its own name:
 
-| In the zip | What it is | Override the place with |
+| Folder in `C:\tOSBuildTools` | What it is | Override the place with |
 |---|---|---|
-| `OCAL\djgpp-mingw-gcc1220-standalone` | The [DJGPP cross-compiler v3.4](https://github.com/andrewwutw/build-djgpp/releases/tag/v3.4): GCC 12.2 and its linker, for Windows | `DJGPP_HOME` |
-| `OCAL\NASM\nasm.exe` | The assembler, NASM 2.05.01 | `NASM_EXE` |
-| `OCAL\DJGPP`, `OCAL\TASM`, `OCAL\TC`, `OCAL\Tools` | Older tools. The build does not use them | |
+| `x86_64-elf-tools-windows` | GCC 15.2 for `x86_64-elf` and its linker, from [i686-elf-tools](https://github.com/lordmilko/i686-elf-tools/releases): `x86_64-elf-tools-windows.zip`, 938 MB | `GCC_HOME` |
+| `nasm-3.02-win64\nasm-3.02` | The assembler, [NASM 3.02](https://nasm.us) for win64 | `NASM_EXE`, the path of `nasm.exe` |
 
-`DJGPP_HOME` and `NASM_EXE` are environment variables of Windows. Set them when the tools are somewhere else.
+`GCC_HOME` and `NASM_EXE` are environment variables of Windows. Set them when the tools are somewhere else. The kernel and
+the programs are 64-bit.
 
 **The [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)** is for the tools of TediOS itself, like the one that makes the
-images. It is not in the zip, and needs `dotnet` in the `PATH`.
+images. It needs `dotnet` in the `PATH`.
 
 **To run it**, one of these:
 
@@ -119,7 +118,7 @@ Naming `Forms` also sets a flag in the program, `PROGRAMFLAG_WINDOWS`: the shell
 The objects are in the folder `Obj`, which can always be deleted. Next to each object is a list of the headers it was made from and the
 command that made it. It is compiled again when one of them has changed.
 
-A program is linked with `Source\Common\Program\link.ld`, as plain binary data at the address 0x180000, and starts with the code in
+A program is linked with `Source\Common\Program\link.ld`, as plain binary data at the address 0x200000, and starts with the code in
 `Source\Common\Program\Start.asm`. That has the header of the program, clears its memory and calls `ProgramMain()`.
 
 The compiler settings are in `Source\Common\Toolchain.bat`:
@@ -130,6 +129,10 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
 | `C_FLAGS` | For `.c` files, which are only from others: zlib |
+| `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the programs |
+| `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the programs |
+
+The kernel has its own objects of `Source\Common`, in `Obj\KernelCommon`. `KERNEL` is defined in them: `float` and `double` do not work there.
 
 `Toolchain.bat` is one of the files that make everything compile again when it changes.
 
@@ -152,7 +155,7 @@ In C#, in `Tools\TOSTools.slnx`:
 
 | Variable | Used by | Meaning |
 |---|---|---|
-| `DJGPP_HOME` | `Toolchain.bat` | Where the compiler is |
+| `GCC_HOME` | `Toolchain.bat` | Where the compiler is |
 | `NASM_EXE` | `Toolchain.bat` | The assembler |
 | `USB_SIZE` | `Images\Build.bat` | The size of the USB image in MB, 32 if not set |
 | `BUILD_LIST` | `Build.bat` | Only for itself. Do not set it |
@@ -161,12 +164,11 @@ In C#, in `Tools\TOSTools.slnx`:
 
 | What you see | What it means |
 |---|---|
-| The compiler or `nasm.exe` is not found | Extract [the zip file](#what-you-need) to `C:\`, not to a folder in it, or set `DJGPP_HOME` and `NASM_EXE` |
+| The compiler or `nasm.exe` is not found | Compare the folders with [the table above](#what-you-need), or set `GCC_HOME` and `NASM_EXE` |
 | `The .NET 10 SDK is missing` | Install it, and open a new command prompt |
 | `*** BUILD FAILED *** Close the tool first if it is running` | FileTransfer, or another tool, is open |
 | `<Name> has not been built yet` | The name in `Build.bat` of the program is not the name of its folder |
 | `The name is not valid on the CD` | A file in `FileSystem` has a space, a `-`, a second dot, or more than 30 characters |
 | `Two files make the same object` | Two sources in one folder only differ in their extension |
 | `undefined reference to ...` for something of a library | Its folder is not in the `Build.bat` |
-| `undefined reference to __udivdi3` or `__divdi3` | A division of 64-bit numbers, see [Programming](Programming.md#the-compiler) |
 | The image can not be written | Bochs keeps the CD image open: close it |

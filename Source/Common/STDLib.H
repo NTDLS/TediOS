@@ -35,8 +35,8 @@ int isxdigit(int c);
 int itoa(int iValue, char *sOutValue);
 int utoa(unsigned int uValue, char *sOutValue);
 int atoi(const char *sInValue);
-extern "C" void *memcpy(void *dest, const void *src, int count); //Declared in "memcpy.S"
-extern "C" void *memmove(void *dest, const void *source, int num);
+extern "C" void *memcpy(void *dest, const void *src, size_t count); //Declared in "memcpy.S"
+extern "C" void *memmove(void *dest, const void *source, size_t num);
 extern "C" void *memset(void *buffer, int ch, size_t num);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

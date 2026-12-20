@@ -20,7 +20,8 @@ prepared. All three use the same second stage, `Loader.asm`.
    manager starts. The kernel copies them to a disk in memory at once, so this is only room for the boot. The build checks this for the CD, and the loader for all three.
 5. It switches to 32-bit protected mode and jumps to the kernel, with `EAX = 'BOOT'` and `EBX` = the address of the
    `BOOTINFO` (`Source/Apps/Kernel/Source/Core/BootInfo.h`, at `0x1000`).
-6. `Start.asm` clears the zeroed data of the kernel and calls `main()`. The kernel copies the files to the read-only disk
+6. `Start.asm` clears the zeroed data of the kernel, and looks whether the processor is 64-bit. If not, it says so in red and stops. It makes
+   page tables for the first 4 GB, switches to 64-bit mode and calls `main()`, which makes better ones later. The kernel copies the files to the read-only disk
    `X:` (`CreateBootDisk()` in `SimpleFileSystem.cpp`), and starts `X:\apps\shell.bxe`.
 
 What the kernel does after that is in [Kernel](README.md#the-start).

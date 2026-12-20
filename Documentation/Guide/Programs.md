@@ -129,7 +129,7 @@ The kernel, the shell and the desktop can not be ended. The settings are in `App
 ### racer
 
 A race against up to seven cars, on three tracks: Lakeside in the morning, Red Canyon at sunset, and Midnight City with headlights. The title has the track, how good the others are, the laps and the
-number of cars. It needs a CPU with SSE2, and is best with four CPUs.
+number of cars. It is best with four CPUs.
 
 | Input | What it does |
 |---|---|
@@ -208,7 +208,7 @@ there are changes. F1 lists the keys.
 | `unzip [-l] [-t] [-y] <zip file> [folder]` | Extracts one. `-l` only lists, `-t` only tests, `-y` replaces files | The Zip library |
 | `sha1 <text>` | The SHA1 hash of a text | A very small program |
 | `hashcol [-t threads] <text>` | Searches for a text with the same SHA1 hash, on every CPU | [Threads](../API/Threads.md) |
-| `datatest [file] [path]` | Tests the JSON, YAML and XML readers, or shows what is in a file | [The Data library](../Libraries/Data.md) |
+| `datatest [file] [path]` | Tests the JSON, YAML and XML readers and `setjmp()`, or shows what is in a file | [The Data library](../Libraries/Data.md) |
 
 ## The network
 

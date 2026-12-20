@@ -3,14 +3,14 @@
 #define _KERNEL_SYSCALL_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Handles the system calls that programs make with "int 0x80".
+    Handles the system calls that programs make with the instruction "syscall".
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/STDLib.H"
 
 #include "SysCall.H"
-#include "IDT.H"
+#include "GDT.H"
 #include "LineEditor.h"
 #include "Loader.H"
 #include "MemoryManager.h"
@@ -38,18 +38,46 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Registers of the processor for "syscall".
+#define MSR_EFER			0xC0000080u
+#define MSR_STAR			0xC0000081u	//The selectors.
+#define MSR_LSTAR			0xC0000082u	//The address of the kernel.
+#define MSR_SYSCALL_MASK	0xC0000084u	//The flags that it turns off.
+#define MSR_KERNEL_GS		0xC0000102u	//What SWAPGS exchanges with the address in GS.
+#define EFER_SYSCALL		0x001u
+
+#define FLAG_TRAP			0x00100u
+#define FLAG_INTERRUPTS		0x00200u
+#define FLAG_DIRECTION		0x00400u
+#define FLAG_IO_LEVEL		0x03000u
+#define FLAG_NESTED			0x04000u
+#define FLAG_ALIGNMENT		0x40000u
+
+static void WriteMsr(uint uRegister, ui64 uValue)
+{
+	__asm__ __volatile__ ("wrmsr" : : "c" (uRegister), "a" ((uint)uValue), "d" ((uint)(uValue >> 32)));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 //Ping, DNS and DHCP each remember one question at a time, so one program at a time may ask.
 static MUTEX gNetQuestionLock;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-/*
-	0xEF = present, callable from ring 3, 32-bit TRAP gate. Unlike the interrupt gates used for the ISRs and IRQs,
-		a trap gate leaves interrupts enabled, which the keyboard and disk calls need to be able to wait.
-*/
-bool SysCall_Install(void)
+//Tells the processor what "syscall" and "sysret" do. It starts syscall_entry with interrupts off, and without the flags that
+//	a program could disturb the kernel with: single steps, the direction of copies, nested tasks and alignment checks.
+void SysCall_InstallCpu(void)
 {
-	IDT_Set_Gate(SYSCALL_INTERRUPT, (unsigned)syscall_entry, 0x08, 0xEF);
-	return true;
+	uint uLow, uHigh;
+	__asm__ __volatile__ ("rdmsr" : "=a" (uLow), "=d" (uHigh) : "c" (MSR_EFER));
+	WriteMsr(MSR_EFER, ((ui64)uHigh << 32) | uLow | EFER_SYSCALL);
+
+	//"syscall" uses the first selector for code and the one after it for the stack. "sysret" adds 16 to the second one for
+	//	64-bit code, and 8 for the stack.
+	WriteMsr(MSR_STAR, ((ui64)USER_CODE32_SELECTOR << 48) | ((ui64)KERNEL_CODE_SELECTOR << 32));
+	WriteMsr(MSR_LSTAR, (uintptr_t)syscall_entry);
+	WriteMsr(MSR_SYSCALL_MASK, FLAG_TRAP | FLAG_INTERRUPTS | FLAG_DIRECTION | FLAG_IO_LEVEL | FLAG_NESTED | FLAG_ALIGNMENT);
+	WriteMsr(MSR_KERNEL_GS, (uintptr_t)GDT_SysCallStack());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -139,7 +167,7 @@ static void WaitForInput(void)
 /*
 	Never trust a pointer from a program. These end the program if the pointer is not valid, and then do not return.
 */
-static void RequireBuffer(struct regs *r, uint uAddress, uint uBytes)
+static void RequireBuffer(struct regs *r, uintptr_t uAddress, uintptr_t uBytes)
 {
 	if(!IsProgramRange(uAddress, uBytes))
 	{
@@ -147,11 +175,11 @@ static void RequireBuffer(struct regs *r, uint uAddress, uint uBytes)
 	}
 }
 
-static bool DrawGraphics(struct regs *r, uint uAddress)
+static bool DrawGraphics(struct regs *r, uintptr_t uAddress)
 {
 	GRAPHICSIMAGE Image;
 	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE));
-	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE));
+	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE)); //Another thread of the program could change it.
 
 	GRAPHICSMODE Mode;
 	if(!Graphics->IsValid(&Image) || !Graphics->GetCurrentMode(&Mode))
@@ -160,21 +188,21 @@ static bool DrawGraphics(struct regs *r, uint uAddress)
 	}
 
 	//From the first line of the image to the last line that is drawn. This can not overflow, the screen is too small.
-	RequireBuffer(r, (uint)Image.pPixels, (Image.uY + Image.uHeight) * Mode.uWidth * sizeof(uint));
+	RequireBuffer(r, (uintptr_t)Image.pPixels, (Image.uY + Image.uHeight) * Mode.uWidth * sizeof(uint));
 	Graphics->Draw(&Image);
 	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void RequireText(struct regs *r, uint uAddress)
+static void RequireText(struct regs *r, uintptr_t uAddress)
 {
 	do {
 		RequireBuffer(r, uAddress, 1);
 	} while(*(const char *)uAddress++);
 }
 
-static uint CreateWindow(struct regs *r, uint uAddress)
+static uint CreateWindow(struct regs *r, uintptr_t uAddress)
 {
 	WINDOWCREATE Create;
 	RequireBuffer(r, uAddress, sizeof(WINDOWCREATE));
@@ -185,38 +213,38 @@ static uint CreateWindow(struct regs *r, uint uAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-	Called by "syscall_entry" in "Start.asm". Whatever is left in r->eax is returned to the program.
+	Called by "syscall_entry" in "Start.asm". Whatever is left in r->rax is returned to the program.
 */
-static uint Dispatch(struct regs *r);
+static uintptr_t Dispatch(struct regs *r);
 
 extern "C" void SysCall_Handler(struct regs *r)
 {
 	//Calls that only read a value run on any CPU, so that a program that asks often, like for CTRL+C in a loop, does not
 	//	have to wait for the first CPU each time. All other kernel code only runs there, see Scheduler.h.
-	switch(r->eax)
+	switch(r->rax)
 	{
 		case SYS_KBD_GETBREAK:
-			r->eax = KBD->KillCommand();
+			r->rax = KBD->KillCommand();
 			break;
 		case SYS_TIME_GETTICKS:
-			r->eax = GetTickCount();
+			r->rax = GetTickCount();
 			break;
 		case SYS_PROGRAM_GETID:
-			r->eax = CurrentProcessId();
+			r->rax = CurrentProcessId();
 			break;
 		case SYS_THREAD_GETID:
-			r->eax = Scheduler::Current()->uId;
+			r->rax = Scheduler::Current()->uId;
 			break;
 		case SYS_THREAD_CPUCOUNT:
-			r->eax = Scheduler::CpuCount();
+			r->rax = Scheduler::CpuCount();
 			break;
 		case SYS_THREAD_YIELD:
 			Scheduler::Yield(); //ReturnToProgram() below switches.
-			r->eax = 0;
+			r->rax = 0;
 			break;
 		default:
 			Scheduler::MoveToFirstCpu();
-			r->eax = Dispatch(r);
+			r->rax = Dispatch(r);
 			break;
 	}
 
@@ -227,26 +255,26 @@ extern "C" void SysCall_Handler(struct regs *r)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The system calls that run on the first CPU.
-static uint Dispatch(struct regs *r)
+static uintptr_t Dispatch(struct regs *r)
 {
-	const uint uP1 = r->ebx;
-	const uint uP2 = r->ecx;
-	const uint uP3 = r->edx;
-	const uint uP4 = r->esi;
-	const uint uP5 = r->edi;
+	const uintptr_t uP1 = r->rsi;
+	const uintptr_t uP2 = r->rdx;
+	const uintptr_t uP3 = r->r10;
+	const uintptr_t uP4 = r->r8;
+	const uintptr_t uP5 = r->r9;
 
 	THREAD *pThread = Scheduler::Current();
-	pThread->uSysCall = r->eax;
-	uint uResult = 0;
+	pThread->uSysCall = r->rax;
+	uintptr_t uResult = 0;
 
 	//The disk drivers wait in the middle of their work. A program that crashes in the call gives the lock back.
-	const bool bStorage = r->eax >= SYS_ATA_GETCHANNELCOUNT && r->eax <= SYS_DIR_READ;
+	const bool bStorage = r->rax >= SYS_ATA_GETCHANNELCOUNT && r->rax <= SYS_DIR_READ;
 	if(bStorage)
 	{
 		Scheduler::Lock(&gStorageLock);
 	}
 
-	switch(r->eax)
+	switch(r->rax)
 	{
 		//Memory:
 		case SYS_MEM_GROWHEAP:
@@ -360,7 +388,7 @@ static uint Dispatch(struct regs *r)
 			uResult = Desktops::SetWorkArea((int)uP1, (int)uP2, uP3, uP4);
 			break;
 		case SYS_DESKTOP_LIST:
-			if(uP2 > 0xFFFFFFFFul / sizeof(SYSWINDOWINFO))
+			if(uP2 > 0xFFFFFFFFu / sizeof(SYSWINDOWINFO))
 			{
 				CrashProgram("Invalid pointer passed to the kernel", r, 0);
 			}
@@ -697,7 +725,7 @@ static uint Dispatch(struct regs *r)
 			RequireText(r, uP1);
 			RequireText(r, uP2);
 			RequireBuffer(r, uP3, sizeof(uint));
-			uResult = StartProgram((const char *)uP1, (const char *)uP2, (uint *)uP3, r->eax == SYS_CONSOLE_START);
+			uResult = StartProgram((const char *)uP1, (const char *)uP2, (uint *)uP3, r->rax == SYS_CONSOLE_START);
 			break;
 		case SYS_PIPE_START:
 			RequireText(r, uP1);
@@ -780,7 +808,7 @@ static uint Dispatch(struct regs *r)
 			break;
 		}
 		case SYS_CPU_GETFEATURES:
-			uResult = gCPU.HasSSE2() ? CPUFEATURE_SSE2 : 0;
+			uResult = CPUFEATURE_SSE2; //Every 64-bit processor has it.
 			break;
 		case SYS_CPU_GETINFO:
 		{
@@ -803,8 +831,8 @@ static uint Dispatch(struct regs *r)
 
 		//Threads:
 		case SYS_THREAD_CREATE:
-			RequireBuffer(r, uP3, sizeof(uint));
-			uResult = CreateProgramThread(uP1, uP2, (uint *)uP3);
+			RequireBuffer(r, uP4, sizeof(uint));
+			uResult = CreateProgramThread(uP1, uP2, uP3, (uint *)uP4);
 			break;
 		case SYS_THREAD_EXIT:
 			ExitProgramThread((int)uP1);

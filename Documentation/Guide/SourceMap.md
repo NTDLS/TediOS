@@ -43,7 +43,7 @@ Compiled into every program, and most of it into the kernel:
 |---|---|---|
 | `SysCall.H` | The contract between the kernel and the programs: every system call, structure and constant | [System calls](../API/SystemCalls.md) |
 | `STDLib`, `String`, `sprintf`, `float`, `Math`, `VAList.H`, `Types.h` | What a standard library would have | [Text and numbers](../API/Text.md) |
-| `setjmp`, `memcpy.S`, `memset.S`, `memmove.S`, `djmd.S`, ... | Parts in assembly | |
+| `setjmp`, `memcpy.S`, `memset.S`, `memmove.S` | Parts in assembly | |
 | `Crc32` | CRC-32 | [Hashes](../Libraries/Hashes.md) |
 | `OS.h` | `OS_NAME` and `OS_VERSION` | |
 | `Toolchain.bat`, `BuildProgram.bat` | For the build | [Building](Building.md) |

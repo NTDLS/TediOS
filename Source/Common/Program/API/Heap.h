@@ -13,9 +13,9 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //The heap of the program. All threads use it, one at a time.
-void *malloc(uint uBytes);
-void *calloc(uint uElementCount, uint uElementSize);	//Zeroed.
-void *realloc(void *pAddress, uint uTotalBytes);		//pAddress can be NULL. Returns NULL if it failed, pAddress is still valid then.
+void *malloc(size_t uBytes);
+void *calloc(size_t uElementCount, size_t uElementSize);	//Zeroed.
+void *realloc(void *pAddress, size_t uTotalBytes);		//pAddress can be NULL. Returns NULL if it failed, pAddress is still valid then.
 void free(void *pAddress);								//NULL is allowed and does nothing.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

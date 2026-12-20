@@ -15,6 +15,7 @@
 #include "Paging.H"
 #include "Scheduler.h"
 #include "Processor.h"
+#include "SysCall.H"
 #include "Smp.h"
 
 #include "../Drivers/SerialPort.h"
@@ -23,7 +24,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //This must match "ApStart.asm". The video BIOS uses the memory below it, see BIOS.cpp.
-#define AP_START_ADDRESS	0x9000ul
+#define AP_START_ADDRESS	0x9000u
 
 //Registers of the local APIC, as offsets in bytes.
 #define APIC_ID				0x020
@@ -63,6 +64,8 @@
 #define IOAPIC_MODE_MASK	0x700	//How an input arrives: 0 and 0x100 are normal interrupts with a vector.
 
 #define MSR_APIC_BASE		0x1B
+#define MSR_EFER			0xC0000080	//Turns on 64-bit mode, and more.
+#define EFER_LONG_ACTIVE	0x400		//Set by the processor.
 #define MSR_APIC_X2			0x400	//Its registers are not in memory.
 #define MSR_APIC_ENABLED	0x800
 
@@ -71,14 +74,15 @@
 
 typedef struct _tag_Ap_Start_Data {	//ApStartData in "ApStart.asm".
 	ushort uGdtLimit;
-	uint uGdtBase;
+	uintptr_t uGdtBase;
 	ushort uIdtLimit;
-	uint uIdtBase;
+	uintptr_t uIdtBase;
 	uint uCr0;
-	uint uCr3;
+	uint uCr3;				//The CPU is still in 32-bit mode then, so the page tables must be below 4 GB.
 	uint uCr4;
-	uint uStack;
-	uint uEntry;
+	uint uEfer;
+	uintptr_t uStack;
+	uintptr_t uEntry;
 } __attribute__((packed)) APSTARTDATA;
 
 extern "C" void ApStartCode(void);
@@ -95,7 +99,7 @@ extern "C" void apic_spurious(void);
 //The GDT and IDT pointers of the kernel.
 struct table_ptr {
 	ushort uLimit;
-	uint uBase;
+	uintptr_t uBase;
 } __attribute__((packed));
 extern struct table_ptr gp;
 extern struct table_ptr idtp;
@@ -154,13 +158,13 @@ static bool IsSignature(const byte *pData, const char *sSignature)
 //The Root System Description Pointer, in the first KB of the extended BIOS data area or in the BIOS.
 static const byte *FindRsdp(void)
 {
-	const uint uEbda = ((uint)*(const ushort *)0x40E) << 4;
+	const uint uEbda = ((uint)*(const ushort *)PhysicalToPointer(0x40E)) << 4;
 	const uint uRanges[2][2] = { { uEbda, uEbda + 1024 }, { 0xE0000, 0x100000 } };
 	for(uint uRange = (uEbda >= 0x80000 && uEbda < 0xA0000) ? 0 : 1; uRange < 2; uRange++)
 	{
 		for(uint uAddress = uRanges[uRange][0]; uAddress < uRanges[uRange][1]; uAddress += 16)
 		{
-			const byte *pRsdp = (const byte *)uAddress;
+			const byte *pRsdp = (const byte *)PhysicalToPointer(uAddress);
 			if(IsSignature(pRsdp, "RSD PTR ") && Checksum(pRsdp, 20))
 			{
 				return pRsdp;
@@ -188,7 +192,7 @@ void Smp::FindCpus(void)
 	{
 		return;
 	}
-	const byte *pRsdt = (const byte *)*(const uint *)(pRsdp + 16);
+	const byte *pRsdt = (const byte *)PhysicalToPointer(*(const uint *)(pRsdp + 16));
 	if(!IsSignature(pRsdt, "RSDT") || !Checksum(pRsdt, *(const uint *)(pRsdt + 4)))
 	{
 		return;
@@ -197,7 +201,7 @@ void Smp::FindCpus(void)
 	const uint uTables = (*(const uint *)(pRsdt + 4) - 36) / 4;
 	for(uint uTable = 0; uTable < uTables; uTable++)
 	{
-		const byte *pMadt = (const byte *)((const uint *)(pRsdt + 36))[uTable];
+		const byte *pMadt = (const byte *)PhysicalToPointer(((const uint *)(pRsdt + 36))[uTable]);
 		const uint uLength = *(const uint *)(pMadt + 4);
 		if(!IsSignature(pMadt, "APIC") || !Checksum(pMadt, uLength))
 		{
@@ -248,8 +252,8 @@ void Smp::DropBiosInterrupts(void)
 	}
 	for(uint uIndex = 0; uIndex < gIoApicCount; uIndex++)
 	{
-		volatile uint *pSelect = (volatile uint *)(gIoApics[uIndex] + IOAPIC_SELECT);
-		volatile uint *pWindow = (volatile uint *)(gIoApics[uIndex] + IOAPIC_WINDOW);
+		volatile uint *pSelect = (volatile uint *)PhysicalToPointer(gIoApics[uIndex] + IOAPIC_SELECT);
+		volatile uint *pWindow = (volatile uint *)PhysicalToPointer(gIoApics[uIndex] + IOAPIC_WINDOW);
 		*pSelect = IOAPIC_VERSION;
 		const uint uVersion = *pWindow;
 		if((uVersion & 0xFF) == 0 || (uVersion & 0xFF) == 0xFF)
@@ -270,9 +274,9 @@ void Smp::DropBiosInterrupts(void)
 
 	//One that came before this still waits in the local APIC, and there it stays. If it was already on its way to the CPU,
 	//	the spurious vector comes in its place.
-	volatile uint *pApic = (volatile uint *)(uBase & 0xFFFFF000);
-	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uint)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E);
-	pApic[APIC_SVR / 4] = (pApic[APIC_SVR / 4] & ~0xFFul) | APIC_SPURIOUS_VECTOR;
+	volatile uint *pApic = (volatile uint *)PhysicalToPointer(uBase & 0xFFFFF000);
+	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uintptr_t)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E);
+	pApic[APIC_SVR / 4] = (pApic[APIC_SVR / 4] & ~0xFFu) | APIC_SPURIOUS_VECTOR;
 	pApic[APIC_TPR / 4] = TPR_NORMAL;
 }
 
@@ -316,12 +320,13 @@ static void CalibrateTimer(void)
 static void ApEntry(void)
 {
 	GDT_InstallCpu(gStartingCpu); //From now on, Scheduler::Cpu() knows this CPU.
+	SysCall_InstallCpu();
 	CPU->EnableWriteCombining(); //All CPUs must agree on what the flags of a page mean.
 
 	//The FPU starts clean, and TS is set: the first thread that uses it traps, see Scheduler::HandleFpuTrap().
-	uint uCr0;
-	__asm__ __volatile__ ("fninit; movl %%cr0, %0" : "=r" (uCr0));
-	__asm__ __volatile__ ("movl %0, %%cr0" : : "r" (uCr0 | 0x08ul));
+	uintptr_t uCr0;
+	__asm__ __volatile__ ("fninit; movq %%cr0, %0" : "=r" (uCr0));
+	__asm__ __volatile__ ("movq %0, %%cr0" : : "r" (uCr0 | 0x08u));
 
 	WriteApic(APIC_SVR, APIC_ENABLED | APIC_SPURIOUS_VECTOR);
 	WriteApic(APIC_TPR, TPR_NORMAL);
@@ -343,11 +348,11 @@ uint Smp::Start(void)
 		return 1;
 	}
 
-	IDT_Set_Gate(APIC_TIMER_VECTOR, (uint)apic_timer, KERNEL_CODE_SELECTOR, 0x8E);
-	IDT_Set_Gate(APIC_WAKE_VECTOR, (uint)apic_wake, KERNEL_CODE_SELECTOR, 0x8E);
-	IDT_Set_Gate(APIC_STOP_VECTOR, (uint)apic_stop, KERNEL_CODE_SELECTOR, 0x8E);
-	IDT_Set_Gate(APIC_FLUSH_VECTOR, (uint)apic_flush, KERNEL_CODE_SELECTOR, 0x8E);
-	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uint)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E); //DropBiosInterrupts() can have done nothing.
+	IDT_Set_Gate(APIC_TIMER_VECTOR, (uintptr_t)apic_timer, KERNEL_CODE_SELECTOR, 0x8E);
+	IDT_Set_Gate(APIC_WAKE_VECTOR, (uintptr_t)apic_wake, KERNEL_CODE_SELECTOR, 0x8E);
+	IDT_Set_Gate(APIC_STOP_VECTOR, (uintptr_t)apic_stop, KERNEL_CODE_SELECTOR, 0x8E);
+	IDT_Set_Gate(APIC_FLUSH_VECTOR, (uintptr_t)apic_flush, KERNEL_CODE_SELECTOR, 0x8E);
+	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uintptr_t)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E); //DropBiosInterrupts() can have done nothing.
 
 	//The first CPU keeps getting the interrupts of the PIC through LINT0, as the BIOS set it up.
 	WriteApic(APIC_SVR, APIC_ENABLED | APIC_SPURIOUS_VECTOR);
@@ -356,18 +361,22 @@ uint Smp::Start(void)
 	CalibrateTimer();
 
 	//Paging and the tables of the kernel, as this CPU has them. Only the stack differs per CPU.
-	memcpy((void *)AP_START_ADDRESS, (const void *)ApStartCode, (uint)ApStartCodeEnd - (uint)ApStartCode);
-	APSTARTDATA *pData = (APSTARTDATA *)(AP_START_ADDRESS + ((uint)ApStartData - (uint)ApStartCode));
+	memcpy(PhysicalToPointer(AP_START_ADDRESS), (const void *)ApStartCode, (uintptr_t)ApStartCodeEnd - (uintptr_t)ApStartCode);
+	APSTARTDATA *pData = (APSTARTDATA *)PhysicalToPointer(AP_START_ADDRESS + ((uintptr_t)ApStartData - (uintptr_t)ApStartCode));
 	pData->uGdtLimit = gp.uLimit;
 	pData->uGdtBase = gp.uBase;
 	pData->uIdtLimit = idtp.uLimit;
 	pData->uIdtBase = idtp.uBase;
-	__asm__ __volatile__ ("movl %%cr0, %0" : "=r" (pData->uCr0));
-	__asm__ __volatile__ ("movl %%cr3, %0" : "=r" (pData->uCr3));
-	__asm__ __volatile__ ("movl %%cr4, %0" : "=r" (pData->uCr4));
-	pData->uCr0 &= ~0x08ul; //TS
-	pData->uCr3 = (uint)Paging_KernelDirectory();
-	pData->uEntry = (uint)ApEntry;
+	uintptr_t uControl;
+	__asm__ __volatile__ ("movq %%cr0, %0" : "=r" (uControl));
+	pData->uCr0 = (uint)uControl & ~0x08u; //TS
+	__asm__ __volatile__ ("movq %%cr4, %0" : "=r" (uControl));
+	pData->uCr4 = (uint)uControl;
+	uint uEfer, uEferHigh;
+	__asm__ __volatile__ ("rdmsr" : "=a" (uEfer), "=d" (uEferHigh) : "c" (MSR_EFER));
+	pData->uEfer = uEfer & ~EFER_LONG_ACTIVE;
+	pData->uCr3 = (uint)PointerToPhysical(Paging_KernelSpace());
+	pData->uEntry = (uintptr_t)ApEntry;
 
 	uint uIndex = 1;
 	for(uint uCpu = 0; uCpu < gFound && uIndex < MAX_CPUS; uCpu++)
@@ -419,8 +428,8 @@ void Smp::HandleInterrupt(uint uVector)
 			break;
 		case APIC_FLUSH_VECTOR:
 		{
-			uint uDirectory;
-			__asm__ __volatile__ ("movl %%cr3, %0; movl %0, %%cr3" : "=r" (uDirectory) : : "memory");
+			uintptr_t uDirectory;
+			__asm__ __volatile__ ("movq %%cr3, %0; movq %0, %%cr3" : "=r" (uDirectory) : : "memory");
 			__asm__ __volatile__ ("lock; decl %0" : "+m" (gFlushesLeft) : : "memory", "cc");
 			break;
 		}
