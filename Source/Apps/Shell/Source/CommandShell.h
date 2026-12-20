@@ -11,7 +11,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define STARTUP_FILE	"C:\\System\\AUTOEXEC.BAT"
+#define STARTUP_FILE	"C:\\System\\Startup.sh"
 #define NO_STARTUP_FILE	"NOSTARTUP"	//The argument that leaves it out, for a shell that another application starts, like Cmd.
 #define ONE_COMMAND		"/C "		//Before a command: the shell only runs that, and returns its exit code. Like for SshServ.
 #define EXIT_UNKNOWN	127			//The exit code for a command that does not exist, as elsewhere.

@@ -6,7 +6,7 @@
     The command prompt. Reads the commands that the user types and executes them. A command that the shell does not know
         itself is started as a process, from the current directory or a directory in PATH.
 
-    At the start it runs the commands in C:\System\AUTOEXEC.BAT, like "path C:\Tools;%PATH%". "shell nostartup" does not,
+    At the start it runs the commands in C:\System\Startup.sh, like "path C:\Tools;%PATH%". "shell nostartup" does not,
         which is what Cmd starts in its window: that happened already when TediOS started.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -73,7 +73,7 @@ int CommandShell::Run(void)
 	char sLine[CONSOLE_CMD_SIZE + 1];
 	int iLength = 0;
 
-	//Where Install puts the applications, then those on the CD and the boot disk, until AUTOEXEC.BAT says otherwise.
+	//Where Install puts the applications, then those on the CD and the boot disk, until Startup.sh says otherwise.
 	char sPath[8];
 	if(!GetEnv("PATH", sPath, sizeof(sPath)))
 	{
@@ -111,7 +111,7 @@ int CommandShell::Run(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Runs each line of the startup file as a command. Empty lines and lines that start with REM or :: are skipped.
+//Runs each line of the startup file as a command. Empty lines and lines that start with #, REM or :: are skipped.
 void CommandShell::RunStartupFile(void)
 {
 	SYSFILEINFO Info;
@@ -149,7 +149,7 @@ void CommandShell::RunStartupFile(void)
 		sLine[iCopy] = '\0';
 		Trim(sLine);
 
-		const bool bComment = (strnicmp(sLine, "REM", 3) == 0 && (sLine[3] == ' ' || sLine[3] == '\0'))
+		const bool bComment = sLine[0] == '#' || (strnicmp(sLine, "REM", 3) == 0 && (sLine[3] == ' ' || sLine[3] == '\0'))
 			|| (sLine[0] == ':' && sLine[1] == ':');
 		if(sLine[0] && !bComment)
 		{

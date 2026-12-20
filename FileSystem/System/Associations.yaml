@@ -19,5 +19,5 @@ associations:
     applications: [Browser, Notepad]
 
   # Text files
-  - extensions: [txt, log, md, ini, csv, json, yaml, xml, bat, lnk]
+  - extensions: [txt, log, md, ini, csv, json, yaml, xml, sh, lnk]
     applications: [Notepad]

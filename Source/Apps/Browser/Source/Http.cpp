@@ -27,7 +27,7 @@ static const struct {
 } gFileTypes[] = {
 	{ ".html", "text/html" }, { ".htm", "text/html" }, { ".css", "text/css" }, { ".png", "image/png" }, { ".bmp", "image/bmp" },
 	{ ".txt", "text/plain" }, { ".md", "text/plain" }, { ".log", "text/plain" }, { ".yaml", "text/plain" }, { ".json", "text/plain" },
-	{ ".xml", "text/plain" }, { ".js", "text/plain" }, { ".csv", "text/plain" }, { ".ini", "text/plain" }, { ".bat", "text/plain" }
+	{ ".xml", "text/plain" }, { ".js", "text/plain" }, { ".csv", "text/plain" }, { ".ini", "text/plain" }, { ".sh", "text/plain" }
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

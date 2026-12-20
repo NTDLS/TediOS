@@ -53,7 +53,7 @@ PC.
 |---|---|---|
 | The applications | `\Apps` | Replaced |
 | The icons and other files of `System` | `\System` | Replaced |
-| `AUTOEXEC.BAT`, `Associations.yaml`, `Network.yaml` and `Preferences.yaml` | `\System` | Kept: they are yours |
+| `Startup.sh`, `Associations.yaml`, `Network.yaml` and `Preferences.yaml` | `\System` | Kept: they are yours |
 | `AppData` | `\AppData` | Each file that is there is kept: they are yours |
 | The kernel | `\KERNEL.BIN` | Replaced |
 | The boot loader | The space that the disk reserves for it | Replaced. This is done last, so the disk only starts TediOS when everything is there |
@@ -78,7 +78,7 @@ Applications are in a directory `Apps` on each disk. The `PATH` starts as `C:\Ap
 
 | File | What you can change |
 |---|---|
-| `C:\System\AUTOEXEC.BAT` | [What runs at the start](Shell.md#autoexecbat). It starts `desktop`: remove that line to get the shell |
+| `C:\System\Startup.sh` | [What runs at the start](Shell.md#startupsh). It starts `desktop`: remove that line to get the shell |
 | `C:\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
 | `C:\System\Preferences.yaml` | [What all applications share](../API/Preferences.md), like how the date and time are displayed, the time zone and the mouse |
 | `C:\System\Network.yaml` | [The address of the system](Network.md), the gateway and the DNS servers |

@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Puts the pieces of files on a disk together: "Defrag [-t] [-a] [-u] [drive]". Without a drive, that of the current directory.
-        -t only prints the result, for batch files. -a only prints how the disk is. -u only puts files together, without moving the
+        -t only prints the result, for scripts. -a only prints how the disk is. -u only puts files together, without moving the
         free space to the end.
     Other applications can go on using the disk, but files only move while none on it are open.
 */

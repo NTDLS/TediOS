@@ -3,7 +3,7 @@ REM Creates the bootable CD image TediOS.iso and the image for a USB stick TediO
 REM FileSystem, at the same place: put a file there, and it is on the disks.
 REM   KERNEL.BIN     The kernel, from its Build.bat. The boot loader loads it, it is not an application.
 REM   Apps           The applications, from the Build.bat of each.
-REM   System         The icons, where applications find them (Source\Common\Imaging\Icons.h), and AUTOEXEC.BAT.
+REM   System         The icons, where applications find them (Source\Common\Imaging\Icons.h), and Startup.sh.
 REM   AppData        What applications start with, like the shortcuts of Desktop.
 REM   boot           The boot loader for hard disks, which install writes to a disk. It is made here.
 REM Tools\ImageBuilder writes the CD: ISO 9660, with names in lower case, and the USB stick: the Simple File System of TediOS,

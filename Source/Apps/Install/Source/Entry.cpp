@@ -5,7 +5,7 @@
 /*
     Installs TediOS on a disk, so that the PC can start from it: "Install [disk]", the default is C:.
         - The applications go to the directory Apps of the disk, which is created if needed. The shell is one of them.
-        - The directory System, with everything in it like the icons, goes to System of the disk. Only its AUTOEXEC.BAT,
+        - The directory System, with everything in it like the icons, goes to System of the disk. Only its Startup.sh,
           Associations.yaml, Network.yaml and Preferences.yaml stay as they are if they are there: those are the user's.
         - The directory AppData, with what applications start with like the shortcuts of Desktop, goes to AppData of the disk.
           Only the files that are not there yet: the others are the user's now.
@@ -33,7 +33,7 @@
 #define BOOT_FILE			"boot\\DISKBOOT.BIN"
 
 //The files of SYSTEM_DIRECTORY that are the user's.
-static const char * const gKeep[] = { "AUTOEXEC.BAT", "Associations.yaml", "Network.yaml", "Preferences.yaml" };
+static const char * const gKeep[] = { "Startup.sh", "Associations.yaml", "Network.yaml", "Preferences.yaml" };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

@@ -72,7 +72,7 @@ the next build.
 | `System\Associations.yaml` | `\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
 | `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all applications share](../API/Preferences.md) |
 | `System\Network.yaml` | `\System\Network.yaml` | [Where the system gets its address](Network.md) |
-| `System\AUTOEXEC.BAT` | `\System\AUTOEXEC.BAT` | [What runs at the start](Shell.md#autoexecbat) |
+| `System\Startup.sh` | `\System\Startup.sh` | [What runs at the start](Shell.md#startupsh) |
 | `AppData` | `\AppData` | What applications start with, like the [shortcuts of Desktop](Desktop.md) |
 
 Names are letters, digits and `_` with one dot, up to 30 characters, because of the CD.

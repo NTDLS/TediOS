@@ -81,16 +81,16 @@ For tests: `@crash` and `@crash2` crash the shell, `prints` prints a lot, and `@
 | Ctrl+C | Stops the command or application |
 | Alt+F1 | Goes to the first shell, from any console |
 
-## AUTOEXEC.BAT
+## Startup.sh
 
-When the shell starts, it runs the commands in `C:\System\AUTOEXEC.BAT`, one for each line. Lines that start with `REM` or `::` are
-skipped. This is what comes with TediOS:
+When the shell starts, it runs the commands in `C:\System\Startup.sh`, one for each line. Lines that start with `#` are skipped,
+and so are those with `REM` or `::`. This is what comes with TediOS:
 
-```bat
-REM Commands that run when TediOS starts. Remove REM from a line to use it.
+```sh
+# Commands that run when TediOS starts. Remove the # from a line to use it.
 path C:\Tools;%PATH%
-REM start webserv
-REM start sshserv
+#start webserv
+#start sshserv
 start scheduler
 desktop
 ```
@@ -107,7 +107,7 @@ and the `PATH` is `C:\Apps;D:\Apps;X:\Apps`. The shell in *Cmd* does not run it 
 `shell /C <command>` runs one command and ends, with the exit code of the application. It is 127 for an unknown command, and 126 if the application
 could not be started or crashed. `sshserv` uses this.
 
-There are no batch files otherwise: no `if`, no `goto`, and a `.BAT` file can not be started.
+There are no scripts otherwise: no `if`, no `goto`, and another `.sh` file can not be started.
 
 ## In the source
 
@@ -116,7 +116,7 @@ There are no batch files otherwise: no `if`, no `goto`, and a `.BAT` file can no
 | Constant | Value | Meaning |
 |---|---|---|
 | `CONSOLE_CMD_SIZE` | 512 | The longest line |
-| `STARTUP_FILE` | `C:\System\AUTOEXEC.BAT` | What runs at the start |
+| `STARTUP_FILE` | `C:\System\Startup.sh` | What runs at the start |
 | `NO_STARTUP_FILE` | `NOSTARTUP` | The argument that leaves it out |
 | `ONE_COMMAND` | `/C ` | The argument to run one command |
 | `DEFAULT_PATH` | `C:\Apps;D:\Apps;X:\Apps` | The `PATH` before the startup file |

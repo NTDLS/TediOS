@@ -233,7 +233,7 @@ every problem. *Fix* displays the problems one by one, with what ScanDisk can do
 
 | Option | What it does |
 |---|---|
-| `-t` | Prints the result instead, for batch files |
+| `-t` | Prints the result instead, for scripts |
 | `-f` | With `-t`: repairs everything, and saves the lost blocks |
 | `-s` | With `-t`: also does the surface scan |
 
@@ -262,7 +262,7 @@ of the disk in which you see the blocks move. It also runs in a Cmd window.
 
 | Option | What it does |
 |---|---|
-| `-t` | Prints the result instead, for batch files |
+| `-t` | Prints the result instead, for scripts |
 | `-a` | Only prints how many files are in pieces, and changes nothing |
 | `-u` | Unfragment Files Only |
 
@@ -296,7 +296,7 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 
 ### scheduler
 
-Runs applications at the times in `AppData\Scheduler\Tasks.yaml`. [AUTOEXEC.BAT](Shell.md#autoexecbat) starts it in the background with
+Runs applications at the times in `AppData\Scheduler\Tasks.yaml`. [Startup.sh](Shell.md#startupsh) starts it in the background with
 `start scheduler`. The tasks that come with TediOS are examples, and off.
 
 ```yaml
@@ -336,12 +336,12 @@ Lets you work with TediOS from another system, with the normal `ssh` of Windows,
 
 Choose a password first, then start it:
 
-```bat
+```sh
 sshserv password
 start sshserv
 ```
 
-To have it always, remove the `REM` of `start sshserv` in [AUTOEXEC.BAT](Shell.md#autoexecbat). On the other system:
+To have it always, remove the `#` before `start sshserv` in [Startup.sh](Shell.md#startupsh). On the other system:
 
 | Command | What it does |
 |---|---|
@@ -419,7 +419,7 @@ In the source, `Source\Apps\SshServ\Source`:
 ### webserv
 
 Serves the files of a directory to browsers, until Ctrl+C. With `start webserv` it runs in the background, also from
-[AUTOEXEC.BAT](Shell.md#autoexecbat): there it comes with TediOS, behind a `REM`. It waits for an address when the network is not ready yet.
+[Startup.sh](Shell.md#startupsh): there it comes with TediOS, behind a `#`. It waits for an address when the network is not ready yet.
 
 The site is in `AppData\WebServ\Site`, and the settings are in `AppData\WebServ\Settings.yaml`. They are read at the start: end it with
 `kill` and start it again after a change. Changed files of the site appear at once.

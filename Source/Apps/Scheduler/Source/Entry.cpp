@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     SCHEDULER: runs applications at the times of AppData\Scheduler\Tasks.yaml, which has a cron expression for each.
-        SCHEDULER             Runs the tasks until CTRL+C. AUTOEXEC.BAT has "start scheduler", for in the background.
+        SCHEDULER             Runs the tasks until CTRL+C. Startup.sh has "start scheduler", for in the background.
         SCHEDULER list        Displays the tasks, and when each one is next.
         SCHEDULER run <name>  Runs a task now, whatever its time, and waits until it ends.
     It reads the file again when it changes. A file with a mistake is not used, the tasks before it stay.

@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Checks and repairs the file system of a disk: "ScanDisk [-t] [-f] [-s] [drive]". Without a drive, that of the current directory.
-        -t only prints the result, for batch files and for applications that read it. The other two are for that: -f repairs everything
+        -t only prints the result, for scripts and for applications that read it. The other two are for that: -f repairs everything
         that can be repaired, and -s also reads every block.
     Other applications can go on using the disk, but it is only repaired while none of its files are open.
 */

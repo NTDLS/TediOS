@@ -1,4 +1,4 @@
-# The tasks of the scheduler, which AUTOEXEC.BAT starts with "start scheduler". It reads this file again when it changes.
+# The tasks of the scheduler, which Startup.sh starts with "start scheduler". It reads this file again when it changes.
 # "scheduler list" displays the tasks and when each one is next, "scheduler run <name>" runs one now.
 #
 # cron has five fields: minute, hour, day of the month, month, day of the week (0 or 7 is Sunday).
