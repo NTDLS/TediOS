@@ -14,25 +14,9 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static inline uint ReadTsc(void)
-{
-	uint uLow, uHigh;
-	__asm__ __volatile__ ("rdtsc" : "=a"(uLow), "=d"(uHigh));
-	return uLow ^ (uHigh << 16);
-}
-
 void PacketAuth::MakeChallenge(byte *pOut)
 {
-	//Not a strong source of chance, but it never repeats: the cycle counter, the time and a hash over them.
-	uint Seed[4];
-	Seed[0] = ReadTsc();
-	Seed[1] = GetTickCount();
-	Seed[2] = GetProgramId();
-	Seed[3] = ReadTsc() * 2654435761u;
-	SHA1_CTX Context;
-	SHA1Init(&Context);
-	SHA1Update(&Context, (unsigned char *)Seed, sizeof(Seed));
-	SHA1Final(pOut, &Context); //The 20 bytes. SimpleSHA1() would write 41: the hash as text.
+	GetRandomBytes(pOut, PACKET_CHALLENGE_SIZE);
 }
 
 void PacketAuth::Answer(const byte *pChallenge, const char *sPassword, byte *pOut)

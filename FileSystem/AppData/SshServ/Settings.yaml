@@ -1,0 +1,24 @@
+# The settings of SSHSERV, the SSH server. It reads them when it starts.
+#
+# Before the first start, choose a password: sshserv password
+# Or log in with a key: put the public key of the client, the line in its id_ed25519.pub, in a file authorized_keys next to
+# this one. The server also keeps its own key here, in HostKey.yaml: do not give that file to anybody.
+
+# 22 is the port of SSH. With another one, the client needs it: ssh -p 2222 10.0.0.5
+port: 22
+
+# How clients can log in.
+passwordLogin: true
+keyLogin: true
+
+# Connections at the same time, up to 64.
+maxClients: 8
+
+# A client that has not logged in after this long is disconnected.
+loginSeconds: 60
+
+# Print who connects and what they run.
+log: true
+
+# Write that to Log.txt next to this file too. At 1 MB that becomes LogOld.txt, and a new one starts.
+logFile: true

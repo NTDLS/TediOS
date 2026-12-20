@@ -221,22 +221,25 @@ static void WriteToBuffer(const char *sText, void *pContext)
 	Writes at most uMaxSize characters, including the terminating null. Text that does not fit is left out.
 	Returns the length of the complete text, so it did not fit if that is uMaxSize or more.
 */
-int snprintf(char *sOut, uint uMaxSize, const char *fmt, ...)
+int vsnprintf(char *sOut, uint uMaxSize, const char *fmt, va_list args)
 {
 	TEXTBUFFER Buffer;
 	Buffer.sPosition = sOut;
 	Buffer.uAvailable = (uMaxSize > 0) ? uMaxSize - 1 : 0;
-
-	va_list args;
-
-	va_start(args, fmt);
 	const int iLength = FormatText(WriteToBuffer, &Buffer, fmt, args);
-	va_end(args);
-
 	if(uMaxSize > 0)
 	{
 		*Buffer.sPosition = '\0';
 	}
+	return iLength;
+}
+
+int snprintf(char *sOut, uint uMaxSize, const char *fmt, ...)
+{
+	va_list args;
+	va_start(args, fmt);
+	const int iLength = vsnprintf(sOut, uMaxSize, fmt, args);
+	va_end(args);
 	return iLength;
 }
 

@@ -10,7 +10,13 @@
 #include "../../STDLib.H"
 #include "../../String.H"
 #include "../../sprintf.H"
+#include "Keyboard.h"
 #include "Network.h"
+#include "Time.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define NETWORK_RETRY	5000	//Milliseconds before it asks DHCP again.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -33,6 +39,35 @@ bool Network::UseDhcp(void)
 	SYSNETINFO Info;
 	memset(&Info, 0, sizeof(Info));
 	return SysCall(SYS_NET_CONFIGURE, (uintptr_t)&Info) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Network::WaitForAddress(SYSNETINFO *pInfo)
+{
+	if(!Network::GetInfo(pInfo))
+	{
+		printf("There is no network card.\n");
+		return false;
+	}
+	bool bTold = false;
+	while(!pInfo->bConfigured)
+	{
+		if(!bTold)
+		{
+			printf("Waiting for an address from DHCP...\n");
+			bTold = true;
+		}
+		if(!Network::UseDhcp())
+		{
+			Sleep(NETWORK_RETRY);
+		}
+		if(Keyboard::KillCommand() || !Network::GetInfo(pInfo))
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

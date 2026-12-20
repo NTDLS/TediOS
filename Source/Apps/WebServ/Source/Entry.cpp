@@ -14,43 +14,11 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define NETWORK_RETRY	5000	//Milliseconds before it asks DHCP again.
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//At the start of the computer there can be no address yet, or the cable is not plugged in: it goes on asking.
-static bool WaitForAddress(SYSNETINFO *pInfo)
-{
-	if(!Network::GetInfo(pInfo))
-	{
-		printf("There is no network card.\n");
-		return false;
-	}
-	bool bTold = false;
-	while(!pInfo->bConfigured)
-	{
-		if(!bTold)
-		{
-			printf("Waiting for an address from DHCP...\n");
-			bTold = true;
-		}
-		if(!Network::UseDhcp())
-		{
-			Sleep(NETWORK_RETRY);
-		}
-		if(Keyboard::KillCommand() || !Network::GetInfo(pInfo))
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
 extern "C" int ProgramMain(void)
 {
 	WebSettings *pSettings = new WebSettings(); //Too large for the stack.
 	SYSNETINFO Info;
-	if(!pSettings->Load() || !WaitForAddress(&Info))
+	if(!pSettings->Load() || !Network::WaitForAddress(&Info))
 	{
 		delete pSettings;
 		return 1;
