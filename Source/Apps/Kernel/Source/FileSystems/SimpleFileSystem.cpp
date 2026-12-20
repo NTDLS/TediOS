@@ -63,6 +63,7 @@ bool SimpleFileSystem::Initialize(void)
 {
 	this->uDiskCount = 0;
 	this->pFolderDisk = NULL;
+	this->pMove = NULL;
 	this->pData = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
 	this->pFolder = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
 	if(!this->pData || !this->pFolder)
@@ -276,7 +277,7 @@ bool SimpleFileSystem::WriteBootCode(const char *sPath, const byte *pCode, uint 
 	memcpy(&SB, &pDisk->SB, sizeof(SB));
 	memcpy(SB.uBootCode, pCodeSector->uBootCode, sizeof(SB.uBootCode));
 	SB.uBootSignature = SFS_BOOT_SIGNATURE;
-	SB.uChecksum = this->Checksum(&SB);
+	SB.uChecksum = SuperBlockChecksum(&SB);
 
 	//The rest of the loader first: until the first sector is written, the BIOS does not start it.
 	if((uSectors > 1 && !this->WriteSectors(pDisk, 1, uSectors - 1, pCode + SECTOR_SIZE))
@@ -309,6 +310,7 @@ bool SimpleFileSystem::ReadSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount
 
 bool SimpleFileSystem::WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn)
 {
+	pDisk->uChanges++;
 	if(pDisk->pMemory)
 	{
 		memcpy(pDisk->pMemory + (uSector * SECTOR_SIZE), pIn, uCount * SECTOR_SIZE);
@@ -325,6 +327,7 @@ bool SimpleFileSystem::WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCoun
 
 bool SimpleFileSystem::ZeroSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount)
 {
+	pDisk->uChanges++;
 	if(pDisk->pMemory)
 	{
 		memset(pDisk->pMemory + (uSector * SECTOR_SIZE), 0, uCount * SECTOR_SIZE);
@@ -351,21 +354,6 @@ bool SimpleFileSystem::IsWritable(SFSENUMDISK *pDisk)
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-ushort SimpleFileSystem::Checksum(const SUPERBLOCK *pSB)
-{
-	SUPERBLOCK SB;
-	memcpy(&SB, pSB, sizeof(SB));
-	SB.uChecksum = 0;
-
-	ushort uSum = 0;
-	for(uint uWord = 0; uWord < sizeof(SB) / sizeof(ushort); uWord++)
-	{
-		uSum += ((ushort *)&SB)[uWord];
-	}
-	return uSum;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Calculates the layout of a newly formatted disk.
 void SimpleFileSystem::BuildSuperBlock(uint uSectors, SUPERBLOCK *pSB)
 {
@@ -471,7 +459,7 @@ bool SimpleFileSystem::FormatStep(ushort uChannel, ushort uDisk, uint uStep, uin
 	GetTime(&Time);
 	SB.uUID = (((((Date.Year * 12 + Date.Month) * 31 + Date.Date) * 24 + Time.Hour) * 60 + Time.Minute) * 60 + Time.Second)
 		^ (GetTickCount() << 16);
-	SB.uChecksum = this->Checksum(&SB);
+	SB.uChecksum = SuperBlockChecksum(&SB);
 
 	if(!this->ZeroSectors(pDisk, SB.uRootBlock * SB.uSectorsPerBlock, SB.uSectorsPerBlock)
 		|| !this->WriteSectors(pDisk, 0, 1, &SB))
@@ -500,7 +488,7 @@ bool SimpleFileSystem::MountDisk(SFSENUMDISK *pDisk)
 
 	if(pSB->uMagicNumber != SFS_MAGICNUMBER || pSB->uVersion != SFS_CURRENTVERSION
 		|| strncmp(pSB->sSignature, SFS_SIGNATURE, sizeof(pSB->sSignature)) != 0
-		|| pSB->uChecksum != this->Checksum(pSB))
+		|| pSB->uChecksum != SuperBlockChecksum(pSB))
 	{
 		return this->Fail(SFSERROR_NO_DISK);
 	}
@@ -663,16 +651,44 @@ bool SimpleFileSystem::GetFreeSpace(const char *sPath, uint *uBytes)
 
 bool SimpleFileSystem::ReadBlock(SFSENUMDISK *pDisk, uint uBlock, void *pOut)
 {
+	return this->ReadNeighbours(pDisk, uBlock, 1, pOut);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Reads blocks that are next to each other on the disk in one go. A command to the disk takes about as long for one block as for many.
+bool SimpleFileSystem::ReadNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut)
+{
 	return this->ReadSectors(pDisk, uBlock * pDisk->SB.uSectorsPerBlock,
-		pDisk->SB.uSectorsPerBlock, pOut) || this->Fail(SFSERROR_DISK_ERROR);
+		uCount * pDisk->SB.uSectorsPerBlock, pOut) || this->Fail(SFSERROR_DISK_ERROR);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool SimpleFileSystem::ReadBlocks(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut)
+{
+	this->uLastError = SFSERROR_NONE;
+	if(uBlock >= pDisk->SB.uTotalBlocks || uCount > pDisk->SB.uTotalBlocks - uBlock)
+	{
+		return this->Fail(SFSERROR_INVALID_PARAMETER);
+	}
+	return this->ReadNeighbours(pDisk, uBlock, uCount, pOut);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool SimpleFileSystem::WriteBlock(SFSENUMDISK *pDisk, uint uBlock, const void *pIn)
 {
+	return this->WriteNeighbours(pDisk, uBlock, 1, pIn);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The same as ReadNeighbours(), but writes.
+bool SimpleFileSystem::WriteNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uCount, const void *pIn)
+{
 	return this->WriteSectors(pDisk, uBlock * pDisk->SB.uSectorsPerBlock,
-		pDisk->SB.uSectorsPerBlock, pIn) || this->Fail(SFSERROR_DISK_ERROR);
+		uCount * pDisk->SB.uSectorsPerBlock, pIn) || this->Fail(SFSERROR_DISK_ERROR);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -810,6 +826,60 @@ bool SimpleFileSystem::FindFreeBlock(SFSENUMDISK *pDisk, uint *uBlock)
 	}
 
 	return this->Fail(SFSERROR_DISK_FULL);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//How many blocks from a free one are free too: 1 to uMaxCount. Only those in the same block of the map, which FindFreeBlock() loaded.
+uint SimpleFileSystem::CountFreeNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uMaxCount)
+{
+	const uint uEntriesPerBlock = pDisk->SB.uBlockSize / sizeof(uint);
+	uint uCount = 1;
+	while(uCount < uMaxCount && (uBlock + uCount) % uEntriesPerBlock != 0 && this->IsFileBlock(pDisk, uBlock + uCount)
+		&& pDisk->pMap[(uBlock + uCount) % uEntriesPerBlock] == SFSMAP_FREE)
+	{
+		uCount++;
+	}
+	return uCount;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+	Makes a chain of the free blocks that CountFreeNeighbours() found, and puts it after uPrevious, the last block of a file. 0 if the
+		file has no blocks yet.
+
+	The link from uPrevious is written last. If the computer stops before that, the new blocks are lost, but the file is as it was.
+*/
+bool SimpleFileSystem::LinkNewBlocks(SFSENUMDISK *pDisk, uint uPrevious, uint uFirst, uint uCount)
+{
+	const uint uEntriesPerBlock = pDisk->SB.uBlockSize / sizeof(uint);
+	if(!this->LoadMap(pDisk, uFirst))
+	{
+		return false;
+	}
+
+	for(uint uIndex = 0; uIndex < uCount; uIndex++)
+	{
+		pDisk->pMap[(uFirst + uIndex) % uEntriesPerBlock] = (uIndex + 1 < uCount) ? uFirst + uIndex + 1 : SFSMAP_END;
+	}
+	pDisk->uFreeBlocks -= uCount;
+	pDisk->uNextFree = uFirst + uCount;
+
+	//The last sector first. The first one is the last, because the previous block is usually in it: then they are written together.
+	const uint uFirstSector = uFirst / MAP_ENTRIES_PER_SECTOR;
+	for(uint uSector = (uFirst + uCount - 1) / MAP_ENTRIES_PER_SECTOR; uSector > uFirstSector; uSector--)
+	{
+		if(!this->WriteMapSector(pDisk, uSector * MAP_ENTRIES_PER_SECTOR))
+		{
+			return false;
+		}
+	}
+	const bool bTogether = (uPrevious != 0 && uPrevious / MAP_ENTRIES_PER_SECTOR == uFirstSector);
+	if(bTogether)
+	{
+		pDisk->pMap[uPrevious % uEntriesPerBlock] = uFirst;
+	}
+	return this->WriteMapSector(pDisk, uFirst) && (bTogether || uPrevious == 0 || this->SetMap(pDisk, uPrevious, uFirst));
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1663,6 +1733,21 @@ bool SimpleFileSystem::FindFileBlock(FILEHANDLE *pFile, uint uIndex)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//How many blocks of the file, from the current one, are next to each other on the disk: 1 to uMaxCount.
+uint SimpleFileSystem::CountNeighbours(FILEHANDLE *pFile, uint uMaxCount)
+{
+	uint uCount = 1;
+	uint uNextBlock;
+	while(uCount < uMaxCount && this->GetNextBlock(pFile->pDisk, pFile->uCurrentBlock + uCount - 1, &uNextBlock)
+		&& uNextBlock == pFile->uCurrentBlock + uCount)
+	{
+		uCount++;
+	}
+	return uCount; //If the map is damaged, FindFileBlock() finds that too when it gets there.
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Returns the number of bytes read, 0 at the end of the file, or FILE_ERROR.
 uint SimpleFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 {
@@ -1699,10 +1784,14 @@ uint SimpleFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 
 		if(uPart == uBlockSize)
 		{
-			if(!this->ReadBlock(pFile->pDisk, pFile->uCurrentBlock, ((byte *)pOut) + uDone))
+			const uint uCount = this->CountNeighbours(pFile, (uBytes - uDone) / uBlockSize);
+			if(!this->ReadNeighbours(pFile->pDisk, pFile->uCurrentBlock, uCount, ((byte *)pOut) + uDone))
 			{
 				return FILE_ERROR;
 			}
+			uPart = uCount * uBlockSize;
+			pFile->uCurrentBlock += uCount - 1;
+			pFile->uCurrentIndex += uCount - 1;
 		}
 		else{
 			if(!this->ReadBlock(pFile->pDisk, pFile->uCurrentBlock, this->pData))
@@ -1751,14 +1840,17 @@ uint SimpleFileSystem::WriteFile(uint uHandle, const void *pIn, uint uBytes)
 		{
 			uPart = uBytes - uDone;
 		}
+		const uint uWholeBlocks = (uPart == uBlockSize) ? (uBytes - uDone) / uBlockSize : 1; //That can be written in one go.
+		uint uCount;
 
 		if(uIndex < uBlocks)
 		{
-			//Change an existing block.
+			//Change existing blocks.
 			if(!this->FindFileBlock(pFile, uIndex))
 			{
 				break;
 			}
+			uCount = this->CountNeighbours(pFile, (uWholeBlocks < uBlocks - uIndex) ? uWholeBlocks : uBlocks - uIndex);
 			if(uPart < uBlockSize)
 			{
 				if(!this->ReadBlock(pDisk, pFile->uCurrentBlock, this->pData))
@@ -1768,25 +1860,28 @@ uint SimpleFileSystem::WriteFile(uint uHandle, const void *pIn, uint uBytes)
 				memcpy(this->pData + uOffset, pSource, uPart);
 				pSource = this->pData;
 			}
-			if(!this->WriteBlock(pDisk, pFile->uCurrentBlock, pSource))
+			if(!this->WriteNeighbours(pDisk, pFile->uCurrentBlock, uCount, pSource))
 			{
 				break;
 			}
+			pFile->uCurrentBlock += uCount - 1;
 		}
 		else{
-			//Add a block. The position is never past the end of the file, so uOffset is 0 here.
+			//Add blocks. The position is never past the end of the file, so uOffset is 0 here.
 			uint uNewBlock;
 			if((uIndex > 0 && !this->FindFileBlock(pFile, uIndex - 1)) || !this->FindFreeBlock(pDisk, &uNewBlock))
 			{
 				break;
 			}
+			uCount = this->CountFreeNeighbours(pDisk, uNewBlock, uWholeBlocks);
 			if(uPart < uBlockSize)
 			{
 				memset(this->pData, 0, uBlockSize);
 				memcpy(this->pData, pSource, uPart);
 				pSource = this->pData;
 			}
-			if(!this->WriteBlock(pDisk, uNewBlock, pSource) || !this->SetMap(pDisk, uNewBlock, SFSMAP_END))
+			if(!this->WriteNeighbours(pDisk, uNewBlock, uCount, pSource)
+				|| !this->LinkNewBlocks(pDisk, (uIndex > 0) ? pFile->uCurrentBlock : 0, uNewBlock, uCount))
 			{
 				break;
 			}
@@ -1794,13 +1889,10 @@ uint SimpleFileSystem::WriteFile(uint uHandle, const void *pIn, uint uBytes)
 			{
 				pFile->uFirstBlock = uNewBlock;
 			}
-			else if(!this->SetMap(pDisk, pFile->uCurrentBlock, uNewBlock))
-			{
-				break;
-			}
-			pFile->uCurrentBlock = uNewBlock;
-			pFile->uCurrentIndex = uIndex;
+			pFile->uCurrentBlock = uNewBlock + uCount - 1;
 		}
+		pFile->uCurrentIndex = uIndex + uCount - 1;
+		uPart = (uPart == uBlockSize) ? uCount * uBlockSize : uPart;
 
 		pFile->uPosition += uPart;
 		uDone += uPart;

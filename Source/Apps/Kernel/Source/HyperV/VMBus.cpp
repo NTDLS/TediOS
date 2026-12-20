@@ -1,0 +1,751 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _VMBUS_CPP_
+#define _VMBUS_CPP_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Finds the devices of Hyper-V and moves packets to and from them, see VMBus.h.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/STDLib.H"
+
+#include "VMBus.h"
+
+#include "../Core/MemoryManager.h"
+#include "../Core/Paging.H"
+#include "../Core/Processor.h"
+#include "../Core/Scheduler.h"
+#include "../Core/Smp.h"
+#include "../Drivers/SerialPort.h"
+#include "../Drivers/Timer.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The hypervisor.
+
+#define CPUID_FEATURES			0x40000003
+#define FEATURE_SYNIC			(1u << 2)		//EAX: the registers of the synthetic interrupt controller.
+#define FEATURE_HYPERCALL		(1u << 5)		//EAX: the registers for calls.
+#define FEATURE_POST			(1u << 4)		//EBX: CALL_POST_MESSAGE.
+#define FEATURE_SIGNAL			(1u << 5)		//EBX: CALL_SIGNAL_EVENT.
+
+#define MSR_GUEST_ID			0x40000000		//Who we are. Calls only work after that.
+#define MSR_HYPERCALL			0x40000001		//The page where the hypervisor puts the code for a call.
+#define MSR_VP_INDEX			0x40000002
+#define MSR_SYNIC_CONTROL		0x40000080
+#define MSR_EVENT_PAGE			0x40000082
+#define MSR_MESSAGE_PAGE		0x40000083
+#define MSR_END_OF_MESSAGE		0x40000084
+#define MSR_INTERRUPT_0			0x40000090		//The first of 16 interrupt sources, the VMBus uses VMBUS_SOURCE.
+#define MSR_ENABLE				1u				//In most of them. The rest is the address of a page.
+
+//The highest bit says that it is not a product of Microsoft. The rest is a kind of OS that nobody else uses, and its version.
+#define GUEST_ID				0xD4ED000000000001ull
+
+#define CALL_POST_MESSAGE		0x5C
+#define CALL_SIGNAL_EVENT		0x5D
+#define CALL_FAST				0x10000			//The input is in a register, not in memory.
+#define CALL_STATUS_MASK		0xFFFF
+#define CALL_NO_BUFFERS			0x13			//Try again later.
+
+#define VMBUS_SOURCE			2
+#define MESSAGE_CONNECTION		1				//Where messages for the VMBus go.
+#define MESSAGE_TYPE			1
+#define MESSAGE_MAX_BYTES		240
+
+typedef struct _tag_Post_Input {
+	uint uConnection;
+	uint uReserved;
+	uint uType;
+	uint uBytes;
+	byte Data[MESSAGE_MAX_BYTES];
+} POSTINPUT;
+
+typedef struct _tag_Message_Slot {	//One for each source in the message page.
+	volatile uint uType;			//0 when it is empty.
+	byte uBytes;
+	volatile byte uFlags;			//1: another message waits until this one was read.
+	byte uReserved[2];
+	ui64 uSender;
+	byte Data[MESSAGE_MAX_BYTES];
+} MESSAGESLOT;
+
+#define EVENT_WORDS				64				//Of 32 bits, for each source in the event page. A bit is a channel.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The messages. Each starts with its type and 4 bytes that are not used.
+
+#define MSG_OFFER				1
+#define MSG_RESCIND				2				//The device is gone.
+#define MSG_REQUEST_OFFERS		3
+#define MSG_ALL_OFFERED			4
+#define MSG_OPEN				5
+#define MSG_OPENED				6
+#define MSG_CLOSE				7
+#define MSG_SHARE				8				//Tells which memory belongs to a channel.
+#define MSG_SHARED				10
+#define MSG_UNSHARE				11
+#define MSG_UNSHARED			12
+#define MSG_RELEASED			13				//The answer to MSG_RESCIND.
+#define MSG_CONNECT				14
+#define MSG_CONNECTED			15
+
+typedef struct _tag_Msg_Simple {	//MSG_REQUEST_OFFERS, MSG_CLOSE, MSG_RESCIND and MSG_RELEASED.
+	uint uType;
+	uint uReserved;
+	uint uChannel;
+} MSGSIMPLE;
+
+typedef struct _tag_Msg_Offer {
+	uint uType;
+	uint uReserved;
+	byte uKind[16];					//VMBUSSERVICE.uType
+	byte uInstance[16];
+	byte uSkipped[144];
+	uint uChannel;
+	byte uMonitor[4];
+	uint uConnection;				//For CALL_SIGNAL_EVENT.
+} MSGOFFER;
+
+typedef struct _tag_Msg_Connect {
+	uint uType;
+	uint uReserved;
+	uint uVersion;
+	uint uCpu;						//That gets the messages.
+	ui64 uInterruptPage;
+	ui64 uMonitorPages[2];
+} MSGCONNECT;
+
+typedef struct _tag_Msg_Connected {
+	uint uType;
+	uint uReserved;
+	byte bSupported;
+} MSGCONNECTED;
+
+#define RING_PAGES				4				//For each direction. The first one is the start of RING.
+#define RING_DATA				((RING_PAGES - 1) * MEMORY_PAGE_SIZE)
+
+typedef struct _tag_Msg_Share {
+	uint uType;
+	uint uReserved;
+	uint uChannel;
+	uint uHandle;					//We choose it.
+	ushort uRangeBytes;
+	ushort uRanges;
+	uint uBytes;
+	uint uOffset;
+	ui64 uPages[RING_PAGES * 2];
+} __attribute__((packed)) MSGSHARE;
+
+typedef struct _tag_Msg_Shared {
+	uint uType;
+	uint uReserved;
+	uint uChannel;
+	uint uHandle;
+	uint uStatus;
+} MSGSHARED;
+
+typedef struct _tag_Msg_Unshare {
+	uint uType;
+	uint uReserved;
+	uint uChannel;
+	uint uHandle;
+} MSGUNSHARE;
+
+typedef struct _tag_Msg_Open {
+	uint uType;
+	uint uReserved;
+	uint uChannel;
+	uint uOpenId;
+	uint uHandle;
+	uint uCpu;
+	uint uReceivePage;				//Where the ring to us starts in the memory.
+	byte uUserData[120];
+} MSGOPEN;
+
+typedef struct _tag_Msg_Opened {
+	uint uType;
+	uint uReserved;
+	uint uChannel;
+	uint uOpenId;
+	uint uStatus;
+} MSGOPENED;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The channels.
+
+typedef struct _tag_Ring {
+	volatile uint uWrite;			//Where the next packet goes. It is empty when this is the same as uRead.
+	volatile uint uRead;
+	volatile uint uNoInterrupts;
+	volatile uint uWantedSpace;		//The writer waits for this much space, and wants to hear about it.
+	byte uReserved[MEMORY_PAGE_SIZE - 16];
+	byte Data[RING_DATA];
+} RING;
+
+#define PACKET_DATA				6
+#define PACKET_WANT_ANSWER		1
+
+typedef struct _tag_Packet {
+	ushort uType;
+	ushort uOffset;					//Where the data starts, in units of 8 bytes, like uLength.
+	ushort uLength;
+	ushort uFlags;
+	ui64 uId;
+} PACKET;
+#define PACKET_END				8		//Bytes after a packet, with where it starts.
+
+typedef struct _tag_Vmbus_Channel {
+	const VMBUSSERVICE *pService;
+	volatile bool bWanted;
+	bool bOffered;
+	volatile bool bOpen;
+	volatile bool bPending;			//Something arrived, for the thread.
+	bool bFailed;					//It is not tried again.
+	uint uChannel;
+	uint uConnection;
+	uint uHandle;
+	RING *pSend;					//Both are in one piece of memory.
+	RING *pReceive;
+	byte *pPacket;					//The one that Received() gets.
+} VMBUSCHANNEL;
+
+static VMBUSCHANNEL gChannels[] = {
+	{ &gHeartbeatService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL },
+	{ &gShutdownService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL },
+	{ &gMouseService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL }
+};
+#define CHANNELS				(sizeof(gChannels) / sizeof(gChannels[0]))
+
+#define VMBUS_STACK_SIZE		8192
+#define ANSWER_TIME				5000	//Milliseconds
+
+//What is asked for, the newest first. Hyper-V since Windows Server 2012 R2 has one of them.
+static const uint gVersions[] = { 0x40000, 0x30000, 0x20004 };
+
+static byte *gCallPage;
+static POSTINPUT *gPostInput;
+static byte *gMessagePage;
+static byte *gEventPage;
+static WAITQUEUE gBusQueue;
+static uint gNextHandle = 0xE1E10;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static ui64 ReadMsr(uint uRegister)
+{
+	uint uLow, uHigh;
+	__asm__ __volatile__ ("rdmsr" : "=a" (uLow), "=d" (uHigh) : "c" (uRegister));
+	return ((ui64)uHigh << 32) | uLow;
+}
+
+static void WriteMsr(uint uRegister, ui64 uValue)
+{
+	__asm__ __volatile__ ("wrmsr" : : "a" ((uint)uValue), "d" ((uint)(uValue >> 32)), "c" (uRegister) : "memory");
+}
+
+static void MemoryFence(void)
+{
+	__asm__ __volatile__ ("mfence" : : : "memory");
+}
+
+//Calls the hypervisor. Returns its status, 0 is good.
+static uint HyperCall(ui64 uCall, ui64 uInput)
+{
+	ui64 uResult;
+	register ui64 uOutput __asm__("r8") = 0;
+	__asm__ __volatile__ ("call *%4" : "=a" (uResult), "+c" (uCall), "+d" (uInput), "+r" (uOutput) : "r" (gCallPage)
+		: "memory", "cc", "r9", "r10", "r11");
+	return (uint)uResult & CALL_STATUS_MASK;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Messages. Only the thread uses these.
+
+static bool PostMessage(const void *pMessage, uint uBytes)
+{
+	const uint uStart = GetTickCount();
+	for(;;)
+	{
+		memset(gPostInput, 0, sizeof(POSTINPUT));
+		gPostInput->uConnection = MESSAGE_CONNECTION;
+		gPostInput->uType = MESSAGE_TYPE;
+		gPostInput->uBytes = uBytes;
+		memcpy(gPostInput->Data, pMessage, uBytes);
+		const uint uStatus = HyperCall(CALL_POST_MESSAGE, PointerToPhysical(gPostInput));
+		if(uStatus == 0)
+		{
+			return true;
+		}
+		if(uStatus != CALL_NO_BUFFERS || GetTickCount() - uStart > ANSWER_TIME)
+		{
+			Serial->Log("VMBus: message %u failed with status %u", *(const uint *)pMessage, uStatus);
+			return false;
+		}
+		(void)Scheduler::Sleep(2, false);
+	}
+}
+
+static VMBUSCHANNEL *FindChannel(uint uChannel)
+{
+	for(uint uIndex = 0; uIndex < CHANNELS; uIndex++)
+	{
+		if(gChannels[uIndex].bOffered && gChannels[uIndex].uChannel == uChannel)
+		{
+			return &gChannels[uIndex];
+		}
+	}
+	return NULL;
+}
+
+//From now on, nothing is read or sent.
+static void StopChannel(VMBUSCHANNEL *pChannel)
+{
+	const uint uFlags = Irq_Save();
+	pChannel->bOpen = false;
+	pChannel->bPending = false;
+	Irq_Restore(uFlags);
+}
+
+//The messages that nobody waits for.
+static void HandleMessage(const byte *pMessage)
+{
+	const uint uType = *(const uint *)pMessage;
+	if(uType == MSG_OFFER)
+	{
+		const MSGOFFER *pOffer = (const MSGOFFER *)pMessage;
+		for(uint uIndex = 0; uIndex < CHANNELS; uIndex++)
+		{
+			VMBUSCHANNEL *pChannel = &gChannels[uIndex];
+			if(!pChannel->bOffered && memcmp((void *)pChannel->pService->uType, (void *)pOffer->uKind, sizeof(pOffer->uKind)) == 0)
+			{
+				pChannel->uChannel = pOffer->uChannel;
+				pChannel->uConnection = pOffer->uConnection;
+				pChannel->bFailed = false;
+				pChannel->bOffered = true;
+			}
+		}
+	}
+	else if(uType == MSG_RESCIND)
+	{
+		const MSGSIMPLE Released = { MSG_RELEASED, 0, ((const MSGSIMPLE *)pMessage)->uChannel };
+		VMBUSCHANNEL *pChannel = FindChannel(Released.uChannel);
+		if(pChannel)
+		{
+			Serial->Log("VMBus: %s is gone", pChannel->pService->sName);
+			StopChannel(pChannel);
+			pChannel->bOffered = false;
+		}
+		(void)PostMessage(&Released, sizeof(Released));
+	}
+}
+
+//Takes the message that waits. Returns false if there is none.
+static bool TakeMessage(byte *pOut)
+{
+	MESSAGESLOT *pSlot = (MESSAGESLOT *)gMessagePage + VMBUS_SOURCE;
+	if(pSlot->uType == 0)
+	{
+		return false;
+	}
+	memcpy(pOut, pSlot->Data, MESSAGE_MAX_BYTES);
+	pSlot->uType = 0;
+	MemoryFence();
+	if(pSlot->uFlags & 1)
+	{
+		WriteMsr(MSR_END_OF_MESSAGE, 0); //The next one can come.
+	}
+	return true;
+}
+
+//Handles messages until there is one of this type, which pOut gets: MESSAGE_MAX_BYTES. uChannel is 0 for a type that has none.
+static bool WaitForAnswer(uint uType, uint uChannel, byte *pOut)
+{
+	const uint uStart = GetTickCount();
+	uint uSeen = gBusQueue.uGeneration;
+	for(;;)
+	{
+		while(TakeMessage(pOut))
+		{
+			if(*(const uint *)pOut == uType && (uChannel == 0 || ((const MSGSIMPLE *)pOut)->uChannel == uChannel))
+			{
+				return true;
+			}
+			HandleMessage(pOut);
+		}
+		const uint uPassed = GetTickCount() - uStart;
+		if(uPassed >= ANSWER_TIME)
+		{
+			Serial->Log("VMBus: no answer %u", uType);
+			return false;
+		}
+		(void)Scheduler::Wait(&gBusQueue, uSeen, ANSWER_TIME - uPassed, false);
+		uSeen = gBusQueue.uGeneration;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Channels.
+
+static void Signal(const VMBUSCHANNEL *pChannel)
+{
+	(void)HyperCall(CALL_SIGNAL_EVENT | CALL_FAST, pChannel->uConnection);
+}
+
+//Copies to or from a ring, where the end continues at the start. CopyIn() returns the position after it.
+static uint CopyIn(RING *pRing, uint uPosition, const void *pData, uint uBytes)
+{
+	const uint uFirst = (uBytes < RING_DATA - uPosition) ? uBytes : RING_DATA - uPosition;
+	memcpy(&pRing->Data[uPosition], pData, uFirst);
+	memcpy(&pRing->Data[0], (const byte *)pData + uFirst, uBytes - uFirst);
+	return (uPosition + uBytes) % RING_DATA;
+}
+
+static void CopyOut(const RING *pRing, uint uPosition, void *pData, uint uBytes)
+{
+	const uint uFirst = (uBytes < RING_DATA - uPosition) ? uBytes : RING_DATA - uPosition;
+	memcpy(pData, &pRing->Data[uPosition], uFirst);
+	memcpy((byte *)pData + uFirst, &pRing->Data[0], uBytes - uFirst);
+}
+
+bool VMBus::Send(VMBUSCHANNEL *pChannel, const void *pData, uint uBytes, ui64 uId, bool bWantAnswer)
+{
+	static const byte uPadding[8] = { 0 };
+	const uint uPadded = (uBytes + 7) & ~7u;
+	const uint uTotal = sizeof(PACKET) + uPadded + PACKET_END;
+
+	const uint uFlags = Irq_Save();
+	RING *pRing = pChannel->pSend;
+	const uint uStart = pRing->uWrite;
+	const uint uUsed = (uStart + RING_DATA - pRing->uRead) % RING_DATA;
+	const bool bResult = pChannel->bOpen && uTotal < RING_DATA - uUsed; //When it is full, it would look empty.
+	if(bResult)
+	{
+		PACKET Header;
+		Header.uType = PACKET_DATA;
+		Header.uOffset = sizeof(PACKET) / 8;
+		Header.uLength = (sizeof(PACKET) + uPadded) / 8;
+		Header.uFlags = bWantAnswer ? PACKET_WANT_ANSWER : 0;
+		Header.uId = uId;
+		const ui64 uEnd = (ui64)uStart << 32;
+		uint uPosition = CopyIn(pRing, uStart, &Header, sizeof(Header));
+		uPosition = CopyIn(pRing, uPosition, pData, uBytes);
+		uPosition = CopyIn(pRing, uPosition, uPadding, uPadded - uBytes);
+		uPosition = CopyIn(pRing, uPosition, &uEnd, sizeof(uEnd));
+		MemoryFence();
+		pRing->uWrite = uPosition;
+		MemoryFence();
+		Signal(pChannel);
+	}
+	Irq_Restore(uFlags);
+	return bResult;
+}
+
+//Gives everything that arrived to the device.
+static void ReadChannel(VMBUSCHANNEL *pChannel)
+{
+	RING *pRing = pChannel->pReceive;
+	while(pChannel->bOpen)
+	{
+		const uint uRead = pRing->uRead;
+		const uint uAvailable = (pRing->uWrite + RING_DATA - uRead) % RING_DATA;
+		if(uAvailable == 0)
+		{
+			break;
+		}
+		MemoryFence();
+		PACKET Header;
+		memset(&Header, 0, sizeof(Header));
+		if(uAvailable >= sizeof(PACKET) + PACKET_END)
+		{
+			CopyOut(pRing, uRead, &Header, sizeof(Header));
+		}
+		const uint uLength = Header.uLength * 8;
+		const uint uOffset = Header.uOffset * 8;
+		if(uOffset < sizeof(PACKET) || uLength < uOffset || uLength + PACKET_END > uAvailable)
+		{
+			Serial->Log("VMBus: %s sent something wrong", pChannel->pService->sName);
+			pChannel->bOpen = false;
+			pChannel->bFailed = true;
+			return;
+		}
+		CopyOut(pRing, (uRead + uOffset) % RING_DATA, pChannel->pPacket, uLength - uOffset);
+		MemoryFence();
+		pRing->uRead = (uRead + uLength + PACKET_END) % RING_DATA;
+		MemoryFence();
+		if(pRing->uWantedSpace)
+		{
+			Signal(pChannel);
+		}
+		if(Header.uType == PACKET_DATA)
+		{
+			pChannel->pService->Received(pChannel, pChannel->pPacket, uLength - uOffset, Header.uId);
+		}
+	}
+}
+
+//The memory stays for the next time, only Hyper-V forgets it.
+static bool ShareMemory(VMBUSCHANNEL *pChannel)
+{
+	if(!pChannel->pSend)
+	{
+		byte *pMemory = (byte *)Mem->AllocPages(RING_PAGES * 2, 0);
+		byte *pPacket = (byte *)malloc(RING_DATA);
+		if(!pMemory || !pPacket)
+		{
+			return false;
+		}
+		pChannel->pReceive = (RING *)(pMemory + RING_PAGES * MEMORY_PAGE_SIZE);
+		pChannel->pPacket = pPacket;
+		pChannel->pSend = (RING *)pMemory;
+	}
+	memset(pChannel->pSend, 0, sizeof(RING));
+	memset(pChannel->pReceive, 0, sizeof(RING));
+
+	MSGSHARE Share;
+	memset(&Share, 0, sizeof(Share));
+	Share.uType = MSG_SHARE;
+	Share.uChannel = pChannel->uChannel;
+	Share.uHandle = pChannel->uHandle = gNextHandle++;
+	Share.uRangeBytes = 8 + sizeof(Share.uPages);
+	Share.uRanges = 1;
+	Share.uBytes = RING_PAGES * 2 * MEMORY_PAGE_SIZE;
+	for(uint uPage = 0; uPage < RING_PAGES * 2; uPage++)
+	{
+		Share.uPages[uPage] = PointerToPhysical(pChannel->pSend) / MEMORY_PAGE_SIZE + uPage;
+	}
+	ui64 Answer[MESSAGE_MAX_BYTES / 8];
+	return PostMessage(&Share, sizeof(Share)) && WaitForAnswer(MSG_SHARED, pChannel->uChannel, (byte *)Answer)
+		&& ((const MSGSHARED *)Answer)->uStatus == 0;
+}
+
+static void UnshareMemory(VMBUSCHANNEL *pChannel)
+{
+	const MSGUNSHARE Unshare = { MSG_UNSHARE, 0, pChannel->uChannel, pChannel->uHandle };
+	ui64 Answer[MESSAGE_MAX_BYTES / 8];
+	if(PostMessage(&Unshare, sizeof(Unshare)))
+	{
+		(void)WaitForAnswer(MSG_UNSHARED, 0, (byte *)Answer); //This one only has the handle.
+	}
+}
+
+static void OpenChannel(VMBUSCHANNEL *pChannel)
+{
+	bool bGood = ShareMemory(pChannel);
+	if(bGood)
+	{
+		MSGOPEN Open;
+		memset(&Open, 0, sizeof(Open));
+		Open.uType = MSG_OPEN;
+		Open.uChannel = pChannel->uChannel;
+		Open.uOpenId = pChannel->uChannel;
+		Open.uHandle = pChannel->uHandle;
+		Open.uCpu = (uint)ReadMsr(MSR_VP_INDEX);
+		Open.uReceivePage = RING_PAGES;
+		ui64 Answer[MESSAGE_MAX_BYTES / 8];
+		bGood = PostMessage(&Open, sizeof(Open)) && WaitForAnswer(MSG_OPENED, pChannel->uChannel, (byte *)Answer)
+			&& ((const MSGOPENED *)Answer)->uStatus == 0;
+		if(!bGood)
+		{
+			UnshareMemory(pChannel);
+		}
+	}
+	Serial->Log("VMBus: %s %s", pChannel->pService->sName, bGood ? "connected" : "could not be connected");
+	pChannel->bFailed = !bGood;
+	pChannel->bPending = bGood;		//What came before we knew that it is open.
+	pChannel->bOpen = bGood;
+	if(bGood && pChannel->pService->Opened)
+	{
+		pChannel->pService->Opened(pChannel);
+	}
+}
+
+static void CloseChannel(VMBUSCHANNEL *pChannel)
+{
+	StopChannel(pChannel);
+	const MSGSIMPLE Close = { MSG_CLOSE, 0, pChannel->uChannel };
+	(void)PostMessage(&Close, sizeof(Close));
+	UnshareMemory(pChannel);
+	Serial->Log("VMBus: %s disconnected", pChannel->pService->sName);
+}
+
+void VMBus::SetWanted(const VMBUSSERVICE *pService, bool bWanted)
+{
+	for(uint uIndex = 0; uIndex < CHANNELS; uIndex++)
+	{
+		if(gChannels[uIndex].pService == pService && gChannels[uIndex].bWanted != bWanted)
+		{
+			gChannels[uIndex].bWanted = bWanted;
+			Scheduler::WakeAll(&gBusQueue);
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void VMBus::HandleInterrupt(void)
+{
+	bool bWake = ((MESSAGESLOT *)gMessagePage + VMBUS_SOURCE)->uType != 0;
+
+	volatile uint *pEvents = (volatile uint *)gEventPage + VMBUS_SOURCE * EVENT_WORDS;
+	for(uint uWord = 0; uWord < EVENT_WORDS; uWord++)
+	{
+		if(!pEvents[uWord])
+		{
+			continue;
+		}
+		uint uBits = 0;
+		__asm__ __volatile__ ("xchgl %0, %1" : "+r" (uBits), "+m" (pEvents[uWord]) : : "memory"); //Hyper-V can set one meanwhile.
+		for(uint uBit = 0; uBit < 32; uBit++)
+		{
+			VMBUSCHANNEL *pChannel = (uBits & (1u << uBit)) ? FindChannel(uWord * 32 + uBit) : NULL;
+			if(pChannel && pChannel->bOpen && pChannel->pService->bInInterrupt)
+			{
+				ReadChannel(pChannel);
+			}
+			else if(pChannel)
+			{
+				pChannel->bPending = true;
+				bWake = true;
+			}
+		}
+	}
+	if(bWake)
+	{
+		Scheduler::WakeAll(&gBusQueue);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static bool Connect(void)
+{
+	byte *pPages = (byte *)Mem->AllocPages(3, 0);
+	if(!pPages)
+	{
+		return false;
+	}
+	ui64 Answer[MESSAGE_MAX_BYTES / 8];
+	for(uint uIndex = 0; uIndex < sizeof(gVersions) / sizeof(gVersions[0]); uIndex++)
+	{
+		MSGCONNECT Message;
+		memset(&Message, 0, sizeof(Message));
+		Message.uType = MSG_CONNECT;
+		Message.uVersion = gVersions[uIndex];
+		Message.uCpu = (uint)ReadMsr(MSR_VP_INDEX);
+		Message.uInterruptPage = PointerToPhysical(pPages);
+		Message.uMonitorPages[0] = PointerToPhysical(pPages + MEMORY_PAGE_SIZE);
+		Message.uMonitorPages[1] = PointerToPhysical(pPages + 2 * MEMORY_PAGE_SIZE);
+		if(!PostMessage(&Message, sizeof(Message)) || !WaitForAnswer(MSG_CONNECTED, 0, (byte *)Answer))
+		{
+			return false;
+		}
+		if(((const MSGCONNECTED *)Answer)->bSupported)
+		{
+			Serial->Log("VMBus: version %u.%u", gVersions[uIndex] >> 16, gVersions[uIndex] & 0xFFFF);
+			const uint uRequest[2] = { MSG_REQUEST_OFFERS, 0 };
+			return PostMessage(uRequest, sizeof(uRequest)) && WaitForAnswer(MSG_ALL_OFFERED, 0, (byte *)Answer);
+		}
+	}
+	Serial->Log("VMBus: this version of Hyper-V is not supported");
+	return false;
+}
+
+//Opens, closes and reads one channel, as it is needed.
+static void ServeChannel(VMBUSCHANNEL *pChannel)
+{
+	if(!pChannel->bOffered || pChannel->bFailed)
+	{
+		return;
+	}
+	if(pChannel->bWanted && !pChannel->bOpen)
+	{
+		OpenChannel(pChannel);
+	}
+	else if(!pChannel->bWanted && pChannel->bOpen)
+	{
+		CloseChannel(pChannel);
+	}
+
+	if(pChannel->bPending && pChannel->bOpen)
+	{
+		pChannel->bPending = false;
+		if(pChannel->pService->bInInterrupt)
+		{
+			const uint uFlags = Irq_Save();
+			ReadChannel(pChannel);
+			Irq_Restore(uFlags);
+		}
+		else{
+			ReadChannel(pChannel);
+		}
+	}
+}
+
+static void BusThread(void *pArgument)
+{
+	if(!Connect())
+	{
+		Serial->Log("VMBus: not connected");
+		Scheduler::ExitThread();
+	}
+	ui64 Message[MESSAGE_MAX_BYTES / 8];
+	for(;;)
+	{
+		const uint uSeen = gBusQueue.uGeneration;
+		while(TakeMessage((byte *)Message))
+		{
+			HandleMessage((const byte *)Message);
+		}
+		for(uint uIndex = 0; uIndex < CHANNELS; uIndex++)
+		{
+			ServeChannel(&gChannels[uIndex]);
+		}
+		(void)Scheduler::Wait(&gBusQueue, uSeen, WAIT_FOREVER, false);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool VMBus::Initialize(void)
+{
+	if(!CPU->IsHyperV())
+	{
+		return false;
+	}
+	cpu_info_t Features;
+	CPU->ID(CPUID_FEATURES, &Features);
+	const uint uRegisters = FEATURE_SYNIC | FEATURE_HYPERCALL;
+	const uint uCalls = FEATURE_POST | FEATURE_SIGNAL;
+	if((Features.cpuid_eax & uRegisters) != uRegisters || (Features.cpuid_ebx & uCalls) != uCalls || !Smp::EnableApic())
+	{
+		Serial->Log("VMBus: not available");
+		return false;
+	}
+
+	byte *pPages = (byte *)Mem->AllocPages(4, 0);
+	if(!pPages)
+	{
+		return false;
+	}
+	gCallPage = pPages;
+	gPostInput = (POSTINPUT *)(pPages + MEMORY_PAGE_SIZE);
+	gMessagePage = pPages + 2 * MEMORY_PAGE_SIZE;
+	gEventPage = pPages + 3 * MEMORY_PAGE_SIZE;
+
+	WriteMsr(MSR_GUEST_ID, GUEST_ID);
+	WriteMsr(MSR_HYPERCALL, PointerToPhysical(gCallPage) | MSR_ENABLE);
+	if(!(ReadMsr(MSR_HYPERCALL) & MSR_ENABLE))
+	{
+		Serial->Log("VMBus: calls are not available");
+		return false;
+	}
+	WriteMsr(MSR_MESSAGE_PAGE, PointerToPhysical(gMessagePage) | MSR_ENABLE);
+	WriteMsr(MSR_EVENT_PAGE, PointerToPhysical(gEventPage) | MSR_ENABLE);
+	WriteMsr(MSR_INTERRUPT_0 + VMBUS_SOURCE, VMBUS_VECTOR); //The other bits would mask it, or end the interrupt by itself.
+	WriteMsr(MSR_SYNIC_CONTROL, ReadMsr(MSR_SYNIC_CONTROL) | MSR_ENABLE);
+
+	return Scheduler::CreateThread("VMBus", BusThread, NULL, VMBUS_STACK_SIZE) != NULL;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

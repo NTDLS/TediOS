@@ -85,9 +85,43 @@ uint FileSystem::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool FileSystem::ReadBlocks(const char *sPath, uint uBlock, uint uCount, void *pOut)
+{
+	return SysCall(SYS_SFS_READBLOCKS, (uintptr_t)sPath, uBlock, uCount, (uintptr_t)pOut) != 0;
+}
+
+uint FileSystem::GetChanges(const char *sPath)
+{
+	return SysCall(SYS_SFS_GETCHANGES, (uintptr_t)sPath);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::Repair(const char *sPath, struct _tag_SFS_Repair *pRepair)
+{
+	return SysCall(SYS_SFS_REPAIR, (uintptr_t)sPath, (uintptr_t)pRepair) != 0;
+}
+
+bool FileSystem::MoveBlocks(const char *sPath, struct _tag_SFS_Move *pMove)
+{
+	return SysCall(SYS_SFS_MOVE, (uintptr_t)sPath, (uintptr_t)pMove) != 0;
+}
+
+bool FileSystem::Recover(ushort uChannel, ushort uDisk, bool bWrite)
+{
+	return SysCall(SYS_SFS_RECOVER, uChannel, uDisk, bWrite) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 const char *FileSystem::LastErrorText(void)
 {
-	switch(LastError())
+	return ErrorText(LastError());
+}
+
+const char *FileSystem::ErrorText(uint uError)
+{
+	switch(uError)
 	{
 		case SFSERROR_NONE:				return "No error";
 		case SFSERROR_NO_DISK:			return "No formatted disk with that letter, use DiskMan to format one";
@@ -108,7 +142,10 @@ const char *FileSystem::LastErrorText(void)
 		case SFSERROR_NO_DISC:			return "There is no CD in the drive";
 		case SFSERROR_NOT_SUPPORTED:	return "This kind of CD is not supported";
 		case SFSERROR_NOT_SAME_DISK:	return "It can only be moved on the same disk";
-		case SFSERROR_INTO_ITSELF:		return "A folder can not be moved into itself";
+		case SFSERROR_INTO_ITSELF:		return "A folder can not be moved or copied into itself";
+		case SFSERROR_NO_MEMORY:		return "There is not enough memory";
+		case SFSERROR_CANCELED:			return "It was stopped";
+		case SFSERROR_CHANGED:			return "Another program has changed the disk";
 	}
 	return "Unknown error";
 }

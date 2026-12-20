@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"Cruel"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"Cruel"
+#define TOS_APP_DESCRIPTION	"Simple game of cruel solitaire."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

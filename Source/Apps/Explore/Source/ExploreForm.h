@@ -99,12 +99,11 @@ private:
 	static void Describe(char **sPaths, int iCount, char *sOut, int iSize);	//"Notes.txt", or "3 items".
 	int GetSources(char ***sOut);	//What the command works on, as full paths. Free them with FreePaths().
 	void FreePaths(char **sPaths, int iCount);
-	bool CopyTree(const char *sSource, const char *sTarget, uint *uDone, uint uTotal);
-	bool CopyFile(const char *sSource, const char *sTarget, uint *uDone, uint uTotal);
-	bool DeleteTree(const char *sPath);
-	void CountTree(const char *sPath, uint *uBytes);
+	bool DeleteTree(const char *sPath);	//Shows the error if it failed.
+	static bool CopyProgress(FILEOPERATION *pOperation);	//FILEOPERATION.OnProgress, pUserData is the form.
 	char **ReadNames(const char *sFolder, int *iCount);	//The names in a folder, NULL if it failed.
 	void Fail(const char *sWhat, const char *sPath);	//Shows the last error of the file system.
+	void Fail(const FILEOPERATION *pOperation);			//Shows why copying or deleting failed, nothing if it was stopped.
 	void Message(const char *sCaption, const char *sText);
 	bool InputName(const char *sCaption, const char *sPrompt, char *sName, int iSize);	//Asks until it is valid.
 	void ShowProgress(const char *sWhat, const char *sName, uint uDone, uint uTotal);	//In the status bar.

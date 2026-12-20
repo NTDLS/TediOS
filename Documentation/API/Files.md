@@ -1,6 +1,7 @@
 # Files
 
-`API/File.h` reads and writes a file. `API/FileSystem.h` has everything else: folders, names, sizes and disks.
+`API/File.h` reads and writes a file. `API/FileSystem.h` has everything else: copying, moving, deleting, folders,
+names, sizes and disks.
 
 Paths are complete, like `C:\Folder\File.txt`. [FullPath()](Programs.md#paths) makes one of what the user typed.
 
@@ -91,10 +92,11 @@ A file can be open several times to read, or once to write. Lines end with `\n` 
 | `CreateFolder(sPath)` | Makes a folder. The one it is in must exist |
 | `DeleteFile(sPath)` | Deletes a file, for good |
 | `DeleteFolder(sPath)` | Deletes an empty folder |
-| `Rename(sFrom, sTo)` | Renames or moves a file or folder, on the same disk. Never replaces one that exists |
+| `CopyFile()`, `CopyTree()`, `CountTree()`, `DeleteTree()`, `Move()` | [Files and whole folders](#copying-moving-and-deleting) |
+| `Rename(sFrom, sTo)` | Renames or moves a file or folder, on the same disk. Never replaces one that exists. `Move()` also goes to another disk |
 | `SetFileTime(sPath, &Time)` | When it was changed last. The file must be closed |
 | `MakeTemporary(sPath, sOut)`, `Replace(sTemporary, sPath)` | [Saving safely](#saving-without-losing-the-old-file) |
-| `LastError()`, `LastErrorText()` | Why the last call failed, see [Errors](#errors) |
+| `LastError()`, `LastErrorText()`, `ErrorText(uError)` | Why the last call failed, see [Errors](#errors) |
 | `ListDisks(pOut, uMaxCount)` | All disks with a letter, as `SYSDISKINFO`. Returns how many |
 | `GetFreeSpace(sPath, &uBytes)` | The free space of the disk of a path |
 | `GetDisk(sPath, &Info)`, `FormatDisk(...)`, `WriteBootCode(...)` | See [Disks](Disks.md) |
@@ -121,6 +123,52 @@ While a folder is read, do not make or delete files in it: collect the names fir
 | `uFree` | In bytes |
 
 `CD_DISK_LETTER` is `'D'`, and `BOOT_DISK_LETTER` is `'X'`.
+
+## Copying, moving and deleting
+
+| Member | What it does |
+|---|---|
+| `CopyFile(sFrom, sTo, pOperation)` | Copies a file, and replaces `sTo`. When it fails or is stopped, `sTo` is deleted: never half a file |
+| `CopyTree(sFrom, sTo, pOperation)` | Also a folder, with everything in it. `sTo` is the new name. A folder that exists is added to |
+| `CountTree(sPath, pOperation)` | Adds the size of everything in it to `uTotal`, to show how far a copy is |
+| `DeleteTree(sPath, pOperation)` | Also a folder, with everything in it, for good |
+| `Move(sFrom, sTo, pOperation)` | Renames on the same disk. To another disk it copies, and then deletes the original. Never replaces anything |
+
+`pOperation` can be left out. With it, the program knows why it failed, can show how far it is, and can stop it:
+
+```cpp
+static bool ShowProgress(FILEOPERATION *pOperation)
+{
+	printf("\n%s, %u KB", pOperation->sPath, pOperation->uDone / 1024);
+	return !Keyboard::KillCommand();	//Ctrl+C stops it.
+}
+
+static bool Backup(void)
+{
+	FILEOPERATION Operation;
+	memset(&Operation, 0, sizeof(Operation));
+	Operation.OnProgress = ShowProgress;
+	if(!FileSystem::CopyTree("C:\\Pictures", "D:\\Pictures", &Operation))
+	{
+		printf("\n%s %s: %s", Operation.sFailed, Operation.sPath, FileSystem::ErrorText(Operation.uError));
+		return false;
+	}
+	return true;
+}
+```
+
+| Member of `FILEOPERATION` | Meaning |
+|---|---|
+| `OnProgress` | Called for every 64 KB of a copy, everything that is deleted, and every folder that is counted. Return `false` to stop. Can be `NULL` |
+| `pUserData` | For `OnProgress()` |
+| `uDone` | The bytes that were copied. It is only added to, so that one operation can count several calls |
+| `uTotal` | What `CountTree()` counted, in bytes |
+| `uError` | Why it failed. `SFSERROR_CANCELED` when `OnProgress()` stopped it |
+| `sFailed` | What failed, like `Could not read`. `sPath` follows |
+| `sPath` | Where it failed. In `OnProgress()`, what is copied or deleted now |
+
+Do not use `LastError()` after these: cleaning up has changed it. When `CopyTree()` fails, the files that were already copied stay. `Move()` takes
+them away again, and the original is only deleted after everything was copied.
 
 ## Saving without losing the old file
 
@@ -176,7 +224,10 @@ or deleting anything: each call changes it.
 | `SFSERROR_NO_DISC` | 16 | The CD drive is empty |
 | `SFSERROR_NOT_SUPPORTED` | 17 | The disc has another kind of contents, like music |
 | `SFSERROR_NOT_SAME_DISK` | 18 | Moving to another disk: copy and delete instead |
-| `SFSERROR_INTO_ITSELF` | 19 | Moving a folder into itself, or a folder in it |
+| `SFSERROR_INTO_ITSELF` | 19 | Moving or copying a folder into itself, or a folder in it |
+| `SFSERROR_NO_MEMORY` | 20 | Only in a `FILEOPERATION`: there is not enough memory |
+| `SFSERROR_CANCELED` | 21 | Only in a `FILEOPERATION`: `OnProgress()` stopped it |
+| `SFSERROR_CHANGED` | 22 | Only from `FileSystem::Repair()`: the disk has changed since it was checked |
 
 ## Names
 

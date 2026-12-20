@@ -54,6 +54,11 @@ extern "C" int ProgramMain(void)
 |---|---|
 | `FormatDisk(uChannel, uDisk, pCallback, pUserData)` | Formats it with the [Simple File System](../Kernel/SFS-Format.md), and gives it a letter |
 | `GetDisk(sPath, &Info)` | The `SYSSFSDISKINFO` of a path: `cIdentifier` (the letter), `uChannel`, `uDisk`, `uCapacity` |
+| `ReadBlocks(sPath, uBlock, uCount, pOut)` | Blocks of the disk [as they are](../Kernel/SFS-Format.md), at most `SFS_MAX_READ_BLOCKS` (64). The structures are in `Common/SFSFormat.H`. Block 0 starts with the superblock, which has the size of a block: use a buffer of 8 KB for that one |
+| `GetChanges(sPath)` | A number that changes when anything is written to the disk |
+| `Repair(sPath, &Change)` | One change to the map, a folder entry or a block, as an `SFSREPAIR`. For `scandisk`, see [Repairing a disk](../Kernel/SFS-Format.md#repairing-a-disk) |
+| `MoveBlocks(sPath, &Move)` | Moves blocks of a file or folder to free ones, as an `SFSMOVE`. For `defrag`, see [Moving files](../Kernel/SFS-Format.md#moving-files) |
+| `Recover(uChannel, uDisk, bWrite)` | Makes a damaged [superblock](../Kernel/SFS-Format.md#the-superblock) again. With `bWrite` `false` it only says if a disk without a letter can be recovered |
 | `WriteBootCode(sPath, pCode, uBytes)` | Writes the boot loader `boot\diskboot.bin` to the disk. `install` does this last |
 
 ## DISKPROGRESSCALLBACK

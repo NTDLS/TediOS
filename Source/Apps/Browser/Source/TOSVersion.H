@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"Browser"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"Browser"
+#define TOS_APP_DESCRIPTION	"Basic web browser, supporting HTTP, and a limited set of HTML."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

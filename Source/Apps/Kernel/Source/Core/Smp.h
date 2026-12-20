@@ -12,7 +12,8 @@
     Device interrupts still come from the 8259 PIC, and only to the first CPU. Each other CPU has the timer of its local
         APIC, for time slices. CPUs wake each other with an inter-processor interrupt when there is work.
 
-    Without the table, or with one CPU, none of this is used, and the local APIC only passes on the PIC.
+    Without the table, or with one CPU, none of this is used, and the local APIC only passes on the PIC. Except in Hyper-V:
+        its messages also come through the local APIC.
 
     The BIOS can have used the I/O APIC in place of the PIC. DropBiosInterrupts() turns that off.
 */
@@ -26,11 +27,13 @@
 #define APIC_WAKE_VECTOR		0xF1	//Another CPU has work for it.
 #define APIC_STOP_VECTOR		0xF2	//The blue screen: halt.
 #define APIC_FLUSH_VECTOR		0xF3	//Forget the page table entries: the first CPU has removed some.
+#define VMBUS_VECTOR			0xF4	//From Hyper-V, see "HyperV/VMBus.h".
 #define APIC_SPURIOUS_VECTOR	0xFF
 
 namespace Smp {
-	void FindCpus(void);		//Reads the ACPI tables. Before paging, which does not map them.
+	void FindCpus(void);		//After Acpi::Initialize(), before paging.
 	void DropBiosInterrupts(void);	//After FindCpus(), also before paging.
+	bool EnableApic(void);		//Turns the local APIC of the first CPU on, if it is not yet. False if there is none.
 	uint Start(void);			//Starts the other CPUs, before the first program. Returns how many CPUs run.
 	uint FoundCpus(void);
 

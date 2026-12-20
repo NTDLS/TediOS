@@ -91,9 +91,10 @@ typedef struct _tag_ATA_Attached_Info {
 
 class ATADisks {
 public:
-	bool ReadSectors(word uChannel, uchar uDisk, uint uStartSector, uchar SectorCount, void *pOutBuffer);
-	bool WriteSectors(word uChannel, uchar uDisk, uint uStartSector, uchar SectorCount, const void *pOutBuffer);
-	bool ZeroSectors(word uChannel, uchar uDisk, uint uStartSector, uchar SectorCount);
+	//Any number of sectors.
+	bool ReadSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount, void *pOutBuffer);
+	bool WriteSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount, const void *pOutBuffer);
+	bool ZeroSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount);
 	bool Initialize(void);
 
 	void GetADI(ATAATTACHEDINFO *pATAADI);
@@ -110,7 +111,7 @@ private:
 	bool WaitOnChannel(word uChannel);
 	bool StatusWait(word uChannel, word Mask);
 	void ShortDelay(word uChannel);
-	bool Transfer(word uChannel, uchar uDisk, uint uStartSector, uchar SectorCount, uchar uCommand, ushort *pOut, const ushort *pIn);
+	bool Transfer(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount, uchar uCommand, ushort *pOut, const ushort *pIn);
 	bool PioTransfer(word uChannel, uchar uDisk, uint uStartSector, uchar SectorCount, uchar uCommand, ushort *pOut, const ushort *pIn);
 	bool DmaTransfer(word uChannel, uchar uDisk, uint uStartSector, uchar SectorCount, ushort *pOut, const ushort *pIn,
 		bool bWrite);

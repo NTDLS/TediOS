@@ -18,7 +18,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define DIR_ENTRIES_PER_CALL	16
-#define COPY_BUFFER_SIZE		32768
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -113,6 +112,30 @@ void FileCommands::PrintError(const char *sPath)
 {
 	printf("\n%s: ", FileSystem::LastErrorText());
 	Console::PutS(sPath);
+}
+
+static void PrintError(const FILEOPERATION *pOperation)
+{
+	if(pOperation->uError == SFSERROR_CANCELED)
+	{
+		printf("\nCanceled.");
+		return;
+	}
+	printf("\n%s: ", FileSystem::ErrorText(pOperation->uError));
+	Console::PutS(pOperation->sPath);
+}
+
+static bool ContinueUntilKilled(FILEOPERATION *pOperation)
+{
+	return !Keyboard::KillCommand();
+}
+
+//For copying and moving, CTRL+C stops it.
+static void StartOperation(FILEOPERATION *pOperation)
+{
+	memset(pOperation, 0, sizeof(FILEOPERATION));
+	pOperation->OnProgress = ContinueUntilKilled;
+	Keyboard::KillCommand(false);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -464,11 +487,17 @@ void FileCommands::Type(const char *sPath)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Asks before replacing a file. Returns false if it failed or was canceled.
-bool FileCommands::CreateFile(const char *sPath, File *pFile)
+//Asks before replacing a file.
+bool FileCommands::MayReplace(const char *sPath)
 {
 	SYSFILEINFO Info;
-	if(FileSystem::GetFileInfo(sPath, &Info) && !(Info.uAttributes & FILEATTRIB_FOLDER) && !this->Confirm("Overwrite", sPath))
+	return !FileSystem::GetFileInfo(sPath, &Info) || (Info.uAttributes & FILEATTRIB_FOLDER) || this->Confirm("Overwrite", sPath);
+}
+
+//Returns false if it failed or was canceled.
+bool FileCommands::CreateFile(const char *sPath, File *pFile)
+{
+	if(!this->MayReplace(sPath))
 	{
 		return false;
 	}
@@ -509,7 +538,7 @@ void FileCommands::Write(const char *sPath)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Renames or moves a file or folder on the same disk. Moving to a folder keeps the name.
+//Renames or moves a file or folder, also to another disk. Moving to a folder keeps the name.
 void FileCommands::Move(const char *sSource, char *sTarget)
 {
 	SYSFILEINFO Info;
@@ -529,10 +558,11 @@ void FileCommands::Move(const char *sSource, char *sTarget)
 		strcat(sTarget, sName);
 	}
 
-	if(!FileSystem::Rename(sSource, sTarget))
+	FILEOPERATION Operation;
+	StartOperation(&Operation);
+	if(!FileSystem::Move(sSource, sTarget, &Operation))
 	{
-		this->PrintError(sSource);
-		return;
+		::PrintError(&Operation);
 	}
 	this->CheckFolder(); //The current folder may have been moved.
 }
@@ -565,47 +595,20 @@ void FileCommands::Copy(const char *sSource, char *sTarget)
 		return;
 	}
 
-	File Source(sSource, FILE_READ);
-	if(!Source.IsOpen())
+	if(!FileSystem::GetFileInfo(sSource, &Info))
 	{
 		this->PrintError(sSource);
 		return;
 	}
-
-	File Target;
-	if(this->CreateFile(sTarget, &Target))
+	if(!this->MayReplace(sTarget))
 	{
-		byte *pBuffer = (byte *)malloc(COPY_BUFFER_SIZE);
-		bool bResult = (pBuffer != NULL);
-		uint uBytes = 0;
-
-		Keyboard::KillCommand(false);
-
-		while(bResult && (uBytes = Source.Read(pBuffer, COPY_BUFFER_SIZE)) != 0)
-		{
-			if(uBytes == FILE_ERROR)
-			{
-				this->PrintError(sSource);
-				bResult = false;
-			}
-			else if(Target.Write(pBuffer, uBytes) != uBytes)
-			{
-				this->PrintError(sTarget);
-				bResult = false;
-			}
-			else if(Keyboard::KillCommand())
-			{
-				printf("\nCanceled.");
-				bResult = false;
-			}
-		}
-
-		Target.Close(); //Before it can be deleted.
-		if(!bResult)
-		{
-			FileSystem::DeleteFile(sTarget); //Do not leave half a file behind.
-		}
-		free(pBuffer);
+		return;
+	}
+	FILEOPERATION Operation;
+	StartOperation(&Operation);
+	if(!FileSystem::CopyFile(sSource, sTarget, &Operation))
+	{
+		::PrintError(&Operation);
 	}
 }
 

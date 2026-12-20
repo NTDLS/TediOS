@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			33
+#define SYSCALL_VERSION			37
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -130,6 +130,16 @@ enum SYSCALLNUMBER {
 	SYS_SFS_LISTDISKS,			//(SYSDISKINFO *pOut, uint uMaxCount) -> count, all disks with a letter, by letter
 	SYS_SFS_WRITEBOOT,			//(const char *sPath, const void *pCode, uint uBytes) -> bool, writes the boot loader
 								//	"boot\diskboot.bin" to the disk of the path, so that the BIOS can start TediOS from it
+
+	SYS_SFS_READBLOCKS,			//(const char *sPath, uint uBlock, uint uCount, void *pOut) -> bool, blocks of the disk as they are,
+								//	see "Common/SFSFormat.H". At most SFS_MAX_READ_BLOCKS. Block 0 has the size of a block.
+	SYS_SFS_GETCHANGES,			//(const char *sPath) -> a number that changes when anything is written to the disk
+
+	SYS_SFS_REPAIR,				//(const char *sPath, SFSREPAIR *pInOut) -> bool, changes the map, a folder entry or a block of a disk
+								//	directly, see "Common/SFSFormat.H". Refused while a file on the disk is open.
+	SYS_SFS_RECOVER,			//(ushort uChannel, ushort uDisk, bool bWrite) -> bool. Makes the superblock of a disk again, from what
+								//	else is on it. Without bWrite, only says if a disk without a letter needs it and if it can be done.
+	SYS_SFS_MOVE,				//(const char *sPath, SFSMOVE *pInOut) -> bool, moves blocks of a file or folder to free ones, see "SFSFormat.H"
 
 	//Files and folders. Paths look like "C:\Folder\File.txt", and always start at the root folder.
 	SYS_FILE_OPEN,				//(const char *sPath, uint uMode) -> handle, or 0 if it failed
@@ -599,6 +609,7 @@ typedef struct _tag_Window_Info {
 									//	or state, or was activated. uWindow is that window, see SYS_DESKTOP_LIST.
 #define WINDOWEVENT_CONSOLE		8	//A console that this program hosts changed, uData is the id of its program.
 #define WINDOWEVENT_MENUKEY		9	//Only for the owner of the desktop: the Windows key was pressed, in any window.
+#define WINDOWEVENT_CLOSE		10	//The system shuts down. If the window does not close soon, its program is ended.
 
 typedef struct _tag_Window_Event {
 	uint uType;			//WINDOWEVENT_*
@@ -657,6 +668,8 @@ typedef struct _tag_Sys_Channel_Info {
 	bool bPresent;
 } SYSCHANNELINFO, *LPSYSCHANNELINFO;
 
+#define SFS_MAX_READ_BLOCKS	64	//For SYS_SFS_READBLOCKS.
+
 typedef struct _tag_Sys_SFS_Disk_Info {
 	unsigned char cIdentifier;	//Drive letter.
 	ushort uChannel;
@@ -705,7 +718,11 @@ enum SFSERROR {
 	SFSERROR_NO_DISC,			//The CD drive is empty.
 	SFSERROR_NOT_SUPPORTED,		//The disc has another kind of contents, like music.
 	SFSERROR_NOT_SAME_DISK,		//Moving to another disk: copy and delete instead.
-	SFSERROR_INTO_ITSELF		//Moving a folder into itself, or into one of its subfolders.
+	SFSERROR_INTO_ITSELF,		//Moving a folder into itself, or into one of its subfolders.
+	//The kernel does not use these, they are for copying and deleting with FileSystem.h.
+	SFSERROR_NO_MEMORY,
+	SFSERROR_CANCELED,
+	SFSERROR_CHANGED			//Something else was written to the disk, see SYS_SFS_REPAIR.
 };
 
 typedef struct _tag_File_Time { //Also the format on the disk, must be 8 bytes.

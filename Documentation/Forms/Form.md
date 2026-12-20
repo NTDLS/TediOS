@@ -139,7 +139,7 @@ There is no event for the first `Show()`. Do it in the constructor, or in a publ
 
 | Function | What it is for |
 |---|---|
-| `OnClosing()` | Return `false` to stay open. Not asked for the main form when Ctrl+C or `Application::Exit()` ends the program |
+| `OnClosing()` | Return `false` to stay open. Also called when the system shuts down, which ends the program 15 seconds later. Not asked for the main form when Ctrl+C or `Application::Exit()` ends the program |
 | `OnClosed()` | Raises `Closed` |
 | `OnKeyDown(pKey)` | Keys that no control used. Return `true` if you did |
 | `OnPaint(pPainter)` | Fills the client area and draws the frame. Call `Form::OnPaint()` first, then draw. Positions are in the window, so add `ClientRect().iX` and `iY` |

@@ -26,6 +26,7 @@ Tools                            The tools for Windows, in C#
 | `Core` | The processor, memory, programs, threads, system calls, the start |
 | `Drivers` | The screen, keyboard, mouse, timer, serial ports, disks |
 | `FileSystems` | The [Simple File System](../Kernel/SFS-Format.md), the one of CDs, and open files |
+| `HyperV` | The mouse, heartbeat and shutdown of [Hyper-V](../Kernel/HyperV.md) |
 | `Network` | Network cards and TCP/IP |
 | `Desktop` | Desktops: the windows of several programs on one screen |
 
@@ -42,6 +43,7 @@ Compiled into every program, and most of it into the kernel:
 | File | What is in it | Page |
 |---|---|---|
 | `SysCall.H` | The contract between the kernel and the programs: every system call, structure and constant | [System calls](../API/SystemCalls.md) |
+| `SFSFormat.H` | What is on a disk, for the kernel, `scandisk` and `defrag` | [Simple File System](../Kernel/SFS-Format.md) |
 | `STDLib`, `String`, `sprintf`, `float`, `Math`, `VAList.H`, `Types.h` | What a standard library would have | [Text and numbers](../API/Text.md) |
 | `setjmp`, `memcpy.S`, `memset.S`, `memmove.S` | Parts in assembly | |
 | `Crc32` | CRC-32 | [Hashes](../Libraries/Hashes.md) |
@@ -57,6 +59,8 @@ Libraries, which a program names in its `Build.bat`:
 | `Imaging` | PNG and BMP pictures, icons | [Imaging](../Libraries/Imaging.md) |
 | `ImageWriter` | Saving pictures | [Imaging](../Libraries/Imaging.md#saving) |
 | `Data` | JSON, YAML and XML | [Data](../Libraries/Data.md) |
+| `DiskTools` | `DiskChecker` finds and repairs problems on a disk, and knows which file has each block | [Checking a disk](../Kernel/SFS-Format.md#checking-a-disk) |
+| `TextUI` | `TextScreen`, the base of full screen programs in text mode: buttons, boxes and a progress bar, like the tools of MS-DOS | [scandisk](Programs.md#scandisk), [defrag](Programs.md#defrag) |
 | `Zip`, `Zlib` | Zip files. [zlib](https://zlib.net/) is from others, unchanged | [Zip](../Libraries/Zip.md) |
 | `Game` | What games need | [Game](../Libraries/Game.md) |
 | `Game3D` | 3D objects | [Game3D](../Libraries/Game3D.md) |

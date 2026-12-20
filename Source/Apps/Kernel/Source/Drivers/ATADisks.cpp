@@ -2,8 +2,8 @@
 /*
     ATA (IDE) hard disk driver. Detects the disks on the primary and secondary controller, and reads, writes
         and zeroes their sectors. With bus master DMA if the controller and the disk can, see IDE.h, else with
-        programmed I/O (the processor copies the data). A DMA command that fails is done again with programmed I/O, and
-        the channel does not use DMA anymore.
+        programmed I/O (the processor copies the data). A DMA command that fails is done again with programmed I/O. If
+        that works, the channel does not use DMA anymore. If it fails too, it is the disk: a bad sector, for example.
 */
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -36,24 +36,24 @@ void ATADisks::Debug(void)
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool ATADisks::ZeroSectors(word uChannel, uchar uDisk, uint uiLBAAddress, uchar SectorCount)
+bool ATADisks::ZeroSectors(word uChannel, uchar uDisk, uint uiLBAAddress, uint uSectorCount)
 {
-	return this->Transfer(uChannel, uDisk, uiLBAAddress, SectorCount, ATA_WRITE_WITH_RETRY, NULL, NULL);
+	return this->Transfer(uChannel, uDisk, uiLBAAddress, uSectorCount, ATA_WRITE_WITH_RETRY, NULL, NULL);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool ATADisks::WriteSectors(word uChannel, uchar uDisk, uint uiLBAAddress, uchar SectorCount, const void *pInBuffer)
+bool ATADisks::WriteSectors(word uChannel, uchar uDisk, uint uiLBAAddress, uint uSectorCount, const void *pInBuffer)
 {
-	return this->Transfer(uChannel, uDisk, uiLBAAddress, SectorCount, ATA_WRITE_WITH_RETRY, NULL, (const ushort *)pInBuffer);
+	return this->Transfer(uChannel, uDisk, uiLBAAddress, uSectorCount, ATA_WRITE_WITH_RETRY, NULL, (const ushort *)pInBuffer);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool ATADisks::ReadSectors(word uChannel, uchar uDisk, uint uiLBAAddress, uchar SectorCount, void *pOutBuffer)
+bool ATADisks::ReadSectors(word uChannel, uchar uDisk, uint uiLBAAddress, uint uSectorCount, void *pOutBuffer)
 {
-	memset(pOutBuffer, 0, SectorCount * SECTOR_SIZE);
-	return this->Transfer(uChannel, uDisk, uiLBAAddress, SectorCount, ATA_READ_WITH_RETRY, (ushort *)pOutBuffer, NULL);
+	memset(pOutBuffer, 0, uSectorCount * SECTOR_SIZE);
+	return this->Transfer(uChannel, uDisk, uiLBAAddress, uSectorCount, ATA_READ_WITH_RETRY, (ushort *)pOutBuffer, NULL);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -63,28 +63,30 @@ bool ATADisks::ReadSectors(word uChannel, uchar uDisk, uint uiLBAAddress, uchar 
 */
 static ushort gZeroSector[SECTOR_SIZE / 2]; //Written by ZeroSectors(). Start.asm clears this memory.
 
-bool ATADisks::Transfer(word uChannel, uchar uDisk, uint uiLBAAddress, uchar SectorCount, uchar uCommand, ushort *pOut, const ushort *pIn)
+bool ATADisks::Transfer(word uChannel, uchar uDisk, uint uiLBAAddress, uint uSectorCount, uchar uCommand, ushort *pOut, const ushort *pIn)
 {
-	while(SectorCount > 0)
+	while(uSectorCount > 0)
 	{
-		const uchar uCount = (SectorCount > IDE_DMA_SECTORS) ? IDE_DMA_SECTORS : SectorCount;
+		const uchar uCount = (uSectorCount > IDE_DMA_SECTORS) ? IDE_DMA_SECTORS : uSectorCount;
 		bool bDone = false;
+		bool bDmaFailed = false;
 		if(IDE::HasDma(uChannel) && this->bDma[uChannel & 1][uDisk & 1] && !this->bDmaFailed[uChannel & 1])
 		{
 			bDone = this->DmaTransfer(uChannel, uDisk, uiLBAAddress, uCount, pOut, pIn,
 				uCommand != ATA_READ_WITH_RETRY);
-			if(!bDone)
-			{
-				this->bDmaFailed[uChannel & 1] = true;
-				Serial->Log("ATA: DMA failed on channel %u, using programmed I/O.", (uint)uChannel);
-			}
+			bDmaFailed = !bDone;
 		}
 		if(!bDone && !this->PioTransfer(uChannel, uDisk, uiLBAAddress, uCount, uCommand, pOut, pIn))
 		{
 			return false;
 		}
+		if(bDmaFailed)
+		{
+			this->bDmaFailed[uChannel & 1] = true;
+			Serial->Log("ATA: DMA failed on channel %u, using programmed I/O.", (uint)uChannel);
+		}
 		uiLBAAddress += uCount;
-		SectorCount -= uCount;
+		uSectorCount -= uCount;
 		pOut = pOut ? pOut + uCount * (SECTOR_SIZE / 2) : NULL;
 		pIn = pIn ? pIn + uCount * (SECTOR_SIZE / 2) : NULL;
 	}

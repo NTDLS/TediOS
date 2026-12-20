@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"Spider"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"Spider"
+#define TOS_APP_DESCRIPTION	"DSimple game of spider solitaire."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

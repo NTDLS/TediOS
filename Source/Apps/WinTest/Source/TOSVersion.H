@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"WinTest"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"WinTest"
+#define TOS_APP_DESCRIPTION	"Test app: forms."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

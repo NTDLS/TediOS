@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"Demo3D"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"Demo3D"
+#define TOS_APP_DESCRIPTION	"3d engine test."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

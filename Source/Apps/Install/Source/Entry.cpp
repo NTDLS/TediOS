@@ -24,7 +24,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define COPY_BUFFER_SIZE	32768	//Also the largest boot loader, the space that a disk reserves for it.
+#define BOOT_BUFFER_SIZE	32768	//The largest boot loader, the space that a disk reserves for it.
 #define DEFAULT_DISK		'C'
 #define APPS_FOLDER			"Apps"
 #define SYSTEM_FOLDER		"System"
@@ -86,23 +86,17 @@ static char FindSource(char cTarget)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool CopyFile(const char *sSource, const char *sTarget, byte *pBuffer)
+//Copies a file, and shows the error if it failed.
+static bool CopyFile(const char *sSource, const char *sTarget)
 {
-	File Source(sSource, FILE_READ);
-	if(!Source.IsOpen())
+	FILEOPERATION Operation;
+	memset(&Operation, 0, sizeof(Operation));
+	if(!FileSystem::CopyFile(sSource, sTarget, &Operation))
 	{
+		printf("%s %s: %s\n", Operation.sFailed, Operation.sPath, FileSystem::ErrorText(Operation.uError));
 		return false;
 	}
-
-	File Target(sTarget, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE);
-	bool bResult = Target.IsOpen();
-	uint uBytes;
-
-	while(bResult && (uBytes = Source.Read(pBuffer, COPY_BUFFER_SIZE)) != 0)
-	{
-		bResult = (uBytes != FILE_ERROR && Target.Write(pBuffer, uBytes) == uBytes);
-	}
-	return bResult;
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -118,9 +112,9 @@ static uint ReadSmallFile(const char *sPath, byte *pBuffer)
 
 	uint uSize = 0;
 	uint uBytes;
-	while((uBytes = Input.Read(pBuffer + uSize, COPY_BUFFER_SIZE - uSize)) != 0)
+	while((uBytes = Input.Read(pBuffer + uSize, BOOT_BUFFER_SIZE - uSize)) != 0)
 	{
-		if(uBytes == FILE_ERROR || (uSize += uBytes) == COPY_BUFFER_SIZE)
+		if(uBytes == FILE_ERROR || (uSize += uBytes) == BOOT_BUFFER_SIZE)
 		{
 			uSize = (uBytes == FILE_ERROR || Input.Read(pBuffer, 1) != 0) ? 0 : uSize;
 			break;
@@ -145,7 +139,7 @@ static bool MakeFolder(const char *sFolder)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Copies all programs. Returns false if it failed.
-static bool CopyPrograms(const char *sSourceFolder, const char *sTargetFolder, byte *pBuffer)
+static bool CopyPrograms(const char *sSourceFolder, const char *sTargetFolder)
 {
 	char sSource[PROGRAM_MAX_PATH];
 	char sTarget[PROGRAM_MAX_PATH];
@@ -165,9 +159,8 @@ static bool CopyPrograms(const char *sSourceFolder, const char *sTargetFolder, b
 		snprintf(sTarget, sizeof(sTarget), "%s\\%s", sTargetFolder, Info.sName);
 		printf("%s\n", Info.sName);
 
-		if(!CopyFile(sSource, sTarget, pBuffer))
+		if(!CopyFile(sSource, sTarget))
 		{
-			printf("Failed: %s\n", FileSystem::LastErrorText());
 			return false;
 		}
 		uFiles++;
@@ -186,7 +179,7 @@ static bool CopyPrograms(const char *sSourceFolder, const char *sTargetFolder, b
 
 //Copies a folder with all files and folders in it. The target folder is created if needed. Counts the files.
 //bKeep: files that are there already stay as they are. STARTUP_FILE and ASSOCIATIONS_FILE always do.
-static bool CopyFolder(const char *sSourceFolder, const char *sTargetFolder, byte *pBuffer, uint *pFiles, bool bKeep)
+static bool CopyFolder(const char *sSourceFolder, const char *sTargetFolder, uint *pFiles, bool bKeep)
 {
 	SYSFILEINFO Existing;
 	char sSource[PROGRAM_MAX_PATH];
@@ -208,7 +201,7 @@ static bool CopyFolder(const char *sSourceFolder, const char *sTargetFolder, byt
 
 		if(Info.uAttributes & FILEATTRIB_FOLDER)
 		{
-			if(!CopyFolder(sSource, sTarget, pBuffer, pFiles, bKeep))
+			if(!CopyFolder(sSource, sTarget, pFiles, bKeep))
 			{
 				return false;
 			}
@@ -218,12 +211,11 @@ static bool CopyFolder(const char *sSourceFolder, const char *sTargetFolder, byt
 		{
 			continue;
 		}
-		else if(CopyFile(sSource, sTarget, pBuffer))
+		else if(CopyFile(sSource, sTarget))
 		{
 			(*pFiles)++;
 		}
-		else {
-			printf("%s could not be copied: %s\n", sSource, FileSystem::LastErrorText());
+		else{
 			return false;
 		}
 	}
@@ -273,7 +265,7 @@ static bool Install(char cTarget, byte *pBuffer)
 		printf("%s could not be created: %s\n", sTarget, FileSystem::LastErrorText());
 		return false;
 	}
-	if(!CopyPrograms(sSource, sTarget, pBuffer))
+	if(!CopyPrograms(sSource, sTarget))
 	{
 		return false;
 	}
@@ -283,7 +275,7 @@ static bool Install(char cTarget, byte *pBuffer)
 	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, SYSTEM_FOLDER);
 	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, SYSTEM_FOLDER);
 	printf("Copying %s...\n", sSource);
-	if(!CopyFolder(sSource, sTarget, pBuffer, &uFiles, false))
+	if(!CopyFolder(sSource, sTarget, &uFiles, false))
 	{
 		return false;
 	}
@@ -297,7 +289,7 @@ static bool Install(char cTarget, byte *pBuffer)
 	if(FileSystem::GetFileInfo(sSource, &Info))
 	{
 		printf("Copying %s...\n", sSource);
-		if(!CopyFolder(sSource, sTarget, pBuffer, &uFiles, true))
+		if(!CopyFolder(sSource, sTarget, &uFiles, true))
 		{
 			return false;
 		}
@@ -307,9 +299,9 @@ static bool Install(char cTarget, byte *pBuffer)
 	//The kernel.
 	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, KERNEL_FILE);
 	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, KERNEL_FILE);
-	if(!CopyFile(sSource, sTarget, pBuffer))
+	if(!CopyFile(sSource, sTarget))
 	{
-		printf("%s could not be copied: %s. Put the TediOS CD in the drive.\n", sSource, FileSystem::LastErrorText());
+		printf("Is the TediOS CD still in the drive?\n");
 		return false;
 	}
 
@@ -364,7 +356,7 @@ extern "C" int ProgramMain(void)
 		}
 	}
 
-	byte *pBuffer = (byte *)malloc(COPY_BUFFER_SIZE);
+	byte *pBuffer = (byte *)malloc(BOOT_BUFFER_SIZE);
 	if(!pBuffer)
 	{
 		return 1;

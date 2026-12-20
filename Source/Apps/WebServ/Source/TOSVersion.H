@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define TOS_APP_COMPANY		"NetworkDLS"
-#define TOS_APP_NAME		"WebServ"
+#define TOS_APP_NAME		"Simple web server."
 #define TOS_APP_VERSION		"1.0.0"
 #define TOS_APP_DESCRIPTION	"WebServ"
 

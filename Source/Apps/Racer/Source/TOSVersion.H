@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"Racer"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"Racer"
+#define TOS_APP_DESCRIPTION	"Simple car racer. Good luck!"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

@@ -17,7 +17,11 @@ a member of the group "Hyper-V Administrators".
 
 It gets a legacy network adapter on the "Default Switch", which also reaches the internet.
 
-Click in the window to use the mouse. Ctrl+Alt+Left Arrow gives it back to Windows.
+The mouse enters and leaves the window by itself. Only a game that captures it needs a click in the window, and Ctrl+Alt+Left Arrow gives it back to
+Windows.
+
+"Shut Down" in Hyper-V Manager and `Stop-VM` close the windows first, so that you can save your work. They wait 15 seconds for that. See
+[Shutting down](../Kernel/HyperV.md#shutting-down).
 
 ## Bochs
 
@@ -109,7 +113,7 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 | `formtest` | Every control and dialog of the Forms library |
 | `wintest` | The desktops of the kernel, without the library |
 | `vidtest` | Graphics, the keyboard and the mouse |
-| `datatest` | The readers for JSON, YAML and XML, and `setjmp()` |
+| `datatest` | The readers for JSON, YAML and XML, `setjmp()`, and copying, moving and deleting in a folder on `C:` |
 | `hashcol abc` | Threads on every CPU |
 
 `@Crash` and `@Crash2` in the shell crash it on purpose, the second one on another CPU. The kernel shows why and starts the shell again.

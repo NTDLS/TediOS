@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define TOS_APP_COMPANY		"NetworkDLS"
-#define TOS_APP_NAME		"Unzip"
+#define TOS_APP_NAME		"Zip file extraction utility."
 #define TOS_APP_VERSION		"1.0.0"
 #define TOS_APP_DESCRIPTION	"Unzip"
 

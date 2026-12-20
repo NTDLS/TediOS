@@ -10,6 +10,7 @@ network and the desktops are all in it. It is 64-bit, like the programs. These r
 | [Scheduler](Scheduler-Design.md) | Threads, processes, waiting, and several CPUs |
 | [Simple File System](SFS-Format.md) | The format of the disks |
 | [Networking](Networking.md) | The network cards and TCP/IP |
+| [Hyper-V and shutting down](HyperV.md) | The mouse, heartbeat and shutdown of Hyper-V, and the power button |
 | [Forms: how it works](../Forms/Design.md) | Desktops and windows |
 
 ## The folders
@@ -24,6 +25,7 @@ network and the desktops are all in it. It is 64-bit, like the programs. These r
 | | `SysCall` | Every system call |
 | | `Paging`, `MemoryManager` | Address spaces, and the memory of the PC |
 | | `GDT`, `IDT`, `ISR`, `IRQ` | Tables of the processor, errors of programs, interrupts |
+| | `Acpi`, `Power` | The tables of the BIOS, the power button, and shutting down |
 | | `BIOS` | Calls of the BIOS, for the screen and some disks |
 | | `BSOD` | The blue screen |
 | | `LineEditor` | Typing a line, with the last 10 lines |
@@ -35,6 +37,7 @@ network and the desktops are all in it. It is 64-bit, like the programs. These r
 | | `SerialPort` | COM1 and COM2, and the log |
 | | `IDE`, `ATADisks`, `CDDrive`, `BiosDisks`, `PCI` | Disks |
 | `FileSystems` | `SimpleFileSystem`, `CDFileSystem`, `FileManager` | Disks of TediOS, CDs, and the one that picks between them by the letter |
+| `HyperV` | `VMBus`, `Integration`, `SyntheticMouse` | See [Hyper-V](HyperV.md) |
 | `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
 | `Desktop` | `Desktops` | Windows of several programs on one screen |
 
@@ -49,7 +52,7 @@ network and the desktops are all in it. It is 64-bit, like the programs. These r
 4. The keyboard and the mouse. Interrupts are turned on.
 5. ATA disks, other disks through the BIOS, the CD drive, and the file system.
 6. The boot disk `X:`, from the files that the [boot loader](Boot.md) left in memory.
-7. The other CPUs, then the network.
+7. The other CPUs, the thread that shuts down, the devices of Hyper-V, then the network.
 8. The shell, `X:\APPS\SHELL.BXE`. After a crash it is started again. When it ends normally, the PC restarts.
 
 A part that can not be missed ends in the blue screen when it fails. Disks, the CD drive, the mouse and the network are optional.
@@ -128,8 +131,9 @@ Those of the network are in [Networking](Networking.md#constants).
 ## Disks
 
 IDE disks, and SATA disks in IDE mode, have a driver of their own (`IDE.cpp`, `ATADisks.cpp`). It uses DMA when the controller and the disk can,
-in pieces of 128 sectors through one buffer of 64 KB, and waits for the interrupt of the controller. Without DMA, or after an error with it, the
-processor copies the data.
+in pieces of 128 sectors through one buffer of 64 KB, and waits for the interrupt of the controller. Without DMA the
+processor copies the data. It also does that when a DMA command fails. If that works, the channel does not use DMA any more. If it fails
+too, it is a bad sector, and DMA stays on.
 
 Other disks that the BIOS knows are used through the BIOS (`BiosDisks.cpp`). The kernel goes back to real mode for each call, so it keeps what it
 read last. `BIOSDISK_INSTEAD_OF_ATA` in `BiosDisks.h` uses the BIOS for every disk, to test this without a USB stick.

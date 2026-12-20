@@ -3,7 +3,7 @@
 #define _DATATEST_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Tests the JSON, YAML and XML readers in Common/Data, and setjmp().
+    Tests the JSON, YAML and XML readers in Common/Data, setjmp(), and copying and deleting folders with FileSystem.
         DataTest                    runs the tests that are built in, and shows the ones that fail.
         DataTest <file> [path]      reads a file and shows the value at the path, or the whole tree without one.
 */
@@ -444,6 +444,120 @@ static int ShowFile(char *sArguments)
 	return 0;
 }
 
+#define TEST_FOLDER		"C:\\DataTest.tmp"
+#define TEST_FILE_SIZE	100000	//More than one piece of a copy.
+
+static void Check(TESTS *pTests, const char *sWhat, uint uGot, uint uExpected)
+{
+	char sGot[16], sExpected[16];
+	utoa(uGot, sGot);
+	utoa(uExpected, sExpected);
+	Report(pTests, uGot == uExpected, sWhat, sGot, sExpected);
+}
+
+static bool Exists(const char *sPath)
+{
+	SYSFILEINFO Info;
+	return FileSystem::GetFileInfo(sPath, &Info);
+}
+
+//Makes a file, or checks that it has what this wrote: each byte is its position.
+static bool TestFile(const char *sPath, bool bWrite)
+{
+	byte *pData = (byte *)malloc(TEST_FILE_SIZE + 1);
+	File Test(sPath, bWrite ? (FILE_WRITE | FILE_CREATE | FILE_TRUNCATE) : FILE_READ);
+	bool bResult = pData && Test.IsOpen();
+	if(bResult && !bWrite)
+	{
+		bResult = Test.Read(pData, TEST_FILE_SIZE + 1) == TEST_FILE_SIZE;
+	}
+	for(uint uByte = 0; bResult && uByte < TEST_FILE_SIZE; uByte++)
+	{
+		const byte uValue = (byte)(uByte * 7 + uByte / 256);
+		if(bWrite)
+		{
+			pData[uByte] = uValue;
+		}
+		else{
+			bResult = pData[uByte] == uValue;
+		}
+	}
+	if(bResult && bWrite)
+	{
+		bResult = Test.Write(pData, TEST_FILE_SIZE) == TEST_FILE_SIZE;
+	}
+	free(pData);
+	return bResult;
+}
+
+//Stops a copy after its first piece.
+static bool StopSoon(FILEOPERATION *pOperation)
+{
+	return pOperation->uDone == 0;
+}
+
+//Copying, moving and deleting, in a folder that is deleted at the end.
+static void TestFiles(TESTS *pTests)
+{
+	pTests->sName = "files";
+	FILEOPERATION Operation;
+	memset(&Operation, 0, sizeof(Operation));
+	if(Exists(TEST_FOLDER))
+	{
+		(void)FileSystem::DeleteTree(TEST_FOLDER); //From a test that was stopped.
+	}
+	Check(pTests, "create", FileSystem::CreateFolder(TEST_FOLDER) && FileSystem::CreateFolder(TEST_FOLDER "\\A")
+		&& FileSystem::CreateFolder(TEST_FOLDER "\\A\\Sub") && FileSystem::CreateFolder(TEST_FOLDER "\\A\\Empty")
+		&& TestFile(TEST_FOLDER "\\A\\One.bin", true) && TestFile(TEST_FOLDER "\\A\\Sub\\Two.bin", true), true);
+
+	//More items than the first piece of memory for them.
+	bool bMany = true;
+	char sPath[64];
+	for(uint uFile = 0; uFile < 40; uFile++)
+	{
+		snprintf(sPath, sizeof(sPath), TEST_FOLDER "\\A\\Sub\\Small%u.txt", uFile);
+		File Small(sPath, FILE_WRITE | FILE_CREATE);
+		bMany = bMany && Small.IsOpen();
+	}
+	Check(pTests, "many files", bMany, true);
+
+	Check(pTests, "CountTree()", FileSystem::CountTree(TEST_FOLDER "\\A", &Operation) ? Operation.uTotal : 0, 2 * TEST_FILE_SIZE);
+	Check(pTests, "CopyTree()", FileSystem::CopyTree(TEST_FOLDER "\\A", TEST_FOLDER "\\B", &Operation), true);
+	Check(pTests, "uDone", Operation.uDone, 2 * TEST_FILE_SIZE);
+	Check(pTests, "the copies", TestFile(TEST_FOLDER "\\B\\One.bin", false) && TestFile(TEST_FOLDER "\\B\\Sub\\Two.bin", false)
+		&& Exists(TEST_FOLDER "\\B\\Sub\\Small39.txt") && Exists(TEST_FOLDER "\\B\\Empty"), true);
+	Check(pTests, "CopyTree() to a folder that exists", FileSystem::CopyTree(TEST_FOLDER "\\A", TEST_FOLDER "\\B"), true);
+
+	Check(pTests, "CopyTree() into itself", FileSystem::CopyTree(TEST_FOLDER "\\A", TEST_FOLDER "\\a\\Sub\\C", &Operation), false);
+	Check(pTests, "its error", Operation.uError, SFSERROR_INTO_ITSELF);
+	Check(pTests, "CopyFile() to itself", FileSystem::CopyFile(TEST_FOLDER "\\A\\One.bin", TEST_FOLDER "\\A\\One.bin"), false);
+	Check(pTests, "the file after that", TestFile(TEST_FOLDER "\\A\\One.bin", false), true);
+	Check(pTests, "CopyFile() of a folder", FileSystem::CopyFile(TEST_FOLDER "\\A", TEST_FOLDER "\\C", &Operation), false);
+	Check(pTests, "its error", Operation.uError, SFSERROR_IS_FOLDER);
+	Check(pTests, "CopyTree() of nothing", FileSystem::CopyTree(TEST_FOLDER "\\None", TEST_FOLDER "\\C", &Operation), false);
+	Check(pTests, "its error", Operation.uError, SFSERROR_NOT_FOUND);
+
+	Operation.uDone = 0;
+	Operation.OnProgress = StopSoon;
+	Check(pTests, "stopping", FileSystem::CopyFile(TEST_FOLDER "\\A\\One.bin", TEST_FOLDER "\\Half.bin", &Operation), false);
+	Check(pTests, "its error", Operation.uError, SFSERROR_CANCELED);
+	Check(pTests, "half a file", Exists(TEST_FOLDER "\\Half.bin"), false);
+	Operation.OnProgress = NULL;
+
+	Check(pTests, "Move() to a folder that exists", FileSystem::Move(TEST_FOLDER "\\A", TEST_FOLDER "\\B", &Operation), false);
+	Check(pTests, "its error", Operation.uError, SFSERROR_EXISTS);
+	Check(pTests, "Move()", FileSystem::Move(TEST_FOLDER "\\A", TEST_FOLDER "\\D", &Operation), true);
+	Check(pTests, "the result", !Exists(TEST_FOLDER "\\A") && TestFile(TEST_FOLDER "\\D\\Sub\\Two.bin", false), true);
+
+	{
+		File Open(TEST_FOLDER "\\D\\One.bin", FILE_READ);
+		Check(pTests, "DeleteTree() of an open file", FileSystem::DeleteTree(TEST_FOLDER "\\D", &Operation), false);
+		Check(pTests, "its error", Operation.uError, SFSERROR_IN_USE);
+	}
+	Check(pTests, "DeleteTree()", FileSystem::DeleteTree(TEST_FOLDER, &Operation), true);
+	Check(pTests, "what is left", Exists(TEST_FOLDER), false);
+}
+
 extern "C" int ProgramMain(void)
 {
 	char sArguments[PROGRAM_MAX_ARGUMENTS];
@@ -461,6 +575,7 @@ extern "C" int ProgramMain(void)
 	TestYAML(&Tests);
 	TestXML(&Tests);
 	TestJump(&Tests);
+	TestFiles(&Tests);
 	printf("\n%d passed, %d failed.\n", Tests.iPassed, Tests.iFailed);
 	return Tests.iFailed ? 1 : 0;
 }

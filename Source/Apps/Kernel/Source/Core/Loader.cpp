@@ -586,6 +586,35 @@ bool KillProgram(uint uId)
 	return true;
 }
 
+//The first shell. The kernel would start it again.
+static bool IsFirstShell(const PROCESS *pProcess)
+{
+	return !pProcess->bStarted && (!pProcess->pParent || pProcess->pParent == &gKernelProcess);
+}
+
+void KillAllPrograms(void)
+{
+	for(PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
+	{
+		if(!IsFirstShell(pProcess))
+		{
+			Kill(pProcess);
+		}
+	}
+}
+
+bool AreProgramsRunning(void)
+{
+	for(const PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
+	{
+		if(!IsFirstShell(pProcess) && !pProcess->bExited)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void KillDesktopPrograms(uint uDesktop)
 {
 	for(PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)

@@ -6,7 +6,7 @@
 #define TOS_APP_COMPANY		"NetworkDLS"
 #define TOS_APP_NAME		"Install"
 #define TOS_APP_VERSION		"1.0.0"
-#define TOS_APP_DESCRIPTION	"Install"
+#define TOS_APP_DESCRIPTION	"Defacto TediOS installer."
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

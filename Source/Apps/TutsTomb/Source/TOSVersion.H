@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define TOS_APP_COMPANY		"NetworkDLS"
-#define TOS_APP_NAME		"TutsTomb"
+#define TOS_APP_NAME		"Simple game of TutsTomb solitaire."
 #define TOS_APP_VERSION		"1.0.0"
 #define TOS_APP_DESCRIPTION	"TutsTomb"
 

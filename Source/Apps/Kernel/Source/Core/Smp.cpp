@@ -10,6 +10,7 @@
 #include "../../../../Common/STDLib.H"
 #include "../../../../Common/String.H"
 
+#include "Acpi.h"
 #include "GDT.H"
 #include "IDT.H"
 #include "Paging.H"
@@ -20,6 +21,7 @@
 
 #include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
+#include "../HyperV/VMBus.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -94,6 +96,7 @@ extern "C" void apic_timer(void);
 extern "C" void apic_wake(void);
 extern "C" void apic_stop(void);
 extern "C" void apic_flush(void);
+extern "C" void apic_vmbus(void);
 extern "C" void apic_spurious(void);
 
 //The GDT and IDT pointers of the kernel.
@@ -105,7 +108,7 @@ extern struct table_ptr gp;
 extern struct table_ptr idtp;
 
 static uint gApicPhysical;
-static volatile uint *gApic;		//NULL until Start() uses the APIC.
+static volatile uint *gApic;		//NULL until EnableApic().
 static byte gApicIds[MAX_CPUS];
 static uint gFound;
 static uint gIoApics[IOAPIC_MAX];
@@ -140,42 +143,6 @@ static void SendIpi(uint uApicId, uint uCommand)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool Checksum(const byte *pData, uint uBytes)
-{
-	byte uSum = 0;
-	while(uBytes--)
-	{
-		uSum += *pData++;
-	}
-	return uSum == 0;
-}
-
-static bool IsSignature(const byte *pData, const char *sSignature)
-{
-	return strncmp((const char *)pData, sSignature, strlen(sSignature)) == 0;
-}
-
-//The Root System Description Pointer, in the first KB of the extended BIOS data area or in the BIOS.
-static const byte *FindRsdp(void)
-{
-	const uint uEbda = ((uint)*(const ushort *)PhysicalToPointer(0x40E)) << 4;
-	const uint uRanges[2][2] = { { uEbda, uEbda + 1024 }, { 0xE0000, 0x100000 } };
-	for(uint uRange = (uEbda >= 0x80000 && uEbda < 0xA0000) ? 0 : 1; uRange < 2; uRange++)
-	{
-		for(uint uAddress = uRanges[uRange][0]; uAddress < uRanges[uRange][1]; uAddress += 16)
-		{
-			const byte *pRsdp = (const byte *)PhysicalToPointer(uAddress);
-			if(IsSignature(pRsdp, "RSD PTR ") && Checksum(pRsdp, 20))
-			{
-				return pRsdp;
-			}
-		}
-	}
-	return NULL;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
 void Smp::FindCpus(void)
 {
 	gFound = 0;
@@ -187,44 +154,27 @@ void Smp::FindCpus(void)
 		return; //No local APIC.
 	}
 
-	const byte *pRsdp = FindRsdp();
-	if(!pRsdp)
+	const byte *pMadt = Acpi::FindTable("APIC");
+	if(!pMadt)
 	{
 		return;
 	}
-	const byte *pRsdt = (const byte *)PhysicalToPointer(*(const uint *)(pRsdp + 16));
-	if(!IsSignature(pRsdt, "RSDT") || !Checksum(pRsdt, *(const uint *)(pRsdt + 4)))
+	const uint uLength = *(const uint *)(pMadt + 4);
+	gApicPhysical = *(const uint *)(pMadt + 36);
+	for(const byte *pEntry = pMadt + 44; pEntry + 2 <= pMadt + uLength && pEntry[1] >= 2; pEntry += pEntry[1])
 	{
-		return;
-	}
-
-	const uint uTables = (*(const uint *)(pRsdt + 4) - 36) / 4;
-	for(uint uTable = 0; uTable < uTables; uTable++)
-	{
-		const byte *pMadt = (const byte *)PhysicalToPointer(((const uint *)(pRsdt + 36))[uTable]);
-		const uint uLength = *(const uint *)(pMadt + 4);
-		if(!IsSignature(pMadt, "APIC") || !Checksum(pMadt, uLength))
+		if(pEntry[0] == 0 && pEntry[1] >= 8 && (*(const uint *)(pEntry + 4) & 1) && gFound < MAX_CPUS)
 		{
-			continue;
+			gApicIds[gFound++] = pEntry[3]; //A CPU that can be used.
 		}
-
-		gApicPhysical = *(const uint *)(pMadt + 36);
-		for(const byte *pEntry = pMadt + 44; pEntry + 2 <= pMadt + uLength && pEntry[1] >= 2; pEntry += pEntry[1])
+		else if(pEntry[0] == 1 && pEntry[1] >= 12 && gIoApicCount < IOAPIC_MAX)
 		{
-			if(pEntry[0] == 0 && pEntry[1] >= 8 && (*(const uint *)(pEntry + 4) & 1) && gFound < MAX_CPUS)
-			{
-				gApicIds[gFound++] = pEntry[3]; //A CPU that can be used.
-			}
-			else if(pEntry[0] == 1 && pEntry[1] >= 12 && gIoApicCount < IOAPIC_MAX)
-			{
-				gIoApics[gIoApicCount++] = *(const uint *)(pEntry + 4);
-			}
-			else if(pEntry[0] == 5 && pEntry[1] >= 12 && *(const uint *)(pEntry + 8) == 0)
-			{
-				gApicPhysical = *(const uint *)(pEntry + 4); //The APIC is at another address, below 4 GB.
-			}
+			gIoApics[gIoApicCount++] = *(const uint *)(pEntry + 4);
 		}
-		return;
+		else if(pEntry[0] == 5 && pEntry[1] >= 12 && *(const uint *)(pEntry + 8) == 0)
+		{
+			gApicPhysical = *(const uint *)(pEntry + 4); //The APIC is at another address, below 4 GB.
+		}
 	}
 }
 
@@ -341,22 +291,38 @@ static void ApEntry(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Smp::Start(void)
+bool Smp::EnableApic(void)
 {
-	if(gFound < 2 || !(gApic = (volatile uint *)Paging_MapRegisters(gApicPhysical)))
+	if(gApic)
 	{
-		return 1;
+		return true;
+	}
+	if(gFound == 0 || !(gApic = (volatile uint *)Paging_MapRegisters(gApicPhysical)))
+	{
+		return false;
 	}
 
 	IDT_Set_Gate(APIC_TIMER_VECTOR, (uintptr_t)apic_timer, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_WAKE_VECTOR, (uintptr_t)apic_wake, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_STOP_VECTOR, (uintptr_t)apic_stop, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_FLUSH_VECTOR, (uintptr_t)apic_flush, KERNEL_CODE_SELECTOR, 0x8E);
+	IDT_Set_Gate(VMBUS_VECTOR, (uintptr_t)apic_vmbus, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uintptr_t)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E); //DropBiosInterrupts() can have done nothing.
 
 	//The first CPU keeps getting the interrupts of the PIC through LINT0, as the BIOS set it up.
 	WriteApic(APIC_SVR, APIC_ENABLED | APIC_SPURIOUS_VECTOR);
 	WriteApic(APIC_TPR, TPR_NORMAL);
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint Smp::Start(void)
+{
+	if(gFound < 2 || !EnableApic())
+	{
+		return 1;
+	}
 	const uint uFirstId = ReadApic(APIC_ID) >> 24;
 	CalibrateTimer();
 
@@ -425,6 +391,9 @@ void Smp::HandleInterrupt(uint uVector)
 	{
 		case APIC_TIMER_VECTOR:
 			Scheduler::TickCpu();
+			break;
+		case VMBUS_VECTOR:
+			VMBus::HandleInterrupt();
 			break;
 		case APIC_FLUSH_VECTOR:
 		{

@@ -13,6 +13,7 @@
 
 
 #define MOUSE_MAX_EVENTS	32
+#define MOUSE_MAX_POSITION	32767	//For HandlePosition(): the right and the bottom of the screen.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -38,10 +39,13 @@ public:
 	bool HasEvent(void) { return this->uEvents > 0; }
 
 	void HandleByte(byte uByte);				//Called by the interrupt, for every byte from the mouse.
+	//From a mouse that knows where it is, like the one of Hyper-V. With interrupts off.
+	void HandlePosition(uint uX, uint uY, byte uButtons, int iWheel);
 
 private:
 	bool SetSampleRate(byte uRate);
 	void HandlePacket(void);
+	void Update(int iNewX, int iNewY, ushort uNewButtons, int iWheel);
 	void AddEvent(int iWheel, ushort uChanged);
 
 	bool bPresent;

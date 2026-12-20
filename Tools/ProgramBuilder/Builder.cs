@@ -10,7 +10,7 @@ namespace ProgramBuilder
     /// </summary>
     internal sealed partial class Builder
     {
-        private static readonly string[] KernelFolders = ["Core", "Drivers", "FileSystems", "Network", "Desktop"];
+        private static readonly string[] KernelFolders = ["Core", "Drivers", "FileSystems", "HyperV", "Network", "Desktop"];
 
         private readonly Toolchain _programTools;
         private readonly Toolchain _kernelTools;

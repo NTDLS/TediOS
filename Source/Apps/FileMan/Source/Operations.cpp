@@ -19,7 +19,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define COPY_BUFFER_SIZE	32768
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -51,6 +50,20 @@ static bool IsInside(const char *sPath, const char *sFolder)
 static bool Exists(const char *sPath, SYSFILEINFO *pInfo)
 {
 	return FileSystem::GetFileInfo(sPath, pInfo);
+}
+
+//FILEOPERATION.OnProgress, while copying.
+static bool CopyProgress(FILEOPERATION *pOperation)
+{
+	FileManager *pOwner = (FileManager *)pOperation->pUserData;
+	pOwner->ShowProgress("Copying", NameOf(pOperation->sPath), pOperation->uDone, pOperation->uTotal);
+	return !pOwner->Cancelled();
+}
+
+//The same while deleting, where the name of each file is not shown.
+static bool DeleteProgress(FILEOPERATION *pOperation)
+{
+	return !((FileManager *)pOperation->pUserData)->Cancelled();
 }
 
 static bool IsValidName(const char *sName)
@@ -487,14 +500,16 @@ void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, boo
 	this->UI.ResetCancel();
 
 	//The total size, to show the progress of copying.
-	uint uTotal = 0;
-	uint uDone = 0;
+	FILEOPERATION Operation;
+	memset(&Operation, 0, sizeof(Operation));
+	Operation.OnProgress = CopyProgress;
+	Operation.pUserData = this;
 	if(!bRename)
 	{
 		this->ShowProgress(bMove ? "Moving" : "Copying", "Counting the files...", 0, 1);
 		for(int iSource = 0; iSource < iCount; iSource++)
 		{
-			this->CountTree(sSources[iSource], &uTotal);
+			(void)FileSystem::CountTree(sSources[iSource], &Operation); //A failure comes again when it is copied.
 		}
 	}
 
@@ -594,8 +609,12 @@ void FileManager::Transfer(char **sSources, int iCount, const char *sFolder, boo
 			}
 		}
 		else{
-			bResult = this->CopyTree(sSource, sTarget, &uDone, uTotal);
-			if(bResult && bMove)
+			bResult = FileSystem::CopyTree(sSource, sTarget, &Operation);
+			if(!bResult)
+			{
+				this->Fail(&Operation);
+			}
+			else if(bMove)
 			{
 				bResult = this->DeleteTree(sSource);
 			}
@@ -720,200 +739,19 @@ char **FileManager::ReadNames(const char *sFolder, int *iCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void FileManager::CountTree(const char *sPath, uint *uBytes)
-{
-	SYSFILEINFO Info;
-	if(!Exists(sPath, &Info))
-	{
-		return;
-	}
-	if(!(Info.uAttributes & FILEATTRIB_FOLDER))
-	{
-		*uBytes += Info.uSize;
-		return;
-	}
-
-	int iCount = 0;
-	char **sNames = this->ReadNames(sPath, &iCount);
-	char *sChild = (char *)malloc(MAX_PATH_SIZE);
-	for(int iName = 0; sChild && iName < iCount; iName++)
-	{
-		const int iLength = strlen(sNames[iName]);
-		if(sNames[iName][iLength - 1] == '\\')
-		{
-			sNames[iName][iLength - 1] = '\0';
-		}
-		JoinPath(sChild, sPath, sNames[iName]);
-		this->CountTree(sChild, uBytes);
-	}
-	free(sChild);
-	this->FreePaths(sNames, iCount);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool FileManager::CopyTree(const char *sSource, const char *sTarget, uint *uDone, uint uTotal)
-{
-	SYSFILEINFO Info;
-	if(!Exists(sSource, &Info))
-	{
-		this->Fail("Could not find", sSource);
-		return false;
-	}
-	if(!(Info.uAttributes & FILEATTRIB_FOLDER))
-	{
-		return this->CopyFile(sSource, sTarget, uDone, uTotal);
-	}
-
-	SYSFILEINFO TargetInfo;
-	if(!(Exists(sTarget, &TargetInfo) && (TargetInfo.uAttributes & FILEATTRIB_FOLDER)) && !FileSystem::CreateFolder(sTarget))
-	{
-		this->Fail("Could not create", sTarget);
-		return false;
-	}
-
-	int iCount = 0;
-	char **sNames = this->ReadNames(sSource, &iCount);
-	if(!sNames)
-	{
-		this->Fail("Could not read", sSource);
-		return false;
-	}
-
-	char *sFrom = (char *)malloc(MAX_PATH_SIZE);
-	char *sTo = (char *)malloc(MAX_PATH_SIZE);
-	bool bResult = (sFrom && sTo);
-	for(int iName = 0; bResult && iName < iCount; iName++)
-	{
-		const int iLength = strlen(sNames[iName]);
-		if(sNames[iName][iLength - 1] == '\\')
-		{
-			sNames[iName][iLength - 1] = '\0';
-		}
-		JoinPath(sFrom, sSource, sNames[iName]);
-		JoinPath(sTo, sTarget, sNames[iName]);
-		bResult = this->CopyTree(sFrom, sTo, uDone, uTotal);
-	}
-
-	free(sFrom);
-	free(sTo);
-	this->FreePaths(sNames, iCount);
-	return bResult;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool FileManager::CopyFile(const char *sSource, const char *sTarget, uint *uDone, uint uTotal)
-{
-	File Source(sSource, FILE_READ);
-	if(!Source.IsOpen())
-	{
-		this->Fail("Could not open", sSource);
-		return false;
-	}
-	File Target(sTarget, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE);
-	if(!Target.IsOpen())
-	{
-		this->Fail("Could not create", sTarget);
-		return false;
-	}
-
-	byte *pBuffer = (byte *)malloc(COPY_BUFFER_SIZE);
-	bool bResult = (pBuffer != NULL);
-	while(bResult)
-	{
-		this->ShowProgress("Copying", NameOf(sSource), *uDone, uTotal);
-		if(this->Cancelled())
-		{
-			bResult = false;
-			break;
-		}
-
-		const uint uBytes = Source.Read(pBuffer, COPY_BUFFER_SIZE);
-		if(uBytes == 0)
-		{
-			break;
-		}
-		if(uBytes == FILE_ERROR)
-		{
-			this->Fail("Could not read", sSource);
-			bResult = false;
-		}
-		else if(Target.Write(pBuffer, uBytes) != uBytes)
-		{
-			this->Fail("Could not write", sTarget);
-			bResult = false;
-		}
-		else{
-			*uDone += uBytes;
-		}
-	}
-
-	free(pBuffer);
-	Source.Close();
-	Target.Close(); //Before it can be deleted.
-
-	if(!bResult)
-	{
-		FileSystem::DeleteFile(sTarget); //Do not leave half of a file behind.
-	}
-	return bResult;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
+//Shows the error if it failed.
 bool FileManager::DeleteTree(const char *sPath)
 {
-	SYSFILEINFO Info;
-	if(!Exists(sPath, &Info))
+	FILEOPERATION Operation;
+	memset(&Operation, 0, sizeof(Operation));
+	Operation.OnProgress = DeleteProgress;
+	Operation.pUserData = this;
+	if(!FileSystem::DeleteTree(sPath, &Operation))
 	{
-		this->Fail("Could not find", sPath);
+		this->Fail(&Operation);
 		return false;
 	}
-	if(this->Cancelled())
-	{
-		return false;
-	}
-
-	if(!(Info.uAttributes & FILEATTRIB_FOLDER))
-	{
-		if(!FileSystem::DeleteFile(sPath))
-		{
-			this->Fail("Could not delete", sPath);
-			return false;
-		}
-		return true;
-	}
-
-	int iCount = 0;
-	char **sNames = this->ReadNames(sPath, &iCount);
-	if(!sNames)
-	{
-		this->Fail("Could not read", sPath);
-		return false;
-	}
-
-	char *sChild = (char *)malloc(MAX_PATH_SIZE);
-	bool bResult = (sChild != NULL);
-	for(int iName = 0; bResult && iName < iCount; iName++)
-	{
-		const int iLength = strlen(sNames[iName]);
-		if(sNames[iName][iLength - 1] == '\\')
-		{
-			sNames[iName][iLength - 1] = '\0';
-		}
-		JoinPath(sChild, sPath, sNames[iName]);
-		bResult = this->DeleteTree(sChild);
-	}
-	free(sChild);
-	this->FreePaths(sNames, iCount);
-
-	if(bResult && !FileSystem::DeleteFolder(sPath))
-	{
-		this->Fail("Could not delete", sPath);
-		bResult = false;
-	}
-	return bResult;
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -923,6 +761,16 @@ void FileManager::Fail(const char *sWhat, const char *sPath)
 	char sText[MAX_PATH_SIZE + 128];
 	snprintf(sText, sizeof(sText), "%s %s:\n%s.", sWhat, sPath, FileSystem::LastErrorText());
 	this->Message("Error", sText);
+}
+
+void FileManager::Fail(const FILEOPERATION *pOperation)
+{
+	if(pOperation->uError != SFSERROR_CANCELED)
+	{
+		char sText[MAX_PATH_SIZE + 128];
+		snprintf(sText, sizeof(sText), "%s %s:\n%s.", pOperation->sFailed, pOperation->sPath, FileSystem::ErrorText(pOperation->uError));
+		this->Message("Error", sText);
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
