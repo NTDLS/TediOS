@@ -49,7 +49,7 @@ void CommandShell::DisplayHelp(void)
     printf("\t Set         : Displays, sets, or removes shell environment variables.\n");
     printf("\t Path        : Displays or sets a search path for executable files.\n");
 
-    printf("\t Start       : Starts a process with its own console and displays its process id\n");
+    printf("\t Start       : Starts a process with its own console.\n");
     printf("\t Switch      : Switches to the console of a process, Alt+F1 comes back.\n");
     printf("\t Ps          : Lists running processes.\n");
     printf("\t Kill        : Terminates a process tree.\n");
@@ -599,7 +599,7 @@ bool CommandShell::Execute(const char *sLine)
 	{
 		if(sArguments[0] == '\0')
 		{
-			printf("\nWhich application? Start Application Arguments.");
+		    printf("\nUsage: Start <applicationName> <arguments>");
 		}
 		else if(!this->Files.RunProgram(sArguments, true, &this->iExitCode))
 		{
