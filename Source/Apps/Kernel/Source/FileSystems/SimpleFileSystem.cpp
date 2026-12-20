@@ -650,8 +650,16 @@ bool SimpleFileSystem::GetFreeSpace(const char *sPath, uint *uBytes)
 
 bool SimpleFileSystem::ReadBlock(SFSENUMDISK *pDisk, uint uBlock, void *pOut)
 {
+	return this->ReadNeighbours(pDisk, uBlock, 1, pOut);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Reads blocks that are next to each other on the disk in one go. A command to the disk takes about as long for one block as for many.
+bool SimpleFileSystem::ReadNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut)
+{
 	return this->ReadSectors(pDisk, uBlock * pDisk->SB.uSectorsPerBlock,
-		pDisk->SB.uSectorsPerBlock, pOut) || this->Fail(SFSERROR_DISK_ERROR);
+		uCount * pDisk->SB.uSectorsPerBlock, pOut) || this->Fail(SFSERROR_DISK_ERROR);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -663,14 +671,7 @@ bool SimpleFileSystem::ReadBlocks(SFSENUMDISK *pDisk, uint uBlock, uint uCount, 
 	{
 		return this->Fail(SFSERROR_INVALID_PARAMETER);
 	}
-	for(uint uIndex = 0; uIndex < uCount; uIndex++)
-	{
-		if(!this->ReadBlock(pDisk, uBlock + uIndex, (byte *)pOut + uIndex * pDisk->SB.uBlockSize))
-		{
-			return false;
-		}
-	}
-	return true;
+	return this->ReadNeighbours(pDisk, uBlock, uCount, pOut);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1669,6 +1670,21 @@ bool SimpleFileSystem::FindFileBlock(FILEHANDLE *pFile, uint uIndex)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//How many blocks of the file, from the current one, are next to each other on the disk: 1 to uMaxCount.
+uint SimpleFileSystem::CountNeighbours(FILEHANDLE *pFile, uint uMaxCount)
+{
+	uint uCount = 1;
+	uint uNextBlock;
+	while(uCount < uMaxCount && this->GetNextBlock(pFile->pDisk, pFile->uCurrentBlock + uCount - 1, &uNextBlock)
+		&& uNextBlock == pFile->uCurrentBlock + uCount)
+	{
+		uCount++;
+	}
+	return uCount; //If the map is damaged, FindFileBlock() finds that too when it gets there.
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Returns the number of bytes read, 0 at the end of the file, or FILE_ERROR.
 uint SimpleFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 {
@@ -1705,10 +1721,14 @@ uint SimpleFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 
 		if(uPart == uBlockSize)
 		{
-			if(!this->ReadBlock(pFile->pDisk, pFile->uCurrentBlock, ((byte *)pOut) + uDone))
+			const uint uCount = this->CountNeighbours(pFile, (uBytes - uDone) / uBlockSize);
+			if(!this->ReadNeighbours(pFile->pDisk, pFile->uCurrentBlock, uCount, ((byte *)pOut) + uDone))
 			{
 				return FILE_ERROR;
 			}
+			uPart = uCount * uBlockSize;
+			pFile->uCurrentBlock += uCount - 1;
+			pFile->uCurrentIndex += uCount - 1;
 		}
 		else{
 			if(!this->ReadBlock(pFile->pDisk, pFile->uCurrentBlock, this->pData))

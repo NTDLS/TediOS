@@ -131,8 +131,9 @@ Those of the network are in [Networking](Networking.md#constants).
 ## Disks
 
 IDE disks, and SATA disks in IDE mode, have a driver of their own (`IDE.cpp`, `ATADisks.cpp`). It uses DMA when the controller and the disk can,
-in pieces of 128 sectors through one buffer of 64 KB, and waits for the interrupt of the controller. Without DMA, or after an error with it, the
-processor copies the data.
+in pieces of 128 sectors through one buffer of 64 KB, and waits for the interrupt of the controller. Without DMA the
+processor copies the data. It also does that when a DMA command fails. If that works, the channel does not use DMA any more. If it fails
+too, it is a bad sector, and DMA stays on.
 
 Other disks that the BIOS knows are used through the BIOS (`BiosDisks.cpp`). The kernel goes back to real mode for each call, so it keeps what it
 read last. `BIOSDISK_INSTEAD_OF_ATA` in `BiosDisks.h` uses the BIOS for every disk, to test this without a USB stick.

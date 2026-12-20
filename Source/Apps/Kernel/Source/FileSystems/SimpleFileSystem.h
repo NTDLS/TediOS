@@ -118,6 +118,7 @@ private:
 	bool WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn);
 	bool ZeroSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount);
 	bool ReadBlock(SFSENUMDISK *pDisk, uint uBlock, void *pOut);
+	bool ReadNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut);
 	bool WriteBlock(SFSENUMDISK *pDisk, uint uBlock, const void *pIn);
 
 	//Block map:
@@ -152,6 +153,7 @@ private:
 	FILEHANDLE *GetHandle(uint uHandle);
 	bool IsOpen(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, bool bForWriting);
 	bool FindFileBlock(FILEHANDLE *pFile, uint uIndex);
+	uint CountNeighbours(FILEHANDLE *pFile, uint uMaxCount);
 	bool UpdateFileEntry(FILEHANDLE *pFile);
 
 	SFSENUMDISK Disks[SFS_MAX_DISKS + 1];

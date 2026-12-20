@@ -164,4 +164,8 @@ The kernel closes all files of a program when it ends or crashes.
 - Disk `X:` has the same format, but is in memory. The kernel creates it at startup from the files that the boot loader has loaded, and
   then makes it read-only.
 - The map of disk 1 is 2 MB, so the driver keeps only the block it is working on in memory.
+- Blocks of a file that are next to each other on the disk are read with one command. A command takes about as long for one block as for
+  many, so a program should read in large pieces: in Hyper-V, 4 KB at a time gives 15 MB per second, 32 KB 84 and 1 MB 150.
+  A file in many pieces is slower: one of 16 MB in 229 pieces gives 70 instead of 150.
+- Writing still goes block by block, and each new block also changes the map. Copying a file of 32 MB takes about 10 seconds.
 - Read and write errors are returned to the program, they do not show the Blue Screen of Death.
