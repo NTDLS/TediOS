@@ -120,6 +120,7 @@ private:
 	bool ReadBlock(SFSENUMDISK *pDisk, uint uBlock, void *pOut);
 	bool ReadNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut);
 	bool WriteBlock(SFSENUMDISK *pDisk, uint uBlock, const void *pIn);
+	bool WriteNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uCount, const void *pIn);
 
 	//Block map:
 	bool IsFileBlock(SFSENUMDISK *pDisk, uint uBlock);
@@ -129,6 +130,8 @@ private:
 	bool WriteMapSector(SFSENUMDISK *pDisk, uint uBlock);
 	bool GetNextBlock(SFSENUMDISK *pDisk, uint uBlock, uint *uNextBlock);
 	bool FindFreeBlock(SFSENUMDISK *pDisk, uint *uBlock);
+	uint CountFreeNeighbours(SFSENUMDISK *pDisk, uint uBlock, uint uMaxCount);
+	bool LinkNewBlocks(SFSENUMDISK *pDisk, uint uPrevious, uint uFirst, uint uCount);
 	bool FreeChain(SFSENUMDISK *pDisk, uint uFirstBlock);
 
 	//Repairs:

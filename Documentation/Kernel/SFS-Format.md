@@ -95,7 +95,8 @@ another folder, so folders can be nested. There are no entries for `.` and `..`,
 
 If the computer stops halfway, the worst result must be some lost space, never two files that share a block.
 
-- **Create or extend:** write the data, then the map, then the folder entry.
+- **Create or extend:** write the data, then the map, then the folder entry. In the map, the new blocks come first, and the link to them from the
+  last block of the file is written last.
 - **Delete:** clear the folder entry, then free the blocks in the map.
 
 Lost blocks are in use in the map but not part of any file. `scandisk` finds them, and can save or free them.
@@ -164,8 +165,15 @@ The kernel closes all files of a program when it ends or crashes.
 - Disk `X:` has the same format, but is in memory. The kernel creates it at startup from the files that the boot loader has loaded, and
   then makes it read-only.
 - The map of disk 1 is 2 MB, so the driver keeps only the block it is working on in memory.
-- Blocks of a file that are next to each other on the disk are read with one command. A command takes about as long for one block as for
-  many, so a program should read in large pieces: in Hyper-V, 4 KB at a time gives 15 MB per second, 32 KB 84 and 1 MB 150.
-  A file in many pieces is slower: one of 16 MB in 229 pieces gives 70 instead of 150.
-- Writing still goes block by block, and each new block also changes the map. Copying a file of 32 MB takes about 10 seconds.
+- Blocks of a file that are next to each other on the disk are read and written with one command. A command takes about as long for one block
+  as for many, so a program should read and write in large pieces. A file in many pieces on the disk is slower. In Hyper-V, in MB per second:
+
+| At a time | Read | Write a new file |
+|---|---|---|
+| 4 KB | 15 | 3 |
+| 32 KB | 84 | 20 |
+| 64 KB | | 45 |
+| 1 MB | 150 | 120 |
+
+- Each write also changes the map and the folder entry, which is why small ones are slow.
 - Read and write errors are returned to the program, they do not show the Blue Screen of Death.

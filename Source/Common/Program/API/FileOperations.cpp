@@ -16,7 +16,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define COPY_BUFFER_SIZE	32768
+#define COPY_BUFFER_SIZE	65536	//The most that the IDE driver moves with one command.
 #define FIRST_ITEMS			16		//Space for the items of a folder, it doubles when there are more.
 
 //Everything that a job needs while it goes through the folders. On the heap: it is large for the stack of a thread.

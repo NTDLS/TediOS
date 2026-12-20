@@ -159,7 +159,7 @@ static bool Backup(void)
 
 | Member of `FILEOPERATION` | Meaning |
 |---|---|
-| `OnProgress` | Called for every 32 KB of a copy, everything that is deleted, and every folder that is counted. Return `false` to stop. Can be `NULL` |
+| `OnProgress` | Called for every 64 KB of a copy, everything that is deleted, and every folder that is counted. Return `false` to stop. Can be `NULL` |
 | `pUserData` | For `OnProgress()` |
 | `uDone` | The bytes that were copied. It is only added to, so that one operation can count several calls |
 | `uTotal` | What `CountTree()` counted, in bytes |
