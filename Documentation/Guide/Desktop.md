@@ -66,9 +66,11 @@ copied there, renamed or deleted shows at once; F5 reads everything again.
 
 ## The Task menu
 
-Task opens the shortcuts of Menu, read again each time, then `Run...` to start a program by its name, `About Desktop`, and `Exit` to
+Pressing Task opens the shortcuts of Menu, then `Run...` to start a program by its name, `About Desktop`, and `Exit` to
 end Desktop and the programs on it. One click on an item opens it. A folder opens its submenu when the mouse is on it,
 on a click, or with the right arrow; the left arrow or Escape closes it again.
+Pressing Task again closes the menu. Desktop reads the files of Menu when it starts, so that the menu opens at once, and looks every 2 seconds whether they
+have changed.
 
 The Windows key opens the menu from any window, with its first item selected for the arrow keys and Enter. Pressed again, it closes the menu.
 It works when it is released, and not together with another key.
@@ -96,6 +98,7 @@ menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::
 | `CHECK_INTERVAL` | `Background.cpp` | 2000 | Milliseconds between looking at Contents |
 | `TASKBAR_HEIGHT` | `Desktop.h` | 34 | Pixels |
 | `MAX_TASK_BUTTONS` | `Desktop.h` | 32 | Buttons of windows |
+| `MENU_INTERVAL` | `Taskbar.cpp` | 2000 | Milliseconds between looking at Menu |
 | `MAX_SHORTCUTS` | `Desktop.h` | 16 | Shortcuts on the taskbar |
 | `TASKBAR_ICON_SIZE`, `SHORTCUT_WIDTH` | `Taskbar.cpp` | 24, 32 | Pixels of an icon on the taskbar, and of its button |
 | `MAX_MENU_DEPTH` | `Desktop.h` | 8 | Folders in folders in the Task menu |

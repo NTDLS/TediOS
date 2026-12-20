@@ -83,8 +83,9 @@ namespace DesktopFiles {
 	//NULL and 0 when there are none. FreeEntries() frees them.
 	DesktopEntry *ReadEntries(const char *sFolder, int iIconSize, uint *pCount);
 	void FreeEntries(DesktopEntry *pEntries, uint uCount);
-	//Changes when the files in a folder of AppData\Desktop change. To see that without reading all of them again.
-	uint Signature(const char *sSub);
+	//Changes when the files in a folder of AppData\Desktop change, and with bSubFolders those in its folders. To see that
+	//without reading all of them again.
+	uint Signature(const char *sSub, bool bSubFolders = false);
 
 	//Starts what the entry is for: the program of a shortcut, a program, Explore for a folder, or the program for a file.
 	//Shows a message on pOwner when it fails. Programs that start get a button on the taskbar.
@@ -119,10 +120,12 @@ class IconButton : public Button {
 public:
 	IconButton(void);
 	bool IsHeld(void) { return this->IsPressed(); }	//In the middle of a click.
+	EventHandler Press;					//When the button of the mouse goes down. Click comes when it is released.
 	void SetIcon(const Image *pIcon);	//It does not own the icon. Another size is made TASKBAR_ICON_SIZE.
 
 protected:
 	virtual void OnPaint(Painter *pPainter);
+	virtual void OnMouseDown(const MOUSEEVENT *pMouse);
 
 private:
 	const Image *pIcon;
@@ -171,8 +174,10 @@ private:
 	void CheckShortcuts(void);		//Loads them again when the folder has changed.
 	void OnShortcut(Component *pSender);
 
-	//The menu, from AppData\Desktop\Menu, read again each time it opens.
+	//The menu, from AppData\Desktop\Menu. Reading that takes a while, so it is done before the menu is needed, and again when the
+	//files have changed.
 	void BuildMenu(void);
+	void OnCheckMenu(Component *pSender);
 	void AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth);
 	void FreeMenuEntries(void);
 
@@ -198,7 +203,7 @@ private:
 	DesktopEntry *pShortcutEntries;
 	uint uShortcutEntries;
 	uint uShortcutSignature;
-	bool bOpening;							//One of them, which can show a message: they have to stay.
+	bool bOpening;							//One of them or of the menu, which can show a message: they have to stay.
 	uint uPrograms[MAX_PROGRAMS];
 	uint uProgramCount;
 
@@ -209,6 +214,8 @@ private:
 		MenuBlock *pNext;
 	};
 	MenuBlock *pMenuBlocks;
+	uint uMenuSignature;
+	Timer MenuChecker;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

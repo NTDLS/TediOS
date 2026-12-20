@@ -25,6 +25,7 @@
 #define TASK_ICON			"Taskbar\\TaskButton"	//In System\Icons, see Icons::Get().
 #define TASKBAR_ICON_SIZE	24
 #define SHORTCUT_WIDTH		32
+#define MENU_INTERVAL		2000	//Milliseconds between looks at the files of the menu.
 #define CLOCK_WIDTH			80
 #define MAX_BUTTON_WIDTH	180
 #define GAP					4
@@ -42,6 +43,15 @@ void IconButton::SetIcon(const Image *pIcon)
 {
 	this->pIcon = pIcon;
 	this->Invalidate();
+}
+
+void IconButton::OnMouseDown(const MOUSEEVENT *pMouse)
+{
+	Button::OnMouseDown(pMouse);
+	if(pMouse->uChanged & MOUSEBUTTON_LEFT)
+	{
+		this->Press.Raise(this);
+	}
 }
 
 void IconButton::OnPaint(Painter *pPainter)
@@ -101,6 +111,7 @@ Taskbar::Taskbar(void)
 	this->uButtonCount = 0;
 	this->uProgramCount = 0;
 	this->pMenuBlocks = NULL;
+	this->uMenuSignature = 0;
 	this->uShortcutCount = 0;
 	this->pShortcutEntries = NULL;
 	this->uShortcutEntries = 0;
@@ -119,7 +130,7 @@ Taskbar::Taskbar(void)
 	this->Task.SetText("Task");
 	this->Task.SetIcon(Icons::Get(TASK_ICON, TASKBAR_ICON_SIZE));
 	this->Task.SetBounds(GAP, BUTTON_TOP, TASK_WIDTH, BUTTON_HEIGHT);
-	this->Task.Click.Add(this, &Taskbar::OnTask);
+	this->Task.Press.Add(this, &Taskbar::OnTask);
 	this->Add(&this->Task);
 
 	this->Clock.SetAutoSize(false);
@@ -132,6 +143,9 @@ Taskbar::Taskbar(void)
 
 	this->Ticker.Tick.Add(this, &Taskbar::OnTick);
 	this->Ticker.Start();
+	this->MenuChecker.SetInterval(0); //The first time as soon as the desktop is on the screen.
+	this->MenuChecker.Tick.Add(this, &Taskbar::OnCheckMenu);
+	this->MenuChecker.Start();
 	this->UpdateClock();
 }
 
@@ -316,13 +330,23 @@ void Taskbar::OnShortcut(Component *pSender)
 void Taskbar::OpenMenu(bool bSelectFirst)
 {
 	//At the top of the button: there is no room below it, so the menu opens above it.
-	this->BuildMenu();
+	if(!this->Menu.First())
+	{
+		this->BuildMenu();
+	}
 	this->Menu.Show(&this->Task, 0, 0, bSelectFirst);
 }
 
 void Taskbar::OnTask(Component *pSender)
 {
-	this->OpenMenu(false);
+	if(this->Menu.IsOpen())
+	{
+		this->Menu.Close();
+	}
+	else if(!this->Menu.WasJustClosed()) //By this press.
+	{
+		this->OpenMenu(false);
+	}
 }
 
 void Taskbar::OnMenuKey(void)
@@ -354,6 +378,7 @@ void Taskbar::BuildMenu(void)
 {
 	this->Menu.Clear();
 	this->FreeMenuEntries();
+	this->uMenuSignature = DesktopFiles::Signature(DESKTOP_MENU, true);
 	char sFolder[PROGRAM_MAX_PATH];
 	DesktopFiles::Folder(DESKTOP_MENU, sFolder);
 	this->AddFolder(&this->Menu, sFolder, 0);
@@ -365,6 +390,20 @@ void Taskbar::BuildMenu(void)
 	this->Menu.AddSeparator();
 	this->Menu.Add("About " TOS_APP_NAME, this, &Taskbar::OnAbout);
 	this->Menu.Add("Exit", this, &Taskbar::OnExit);
+}
+
+//Builds the menu at the start and when its files have changed, but not while it is used.
+void Taskbar::OnCheckMenu(Component *pSender)
+{
+	this->MenuChecker.SetInterval(MENU_INTERVAL);
+	if(this->bOpening || this->Menu.IsOpen())
+	{
+		return;
+	}
+	if(!this->Menu.First() || DesktopFiles::Signature(DESKTOP_MENU, true) != this->uMenuSignature)
+	{
+		this->BuildMenu();
+	}
 }
 
 void Taskbar::AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth)
@@ -411,7 +450,10 @@ void Taskbar::AddFolder(ContextMenu *pMenu, const char *sFolder, uint uDepth)
 void Taskbar::OnMenuEntry(Component *pSender)
 {
 	MenuItem *pItem = static_cast<MenuItem *>(pSender);
+	const bool bBefore = this->bOpening;
+	this->bOpening = true;
 	DesktopFiles::Open((const DesktopEntry *)pItem->Tag(), this, this);
+	this->bOpening = bBefore;
 }
 
 void Taskbar::OnRun(Component *pSender)
@@ -427,7 +469,10 @@ void Taskbar::OnAbout(Component *pSender)
 	snprintf(sVerBlurb, sizeof(sVerBlurb), "%s v%s by %s\n\n%s", TOS_APP_NAME, TOS_APP_VERSION, TOS_APP_COMPANY, TOS_APP_DESCRIPTION);
 	snprintf(sVerTitle, sizeof(sVerTitle), "About %s", TOS_APP_NAME);
 
+	const bool bBefore = this->bOpening;
+	this->bOpening = true; //The item that was chosen has to stay until this is done.
 	MessageBox::Show(this, sVerBlurb, sVerTitle, MB_OK, ICON_INFORMATION);
+	this->bOpening = bBefore;
 }
 
 void Taskbar::OnExit(Component *pSender)
