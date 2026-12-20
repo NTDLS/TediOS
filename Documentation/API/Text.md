@@ -155,7 +155,7 @@ static void WriteFormat(File *pFile, const char *sFormat, ...)
 |---|---|
 | `uint`, `dword`, `uint32` | 32 bits, without a sign |
 | `size_t` | The size of something in memory, what `sizeof()` gives |
-| `uintptr_t` | A number that can hold an address, see [Programming](../Guide/Programming.md#ready-for-64-bit) |
+| `uintptr_t` | A number that can hold an address, see [Programming](../Guide/Programming.md#64-bit) |
 | `ushort`, `usint`, `word`, `sshort`, `sint` | 16 bits. The first three without a sign |
 | `byte`, `uchar`, `schar` | 8 bits. The first two without a sign |
 | `ui64`, `si64` | 64 bits. They can not be [divided](../Guide/Programming.md#the-compiler) |

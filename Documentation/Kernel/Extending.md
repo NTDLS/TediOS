@@ -54,9 +54,6 @@ The kernel only fills in buffers of the caller. It never returns a pointer to it
 
 In the kernel, `uP1` to `uP5` are `uintptr_t`, as they can be addresses. Never keep an address in a `uint`.
 
-The kernel is 64-bit and the programs are 32-bit, so a structure that both use has no pointers: they have a different size. `GRAPHICSIMAGE` is the
-one exception, `SysCall.cpp` converts it.
-
 Before adding one, look whether the program library can do it with what there is. `Mutex`, for example, only calls the kernel when a thread has to
 wait.
 

@@ -1,7 +1,7 @@
 # Kernel
 
 The kernel of TediOS is `KERNEL.BIN`, in `Source/Apps/Kernel/Source`. It has no parts that are loaded later: drivers, file systems, the
-network and the desktops are all in it. It is 64-bit. Programs are 32-bit and run in user mode, and ask it for everything with [system calls](../API/SystemCalls.md).
+network and the desktops are all in it. It is 64-bit, like the programs. These run in user mode, and ask it for everything with [system calls](../API/SystemCalls.md).
 
 | Page | What is in it |
 |---|---|
@@ -96,7 +96,8 @@ memory is used again.
 
 | What | How it works |
 |---|---|
-| Programs | They run in the compatibility mode of the processor, with the selector `0x1B` for their code. `int 0x80` switches to the 64-bit kernel and back |
+| System calls | `syscall` jumps to `syscall_entry` in `Start.asm`, still on the stack of the program. `swapgs` finds the kernel stack of the thread, and `sysret` goes back. `SysCall_InstallCpu()` sets this up on every CPU |
+| 32-bit programs | There are none. The selector `0x1B` would be for their code, its entry in the GDT is empty |
 | Switching | `SwitchTo()` in `Start.asm` changes the stack. The registers of the FPU and SSE are saved with `fxsave64`, and only when another thread uses them |
 | Calling the BIOS | It only works in real mode. `BIOS.asm` goes from 64-bit to 32-bit, turns paging off, goes to 16-bit, and all the way back |
 | The other CPUs | They start in real mode, and take the same way up in `ApStart.asm` |

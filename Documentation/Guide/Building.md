@@ -12,8 +12,8 @@ zip file to a folder with its own name:
 | `x86_64-elf-tools-windows` | GCC 15.2 for `x86_64-elf` and its linker, from [i686-elf-tools](https://github.com/lordmilko/i686-elf-tools/releases): `x86_64-elf-tools-windows.zip`, 938 MB | `GCC_HOME` |
 | `nasm-3.02-win64\nasm-3.02` | The assembler, [NASM 3.02](https://nasm.us) for win64 | `NASM_EXE`, the path of `nasm.exe` |
 
-`GCC_HOME` and `NASM_EXE` are environment variables of Windows. Set them when the tools are somewhere else. The compiler can make 32-bit
-and 64-bit code. `Source\Common\Toolchain.bat` chooses 64-bit for the kernel and 32-bit for the programs.
+`GCC_HOME` and `NASM_EXE` are environment variables of Windows. Set them when the tools are somewhere else. The kernel and
+the programs are 64-bit.
 
 **The [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)** is for the tools of TediOS itself, like the one that makes the
 images. It needs `dotnet` in the `PATH`.
@@ -129,8 +129,8 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
 | `C_FLAGS` | For `.c` files, which are only from others: zlib |
-| `TARGET_FLAGS`, `LDFLAGS`, `NASMFLAGS` | 32-bit code, for the programs |
-| `KERNEL_CFLAGS`, `KERNEL_LDFLAGS`, `KERNEL_NASMFLAGS` | 64-bit code, for the kernel. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the programs |
+| `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the programs |
+| `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the programs |
 
 The kernel has its own objects of `Source\Common`, in `Obj\KernelCommon`. `KERNEL` is defined in them: `float` and `double` do not work there.
 
@@ -171,5 +171,4 @@ In C#, in `Tools\TOSTools.slnx`:
 | `The name is not valid on the CD` | A file in `FileSystem` has a space, a `-`, a second dot, or more than 30 characters |
 | `Two files make the same object` | Two sources in one folder only differ in their extension |
 | `undefined reference to ...` for something of a library | Its folder is not in the `Build.bat` |
-| `undefined reference to __udivdi3` or `__divdi3` | A division of 64-bit numbers, see [Programming](Programming.md#the-compiler) |
 | The image can not be written | Bochs keeps the CD image open: close it |

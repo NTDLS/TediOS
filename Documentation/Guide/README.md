@@ -1,6 +1,6 @@
 # TediOS developer guide
 
-TediOS is an operating system for the PC, written in C++ and assembly. It needs a 64-bit processor: the kernel is 64-bit, the programs are 32-bit. It has its own boot loader, kernel and file system, runs
+TediOS is an operating system for the PC, written in C++ and assembly. It needs a 64-bit processor: the kernel and the programs are 64-bit. It has its own boot loader, kernel and file system, runs
 programs in user mode on every CPU, and has TCP/IP and a desktop with windows. It started as a way to reverse SHA1 hashes on bare metal,
 without the overhead of an operating system. Pre-emptive scheduling turned out to be better than expected.
 
