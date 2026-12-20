@@ -53,8 +53,9 @@ The log stops while an application uses COM1, like `comrecv` does.
 The kernel terminates the process, and goes on. The screen of the application and the log say why: the kind of error, the address of the
 instruction, the registers, and for a page fault the address that it tried to read or write.
 
-To find the line, look the address up in the application. Its sections start at 0x200000, and the linker can list all functions with their
-addresses. Run this in the directory `Obj`, with the same objects that the application is linked from:
+To find the line, look the address up in the application. It starts at 0x8000000000. For an address in a library, the kernel also displays
+which one, and where in it, like `FORMS.BXL, at 0x1234`: the ELF of the library in `Obj\Libraries` has it at 0x8000001234. The linker can list
+all functions with their addresses. Run this in the directory `Obj`, with the same objects that the application is linked from:
 
 ```bat
 x86_64-elf-objdump -d -C NOTEPAD\NotepadForm.o

@@ -13,7 +13,8 @@
 ;	- On a CD or a USB stick, in the list after the header. Tools\ImageBuilder fills it in, because it knows
 ;	  where it puts each file. Then the file system of the CD or the stick does not matter.
 ;	- On a hard disk, the list is empty. The disk has the Simple File System (see Documentation/Kernel/SFS-Format.md), and the
-;	  files are \kernel.bin and \apps\shell.bxe. Its first sector, DiskBoot.asm and the superblock, is still at 0x7C00.
+;	  files are \kernel.bin and those in SfsFiles: the shell and the library that it needs. Its first sector, DiskBoot.asm and
+;	  the superblock, is still at 0x7C00.
 ;
 ; BIOS disk functions read the sectors to a buffer below 1 MB, and CopyHigh copies them to their place.
 ; The layout of BOOTINFO must stay the same as in Source/Apps/Kernel/Source/Core/BootInfo.h.
@@ -148,7 +149,7 @@ NextListFile:
 	JMP StartKernel
 
 ; ============================================================
-; From a hard disk: \kernel.bin and \apps\shell.bxe, with the Simple File System.
+; From a hard disk: \kernel.bin and SfsFiles, with the Simple File System.
 
 LoadFromSfs:
 	MOV SI, NoSfsText
@@ -166,30 +167,22 @@ LoadFromSfs:
 	CMP AX, CHUNK_SIZE / 512
 	JA Fail
 
-	MOV EAX, [SB_ROOTBLOCK]
 	MOV SI, KernelName
-	CALL FindEntry
-	MOV SI, NoKernelText
-	JC Fail
+	CALL FindFile
 	MOV EDI, KERNEL_ADDRESS
 	CALL ReadSfsFile
 	CALL CheckKernel
 
-	MOV EAX, [SB_ROOTBLOCK]
-	MOV SI, AppsName
-	CALL FindEntry
-	JC .NoShell
-	MOV SI, ShellName
-	CALL FindEntry
-	JC .NoShell
-	MOV BX, ShellPath
+	MOV SI, SfsFiles
+.NextFile:
+	CALL FindFile				; Moves SI to the next name.
 	CALL AddFile
+	PUSH SI
 	CALL ReadSfsFile
+	POP SI
+	CMP BYTE [SI], 0
+	JNE .NextFile
 	JMP StartKernel
-
-.NoShell:
-	MOV SI, NoShellText
-	JMP Fail
 
 ; ============================================================
 ; Into 32-bit protected mode, and to the kernel.
@@ -290,7 +283,39 @@ ReadSfsFile:
 	RET
 
 ; ============================================================
-; In: EAX = the first block of a directory, SI = a name in lower case.
+; In: SI = a path from the root, in lower case, like "apps/shell.bxe". Stops with a message if there is no such file.
+; Out: EAX = the first block, ECX = the size, BX = the path, SI = what is after the null of the path.
+
+FindFile:
+	MOV [FilePath], SI
+	MOV EAX, [SB_ROOTBLOCK]
+
+.Part:
+	CALL FindEntry
+	JC .Missing
+	MOV EDX, EAX
+.Skip:
+	LODSB
+	CMP AL, '/'
+	JE .Directory
+	OR AL, AL
+	JNZ .Skip
+	MOV EAX, EDX
+	MOV BX, [FilePath]
+	RET
+
+.Directory:
+	MOV EAX, EDX
+	JMP .Part
+
+.Missing:
+	MOV SI, NoFileText
+	CALL Print
+	MOV SI, [FilePath]
+	JMP Fail
+
+; ============================================================
+; In: EAX = the first block of a directory, SI = a name in lower case, that ends with a null or a "/".
 ; Out: EAX = the first block of the entry, ECX = its size. Carry if there is no such entry. Keeps SI.
 
 FindEntry:
@@ -333,7 +358,7 @@ FindEntry:
 	RET
 
 ; ============================================================
-; In: ES:DI = the name of an entry, SI = a name in lower case. Zero flag if they are the same, case ignored.
+; In: ES:DI = the name of an entry, SI = a name like for FindEntry. Zero flag if they are the same, case ignored.
 
 SameName:
 	PUSH AX
@@ -348,7 +373,12 @@ SameName:
 	JA .Compare
 	ADD AL, 'a' - 'A'
 .Compare:
-	CMP AL, [SI]
+	MOV AH, [SI]
+	CMP AH, '/'
+	JNE .End
+	XOR AH, AH
+.End:
+	CMP AL, AH
 	JNE .Done
 	INC SI
 	INC DI
@@ -701,17 +731,18 @@ DoneText		DB 13, 10, 0
 A20Text			DB 13, 10, "The memory above 1 MB could not be turned on.", 0
 ReadErrorText	DB 13, 10, "The boot disk could not be read.", 0
 NoSfsText		DB 13, 10, "This disk is not formatted by TediOS.", 0
-NoKernelText	DB 13, 10, "There is no \KERNEL.BIN on this disk.", 0
-NoShellText		DB 13, 10, "There is no \APPS\SHELL.BXE on this disk.", 0
+NoFileText		DB 13, 10, "This file is not on the disk: /", 0
 BadKernelText	DB 13, 10, "KERNEL.BIN is not a TediOS kernel.", 0
 BrokenText		DB 13, 10, "A file on this disk is damaged.", 0
 TooLargeText	DB 13, 10, "The files do not fit in the memory below 4 MB.", 0
 TooManyText		DB 13, 10, "There are too many files to load.", 0
 
 KernelName		DB "kernel.bin", 0
-AppsName		DB "apps", 0
-ShellName		DB "shell.bxe", 0
-ShellPath		DB "apps/shell.bxe", 0
+
+; For disk X:. Tools\ImageBuilder has the same files for the CD, see BootFilePaths in ImageFiles.cs.
+SfsFiles		DB "apps/shell.bxe", 0
+				DB "system/libraries/tedios.bxl", 0
+				DB 0
 
 BootDrive		DB 0
 
@@ -743,7 +774,9 @@ ReadSector		DD 0
 ReadLeft		DD 0
 ReadTarget		DD 0
 ReadBlockNumber	DD 0
-DirectoryBlock		DD 0
+DirectoryBlock	DD 0
+FilePath		DW 0
+ALIGN 4
 MapSector		DD 0xFFFFFFFF
 KernelHeader	TIMES 64 DB 0
 

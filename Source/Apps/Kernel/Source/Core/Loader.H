@@ -15,6 +15,7 @@
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
 
+#include "Libraries.h"
 #include "Scheduler.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -30,8 +31,9 @@ typedef struct _tag_Process {
 	PAGEENTRY *pDirectory;					//Its address space, see Paging.H.
 	uintptr_t uHeapEnd;
 	uint uWindowBytes;			//Of the pixels of its windows, see Desktops.cpp.
-	uintptr_t uEntryAddress;
-	uintptr_t uImageEndAddress;
+	BINARYTABLES Image;					//Of the application. The tables are freed once it is loaded.
+	LIBRARYSET Libraries;				//That it uses.
+	char sFailedLibrary[LIBRARY_NAME_SIZE];	//See SYS_LIBRARY_GETFAILED.
 	char sPath[APPLICATION_MAX_PATH];
 	char sArguments[APPLICATION_MAX_ARGUMENTS];
 	char sDirectory[APPLICATION_MAX_PATH];	//A process starts in the directory of the one that started it.
@@ -114,8 +116,11 @@ void ExitProcess(int iExitCode);
 //Adds pages to the heap of the process, see SYS_MEM_GROWHEAP.
 uintptr_t GrowProcessHeap(uint uPages);
 
-//Does the process have access to all of this memory?
-bool IsProcessRange(uintptr_t uAddress, uintptr_t uBytes);
+//Does the process have access to all of this memory? With bWrite, can it also write there? Not in the code of a library.
+bool IsProcessRange(uintptr_t uAddress, uintptr_t uBytes, bool bWrite);
+
+//The library that the last application that this process wanted to start could not use. Empty if there was none.
+void GetFailedLibrary(char *sOut, uint uMaxSize);
 
 extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument); //Exists in "Start.asm". Does not return.
 

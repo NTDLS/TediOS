@@ -38,7 +38,7 @@ See [Kernel](../Kernel/README.md).
 
 ## Source\Common
 
-Compiled into every application, and most of it into the kernel:
+`TEDIOS.BXL`, the [library](../Kernel/Libraries.md) of every application, and most of it is also compiled into the kernel:
 
 | File | What is in it | Page |
 |---|---|---|
@@ -51,11 +51,11 @@ Compiled into every application, and most of it into the kernel:
 | `OS.h` | `OS_NAME` and `OS_VERSION` | |
 | `Toolchain.bat`, `BuildApplication.bat` | For the build | [Building](Building.md) |
 
-Libraries, which an application names in its `Build.bat`:
+Libraries, which an application names in its `Build.bat`. Each is a file in `System\Libraries`, like `FORMS.BXL`:
 
 | Directory | What is in it | Page |
 |---|---|---|
-| `Application` | `Start.asm` and `link.ld` of every application, and `API`. Always there, not named | [API](../API/README.md) |
+| `Application` | `Start.asm` and `link.ld` of every application, and `API`, which is in `TEDIOS.BXL`. Always there, not named | [API](../API/README.md) |
 | `Forms` | Forms and controls | [Forms](../Forms/README.md) |
 | `Imaging` | PNG and BMP pictures, icons | [Imaging](../Libraries/Imaging.md) |
 | `ImageWriter` | Saving pictures | [Imaging](../Libraries/Imaging.md#saving) |

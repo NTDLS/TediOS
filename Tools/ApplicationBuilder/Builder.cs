@@ -1,17 +1,23 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace ApplicationBuilder
 {
     /// <summary>
-    /// Compiles and links the applications. Each file is compiled once, also when many applications use it, and only when something has
-    /// changed (see ObjectState). The objects stay in the directory Obj, which can always be deleted. Assembling and linking take no
-    /// time, so they are always done.
+    /// Compiles and links the libraries and the applications. Each file is compiled once, and only when something has changed (see
+    /// ObjectState). The objects stay in the directory Obj, which can always be deleted. Assembling and linking take no time, so they are
+    /// always done, and for all libraries: also for one application.
     /// </summary>
     internal sealed partial class Builder
     {
         private static readonly string[] KernelDirectories = ["Core", "Drivers", "FileSystems", "HyperV", "Network", "Desktop"];
         private static readonly string[] KernelLibraries = ["", "Crypto"];
+        private static readonly string[] KernelAssemblies = ["Start", "BIOS", "ApStart"];   //The start comes first: it has the header.
+
+        //BINARYFLAG_* in SysCall.H.
+        private const uint FlagWindows = 1;
+        private const uint FlagLibrary = 2;
 
         private readonly Toolchain _applicationTools;
         private readonly Toolchain _kernelTools;
@@ -19,6 +25,9 @@ namespace ApplicationBuilder
         private readonly string _objectsDirectory;
         private readonly string _systemDirectory;
         private readonly string _appsDirectory;
+        private readonly string _librariesDirectory;
+        private readonly string _importDirectory;
+        private readonly List<Library> _libraries = [];
         private readonly Dictionary<string, Job> _compile = new(StringComparer.OrdinalIgnoreCase);      //By the path of the object.
         private readonly List<Job> _assemble = [];
 
@@ -31,9 +40,11 @@ namespace ApplicationBuilder
             _objectsDirectory = Path.Combine(root, "Obj");
             _systemDirectory = Path.Combine(root, "FileSystem");
             _appsDirectory = Path.Combine(_systemDirectory, "Apps");
+            _librariesDirectory = Path.Combine(_systemDirectory, @"System\Libraries");
+            _importDirectory = Path.Combine(_objectsDirectory, "Libraries");
         }
 
-        /// <param name="all">The targets are all applications that exist, others in FileSystem\Apps are deleted.</param>
+        /// <param name="all">The targets are all applications that exist, others in FileSystem are deleted.</param>
         /// <param name="clean">Compiles everything again.</param>
         public void Build(List<BuildTarget> targets, bool all, bool clean)
         {
@@ -41,9 +52,15 @@ namespace ApplicationBuilder
             DeleteApplications(targets, all);
 
             string version = GetSystemCallVersion();
+            bool hasApplications = targets.Any(target => !target.IsKernel);
+            if (hasApplications)
+            {
+                AddLibraries();
+                AddAssembly(_applicationTools, StartObject, Path.Combine(_commonDirectory, @"Application\Start.asm"));
+            }
             foreach (var target in targets)
             {
-                AddTarget(target, version);
+                AddTarget(target);
             }
 
             var state = new ObjectState();
@@ -57,9 +74,13 @@ namespace ApplicationBuilder
             Job.RunAll(_assemble);
 
             Console.WriteLine("Linking...");
+            uint versionNumber = uint.Parse(version);
+            LinkLibraries(versionNumber);
             Job.RunAll(targets.Select(GetLinkJob));
+            Parallel.ForEach(targets.Where(target => !target.IsKernel), target => SaveApplication(target, versionNumber));
 
-            string what = targets.Count == 1 ? Path.GetFileName(GetOutput(targets[0])) : $"the kernel and {targets.Count - 1} applications";
+            string what = targets.Count == 1 ? Path.GetFileName(GetOutput(targets[0]))
+                : $"the kernel, {targets.Count - 1} applications and {_libraries.Count} libraries";
             Console.WriteLine($"Build succeeded: {what}, {timer.Elapsed.TotalSeconds:0.0} seconds");
         }
 
@@ -67,11 +88,13 @@ namespace ApplicationBuilder
         private void DeleteApplications(List<BuildTarget> targets, bool all)
         {
             Directory.CreateDirectory(_appsDirectory);
+            Directory.CreateDirectory(_librariesDirectory);
+            Directory.CreateDirectory(_importDirectory);
             if (all)
             {
-                foreach (string application in Directory.GetFiles(_appsDirectory, "*.BXE"))
+                foreach (string file in Directory.GetFiles(_appsDirectory, "*.BXE").Concat(Directory.GetFiles(_librariesDirectory, "*" + Library.Extension)))
                 {
-                    File.Delete(application);
+                    File.Delete(file);
                 }
             }
             foreach (var target in targets)
@@ -85,7 +108,22 @@ namespace ApplicationBuilder
             return target.IsKernel ? Path.Combine(_systemDirectory, "KERNEL.BIN") : Path.Combine(_appsDirectory, target.Name + ".BXE");
         }
 
-        /// <summary>The version comes from SysCall.H, so that Start.asm cannot get out of step with it.</summary>
+        /// <summary>The same for every application, and linked first.</summary>
+        private string StartObject => Path.Combine(_objectsDirectory, "start.obj");
+
+        /// <summary>What the linker makes of an application. SaveApplication() makes the .BXE from it.</summary>
+        private string GetLinkedPath(BuildTarget target)
+        {
+            return Path.Combine(_objectsDirectory, target.Name, target.Name + ".elf");
+        }
+
+        /// <summary>What applications are linked with: the import library.</summary>
+        private string GetImportPath(Library library)
+        {
+            return Path.Combine(_importDirectory, library.Name + ".elf");
+        }
+
+        /// <summary>The version comes from SysCall.H, so that the applications cannot get out of step with it.</summary>
         private string GetSystemCallVersion()
         {
             var match = SystemCallVersion().Match(File.ReadAllText(Path.Combine(_commonDirectory, "SysCall.H")));
@@ -93,36 +131,126 @@ namespace ApplicationBuilder
         }
 
         /// <summary>
-        /// Finds all sources of a target. The objects with the start come first: they contain the header of the kernel or application.
-        /// The others are by name, so that the same files always give exactly the same application.
+        /// Each directory in Common with sources is a library. The files in Common itself and the application library are one.
         /// </summary>
-        private void AddTarget(BuildTarget target, string version)
+        private void AddLibraries()
+        {
+            const string api = @"Application\API";
+            AddLibrary(new Library { Name = Library.SystemName, Directories = ["", api], HeaderDirectories = ["", "Application", api] });
+            foreach (string path in Directory.GetDirectories(_commonDirectory).Order(StringComparer.OrdinalIgnoreCase))
+            {
+                string name = Path.GetFileName(path);
+                var library = new Library { Name = name.ToUpperInvariant(), Directories = [name], HeaderDirectories = [name] };
+                if (Directory.GetFiles(path).Any(IsSource))
+                {
+                    AddLibrary(library);
+                }
+            }
+        }
+
+        private void AddLibrary(Library library)
+        {
+            library.Objects.AddRange(SortByName(library.Directories.SelectMany(name => AddCommon(_applicationTools, "Common", name))));
+            _libraries.Add(library);
+        }
+
+        /// <summary>Links the libraries, first those that others use.</summary>
+        private void LinkLibraries(uint version)
+        {
+            FindUsedLibraries();
+            var linked = new HashSet<Library>();
+            while (linked.Count < _libraries.Count)
+            {
+                var ready = _libraries.Where(library => !linked.Contains(library) && library.Libraries.All(linked.Contains)).ToList();
+                if (ready.Count == 0)
+                {
+                    var rest = _libraries.Where(library => !linked.Contains(library));
+                    throw new BuildException("These libraries use each other: "
+                        + string.Join(", ", rest.Select(library => $"{library.Name} ({string.Join(", ", library.Libraries.Select(used => used.Name))})")));
+                }
+                Job.RunAll(ready.Select(library => GetBinaryLinkJob(library.Name, GetImportPath(library), library.Objects, library.Libraries, "0")));
+                Parallel.ForEach(ready, library =>
+                {
+                    library.Exports = BinaryFile.GetExports(new ElfFile(GetImportPath(library)));
+                    library.Interface = GetInterface(library);
+                    new BinaryFile(library.Name, GetImportPath(library), library.Libraries, library)
+                        .Save(Path.Combine(_librariesDirectory, library.Name + Library.Extension), version, FlagLibrary);
+                });
+                linked.UnionWith(ready);
+            }
+        }
+
+        /// <summary>A library uses another one when its objects need something that only the other one has.</summary>
+        private void FindUsedLibraries()
+        {
+            var symbols = _libraries.AsParallel().AsOrdered()
+                .Select(library => library.Objects.SelectMany(path => new ElfFile(path).Symbols).Where(symbol => symbol.IsGlobal).ToList()).ToList();
+            var defined = symbols.Select(list => list.Where(symbol => symbol.IsDefined).Select(symbol => symbol.Name).ToHashSet()).ToList();
+            for (int index = 0; index < _libraries.Count; index++)
+            {
+                var needed = symbols[index].Where(symbol => !symbol.IsDefined).Select(symbol => symbol.Name).ToHashSet();
+                needed.ExceptWith(defined[index]);
+                _libraries[index].Libraries.AddRange(_libraries.Where((_, other) => other != index && defined[other].Overlaps(needed)));
+            }
+        }
+
+        /// <summary>See Library.Interface.</summary>
+        private ulong GetInterface(Library library)
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var headers = library.HeaderDirectories.SelectMany(name => Directory.GetFiles(Path.Combine(_commonDirectory, name)))
+                .Where(path => Path.GetExtension(path).Equals(".h", StringComparison.OrdinalIgnoreCase));
+            foreach (string path in headers.Order(StringComparer.OrdinalIgnoreCase))
+            {
+                hash.AppendData(File.ReadAllBytes(path));
+            }
+            library.Libraries.ForEach(used => hash.AppendData(BitConverter.GetBytes(used.Interface)));
+            return BitConverter.ToUInt64(hash.GetHashAndReset());
+        }
+
+        /// <summary>The libraries that an application is linked with: those in its Build.bat, and the one that all of them use.</summary>
+        private List<Library> GetLibraries(BuildTarget target)
+        {
+            return target.Libraries.Append(Library.SystemName)
+                .Select(name => _libraries.Find(library => library.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new BuildException($"{target.Name} uses the library {name}, which is not in Source\\Common."))
+                .ToList();
+        }
+
+        private void SaveApplication(BuildTarget target, uint version)
+        {
+            uint flags = target.Libraries.Contains("Forms", StringComparer.OrdinalIgnoreCase) ? FlagWindows : 0;
+            new BinaryFile(target.Name, GetLinkedPath(target), GetLibraries(target), null).Save(GetOutput(target), version, flags);
+        }
+
+        /// <summary>
+        /// Finds all sources of a target. The objects with the start come first. The others are by name, so that the same files always give
+        /// exactly the same application.
+        /// </summary>
+        private void AddTarget(BuildTarget target)
         {
             string directory = Path.Combine(_objectsDirectory, target.Name);
             Directory.CreateDirectory(directory);
 
             if (target.IsKernel)
             {
-                AddAssembly(target, directory, "start", Path.Combine(target.SourceDirectory, @"Core\Start.asm"));
-                AddAssembly(target, directory, "bios", Path.Combine(target.SourceDirectory, @"Core\BIOS.asm"));
-                AddAssembly(target, directory, "apstart", Path.Combine(target.SourceDirectory, @"Core\ApStart.asm"));
+                foreach (string name in KernelAssemblies)
+                {
+                    string output = Path.Combine(directory, name.ToLowerInvariant() + ".obj");
+                    AddAssembly(_kernelTools, output, Path.Combine(target.SourceDirectory, "Core", name + ".asm"));
+                    target.Objects.Add(output);
+                }
 
                 var objects = KernelDirectories.SelectMany(name => AddSources(_kernelTools, target.SourceDirectory, name, directory));
-                target.Objects.AddRange(SortByName(objects.Concat(KernelLibraries.SelectMany(name => AddLibrary(_kernelTools, "KernelCommon", name)))));
+                target.Objects.AddRange(SortByName(objects.Concat(KernelLibraries.SelectMany(name => AddCommon(_kernelTools, "KernelCommon", name)))));
             }
             else
             {
-                //APPLICATIONFLAG_WINDOWS for an application with forms.
-                int flags = target.Libraries.Contains("Forms", StringComparer.OrdinalIgnoreCase) ? 1 : 0;
-                AddAssembly(target, directory, "start", Path.Combine(_commonDirectory, @"Application\Start.asm"),
-                    $"-DSYSCALL_VERSION={version} -DAPPLICATION_FLAGS={flags} ");
+                target.Objects.Add(StartObject);
 
                 //From the directory Apps, so that errors say which application they are in.
                 string apps = Path.GetDirectoryName(target.Directory)!;
                 target.Objects.AddRange(SortByName(AddSources(_applicationTools, apps, Path.GetRelativePath(apps, target.SourceDirectory), directory)));
-
-                string[] libraries = ["", @"Application\API", .. target.Libraries];
-                target.Objects.AddRange(SortByName(libraries.SelectMany(name => AddLibrary(_applicationTools, "Common", name))));
             }
         }
 
@@ -131,35 +259,33 @@ namespace ApplicationBuilder
             return paths.OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase);
         }
 
-        private void AddAssembly(BuildTarget target, string directory, string name, string source, string defines = "")
+        private void AddAssembly(Toolchain tools, string output, string source)
         {
-            var tools = GetTools(target);
-            string output = Path.Combine(directory, name + ".obj");
             _assemble.Add(new Job
             {
                 Name = source,
                 Executable = tools.Assembler,
-                Arguments = $"{tools.AssemblerOptions} {defines}-o \"{output}\" \"{source}\"",
-                Directory = target.SourceDirectory,
+                Arguments = $"{tools.AssemblerOptions} -o \"{output}\" \"{source}\"",
+                Directory = Path.GetDirectoryName(source)!,
                 Output = output
             });
-            target.Objects.Add(output);
-        }
-
-        private Toolchain GetTools(BuildTarget target)
-        {
-            return target.IsKernel ? _kernelTools : _applicationTools;
         }
 
         /// <summary>
-        /// A directory in Common, or Common itself without a name. All applications share its objects. The kernel has others, which do not
-        /// use the registers of the FPU and SSE.
+        /// A directory in Common, or Common itself without a name. The kernel has objects of its own, which do not use the registers of the
+        /// FPU and SSE.
         /// </summary>
-        private IEnumerable<string> AddLibrary(Toolchain tools, string objectDirectory, string name)
+        private IEnumerable<string> AddCommon(Toolchain tools, string objectDirectory, string name)
         {
             string directory = Path.Combine(_objectsDirectory, objectDirectory, name);
             Directory.CreateDirectory(directory);
             return AddSources(tools, _commonDirectory, name, directory);
+        }
+
+        private static bool IsSource(string path)
+        {
+            string extension = Path.GetExtension(path);
+            return extension.Equals(".cpp", StringComparison.OrdinalIgnoreCase) || extension is ".S" or ".c";
         }
 
         /// <summary>Adds the sources in a directory, and returns their objects.</summary>
@@ -169,12 +295,11 @@ namespace ApplicationBuilder
             var objects = new List<string>();
             foreach (string path in Directory.GetFiles(Path.Combine(baseDirectory, subDirectory)))
             {
-                string extension = Path.GetExtension(path);
-                bool isC = extension == ".c";
-                if (!extension.Equals(".cpp", StringComparison.OrdinalIgnoreCase) && extension != ".S" && !isC)
+                if (!IsSource(path))
                 {
                     continue;
                 }
+                bool isC = Path.GetExtension(path) == ".c";
                 string source = Path.GetRelativePath(baseDirectory, path);
                 string output = Path.Combine(objectDirectory, Path.GetFileNameWithoutExtension(path) + ".o");
                 if (_compile.TryGetValue(output, out var existing) && existing.Name != source)
@@ -196,15 +321,29 @@ namespace ApplicationBuilder
 
         private Job GetLinkJob(BuildTarget target)
         {
-            string script = target.IsKernel ? Path.Combine(target.SourceDirectory, "link.ld") : Path.Combine(_commonDirectory, @"Application\link.ld");
-            string output = GetOutput(target);
-            var tools = GetTools(target);
-            var objects = target.Objects.Select(path => $"\"{Path.GetRelativePath(_objectsDirectory, path)}\"");
+            return target.IsKernel
+                ? GetLinkJob(target.Name, GetOutput(target), Path.Combine(target.SourceDirectory, "link.ld"), "", target.Objects, [])
+                : GetBinaryLinkJob(target.Name, GetLinkedPath(target), target.Objects, GetLibraries(target), "start");
+        }
+
+        /// <summary>For an application or a library. BinaryFile needs the relocations, so the linker keeps them.</summary>
+        /// <param name="entry">Where an application starts. A library does not start, that has 0.</param>
+        private Job GetBinaryLinkJob(string name, string output, List<string> objects, List<Library> libraries, string entry)
+        {
+            return GetLinkJob(name, output, Path.Combine(_commonDirectory, @"Application\link.ld"),
+                $"-e {entry} --emit-relocs --no-warn-rwx-segments ", objects, libraries);
+        }
+
+        /// <param name="libraries">The linker only takes the addresses from these, nothing of them gets into the output.</param>
+        private Job GetLinkJob(string name, string output, string script, string options, List<string> objects, List<Library> libraries)
+        {
+            var files = objects.Select(path => $"\"{Path.GetRelativePath(_objectsDirectory, path)}\"")
+                .Concat(libraries.Select(library => $"-R \"{Path.GetRelativePath(_objectsDirectory, GetImportPath(library))}\""));
             return new Job
             {
-                Name = target.Name,
-                Executable = tools.Linker,
-                Arguments = $"{tools.LinkerOptions} -T \"{script}\" -o \"{output}\" {string.Join(' ', objects)}",
+                Name = name,
+                Executable = _applicationTools.Linker,
+                Arguments = $"{_applicationTools.LinkerOptions} {options}-T \"{script}\" -o \"{output}\" {string.Join(' ', files)}",
                 Directory = _objectsDirectory,
                 Output = output
             };

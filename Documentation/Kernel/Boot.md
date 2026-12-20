@@ -5,9 +5,12 @@ prepared. All three use the same second stage, `Loader.asm`.
 
 | Starts from | First stage | The loader finds the files | Disk `X:` has |
 |---|---|---|---|
-| CD | `CDBoot.asm`, the file `boot\cdboot.bin` | in a list that `ImageBuilder` writes into it | `apps\shell.bxe` |
-| USB stick | `DiskBoot.asm`, `boot\diskboot.bin` written by `ImageBuilder` | with the Simple File System: `\kernel.bin`, `\apps\shell.bxe` | `apps\shell.bxe` |
-| Hard disk | `DiskBoot.asm`, `boot\diskboot.bin` written by `install` | with the Simple File System: `\kernel.bin`, `\apps\shell.bxe` | `apps\shell.bxe` |
+| CD | `CDBoot.asm`, the file `boot\cdboot.bin` | in a list that `ImageBuilder` writes into it | the shell |
+| USB stick | `DiskBoot.asm`, `boot\diskboot.bin` written by `ImageBuilder` | with the Simple File System, by their path | the shell |
+| Hard disk | `DiskBoot.asm`, `boot\diskboot.bin` written by `install` | with the Simple File System, by their path | the shell |
+
+The shell is `apps\shell.bxe` with the library that it uses, `system\libraries\tedios.bxl`. Both lists are in `SfsFiles` in `Loader.asm` and
+`BootFilePaths` in `ImageFiles.cs` of `ImageBuilder`.
 
 ## Steps
 

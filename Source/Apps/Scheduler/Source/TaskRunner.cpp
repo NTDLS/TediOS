@@ -182,7 +182,7 @@ void TaskRunner::RunAndWait(RUN *pRun)
 	}
 	if(uResult != PROCESS_EXITED)
 	{
-		snprintf(sLine, sizeof(sLine), "%s: %s could not be started, %s", pRun->sName, pRun->sPath, (uResult == PROCESS_NO_MEMORY) ? "there is not enough memory" : "it is not an application for this TediOS");
+		snprintf(sLine, sizeof(sLine), "%s: not started, %s %s", pRun->sName, pRun->sPath, StartErrorText(uResult));
 		this->Write(sLine);
 		return;
 	}

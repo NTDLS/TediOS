@@ -219,6 +219,13 @@ A process whose text goes to the process that started it, instead of to the scre
 | 129 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROCESSRESULT, `PROCESS_RUNNING` if it had not ended: this ends it. |
 | 130 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end. For the process that was started. |
 
+### Libraries
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 131 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
+| 132 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
+
 ### Threads of a process
 
 They share its memory, files and console, and run on all CPUs at once. The [functions and classes](Threads.md) only make these calls when a thread has to wait.
@@ -276,33 +283,42 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 | 124 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
 | 125 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
 
-## The header of an application
+## Applications and libraries
 
-Every `.BXE` file starts with an `APPLICATIONHEADER`, from `Source/Common/Application/Start.asm`:
+The files of applications (`.BXE`) and libraries (`.BXL`) start with a `BINARYHEADER`. `Tools\ApplicationBuilder` makes them, see
+[Libraries](../Kernel/Libraries.md) for what the kernel does with them.
 
 | Member | Meaning |
 |---|---|
-| `uMagic` | `APPLICATION_MAGIC` (0x49444554, the letters `TEDI`) |
+| `uMagic` | `BINARY_MAGIC` (0x49444554, the letters `TEDI`) |
 | `uVersion` | The `SYSCALL_VERSION` that it was built with |
-| `uFlags` | `APPLICATIONFLAG_WINDOWS` (1): it uses forms, and has no text to display |
-| `uReserved` | 0 |
-| `uLoadAddress` | `PROCESS_LOAD_ADDRESS` |
-| `uBSSAddress` | The end of the data in the file, where the memory to clear starts |
-| `uEndAddress` | The end of the memory that the process uses |
-| `uEntryAddress` | Where it starts |
+| `uFlags` | `BINARYFLAG_WINDOWS` (1): it uses forms, and has no text to display. `BINARYFLAG_LIBRARY` (2): a library |
+| `uFileOffset` | Where its memory starts in the file, after the tables |
+| `uInterface` | Of a library: changes when one of its headers changes |
+| `uBuild` | Two files with the same number are the same |
+| `uSharedBytes` | Of a library: the memory that all processes share, its code and constants. Whole pages |
+| `uDataBytes` | The memory in the file. The rest starts as zeros |
+| `uMemoryBytes` | All of its memory |
+| `uEntry` | Of an application: where it starts, from the start of its memory |
+| `uLibraries`, `uImports`, `uExports`, `uSites`, `uRebases` | How many there are in each table |
 
-The addresses have 8 bytes, the others 4.
+The tables follow in this order: the libraries that it uses (`BINARYLIBRARY`, a name and the `uInterface` that it was built with), what it uses of
+them (`BINARYIMPORT`), what a library has for others (`BINARYEXPORT`), the places in its memory where the kernel puts those addresses, and the
+places in a library that have an address in the library itself.
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `PROCESS_LOAD_ADDRESS` | 0x00200000 | Where a process is in memory. The same as in `link.ld` |
-| `PROCESS_LIMIT_ADDRESS` | 0x00400000 | Where its area ends |
-| `PROCESS_STACK_SIZE` | 0x00010000 | The stack, at the top of that area |
-| `PROCESS_HEAP_ADDRESS` | 0x8000000000 (512 GB) | Where the heap starts. Below it, the kernel has the memory of the PC |
+| `PROCESS_IMAGE_ADDRESS` | 0x8000000000 (512 GB) | Where the application is. Below it, the kernel has the memory of the system |
+| `PROCESS_LIMIT_ADDRESS` | 0x8010000000 | The end of its area. Its stack is right below this |
+| `PROCESS_STACK_SIZE` | 0x00010000 | The stack of `ApplicationMain()` |
+| `PROCESS_LIBRARY_ADDRESS` | 0x8010000000 | Where the libraries start |
+| `PROCESS_LIBRARY_LIMIT` | 0x8070000000 | Where they end |
+| `PROCESS_HEAP_ADDRESS` | 0x8080000000 | Where the heap starts |
 | `PROCESS_HEAP_LIMIT` | 0xC000000000 | Where it ends |
 | `PROCESS_WINDOWS_ADDRESS` | 0xC000000000 | Where the pixels of its windows start |
 | `PROCESS_WINDOWS_LIMIT` | 0x10000000000 | Where they end |
 | `MEMORY_PAGE_SIZE` | 4096 | |
+| `BINARY_MAX_LIBRARIES` | 32 | Libraries in one process |
 
 ## Structures and constants
 

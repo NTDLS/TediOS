@@ -42,7 +42,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Generic Memory Manager Defines:
 
-#define MAX_MEMORY         PROCESS_HEAP_ADDRESS // Memory from here up is not used, processes have their heap there.
+#define MAX_MEMORY         PROCESS_IMAGE_ADDRESS // Memory from here up is not used, processes are there.
 #define BOOT_MAPPED_MEMORY      0x100000000ull // What can be used before Paging_Install(), see Start.asm.
 #define SEARCH_LIMIT                0xC0000000u // SearchForUpperLimit() stops here, devices can be above it.
 #define BASE_MEMORY_ADDRESS            4194304u // Base of the manager memory (4 megabyte barrier).

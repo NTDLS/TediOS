@@ -50,6 +50,7 @@ extern "C" int ApplicationMain(void)
 | `ListProcesses(pOut, uMaxCount)` | All running processes, as `PROCESSINFO`. Returns how many there are, also those that did not fit |
 | `GetProcessId()` | The id of this process |
 | `IsWindowApplication(sPath)` | It uses forms, so it needs a desktop |
+| `ListLibraries(pOut, uMaxCount)` | The [libraries](../Kernel/Libraries.md) in memory, as `LIBRARYINFO`. Returns how many there are, also those that did not fit |
 | `HostedConsole::Start()` | Starts it and displays its console yourself, see [Desktop](Desktop.md#hostedconsole) |
 | `PipedProcess` | Starts it and [reads what it prints](#reading-what-an-application-prints) |
 
@@ -123,6 +124,10 @@ prints more than 16 KB waits until that is read. When this process exits, so doe
 | `PROCESS_KILLED` | 6 | `KillProcess()` ended it |
 | `PROCESS_RUNNING` | 7 | It has not ended yet |
 | `PROCESS_NOT_FOUND` | 8 | There is no application with that id |
+| `PROCESS_NO_LIBRARY` | 9 | A [library](../Kernel/Libraries.md) that it uses is missing |
+| `PROCESS_WRONG_LIBRARY` | 10 | It was built with another version of a library |
+
+`StartErrorText(uResult)` makes a text of it, to put after the name of the application: "needs the library CARDS.BXL, which is missing".
 
 ## PROCESSINFO
 

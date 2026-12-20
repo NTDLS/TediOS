@@ -249,13 +249,9 @@ void FileManager::RunApplication(const char *sPath, const char *sArguments, bool
 	SetCurrentDirectory(this->sDirectory);
 
 	const uint uResult = ::RunApplication(sPath, sArguments);
-	switch(uResult)
+	if(uResult != PROCESS_EXITED && uResult != PROCESS_CRASHED) //The kernel has already displayed why it crashed.
 	{
-		case PROCESS_EXITED:		break;
-		case PROCESS_CRASHED:		break; //The kernel has already displayed why.
-		case PROCESS_FILE_ERROR:	printf("\n%s could not be read: %s.", sPath, FileSystem::LastErrorText()); break;
-		case PROCESS_WRONG_VERSION:	printf("\n%s was built for another version of TediOS.", sPath); break;
-		default:					printf("\n%s could not start.", sPath); break;
+		printf("\n%s %s.", sPath, StartErrorText(uResult));
 	}
 
 	//A graphical application leaves nothing on the screen, unless it could not start.

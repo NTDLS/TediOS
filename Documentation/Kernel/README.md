@@ -7,6 +7,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 |---|---|
 | [Changing the kernel](Extending.md) | A new system call, network card or message, and the rules for kernel code |
 | [Boot](Boot.md) | From the BIOS to the kernel: CD, hard disk and USB stick |
+| [Libraries](Libraries.md) | The files of applications and libraries, and how processes share libraries |
 | [Scheduler](Scheduler-Design.md) | Threads, processes, waiting, and several CPUs |
 | [Simple File System](SFS-Format.md) | The format of the disks |
 | [Networking](Networking.md) | The network cards and TCP/IP |
@@ -21,6 +22,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | | `Entry.cpp` | `main()`: starts all parts |
 | | `Scheduler`, `Smp`, `ApStart.asm` | Threads and waiting, and the other CPUs |
 | | `Loader` | Loads and runs applications: processes and their threads |
+| | `Libraries` | Reads the files of applications and libraries, and keeps the libraries that processes share |
 | | `Pipes` | The text of a process, for the process that started it |
 | | `Random` | [Random numbers](../API/System.md#random-numbers) that nobody can guess |
 | | `SysCall` | Every system call |
@@ -75,16 +77,17 @@ The kernel uses these everywhere:
 ## Memory
 
 Physical memory is mapped at its own address, for the kernel only: up to 512 GB of it (`MAX_MEMORY`). Every process has its own page tables,
-with the same kernel part.
+with the same kernel part: everything of a process is in its own entry of the first table, the second 512 GB.
 
 | Address | What is there |
 |---|---|
 | 0x00000000 | Not mapped, to catch `NULL` pointers |
-| 0x00100000 | The kernel. It must end before 0x00200000 |
-| 0x00200000 | The process, different for each process (`PROCESS_LOAD_ADDRESS`) |
-| 0x003F0000 | Its stack, until 0x00400000 |
+| 0x00100000 | The kernel. It must end before 0x00400000 |
 | 0x00400000 | Memory that the memory manager gives out (`BASE_MEMORY_ADDRESS`), up to the end of the memory of the PC |
-| 0x8000000000 | The heap of the process (`PROCESS_HEAP_ADDRESS`) |
+| 0x8000000000 | The application, different for each process (`PROCESS_IMAGE_ADDRESS`) |
+| 0x800FFF0000 | Its stack, until 0x8010000000 (`PROCESS_LIMIT_ADDRESS`) |
+| 0x8010000000 | The [libraries](Libraries.md), at the same address in every process (`PROCESS_LIBRARY_ADDRESS`) |
+| 0x8080000000 | The heap of the process (`PROCESS_HEAP_ADDRESS`) |
 | 0xC000000000 | The pixels of its windows (`PROCESS_WINDOWS_ADDRESS`). The kernel uses the same memory |
 | 0x10000000000 | The memory of the video card (`DEVICE_ADDRESS`), up to 32 MB (`DEVICE_MAX_BYTES`) |
 
@@ -103,7 +106,7 @@ Some things must be below 4 GB, because they have only 32 bits:
 | The page tables while the BIOS is called, or another CPU starts | These are the tables of the kernel. `BIOS.asm` changes to them, as those of a process can be anywhere |
 | The attributes of the memory manager | Until `Paging_Install()`, only the first 4 GB are mapped |
 
-The space between the process and its stack is not mapped, so a stack that grows too large is caught. `malloc()` in the kernel gives out
+The space between the application and its stack is not mapped, so a stack that grows too large is caught. `malloc()` in the kernel gives out
 multiples of 128 bytes (`MEMORY_MANAGER_PAGE_SIZE`), always the lowest free place that is large enough (`MemoryManager::FindFree()`).
 
 When memory is taken away from a process, the other CPUs can still remember where it was. `Smp::FlushOthers()` makes them forget it before the
@@ -129,6 +132,7 @@ memory is used again.
 | `PIPE_SIZE` | `Core/Pipes.h` | 16384 | Text of a process that waits to be read by another one |
 | `WAITON_QUEUES` | `Core/Loader.cpp` | 64 | Queues for threads that wait for a `Mutex` or `Event` |
 | `KERNEL_RESERVE` | `Core/Paging.cpp` | 1 MB | Memory that processes do not get, so that the kernel can go on |
+| `BINARY_MAX_LIBRARIES` | `SysCall.H` | 32 | [Libraries](Libraries.md) in one process |
 | `TIMER_PERIOD` | `Core/Smp.cpp` | 5 | Milliseconds between the timer interrupts of the other CPUs |
 | `LINE_HISTORY_SIZE`, `LINE_HISTORY_LENGTH` | `Core/LineEditor.h` | 10, 255 | The lines that the prompt remembers, and their length |
 | `MAX_EVENTS` | `Desktop/Desktops.cpp` | 64 | Events that wait for one process. Then the oldest ones are dropped |

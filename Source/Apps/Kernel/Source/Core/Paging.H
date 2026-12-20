@@ -14,15 +14,17 @@
         - Physical memory is mapped at its own address, for the kernel only. What is not memory is not mapped: PCs with more than
             3 GB have a hole for their devices below 4 GB, and the rest of their memory above that.
         - The first page is not mapped at all, to catch the use of NULL pointers.
-        - The image and stack of the process are at PROCESS_LOAD_ADDRESS, and its heap is at PROCESS_HEAP_ADDRESS.
-            Both are backed by any free physical pages. The unused space between the image and the stack is not
-            mapped, so a stack that grows too large is caught.
+        - The application is at PROCESS_IMAGE_ADDRESS, its stack ends at PROCESS_LIMIT_ADDRESS, and its heap is at
+            PROCESS_HEAP_ADDRESS. They are backed by any free physical pages. The unused space below the stack is not mapped, so a
+            stack that grows too large is caught.
+        - The libraries are from PROCESS_LIBRARY_ADDRESS, see Libraries.h. All processes have the same pages of their code, which
+            they can not write to, and each has its own pages for the variables.
         - The pixels of the windows of the process are at PROCESS_WINDOWS_ADDRESS. The kernel uses the same memory.
         - The memory of the video card is at DEVICE_ADDRESS, for the kernel only.
 
     The kernel parts point to the same page tables in every address space, and all of those tables are made at the start, so
-        a change to them is seen by every process. A process has its own tables for its image and its heap, and its own
-        copies of the tables that lead to them.
+        a change to them is seen by every process. Everything of a process is in one entry of the first table, and nothing
+        else is, so it has its own tables under that one.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -54,9 +56,13 @@ inline uint DeviceAddress(const volatile void *pMemory)
 bool Paging_Install(void);
 PAGEENTRY *Paging_KernelSpace(void);	//For the kernel threads.
 
-//Creates the address space of a new process, with a zeroed image and stack. The heap starts out empty. Returns NULL if
-//	there is not enough memory.
-PAGEENTRY *Paging_CreateSpace(uintptr_t uImageEndAddress);
+//Creates the address space of a new process, with zeroed memory for the application and the stack. The heap starts out empty. Returns
+//	NULL if there is not enough memory. uLibraryBytes is what Paging_MapLibrary() will take.
+PAGEENTRY *Paging_CreateSpace(uint uImageBytes, uint uLibraryBytes);
+
+//Adds a library. The first uSharedBytes of pMemory are used as they are. The process gets a copy of the rest up to uDataBytes, and zeros
+//	up to uMemoryBytes. All pages of pMemory must stay until the address space is gone. False if there is not enough memory.
+bool Paging_MapLibrary(PAGEENTRY *pSpace, uintptr_t uAddress, const byte *pMemory, uint uSharedBytes, uint uDataBytes, uint uMemoryBytes);
 //Frees an address space and all memory in it. It must not be the one in use.
 void Paging_FreeSpace(PAGEENTRY *pSpace);
 
@@ -80,8 +86,8 @@ void *Paging_MapDevice(uintptr_t uPhysicalAddress, uint uBytes);
 //	before the first process: an address space gets the tables that the kernel has when it is created.
 void *Paging_MapRegisters(uintptr_t uPhysicalAddress);
 
-//Does the process have access to all of this memory?
-bool Paging_IsProcessRange(PAGEENTRY *pSpace, uintptr_t uAddress, uintptr_t uBytes);
+//Does the process have access to all of this memory? With bWrite, can it also write there?
+bool Paging_IsProcessRange(PAGEENTRY *pSpace, uintptr_t uAddress, uintptr_t uBytes, bool bWrite);
 
 //The address that caused the last page fault.
 uintptr_t Paging_FaultAddress(void);

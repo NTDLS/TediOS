@@ -169,9 +169,18 @@ static void WaitForInput(void)
 /*
 	Never trust a pointer from a process. These terminate the process if the pointer is not valid, and then do not return.
 */
-static void RequireBuffer(struct regs *r, uintptr_t uAddress, uintptr_t uBytes)
+static void RequireInput(struct regs *r, uintptr_t uAddress, uintptr_t uBytes)
 {
-	if(!IsProcessRange(uAddress, uBytes))
+	if(!IsProcessRange(uAddress, uBytes, false))
+	{
+		CrashProcess("Invalid pointer passed to the kernel", r, 0);
+	}
+}
+
+//For what the kernel writes. The kernel could also write to the code of a library, which every process has.
+static void RequireOutput(struct regs *r, uintptr_t uAddress, uintptr_t uBytes)
+{
+	if(!IsProcessRange(uAddress, uBytes, true))
 	{
 		CrashProcess("Invalid pointer passed to the kernel", r, 0);
 	}
@@ -180,7 +189,7 @@ static void RequireBuffer(struct regs *r, uintptr_t uAddress, uintptr_t uBytes)
 static bool DrawGraphics(struct regs *r, uintptr_t uAddress)
 {
 	GRAPHICSIMAGE Image;
-	RequireBuffer(r, uAddress, sizeof(GRAPHICSIMAGE));
+	RequireInput(r, uAddress, sizeof(GRAPHICSIMAGE));
 	memcpy(&Image, (const void *)uAddress, sizeof(GRAPHICSIMAGE)); //Another thread of the process could change it.
 
 	GRAPHICSMODE Mode;
@@ -190,7 +199,7 @@ static bool DrawGraphics(struct regs *r, uintptr_t uAddress)
 	}
 
 	//From the first line of the image to the last line that is drawn. This can not overflow, the screen is too small.
-	RequireBuffer(r, (uintptr_t)Image.pPixels, (Image.uY + Image.uHeight) * Mode.uWidth * sizeof(uint));
+	RequireInput(r, (uintptr_t)Image.pPixels, (Image.uY + Image.uHeight) * Mode.uWidth * sizeof(uint));
 	Graphics->Draw(&Image);
 	return true;
 }
@@ -200,7 +209,7 @@ static bool DrawGraphics(struct regs *r, uintptr_t uAddress)
 static void RequireText(struct regs *r, uintptr_t uAddress)
 {
 	do {
-		RequireBuffer(r, uAddress, 1);
+		RequireInput(r, uAddress, 1);
 	} while(*(const char *)uAddress++);
 }
 
@@ -211,14 +220,14 @@ static bool ReadDiskBlocks(struct regs *r, const char *sPath, uint uBlock, uint 
 	{
 		return false;
 	}
-	RequireBuffer(r, uOut, uCount * pDisk->SB.uBlockSize);
+	RequireOutput(r, uOut, uCount * pDisk->SB.uBlockSize);
 	return Files->ReadBlocks(pDisk, uBlock, uCount, (void *)uOut);
 }
 
 static bool RepairDisk(struct regs *r, const char *sPath, uintptr_t uAddress)
 {
 	SFSREPAIR Repair;
-	RequireBuffer(r, uAddress, sizeof(SFSREPAIR));
+	RequireOutput(r, uAddress, sizeof(SFSREPAIR));
 	memcpy(&Repair, (const void *)uAddress, sizeof(SFSREPAIR)); //Another thread of the process could change it.
 
 	SFSENUMDISK *pDisk = SFS->GetDisk(sPath);
@@ -234,7 +243,7 @@ static bool RepairDisk(struct regs *r, const char *sPath, uintptr_t uAddress)
 static bool MoveDiskBlocks(struct regs *r, const char *sPath, uintptr_t uAddress)
 {
 	SFSMOVE Move;
-	RequireBuffer(r, uAddress, sizeof(SFSMOVE));
+	RequireOutput(r, uAddress, sizeof(SFSMOVE));
 	memcpy(&Move, (const void *)uAddress, sizeof(SFSMOVE));
 
 	SFSENUMDISK *pDisk = SFS->GetDisk(sPath);
@@ -250,7 +259,7 @@ static bool MoveDiskBlocks(struct regs *r, const char *sPath, uintptr_t uAddress
 static uint CreateWindow(struct regs *r, uintptr_t uAddress)
 {
 	WINDOWCREATE Create;
-	RequireBuffer(r, uAddress, sizeof(WINDOWCREATE));
+	RequireOutput(r, uAddress, sizeof(WINDOWCREATE));
 	memcpy(&Create, (const void *)uAddress, sizeof(WINDOWCREATE));
 	Create.sTitle[WINDOW_TITLE_SIZE - 1] = '\0';
 	return Desktops::CreateWindow(&Create);
@@ -326,7 +335,7 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = GrowProcessHeap(uP1);
 			break;
 		case SYS_MEM_GETINFO:
-			RequireBuffer(r, uP1, sizeof(SYSMEMORYINFO));
+			RequireOutput(r, uP1, sizeof(SYSMEMORYINFO));
 			GetMemoryInfo((SYSMEMORYINFO *)uP1);
 			break;
 
@@ -368,21 +377,21 @@ static uintptr_t Dispatch(struct regs *r)
 			}
 			break;
 		case SYS_SCREEN_GETINFO:
-			RequireBuffer(r, uP1, sizeof(SYSSCREENINFO));
+			RequireOutput(r, uP1, sizeof(SYSSCREENINFO));
 			Console->GetInfo((SYSSCREENINFO *)uP1);
 			break;
 		case SYS_SCREEN_READ:
-			RequireBuffer(r, uP1, uP2);
+			RequireOutput(r, uP1, uP2);
 			uResult = Console->ReadPage((void *)uP1, uP2);
 			break;
 		case SYS_SCREEN_WRITE:
-			RequireBuffer(r, uP1, uP2);
+			RequireInput(r, uP1, uP2);
 			uResult = Console->WritePage((const void *)uP1, uP2);
 			break;
 
 		//Graphics:
 		case SYS_GRAPHICS_GETMODE:
-			RequireBuffer(r, uP2, sizeof(GRAPHICSMODE));
+			RequireOutput(r, uP2, sizeof(GRAPHICSMODE));
 			uResult = Graphics->GetMode(uP1, (GRAPHICSMODE *)uP2);
 			break;
 		case SYS_GRAPHICS_START:
@@ -414,7 +423,7 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Consoles::WaitForFront() && DrawGraphics(r, uP1);
 			break;
 		case SYS_GRAPHICS_GETFONT:
-			RequireBuffer(r, uP1, GRAPHICS_FONT_BYTES);
+			RequireOutput(r, uP1, GRAPHICS_FONT_BYTES);
 			uResult = Graphics->GetFont((void *)uP1);
 			break;
 
@@ -423,7 +432,7 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Desktops::Create(uP1, uP2, uP3);
 			break;
 		case SYS_DESKTOP_GETINFO:
-			RequireBuffer(r, uP1, sizeof(SYSDESKTOPINFO));
+			RequireOutput(r, uP1, sizeof(SYSDESKTOPINFO));
 			uResult = Desktops::GetInfo((SYSDESKTOPINFO *)uP1);
 			break;
 		case SYS_DESKTOP_JOIN:
@@ -437,7 +446,7 @@ static uintptr_t Dispatch(struct regs *r)
 			{
 				CrashProcess("Invalid pointer passed to the kernel", r, 0);
 			}
-			RequireBuffer(r, uP1, uP2 * sizeof(SYSWINDOWINFO));
+			RequireOutput(r, uP1, uP2 * sizeof(SYSWINDOWINFO));
 			uResult = Desktops::List((SYSWINDOWINFO *)uP1, uP2);
 			break;
 		case SYS_WINDOW_CREATE:
@@ -466,18 +475,18 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Desktops::Draw(uP1, uP2, uP3, uP4, uP5);
 			break;
 		case SYS_WINDOW_WAITEVENT:
-			RequireBuffer(r, uP1, sizeof(WINDOWEVENT));
+			RequireOutput(r, uP1, sizeof(WINDOWEVENT));
 			uResult = Desktops::WaitEvent((WINDOWEVENT *)uP1, uP2);
 			break;
 
 		//Keyboard:
 		case SYS_KBD_GETTEXT:
-			RequireBuffer(r, uP1, uP2);
-			RequireBuffer(r, uP3, sizeof(int));
+			RequireOutput(r, uP1, uP2);
+			RequireOutput(r, uP3, sizeof(int));
 			uResult = (Editor->GetText((char *)uP1, uP2, (int *)uP3) != NULL);
 			break;
 		case SYS_KBD_GETKEY:
-			RequireBuffer(r, uP1, sizeof(KEYPRESS));
+			RequireOutput(r, uP1, sizeof(KEYPRESS));
 			uResult = KBD->GetLastKey((KEYPRESS *)uP1);
 			if(!uResult && uP2)
 			{
@@ -491,7 +500,7 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = KBD->KillCommand(uP1 != 0);
 			break;
 		case SYS_KBD_GETSTATE:
-			RequireBuffer(r, uP1, sizeof(KEYSTATE));
+			RequireOutput(r, uP1, sizeof(KEYSTATE));
 			uResult = KBD->GetState((KEYSTATE *)uP1);
 			break;
 
@@ -504,14 +513,14 @@ static uintptr_t Dispatch(struct regs *r)
 			}
 			break;
 		case SYS_MOUSE_GETEVENT:
-			RequireBuffer(r, uP1, sizeof(MOUSEEVENT));
+			RequireOutput(r, uP1, sizeof(MOUSEEVENT));
 			uResult = Mouse->GetEvent((MOUSEEVENT *)uP1);
 			break;
 		case SYS_MOUSE_CAPTURE:
 			uResult = Mouse->Capture(uP1 != 0);
 			break;
 		case SYS_MOUSE_GETMOTION:
-			RequireBuffer(r, uP1, sizeof(MOUSEMOTION));
+			RequireOutput(r, uP1, sizeof(MOUSEMOTION));
 			uResult = Mouse->GetMotion((MOUSEMOTION *)uP1);
 			break;
 
@@ -530,12 +539,12 @@ static uintptr_t Dispatch(struct regs *r)
 			}
 			break;
 		case SYS_SERIAL_READ:
-			RequireBuffer(r, uP2, uP3);
+			RequireOutput(r, uP2, uP3);
 			uResult = (uP1 < SERIAL_PORTS && SerialPorts[uP1].IsOpenBy(CurrentProcessId()))
 				? SerialPorts[uP1].Read((void *)uP2, uP3) : 0;
 			break;
 		case SYS_SERIAL_WRITE:
-			RequireBuffer(r, uP2, uP3);
+			RequireInput(r, uP2, uP3);
 			uResult = uP1 < SERIAL_PORTS && SerialPorts[uP1].IsOpenBy(CurrentProcessId())
 				&& SerialPorts[uP1].Write((const void *)uP2, uP3);
 			break;
@@ -545,11 +554,11 @@ static uintptr_t Dispatch(struct regs *r)
 
 		//Time:
 		case SYS_TIME_GETTIME:
-			RequireBuffer(r, uP1, sizeof(SystemTime));
+			RequireOutput(r, uP1, sizeof(SystemTime));
 			GetTime((SystemTime *)uP1);
 			break;
 		case SYS_TIME_GETDATE:
-			RequireBuffer(r, uP1, sizeof(SystemDate));
+			RequireOutput(r, uP1, sizeof(SystemDate));
 			GetDate((SystemDate *)uP1);
 			break;
 		case SYS_TIME_GETTICKS:
@@ -565,11 +574,11 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = ATA->ChannelCount();
 			break;
 		case SYS_ATA_GETCHANNEL:
-			RequireBuffer(r, uP2, sizeof(SYSCHANNELINFO));
+			RequireOutput(r, uP2, sizeof(SYSCHANNELINFO));
 			uResult = ATA->GetChannelInfo(uP1, (SYSCHANNELINFO *)uP2);
 			break;
 		case SYS_ATA_GETDISK:
-			RequireBuffer(r, uP3, sizeof(ATADISKINFO));
+			RequireOutput(r, uP3, sizeof(ATADISKINFO));
 			uResult = GetATADisk(uP1, uP2, (ATADISKINFO *)uP3);
 			break;
 		case SYS_ATA_ZEROSECTORS:
@@ -582,20 +591,20 @@ static uintptr_t Dispatch(struct regs *r)
 		//File system:
 		case SYS_SFS_GETDISK:
 			RequireText(r, uP1);
-			RequireBuffer(r, uP2, sizeof(SYSSFSDISKINFO));
+			RequireOutput(r, uP2, sizeof(SYSSFSDISKINFO));
 			uResult = GetSFSDisk((const char *)uP1, (SYSSFSDISKINFO *)uP2);
 			break;
 		case SYS_SFS_FORMATSTEP:
-			RequireBuffer(r, uP4, sizeof(uint));
+			RequireOutput(r, uP4, sizeof(uint));
 			uResult = SFS->FormatStep(uP1, uP2, uP3, (uint *)uP4);
 			break;
 		case SYS_SFS_LISTDISKS:
-			RequireBuffer(r, uP1, ((uP2 > 32) ? 32 : uP2) * sizeof(SYSDISKINFO));
+			RequireOutput(r, uP1, ((uP2 > 32) ? 32 : uP2) * sizeof(SYSDISKINFO));
 			uResult = Files->ListDisks((SYSDISKINFO *)uP1, (uP2 > 32) ? 32 : uP2);
 			break;
 		case SYS_SFS_GETFREE:
 			RequireText(r, uP1);
-			RequireBuffer(r, uP2, sizeof(uint));
+			RequireOutput(r, uP2, sizeof(uint));
 			uResult = Files->GetFreeSpace((const char *)uP1, (uint *)uP2);
 			break;
 		case SYS_SFS_GETERROR:
@@ -603,7 +612,7 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_SFS_WRITEBOOT:
 			RequireText(r, uP1);
-			RequireBuffer(r, uP2, uP3);
+			RequireInput(r, uP2, uP3);
 			uResult = Files->WriteBootCode((const char *)uP1, (const byte *)uP2, uP3);
 			break;
 
@@ -639,11 +648,11 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Files->CloseFile(uP1);
 			break;
 		case SYS_FILE_READ:
-			RequireBuffer(r, uP2, uP3);
+			RequireOutput(r, uP2, uP3);
 			uResult = Files->ReadFile(uP1, (void *)uP2, uP3);
 			break;
 		case SYS_FILE_WRITE:
-			RequireBuffer(r, uP2, uP3);
+			RequireInput(r, uP2, uP3);
 			uResult = Files->WriteFile(uP1, (const void *)uP2, uP3);
 			break;
 		case SYS_FILE_SEEK:
@@ -654,7 +663,7 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_FILE_GETINFO:
 			RequireText(r, uP1);
-			RequireBuffer(r, uP2, sizeof(SYSFILEINFO));
+			RequireOutput(r, uP2, sizeof(SYSFILEINFO));
 			uResult = Files->GetFileInfo((const char *)uP1, (SYSFILEINFO *)uP2);
 			break;
 		case SYS_FILE_DELETE:
@@ -676,15 +685,15 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_FILE_SETTIME:
 			RequireText(r, uP1);
-			RequireBuffer(r, uP2, sizeof(SYSFILETIME));
+			RequireInput(r, uP2, sizeof(SYSFILETIME));
 			uResult = Files->SetFileTime((const char *)uP1, (const SYSFILETIME *)uP2);
 			break;
 		case SYS_DIR_READ:
 		{
 			const uint uMaxCount = (uP4 < 1024) ? uP4 : 1024; //The size of the buffer must not overflow.
 			RequireText(r, uP1);
-			RequireBuffer(r, uP2, sizeof(uint));
-			RequireBuffer(r, uP3, uMaxCount * sizeof(SYSFILEINFO));
+			RequireOutput(r, uP2, sizeof(uint));
+			RequireOutput(r, uP3, uMaxCount * sizeof(SYSFILEINFO));
 			uResult = Files->ReadDirectory((const char *)uP1, (uint *)uP2, (SYSFILEINFO *)uP3, uMaxCount);
 			break;
 		}
@@ -693,16 +702,16 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_PROCESS_RUN:
 			RequireText(r, uP1);
 			RequireText(r, uP2);
-			RequireBuffer(r, uP3, sizeof(int));
+			RequireOutput(r, uP3, sizeof(int));
 			uResult = RunApplication((const char *)uP1, (const char *)uP2, (int *)uP3);
 			break;
 		case SYS_PROCESS_GETARGUMENTS:
-			RequireBuffer(r, uP1, uP2);
+			RequireOutput(r, uP1, uP2);
 			GetProcessArguments((char *)uP1, uP2);
 			break;
 		case SYS_ENV_GET:
 			RequireText(r, uP1);
-			RequireBuffer(r, uP2, uP3);
+			RequireOutput(r, uP2, uP3);
 			uResult = GetProcessEnv((const char *)uP1, (char *)uP2, uP3);
 			break;
 		case SYS_ENV_SET:
@@ -711,17 +720,17 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = SetProcessEnv((const char *)uP1, (const char *)uP2);
 			break;
 		case SYS_ENV_ENUM:
-			RequireBuffer(r, uP2, uP3);
+			RequireOutput(r, uP2, uP3);
 			uResult = EnumProcessEnv(uP1, (char *)uP2, uP3);
 			break;
 		//Network:
 		case SYS_NET_GETINFO:
-			RequireBuffer(r, uP1, sizeof(SYSNETINFO));
+			RequireOutput(r, uP1, sizeof(SYSNETINFO));
 			uResult = Network::GetInfo((SYSNETINFO *)uP1);
 			break;
 		case SYS_NET_CONFIGURE:
 		{
-			RequireBuffer(r, uP1, sizeof(SYSNETINFO));
+			RequireInput(r, uP1, sizeof(SYSNETINFO));
 			MutexGuard Guard(&gNetQuestionLock);
 			uResult = Network::Configure((const SYSNETINFO *)uP1);
 			break;
@@ -735,7 +744,7 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_NET_RESOLVE:
 		{
 			RequireText(r, uP1);
-			RequireBuffer(r, uP2, sizeof(uint));
+			RequireOutput(r, uP2, sizeof(uint));
 			MutexGuard Guard(&gNetQuestionLock);
 			uResult = Network::Resolve((const char *)uP1, (uint *)uP2);
 			break;
@@ -750,42 +759,42 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Network::Accept(uP1, uP2, CurrentProcessId());
 			break;
 		case SYS_NET_SEND:
-			RequireBuffer(r, uP2, uP3);
+			RequireInput(r, uP2, uP3);
 			uResult = Network::Send(uP1, (const void *)uP2, uP3, CurrentProcessId());
 			break;
 		case SYS_NET_RECEIVE:
-			RequireBuffer(r, uP2, uP3);
+			RequireOutput(r, uP2, uP3);
 			uResult = Network::Receive(uP1, (void *)uP2, uP3, uP4, CurrentProcessId());
 			break;
 		case SYS_NET_CLOSE:
 			uResult = Network::Close(uP1, CurrentProcessId());
 			break;
 		case SYS_NET_GETPEER:
-			RequireBuffer(r, uP2, sizeof(SYSNETPEER));
+			RequireOutput(r, uP2, sizeof(SYSNETPEER));
 			uResult = Network::GetPeer(uP1, (SYSNETPEER *)uP2, CurrentProcessId());
 			break;
 		case SYS_NET_UDP_OPEN:
 			uResult = Network::UdpOpen(uP1, CurrentProcessId());
 			break;
 		case SYS_NET_UDP_SEND:
-			RequireBuffer(r, uP4, uP5);
+			RequireInput(r, uP4, uP5);
 			uResult = Network::UdpSend(uP1, uP2, uP3, (const void *)uP4, uP5, CurrentProcessId());
 			break;
 		case SYS_NET_UDP_RECEIVE:
-			RequireBuffer(r, uP2, uP3);
+			RequireOutput(r, uP2, uP3);
 			if(uP5)
 			{
-				RequireBuffer(r, uP5, sizeof(SYSNETPEER));
+				RequireOutput(r, uP5, sizeof(SYSNETPEER));
 			}
 			uResult = Network::UdpReceive(uP1, (void *)uP2, uP3, uP4, (SYSNETPEER *)uP5, CurrentProcessId());
 			break;
 
 		case SYS_PROCESS_GETPATH:
-			RequireBuffer(r, uP1, uP2);
+			RequireOutput(r, uP1, uP2);
 			GetProcessPath((char *)uP1, uP2);
 			break;
 		case SYS_PROCESS_GETDIRECTORY:
-			RequireBuffer(r, uP1, uP2);
+			RequireOutput(r, uP1, uP2);
 			GetProcessDirectory((char *)uP1, uP2);
 			break;
 		case SYS_PROCESS_SETDIRECTORY:
@@ -796,10 +805,10 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_CONSOLE_START:
 			RequireText(r, uP1);
 			RequireText(r, uP2);
-			RequireBuffer(r, uP3, sizeof(uint));
+			RequireOutput(r, uP3, sizeof(uint));
 			if(r->rax == SYS_CONSOLE_START && uP4)
 			{
-				RequireBuffer(r, uP4, sizeof(SYSCONSOLESTART));
+				RequireInput(r, uP4, sizeof(SYSCONSOLESTART));
 			}
 			uResult = StartApplication((const char *)uP1, (const char *)uP2, (uint *)uP3, r->rax == SYS_CONSOLE_START,
 				(r->rax == SYS_CONSOLE_START) ? (const SYSCONSOLESTART *)uP4 : NULL);
@@ -807,7 +816,7 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_PIPE_START:
 			RequireText(r, uP1);
 			RequireText(r, uP2);
-			RequireBuffer(r, uP5, sizeof(uint));
+			RequireOutput(r, uP5, sizeof(uint));
 			if(uP4 > PIPE_MAX_INPUT)
 			{
 				uResult = PROCESS_NO_MEMORY;
@@ -815,24 +824,40 @@ static uintptr_t Dispatch(struct regs *r)
 			}
 			if(uP4)
 			{
-				RequireBuffer(r, uP3, uP4);
+				RequireInput(r, uP3, uP4);
 			}
 			uResult = Pipes::Start((const char *)uP1, (const char *)uP2, (const void *)uP3, uP4, (uint *)uP5);
 			break;
 		case SYS_PIPE_READ:
-			RequireBuffer(r, uP2, uP3);
+			RequireOutput(r, uP2, uP3);
 			uResult = Pipes::Read(uP1, (void *)uP2, uP3, uP4);
 			break;
 		case SYS_PIPE_CLOSE:
-			RequireBuffer(r, uP2, sizeof(int));
+			RequireOutput(r, uP2, sizeof(int));
 			uResult = Pipes::Close(uP1, (int *)uP2);
 			break;
 		case SYS_PIPE_GETINPUT:
-			RequireBuffer(r, uP1, uP2);
+			RequireOutput(r, uP1, uP2);
 			uResult = Pipes::GetInput((void *)uP1, uP2);
 			break;
+
+		//Libraries:
+		case SYS_LIBRARY_LIST:
+		{
+			const uint uMaxCount = (uP2 > 1024) ? 1024 : uP2; //So that the size can not overflow.
+			if(uMaxCount > 0)
+			{
+				RequireOutput(r, uP1, uMaxCount * sizeof(LIBRARYINFO));
+			}
+			uResult = Libraries::List((LIBRARYINFO *)uP1, uMaxCount);
+			break;
+		}
+		case SYS_LIBRARY_GETFAILED:
+			RequireOutput(r, uP1, uP2);
+			GetFailedLibrary((char *)uP1, uP2);
+			break;
 		case SYS_CONSOLE_GETINFO:
-			RequireBuffer(r, uP2, sizeof(SYSCONSOLEINFO));
+			RequireOutput(r, uP2, sizeof(SYSCONSOLEINFO));
 			uResult = GetConsoleInfo(uP1, (SYSCONSOLEINFO *)uP2);
 			break;
 		case SYS_CONSOLE_READ:
@@ -842,14 +867,14 @@ static uintptr_t Dispatch(struct regs *r)
 			if(pConsole && uP3 <= CONSOLE_HISTORY_LINES + TEXT_MAX_CELLS) //The size can not overflow.
 			{
 				pConsole->Text.GetInfo(&Info);
-				RequireBuffer(r, uP4, uP3 * Info.uWidth * sizeof(ushort));
+				RequireOutput(r, uP4, uP3 * Info.uWidth * sizeof(ushort));
 				uResult = pConsole->Text.ReadLines(uP2, uP3, (ushort *)uP4);
 			}
 			break;
 		}
 		case SYS_CONSOLE_SENDKEY:
 		{
-			RequireBuffer(r, uP2, sizeof(KEYPRESS));
+			RequireInput(r, uP2, sizeof(KEYPRESS));
 			VCONSOLE *pConsole = Consoles::FindHosted(uP1);
 			uResult = pConsole && Consoles::SendKey(pConsole, (const KEYPRESS *)uP2);
 			break;
@@ -868,7 +893,7 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Consoles::WaitForChange(uP1, uP2);
 			break;
 		case SYS_PROCESS_WAIT:
-			RequireBuffer(r, uP3, sizeof(int));
+			RequireOutput(r, uP3, sizeof(int));
 			uResult = WaitProcess(uP1, uP2, (int *)uP3);
 			break;
 		case SYS_PROCESS_KILL:
@@ -882,13 +907,13 @@ static uintptr_t Dispatch(struct regs *r)
 			const uint uMaxCount = (uP2 > 1024) ? 1024 : uP2; //So that the size can not overflow.
 			if(uMaxCount > 0)
 			{
-				RequireBuffer(r, uP1, uMaxCount * sizeof(PROCESSINFO));
+				RequireOutput(r, uP1, uMaxCount * sizeof(PROCESSINFO));
 			}
 			uResult = ListProcesses((PROCESSINFO *)uP1, uMaxCount);
 			break;
 		}
 		case SYS_RANDOM_GET:
-			RequireBuffer(r, uP1, uP2);
+			RequireOutput(r, uP1, uP2);
 			Random::Get((void *)uP1, uP2);
 			break;
 		case SYS_CPU_GETFEATURES:
@@ -900,7 +925,7 @@ static uintptr_t Dispatch(struct regs *r)
 			const uint uFilled = (uP2 < uResult) ? uP2 : uResult;
 			if(uFilled > 0)
 			{
-				RequireBuffer(r, uP1, uFilled * sizeof(SYSCPUINFO));
+				RequireOutput(r, uP1, uFilled * sizeof(SYSCPUINFO));
 			}
 			for(uint uCpu = 0; uCpu < uFilled; uCpu++)
 			{
@@ -915,18 +940,18 @@ static uintptr_t Dispatch(struct regs *r)
 
 		//Threads:
 		case SYS_THREAD_CREATE:
-			RequireBuffer(r, uP4, sizeof(uint));
+			RequireOutput(r, uP4, sizeof(uint));
 			uResult = CreateProcessThread(uP1, uP2, uP3, (uint *)uP4);
 			break;
 		case SYS_THREAD_EXIT:
 			ExitProcessThread((int)uP1);
 			break;
 		case SYS_THREAD_WAIT:
-			RequireBuffer(r, uP3, sizeof(int));
+			RequireOutput(r, uP3, sizeof(int));
 			uResult = WaitProcessThread(uP1, uP2, (int *)uP3);
 			break;
 		case SYS_THREAD_WAITON:
-			RequireBuffer(r, uP1, sizeof(uint));
+			RequireInput(r, uP1, sizeof(uint));
 			uResult = (uP1 % 4 == 0) ? WaitOnAddress(uP1, uP2, uP3) : WAITON_WOKEN;
 			break;
 		case SYS_THREAD_WAKE:

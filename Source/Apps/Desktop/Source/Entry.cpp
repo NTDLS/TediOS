@@ -96,8 +96,9 @@ void RunForm::OnOk(Component *pSender)
 	const uint uResult = StartApplication(sPath, sArguments, &uId);
 	if(uResult != PROCESS_EXITED)
 	{
-		this->Error.SetText((uResult == PROCESS_WRONG_VERSION) ? "It was built for another version of TediOS."
-			: (uResult == PROCESS_NO_MEMORY) ? "There is not enough memory for it." : "It could not be started.");
+		char sError[128];
+		snprintf(sError, sizeof(sError), "It %s.", StartErrorText(uResult));
+		this->Error.SetText(sError);
 		return;
 	}
 	//printf("Desktop: started %s, application %u\n", sPath, uId);

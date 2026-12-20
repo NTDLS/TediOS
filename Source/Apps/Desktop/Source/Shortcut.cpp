@@ -365,8 +365,7 @@ static bool StartIn(const char *sApplication, const char *sArguments, const char
 
 	if(uResult != PROCESS_EXITED)
 	{
-		snprintf(sText, sizeof(sText), "%s %s", sPath, (uResult == PROCESS_WRONG_VERSION) ? "was built for another version of TediOS."
-			: (uResult == PROCESS_NO_MEMORY) ? "needs more memory than there is." : "could not be started.");
+		snprintf(sText, sizeof(sText), "%s %s.", sPath, StartErrorText(uResult));
 		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
 		return false;
 	}

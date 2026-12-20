@@ -1,7 +1,7 @@
 # Libraries
 
 Directories of `Source/Common` that an application can use, next to the [API](../API/README.md) that it always has. An application names them in its
-`Build.bat`, so that it only gets what it needs:
+`Build.bat`:
 
 ```bat
 CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Data
@@ -29,6 +29,9 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Data
 
 An application can name seven at most. Paths for `#include` start with `../../../Common/`.
 
+Each is a file in `System\Libraries`, like `FORMS.BXL`, which all processes share: see [how libraries work](../Kernel/Libraries.md). A library can
+use another one, that is found by itself. Still name all of them, as in the table: the build only links with those that are named.
+
 ## The log of a service
 
 `ServiceLog` is for running processes in the background, like `webserv` and `sshserv`:
@@ -45,4 +48,11 @@ Several threads can use it. At 1 MB (`LOG_MAX_FILE`) the file becomes `LogOld.tx
 ## A library of your own
 
 Make a directory in `Source/Common` with its `.h` and `.cpp` files, and name it in the `Build.bat` of the applications. Nothing else has to be changed:
-`BuildApplication.bat` compiles every source in it. Two files of one library can not have the same name with another extension.
+the build compiles every source in it, and makes `System\Libraries\NAME.BXL` of it. Two files of one library can not have the same name with another
+extension.
+
+- A global object must not have a constructor or destructor: nothing calls them, and the build stops with an error. Use a pointer, made when it is
+  first needed.
+- Each process has its own copy of the global variables of a library.
+- An application with another version of its headers can not use it. After a change in a `.cpp` file only, the new `.BXL` works with the
+  applications that are there.

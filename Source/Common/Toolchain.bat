@@ -23,5 +23,8 @@ REM The kernel must not use the registers of the FPU and SSE, they belong to the
 REM the stack right below the function that it interrupts, so that function can not keep anything there (the red zone).
 SET KERNEL_CFLAGS=%CFLAGS% -mno-red-zone -mgeneral-regs-only -DKERNEL
 
+REM The code of applications and libraries works at any address: the kernel decides where a library goes.
+SET CFLAGS=%CFLAGS% -fpie
+
 REM C files are from others, so far only zlib. Z_SOLO is for zlib without a C library.
-SET C_FLAGS=-m64 -O2 -ffreestanding -nostdlib -fno-builtin -DZ_SOLO -DNO_GZIP
+SET C_FLAGS=-m64 -O2 -fpie -ffreestanding -nostdlib -fno-builtin -DZ_SOLO -DNO_GZIP

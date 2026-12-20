@@ -146,22 +146,13 @@ void ExploreForm::StartWith(const char *sApplication, const char *sArguments)
 	uint uId = 0;
 	const uint uResult = StartApplication(sApplication, sArguments, &uId);
 	char sText[MAX_PATH_SIZE + 96];
-	switch(uResult)
+	if(uResult == PROCESS_EXITED)
 	{
-		case PROCESS_EXITED:
-			snprintf(sText, sizeof(sText), "Started %s.", NameOf(sApplication));
-			this->Status.SetText(sText);
-			return;
-		case PROCESS_FILE_ERROR:
-			snprintf(sText, sizeof(sText), "%s could not be read: %s.", sApplication, FileSystem::LastErrorText());
-			break;
-		case PROCESS_WRONG_VERSION:
-			snprintf(sText, sizeof(sText), "%s was built for another version of TediOS.", sApplication);
-			break;
-		default:
-			snprintf(sText, sizeof(sText), "%s could not start.", sApplication);
-			break;
+		snprintf(sText, sizeof(sText), "Started %s.", NameOf(sApplication));
+		this->Status.SetText(sText);
+		return;
 	}
+	snprintf(sText, sizeof(sText), "%s %s.", sApplication, StartErrorText(uResult));
 	MessageBox::Show(this, sText, "Open", MB_OK, ICON_ERROR);
 }
 

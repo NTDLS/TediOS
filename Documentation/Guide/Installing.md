@@ -52,7 +52,7 @@ PC.
 | What | To | When it is there already |
 |---|---|---|
 | The applications | `\Apps` | Replaced |
-| The icons and other files of `System` | `\System` | Replaced |
+| The icons, the libraries and the other files of `System` | `\System` | Replaced |
 | `Startup.sh`, `Associations.yaml`, `Network.yaml` and `Preferences.yaml` | `\System` | Kept: they are yours |
 | `AppData` | `\AppData` | Each file that is there is kept: they are yours |
 | The kernel | `\KERNEL.BIN` | Replaced |

@@ -13,6 +13,7 @@
 
 *.BIN
 *.BXE
+*.BXL
 
 Emulators/HyperV/*.iso
 Emulators/HyperV/*.vhdx

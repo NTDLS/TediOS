@@ -80,10 +80,11 @@ A `static` object inside a function is also not supported.
 
 | What | Where | Size |
 |---|---|---|
-| The application, with its global data | From 0x200000 | 1.9 MB at most |
-| The stack of `ApplicationMain()` | Below 0x400000 | 64 KB |
+| The application, with its global data | From 0x8000000000 (512 GB) | 255 MB at most |
+| The stack of `ApplicationMain()` | Below 0x8010000000 | 64 KB |
+| The [libraries](../Kernel/Libraries.md) | From 0x8010000000 | The same address in every process |
 | The stack of a thread | On the heap | 64 KB, or what `CreateThread()` is given |
-| The heap | From 0x8000000000 (512 GB) | As much as the PC has, up to 256 GB |
+| The heap | From 0x8080000000 | As much as the PC has, up to 256 GB |
 | The pixels of its windows | From 0xC000000000 | As much as the PC has |
 
 - Put large things on the heap: `malloc()` or `new`. An array of 32 KB on the stack is too much.

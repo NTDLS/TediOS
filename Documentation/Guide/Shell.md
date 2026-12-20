@@ -33,6 +33,7 @@ application somewhere else: `d:\apps\hashcol abc`. An application starts in the 
 | `start <application> [arguments]` | Starts an application on a console of its own, and displays its id |
 | `switch <id>` | Displays that console. Alt+F1 comes back to the shell |
 | `ps` | Displays the processes: the id, the one that started it, the CPU, threads, CPU time and memory |
+| `libs` | Displays the [libraries](../Kernel/Libraries.md) in memory: how many processes use each, and what they share |
 | `kill <id>` | Terminates a process, and those that it runs |
 | `wait <id>` | Waits until it has ended. Ctrl+C stops waiting |
 

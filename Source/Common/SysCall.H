@@ -7,7 +7,7 @@
 
     A process calls the kernel with the instruction "syscall":
         EAX = SYS_* number, RSI/RDX/R10/R8/R9 = parameters, result is returned in RAX. RCX and R11 are lost, the processor
-        uses them. SysCall() in Start.asm of the application does this.
+        uses them. SysCall() in "Application/API/SystemCall.S" does this.
 
     Processes run in user mode (ring 3), which gives these rules:
         - The kernel never calls back into a process.
@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			41
+#define SYSCALL_VERSION			42
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -266,37 +266,91 @@ enum SYSCALLNUMBER {
 	SYS_PIPE_READ,				//(uint uId, void *pOut, uint uBytes, uint uTimeout) -> bytes read, 0 when the process exited
 								//	and all was read, PIPE_TIMEOUT if the time was up or CTRL+C came, or PIPE_ERROR.
 	SYS_PIPE_CLOSE,				//(uint uId, int *pExitCode) -> PROCESSRESULT, PROCESS_RUNNING if it had not ended: this ends it.
-	SYS_PIPE_GETINPUT			//(void *pOut, uint uBytes) -> bytes, 0 at the end. For the process that was started.
+	SYS_PIPE_GETINPUT,			//(void *pOut, uint uBytes) -> bytes, 0 at the end. For the process that was started.
+
+	//Libraries:
+	SYS_LIBRARY_LIST,			//(LIBRARYINFO *pOut, uint uMaxCount) -> number of libraries in memory, also those that did not fit.
+	SYS_LIBRARY_GETFAILED		//(char *sOut, uint uMaxSize), the library that made SYS_PROCESS_RUN or START return
+								//	PROCESS_NO_LIBRARY or PROCESS_WRONG_LIBRARY, like "FORMS".
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Process image header. Every application file starts with this, see Start.asm of the application.
-
-#define APPLICATION_MAGIC		0x49444554u	//"TEDI"
-#define PROCESS_LOAD_ADDRESS	0x00200000u	//Must match link.ld of the application. The kernel is below it.
-#define PROCESS_LIMIT_ADDRESS	0x00400000u	//The memory manager owns everything from here up.
-#define PROCESS_STACK_SIZE		0x00010000u	//The stack is at the top of the application area, below PROCESS_LIMIT_ADDRESS.
+//The memory of a process. Physical memory is mapped below PROCESS_IMAGE_ADDRESS, for the kernel.
 
 #define MEMORY_PAGE_SIZE		4096u
-#define PROCESS_HEAP_ADDRESS	0x8000000000ull	//512 GB. Physical memory is mapped below this address.
+#define PROCESS_IMAGE_ADDRESS	0x8000000000ull	//512 GB. The application. Must match link.ld of the application.
+#define PROCESS_LIMIT_ADDRESS	0x8010000000ull	//The stack is right below this address.
+#define PROCESS_STACK_SIZE		0x00010000u
+#define PROCESS_LIBRARY_ADDRESS	PROCESS_LIMIT_ADDRESS	//The libraries. Code can only reach what is at most 2 GB away.
+#define PROCESS_LIBRARY_LIMIT	0x8070000000ull
+#define PROCESS_HEAP_ADDRESS	0x8080000000ull
 #define PROCESS_HEAP_LIMIT		0xC000000000ull
 #define PROCESS_WINDOWS_ADDRESS	PROCESS_HEAP_LIMIT	//The pixels of its windows, see SYS_WINDOW_GETPIXELS.
 #define PROCESS_WINDOWS_LIMIT	0x10000000000ull
 
-typedef struct _tag_Application_Header {
-	uint uMagic;				//APPLICATION_MAGIC. This and the version stay at the start, also when the rest changes.
-	uint uVersion;				//SYSCALL_VERSION the application was built with.
-	uint uFlags;				//APPLICATIONFLAG_*
-	uint uReserved;				//0. The addresses are at a multiple of 8.
-	uintptr_t uLoadAddress;		//PROCESS_LOAD_ADDRESS
-	uintptr_t uBSSAddress;		//End of the data in the file, start of the memory to clear.
-	uintptr_t uEndAddress;		//End of the memory used by the process.
-	uintptr_t uEntryAddress;	//void Entry(void), must end with SYS_EXIT.
-} APPLICATIONHEADER, *LPAPPLICATIONHEADER;
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The files of applications (.BXE) and libraries (.BXL). Tools\ApplicationBuilder makes them, see BinaryFile.cs.
 
-#define APPLICATIONFLAG_WINDOWS	0x0001	//It uses the Forms library: it has windows on a desktop, and no text to display.
+    The header, then these tables, and then the memory as it is when it starts:
+        BINARYLIBRARY   The libraries that it uses.
+        BINARYIMPORT    What it uses from them. Sorted by name, which is no text but a number that is calculated from it.
+        BINARYEXPORT    What others can use from this library, sorted by uName.
+        uint            The places of all imports, one import after the other: where the kernel puts the address. BINARYSITE_*.
+        uint            The places in a library that have an address in the library itself, counted from its start.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define BINARY_MAGIC			0x49444554u	//"TEDI"
+#define BINARYFLAG_WINDOWS		0x0001		//It uses the Forms library: it has windows on a desktop, and no text to display.
+#define BINARYFLAG_LIBRARY		0x0002
+#define BINARY_MAX_LIBRARIES	32			//In one process.
+#define LIBRARY_NAME_SIZE		32			//Including the terminating null.
+
+typedef struct _tag_Binary_Header {
+	uint uMagic;				//BINARY_MAGIC. This and the version stay at the start, also when the rest changes.
+	uint uVersion;				//SYSCALL_VERSION it was built with.
+	uint uFlags;				//BINARYFLAG_*
+	uint uFileOffset;			//Where the memory starts in the file.
+	ui64 uInterface;			//Of a library: another number when one of its headers changed.
+	ui64 uBuild;				//Two files with the same number are the same.
+	uint uSharedBytes;			//Of a library: the code and what else never changes, all processes have the same memory. Whole pages.
+	uint uDataBytes;			//In the file, with uSharedBytes. The rest of the memory starts as zeros.
+	uint uMemoryBytes;
+	uint uEntry;				//Of an application: void Entry(void), from its start. Must end with SYS_EXIT.
+	uint uLibraries;			//How many there are of each table.
+	uint uImports;
+	uint uExports;
+	uint uSites;
+	uint uRebases;
+	uint uReserved;				//0. The tables are at a multiple of 8.
+} BINARYHEADER, *LPBINARYHEADER;
+
+typedef struct _tag_Binary_Library {
+	char sName[LIBRARY_NAME_SIZE];	//Like "FORMS", without the extension.
+	ui64 uInterface;			//The uInterface that it had.
+} BINARYLIBRARY, *LPBINARYLIBRARY;
+
+typedef struct _tag_Binary_Import {
+	ui64 uName;
+	uint uLibrary;				//In the table of libraries.
+	uint uSites;
+} BINARYIMPORT, *LPBINARYIMPORT;
+
+typedef struct _tag_Binary_Export {
+	ui64 uName;
+	uint uAddress;				//From the start of the library.
+	uint uReserved;
+} BINARYEXPORT, *LPBINARYEXPORT;
+
+//A place from the start of the memory. It has what must be added to the address.
+#define BINARYSITE_ABSOLUTE		0x80000000u	//It gets the address, with 64 bits. Otherwise the distance from the place itself, with 32 bits.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define APPLICATION_EXTENSION	".BXE" //Binary executable: the applications of TediOS.
+#define LIBRARY_EXTENSION		".BXL" //Binary executable library.
+#define LIBRARY_DIRECTORY		"System\\Libraries"
 #define APPLICATION_MAX_ARGUMENTS	512	//Including the terminating null.
 #define APPLICATION_MAX_PATH	512	//Including the terminating null, for paths and the current directory.
 #define ENV_MAX_SIZE			2048	//All the variables of a process together, as "NAME=value" and a null for each.
@@ -312,10 +366,11 @@ enum PROCESSRESULT {
 	PROCESS_WRONG_VERSION,		//It was built with another SYSCALL_VERSION.
 	PROCESS_NO_MEMORY,
 
-
 	PROCESS_KILLED,				//SYS_PROCESS_KILL ended it.
 	PROCESS_RUNNING,			//SYS_PROCESS_WAIT: it has not ended yet.
-	PROCESS_NOT_FOUND			//SYS_PROCESS_WAIT and SYS_PROCESS_KILL: there is no process with that id.
+	PROCESS_NOT_FOUND,			//SYS_PROCESS_WAIT and SYS_PROCESS_KILL: there is no process with that id.
+	PROCESS_NO_LIBRARY,			//A library that it uses is missing, see SYS_LIBRARY_GETFAILED.
+	PROCESS_WRONG_LIBRARY		//It was built with another version of a library, or the library is damaged.
 };
 
 enum WAITONRESULT {
@@ -325,6 +380,14 @@ enum WAITONRESULT {
 };
 
 #define PROCESSINFO_PATH		128	//The path is cut off at this size, including the terminating null.
+
+typedef struct _tag_Library_Info {
+	char sName[LIBRARY_NAME_SIZE];	//Like "FORMS". There can be two with one name, after the file was replaced.
+	uintptr_t uAddress;			//The same in every process.
+	uint uSharedBytes;			//In memory once, for all processes.
+	uint uPrivateBytes;			//In memory for each process.
+	uint uProcesses;			//That use it.
+} LIBRARYINFO, *LPLIBRARYINFO;
 
 enum PROCESSSTATE {
 	PROCESSSTATE_RUNNING = 0,	//Or ready to run.

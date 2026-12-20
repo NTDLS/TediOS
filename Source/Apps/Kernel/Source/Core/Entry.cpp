@@ -211,9 +211,9 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		BeginInitText(&IST, "Shell");
 		VisualSpin(2);
 
-		if((uintptr_t)&_end > PROCESS_LOAD_ADDRESS)
+		if((uintptr_t)&_end > BASE_MEMORY_ADDRESS)
 		{
-			BSOD("The kernel is too large, it overlaps the application area.");
+			BSOD("The kernel is too large, it overlaps the memory of MemoryManager.");
 		}
 
 		const char *sShell = "X:\\APPS\\SHELL" APPLICATION_EXTENSION; //On the boot disk, see Documentation/Kernel/Boot.md.

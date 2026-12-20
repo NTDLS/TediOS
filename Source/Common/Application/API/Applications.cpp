@@ -61,12 +61,46 @@ uint GetProcessId(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+const char *StartErrorText(uint uResult)
+{
+	static char sText[96];
+	char sLibrary[LIBRARY_NAME_SIZE];
+	SysCall(SYS_LIBRARY_GETFAILED, (uintptr_t)sLibrary, sizeof(sLibrary));
+	switch(uResult)
+	{
+		case PROCESS_FILE_ERROR:
+			snprintf(sText, sizeof(sText), "could not be read: %s", FileSystem::LastErrorText());
+			return sText;
+		case PROCESS_INVALID:
+			return "is not an application, or it is damaged";
+		case PROCESS_WRONG_VERSION:
+			return "was built for another version of TediOS";
+		case PROCESS_NO_MEMORY:
+			return "needs more memory than there is";
+		case PROCESS_NO_LIBRARY:
+			snprintf(sText, sizeof(sText), "needs the library %s" LIBRARY_EXTENSION ", which is missing", sLibrary);
+			return sText;
+		case PROCESS_WRONG_LIBRARY:
+			snprintf(sText, sizeof(sText), "needs another version of the library %s" LIBRARY_EXTENSION, sLibrary);
+			return sText;
+		default:
+			return "could not be started";
+	}
+}
+
+uint ListLibraries(LIBRARYINFO *pOut, uint uMaxCount)
+{
+	return SysCall(SYS_LIBRARY_LIST, (uintptr_t)pOut, uMaxCount);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool IsWindowApplication(const char *sPath)
 {
-	APPLICATIONHEADER Header;
+	BINARYHEADER Header;
 	File Input;
 	return Input.Open(sPath, FILE_READ) && Input.Read(&Header, sizeof(Header)) == sizeof(Header)
-		&& Header.uMagic == APPLICATION_MAGIC && (Header.uFlags & APPLICATIONFLAG_WINDOWS);
+		&& Header.uMagic == BINARY_MAGIC && (Header.uFlags & BINARYFLAG_WINDOWS);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

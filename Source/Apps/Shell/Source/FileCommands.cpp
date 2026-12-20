@@ -306,15 +306,11 @@ bool FileCommands::RunApplication(const char *sCommand, bool bStart, int *pExitC
 			this->PrintError(sPath);
 			break;
 		case PROCESS_WRONG_VERSION:
-			printf("\nThis application was built for another version of TediOS. Run Install from the CD or the USB stick to update the applications.");
+		case PROCESS_WRONG_LIBRARY:
+			printf("\n%s %s. Run Install from the CD or the USB stick to update the applications.", sPath, StartErrorText(uResult));
 			break;
-		case PROCESS_NO_MEMORY:
-			printf("\nThere is not enough memory to run this application.");
-			break;
-
 		default:
-			printf("\nThis file is not an application: ");
-			Console::PutS(sPath);
+			printf("\n%s %s.", sPath, StartErrorText(uResult));
 			break;
 	}
 

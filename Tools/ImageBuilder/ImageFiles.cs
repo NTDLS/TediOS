@@ -6,7 +6,10 @@ namespace ImageBuilder
     internal sealed partial class ImageFiles
     {
         public const string KernelPath = @"kernel.bin";
-        public const string ShellPath = @"apps\shell.bxe";
+
+        /// <summary>What the boot loader puts on disk X:, the same as in Loader.asm: the shell, and the library that it uses.</summary>
+        public static readonly string[] BootFilePaths = [@"apps\shell.bxe", @"system\libraries\tedios.bxl"];
+
         private const int MaxNameLength = 30;
 
         /// <summary>The root comes first. The others are by depth, then by name, like the CD needs them.</summary>

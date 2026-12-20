@@ -67,6 +67,7 @@ the next build.
 |---|---|---|
 | `KERNEL.BIN` | `\KERNEL.BIN` | The kernel. Built, not in git |
 | `Apps` | `\Apps` | The applications. Built, not in git. `Build.bat` deletes applications that have no source any more |
+| `System\Libraries` | `\System\Libraries` | The [libraries](../Kernel/Libraries.md) that applications share. Built, not in git |
 | `boot` | `\boot` | The boot loader for hard disks. Built, not in git |
 | `System\Icons` | `\System\Icons` | [Icons](../Libraries/Imaging.md#icons) |
 | `System\Associations.yaml` | `\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
@@ -90,7 +91,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
 |---|---|
 | `"%~dp0"` | The directory of the application. Always this |
 | `NOTEPAD` | The name: `FileSystem\Apps\NOTEPAD.BXE`. It must be the name of the directory |
-| `Forms Imaging` | The directories of `Source\Common` that it uses, at most seven |
+| `Forms Imaging` | The libraries that it uses: directories of `Source\Common`, at most seven |
 
 | To use | Add | Page |
 |---|---|---|
@@ -108,10 +109,13 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
 | "Open with" | `Forms Imaging Data Associations` | [Associations](../Libraries/Associations.md) |
 | The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |
 
-Every application gets `Source\Common` itself and `Source\Common\Application\API` without naming them. All `.cpp`, `.c` and `.S` files in the
-directory `Source` of the application and in these directories are compiled, so a new file needs no list. Directories in `Source` are not looked at.
+Every application uses `TEDIOS.BXL`, which is `Source\Common` itself with `Source\Common\Application\API`, without naming it. All `.cpp`, `.c`
+and `.S` files in the directory `Source` of the application are compiled, so a new file needs no list. Directories in `Source` are not looked at.
 
-Naming `Forms` also sets a flag in the application, `APPLICATIONFLAG_WINDOWS`: the shell then does not wait for it when it is on the desktop.
+The application only has its own code. The libraries are [shared](../Kernel/Libraries.md): each is a file in `FileSystem\System\Libraries`, like
+`FORMS.BXL`, that the kernel loads once for all processes.
+
+Naming `Forms` also sets a flag in the application, `BINARYFLAG_WINDOWS`: the shell then does not wait for it when it is on the desktop.
 
 ## How it works
 
@@ -121,8 +125,13 @@ Naming `Forms` also sets a flag in the application, `APPLICATIONFLAG_WINDOWS`: t
 The objects are in the directory `Obj`, which can always be deleted. Next to each object is a list of the headers it was made from and the
 command that made it. It is compiled again when one of them has changed.
 
-An application is linked with `Source\Common\Application\link.ld`, as plain binary data at the address 0x200000, and starts with the code in
-`Source\Common\Application\Start.asm`. That has the header of the application, clears its memory and calls `ApplicationMain()`.
+Every directory of `Source\Common` with sources is a library, and the build always makes all of them. Which library uses which comes from what
+their objects need and have, so they are linked in the right order. Two libraries that use each other are an error.
+
+Applications and libraries are linked with `Source\Common\Application\link.ld`, at the address 0x8000000000, with the ELF of each library that they
+use (`Obj\Libraries`): the linker takes only the addresses from it. An application starts with the code in `Source\Common\Application\Start.asm`,
+which calls `ApplicationMain()`. `ApplicationBuilder` then makes the `.BXE` or `.BXL` of the result: see `BinaryFile.cs`, and
+[Libraries](../Kernel/Libraries.md) for the format.
 
 The compiler settings are in `Source\Common\Toolchain.bat`:
 
@@ -134,6 +143,7 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-finline` | Only for files with `#pragma GCC optimize`. Without it, they still call every small function |
 | `C_FLAGS` | For `.c` files, which are only from others: zlib |
 | `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the applications |
+| `-fpie` | Only for applications and libraries: code that works at every address, because the kernel decides where a library goes |
 | `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the applications |
 
 The kernel has its own objects of `Source\Common`, in `Obj\KernelCommon`. `KERNEL` is defined in them: `float` and `double` do not work there.
@@ -146,7 +156,7 @@ In C#, in `Tools\TOSTools.slnx`:
 
 | Tool | What it does |
 |---|---|
-| `ApplicationBuilder <directory> <list> [--all] [--clean]` | Compiles and links the applications in the list |
+| `ApplicationBuilder <directory> <list> [--all] [--clean]` | Compiles and links the applications in the list, and all libraries |
 | `ImageBuilder cd <iso> <directory>...` | Makes the CD |
 | `ImageBuilder usb <img> <MB> <directory>...` | Makes the USB image, with the [Simple File System](../Kernel/SFS-Format.md) |
 | `ImageBuilder bochs <img> <cylinders> <heads> <sectors>` | Makes an empty disk for Bochs |

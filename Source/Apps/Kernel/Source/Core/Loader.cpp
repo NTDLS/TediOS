@@ -43,10 +43,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#if PROCESS_LIMIT_ADDRESS > BASE_MEMORY_ADDRESS
-	#error "Applications must stay below the memory managed by MemoryManager."
-#endif
-
 #define MAX_LOG_PATH		128		//Longer paths are cut off in the log.
 #define KERNEL_STACK_SIZE	32768	//For the system calls and interrupts of a process.
 #define REAPER_STACK_SIZE	16384
@@ -75,60 +71,15 @@ uint CurrentProcessId(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Opens an application and reads its header. Only leaves the file open if it returns PROCESS_EXITED.
-static uint OpenApplication(const char *sPath, uint *uHandle, APPLICATIONHEADER *pHeader)
-{
-	MutexGuard Guard(&gStorageLock);
-	SYSFILEINFO Info;
-	if(!Files->GetFileInfo(sPath, &Info) || !(*uHandle = Files->OpenFile(sPath, FILE_READ)))
-	{
-		return PROCESS_FILE_ERROR;
-	}
-
-	uint uResult = PROCESS_EXITED;
-	uint uBytes = Files->ReadFile(*uHandle, pHeader, sizeof(APPLICATIONHEADER));
-
-	if(uBytes == FILE_ERROR)
-	{
-		uResult = PROCESS_FILE_ERROR;
-	}
-	else if(uBytes < sizeof(APPLICATIONHEADER) || pHeader->uMagic != APPLICATION_MAGIC)
-	{
-		uResult = PROCESS_INVALID;
-	}
-	else if(pHeader->uVersion != SYSCALL_VERSION) //The rest of the header can be different then.
-	{
-		uResult = PROCESS_WRONG_VERSION;
-	}
-	else if(pHeader->uLoadAddress != PROCESS_LOAD_ADDRESS
-		|| pHeader->uBSSAddress < PROCESS_LOAD_ADDRESS
-		|| pHeader->uEndAddress < pHeader->uBSSAddress
-		|| pHeader->uEndAddress > PROCESS_LIMIT_ADDRESS - PROCESS_STACK_SIZE
-		|| pHeader->uBSSAddress - PROCESS_LOAD_ADDRESS > Info.uSize
-		|| pHeader->uEntryAddress < PROCESS_LOAD_ADDRESS
-		|| pHeader->uEntryAddress >= pHeader->uBSSAddress)
-	{
-		uResult = PROCESS_INVALID;
-	}
-
-	if(uResult != PROCESS_EXITED)
-	{
-		Files->CloseFile(*uHandle);
-	}
-	return uResult;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
 uint CheckApplication(const char *sPath)
 {
 	uint uHandle;
-	APPLICATIONHEADER Header;
+	BINARYHEADER Header;
 
-	uint uResult = OpenApplication(sPath, &uHandle, &Header);
+	MutexGuard Guard(&gStorageLock);
+	const uint uResult = OpenBinary(sPath, 0, &uHandle, &Header);
 	if(uResult == PROCESS_EXITED)
 	{
-		MutexGuard Guard(&gStorageLock);
 		Files->CloseFile(uHandle);
 	}
 	return uResult;
@@ -150,17 +101,24 @@ static void ProcessThread(void *pArgument)
 	PROCESS *pProcess = (PROCESS *)pArgument;
 
 	uint uHandle;
-	APPLICATIONHEADER Header;
-	uint uResult = OpenApplication(pProcess->sPath, &uHandle, &Header);
-	if(uResult == PROCESS_EXITED)
+	BINARYHEADER Header;
+	uint uResult;
 	{
-		//The file could have changed since CreateProcess() looked at it.
 		MutexGuard Guard(&gStorageLock);
-		const uint uBytes = Header.uBSSAddress - PROCESS_LOAD_ADDRESS;
-		const bool bLoaded = Header.uEndAddress == pProcess->uImageEndAddress && Files->SeekFile(uHandle, 0)
-			&& Files->ReadFile(uHandle, (void *)PROCESS_LOAD_ADDRESS, uBytes) == uBytes;
-		Files->CloseFile(uHandle);
-		uResult = bLoaded ? PROCESS_EXITED : PROCESS_FILE_ERROR;
+		uResult = OpenBinary(pProcess->sPath, 0, &uHandle, &Header);
+		if(uResult == PROCESS_EXITED)
+		{
+			//The file could have changed since CreateProcess() looked at it.
+			const bool bLoaded = memcmp((void *)&Header, (void *)&pProcess->Image.Header, sizeof(Header)) == 0
+				&& ReadBinaryMemory(uHandle, &Header, (void *)PROCESS_IMAGE_ADDRESS);
+			Files->CloseFile(uHandle);
+			if(bLoaded)
+			{
+				BindBinary(&pProcess->Image, (byte *)PROCESS_IMAGE_ADDRESS, PROCESS_IMAGE_ADDRESS, &pProcess->Libraries);
+			}
+			uResult = bLoaded ? PROCESS_EXITED : PROCESS_FILE_ERROR;
+		}
+		FreeBinaryTables(&pProcess->Image);
 	}
 
 	if(uResult != PROCESS_EXITED)
@@ -170,7 +128,7 @@ static void ProcessThread(void *pArgument)
 		ExitProcessThread(0);
 	}
 
-	StartUserMode(Header.uEntryAddress, PROCESS_LIMIT_ADDRESS, 0);
+	StartUserMode(PROCESS_IMAGE_ADDRESS + Header.uEntry, PROCESS_LIMIT_ADDRESS, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -228,7 +186,7 @@ void ExitProcessThread(int iExitCode)
 	{
 		BSOD("The kernel tried to end itself like a process.");
 	}
-	Scheduler::Abandon(&gStorageLock); //A process can crash in a system call, see RequireBuffer() in SysCall.cpp.
+	Scheduler::Abandon(&gStorageLock); //A process can crash in a system call, see RequireInput() in SysCall.cpp.
 	Scheduler::Current()->iExitCode = iExitCode;
 	Scheduler::WakeAll(&pProcess->ThreadEnded);
 	if(--pProcess->uLiveThreads == 0)
@@ -292,24 +250,51 @@ PROCESS *FindProcess(uint uId)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Makes a process with its thread, which starts to run. pParent is NULL for a started process.
-static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pParent, VCONSOLE *pConsole,
-	PROCESS **ppOut)
+//Loads the libraries of a new process and makes its address space. The application itself is only loaded by its own thread, then the file
+//	belongs to the process. After an error, FreeMemory() frees what there is.
+static uint PrepareMemory(PROCESS *pProcess)
 {
+	MutexGuard Guard(&gStorageLock);
 	uint uHandle;
-	APPLICATIONHEADER Header;
-	uint uResult = OpenApplication(sPath, &uHandle, &Header);
+	BINARYHEADER Header;
+	uint uResult = OpenBinary(pProcess->sPath, 0, &uHandle, &Header);
 	if(uResult != PROCESS_EXITED)
 	{
 		return uResult;
 	}
+	uResult = ReadBinaryTables(uHandle, &Header, &pProcess->Image);
+	Files->CloseFile(uHandle);
+	if(uResult == PROCESS_EXITED)
 	{
-		MutexGuard Guard(&gStorageLock);
-		Files->CloseFile(uHandle); //The new thread opens it again, so that the file belongs to its process.
+		uResult = Libraries::Attach(pProcess->sPath, &pProcess->Image, &pProcess->Libraries);
 	}
+	if(uResult != PROCESS_EXITED)
+	{
+		return uResult;
+	}
+	pProcess->pDirectory = Paging_CreateSpace(Header.uMemoryBytes, Libraries::PrivateBytes(&pProcess->Libraries));
+	return (pProcess->pDirectory && Libraries::Map(pProcess->pDirectory, &pProcess->Libraries)) ? PROCESS_EXITED : PROCESS_NO_MEMORY;
+}
 
+static void FreeMemory(PROCESS *pProcess)
+{
+	if(pProcess->pDirectory)
+	{
+		Paging_FreeSpace(pProcess->pDirectory);
+	}
+	MutexGuard Guard(&gStorageLock); //Another process can be looking for its libraries.
+	FreeBinaryTables(&pProcess->Image);
+	Libraries::Release(&pProcess->Libraries);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Makes a process with its thread, which starts to run. pParent is NULL for a started process.
+static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pParent, VCONSOLE *pConsole,
+	PROCESS **ppOut)
+{
 	//Both texts belong to the process that asked, copy them while its address space is in use.
 	PROCESS *pCreator = CurrentProcess();
+	pCreator->sFailedLibrary[0] = '\0';
 	PROCESS *pProcess = (PROCESS *)calloc(1, sizeof(PROCESS));
 	if(!pProcess)
 	{
@@ -325,14 +310,14 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	strcpy(pProcess->sDirectory, pCreator->sDirectory);
 	memcpy(pProcess->sEnvironment, pCreator->sEnvironment, ENV_MAX_SIZE);
 	pProcess->uHeapEnd = PROCESS_HEAP_ADDRESS;
-	pProcess->uEntryAddress = Header.uEntryAddress;
-	pProcess->uImageEndAddress = Header.uEndAddress;
 
-	pProcess->pDirectory = Paging_CreateSpace(Header.uEndAddress);
-	if(!pProcess->pDirectory)
+	const uint uResult = PrepareMemory(pProcess);
+	if(uResult != PROCESS_EXITED)
 	{
+		strcpy(pCreator->sFailedLibrary, pProcess->Libraries.sFailed);
+		FreeMemory(pProcess);
 		free(pProcess);
-		return PROCESS_NO_MEMORY;
+		return uResult;
 	}
 
 	//The thread starts at the next switch, so the process is complete before it runs.
@@ -341,7 +326,7 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	pProcess->uLiveThreads = 1;
 	if(!pProcess->pThreads)
 	{
-		Paging_FreeSpace(pProcess->pDirectory);
+		FreeMemory(pProcess);
 		free(pProcess);
 		return PROCESS_NO_MEMORY;
 	}
@@ -383,7 +368,7 @@ static void FreeProcess(PROCESS *pProcess)
 		pProcess->pThreads = pThread->pNextInProcess;
 		Scheduler::FreeThread(pThread);
 	}
-	Paging_FreeSpace(pProcess->pDirectory);
+	FreeMemory(pProcess);
 
 	for(PROCESS **ppLink = &gProcesses; *ppLink; ppLink = &(*ppLink)->pNext)
 	{
@@ -678,7 +663,7 @@ uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 				pInfo->uCpu = pThread->uCpu;
 			}
 		}
-		pInfo->uMemory = (pProcess->uImageEndAddress - PROCESS_LOAD_ADDRESS) + PROCESS_STACK_SIZE
+		pInfo->uMemory = pProcess->Image.Header.uMemoryBytes + Libraries::PrivateBytes(&pProcess->Libraries) + PROCESS_STACK_SIZE
 			+ (pProcess->uHeapEnd - PROCESS_HEAP_ADDRESS) + pProcess->uWindowBytes;
 		CopyText(pInfo->sPath, pProcess->sPath, PROCESSINFO_PATH);
 	}
@@ -819,10 +804,10 @@ uintptr_t GrowProcessHeap(uint uPages)
 	return (pProcess == &gKernelProcess) ? 0 : Paging_GrowHeap(pProcess->pDirectory, &pProcess->uHeapEnd, uPages);
 }
 
-bool IsProcessRange(uintptr_t uAddress, uintptr_t uBytes)
+bool IsProcessRange(uintptr_t uAddress, uintptr_t uBytes, bool bWrite)
 {
 	PROCESS *pProcess = CurrentProcess();
-	return pProcess != &gKernelProcess && Paging_IsProcessRange(pProcess->pDirectory, uAddress, uBytes);
+	return pProcess != &gKernelProcess && Paging_IsProcessRange(pProcess->pDirectory, uAddress, uBytes, bWrite);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -833,6 +818,16 @@ void GetProcessPath(char *sOut, uint uMaxSize)
 	{
 		strncpy(sOut, CurrentProcess()->sPath, uMaxSize - 1);
 		sOut[uMaxSize - 1] = '\0';
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void GetFailedLibrary(char *sOut, uint uMaxSize)
+{
+	if(uMaxSize > 0)
+	{
+		CopyText(sOut, CurrentProcess()->sFailedLibrary, uMaxSize);
 	}
 }
 
@@ -878,6 +873,12 @@ void CrashProcess(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 		printf("\tTried to %s memory at 0x%p\n", (r->err_code & 2) ? "write" : "read", (void *)uFaultAddress);
 	}
 	printf("\tAddress: 0x%p, Error code: 0x%X, Stack: 0x%p\n", (void *)r->rip, (uint)r->err_code, (void *)r->rsp);
+	uint uOffset;
+	const char *sLibrary = Libraries::Find(&CurrentProcess()->Libraries, r->rip, &uOffset);
+	if(sLibrary)
+	{
+		printf("\tThat is in the library %s" LIBRARY_EXTENSION ", at 0x%X\n", sLibrary, uOffset);
+	}
 	printf("\tRAX: %p  RBX: %p  RCX: %p  RDX: %p\n", (void *)r->rax, (void *)r->rbx, (void *)r->rcx, (void *)r->rdx);
 	printf("\tRSI: %p  RDI: %p  RBP: %p  R8:  %p\n", (void *)r->rsi, (void *)r->rdi, (void *)r->rbp, (void *)r->r8);
 	printf("\tR9:  %p  R10: %p  R11: %p  R12: %p\n", (void *)r->r9, (void *)r->r10, (void *)r->r11, (void *)r->r12);
@@ -905,8 +906,8 @@ bool CreateProcessThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintp
 {
 	PROCESS *pProcess = CurrentProcess();
 	if(pProcess == &gKernelProcess || pProcess->bKilled
-		|| uEntryAddress < PROCESS_LOAD_ADDRESS || uEntryAddress >= pProcess->uImageEndAddress
-		|| uStackAddress % sizeof(uintptr_t) != 0 || !IsProcessRange(uStackAddress - sizeof(uintptr_t), sizeof(uintptr_t)))
+		|| !IsProcessRange(uEntryAddress, 1, false)
+		|| uStackAddress % sizeof(uintptr_t) != 0 || !IsProcessRange(uStackAddress - sizeof(uintptr_t), sizeof(uintptr_t), true))
 	{
 		return false;
 	}

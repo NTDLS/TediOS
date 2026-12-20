@@ -23,6 +23,7 @@
 #define PAGE_NO_CACHE		0x010u
 #define PAGE_WRITE_COMBINING	PAGE_WRITE_THROUGH	//Without PAGE_NO_CACHE, see Processor::EnableWriteCombining().
 #define PAGE_LARGE			0x080u //In the third level: a page of 2 MB, not a table.
+#define PAGE_SHARED			0x200u //For us, the processor ignores it: the page belongs to a library, and not to the process.
 #define PAGE_TABLE			(PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER) //The last level decides who has access.
 #define PAGE_ADDRESS_MASK	0x000FFFFFFFFFF000ull
 
@@ -39,15 +40,15 @@
 //Devices can be at any physical address, also where processes have their heap. So they get an address of their own.
 #define DEVICE_ADDRESS		PROCESS_WINDOWS_LIMIT
 
-#define HEAP_ENTRY			(PROCESS_HEAP_ADDRESS >> FIRST_LEVEL_SHIFT) //In the first table. Also has the windows.
-#define IMAGE_TABLE			(PROCESS_LOAD_ADDRESS / TABLE_SPAN)
+#define PROCESS_ENTRY		(PROCESS_IMAGE_ADDRESS >> FIRST_LEVEL_SHIFT) //In the first table. Has everything of the process.
+#define PROCESS_TABLES		16u		//At most, for a process that starts. Only for the check if there is enough memory.
 
-#if PROCESS_LOAD_ADDRESS % TABLE_SPAN != 0 || PROCESS_LIMIT_ADDRESS - PROCESS_LOAD_ADDRESS != TABLE_SPAN || IMAGE_TABLE >= ENTRIES_PER_TABLE
-	#error "The process image must have exactly one page table, in the first GB."
+#if PROCESS_ENTRY < 1 || PROCESS_ENTRY != ((PROCESS_WINDOWS_LIMIT - 1) >> FIRST_LEVEL_SHIFT) || PROCESS_WINDOWS_LIMIT % (1ull << FIRST_LEVEL_SHIFT)
+	#error "A process must have an entry of the first table for itself: the kernel has nothing in it."
 #endif
 
-#if HEAP_ENTRY < 1 || HEAP_ENTRY != ((PROCESS_WINDOWS_LIMIT - 1) >> FIRST_LEVEL_SHIFT) || PROCESS_WINDOWS_LIMIT % (1ull << FIRST_LEVEL_SHIFT)
-	#error "The heap and the windows must have an entry of the first table for themselves: nothing in it is shared."
+#if PROCESS_LIBRARY_LIMIT - PROCESS_IMAGE_ADDRESS >= 0x80000000ull
+	#error "Code can only reach what is at most 2 GB away, see BindBinary()."
 #endif
 
 static PAGEENTRY *pKernelSpace = NULL; //The first table.
@@ -124,7 +125,7 @@ bool Paging_Install(void)
 		return false;
 	}
 
-	//MemoryManager keeps the physical memory below PROCESS_HEAP_ADDRESS. Large pages where they fit, but not at the start:
+	//MemoryManager keeps the physical memory below PROCESS_IMAGE_ADDRESS. Large pages where they fit, but not at the start:
 	//	the first page stays away, and the first 2 MB have the memory of the old video modes and the BIOS.
 	const uintptr_t uEnd = Mem->EndAddress();
 	for(uintptr_t uAddress = MEMORY_PAGE_SIZE; uAddress < uEnd; )
@@ -185,49 +186,36 @@ static bool MapProcessPages(PAGEENTRY *pSpace, uintptr_t uStartAddress, uintptr_
 		{
 			return false;
 		}
-		*GetEntry(pSpace, uAddress, false) = PointerToPhysical(pPage) | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER;
+		PAGEENTRY *pEntry = GetEntry(pSpace, uAddress, true);
+		if(!pEntry)
+		{
+			Mem->Free(pPage);
+			return false;
+		}
+		*pEntry = PointerToPhysical(pPage) | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER;
 	}
 	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-PAGEENTRY *Paging_CreateSpace(uintptr_t uImageEndAddress)
+PAGEENTRY *Paging_CreateSpace(uint uImageBytes, uint uLibraryBytes)
 {
-	if(GetFreeMemory() < PROCESS_LIMIT_ADDRESS - PROCESS_LOAD_ADDRESS)
+	const ui64 uRequired = (ui64)uImageBytes + uLibraryBytes + PROCESS_STACK_SIZE + (PROCESS_TABLES * MEMORY_PAGE_SIZE);
+	if(uImageBytes > PROCESS_LIMIT_ADDRESS - PROCESS_IMAGE_ADDRESS - (2 * PROCESS_STACK_SIZE) || GetFreeMemory() < uRequired)
 	{
 		return NULL;
 	}
 
-	//Its own tables: one of each level, for the image. Those of the heap and the windows are made when they are needed.
-	PAGEENTRY *pTables[4];
-	for(uint uTable = 0; uTable < 4; uTable++)
+	//The first table of the kernel, so everything else of the kernel is shared.
+	PAGEENTRY *pSpace = (PAGEENTRY *)Mem->AllocPage(0);
+	if(!pSpace)
 	{
-		if(!(pTables[uTable] = (PAGEENTRY *)Mem->AllocPage(0)))
-		{
-			while(uTable-- > 0)
-			{
-				Mem->Free(pTables[uTable]);
-			}
-			return NULL;
-		}
+		return NULL;
 	}
-	PAGEENTRY *pSpace = pTables[0];
-	PAGEENTRY *pGigabytes = pTables[1];
-	PAGEENTRY *pFirstGigabyte = pTables[2];
-
-	//Copies of what the kernel has, so the kernel parts are shared. Where the heap goes, the kernel has nothing.
-	const PAGEENTRY *pKernelGigabytes = TableOf(pKernelSpace[0]);
 	memcpy(pSpace, pKernelSpace, MEMORY_PAGE_SIZE);
-	memcpy(pGigabytes, pKernelGigabytes, MEMORY_PAGE_SIZE);
-	memcpy(pFirstGigabyte, TableOf(pKernelGigabytes[0]), MEMORY_PAGE_SIZE);
-	pSpace[0] = PointerToPhysical(pGigabytes) | PAGE_TABLE;
-	pGigabytes[0] = PointerToPhysical(pFirstGigabyte) | PAGE_TABLE;
 
-	//The kernel memory under the process goes away in this copy, the process pages take its place.
-	pFirstGigabyte[IMAGE_TABLE] = PointerToPhysical(pTables[3]) | PAGE_TABLE;
-
-	if(!MapProcessPages(pSpace, PROCESS_LOAD_ADDRESS, uImageEndAddress)
+	if(!MapProcessPages(pSpace, PROCESS_IMAGE_ADDRESS, PROCESS_IMAGE_ADDRESS + uImageBytes)
 		|| !MapProcessPages(pSpace, PROCESS_LIMIT_ADDRESS - PROCESS_STACK_SIZE, PROCESS_LIMIT_ADDRESS))
 	{
 		Paging_FreeSpace(pSpace);
@@ -237,7 +225,33 @@ PAGEENTRY *Paging_CreateSpace(uintptr_t uImageEndAddress)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Frees a table and everything under it. uLevelShift is as in GetLevelEntry().
+
+bool Paging_MapLibrary(PAGEENTRY *pSpace, uintptr_t uAddress, const byte *pMemory, uint uSharedBytes, uint uDataBytes, uint uMemoryBytes)
+{
+	for(uint uOffset = 0; uOffset < uSharedBytes; uOffset += MEMORY_PAGE_SIZE)
+	{
+		PAGEENTRY *pEntry = GetEntry(pSpace, uAddress + uOffset, true);
+		if(!pEntry)
+		{
+			return false;
+		}
+		*pEntry = PointerToPhysical(pMemory + uOffset) | PAGE_PRESENT | PAGE_USER | PAGE_SHARED;
+	}
+
+	if(!MapProcessPages(pSpace, uAddress + uSharedBytes, uAddress + uMemoryBytes))
+	{
+		return false;
+	}
+	for(uint uOffset = uSharedBytes; uOffset < uDataBytes; uOffset += MEMORY_PAGE_SIZE)
+	{
+		//All pages of pMemory are whole, the rest of the last one has zeros.
+		memcpy(PhysicalToPointer(*GetEntry(pSpace, uAddress + uOffset, false) & PAGE_ADDRESS_MASK), pMemory + uOffset, MEMORY_PAGE_SIZE);
+	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Frees a table and everything under it, but not the pages of libraries. uLevelShift is as in GetLevelEntry().
 static void FreeTable(PAGEENTRY *pTable, uint uLevelShift)
 {
 	for(uint uEntry = 0; uEntry < ENTRIES_PER_TABLE; uEntry++)
@@ -250,7 +264,8 @@ static void FreeTable(PAGEENTRY *pTable, uint uLevelShift)
 		{
 			FreeTable(TableOf(pTable[uEntry]), uLevelShift - LEVEL_BITS);
 		}
-		else{
+		else if(!(pTable[uEntry] & PAGE_SHARED))
+		{
 			Mem->Free(PhysicalToPointer(pTable[uEntry] & PAGE_ADDRESS_MASK));
 		}
 	}
@@ -261,16 +276,10 @@ static void FreeTable(PAGEENTRY *pTable, uint uLevelShift)
 
 void Paging_FreeSpace(PAGEENTRY *pSpace)
 {
-	PAGEENTRY *pGigabytes = TableOf(pSpace[0]);
-	PAGEENTRY *pFirstGigabyte = TableOf(pGigabytes[0]);
-
-	FreeTable(TableOf(pFirstGigabyte[IMAGE_TABLE]), PAGE_SHIFT);
-	if(pSpace[HEAP_ENTRY] & PAGE_PRESENT)
+	if(pSpace[PROCESS_ENTRY] & PAGE_PRESENT)
 	{
-		FreeTable(TableOf(pSpace[HEAP_ENTRY]), FIRST_LEVEL_SHIFT - LEVEL_BITS); //And the windows.
+		FreeTable(TableOf(pSpace[PROCESS_ENTRY]), FIRST_LEVEL_SHIFT - LEVEL_BITS);
 	}
-	Mem->Free(pFirstGigabyte);
-	Mem->Free(pGigabytes);
 	Mem->Free(pSpace);
 }
 
@@ -404,9 +413,9 @@ void *Paging_MapDevice(uintptr_t uPhysicalAddress, uint uBytes)
 void *Paging_MapRegisters(uintptr_t uPhysicalAddress)
 {
 	const uintptr_t uPage = uPhysicalAddress & PAGE_ADDRESS_MASK;
-	if(uPage >= PROCESS_HEAP_ADDRESS || Mem->IsMemory(uPage))
+	if(uPage >= PROCESS_IMAGE_ADDRESS || Mem->IsMemory(uPage))
 	{
-		return NULL; //Memory is there, or the heap of processes and the other devices.
+		return NULL; //Memory is there, or the processes and the other devices.
 	}
 	PAGEENTRY *pEntry = GetEntry(pKernelSpace, uPage, true);
 	if(!pEntry)
@@ -420,9 +429,9 @@ void *Paging_MapRegisters(uintptr_t uPhysicalAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Paging_IsProcessRange(PAGEENTRY *pSpace, uintptr_t uAddress, uintptr_t uBytes)
+bool Paging_IsProcessRange(PAGEENTRY *pSpace, uintptr_t uAddress, uintptr_t uBytes, bool bWrite)
 {
-	const uint uRequired = PAGE_PRESENT | PAGE_USER;
+	const uint uRequired = PAGE_PRESENT | PAGE_USER | (bWrite ? PAGE_WRITABLE : 0);
 
 	uintptr_t uLastAddress = uAddress + (uBytes > 0 ? uBytes - 1 : 0);
 	if(uLastAddress < uAddress || (uLastAddress >> SPACE_BITS) != 0)

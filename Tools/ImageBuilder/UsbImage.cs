@@ -41,7 +41,10 @@ namespace ImageBuilder
             }
             var files = new ImageFiles(sourceDirectories);
             files.GetFile(ImageFiles.KernelPath);
-            files.GetFile(ImageFiles.ShellPath);
+            foreach (string path in ImageFiles.BootFilePaths)
+            {
+                files.GetFile(path);
+            }
             byte[] loader = files.GetFile(LoaderPath).Data;
             if (loader.Length < SectorSize || loader.Length > ReservedSectors * SectorSize || loader.Length % SectorSize != 0
                 || loader[510] != 0x55 || loader[511] != 0xAA)

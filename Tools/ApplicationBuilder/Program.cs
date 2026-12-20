@@ -7,14 +7,15 @@ namespace ApplicationBuilder
     internal static class Program
     {
         private const string HelpText = """
-            ApplicationBuilder: compiles the kernel and applications of TediOS.
+            ApplicationBuilder: compiles the kernel, applications and libraries of TediOS.
 
             Usage: ApplicationBuilder <directory of TediOS> <list> [--all] [--clean]
 
             The list is a text file with a line for each application: "directory" NAME [directories in Common that it also uses].
             KERNEL is the kernel. The list is deleted.
+            Every directory in Common with sources is a library, all of them are always built.
 
-              --all      The list has every application. Others in FileSystem\Apps do not exist anymore, and are deleted.
+              --all      The list has every application. Others in FileSystem do not exist anymore, and are deleted.
               --clean    Compiles everything again.
 
             The compilers come from the variables that Source\Common\Toolchain.bat sets.
@@ -41,10 +42,11 @@ namespace ApplicationBuilder
                 builder.Build(targets, options.Contains("--all"), options.Contains("--clean"));
                 return 0;
             }
-            catch (Exception ex) when (ex is BuildException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex.GetBaseException() is BuildException or IOException or UnauthorizedAccessException)
             {
+                //What Parallel runs puts the exception in another one.
                 Console.Error.WriteLine();
-                Console.Error.WriteLine($"*** BUILD FAILED *** {ex.Message}");
+                Console.Error.WriteLine($"*** BUILD FAILED *** {ex.GetBaseException().Message}");
                 return 1;
             }
             finally

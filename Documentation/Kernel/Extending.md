@@ -28,11 +28,12 @@
    ```
 
 2. **`Source/Apps/Kernel/Source/Core/SysCall.cpp`**: add a `case`. The parameters are `uP1` to `uP5`, the result is `uResult`. Check every pointer
-   first: `RequireText()` for text, `RequireBuffer()` with the size for everything else. A wrong one terminates the process.
+   first: `RequireText()` for text, `RequireOutput()` with the size for what the kernel writes, and `RequireInput()` for what it only reads.
+   A wrong one terminates the process. `RequireOutput()` also refuses the code of a [library](Libraries.md), which every process shares.
 
    ```cpp
    case SYS_TIME_GETUPTIME:
-   	RequireBuffer(r, uP1, sizeof(SYSUPTIME));
+   	RequireOutput(r, uP1, sizeof(SYSUPTIME));
    	uResult = GetUptime((SYSUPTIME *)uP1);
    	break;
    ```

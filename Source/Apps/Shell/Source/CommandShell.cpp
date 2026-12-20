@@ -52,6 +52,7 @@ void CommandShell::DisplayHelp(void)
     printf("\t Start       : Starts a process with its own console.\n");
     printf("\t Switch      : Switches to the console of a process, Alt+F1 comes back.\n");
     printf("\t Ps          : Lists running processes.\n");
+    printf("\t Libs        : Lists the libraries in memory, and how many processes share each.\n");
     printf("\t Kill        : Terminates a process tree.\n");
     printf("\t Wait        : Waits until a process has ended, CTRL+C stops waiting.\n");
 
@@ -374,6 +375,41 @@ static void ListCommand(void)
 	printf("* is this shell.");
 }
 
+//"libs": the libraries in memory.
+static void ListLibrariesCommand(void)
+{
+	static LIBRARYINFO Infos[64];
+	const uint uCount = ListLibraries(Infos, 64);
+	uint uShared = 0;
+	uint uSaved = 0;
+
+	printf("\n  Processes     Shared  Each process  Address       Library\n");
+	for(uint uLibrary = 0; uLibrary < uCount && uLibrary < 64; uLibrary++)
+	{
+		const LIBRARYINFO *pInfo = &Infos[uLibrary];
+		char sShared[32];
+		char sPrivate[32];
+		FriendlySize(pInfo->uSharedBytes, sShared, sizeof(sShared), 0);
+		FriendlySize(pInfo->uPrivateBytes, sPrivate, sizeof(sPrivate), 0);
+		printf("  %9u  ", pInfo->uProcesses);
+		PrintPadded(sShared, 9, true);
+		PrintPadded(sPrivate, 14, true);
+		printf("  %p  %s\n", (void *)pInfo->uAddress, pInfo->sName);
+		uShared += pInfo->uSharedBytes;
+		uSaved += pInfo->uSharedBytes * (pInfo->uProcesses - 1);
+	}
+	if(uCount > 64)
+	{
+		printf("And %u more.\n", uCount - 64);
+	}
+
+	char sShared[32];
+	char sSaved[32];
+	FriendlySize(uShared, sShared, sizeof(sShared), 0);
+	FriendlySize(uSaved, sSaved, sizeof(sSaved), 0);
+	printf("%s is shared. Without that, the processes would need %s more.", sShared, sSaved);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static void KillCommand(const char *sArguments)
@@ -578,6 +614,10 @@ bool CommandShell::Execute(const char *sLine)
 	else if(IsCommand(sCommand, "Path", &sArguments))
 	{
 		this->PathCommand(sArguments);
+	}
+	else if(strcmpi(sCommand, "Libs") == 0)
+	{
+		ListLibrariesCommand();
 	}
 	else if(strcmpi(sCommand, "Ps") == 0)
 	{

@@ -17,6 +17,7 @@ namespace ImageBuilder
             For cd and usb, the contents of the directories are combined into the root of the image. They must have:
               kernel.bin           The kernel, which the boot loader starts.
               apps\shell.bxe       The shell, which the boot loader puts on disk X:.
+              system\libraries\tedios.bxl   The library that the shell uses, also for disk X:.
               boot\cdboot.bin      For a CD: its boot loader, CDBoot.asm.
               boot\diskboot.bin    For a USB stick: its boot loader, DiskBoot.asm.
 

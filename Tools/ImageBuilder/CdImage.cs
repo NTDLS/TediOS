@@ -52,7 +52,7 @@ namespace ImageBuilder
             _bootFile = files.GetFile(BootFilePath);
             _sectorCount = PlaceFiles();
             _image = new byte[_sectorCount * SectorSize];
-            BootLoader.SetFiles(_bootFile, SectorSize, files.GetFile(ImageFiles.KernelPath), files.GetFile(ImageFiles.ShellPath));
+            BootLoader.SetFiles(_bootFile, SectorSize, files.GetFile(ImageFiles.KernelPath), [.. ImageFiles.BootFilePaths.Select(files.GetFile)]);
         }
 
         /// <summary>Gives every directory and then every file its sectors. Returns how many the CD has.</summary>

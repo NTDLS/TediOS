@@ -23,7 +23,13 @@ bool KillProcess(uint uId);
 bool ShowProcess(uint uId);	//Brings its console to the front, Alt+F1 goes back to the shell. False if there is no such application.
 uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount);		//All of them, also those that did not fit.
 uint GetProcessId(void);
-bool IsWindowApplication(const char *sPath);	//The file is an application with windows, for a desktop: APPLICATIONFLAG_WINDOWS.
+bool IsWindowApplication(const char *sPath);	//The file is an application with windows, for a desktop: BINARYFLAG_WINDOWS.
+
+//Why an application did not start, to put after its name: "was built for another version of TediOS". uResult is what RunApplication() or
+//	StartApplication() returned. The text is replaced by the next call.
+const char *StartErrorText(uint uResult);
+
+uint ListLibraries(LIBRARYINFO *pOut, uint uMaxCount);	//The libraries in memory. Returns how many, also those that did not fit.
 
 //The file that this application was loaded from, like "C:\APPS\FILEMAN.BXE".
 const char *GetApplicationPath(void);
