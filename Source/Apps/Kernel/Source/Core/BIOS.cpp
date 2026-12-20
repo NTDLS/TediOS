@@ -35,6 +35,7 @@
 extern "C" void BIOSCode(void);
 extern "C" void BIOSCodeEnd(void);
 extern "C" void BIOSInterrupt(void);
+extern "C" void BIOSKernelSpace(void);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -43,6 +44,8 @@ static void RunBIOSCode(byte uInterrupt, BIOSREGS *pRegs)
 {
 	memcpy(PhysicalToPointer(BIOS_CODE_ADDRESS), (const void *)BIOSCode, (uintptr_t)BIOSCodeEnd - (uintptr_t)BIOSCode);
 	*(byte *)PhysicalToPointer(BIOS_CODE_ADDRESS + ((uintptr_t)BIOSInterrupt - (uintptr_t)BIOSCode)) = uInterrupt;
+	*(uintptr_t *)PhysicalToPointer(BIOS_CODE_ADDRESS + ((uintptr_t)BIOSKernelSpace - (uintptr_t)BIOSCode))
+		= PointerToPhysical(Paging_KernelSpace());
 	memcpy(PhysicalToPointer(BIOS_REGS_ADDRESS), pRegs, sizeof(BIOSREGS));
 
 	((void (*)(void))(uintptr_t)BIOS_CODE_ADDRESS)(); //The start of memory is mapped at its own address.

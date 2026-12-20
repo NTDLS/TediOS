@@ -35,7 +35,7 @@ says it in words. Paths are complete, like `C:\Folder\File.txt`; a backslash at 
 | 13 | `MSG_WRITE` | uint handle, block of bytes (at most 65,536) | nothing |
 | 14 | `MSG_CLOSE` | uint handle, bool keep | nothing |
 | 15 | `MSG_HASH` | string path | 20 bytes, the SHA1 of the file |
-| 16 | `MSG_SYSTEM` | nothing | uint SYSCALL_VERSION, string address, uint CPUs, uint memory, uint memory used, uint milliseconds since the start, uint clients |
+| 16 | `MSG_SYSTEM` | nothing | uint SYSCALL_VERSION, string address, uint CPUs, 8 bytes memory, 8 bytes memory used, uint milliseconds since the start, uint clients |
 
 A disk type is 1 for a hard disk, 2 for a CD and 3 for the boot disk. An entry is: string name, uint attributes (1 used,
 2 folder, 4 read-only), uint size (0 for folders), then the times it was created and modified, 8 bytes each: `ushort`

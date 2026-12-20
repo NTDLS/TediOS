@@ -28,7 +28,6 @@
 
 #define ENTRIES_PER_TABLE	512u
 #define TABLE_SPAN			(ENTRIES_PER_TABLE * MEMORY_PAGE_SIZE) //2 MB, what a table of the last level covers.
-#define DIRECTORY_SPAN		(ENTRIES_PER_TABLE * TABLE_SPAN) //1 GB, a table of the third level.
 #define FIRST_LEVEL_SHIFT	39		//The bits of an address from here up are the entry in the first table.
 #define PAGE_SHIFT			12
 #define LEVEL_BITS			9
@@ -40,21 +39,15 @@
 //Devices can be at any physical address, also where programs have their heap. So they get an address of their own.
 #define DEVICE_ADDRESS		PROGRAM_WINDOWS_LIMIT
 
-#define HEAP_DIRECTORY		(PROGRAM_HEAP_ADDRESS / DIRECTORY_SPAN)
-#define HEAP_FIRST_TABLE	((PROGRAM_HEAP_ADDRESS % DIRECTORY_SPAN) / TABLE_SPAN)
-#define HEAP_TABLES			((PROGRAM_WINDOWS_LIMIT - PROGRAM_HEAP_ADDRESS) / TABLE_SPAN) //With those of the windows.
+#define HEAP_ENTRY			(PROGRAM_HEAP_ADDRESS >> FIRST_LEVEL_SHIFT) //In the first table. Also has the windows.
 #define IMAGE_TABLE			(PROGRAM_LOAD_ADDRESS / TABLE_SPAN)
-
-#if PROGRAM_WINDOWS_ADDRESS != PROGRAM_HEAP_LIMIT
-	#error "The windows must be right after the heap, Paging_FreeSpace() frees both."
-#endif
 
 #if PROGRAM_LOAD_ADDRESS % TABLE_SPAN != 0 || PROGRAM_LIMIT_ADDRESS - PROGRAM_LOAD_ADDRESS != TABLE_SPAN || IMAGE_TABLE >= ENTRIES_PER_TABLE
 	#error "The program image must have exactly one page table, in the first GB."
 #endif
 
-#if HEAP_DIRECTORY < 1 || HEAP_DIRECTORY != (PROGRAM_WINDOWS_LIMIT - 1) / DIRECTORY_SPAN
-	#error "The heap and the windows must be in one GB, and not in the one of the program image."
+#if HEAP_ENTRY < 1 || HEAP_ENTRY != ((PROGRAM_WINDOWS_LIMIT - 1) >> FIRST_LEVEL_SHIFT) || PROGRAM_WINDOWS_LIMIT % (1ull << FIRST_LEVEL_SHIFT)
+	#error "The heap and the windows must have an entry of the first table for themselves: nothing in it is shared."
 #endif
 
 static PAGEENTRY *pKernelSpace = NULL; //The first table.
@@ -109,6 +102,21 @@ static PAGEENTRY *GetEntry(PAGEENTRY *pSpace, uintptr_t uAddress, bool bCreate)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Is all of it memory, so that one large page can be used?
+static bool IsLargeMemory(uintptr_t uAddress)
+{
+	for(uint uPage = 0; uPage < ENTRIES_PER_TABLE; uPage++)
+	{
+		if(!Mem->IsMemory(uAddress + (uPage * MEMORY_PAGE_SIZE)))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool Paging_Install(void)
 {
 	if(!(pKernelSpace = (PAGEENTRY *)Mem->AllocPage(0)))
@@ -118,9 +126,15 @@ bool Paging_Install(void)
 
 	//MemoryManager keeps the physical memory below PROGRAM_HEAP_ADDRESS. Large pages where they fit, but not at the start:
 	//	the first page stays away, and the first 2 MB have the memory of the old video modes and the BIOS.
-	for(uintptr_t uAddress = MEMORY_PAGE_SIZE; uAddress < Mem->MPI.uTotal; )
+	const uintptr_t uEnd = Mem->EndAddress();
+	for(uintptr_t uAddress = MEMORY_PAGE_SIZE; uAddress < uEnd; )
 	{
-		const bool bLarge = (uAddress % TABLE_SPAN) == 0 && Mem->MPI.uTotal - uAddress >= TABLE_SPAN;
+		const bool bLarge = (uAddress % TABLE_SPAN) == 0 && IsLargeMemory(uAddress);
+		if(!bLarge && !Mem->IsMemory(uAddress))
+		{
+			uAddress += MEMORY_PAGE_SIZE; //The hole for the devices.
+			continue;
+		}
 		PAGEENTRY *pEntry = GetLevelEntry(pKernelSpace, uAddress, bLarge ? PAGE_SHIFT + LEVEL_BITS : PAGE_SHIFT, true);
 		if(!pEntry)
 		{
@@ -153,9 +167,10 @@ PAGEENTRY *Paging_KernelSpace(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint GetFreeMemory(void)
+//What programs can get, in bytes.
+static ui64 GetFreeMemory(void)
 {
-	uint uFreeBytes = (Mem->Pages.uCount - Mem->Pages.uUsed) * Mem->Pages.uSize;
+	const ui64 uFreeBytes = (Mem->Pages.uCount - Mem->Pages.uHardware - Mem->Pages.uUsed) * Mem->Pages.uSize;
 	return (uFreeBytes > KERNEL_RESERVE) ? uFreeBytes - KERNEL_RESERVE : 0;
 }
 
@@ -184,10 +199,9 @@ PAGEENTRY *Paging_CreateSpace(uintptr_t uImageEndAddress)
 		return NULL;
 	}
 
-	//Its own tables: one of the first two levels, two of the third for the GB of the image and of the heap, and one for the
-	//	pages of the image.
-	PAGEENTRY *pTables[5];
-	for(uint uTable = 0; uTable < 5; uTable++)
+	//Its own tables: one of each level, for the image. Those of the heap and the windows are made when they are needed.
+	PAGEENTRY *pTables[4];
+	for(uint uTable = 0; uTable < 4; uTable++)
 	{
 		if(!(pTables[uTable] = (PAGEENTRY *)Mem->AllocPage(0)))
 		{
@@ -201,20 +215,17 @@ PAGEENTRY *Paging_CreateSpace(uintptr_t uImageEndAddress)
 	PAGEENTRY *pSpace = pTables[0];
 	PAGEENTRY *pGigabytes = pTables[1];
 	PAGEENTRY *pFirstGigabyte = pTables[2];
-	PAGEENTRY *pHeapGigabyte = pTables[3];
 
 	//Copies of what the kernel has, so the kernel parts are shared. Where the heap goes, the kernel has nothing.
 	const PAGEENTRY *pKernelGigabytes = TableOf(pKernelSpace[0]);
 	memcpy(pSpace, pKernelSpace, MEMORY_PAGE_SIZE);
 	memcpy(pGigabytes, pKernelGigabytes, MEMORY_PAGE_SIZE);
 	memcpy(pFirstGigabyte, TableOf(pKernelGigabytes[0]), MEMORY_PAGE_SIZE);
-	memcpy(pHeapGigabyte, TableOf(pKernelGigabytes[HEAP_DIRECTORY]), MEMORY_PAGE_SIZE);
 	pSpace[0] = PointerToPhysical(pGigabytes) | PAGE_TABLE;
 	pGigabytes[0] = PointerToPhysical(pFirstGigabyte) | PAGE_TABLE;
-	pGigabytes[HEAP_DIRECTORY] = PointerToPhysical(pHeapGigabyte) | PAGE_TABLE;
 
 	//The kernel memory under the program goes away in this copy, the program pages take its place.
-	pFirstGigabyte[IMAGE_TABLE] = PointerToPhysical(pTables[4]) | PAGE_TABLE;
+	pFirstGigabyte[IMAGE_TABLE] = PointerToPhysical(pTables[3]) | PAGE_TABLE;
 
 	if(!MapProgramPages(pSpace, PROGRAM_LOAD_ADDRESS, uImageEndAddress)
 		|| !MapProgramPages(pSpace, PROGRAM_LIMIT_ADDRESS - PROGRAM_STACK_SIZE, PROGRAM_LIMIT_ADDRESS))
@@ -226,16 +237,24 @@ PAGEENTRY *Paging_CreateSpace(uintptr_t uImageEndAddress)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Frees the pages that these table entries point to.
-static void FreePages(PAGEENTRY *pEntries, uint uCount)
+//Frees a table and everything under it. uLevelShift is as in GetLevelEntry().
+static void FreeTable(PAGEENTRY *pTable, uint uLevelShift)
 {
-	for(uint uEntry = 0; uEntry < uCount; uEntry++)
+	for(uint uEntry = 0; uEntry < ENTRIES_PER_TABLE; uEntry++)
 	{
-		if(pEntries[uEntry] & PAGE_PRESENT)
+		if(!(pTable[uEntry] & PAGE_PRESENT))
 		{
-			Mem->Free(PhysicalToPointer(pEntries[uEntry] & PAGE_ADDRESS_MASK));
+			continue;
+		}
+		if(uLevelShift > PAGE_SHIFT)
+		{
+			FreeTable(TableOf(pTable[uEntry]), uLevelShift - LEVEL_BITS);
+		}
+		else{
+			Mem->Free(PhysicalToPointer(pTable[uEntry] & PAGE_ADDRESS_MASK));
 		}
 	}
+	Mem->Free(pTable);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -244,23 +263,12 @@ void Paging_FreeSpace(PAGEENTRY *pSpace)
 {
 	PAGEENTRY *pGigabytes = TableOf(pSpace[0]);
 	PAGEENTRY *pFirstGigabyte = TableOf(pGigabytes[0]);
-	PAGEENTRY *pHeapGigabyte = TableOf(pGigabytes[HEAP_DIRECTORY]);
 
-	PAGEENTRY *pImage = TableOf(pFirstGigabyte[IMAGE_TABLE]);
-	FreePages(pImage, ENTRIES_PER_TABLE);
-	Mem->Free(pImage);
-
-	PAGEENTRY *pHeap = &pHeapGigabyte[HEAP_FIRST_TABLE];
-	for(uint uTable = 0; uTable < HEAP_TABLES; uTable++)
+	FreeTable(TableOf(pFirstGigabyte[IMAGE_TABLE]), PAGE_SHIFT);
+	if(pSpace[HEAP_ENTRY] & PAGE_PRESENT)
 	{
-		if(pHeap[uTable] & PAGE_PRESENT)
-		{
-			FreePages(TableOf(pHeap[uTable]), ENTRIES_PER_TABLE);
-		}
+		FreeTable(TableOf(pSpace[HEAP_ENTRY]), FIRST_LEVEL_SHIFT - LEVEL_BITS); //And the windows.
 	}
-	FreePages(pHeap, HEAP_TABLES); //The tables themselves.
-
-	Mem->Free(pHeapGigabyte);
 	Mem->Free(pFirstGigabyte);
 	Mem->Free(pGigabytes);
 	Mem->Free(pSpace);
@@ -275,7 +283,8 @@ uintptr_t Paging_GrowHeap(PAGEENTRY *pSpace, uintptr_t *pHeapEnd, uint uPages)
 		return 0;
 	}
 
-	if(uPages * MEMORY_PAGE_SIZE > GetFreeMemory())
+	//With the tables: one for every 2 MB, and what is above them.
+	if(((ui64)uPages + uPages / ENTRIES_PER_TABLE + 4) * MEMORY_PAGE_SIZE > GetFreeMemory())
 	{
 		return 0;
 	}
@@ -395,9 +404,9 @@ void *Paging_MapDevice(uintptr_t uPhysicalAddress, uint uBytes)
 void *Paging_MapRegisters(uintptr_t uPhysicalAddress)
 {
 	const uintptr_t uPage = uPhysicalAddress & PAGE_ADDRESS_MASK;
-	if(uPage < Mem->MPI.uTotal || (uPage >= PROGRAM_HEAP_ADDRESS && uPage < DEVICE_ADDRESS + DEVICE_MAX_BYTES))
+	if(uPage >= PROGRAM_HEAP_ADDRESS || Mem->IsMemory(uPage))
 	{
-		return NULL; //Memory, the heap of programs or the other devices are there.
+		return NULL; //Memory is there, or the heap of programs and the other devices.
 	}
 	PAGEENTRY *pEntry = GetEntry(pKernelSpace, uPage, true);
 	if(!pEntry)

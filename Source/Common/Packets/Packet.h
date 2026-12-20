@@ -52,6 +52,7 @@ public:
 	bool PutBool(bool bValue) { return this->PutByte(bValue ? 1 : 0); }
 	bool PutUShort(ushort uValue);
 	bool PutUInt(uint uValue);
+	bool PutUInt64(ui64 uValue);
 	bool PutString(const char *sText);					//NULL is "".
 	bool PutBlock(const void *pData, uint uBytes);		//Its size, then the bytes.
 	bool PutBytes(const void *pData, uint uBytes);		//Only the bytes: the reader must know how many.

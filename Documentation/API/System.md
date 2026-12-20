@@ -15,7 +15,7 @@
 Use `malloc()` when the size comes from outside, like a file, and tell the user when there is not enough. Use `new` for objects.
 
 Every address is a multiple of 16 (`BLOCK_ALIGNMENT` in `Heap.cpp`). The heap grows by at least 64 KB (`MIN_GROW_PAGES`, 16 pages) and does
-not give memory back to the kernel until the program ends. It can be 384 MB.
+not give memory back to the kernel until the program ends. It can use all the memory that the PC has, and one block can be as large as that.
 
 ## Ending
 
@@ -33,9 +33,11 @@ not give memory back to the kernel until the program ends. It can be 384 MB.
 
 | Member | Meaning |
 |---|---|
-| `Physical.uBase`, `uExtended`, `uShadow`, `uTotal`, `uUnreserved` | What the BIOS reports, in bytes |
+| `Physical.uBase`, `uExtended`, `uShadow`, `uTotal`, `uUnreserved` | What the BIOS reports, in bytes. `uExtended` is everything above 1 MB, also above 4 GB |
 | `Status.uBytesTotal`, `uBytesUsed`, `uBytesFree` | What the kernel gives out |
-| `uPageCount`, `uUsedPages`, `uManagerPages`, `uPageSize` | The same in pages of `MEMORY_PAGE_SIZE` (4096) bytes |
+| `uPageCount`, `uUsedPages`, `uManagerPages`, `uPageSize` | The same in pages of `uPageSize` (128) bytes |
+
+The bytes are `ui64`: a PC can have more than 4 GB.
 
 ```cpp
 #include "../../../Common/Program/API.h"

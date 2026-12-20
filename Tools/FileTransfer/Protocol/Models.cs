@@ -18,7 +18,7 @@ namespace FileTransfer.Protocol
         public bool IsReadOnly => Attributes.HasFlag(RemoteAttributes.ReadOnly);
     }
 
-    public sealed record RemoteSystem(uint SysCallVersion, string Ip, uint Cpus, uint MemoryBytes, uint MemoryUsedBytes,
+    public sealed record RemoteSystem(uint SysCallVersion, string Ip, uint Cpus, long MemoryBytes, long MemoryUsedBytes,
         TimeSpan Uptime, uint Clients);
 
     /// <summary>The server said no: Code says why, Message says it in words.</summary>

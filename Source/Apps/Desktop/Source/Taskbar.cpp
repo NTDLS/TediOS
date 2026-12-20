@@ -9,6 +9,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
+#include "../../../Common/Imaging/Icons.h"
 #include "Desktop.h"
 #include "TOSVersion.H"
 
@@ -18,11 +19,29 @@
 #define COLOR_TASKBAR_LINE	RGB(80, 96, 120)
 #define BUTTON_TOP			4
 #define BUTTON_HEIGHT		(TASKBAR_HEIGHT - 2 * BUTTON_TOP)
-#define TASK_WIDTH			64
+#define COLOR_TASKBAR_HOT	RGB(58, 72, 92)		//Behind the icon, with the mouse on it.
+#define COLOR_TASKBAR_PRESSED	RGB(84, 102, 128)
+#define TASK_WIDTH			40
+#define TASK_ICON_SIZE		24
 #define CLOCK_WIDTH			80
 #define MAX_BUTTON_WIDTH	180
 #define GAP					4
 #define MAX_WINDOWS			64		//That the taskbar looks at.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void MenuButton::OnPaint(Painter *pPainter)
+{
+	const Image *pIcon = Icons::Get("TaskButton", TASK_ICON_SIZE);
+	if(!pIcon)
+	{
+		Button::OnPaint(pPainter);
+		return;
+	}
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight,
+		this->IsPressed() ? COLOR_TASKBAR_PRESSED : this->IsMouseOver() ? COLOR_TASKBAR_HOT : COLOR_TASKBAR);
+	pPainter->DrawImage((this->iWidth - pIcon->Width()) / 2, (this->iHeight - pIcon->Height()) / 2, pIcon);
+}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

@@ -30,7 +30,7 @@ CR4_PAE		EQU 0x20
 
 SECTION .text
 
-global BIOSCode, BIOSCodeEnd, BIOSInterrupt
+global BIOSCode, BIOSCodeEnd, BIOSInterrupt, BIOSKernelSpace
 
 ; extern "C" void BIOSCode(void)
 [BITS 64]
@@ -44,6 +44,12 @@ BIOSCode:
 	pushfq
 	cli
 	mov [abs LOW(saved_rsp)], rsp
+	; The page tables of a program can be above 4 GB, where 32-bit code can not turn paging on again. Those of the kernel are
+	; below it, and have everything that is needed here.
+	mov rax, cr3
+	mov [abs LOW(saved_space)], rax
+	mov rax, [abs LOW(BIOSKernelSpace)]
+	mov cr3, rax
 	sgdt [abs LOW(saved_gdt)]
 	sidt [abs LOW(saved_idt)]
 	lgdt [abs LOW(bios_gdtr)]
@@ -58,7 +64,7 @@ compatible_32:
 	mov es, ax
 	mov ss, ax
 	mov eax, cr3
-	mov [LOW(saved_cr3)], eax		; The page tables are below 4 GB.
+	mov [LOW(saved_cr3)], eax		; Those of the kernel.
 	mov eax, cr0
 	mov [LOW(saved_cr0)], eax
 	and eax, 0x7FFFFFFF				; Paging off. This code is at the same address with and without it.
@@ -161,6 +167,8 @@ protected_32:
 long_64:
 	lgdt [abs LOW(saved_gdt)]
 	lidt [abs LOW(saved_idt)]
+	mov rax, [abs LOW(saved_space)]
+	mov cr3, rax
 	mov rsp, [abs LOW(saved_rsp)]
 	popfq							; Enables interrupts again, if they were.
 	pop r15
@@ -191,6 +199,8 @@ real_idt:							; The interrupt table of real mode is at address 0.
 
 ALIGN 8
 saved_rsp	dq 0
+saved_space	dq 0					; CR3 of the program or the kernel that calls the BIOS.
+BIOSKernelSpace	dq 0				; "BIOS.cpp" puts it here.
 saved_cr0	dd 0
 saved_cr3	dd 0
 saved_cr4	dd 0

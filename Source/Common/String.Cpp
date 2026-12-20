@@ -856,11 +856,11 @@ char *FormatDString(char *sOut, int iMaxSz, const char *sIn)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //With whole numbers only: the kernel uses this too, and it must not use the FPU.
-char *FriendlySize(uint uFileSize, char *sOut, int iMaxOut, int iDecimalPlaces)
+char *FriendlySize(ui64 uFileSize, char *sOut, int iMaxOut, int iDecimalPlaces)
 {
-	static const char *sUnits[] = { "B", "KB", "MB", "GB" }; //A uint does not go further than 4 GB.
+	static const char *sUnits[] = { "B", "KB", "MB", "GB", "TB" };
 	uint uUnit = 0;
-	while(uUnit < 3 && (uFileSize >> (uUnit * 10)) >= 1024)
+	while(uUnit < 4 && (uFileSize >> (uUnit * 10)) >= 1024)
 	{
 		uUnit++;
 	}
@@ -875,8 +875,8 @@ char *FriendlySize(uint uFileSize, char *sOut, int iMaxOut, int iDecimalPlaces)
 		iPlaces++;
 	}
 	const ui64 uHalf = uShift ? ((ui64)1 << (uShift - 1)) : 0;
-	uint uWhole = uFileSize >> uShift;
-	uint uDecimals = (uint)((((ui64)(uFileSize - (uWhole << uShift)) * uScale) + uHalf) >> uShift);
+	uint uWhole = (uint)(uFileSize >> uShift);
+	uint uDecimals = (uint)((((uFileSize - ((ui64)uWhole << uShift)) * uScale) + uHalf) >> uShift);
 	if(uDecimals >= uScale) //Rounded up to the next whole number.
 	{
 		uDecimals -= uScale;

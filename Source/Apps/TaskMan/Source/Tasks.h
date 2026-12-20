@@ -49,8 +49,8 @@ public:
 	int Cpus(void) const { return this->iCpus; }
 	int CpuLoad(int iCpu) const { return this->iLoads[iCpu]; }	//Thousandths.
 	int Load(void) const;				//Of all of them.
-	uint MemoryUsed(void) const { return this->Memory.Status.uBytesUsed; }
-	uint MemoryTotal(void) const { return this->Memory.Status.uBytesTotal; }
+	ui64 MemoryUsed(void) const { return this->Memory.Status.uBytesUsed; }
+	ui64 MemoryTotal(void) const { return this->Memory.Status.uBytesTotal; }
 
 	static bool BringToFront(const TASK *pTask);
 	static bool End(const TASK *pTask);

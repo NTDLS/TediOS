@@ -67,6 +67,7 @@ namespace FileTransfer.Protocol
         public bool Bool() => Byte() != 0;
         public ushort UShort() => BinaryPrimitives.ReadUInt16LittleEndian(Take(2));
         public uint UInt() => BinaryPrimitives.ReadUInt32LittleEndian(Take(4));
+        public ulong UInt64() => BinaryPrimitives.ReadUInt64LittleEndian(Take(8));
         public byte[] Bytes(int count) => Take(count).ToArray();
         public ReadOnlySpan<byte> Block() => Take(checked((int)UInt()));
         public string String() => Encoding.Latin1.GetString(Block());

@@ -11,7 +11,8 @@
         its memory like that: the processor remembers only so many pages, and large ones go a longer way.
 
     What is in an address space:
-        - Physical memory is mapped at its own address, for the kernel only.
+        - Physical memory is mapped at its own address, for the kernel only. What is not memory is not mapped: PCs with more than
+            3 GB have a hole for their devices below 4 GB, and the rest of their memory above that.
         - The first page is not mapped at all, to catch the use of NULL pointers.
         - The image and stack of the program are at PROGRAM_LOAD_ADDRESS, and its heap is at PROGRAM_HEAP_ADDRESS.
             Both are backed by any free physical pages. The unused space between the image and the stack is not
@@ -27,6 +28,7 @@
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
+#include "BSOD.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -36,8 +38,16 @@ typedef uintptr_t PAGEENTRY; //Of a table of any level.
 //	is mapped at its own address, so both are the same number. Use these anyway, only they need to know that.
 inline void *PhysicalToPointer(uintptr_t uPhysicalAddress) { return (void *)uPhysicalAddress; }
 inline uintptr_t PointerToPhysical(const volatile void *pMemory) { return (uintptr_t)pMemory; }
-//For a device that reads and writes memory by itself. Those that we have only take 32 bits.
-inline uint DeviceAddress(const volatile void *pMemory) { return (uint)PointerToPhysical(pMemory); }
+//For a device that reads and writes memory by itself. Those that we have only take 32 bits, so their memory must be below 4 GB.
+//	malloc() gives out the lowest memory first: what a driver takes while the kernel starts always is.
+inline uint DeviceAddress(const volatile void *pMemory)
+{
+	if(PointerToPhysical(pMemory) >> 32)
+	{
+		BSOD("The memory for a device is above 4 GB!");
+	}
+	return (uint)PointerToPhysical(pMemory);
+}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

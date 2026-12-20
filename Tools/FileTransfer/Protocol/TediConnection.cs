@@ -257,7 +257,7 @@ namespace FileTransfer.Protocol
         public async Task<RemoteSystem> GetSystemAsync(CancellationToken cancel = default)
         {
             var r = await RequestAsync(MessageType.System, null, cancel);
-            return new RemoteSystem(r.UInt(), r.String(), r.UInt(), r.UInt(), r.UInt(),
+            return new RemoteSystem(r.UInt(), r.String(), r.UInt(), (long)r.UInt64(), (long)r.UInt64(),
                 TimeSpan.FromMilliseconds(r.UInt()), r.UInt());
         }
 

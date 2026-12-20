@@ -80,7 +80,7 @@ typedef struct _tag_Ap_Start_Data {	//ApStartData in "ApStart.asm".
 	ushort uIdtLimit;
 	uintptr_t uIdtBase;
 	uint uCr0;
-	uint uCr3;				//The CPU is still in 32-bit mode then, so the page tables must be below 4 GB.
+	uint uCr3;				//Of the kernel, its page tables are below 4 GB: the CPU is still in 32-bit mode then.
 	uint uCr4;
 	uint uEfer;
 	uintptr_t uStack;

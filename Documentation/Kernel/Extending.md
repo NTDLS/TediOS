@@ -66,7 +66,7 @@ a cast, so that only one place knows where the memory is:
 |---|---|
 | `PhysicalToPointer(uPhysicalAddress)` | Memory that the BIOS or a table of the hardware points at |
 | `PointerToPhysical(pMemory)` | The entry of a page table, CR3 |
-| `DeviceAddress(pMemory)` | A buffer that a device reads or writes by itself. 32 bits, that is all the devices take |
+| `DeviceAddress(pMemory)` | A buffer that a device reads or writes by itself. 32 bits, that is all the devices take: allocate it when the driver starts, so that it is below 4 GB |
 
 ## A new network card
 

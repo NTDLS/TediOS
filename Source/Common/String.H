@@ -73,7 +73,7 @@ int GetNextToken(const char *sBuf, int iBufSz, char *sOutToken, int iMaxTokSz, i
 char *ReverseString(char *sBuf, int iBufSz);
 char *FormatIString(char *sOut, int iMaxSz, const char *sIn);
 char *FormatDString(char *sOut, int iMaxSz, const char *sIn);
-char *FriendlySize(uint uFileSize, char *sOut, int iMaxOut, int iDecimalPlaces);
+char *FriendlySize(ui64 uFileSize, char *sOut, int iMaxOut, int iDecimalPlaces);
 char *FormatNumeric(char *sOut, int iMaxSz, double dValue, int iDecimalPlaces);
 char *FormatNumeric(char *sOut, int iMaxSz, int iValue);
 char *PadLeft(char *sBuffer, const char cPadWith, int iPadTo);

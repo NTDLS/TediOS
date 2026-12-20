@@ -4,8 +4,9 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Desktop: the desktop, with icons and a taskbar. The taskbar shows the windows of the programs that Desktop started,
-        and those that they started, like from the command line of Cmd. "Task" at its left opens a menu with the shortcuts of AppData\Desktop\Menu, "Run..." to
-        start a program by its name, and "Exit" to end Desktop and the programs on it. CTRL+C does not end it.
+        and those that they started, like from the command line of Cmd. The round button at its left, Task,
+        opens a menu with the shortcuts of AppData\Desktop\Menu, "Run..." to start a program by its name, and "Exit" to
+        end Desktop and the programs on it. CTRL+C does not end it.
         See Documentation/Guide/Desktop.md.
 
     Background  The whole screen above the taskbar, below every other window, with the icons of
@@ -108,6 +109,14 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The button that opens the menu: the icon TaskButton, without a frame. With its text if the icon is not there.
+class MenuButton : public Button {
+protected:
+	virtual void OnPaint(Painter *pPainter);
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 //The button of one window on the taskbar.
 class TaskButton : public Button {
 public:
@@ -157,7 +166,7 @@ private:
 	void OnWindowButton(Component *pSender);
 	void OnTick(Component *pSender);
 
-	Button Task;
+	MenuButton Task;
 	ContextMenu Menu;
 	Label Clock;
 	Timer Ticker;

@@ -49,7 +49,7 @@ marked and interrupted. Each ends on its way back to the program, never in the m
 stay whole. The last one wakes whoever waits for the program. This also works for a program that never makes a system call.
 
 **Address spaces.** Every process has its own page tables. The kernel part is the same in all of them, with tables that are made at the start,
-so that a change is seen everywhere. Each program is at 0x200000, and has its heap at 0xC0000000. A switch only loads the address space when the
+so that a change is seen everywhere. Each program is at 0x200000, and has its heap at 0x8000000000. A switch only loads the address space when the
 process changes.
 
 ## Waiting

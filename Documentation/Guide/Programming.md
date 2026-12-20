@@ -83,8 +83,8 @@ A `static` object inside a function is also not supported.
 | The program, with its global data | From 0x200000 | 1.9 MB at most |
 | The stack of `ProgramMain()` | Below 0x400000 | 64 KB |
 | The stack of a thread | On the heap | 64 KB, or what `CreateThread()` is given |
-| The heap | From 0xC0000000 | Up to 384 MB, as much as the PC has |
-| The pixels of its windows | From 0xD8000000 | 128 MB for all of them |
+| The heap | From 0x8000000000 (512 GB) | As much as the PC has, up to 256 GB |
+| The pixels of its windows | From 0xC000000000 | As much as the PC has |
 
 - Put large things on the heap: `malloc()` or `new`. An array of 32 KB on the stack is too much.
 - `malloc()` returns `NULL` when there is no memory. `new` never does: the program ends with a message instead.
@@ -97,7 +97,8 @@ See [Memory and system](../API/System.md).
 
 Programs are 64-bit: a pointer has 8 bytes, and a `uint` has 4.
 
-- An address never goes into a `uint` or an `int`. Use a pointer, or `uintptr_t` when it has to be a number.
+- An address never goes into a `uint` or an `int`: what `malloc()` returns is always above 4 GB. Use a pointer, or `uintptr_t` when it has to be a number.
+- A mask for a size or an address must be as wide as it is: `~15u` has 32 bits, and clears the upper half. Use `~(size_t)15`.
 - No `long`, and no `l` at the end of a number: `16u`, not `16ul`. A `long` has 8 bytes here and 4 in Windows, so use `int` or `ui64`.
 - Do not add a negative number to a pointer as a `uint`: `p + (uA - uB)` goes 4 GB too far when `uB` is larger. Use `int` for what can be negative.
 - A structure in a file, on the network or for hardware has no pointers, `size_t` or `uintptr_t` in it.

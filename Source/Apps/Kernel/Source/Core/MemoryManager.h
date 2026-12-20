@@ -33,7 +33,7 @@
 #define MEMORY_PAGE_ATTRIB_USED			0x0001u //Pages that are allocated.
 #define MEMORY_PAGE_ATTRIB_ENDOFCHAIN	0x0002u //Pages that are the tail of a "chain" of pages.
 #define MEMORY_PAGE_ATTRIB_MANAGER		0x0004u //Pages that are used by the memory manager itsself.
-#define MEMORY_PAGE_ATTRIB_HARDWARE		0x0010u //Pages that are reserved by various peices of hardware.
+#define MEMORY_PAGE_ATTRIB_HARDWARE		0x0010u //Not memory, or the BIOS needs it. Mostly the hole for the devices, below 4 GB.
 #define MEMORY_PAGE_ATTRIB_POTECTED		0x0020u
 #define MEMORY_PAGE_ATTRIB_PROGRAM		0x0040u //Pages that are in use by a program.
 #define MEMORY_PAGE_ATTRIB_RESERVED_3	0x0080u //Reserved
@@ -42,7 +42,9 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Generic Memory Manager Defines:
 
-#define MAX_MEMORY                  4294967296u // Max memory supported by the OS.
+#define MAX_MEMORY         PROGRAM_HEAP_ADDRESS // Memory from here up is not used, programs have their heap there.
+#define BOOT_MAPPED_MEMORY      0x100000000ull // What can be used before Paging_Install(), see Start.asm.
+#define SEARCH_LIMIT                0xC0000000u // SearchForUpperLimit() stops here, devices can be above it.
 #define BASE_MEMORY_ADDRESS            4194304u // Base of the manager memory (4 megabyte barrier).
 #define SHADOW_RAM                      393216u // 384k Shadow RAM.
 #define BIOS_AND_VIDEO_MEMORY_START   0x0a0000u //  (655,360) - BIOS & Video physical memory position on a PC.
@@ -65,10 +67,11 @@ extern ushort _end;  //Imported from the linker script.
 
 typedef struct _tag_Memory_Manager_Info {
 	byte *uAttribs;		//Array of page attributes.
-	uint uUsed;			//The number of pages that have been allocated (count of non-free pages).
-	uint uCount;		//The total number of memory manager pages (([Total Mamory] - [Kernel Reserved]) / [Allocation Granularity]).
+	uint uUsed;			//The number of pages that have been allocated, without those of uHardware.
+	uint uCount;		//The pages from the base to the end of the memory, with the holes in it.
+	uint uHardware;		//How many of them are in the holes (MEMORY_PAGE_ATTRIB_HARDWARE).
 	uint uManagerPages;	//The number of pages reserved my the memory manager for its internal use.
-	uint uSize;			//Number of bytes in each page.
+	size_t uSize;		//Number of bytes in each page.
 	uintptr_t uBaseAddress;	//The base address for all allocations.
 } MEMORYMANAGERPAGES, *LPMEMORYMANAGERPAGES;
 
@@ -95,12 +98,15 @@ public:
 	//	pages of AllocPage().
 	void *AllocPages(uint uPages, uint uAttributes);
 
+	bool IsMemory(uintptr_t uPhysicalAddress) const;	//Or is it a device, or nothing at all?
+	uintptr_t EndAddress(void) const;	//Where the last memory ends.
+
 	MEMORYPHYSICALINFO MPI;
 	MEMORYMANAGERPAGES Pages;
 
 private:
 	int PortByteExch(int iPort);
-	void *ProtectRange(uint uStartAddress, uint uLength);
+	void SetRange(ui64 uStart, ui64 uEnd, bool bUsable);
 	uint FindFree(uint uRequired, uint uAlignment);
 
 	void *Alloc(size_t uBytes, uint uAttributes);

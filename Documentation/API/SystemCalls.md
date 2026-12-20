@@ -295,10 +295,10 @@ The addresses have 8 bytes, the others 4.
 | `PROGRAM_LOAD_ADDRESS` | 0x00200000 | Where a program is in memory. The same as in `link.ld` |
 | `PROGRAM_LIMIT_ADDRESS` | 0x00400000 | Where its area ends |
 | `PROGRAM_STACK_SIZE` | 0x00010000 | The stack, at the top of that area |
-| `PROGRAM_HEAP_ADDRESS` | 0xC0000000 | Where the heap starts. Below it, the kernel has the memory of the PC |
-| `PROGRAM_HEAP_LIMIT` | 0xD8000000 | Where it ends |
-| `PROGRAM_WINDOWS_ADDRESS` | 0xD8000000 | Where the pixels of its windows start |
-| `PROGRAM_WINDOWS_LIMIT` | 0xE0000000 | Where they end |
+| `PROGRAM_HEAP_ADDRESS` | 0x8000000000 (512 GB) | Where the heap starts. Below it, the kernel has the memory of the PC |
+| `PROGRAM_HEAP_LIMIT` | 0xC000000000 | Where it ends |
+| `PROGRAM_WINDOWS_ADDRESS` | 0xC000000000 | Where the pixels of its windows start |
+| `PROGRAM_WINDOWS_LIMIT` | 0x10000000000 | Where they end |
 | `MEMORY_PAGE_SIZE` | 4096 | |
 
 ## Structures and constants
