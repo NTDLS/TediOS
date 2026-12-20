@@ -66,6 +66,7 @@ Everything about the kernel can be skipped when writing a program.
 | [Files](../API/Files.md), [Disks](../API/Disks.md) | `File`, `FileSystem`, the physical disks |
 | [Programs](../API/Programs.md) | Arguments, starting other programs, variables, paths |
 | [Threads](../API/Threads.md) | Threads, `Mutex`, `Event`, atomic functions |
+| [Settings](../API/Settings.md), [Preferences](../API/Preferences.md) | What one program keeps, and what all programs share |
 | [Memory and system](../API/System.md) | The heap, `Exit()`, the memory of the PC |
 | [Time](../API/Time.md) | The clock and waiting |
 | [Network](../API/Network.md) | TCP, UDP, names, ping |

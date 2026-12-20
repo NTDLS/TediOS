@@ -25,7 +25,7 @@ extern "C" int ProgramMain(void)
 | `GetDate(&Date)` | A `SystemDate`: `Year`, `Month` (1 to 12), `Date` (1 to 31), `Day` (0 is Sunday) |
 | `GetTickCount()` | Milliseconds since the PC started. Starts again at 0 after 49 days: only use the difference of two |
 | `Sleep(uMilliseconds)` | Waits without using the CPU. `false` if Ctrl+C ended it early |
-| `PrintTime()`, `PrintDate()` | Prints them, like the shell does |
+| `PrintTime()`, `PrintDate()` | Prints them, like the shell does. The time is as the user wants to see it, see [Preferences](Preferences.md) |
 
 The time is the one of the clock of the PC, without a time zone. It can not be set. `WAIT_FOREVER` is for timeouts, not for `Sleep()`.
 

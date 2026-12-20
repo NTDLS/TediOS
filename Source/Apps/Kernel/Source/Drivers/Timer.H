@@ -3,7 +3,7 @@
 #define _TIMER_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The system timer (IRQ0), 1,000 times a second.
+    The system timer (IRQ0), 1,000 times a second, and the time.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -14,6 +14,7 @@
 void TimerHandler(struct regs *r);
 bool Timer_Install(void);
 uint GetTickCount(void);			//Milliseconds since the start. Starts over after 49 days, compare differences.
+uint MicrosecondsUntil(uint uTick);	//Until GetTickCount() returns this value. 0 if it already did, and never more than a second.
 void Sleep(uint uMilliSeconds);		//Waits for at least this time, and lets other threads run meanwhile when it can.
 void Delay(uint uMilliSeconds);		//Waits for at least this time without letting anything else run.
 void Timer_SetBiosRate(bool bBios);	//18.2 times a second as the BIOS has it, or back to 1,000. For BIOS.cpp.

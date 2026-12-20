@@ -103,6 +103,11 @@ too, with `fxsave`, and programs may use it.
 The timer interrupts every millisecond. `GetTickCount()` comes from the time stamp counter of the CPU, measured against the timer at the start: Hyper-V
 leaves out most interrupts while the CPU halts, so a clock that counted them ran ten times too slow. Counting is only for a CPU without that counter.
 
+**Waits that end on time** use the timer of the local APIC of the first CPU as an alarm. `Scheduler::Wait()` and `Tick()` set it for the next thread
+whose time is up (`Smp::SetAlarm()`), so the thread wakes up in the right millisecond, and an idle computer gets no extra interrupts. With only the
+timer chip, `Sleep(1)` took 16 ms in Hyper-V. A program that drew its picture in less than a millisecond and then waited for the rest of it was much
+slower than one that needed longer: Demo3D went from 290 to 985 pictures per second with the alarm. Without an APIC, the timer chip ends the waits.
+
 `Sleep()` waits without using the CPU. `Delay()` is the loop for drivers that need a few microseconds.
 
 ## Several CPUs
@@ -130,7 +135,7 @@ Ctrl+C in their inner loops, and that would crowd the first CPU.
   smaller, that is needed.
 - During a call of the video BIOS the first CPU takes no interrupts of the others, which go on running programs.
 
-Without ACPI tables or with one CPU, the APIC is not used.
+Without ACPI tables, the APIC is not used. With one CPU, only its alarm is, see [Time](#time).
 
 ## Threads of programs
 

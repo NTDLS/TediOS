@@ -10,6 +10,7 @@
 #include "../../STDLib.H"
 #include "../../String.H"
 #include "../../sprintf.H"
+#include "Preferences.h"
 #include "Time.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -51,40 +52,15 @@ void GetDate(SystemDate *pOut)
 	SysCall(SYS_TIME_GETDATE, (uintptr_t)pOut);
 }
 
+//The way that the user wants to see it, see Preferences.h.
 void PrintTime(void)
 {
-    SystemTime ST;
-
-    SysCall(SYS_TIME_GETTIME, (uintptr_t)&ST);
-
-    if(ST.Hour < 10) printf("0");
-	if((ST.Hour % 12) == 0)
-    {
-		printf("%d", 12);
-    }
-	else{
-        printf("%d", ST.Hour % 12);
-     }
-    printf(":");
-
-    if(ST.Minute < 10)
-    {
-        printf("0");
-    }
-    printf("%d", ST.Minute);
-    printf(":");
-
-    if(ST.Second < 10)
-    {
-        printf("0");
-    }
-    printf("%d", ST.Second);
-
-	if (ST.Hour >= 12)
-    {
-		printf(" PM ");
-    }
-	else printf(" AM ");
+	SystemTime Time;
+	GetTime(&Time);
+	const Preferences Prefs;
+	char sTime[PREFERENCES_TIME_SIZE];
+	Prefs.FormatTime(&Time, true, sTime, sizeof(sTime));
+	printf("%s", sTime);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

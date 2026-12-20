@@ -5,8 +5,8 @@
 /*
     Installs TediOS on a disk, so that the PC can start from it: "Install [disk]", the default is C:.
         - The programs go to the folder Apps of the disk, which is created if needed. The shell is one of them.
-        - The folder System, with everything in it like the icons, goes to System of the disk. Only its AUTOEXEC.BAT and
-          Associations.yaml stay as they are if they are there: those are the user's.
+        - The folder System, with everything in it like the icons, goes to System of the disk. Only its AUTOEXEC.BAT,
+          Associations.yaml and Preferences.yaml stay as they are if they are there: those are the user's.
         - The folder AppData, with what programs start with like the shortcuts of Desktop, goes to AppData of the disk.
           Only the files that are not there yet: the others are the user's now.
         - The kernel goes to \KERNEL.BIN.
@@ -29,10 +29,11 @@
 #define APPS_FOLDER			"Apps"
 #define SYSTEM_FOLDER		"System"
 #define APPDATA_FOLDER		"AppData"
-#define STARTUP_FILE		"AUTOEXEC.BAT"	//In SYSTEM_FOLDER, see the shell.
-#define ASSOCIATIONS_FILE	"Associations.yaml"	//In SYSTEM_FOLDER, see FileAssociations.h.
 #define KERNEL_FILE			"KERNEL.BIN"
 #define BOOT_FILE			"boot\\DISKBOOT.BIN"
+
+//The files of SYSTEM_FOLDER that are the user's.
+static const char * const gKeep[] = { "AUTOEXEC.BAT", "Associations.yaml", "Preferences.yaml" };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -177,8 +178,20 @@ static bool CopyPrograms(const char *sSourceFolder, const char *sTargetFolder)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static bool IsKept(const char *sName)
+{
+	for(uint uFile = 0; uFile < sizeof(gKeep) / sizeof(gKeep[0]); uFile++)
+	{
+		if(strcmpi(sName, gKeep[uFile]) == 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 //Copies a folder with all files and folders in it. The target folder is created if needed. Counts the files.
-//bKeep: files that are there already stay as they are. STARTUP_FILE and ASSOCIATIONS_FILE always do.
+//bKeep: files that are there already stay as they are. Those of gKeep always do.
 static bool CopyFolder(const char *sSourceFolder, const char *sTargetFolder, uint *pFiles, bool bKeep)
 {
 	SYSFILEINFO Existing;
@@ -206,8 +219,7 @@ static bool CopyFolder(const char *sSourceFolder, const char *sTargetFolder, uin
 				return false;
 			}
 		}
-		else if((bKeep || strcmpi(Info.sName, STARTUP_FILE) == 0 || strcmpi(Info.sName, ASSOCIATIONS_FILE) == 0)
-			&& FileSystem::GetFileInfo(sTarget, &Existing))
+		else if((bKeep || IsKept(Info.sName)) && FileSystem::GetFileInfo(sTarget, &Existing))
 		{
 			continue;
 		}

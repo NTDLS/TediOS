@@ -190,11 +190,12 @@ namespace Scheduler {
 	//Writes every thread to the serial log: what it waits for and in which system call. Scroll Lock does this.
 	void DumpThreads(void);
 
-	//For the interrupt and system call handlers. Tick() for every millisecond on the first CPU, TickCpu() for the timer
-	//	of another CPU.
+	//For the interrupt and system call handlers. Tick() for every millisecond on the first CPU, AlarmRang() for its alarm,
+	//	and TickCpu() for the timer of another CPU.
 	void EnterInterrupt(void);
 	void LeaveInterrupt(void);
 	void Tick(void);
+	void AlarmRang(void);
 	void TickCpu(void);
 	void ReturnToProgram(void);	//Switches if a thread waits. Only on the way back to a program.
 }

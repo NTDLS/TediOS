@@ -39,6 +39,8 @@ static THREAD *gAllThreads;
 static SPINLOCK gAllLock;
 static bool gRunning;
 static WAITQUEUE gSleepQueue;		//Nobody wakes it, only the timeouts.
+static bool gAlarmSet;				//Smp::SetAlarm() was called for gAlarmTime, and that has not come yet.
+static uint gAlarmTime;
 static uint gNextThreadId = 1;
 
 //The ready threads, see Scheduler.h. The lock also covers each switch: Schedule() takes it, and the thread that runs
@@ -563,6 +565,17 @@ static void Unwait(THREAD *pThread)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Makes sure that Tick() runs at this time, however few interrupts of the timer chip arrive. Interrupts must be off.
+static void SetAlarm(uint uTime)
+{
+	if(!gAlarmSet || (int)(uTime - gAlarmTime) < 0)
+	{
+		gAlarmSet = true;
+		gAlarmTime = uTime;
+		Smp::SetAlarm(MicrosecondsUntil(uTime));
+	}
+}
+
 uint Scheduler::Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterruptible)
 {
 	if(!CanWait())
@@ -593,6 +606,10 @@ uint Scheduler::Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterru
 
 	pThread->bTimed = (uTimeout != WAIT_FOREVER);
 	pThread->uWakeTime = GetTickCount() + uTimeout;
+	if(pThread->bTimed)
+	{
+		SetAlarm(pThread->uWakeTime);
+	}
 	pThread->bInterruptible = bInterruptible;
 	pThread->uWakeReason = 0;
 	pThread->uState = THREAD_BLOCKED;
@@ -780,7 +797,7 @@ void Scheduler::LeaveInterrupt(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Every millisecond, from the timer interrupt on the first CPU: wakes the threads whose time is up. Only the first CPU
+//Every millisecond, from the timer interrupt on the first CPU, and at each alarm: wakes the threads whose time is up. Only the first CPU
 //	blocks threads and wakes them, so the other CPUs never change these.
 void Scheduler::Tick(void)
 {
@@ -789,14 +806,33 @@ void Scheduler::Tick(void)
 		return;
 	}
 	const uint uNow = GetTickCount();
+	if((int)(uNow - gAlarmTime) >= 0)
+	{
+		gAlarmSet = false; //It was set before there was an APIC, or it is late.
+	}
+	bool bNext = false;
+	uint uNext = 0;
 	for(THREAD *pThread = gAllThreads; pThread; pThread = pThread->pNextOfAll)
 	{
-		if(pThread->uState == THREAD_BLOCKED && pThread->bTimed && (int)(uNow - pThread->uWakeTime) >= 0)
+		if(pThread->uState != THREAD_BLOCKED || !pThread->bTimed)
+		{
+			continue;
+		}
+		if((int)(uNow - pThread->uWakeTime) >= 0)
 		{
 			Unwait(pThread);
 			pThread->uWakeReason = WAKE_TIMEOUT;
 			MakeReady(pThread, true);
 		}
+		else if(!bNext || (int)(pThread->uWakeTime - uNext) < 0)
+		{
+			bNext = true;
+			uNext = pThread->uWakeTime;
+		}
+	}
+	if(bNext)
+	{
+		SetAlarm(uNext);
 	}
 
 	//A program that used up its time makes way for the others, or for the kernel: it moves to an idle CPU, if there is
@@ -806,6 +842,14 @@ void Scheduler::Tick(void)
 	{
 		pCpu->bSwitchWanted = true;
 	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The alarm can come a moment early, or after the longest time that it can wait. Then Tick() sets it again.
+void Scheduler::AlarmRang(void)
+{
+	gAlarmSet = false;
+	Tick();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

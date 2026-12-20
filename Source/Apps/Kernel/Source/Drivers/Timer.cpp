@@ -3,11 +3,12 @@
 #define _TIMER_C_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The system timer (IRQ0). It interrupts every millisecond and wakes the threads whose wait is over.
+    The system timer (IRQ0). It interrupts every millisecond and wakes the threads whose wait is over. Hyper-V delivers only
+        about one in ten of these interrupts while the CPU halts, so the scheduler also sets an alarm for the next thread,
+        see Smp::SetAlarm().
 
     The time itself comes from the time stamp counter of the CPU, which counts at a fixed rate that is measured against
-        the timer chip at the start. Counting the interrupts is not enough: Hyper-V delivers only about one in ten of them
-        while the CPU halts. Counting them is only the fallback for a CPU without a time stamp counter.
+        the timer chip at the start. Counting the interrupts is only the fallback for a CPU without a time stamp counter.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -42,13 +43,9 @@ static void ReadTsc(uint *pLow, uint *pHigh)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint GetTickCount(void)
+//The milliseconds since the start, and how much of the next one has passed, in counts of the time stamp counter. Only with one.
+static uint ReadTime(uint *pCounts)
 {
-	if(!guTscPerMs)
-	{
-		return guInterrupts;
-	}
-
 	const uint uFlags = Irq_Save();
 	uint uLow, uHigh;
 	ReadTsc(&uLow, &uHigh);
@@ -70,11 +67,33 @@ uint GetTickCount(void)
 		uHigh -= uStepHigh + uBorrow2;
 	}
 
-	uint uMs, uRemainder;
-	__asm__ ("divl %4" : "=a" (uMs), "=d" (uRemainder) : "a" (uLow), "d" (uHigh), "rm" (guTscPerMs));
+	uint uMs;
+	__asm__ ("divl %4" : "=a" (uMs), "=d" (*pCounts) : "a" (uLow), "d" (uHigh), "rm" (guTscPerMs));
 	const uint uResult = guBaseMs + uMs;
 	Irq_Restore(uFlags);
 	return uResult;
+}
+
+uint GetTickCount(void)
+{
+	uint uCounts;
+	return guTscPerMs ? ReadTime(&uCounts) : guInterrupts;
+}
+
+uint MicrosecondsUntil(uint uTick)
+{
+	uint uCounts = 0;
+	const int iLeft = (int)(uTick - (guTscPerMs ? ReadTime(&uCounts) : guInterrupts));
+	if(iLeft <= 0)
+	{
+		return 0;
+	}
+	if(iLeft > 1000)
+	{
+		return 1000000;
+	}
+	const uint uPassed = guTscPerMs ? (uint)((ui64)uCounts * 1000 / guTscPerMs) : 0; //Rounded down, so that it is not too early.
+	return (uint)iLeft * 1000 - uPassed;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

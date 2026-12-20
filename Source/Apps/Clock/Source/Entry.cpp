@@ -143,8 +143,9 @@ private:
 		SystemTime Time;
 		GetTime(&Time);
 		this->Face.SetTime(&Time);
-		char sTime[16];
-		snprintf(sTime, sizeof(sTime), "%02d:%02d:%02d", Time.Hour, Time.Minute, Time.Second);
+		this->Prefs.Refresh();
+		char sTime[PREFERENCES_TIME_SIZE];
+		this->Prefs.FormatTime(&Time, true, sTime, sizeof(sTime));
 		this->Digital.SetText(sTime);
 	}
 
@@ -152,6 +153,7 @@ private:
 	ClockFace Face;
 	Label Digital;
 	Timer Ticker;
+	Preferences Prefs;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

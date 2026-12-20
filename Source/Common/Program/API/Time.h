@@ -11,7 +11,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void PrintTime(void);
+void PrintTime(void);				//As the user wants to see it, see Preferences.h.
 void PrintDate(void);
 void GetTime(SystemTime *pOut);		//The time of the clock of the computer.
 void GetDate(SystemDate *pOut);

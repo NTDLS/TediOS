@@ -113,7 +113,7 @@ static byte gApicIds[MAX_CPUS];
 static uint gFound;
 static uint gIoApics[IOAPIC_MAX];
 static uint gIoApicCount;
-static uint gTimerCount;			//Counts of the APIC timer in TIMER_PERIOD milliseconds.
+static uint gCountsPerMs;			//Of the APIC timer. 0 until it is measured.
 static volatile uint gStartingCpu;
 static volatile uint gFlushesLeft;	//The CPUs that FlushOthers() waits for.
 
@@ -238,7 +238,7 @@ uint Smp::FoundCpus(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//How far the APIC timer counts in TIMER_PERIOD milliseconds. It counts at the same speed on every CPU.
+//How far the APIC timer counts in a millisecond. It counts at the same speed on every CPU.
 static void CalibrateTimer(void)
 {
 	WriteApic(APIC_TIMER_DIVIDE, 0x3); //Divided by 16.
@@ -258,10 +258,18 @@ static void CalibrateTimer(void)
 	const uint uCounted = 0xFFFFFFFF - ReadApic(APIC_TIMER_CURRENT);
 	WriteApic(APIC_TIMER_INITIAL, 0);
 
-	gTimerCount = (uCounted / CALIBRATE_TIME) * TIMER_PERIOD;
-	if(gTimerCount < 1000)
+	gCountsPerMs = uCounted / CALIBRATE_TIME;
+	if(gCountsPerMs < 200)
 	{
-		gTimerCount = 1000;
+		gCountsPerMs = 200;
+	}
+}
+
+void Smp::SetAlarm(uint uMicroseconds)
+{
+	if(gCountsPerMs)
+	{
+		WriteApic(APIC_TIMER_INITIAL, (uint)((ui64)uMicroseconds * gCountsPerMs / 1000) + 1); //Writing 0 would stop it.
 	}
 }
 
@@ -284,7 +292,7 @@ static void ApEntry(void)
 	WriteApic(APIC_LVT_LINT1, APIC_MASKED);
 	WriteApic(APIC_TIMER_DIVIDE, 0x3);
 	WriteApic(APIC_LVT_TIMER, APIC_PERIODIC | APIC_TIMER_VECTOR);
-	WriteApic(APIC_TIMER_INITIAL, gTimerCount);
+	WriteApic(APIC_TIMER_INITIAL, gCountsPerMs * TIMER_PERIOD);
 
 	Scheduler::RunCpu(); //Does not return.
 }
@@ -312,6 +320,8 @@ bool Smp::EnableApic(void)
 	//The first CPU keeps getting the interrupts of the PIC through LINT0, as the BIOS set it up.
 	WriteApic(APIC_SVR, APIC_ENABLED | APIC_SPURIOUS_VECTOR);
 	WriteApic(APIC_TPR, TPR_NORMAL);
+	CalibrateTimer();
+	WriteApic(APIC_LVT_TIMER, APIC_TIMER_VECTOR); //Once each time, see SetAlarm().
 	return true;
 }
 
@@ -319,12 +329,11 @@ bool Smp::EnableApic(void)
 
 uint Smp::Start(void)
 {
-	if(gFound < 2 || !EnableApic())
+	if(!EnableApic() || gFound < 2)
 	{
 		return 1;
 	}
 	const uint uFirstId = ReadApic(APIC_ID) >> 24;
-	CalibrateTimer();
 
 	//Paging and the tables of the kernel, as this CPU has them. Only the stack differs per CPU.
 	memcpy(PhysicalToPointer(AP_START_ADDRESS), (const void *)ApStartCode, (uintptr_t)ApStartCodeEnd - (uintptr_t)ApStartCode);
@@ -390,7 +399,13 @@ void Smp::HandleInterrupt(uint uVector)
 	switch(uVector)
 	{
 		case APIC_TIMER_VECTOR:
-			Scheduler::TickCpu();
+			if(Scheduler::Cpu()->uIndex == 0)
+			{
+				Scheduler::AlarmRang();
+			}
+			else{
+				Scheduler::TickCpu();
+			}
 			break;
 		case VMBUS_VECTOR:
 			VMBus::HandleInterrupt();

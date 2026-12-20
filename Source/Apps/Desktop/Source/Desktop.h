@@ -167,6 +167,7 @@ private:
 	void SetButtonCount(uint uCount);
 	bool IsStarted(uint uProgramId);
 	void UpdateClock(void);
+	void PlaceRight(void);			//The clock, and the shortcuts at its left.
 
 	//The shortcuts of AppData\Desktop\Taskbar.
 	void LoadShortcuts(void);
@@ -193,6 +194,8 @@ private:
 	IconButton Task;
 	ContextMenu Menu;
 	Label Clock;
+	int iClockWidth;
+	Preferences Prefs;
 	Timer Ticker;
 	RunForm Run;
 

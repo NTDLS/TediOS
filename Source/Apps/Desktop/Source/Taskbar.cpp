@@ -26,7 +26,8 @@
 #define TASKBAR_ICON_SIZE	24
 #define SHORTCUT_WIDTH		32
 #define MENU_INTERVAL		2000	//Milliseconds between looks at the files of the menu.
-#define CLOCK_WIDTH			80
+#define CLOCK_WIDTH			80		//Wider if the format of the time needs it.
+#define CLOCK_MARGIN		8
 #define MAX_BUTTON_WIDTH	180
 #define GAP					4
 #define MAX_WINDOWS			64		//That the taskbar looks at.
@@ -136,7 +137,7 @@ Taskbar::Taskbar(void)
 	this->Clock.SetAutoSize(false);
 	this->Clock.SetTextAlign(TEXTALIGN_CENTER);
 	this->Clock.SetForeColor(COLOR_WINDOW);
-	this->Clock.SetBounds(this->Width() - CLOCK_WIDTH, (TASKBAR_HEIGHT - LINE_HEIGHT) / 2, CLOCK_WIDTH, LINE_HEIGHT);
+	this->iClockWidth = CLOCK_WIDTH;
 	this->Clock.SetAnchor(ANCHOR_TOP | ANCHOR_RIGHT);
 	this->Add(&this->Clock);
 	this->LoadShortcuts();
@@ -243,7 +244,7 @@ void Taskbar::Refresh(void)
 
 	this->SetButtonCount(uShown);
 	const int iLeft = GAP + TASK_WIDTH + 2 * GAP;
-	const int iRoom = this->Width() - CLOCK_WIDTH - (int)this->uShortcutCount * SHORTCUT_WIDTH - GAP - iLeft;
+	const int iRoom = this->Width() - this->iClockWidth - (int)this->uShortcutCount * SHORTCUT_WIDTH - GAP - iLeft;
 	int iWidth = uShown ? (iRoom / (int)uShown) - GAP : 0;
 	iWidth = (iWidth > MAX_BUTTON_WIDTH) ? MAX_BUTTON_WIDTH : iWidth;
 	for(uint uIndex = 0; uIndex < uShown; uIndex++)
@@ -265,7 +266,6 @@ void Taskbar::LoadShortcuts(void)
 	this->pShortcutEntries = DesktopFiles::ReadEntries(sFolder, TASKBAR_ICON_SIZE, &this->uShortcutEntries);
 
 	const uint uCount = (this->uShortcutEntries > MAX_SHORTCUTS) ? MAX_SHORTCUTS : this->uShortcutEntries;
-	const int iLeft = this->Width() - CLOCK_WIDTH - (int)uCount * SHORTCUT_WIDTH;
 	while(this->uShortcutCount < uCount)
 	{
 		DesktopEntry *pEntry = &this->pShortcutEntries[this->uShortcutCount];
@@ -273,11 +273,22 @@ void Taskbar::LoadShortcuts(void)
 		pButton->SetText(pEntry->sLabel);
 		pButton->SetIcon(pEntry->pIcon);
 		pButton->SetTag(pEntry);
-		pButton->SetBounds(iLeft + (int)this->uShortcutCount * SHORTCUT_WIDTH, BUTTON_TOP, SHORTCUT_WIDTH, BUTTON_HEIGHT);
 		pButton->SetAnchor(ANCHOR_TOP | ANCHOR_RIGHT);
 		pButton->Click.Add(this, &Taskbar::OnShortcut);
 		this->pShortcuts[this->uShortcutCount++] = pButton;
 		this->Add(pButton);
+	}
+	this->PlaceRight();
+}
+
+void Taskbar::PlaceRight(void)
+{
+	const int iClock = this->Width() - this->iClockWidth;
+	this->Clock.SetBounds(iClock, (TASKBAR_HEIGHT - LINE_HEIGHT) / 2, this->iClockWidth, LINE_HEIGHT);
+	for(uint uIndex = 0; uIndex < this->uShortcutCount; uIndex++)
+	{
+		this->pShortcuts[uIndex]->SetBounds(iClock - (int)(this->uShortcutCount - uIndex) * SHORTCUT_WIDTH, BUTTON_TOP, SHORTCUT_WIDTH,
+			BUTTON_HEIGHT);
 	}
 }
 
@@ -525,9 +536,19 @@ void Taskbar::UpdateClock(void)
 {
 	SystemTime Time;
 	GetTime(&Time);
-	char sClock[16];
-	snprintf(sClock, sizeof(sClock), "%02d:%02d", Time.Hour, Time.Minute);
+	this->Prefs.Refresh();
+	char sClock[PREFERENCES_TIME_SIZE];
+	this->Prefs.FormatTime(&Time, false, sClock, sizeof(sClock));
 	this->Clock.SetText(sClock);
+
+	const int iNeeded = Painter::TextWidth(sClock) + 2 * CLOCK_MARGIN;
+	const int iWidth = (iNeeded > CLOCK_WIDTH) ? iNeeded : CLOCK_WIDTH;
+	if(iWidth != this->iClockWidth)
+	{
+		this->iClockWidth = iWidth;
+		this->PlaceRight();
+		this->Refresh(); //The buttons of the windows have more room now, or less.
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -12,8 +12,10 @@
     Device interrupts still come from the 8259 PIC, and only to the first CPU. Each other CPU has the timer of its local
         APIC, for time slices. CPUs wake each other with an inter-processor interrupt when there is work.
 
-    Without the table, or with one CPU, none of this is used, and the local APIC only passes on the PIC. Except in Hyper-V:
-        its messages also come through the local APIC.
+    The timer of the local APIC of the first CPU is an alarm: it interrupts once, when the next thread must wake up. Also
+        with one CPU.
+
+    Without the table none of this is used, and the local APIC only passes on the PIC.
 
     The BIOS can have used the I/O APIC in place of the PIC. DropBiosInterrupts() turns that off.
 */
@@ -23,7 +25,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define APIC_TIMER_VECTOR		0xF0	//The timer of another CPU.
+#define APIC_TIMER_VECTOR		0xF0	//The alarm of the first CPU, or the timer of another one.
 #define APIC_WAKE_VECTOR		0xF1	//Another CPU has work for it.
 #define APIC_STOP_VECTOR		0xF2	//The blue screen: halt.
 #define APIC_FLUSH_VECTOR		0xF3	//Forget the page table entries: the first CPU has removed some.
@@ -36,6 +38,10 @@ namespace Smp {
 	bool EnableApic(void);		//Turns the local APIC of the first CPU on, if it is not yet. False if there is none.
 	uint Start(void);			//Starts the other CPUs, before the first program. Returns how many CPUs run.
 	uint FoundCpus(void);
+
+	//Calls Scheduler::Tick() once after this time, instead of the last alarm. Only on the first CPU. Nothing without an APIC:
+	//	the timer chip still calls it.
+	void SetAlarm(uint uMicroseconds);
 
 	void HandleInterrupt(uint uVector); //APIC_*_VECTOR, from IRQ_Handler().
 	void Wake(uint uApicId);

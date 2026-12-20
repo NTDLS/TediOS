@@ -18,6 +18,7 @@ Every program gets this library. Nothing has to be named in its `Build.bat`.
 | [Programs](Programs.md) | Arguments, starting programs, `PipedProgram`, variables, paths |
 | [Threads](Threads.md) | `CreateThread()`, `Mutex`, `MutexGuard`, `Event`, atomic functions |
 | [Settings](Settings.md) | `AppSettings`: settings and best times on the disk |
+| [Preferences](Preferences.md) | `Preferences`: what all programs share, like how the time is shown |
 | [Memory and system](System.md) | `malloc()`, `new`, `Exit()`, `Reboot()` |
 | [Time](Time.md) | The clock, `Sleep()` |
 | [Network](Network.md) | `Network`, `TcpConnection`, `TcpListener`, `UdpSocket` |

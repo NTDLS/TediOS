@@ -28,7 +28,7 @@ extern "C" int ProgramMain(void)
 | `Save()` | Writes all of them, and makes the folder the first time. `false` if that was not possible |
 | `AppSettings::GetPath(sProgramName, sFile, sPath)` | The path of another file of that folder, like `C:\AppData\Solitaire\Cards.png`. `sPath` has room for `PROGRAM_MAX_PATH` |
 
-Every program has a folder of its own, also when two of them need the same file.
+Every program has a folder of its own, also when two of them need the same file. What all programs share is in [Preferences](Preferences.md).
 
 | Constant | Value | Meaning |
 |---|---|---|

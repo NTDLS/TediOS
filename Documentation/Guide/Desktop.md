@@ -78,6 +78,8 @@ It works when it is released, and not together with another key.
 The taskbar has a button for each window of the programs that Desktop started, and of those that they started, like from
 the command line of Cmd. A click activates the window, minimizes it when it is active, and shows it again when it is minimized.
 
+The clock shows the time like `shortTime` in [`System\Preferences.yaml`](../API/Preferences.md), and follows a change within a second.
+
 At the left of the clock are the shortcuts of `AppData\Desktop\Taskbar`, up to 16, in the order of their names. One click opens one. Desktop looks at the
 folder every second, so a shortcut that is copied there or deleted shows at once. Task Manager comes with TediOS.
 

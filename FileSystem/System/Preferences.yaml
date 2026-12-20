@@ -1,0 +1,11 @@
+# The settings of the user for all programs. The settings of one program are in AppData\<program>.
+# Programs see a change at once, or the next time that they start.
+
+# How the time is shown, as in C#. Everything else is shown as it is here.
+#   hh or h    The hour from 1 to 12, with or without a zero in front
+#   HH or H    The hour from 0 to 23
+#   mm or m    The minutes
+#   ss or s    The seconds
+#   tt         AM or PM
+shortTime: hh:mm tt
+longTime: hh:mm:ss tt

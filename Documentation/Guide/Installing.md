@@ -53,7 +53,7 @@ PC.
 |---|---|---|
 | The programs | `\Apps` | Replaced |
 | The icons and other files of `System` | `\System` | Replaced |
-| `AUTOEXEC.BAT` and `Associations.yaml` | `\System` | Kept: they are yours |
+| `AUTOEXEC.BAT`, `Associations.yaml` and `Preferences.yaml` | `\System` | Kept: they are yours |
 | `AppData` | `\AppData` | Each file that is there is kept: they are yours |
 | The kernel | `\KERNEL.BIN` | Replaced |
 | The boot loader | The space that the disk reserves for it | Replaced. This is done last, so the disk only starts TediOS when everything is there |
@@ -80,9 +80,12 @@ Programs are in a folder `Apps` on each disk. The `PATH` starts as `C:\Apps;D:\A
 |---|---|
 | `C:\System\AUTOEXEC.BAT` | [What runs at the start](Shell.md#autoexecbat). It starts `desktop`: remove that line to get the shell |
 | `C:\System\Associations.yaml` | [Which program opens which file](../Libraries/Associations.md) |
+| `C:\System\Preferences.yaml` | [What all programs share](../API/Preferences.md), like how the time is shown |
 | `C:\AppData\Browser` | [The browser](Programs.md#browser): settings, bookmarks, history and downloads |
 | `C:\AppData\Scheduler` | [The scheduler](Programs.md#scheduler): the tasks and the log |
 | `C:\AppData\WebServ` | [The web server](Programs.md#webserv): its settings, the site and the log |
 | `C:\AppData\SshServ` | [The SSH server](Programs.md#sshserv): its settings, password, keys and log |
 | `C:\AppData\GuestBook` | [The guest book](Programs.md#webserv) of the web server: its messages |
 | `C:\AppData\Desktop` | [The icons of the desktop and its menu](Desktop.md) |
+
+`System` has what all programs share, and `AppData` has a folder for what belongs to one program.

@@ -118,9 +118,13 @@ The compiler checks the values of `printf()` against the format.
 | What | Where |
 |---|---|
 | Programs | `\Apps` |
-| What comes with TediOS, for all programs | `\System`. `FindSystemFile("System\\Icons", sPath)` finds it on the right disk |
-| The settings and the other files of a program | `\AppData\<Name>`, a folder for each program. Desktop and the games do this |
+| What one program uses: its settings, scores, pictures and logs | `\AppData\<Name>`, a folder for each program, see [Settings](../API/Settings.md) |
+| What several programs use: icons, [associations](../Libraries/Associations.md), [preferences](../API/Preferences.md) | `\System`. `FindSystemFile("System\\Icons", sPath)` finds it on the right disk |
 | The files of the user | Where the user wants: use the [file dialogs](../Forms/Dialogs.md#openfiledialog-and-savefiledialog) |
+
+**One program: `AppData`. More than one: `System`.** A program never reads or writes in the `AppData` folder of another one. When a second program
+needs a setting, move it to `System\Preferences.yaml`. When a second program needs a file that has to be different for each, like the cards of the
+card games, each has its own copy.
 
 A program can run from the CD, which can not be written. Handle that as an error, and go on.
 

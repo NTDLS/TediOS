@@ -154,8 +154,8 @@ private:
 		this->Progress.SetValue((this->uTicks * 2) % 101);
 		SystemTime Time;
 		GetTime(&Time);
-		char sTime[16];
-		snprintf(sTime, sizeof(sTime), "%02d:%02d:%02d", Time.Hour, Time.Minute, Time.Second);
+		char sTime[PREFERENCES_TIME_SIZE];
+		this->Prefs.FormatTime(&Time, true, sTime, sizeof(sTime));
 		this->Status.SetPanelText(this->iTimePanel, sTime);
 	}
 
@@ -347,6 +347,7 @@ private:
 	ContextMenu DropMenu;
 	Timer Ticker;
 	uint uTicks;
+	Preferences Prefs;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
