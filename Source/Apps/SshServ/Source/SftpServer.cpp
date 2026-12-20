@@ -367,6 +367,19 @@ SftpServer::OPEN *SftpServer::GetHandle(bool bFile)
 	return pFound;
 }
 
+SftpServer::OPEN *SftpServer::FindWritten(const char *sPath)
+{
+	for(uint uOpen = 0; uOpen < this->uOpenCount; uOpen++)
+	{
+		OPEN *pFound = &this->pOpen[uOpen];
+		if(pFound->bUsed && pFound->bWrite && strcmpi(pFound->sPath, sPath) == 0)
+		{
+			return pFound;
+		}
+	}
+	return NULL;
+}
+
 SftpServer::OPEN *SftpServer::NewHandle(const char *sPath)
 {
 	uint uOpen = 0;
@@ -687,6 +700,8 @@ void SftpServer::OnSetStat(bool bHandle)
 	{
 		return;
 	}
+	//WinSCP says the path of a file that it still has open, which TediOS does not change by its path.
+	pFile = bHandle ? pFile : this->FindWritten(sPath);
 	const uint uWhich = this->Reader.Number();
 	const uint uSize = (uWhich & ATTR_SIZE) ? this->GetLong() : 0;
 	this->Reader.Bytes(((uWhich & ATTR_OWNER) ? 8 : 0) + ((uWhich & ATTR_MODE) ? 4 : 0) + ((uWhich & ATTR_TIME) ? 4 : 0));

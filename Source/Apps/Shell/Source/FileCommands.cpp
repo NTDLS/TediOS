@@ -296,7 +296,7 @@ bool FileCommands::RunProgram(const char *sCommand, bool bStart, int *pExitCode)
 		case PROGRAM_EXITED:
 			if(bStart && !bWindows)
 			{
-				printf("\nStarted program %u. Switch %u shows it, Alt+F1 comes back here.", uId, uId);
+				printf("\nStarted process with PID %u. Switch %u, Alt+F1 to swith back.", uId, uId);
 			}
 			break;
 		case PROGRAM_CRASHED: //The kernel has already shown why.

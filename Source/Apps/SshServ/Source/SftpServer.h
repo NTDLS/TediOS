@@ -77,6 +77,7 @@ private:
 
 	bool GetPath(char *sOut);				//The next path, like "C:\Apps". "" is the root. If it is bad, that is the answer.
 	OPEN *GetHandle(bool bFile);			//The same for a handle, NULL if it is bad.
+	OPEN *FindWritten(const char *sPath);	//The file that this client has open for writing, NULL if it has not.
 	OPEN *NewHandle(const char *sPath);		//NULL if there is no memory, which is the answer then.
 	void FreeHandle(OPEN *pOpen);
 	bool WriteAt(OPEN *pOpen, uint uPosition, const void *pData, uint uBytes);

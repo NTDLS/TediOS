@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The command prompt. Reads the commands that the user types and executes them. A command that the shell does not know
-        itself is started as a program, from the current folder or a folder in PATH.
+        itself is started as a process, from the current directory or a directory in PATH.
 
     At the start it runs the commands in C:\System\AUTOEXEC.BAT, like "path C:\Tools;%PATH%". "shell nostartup" does not,
         which is what Cmd starts in its window: that happened already when TediOS started.
@@ -25,7 +25,7 @@
 void CommandShell::DisplayHelp(void)
 {
     printf("\n");
-    printf("Available commands:\n");
+    printf("Shell commands:\n");
     printf("\t Now         : Displays the current date & time.\n");
     printf("\t Date        : Displays the current date.\n");
     printf("\t Time        : Displays the current time.\n");
@@ -36,33 +36,33 @@ void CommandShell::DisplayHelp(void)
     printf("\t Ver         : Displays the OS name & version.\n");
     printf("\t Cls         : Clears the screen.\n");
 
-    printf("\t Dir         : Lists the files in a folder.\n");
-    printf("\t Cd          : Changes the current folder.\n");
-    printf("\t Md, Rd      : Creates or removes a folder.\n");
+    printf("\t Dir         : Lists files in a directory.\n");
+    printf("\t Cd          : Changes the current directory.\n");
+    printf("\t Md, Rd      : Creates or removes a directory.\n");
     printf("\t Type        : Displays a file.\n");
     printf("\t Write       : Creates a text file.\n");
     printf("\t Copy        : Copies a file.\n");
-    printf("\t Move        : Moves or renames a file or folder.\n");
-    printf("\t Ren         : Renames a file or folder.\n");
+    printf("\t Move        : Moves or renames a file or directory.\n");
+    printf("\t Ren         : Renames a file or directory.\n");
     printf("\t Del         : Deletes a file.\n");
 
     printf("\t Set         : Lists, shows or changes variables: Set, Set NAME, Set NAME=value.\n");
-    printf("\t Path        : Shows or sets the folders with programs: Path C:\\Tools;%%PATH%%.\n");
+    printf("\t Path        : Shows or sets the directories with applications: Path C:\\Tools;%%PATH%%.\n");
 
-    printf("\t Start       : Starts a program on its own console and shows its Id: Start Program Arguments.\n");
-    printf("\t Switch      : Shows the console of a program, Alt+F1 comes back: Switch Id.\n");
-    printf("\t Ps          : Lists the programs that run.\n");
-    printf("\t Kill        : Ends a program and those that it runs: Kill Id.\n");
-    printf("\t Wait        : Waits until a program has ended, CTRL+C stops waiting: Wait Id.\n");
+    printf("\t Start       : Starts a process on its own console and shows its process id\n");
+    printf("\t Switch      : Swithces to the console of a process, Alt+F1 comes back.\n");
+    printf("\t Ps          : Lists running processes.\n");
+    printf("\t Kill        : Terminates a process tree.\n");
+    printf("\t Wait        : Waits until a process has ended, CTRL+C stops waiting.\n");
 
-    printf("\t @Crash      : Crashes the shell, to test that the kernel survives.\n");
-    printf("\t @Crash2     : Calculates for a moment, so it runs on another CPU, then crashes the shell.\n");
-
-    printf("\t Reboot      : Reboots the computer.\n");
+    printf("\t Reboot      : Reboots the system.\n");
     printf("\t Exit        : Safely ends your session.\n");
 
-    printf("Anything else starts the program with that name in the current folder or in PATH.\n");
-    printf("%%NAME%% is replaced by the value of the variable. %s runs at the start.\n", STARTUP_FILE);
+    //printf("\t @Crash      : Crashes the shell, to test that the kernel survives.\n");
+    //printf("\t @Crash2     : Calculates for a moment, so it runs on another CPU, then crashes the shell.\n");
+
+    printf("Anything else starts the application with that name in the current directory or in PATH.\n");
+    printf("%%NAME%% is replaced by the value of the variable.");
 }
 
 
@@ -270,7 +270,7 @@ void CommandShell::SetCommand(const char *sArguments)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Path, Path folders, Path ; to clear it.
+//Path, Path directories, Path ; to clear it.
 void CommandShell::PathCommand(const char *sArguments)
 {
 	if(sArguments[0] == '\0')
@@ -282,7 +282,7 @@ void CommandShell::PathCommand(const char *sArguments)
 			Console::PutS(sPath);
 		}
 		else{
-			printf("\nThere is no PATH, programs are only found in the current folder.");
+			printf("\nThere is no PATH, programs are only found in the current directory.");
 		}
 		return;
 	}
@@ -381,14 +381,14 @@ static void KillCommand(const char *sArguments)
 	const uint uId = ReadId(sArguments);
 	if(uId == 0)
 	{
-		printf("\nWhich program? Kill Id, see Ps.");
+		printf("\nUsage: Kill <processId>");
 	}
 	else if(KillProgram(uId))
 	{
-		printf(" - Program %u ends.", uId);
+		printf(" - Process %u terminated.", uId);
 	}
 	else{
-		printf("\nThere is no program %u, see Ps.", uId);
+		printf("\nInvalid process %u.", uId);
 	}
 }
 
@@ -399,11 +399,11 @@ static void SwitchCommand(const char *sArguments)
 	const uint uId = ReadId(sArguments);
 	if(uId == 0)
 	{
-		printf("\nWhich program? Switch Id, see Ps.");
+		printf("\nUsage: Switch <processId>.");
 	}
 	else if(!ShowProgram(uId))
 	{
-		printf("\nThere is no program %u, see Ps.", uId);
+	    printf("\nInvalid process %u.", uId);
 	}
 }
 
@@ -414,7 +414,7 @@ static void WaitCommand(const char *sArguments)
 	const uint uId = ReadId(sArguments);
 	if(uId == 0)
 	{
-		printf("\nWhich program? Wait Id, see Ps.");
+	    printf("\nUsage: Wait <processId>");
 		return;
 	}
 
@@ -423,19 +423,19 @@ static void WaitCommand(const char *sArguments)
 	switch(WaitProgram(uId, WAIT_FOREVER, &iExitCode))
 	{
 		case PROGRAM_EXITED:
-			printf("\nProgram %u has ended, exit code %d.", uId, iExitCode);
+			printf("\nProcess %u exited with code %d.", uId, iExitCode);
 			break;
 		case PROGRAM_CRASHED:
-			printf("\nProgram %u has crashed.", uId);
+			printf("\nProcess %u has terminated unexpectedly.", uId);
 			break;
 		case PROGRAM_KILLED:
-			printf("\nProgram %u has been killed.", uId);
+			printf("\nProcess %u has been killed.", uId);
 			break;
 		case PROGRAM_RUNNING:
-			printf("\nStopped waiting, program %u is still running.", uId);
+			printf("\nStopped waiting, process %u is still running.", uId);
 			break;
 		default:
-			printf("\nThere is no program %u, see Ps.", uId);
+            printf("\nInvalid process %u.", uId);
 			break;
 	}
 }
