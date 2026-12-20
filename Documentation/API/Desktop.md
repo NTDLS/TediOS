@@ -118,6 +118,7 @@ extern "C" int ProgramMain(void)
 | `WINDOWEVENT_DESKTOP` | 7 | Only for the owner of the desktop: something about the window `uWindow` changed, see `List()` |
 | `WINDOWEVENT_CONSOLE` | 8 | The console of the program `uData`, which this one hosts, changed |
 | `WINDOWEVENT_MENUKEY` | 9 | Only for the owner of the desktop: the Windows key was pressed, in any window |
+| `WINDOWEVENT_CLOSE` | 10 | The system [shuts down](../Kernel/HyperV.md#shutting-down): close the window. If it is still open after 15 seconds, the program is ended |
 
 There is no event to draw: the kernel has the pixels of every window.
 

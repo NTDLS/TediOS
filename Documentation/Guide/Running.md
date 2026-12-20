@@ -17,7 +17,11 @@ a member of the group "Hyper-V Administrators".
 
 It gets a legacy network adapter on the "Default Switch", which also reaches the internet.
 
-Click in the window to use the mouse. Ctrl+Alt+Left Arrow gives it back to Windows.
+The mouse enters and leaves the window by itself. Only a game that captures it needs a click in the window, and Ctrl+Alt+Left Arrow gives it back to
+Windows.
+
+"Shut Down" in Hyper-V Manager and `Stop-VM` close the windows first, so that you can save your work. They wait 15 seconds for that. See
+[Shutting down](../Kernel/HyperV.md#shutting-down).
 
 ## Bochs
 

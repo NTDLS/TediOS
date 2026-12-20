@@ -1,0 +1,64 @@
+# Hyper-V and shutting down
+
+In a virtual machine of Hyper-V, the kernel talks to Hyper-V itself. Anywhere else this part does nothing. It is in
+`Source/Apps/Kernel/Source/HyperV`:
+
+| File | What it does |
+|---|---|
+| `VMBus` | Finds the devices of Hyper-V, and moves packets to and from them |
+| `Integration.cpp` | The heartbeat, and the request to shut down or restart |
+| `SyntheticMouse.cpp` | The mouse, which enters and leaves the window by itself |
+
+## The VMBus
+
+It belongs to Hyper-V: other virtual machines have their own ways. A device has a channel, which is memory that both sides can see, with a
+ring for each direction. `VMBus::Initialize()` starts the thread `VMBus`, which does the rest:
+
+1. It agrees on a version with Hyper-V: 4.0, 3.0 or 2.4.
+2. It asks which devices there are, and opens a channel to those in `gChannels` in `VMBus.cpp`.
+3. It waits for the interrupt `VMBUS_VECTOR`, and gives each packet to `Received()` of its device.
+
+The log on the serial port shows it:
+
+```
+[Kernel] VMBus: version 4.0
+[Kernel] VMBus: Heartbeat connected
+[Kernel] VMBus: Shutdown connected
+[Kernel] VMBus: Mouse connected
+```
+
+### Another device
+
+1. Make a `VMBUSSERVICE` with the GUID of the device, and a function `Received()`. Declare it in `VMBus.h`.
+2. Add it to `gChannels`.
+3. `VMBus::Send()` answers. Use the `uId` of the packet that it answers.
+
+With `bInInterrupt`, `Received()` runs in the interrupt: it must be short and can not wait. Without it, the thread calls it. A ring holds 12 KB,
+so a disk or network card would need more than this.
+
+## The mouse
+
+The mouse of Hyper-V sends positions, not movements. `Mouse::HandlePosition()` puts the pointer there.
+
+A game that [captures the mouse](../API/Mouse.md#looking-around) needs movements, which have no end at the edge of a window. So
+`Mouse::Capture()` closes the channel, and Hyper-V goes back to the PS/2 mouse. After the game the channel is opened again.
+
+## Shutting down
+
+`Power::ShutDown(bRestart)` in `Core/Power.cpp` turns the computer off or restarts it. Hyper-V calls it, and so does the power button.
+
+1. Every window gets `WINDOWEVENT_CLOSE`, and a form closes as if its X was clicked. Notepad asks about changes that are not saved.
+2. After 15 seconds (`CLOSE_TIME`), or when all windows are closed, the other programs are ended.
+3. The kernel waits until no file is being written.
+4. The computer turns off or restarts. If it can not turn itself off, it says that it is safe to do so.
+
+Changes that nobody saved within these 15 seconds are lost.
+
+## ACPI
+
+`Core/Acpi.cpp` reads the tables of the BIOS. The kernel uses them to find the [other CPUs](Scheduler-Design.md), to turn off, and for the
+power button. It has no interpreter for the programs in those tables (AML), which has two results:
+
+- Only a "fixed" power button works, which is a bit in a register. `Power` looks at it 5 times per second. With the other kind, ACPI stays
+  off, and the BIOS turns the computer off at once. The log says which one it is.
+- The button of a laptop, its lid and its battery are not supported.

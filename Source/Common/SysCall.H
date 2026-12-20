@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			33
+#define SYSCALL_VERSION			34
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -599,6 +599,7 @@ typedef struct _tag_Window_Info {
 									//	or state, or was activated. uWindow is that window, see SYS_DESKTOP_LIST.
 #define WINDOWEVENT_CONSOLE		8	//A console that this program hosts changed, uData is the id of its program.
 #define WINDOWEVENT_MENUKEY		9	//Only for the owner of the desktop: the Windows key was pressed, in any window.
+#define WINDOWEVENT_CLOSE		10	//The system shuts down. If the window does not close soon, its program is ended.
 
 typedef struct _tag_Window_Event {
 	uint uType;			//WINDOWEVENT_*

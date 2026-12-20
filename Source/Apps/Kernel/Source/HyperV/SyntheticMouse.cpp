@@ -58,7 +58,7 @@ typedef struct _tag_Mouse_Report {	//As the descriptor says it, which is always 
 	byte uButtons;				//The lowest bits are the same as MOUSEBUTTON_*.
 	ushort uX;					//0 to MOUSE_MAX_POSITION, over the whole screen.
 	ushort uY;
-	schar iWheel;				//Up is positive.
+	sshort iWheel;				//In notches, up is positive.
 } __attribute__((packed)) MOUSEREPORT;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -76,8 +76,6 @@ static void MouseReceived(struct _tag_Vmbus_Channel *pChannel, byte *pData, uint
 	{
 		return;
 	}
-	static uint uTEMP = 0; //TEMP
-	if(pMessage->uType != MOUSE_REPORT || uTEMP++ < 400) { char sHex[200]; uint n = 0; for(uint i = 8; i < uBytes && n < 190; i++) { const char *h = "0123456789abcdef"; sHex[n++] = h[pData[i] >> 4]; sHex[n++] = h[pData[i] & 15]; } sHex[n] = 0; Serial->Log("MR %s", sHex); if(uBytes > 103) { n = 0; for(uint i = 103; i < uBytes && n < 190; i++) { const char *h = "0123456789abcdef"; sHex[n++] = h[pData[i] >> 4]; sHex[n++] = h[pData[i] & 15]; } sHex[n] = 0; Serial->Log("M2 %s", sHex); } } //TEMP
 	if(pMessage->uType == MOUSE_REPORT && uBytes >= sizeof(MOUSEREPORT))
 	{
 		const MOUSEREPORT *pReport = (const MOUSEREPORT *)pData;

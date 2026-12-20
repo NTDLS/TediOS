@@ -26,6 +26,7 @@ Tools                            The tools for Windows, in C#
 | `Core` | The processor, memory, programs, threads, system calls, the start |
 | `Drivers` | The screen, keyboard, mouse, timer, serial ports, disks |
 | `FileSystems` | The [Simple File System](../Kernel/SFS-Format.md), the one of CDs, and open files |
+| `HyperV` | The mouse, heartbeat and shutdown of [Hyper-V](../Kernel/HyperV.md) |
 | `Network` | Network cards and TCP/IP |
 | `Desktop` | Desktops: the windows of several programs on one screen |
 
