@@ -24,13 +24,14 @@ struct _tag_Enum_Disk;
 
 class FileManager {
 public:
-	uint LastError(void); //SFSERROR_*
+	uint LastError(void); //SFSERROR_*, of the last call that this thread made.
 
 	uint OpenFile(const char *sPath, uint uMode);
 	bool CloseFile(uint uHandle);
 	uint ReadFile(uint uHandle, void *pOut, uint uBytes);
 	uint WriteFile(uint uHandle, const void *pIn, uint uBytes);
 	bool SeekFile(uint uHandle, uint uPosition);
+	bool SetFileSize(uint uHandle, uint uSize);
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
 	bool DeleteFile(const char *sPath);
 	bool CreateFolder(const char *sPath);
@@ -53,11 +54,13 @@ private:
 	bool IsCD(const char *sPath);
 	uint Result(uint uResult, bool bIsCD);
 	bool ReadOnly(void);
-
-	uint uLastError;
 };
 
 extern FileManager *Files;
+
+//Makes a table of open files larger, so that only memory limits how many there can be. The new entries are zero. False if there
+//	is no memory, and then the table is as it was. Pointers into it are not valid after this.
+bool GrowFileTable(void **pTable, uint *uCount, uint uEntrySize);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

@@ -53,6 +53,11 @@ SshChannel::SshChannel(SshSession *pSession, uint uNumber, uint uClientNumber, u
 	this->uFirstKey = 0;
 	this->uKeyCount = 0;
 	this->uClientWindow = CHANNEL_WINDOW;
+	this->pInput = NULL;
+	this->uFirstInput = 0;
+	this->uInputBytes = 0;
+	memset(&this->InputCame, 0, sizeof(this->InputCame));
+	this->bInputEnded = false;
 }
 
 SshChannel::~SshChannel(void)
@@ -66,12 +71,14 @@ SshChannel::~SshChannel(void)
 			Keyboard::KillCommand(false); //CTRL+C ends every wait until it is cleared. The server has seen it.
 		}
 	}
+	free(this->pInput);
 }
 
 void SshChannel::Stop(void)
 {
 	this->bStop = true;
 	this->WindowOpen.Set();
+	this->InputCame.Set();
 	const uint uProgram = this->uProgramId;
 	if(uProgram)
 	{
@@ -169,6 +176,12 @@ void SshChannel::OnWindow(uint uBytes)
 	this->WindowOpen.Set();
 }
 
+void SshChannel::OnEnd(void)
+{
+	this->bInputEnded = true;
+	this->InputCame.Set();
+}
+
 void SshChannel::OnClose(void)
 {
 	this->Stop();
@@ -208,6 +221,10 @@ void SshChannel::OnRequest(SshReader *pReader)
 	{
 		bGood = pReader->Text(sText, sizeof(sText)) && this->StartProgram(sText);
 	}
+	else if(strcmp(sType, "subsystem") == 0 && !this->uThread)
+	{
+		bGood = pReader->Is("sftp") && this->StartSftp();
+	}
 	else if(strcmp(sType, "signal") == 0 && this->uThread)
 	{
 		if(pReader->Is("INT") && this->uProgramId)
@@ -230,7 +247,7 @@ void SshChannel::OnRequest(SshReader *pReader)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//What was typed. CTRL+C goes past the keys that the program did not read yet, and throws those away.
+//What was typed, or for SFTP. CTRL+C goes past the keys that the program did not read yet, and throws those away.
 void SshChannel::OnData(SshReader *pReader)
 {
 	uint uBytes;
@@ -242,6 +259,16 @@ void SshChannel::OnData(SshReader *pReader)
 			return; //More than it may send.
 		}
 		this->uClientWindow -= uBytes;
+		if(this->pInput)
+		{
+			const uint uAt = (this->uFirstInput + this->uInputBytes) % CHANNEL_SFTP_WINDOW;
+			const uint uPart = (uBytes < CHANNEL_SFTP_WINDOW - uAt) ? uBytes : CHANNEL_SFTP_WINDOW - uAt;
+			memcpy(this->pInput + uAt, pData, uPart);
+			memcpy(this->pInput, pData + uPart, uBytes - uPart); //The rest of it is at the start.
+			this->uInputBytes += uBytes;
+			this->InputCame.Set();
+			return;
+		}
 		for(uint uAt = 0; uAt <= uBytes && this->bTerminal; uAt++)
 		{
 			KEYPRESS Key;
@@ -282,11 +309,16 @@ void SshChannel::PassKeys(void)
 	}
 	if(uMore)
 	{
-		SshMessage Message(SSH_CHANNEL_WINDOW);
-		Message.Number(this->uClientNumber);
-		Message.Number(uMore);
-		this->pSession->Transport.Send(&Message);
+		this->SendWindow(uMore);
 	}
+}
+
+void SshChannel::SendWindow(uint uMore)
+{
+	SshMessage Message(SSH_CHANNEL_WINDOW);
+	Message.Number(this->uClientNumber);
+	Message.Number(uMore);
+	this->pSession->Transport.Send(&Message);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -299,10 +331,21 @@ bool SshChannel::StartProgram(const char *sCommand)
 	return CreateThread(&SshChannel::ThreadProc, this, &this->uThread);
 }
 
+bool SshChannel::StartSftp(void)
+{
+	this->pSession->Log("starts sftp");
+	this->pInput = (byte *)malloc(CHANNEL_SFTP_WINDOW);
+	return this->pInput && CreateThread(&SshChannel::ThreadProc, this, &this->uThread);
+}
+
 int SshChannel::ThreadProc(void *pArgument)
 {
 	SshChannel *pChannel = (SshChannel *)pArgument;
-	if(pChannel->bTerminal)
+	if(pChannel->pInput)
+	{
+		pChannel->RunSftp();
+	}
+	else if(pChannel->bTerminal)
 	{
 		pChannel->RunTerminal();
 	}
@@ -357,6 +400,63 @@ void SshChannel::RunCommand(void)
 	int iExitCode = 0;
 	const uint uResult = Program.Close(&iExitCode); //Ends it if it still runs.
 	this->Finish((uResult == PROGRAM_EXITED) ? (uint)iExitCode : EXIT_ENDED);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void SshChannel::RunSftp(void)
+{
+	SftpServer *pServer = new SftpServer(this);
+	pServer->Run();
+	delete pServer;
+	this->Finish(0);
+}
+
+//The client is told that it can send more once a quarter of the window is free: after every message would be too often.
+bool SshChannel::ReadInput(void *pOut, uint uBytes)
+{
+	byte *pNext = (byte *)pOut;
+	while(uBytes > 0 && !this->bStop)
+	{
+		const bool bEnded = this->bInputEnded; //Before looking, because what came before the end counts.
+		uint uPart, uMore;
+		{
+			MutexGuard Guard(&this->KeyLock);
+			const uint uStraight = CHANNEL_SFTP_WINDOW - this->uFirstInput; //Until the end of the circle.
+			uPart = (uBytes < this->uInputBytes) ? uBytes : this->uInputBytes;
+			uPart = (uPart < uStraight) ? uPart : uStraight;
+			memcpy(pNext, this->pInput + this->uFirstInput, uPart);
+			this->uFirstInput = (this->uFirstInput + uPart) % CHANNEL_SFTP_WINDOW;
+			this->uInputBytes -= uPart;
+			if(this->uInputBytes == 0)
+			{
+				this->InputCame.Reset();
+			}
+			uMore = CHANNEL_SFTP_WINDOW - this->uInputBytes - this->uClientWindow;
+			uMore = (uMore >= CHANNEL_SFTP_WINDOW / 4) ? uMore : 0;
+			this->uClientWindow += uMore;
+		}
+		if(uMore)
+		{
+			this->SendWindow(uMore);
+		}
+		pNext += uPart;
+		uBytes -= uPart;
+		if(uPart == 0)
+		{
+			if(bEnded)
+			{
+				return false;
+			}
+			this->InputCame.Wait(WAIT_TIME);
+		}
+	}
+	return uBytes == 0;
+}
+
+void SshChannel::LogChange(const char *sWhat, const char *sPath)
+{
+	this->pSession->Log("%s %s", sWhat, sPath);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

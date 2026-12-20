@@ -18,7 +18,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define SFS_MAX_SECTORS			0x007FFFFFu	//Just below 4 GB, sizes in bytes must fit in 32 bits.
-#define SFS_MAX_OPEN_FILES		16
 #define SFS_MAX_DISKS			8				//Not including the boot disk.
 #define SFS_BOOT_CHANNEL		0xFFFF			//The boot disk is not connected to a controller.
 
@@ -94,6 +93,7 @@ public:
 	uint ReadFile(uint uHandle, void *pOut, uint uBytes);
 	uint WriteFile(uint uHandle, const void *pIn, uint uBytes);
 	bool SeekFile(uint uHandle, uint uPosition);
+	bool SetFileSize(uint uHandle, uint uSize);
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
 	bool DeleteFile(const char *sPath);
 	bool CreateFolder(const char *sPath);
@@ -165,7 +165,8 @@ private:
 
 	SFSENUMDISK Disks[SFS_MAX_DISKS + 1];
 	uint uDiskCount;
-	FILEHANDLE Files[SFS_MAX_OPEN_FILES];
+	FILEHANDLE *Files;			//The open files. It grows, see GrowFileTable().
+	uint uFileCount;			//Entries, also those that are not in use.
 	uint uLastError;
 
 	byte *pData;				//One block, for partial reads and writes.

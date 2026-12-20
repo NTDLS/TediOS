@@ -649,6 +649,9 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_FILE_SEEK:
 			uResult = Files->SeekFile(uP1, uP2);
 			break;
+		case SYS_FILE_SETSIZE:
+			uResult = Files->SetFileSize(uP1, uP2);
+			break;
 		case SYS_FILE_GETINFO:
 			RequireText(r, uP1);
 			RequireBuffer(r, uP2, sizeof(SYSFILEINFO));

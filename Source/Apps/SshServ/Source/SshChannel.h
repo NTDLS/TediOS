@@ -9,10 +9,13 @@
     Two threads use it. That of the session passes on what the client sends, and the one of the channel waits for the program. Each
         side can only send as many bytes as the other one allowed, which is the window: so a client that does not read stops
         its own program, and not the others of the same connection.
+
+    For scp and sftp a channel has no program, but a SftpServer.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/Program/API.h"
+#include "SftpServer.h"
 #include "SshTransport.h"
 #include "TerminalKeys.h"
 #include "TerminalScreen.h"
@@ -20,11 +23,12 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define CHANNEL_WINDOW		4096	//Bytes that the client can send, and the keys that fit in Keys: a byte is at most one key.
+#define CHANNEL_SFTP_WINDOW	262144	//The same with SFTP, as bytes.
 #define CHANNEL_COMMAND		(PROGRAM_MAX_ARGUMENTS - 8)
 
 class SshSession;
 
-class SshChannel : public TerminalOutput {
+class SshChannel : public TerminalOutput, public SftpStream {
 public:
 	SshChannel(SshSession *pSession, uint uNumber, uint uClientNumber, uint uWindow, uint uMaxData);
 	~SshChannel(void);		//Ends the program, and waits for the thread.
@@ -33,20 +37,28 @@ public:
 	void OnRequest(SshReader *pReader);
 	void OnData(SshReader *pReader);
 	void OnWindow(uint uBytes);
+	void OnEnd(void);		//It sends nothing more, but still listens.
 	void OnClose(void);
 	void Stop(void);		//The connection is gone.
 
 	uint Number(void) { return this->uNumber; }
 	bool IsClosed(void) { return this->bClosed; }	//By both sides: it can be deleted.
 
+	//For what is on the channel:
 	virtual bool SendOutput(const char *pText, uint uBytes) { return this->SendData(pText, uBytes, false); }
+	virtual bool ReadInput(void *pOut, uint uBytes);
+	virtual bool IsGone(void) { return this->bStop; }
+	virtual void LogChange(const char *sWhat, const char *sPath);
 
 private:
 	static int ThreadProc(void *pArgument);
 	bool StartProgram(const char *sCommand);		//"" for a shell.
-	void RunCommand(void);							//The thread of the channel, one of these two.
+	bool StartSftp(void);
+	void RunCommand(void);							//The thread of the channel, one of these three.
 	void RunTerminal(void);
+	void RunSftp(void);
 	void PassKeys(void);							//To the program, as many as it takes.
+	void SendWindow(uint uMore);					//Tells the client that it can send more.
 	bool SendData(const void *pData, uint uBytes, bool bError);
 	bool SendError(const char *sText) { return this->SendData(sText, strlen(sText), true); }
 	void Finish(uint uExitCode);					//Tells the client that the program ended, and closes this side.
@@ -80,6 +92,11 @@ private:
 	uint uFirstKey;
 	uint uKeyCount;
 	uint uClientWindow;			//Bytes that the client can still send.
+	byte *pInput;				//For SFTP, else NULL: what was not read yet, in a circle of CHANNEL_SFTP_WINDOW bytes.
+	uint uFirstInput;
+	uint uInputBytes;
+	Event InputCame;
+	volatile bool bInputEnded;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -11,6 +11,7 @@
 #include "../../../../Common/String.H"
 
 #include "CDFileSystem.h"
+#include "FileManager.h"
 
 #include "../Core/Loader.H"
 
@@ -67,7 +68,7 @@ bool CDFileSystem::Mount(void)
 
 	if(CD->HasChanged())
 	{
-		for(uint uFile = 0; uFile < CDFS_MAX_OPEN_FILES; uFile++)
+		for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 		{
 			this->Files[uFile].bUsed = false;
 		}
@@ -320,27 +321,29 @@ uint CDFileSystem::OpenFile(const char *sPath, uint uMode)
 		return this->Fail(SFSERROR_IS_FOLDER);
 	}
 
-	for(uint uFile = 0; uFile < CDFS_MAX_OPEN_FILES; uFile++)
+	uint uFile = 0;
+	while(uFile < this->uFileCount && this->Files[uFile].bUsed)
 	{
-		CDFILEHANDLE *pFile = &this->Files[uFile];
-		if(!pFile->bUsed)
-		{
-			pFile->bUsed = true;
-			pFile->uProgram = CurrentProcessId();
-			pFile->uSector = Entry.uSector;
-			pFile->uSize = Entry.uBytes;
-			pFile->uPosition = 0;
-			return uFile + 1;
-		}
+		uFile++;
 	}
-	return this->Fail(SFSERROR_TOO_MANY_FILES);
+	if(uFile == this->uFileCount && !GrowFileTable((void **)&this->Files, &this->uFileCount, sizeof(CDFILEHANDLE)))
+	{
+		return this->Fail(SFSERROR_TOO_MANY_FILES);
+	}
+	CDFILEHANDLE *pFile = &this->Files[uFile];
+	pFile->bUsed = true;
+	pFile->uProgram = CurrentProcessId();
+	pFile->uSector = Entry.uSector;
+	pFile->uSize = Entry.uBytes;
+	pFile->uPosition = 0;
+	return uFile + 1;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 CDFILEHANDLE *CDFileSystem::GetHandle(uint uHandle)
 {
-	if(uHandle < 1 || uHandle > CDFS_MAX_OPEN_FILES || !this->Files[uHandle - 1].bUsed
+	if(uHandle < 1 || uHandle > this->uFileCount || !this->Files[uHandle - 1].bUsed
 		|| this->Files[uHandle - 1].uProgram != CurrentProcessId())
 	{
 		this->Fail(SFSERROR_INVALID_PARAMETER);
@@ -366,7 +369,7 @@ bool CDFileSystem::CloseFile(uint uHandle)
 
 void CDFileSystem::CloseAllFiles(uint uProcess)
 {
-	for(uint uFile = 0; uFile < CDFS_MAX_OPEN_FILES; uFile++)
+	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{
 		if(this->Files[uFile].uProgram == uProcess)
 		{

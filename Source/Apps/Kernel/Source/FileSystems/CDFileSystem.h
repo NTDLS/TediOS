@@ -16,8 +16,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define CDFS_MAX_OPEN_FILES		16
-
 typedef struct _tag_CD_Entry {	//A file or folder.
 	uint uSector;				//The contents are always in one piece.
 	SYSFILEINFO Info;
@@ -60,7 +58,8 @@ private:
 
 	bool bMounted;
 	CDENTRY Root;
-	CDFILEHANDLE Files[CDFS_MAX_OPEN_FILES];
+	CDFILEHANDLE *Files;			//The open files. It grows, see GrowFileTable().
+	uint uFileCount;				//Entries, also those that are not in use.
 	uint uLastError;
 
 	byte Sector[CD_SECTOR_SIZE];	//The last sector that was read in part.

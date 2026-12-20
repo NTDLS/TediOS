@@ -31,7 +31,7 @@ bool SimpleFileSystem::BeforeRepair(SFSENUMDISK *pDisk, uint uChanges)
 		return this->Fail(SFSERROR_CHANGED);
 	}
 	//An open file remembers where its blocks and its entry are.
-	for(uint uFile = 0; uFile < SFS_MAX_OPEN_FILES; uFile++)
+	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{
 		if(this->Files[uFile].pDisk == pDisk)
 		{

@@ -109,6 +109,7 @@ typedef struct _tag_Thread {
 	uint uCpu;					//The CPU that runs it, or ran it last.
 
 	uint uSysCall;				//The system call it is in, NO_SYSCALL if none. For DumpThreads().
+	uint uFileError;			//SFSERROR_* of its last call for a file, see FileManager::LastError().
 	uint uCpuTime;				//Milliseconds it has run.
 	uint uRunStart;				//When it started running this time.
 

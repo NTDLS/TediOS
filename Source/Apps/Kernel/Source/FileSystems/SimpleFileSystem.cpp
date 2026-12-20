@@ -8,6 +8,7 @@
 #include "../../../../Common/STDLib.H"
 #include "../../../../Common/String.H"
 
+#include "FileManager.h"
 #include "SimpleFileSystem.h"
 
 #include "../Core/Loader.H"
@@ -537,7 +538,7 @@ bool SimpleFileSystem::MountDisk(SFSENUMDISK *pDisk)
 
 void SimpleFileSystem::UnmountDisk(SFSENUMDISK *pDisk)
 {
-	for(uint uFile = 0; uFile < SFS_MAX_OPEN_FILES; uFile++)
+	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{
 		if(this->Files[uFile].pDisk == pDisk)
 		{
@@ -1532,7 +1533,7 @@ uint SimpleFileSystem::ReadFolderBlocks(SFSENUMDISK *pDisk, uint uFolder, uint *
 
 FILEHANDLE *SimpleFileSystem::GetHandle(uint uHandle)
 {
-	if(uHandle < 1 || uHandle > SFS_MAX_OPEN_FILES || !this->Files[uHandle - 1].pDisk
+	if(uHandle < 1 || uHandle > this->uFileCount || !this->Files[uHandle - 1].pDisk
 		|| this->Files[uHandle - 1].uProgram != CurrentProcessId())
 	{
 		this->Fail(SFSERROR_INVALID_PARAMETER);
@@ -1545,7 +1546,7 @@ FILEHANDLE *SimpleFileSystem::GetHandle(uint uHandle)
 //Is the file open in a way that does not allow it to be opened again?
 bool SimpleFileSystem::IsOpen(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, bool bForWriting)
 {
-	for(uint uFile = 0; uFile < SFS_MAX_OPEN_FILES; uFile++)
+	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{
 		FILEHANDLE *pFile = &this->Files[uFile];
 		if(pFile->pDisk == pDisk
@@ -1578,11 +1579,11 @@ uint SimpleFileSystem::OpenFile(const char *sPath, uint uMode)
 	}
 
 	uint uFile = 0;
-	while(uFile < SFS_MAX_OPEN_FILES && this->Files[uFile].pDisk)
+	while(uFile < this->uFileCount && this->Files[uFile].pDisk)
 	{
 		uFile++;
 	}
-	if(uFile == SFS_MAX_OPEN_FILES)
+	if(uFile == this->uFileCount && !GrowFileTable((void **)&this->Files, &this->uFileCount, sizeof(FILEHANDLE)))
 	{
 		return this->Fail(SFSERROR_TOO_MANY_FILES);
 	}
@@ -1672,7 +1673,7 @@ bool SimpleFileSystem::CloseFile(uint uHandle)
 
 void SimpleFileSystem::CloseAllFiles(uint uProcess)
 {
-	for(uint uFile = 0; uFile < SFS_MAX_OPEN_FILES; uFile++)
+	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{
 		if(this->Files[uFile].uProgram == uProcess)
 		{
@@ -1698,6 +1699,50 @@ bool SimpleFileSystem::SeekFile(uint uHandle, uint uPosition)
 	}
 	pFile->uPosition = uPosition;
 	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Only smaller. The entry changes first: when that is all that gets on the disk, the file has blocks that it does not need, and
+//	not a size without blocks.
+bool SimpleFileSystem::SetFileSize(uint uHandle, uint uSize)
+{
+	this->uLastError = SFSERROR_NONE;
+
+	FILEHANDLE *pFile = this->GetHandle(uHandle);
+	if(!pFile || !(pFile->uMode & FILE_WRITE) || uSize > pFile->uSize)
+	{
+		return this->Fail(SFSERROR_INVALID_PARAMETER);
+	}
+	if(uSize == pFile->uSize)
+	{
+		return true;
+	}
+
+	SFSENUMDISK *pDisk = pFile->pDisk;
+	const uint uBlockSize = pDisk->SB.uBlockSize;
+	const uint uKeep = (uSize / uBlockSize) + ((uSize % uBlockSize) ? 1 : 0); //Blocks.
+	uint uFree = pFile->uFirstBlock;	//The first one that the file does not need any more.
+	if(uKeep > 0 && (!this->FindFileBlock(pFile, uKeep - 1) || !this->GetNextBlock(pDisk, pFile->uCurrentBlock, &uFree)))
+	{
+		return false;
+	}
+
+	pFile->uSize = uSize;
+	pFile->uPosition = (pFile->uPosition < uSize) ? pFile->uPosition : uSize;
+	if(uKeep == 0)
+	{
+		pFile->uFirstBlock = 0;
+		pFile->uCurrentIndex = SFS_NO_BLOCK;
+	}
+	if(!this->UpdateFileEntry(pFile))
+	{
+		return false;
+	}
+	if(uFree == SFSMAP_END)
+	{
+		return true; //All of its blocks are still used.
+	}
+	return (uKeep == 0 || this->SetMap(pDisk, pFile->uCurrentBlock, SFSMAP_END)) && this->FreeChain(pDisk, uFree);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

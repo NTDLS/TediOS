@@ -15,11 +15,35 @@
 #include "FileManager.h"
 #include "SimpleFileSystem.h"
 
+#include "../Core/MemoryManager.h"
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define CD_HANDLE	0x10000u	//Added to the handles of CDFileSystem, to tell them apart.
+#define CD_HANDLE	0x80000000u	//Added to the handles of CDFileSystem, to tell them apart.
+
+#define FILE_TABLE_START	64		//Entries at first. Each time it becomes twice as large.
 
 FileManager *Files = NULL;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool GrowFileTable(void **pTable, uint *uCount, uint uEntrySize)
+{
+	const uint uNewCount = *uCount ? *uCount * 2 : FILE_TABLE_START;
+	void *pNew = calloc(uNewCount, uEntrySize);
+	if(!pNew)
+	{
+		return false;
+	}
+	if(*pTable)
+	{
+		memcpy(pNew, *pTable, *uCount * uEntrySize);
+		free(*pTable);
+	}
+	*pTable = pNew;
+	*uCount = uNewCount;
+	return true;
+}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -29,10 +53,10 @@ bool FileManager::IsCD(const char *sPath)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Remembers the error of the file system that was used last.
+//Remembers the error of the file system that was used, for this thread: others use files at the same time.
 uint FileManager::Result(uint uResult, bool bIsCD)
 {
-	this->uLastError = bIsCD ? CDFS->LastError() : SFS->LastError();
+	Scheduler::Current()->uFileError = bIsCD ? CDFS->LastError() : SFS->LastError();
 	return uResult;
 }
 
@@ -40,7 +64,7 @@ uint FileManager::Result(uint uResult, bool bIsCD)
 
 bool FileManager::ReadOnly(void)
 {
-	this->uLastError = SFSERROR_READ_ONLY;
+	Scheduler::Current()->uFileError = SFSERROR_READ_ONLY;
 	return false;
 }
 
@@ -48,7 +72,7 @@ bool FileManager::ReadOnly(void)
 
 uint FileManager::LastError(void)
 {
-	return this->uLastError;
+	return Scheduler::Current()->uFileError;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -103,6 +127,13 @@ bool FileManager::SeekFile(uint uHandle, uint uPosition)
 		return this->Result(CDFS->SeekFile(uHandle & ~CD_HANDLE, uPosition), true);
 	}
 	return this->Result(SFS->SeekFile(uHandle, uPosition), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::SetFileSize(uint uHandle, uint uSize)
+{
+	return (uHandle & CD_HANDLE) ? this->ReadOnly() : this->Result(SFS->SetFileSize(uHandle, uSize), false);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -172,7 +203,7 @@ bool FileManager::Rename(const char *sFrom, const char *sTo)
 	}
 	if(this->IsCD(sTo))
 	{
-		this->uLastError = SFSERROR_NOT_SAME_DISK;
+		Scheduler::Current()->uFileError = SFSERROR_NOT_SAME_DISK;
 		return false;
 	}
 	return this->Result(SFS->Rename(sFrom, sTo), false);
@@ -214,7 +245,7 @@ uint FileManager::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
 		}
 	}
 
-	this->uLastError = SFSERROR_NONE;
+	Scheduler::Current()->uFileError = SFSERROR_NONE;
 	return uCount;
 }
 

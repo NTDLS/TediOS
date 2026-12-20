@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			40
+#define SYSCALL_VERSION			41
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -142,11 +142,13 @@ enum SYSCALLNUMBER {
 	SYS_SFS_MOVE,				//(const char *sPath, SFSMOVE *pInOut) -> bool, moves blocks of a file or folder to free ones, see "SFSFormat.H"
 
 	//Files and folders. Paths look like "C:\Folder\File.txt", and always start at the root folder.
+	//New calls for disks and files go before SYS_DIR_READ: the kernel locks the disks for all from SYS_ATA_GETCHANNELCOUNT to there.
 	SYS_FILE_OPEN,				//(const char *sPath, uint uMode) -> handle, or 0 if it failed
 	SYS_FILE_CLOSE,				//(uint uHandle) -> bool
 	SYS_FILE_READ,				//(uint uHandle, void *pOut, uint uBytes) -> bytes read, 0 at the end of the file, or FILE_ERROR
 	SYS_FILE_WRITE,				//(uint uHandle, const void *pIn, uint uBytes) -> bytes written, less than uBytes if it failed
 	SYS_FILE_SEEK,				//(uint uHandle, uint uPosition) -> bool, not past the end of the file
+	SYS_FILE_SETSIZE,			//(uint uHandle, uint uSize) -> bool, makes an open file smaller. Needs FILE_WRITE.
 	SYS_FILE_GETINFO,			//(const char *sPath, SYSFILEINFO *pOut) -> bool, also for folders
 	SYS_FILE_DELETE,			//(const char *sPath) -> bool
 	SYS_DIR_CREATE,				//(const char *sPath) -> bool
@@ -728,7 +730,7 @@ enum SFSERROR {
 	SFSERROR_DISK_FULL,
 	SFSERROR_DISK_ERROR,		//The disk could not be read or written.
 	SFSERROR_DAMAGED,			//The file system on the disk is damaged.
-	SFSERROR_TOO_MANY_FILES,	//No more files can be open at the same time.
+	SFSERROR_TOO_MANY_FILES,	//There is no memory for another open file.
 	SFSERROR_INVALID_PARAMETER,
 	SFSERROR_NO_DISC,			//The CD drive is empty.
 	SFSERROR_NOT_SUPPORTED,		//The disc has another kind of contents, like music.

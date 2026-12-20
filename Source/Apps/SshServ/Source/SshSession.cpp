@@ -318,6 +318,9 @@ void SshSession::Serve(void)
 				case SSH_CHANNEL_REQUEST:
 					pChannel->OnRequest(&Reader);
 					break;
+				case SSH_CHANNEL_EOF:
+					pChannel->OnEnd();
+					break;
 				case SSH_CHANNEL_CLOSE:
 					pChannel->OnClose();
 					this->Channels[uNumber] = NULL;
@@ -362,7 +365,7 @@ void SshSession::OpenChannel(SshReader *pReader)
 	Confirm.Number(uClientNumber);
 	Confirm.Number(uNumber);
 	Confirm.Number(CHANNEL_WINDOW);
-	Confirm.Number(CHANNEL_WINDOW);
+	Confirm.Number(SSH_MAX_DATA); //Of one message.
 	this->Transport.Send(&Confirm);
 }
 
