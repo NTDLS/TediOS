@@ -215,6 +215,10 @@ void ExploreForm::Start(const char *sStart)
 		sPath[3] = '\0'; //The folder is not there: its disk.
 		this->Navigate(sPath);
 	}
+	if(this->Tree.SelectedNode())
+	{
+		this->Tree.SelectedNode()->Expand();
+	}
 	this->List.Focus();
 }
 
@@ -412,7 +416,8 @@ bool ExploreForm::Navigate(const char *sPath)
 		{
 			this->Tree.SetSelectedNode(pNode);
 		}
-		pNode->Expand(); //Its folders show, like in the list.
+		//It does not open here: closing a folder selects it, which comes here too, and a double click would close it again.
+		this->AddFolders(pNode); //For the "+", which it only has with folders in it.
 		this->Tree.EnsureVisible(pNode);
 	}
 	this->bSyncing = false;
@@ -498,12 +503,18 @@ void ExploreForm::Refresh(void)
 
 	char sFolder[MAX_PATH_SIZE];
 	strcpy(sFolder, this->sFolder);
+	TreeNode *pOpen = this->FindNode(sFolder);
+	const bool bOpen = pOpen && pOpen->Expanded();
 	this->LoadDisks();
 	while(!this->Navigate(sFolder) && strlen(sFolder) > 3)
 	{
 		//It is gone: the folder that held it.
 		const int iSlash = LastIndexOf(sFolder, '\\');
 		sFolder[(iSlash > 2) ? iSlash : 3] = '\0';
+	}
+	if(bOpen && this->Tree.SelectedNode())
+	{
+		this->Tree.SelectedNode()->Expand();
 	}
 	this->SelectName(sSelected);
 	if(bTree)

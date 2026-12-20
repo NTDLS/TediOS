@@ -82,6 +82,8 @@ Form::Form(void)
 	this->pCancel = NULL;
 	this->pLastClick = NULL;
 	this->uLastClick = 0;
+	this->iLastClickX = 0;
+	this->iLastClickY = 0;
 	this->pMainMenu = NULL;
 	this->pStatusBar = NULL;
 	this->pModal = NULL;
@@ -1094,9 +1096,15 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 		if(bInside && bLeft && (uReleased & MOUSEBUTTON_LEFT))
 		{
 			const uint uNow = GetTickCount();
-			const bool bDouble = (this->pLastClick == pControl && uNow - this->uLastClick < Application::Prefs()->DoubleClickTime());
+			//Two quick clicks at different places are not a double click, like on two items of a list.
+			const int iDeltaX = this->iPressX - this->iLastClickX;
+			const int iDeltaY = this->iPressY - this->iLastClickY;
+			const bool bDouble = (this->pLastClick == pControl && uNow - this->uLastClick < Application::Prefs()->DoubleClickTime()
+				&& iDeltaX * iDeltaX + iDeltaY * iDeltaY < DRAG_DISTANCE * DRAG_DISTANCE);
 			this->pLastClick = bDouble ? NULL : pControl;
 			this->uLastClick = uNow;
+			this->iLastClickX = this->iPressX;
+			this->iLastClickY = this->iPressY;
 			pControl->PerformClick();
 			if(bDouble && pControl->FindForm() == this) //The click may have removed it.
 			{

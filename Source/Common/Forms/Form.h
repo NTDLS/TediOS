@@ -185,6 +185,8 @@ private:
 	Control *pCancel;
 	Control *pLastClick;	//For a double click.
 	uint uLastClick;
+	int iLastClickX;		//Where its button went down.
+	int iLastClickY;
 	MainMenu *pMainMenu;
 	StatusBar *pStatusBar;
 	Form *pModal;			//The dialog that this form waits for.

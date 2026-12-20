@@ -10,6 +10,7 @@
 #include "../../STDLib.H"
 #include "../../String.H"
 #include "../../sprintf.H"
+#include "../../IpAddress.h"
 #include "Keyboard.h"
 #include "Network.h"
 #include "Time.h"
@@ -38,6 +39,11 @@ bool Network::UseDhcp(void)
 {
 	SYSNETINFO Info;
 	memset(&Info, 0, sizeof(Info));
+	SYSNETINFO Now;
+	if(Network::GetInfo(&Now) && Now.bDhcp && Now.bOwnDns)
+	{
+		memcpy(Info.uDns, Now.uDns, sizeof(Info.uDns)); //DHCP does not replace those of the user.
+	}
 	return SysCall(SYS_NET_CONFIGURE, (uintptr_t)&Info) != 0;
 }
 
@@ -95,30 +101,7 @@ void Network::FormatIp(uint uIp, char *sOut)
 
 bool Network::ParseIp(const char *sText, uint *pOut)
 {
-	uint uResult = 0;
-	for(uint uPart = 0; uPart < 4; uPart++)
-	{
-		if(*sText < '0' || *sText > '9')
-		{
-			return false;
-		}
-		uint uValue = 0;
-		for(uint uDigits = 0; *sText >= '0' && *sText <= '9'; uDigits++)
-		{
-			uValue = uValue * 10 + (*sText++ - '0');
-			if(uDigits > 2 || uValue > 255)
-			{
-				return false;
-			}
-		}
-		uResult |= uValue << (uPart * 8);
-		if(uPart < 3 && *sText++ != '.')
-		{
-			return false;
-		}
-	}
-	*pOut = uResult;
-	return *sText == '\0';
+	return ParseIpAddress(sText, pOut);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

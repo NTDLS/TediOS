@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			39
+#define SYSCALL_VERSION			40
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -227,6 +227,7 @@ enum SYSCALLNUMBER {
 	SYS_NET_GETINFO,			//(SYSNETINFO *pOut) -> bool, false if there is no network card
 	SYS_NET_CONFIGURE,			//(const SYSNETINFO *pIn) -> bool, sets uIp, uMask, uGateway and uDns
 								//	With uIp 0, asks DHCP and waits up to 10 seconds for an address. False if none came.
+								//	uDns is then used instead of the DNS servers of DHCP, if it has any.
 	SYS_NET_PING,				//(uint uIp, uint uTimeout, uint uSequence) -> round trip in milliseconds, or NET_TIMEOUT
 	SYS_NET_RESOLVE,			//(const char *sName, uint *pIp) -> bool, a name like "example.com", or "10.0.0.1"
 	SYS_NET_CONNECT,			//(uint uIp, uint uPort, uint uTimeout) -> handle of a TCP connection, 0 if it failed
@@ -765,6 +766,7 @@ typedef struct _tag_Disk_Info {
 #define NET_ERROR				0xFFFFFFFFu
 #define NET_TIMEOUT				0xFFFFFFFEu
 #define NET_UDP_MAX_DATA		1472 //The most that fits in one Ethernet frame.
+#define NET_DNS_SERVERS			3 //The most that are used, each when the ones before it do not answer.
 
 typedef struct _tag_Net_Info {
 	char sCard[32];		//The name of the network card.
@@ -774,7 +776,8 @@ typedef struct _tag_Net_Info {
 	uint uIp;
 	uint uMask;
 	uint uGateway;
-	uint uDns;
+	uint uDns[NET_DNS_SERVERS];	//0 for those that are not there.
+	bool bOwnDns;		//They were set, and do not come from DHCP.
 	uint uFramesIn;
 	uint uFramesOut;
 } SYSNETINFO, *LPSYSNETINFO;

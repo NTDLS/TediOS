@@ -20,7 +20,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 namespace Network {
-	bool Initialize(void);				//Finds the card and starts DHCP. False if there is no card.
+	bool Initialize(void);				//Finds the card, and uses System\Network.yaml or DHCP. False if there is no card.
+	const char *SettingsError(void);	//What is wrong in System\Network.yaml, "" if nothing.
 	void CloseProgram(uint uProgram);	//Closes the connections of a program that ended.
 
 	bool GetInfo(SYSNETINFO *pOut);

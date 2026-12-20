@@ -71,6 +71,7 @@ the next build.
 | `System\Icons` | `\System\Icons` | [Icons](../Libraries/Imaging.md#icons) |
 | `System\Associations.yaml` | `\System\Associations.yaml` | [Which program opens which file](../Libraries/Associations.md) |
 | `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all programs share](../API/Preferences.md) |
+| `System\Network.yaml` | `\System\Network.yaml` | [Where the computer gets its address](Network.md) |
 | `System\AUTOEXEC.BAT` | `\System\AUTOEXEC.BAT` | [What runs at the start](Shell.md#autoexecbat) |
 | `AppData` | `\AppData` | What programs start with, like the [shortcuts of Desktop](Desktop.md) |
 

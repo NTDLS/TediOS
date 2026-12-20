@@ -1,0 +1,12 @@
+# Where this computer gets its address. It is read when TediOS starts, and by "ipconfig /reload".
+
+# true: the router gives the address, the mask, the gateway and the DNS servers. false: those below are used.
+dhcp: true
+
+# For a fixed address, set dhcp to false and remove the # in front of these.
+#address: 192.168.1.50
+#mask: 255.255.255.0
+#gateway: 192.168.1.1
+
+# Up to 3, each is asked when the ones before it do not answer. With dhcp: true, they replace those of the router.
+#dns: [192.168.1.1, 1.1.1.1]

@@ -651,7 +651,7 @@ bool ListBox::OnMouseWheel(const MOUSEEVENT *pMouse)
 
 void ListBox::OnDoubleClick(void)
 {
-	if(this->iSelected >= 0)
+	if(this->bItemPressed && this->iSelected >= 0) //Not below the items.
 	{
 		this->ItemActivated.Raise(this);
 	}

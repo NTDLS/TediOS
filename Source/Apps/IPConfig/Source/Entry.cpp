@@ -7,12 +7,14 @@
 
         IPCONFIG                                    Shows the card and the addresses.
         IPCONFIG /RENEW                             Asks DHCP for an address.
-        IPCONFIG /STATIC ip [mask [gateway [dns]]]  Sets a fixed address, like in C:\System\AUTOEXEC.BAT.
+        IPCONFIG /RELOAD                            Uses C:\System\Network.yaml again, after changing it.
+        IPCONFIG /STATIC ip [mask [gateway [dns...]]]  Sets a fixed address until TediOS starts again.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
+#include "../../../Common/NetworkSettings.h"
 #include "../../../Common/Program/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -36,6 +38,34 @@ static bool NextWord(const char **psText, char *sOut, uint uMaxSize)
 	sOut[uLength] = '\0';
 	*psText = sText;
 	return uLength > 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Reads System\Network.yaml. False after showing what is wrong in it. Without the file, it is DHCP.
+static bool ReadSettings(NETWORKSETTINGS *pOut)
+{
+	memset(pOut, 0, sizeof(NETWORKSETTINGS));
+	SYSFILEINFO Info;
+	if(!FileSystem::GetFileInfo(NETWORK_SETTINGS_FILE, &Info))
+	{
+		return true;
+	}
+	static char sText[NETWORK_SETTINGS_SIZE + 4];
+	memset(sText, 0, sizeof(sText));
+	File Settings(NETWORK_SETTINGS_FILE, FILE_READ);
+	if(Info.uSize > NETWORK_SETTINGS_SIZE || !Settings.IsOpen() || Settings.Read(sText, Info.uSize) != Info.uSize)
+	{
+		pOut->sError = "the file could not be read";
+	}
+	else{
+		(void)ParseNetworkSettings(sText, pOut);
+	}
+	if(pOut->sError)
+	{
+		printf("%s, line %u: %s.\n", NETWORK_SETTINGS_FILE, pOut->uErrorLine, pOut->sError);
+	}
+	return !pOut->sError;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -69,7 +99,11 @@ static int Show(void)
 		PrintAddress(Info.bDhcp ? "Address (DHCP) . . : " : "Address (static) . : ", Info.uIp);
 		PrintAddress("Subnet mask . . . : ", Info.uMask);
 		PrintAddress("Gateway . . . . . : ", Info.uGateway);
-		PrintAddress("DNS server  . . . : ", Info.uDns);
+		PrintAddress("DNS server  . . . : ", Info.uDns[0]);
+		for(uint uServer = 1; uServer < NET_DNS_SERVERS && Info.uDns[uServer]; uServer++)
+		{
+			PrintAddress("                    ", Info.uDns[uServer]);
+		}
 	}
 	printf("   Frames  . . . . . : %u received, %u sent\n", Info.uFramesIn, Info.uFramesOut);
 	return 0;
@@ -81,13 +115,17 @@ static int SetStatic(const char *sArguments)
 {
 	SYSNETINFO Info;
 	memset(&Info, 0, sizeof(Info));
-	uint *pValues[4] = { &Info.uIp, &Info.uMask, &Info.uGateway, &Info.uDns };
+	uint *pValues[3 + NET_DNS_SERVERS] = { &Info.uIp, &Info.uMask, &Info.uGateway };
+	for(uint uServer = 0; uServer < NET_DNS_SERVERS; uServer++)
+	{
+		pValues[3 + uServer] = &Info.uDns[uServer];
+	}
 	char sWord[32];
 	uint uCount = 0;
 
 	while(NextWord(&sArguments, sWord, sizeof(sWord)))
 	{
-		if(uCount >= 4 || !Network::ParseIp(sWord, pValues[uCount]))
+		if(uCount >= 3 + NET_DNS_SERVERS || !Network::ParseIp(sWord, pValues[uCount]))
 		{
 			printf("Not an address: %s\n", sWord);
 			return 1;
@@ -96,7 +134,7 @@ static int SetStatic(const char *sArguments)
 	}
 	if(!Info.uIp)
 	{
-		printf("Usage: IPCONFIG /STATIC ip [mask [gateway [dns]]]\n");
+		printf("Usage: IPCONFIG /STATIC ip [mask [gateway [dns...]]]\n");
 		return 1;
 	}
 	if(!Info.uMask)
@@ -118,9 +156,12 @@ extern "C" int ProgramMain(void)
 	const char *sArguments = GetArguments();
 	char sCommand[16];
 
+	NETWORKSETTINGS Settings;
 	if(!NextWord(&sArguments, sCommand, sizeof(sCommand)))
 	{
-		return Show();
+		const int iResult = Show();
+		(void)ReadSettings(&Settings); //For its error, which made the computer use DHCP.
+		return iResult;
 	}
 	if(!strcmpi(sCommand, "/RENEW"))
 	{
@@ -132,12 +173,29 @@ extern "C" int ProgramMain(void)
 		}
 		return Show();
 	}
+	if(!strcmpi(sCommand, "/RELOAD"))
+	{
+		if(!ReadSettings(&Settings))
+		{
+			return 1;
+		}
+		if(!Settings.Info.uIp)
+		{
+			printf("Asking DHCP for an address...\n");
+		}
+		Keyboard::KillCommand(false);
+		if(!Network::Configure(&Settings.Info) && !Settings.Info.uIp)
+		{
+			printf("No answer yet, it goes on asking.\n");
+		}
+		return Show();
+	}
 	if(!strcmpi(sCommand, "/STATIC"))
 	{
 		return SetStatic(sArguments);
 	}
 
-	printf("Usage: IPCONFIG [/RENEW | /STATIC ip [mask [gateway [dns]]]]\n");
+	printf("Usage: IPCONFIG [/RENEW | /RELOAD | /STATIC ip [mask [gateway [dns...]]]]\n");
 	return 1;
 }
 

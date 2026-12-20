@@ -30,6 +30,7 @@ Everything about the kernel can be skipped when writing a program.
 | [Programming for TediOS](Programming.md) | What every program has to know: the compiler, memory, limits, paths |
 | [Code style](CodeStyle.md) | Names, files and comments |
 | [The shell](Shell.md) | All commands, variables, `AUTOEXEC.BAT` |
+| [Setting up the network](Network.md) | A fixed address, the gateway and the DNS servers |
 | [Desktop](Desktop.md) | The desktop, its shortcuts and its menu |
 | [Programs](Programs.md) | Every program that comes with TediOS, and what its source shows |
 | [Source map](SourceMap.md) | What is in each folder |

@@ -149,7 +149,11 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 			printf("         (no card)\n");
 		}
 		EndInitText(&IST, true, false); //It is optional.
-		
+		if(*Network::SettingsError())
+		{
+			printf("%s\n", Network::SettingsError());
+		}
+
 		///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //WARNING: This test OVERWRITES the first ATA disk from sector 64 onward at every boot.

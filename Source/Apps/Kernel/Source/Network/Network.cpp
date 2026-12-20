@@ -14,6 +14,9 @@
 #include "../../../../Common/String.H"
 #include "../../../../Common/sprintf.H"
 
+#include "../../../../Common/IpAddress.h"
+#include "../../../../Common/NetworkSettings.h"
+
 #include "../Core/IRQ.H"
 #include "../Core/Loader.H"
 #include "../Core/MemoryManager.h"
@@ -21,6 +24,7 @@
 #include "../Drivers/Keyboard.h"
 #include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
+#include "../FileSystems/FileManager.h"
 
 #include "Network.h"
 #include "NetStack.h"
@@ -42,6 +46,7 @@
 #define DHCP_MAX_LEASE		604800	//Seconds. Longer leases are renewed after half a week anyway.
 
 #define DNS_PORT			53
+#define DNS_NO_SUCH_NAME	3
 
 typedef struct _tag_Arp_Entry {
 	uint uIp;
@@ -89,7 +94,7 @@ enum {
 uint NetStack::uIp;
 uint NetStack::uMask;
 uint NetStack::uGateway;
-uint NetStack::uDns;
+uint NetStack::uDns[NET_DNS_SERVERS];
 
 static NETDEVICE gDevice;
 static bool gHaveDevice;
@@ -114,6 +119,8 @@ static uint gDhcpTime;
 static uint gDhcpOffer;
 static uint gDhcpServer;
 static uint gDhcpLease;
+static bool gOwnDns;				//uDns was set, DHCP does not change it.
+static char gSettingsError[160];
 
 static ushort gPingSequence;
 static bool gPingReplied;
@@ -122,6 +129,8 @@ static uint gPingTime;
 static ushort gDnsId;
 static ushort gDnsPort;
 static bool gDnsDone;
+static bool gDnsFailed;				//The server could not find it out, another one may.
+static uint gDnsServer;				//Who was asked.
 static uint gDnsResult;
 
 static const byte gBroadcastMac[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
@@ -524,7 +533,9 @@ static void ReceiveDhcp(const byte *pData, uint uBytes)
 	}
 
 	byte uType = 0;
-	uint uNewMask = 0, uRouter = 0, uNameServer = 0, uServer = 0, uLease = 0;
+	uint uNewMask = 0, uRouter = 0, uServer = 0, uLease = 0;
+	uint uNameServers[NET_DNS_SERVERS];
+	memset(uNameServers, 0, sizeof(uNameServers));
 	const byte *pOption = pData + uFixed;
 	const byte *pEnd = pData + uBytes;
 	while(pOption < pEnd && *pOption != 255)
@@ -545,7 +556,7 @@ static void ReceiveDhcp(const byte *pData, uint uBytes)
 			case 53: if(uLength >= 1) uType = pValue[0]; break;
 			case 1:  if(uLength >= 4) memcpy(&uNewMask, pValue, 4); break;
 			case 3:  if(uLength >= 4) memcpy(&uRouter, pValue, 4); break;
-			case 6:  if(uLength >= 4) memcpy(&uNameServer, pValue, 4); break;
+			case 6:  memcpy(uNameServers, pValue, (uLength < sizeof(uNameServers)) ? uLength & ~3u : sizeof(uNameServers)); break;
 			case 54: if(uLength >= 4) memcpy(&uServer, pValue, 4); break;
 			case 51: if(uLength >= 4) { memcpy(&uLease, pValue, 4); uLease = Swap32(uLease); } break;
 		}
@@ -565,7 +576,10 @@ static void ReceiveDhcp(const byte *pData, uint uBytes)
 		uIp = pDhcp->uYourIp;
 		uMask = uNewMask ? uNewMask : 0x00FFFFFFu;
 		uGateway = uRouter;
-		uDns = uNameServer;
+		if(!gOwnDns)
+		{
+			memcpy(uDns, uNameServers, sizeof(uNameServers));
+		}
 		gDhcpLease = (uLease && uLease < DHCP_MAX_LEASE) ? uLease : DHCP_MAX_LEASE;
 		gDhcpState = DHCPSTATE_BOUND;
 		gDhcpTime = Now();
@@ -632,8 +646,10 @@ static void ReceiveDns(const byte *pData, uint uBytes)
 		return;
 	}
 	gDnsDone = true; //Also when it has no address: the name does not exist.
-	if(Swap16(pDns->uFlags) & 0x000F)
+	const uint uError = Swap16(pDns->uFlags) & 0x000F;
+	if(uError)
 	{
+		gDnsFailed = (uError != DNS_NO_SUCH_NAME);
 		return;
 	}
 
@@ -686,7 +702,7 @@ static void ReceiveUdp(const IPHEADER *pIp, const byte *pData, uint uBytes)
 	{
 		ReceiveDhcp(pData, uBytes);
 	}
-	else if(uToPort == gDnsPort && uFromPort == DNS_PORT && pIp->uFrom == uDns)
+	else if(uToPort == gDnsPort && uFromPort == DNS_PORT && pIp->uFrom == gDnsServer)
 	{
 		ReceiveDns(pData, uBytes);
 	}
@@ -839,6 +855,67 @@ static void NetworkThread(void *pArgument)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The rest of the kernel.
 
+//Uses a fixed address, or starts DHCP when uIp is 0. Does not wait.
+static void SetAddress(const SYSNETINFO *pIn)
+{
+	memset(gArp, 0, sizeof(gArp));
+	memcpy(uDns, pIn->uDns, sizeof(uDns));
+	gOwnDns = (uDns[0] != 0);
+	uIp = pIn->uIp;
+	uGateway = uIp ? pIn->uGateway : 0;
+	if(uIp)
+	{
+		gDhcpState = DHCPSTATE_OFF;
+		uMask = pIn->uMask ? pIn->uMask : 0x00FFFFFFu;
+		char sIp[16], sGateway[16];
+		FormatIp(sIp, uIp);
+		FormatIp(sGateway, uGateway);
+		Serial->Log("Network: fixed address %s, gateway %s", sIp, sGateway);
+	}
+	else{
+		uMask = 0;
+		StartDhcp();
+	}
+}
+
+//Reads System\Network.yaml. Without it, or when something in it is wrong, pOut is for DHCP.
+static void ReadSettings(SYSNETINFO *pOut)
+{
+	memset(pOut, 0, sizeof(SYSNETINFO));
+	MutexGuard Guard(&gStorageLock);
+	SYSFILEINFO File;
+	if(!Files->GetFileInfo(NETWORK_SETTINGS_FILE, &File))
+	{
+		return;
+	}
+	NETWORKSETTINGS Settings;
+	memset(&Settings, 0, sizeof(Settings));
+	Settings.sError = "the file could not be read";
+	char *sText = (File.uSize <= NETWORK_SETTINGS_SIZE) ? (char *)calloc(File.uSize + 4, 1) : NULL;
+	const uint uHandle = sText ? Files->OpenFile(NETWORK_SETTINGS_FILE, FILE_READ) : 0;
+	if(uHandle)
+	{
+		if(Files->ReadFile(uHandle, sText, File.uSize) == File.uSize)
+		{
+			(void)ParseNetworkSettings(sText, &Settings);
+		}
+		Files->CloseFile(uHandle);
+	}
+	free(sText);
+	if(Settings.sError)
+	{
+		snprintf(gSettingsError, sizeof(gSettingsError), "%s, line %u: %s. DHCP is used.", NETWORK_SETTINGS_FILE,
+			Settings.uErrorLine, Settings.sError);
+		Serial->Log("Network: %s", gSettingsError);
+	}
+	*pOut = Settings.Info;
+}
+
+const char *Network::SettingsError(void)
+{
+	return gSettingsError;
+}
+
 bool Network::Initialize(void)
 {
 	memset(&gDevice, 0, sizeof(gDevice));
@@ -856,7 +933,9 @@ bool Network::Initialize(void)
 	InitializeTcp();
 	InitializeUdp();
 	gIpId = (ushort)GetTickCount();
-	StartDhcp(); //The answers come while the computer starts.
+	SYSNETINFO Settings;
+	ReadSettings(&Settings);
+	SetAddress(&Settings); //The answers of DHCP come while the computer starts.
 
 	gPolling = (gDevice.uIrq == NO_IRQ || gDevice.uIrq < 3 || gDevice.uIrq > 15 || IRQ_InUse(gDevice.uIrq));
 	gThread = Scheduler::CreateThread("Network", NetworkThread, NULL, 32768);
@@ -898,7 +977,8 @@ bool Network::GetInfo(SYSNETINFO *pOut)
 	pOut->uIp = uIp;
 	pOut->uMask = uMask;
 	pOut->uGateway = uGateway;
-	pOut->uDns = uDns;
+	memcpy(pOut->uDns, uDns, sizeof(uDns));
+	pOut->bOwnDns = gOwnDns;
 	pOut->uFramesIn = gFramesIn;
 	pOut->uFramesOut = gFramesOut;
 	return true;
@@ -912,23 +992,11 @@ bool Network::Configure(const SYSNETINFO *pIn)
 	{
 		return false;
 	}
-	memset(gArp, 0, sizeof(gArp));
-
-	if(pIn->uIp)
+	SetAddress(pIn);
+	if(uIp)
 	{
-		gDhcpState = DHCPSTATE_OFF;
-		uIp = pIn->uIp;
-		uMask = pIn->uMask ? pIn->uMask : 0x00FFFFFFu;
-		uGateway = pIn->uGateway;
-		uDns = pIn->uDns;
 		return true;
 	}
-
-	uIp = 0;
-	uMask = 0;
-	uGateway = 0;
-	uDns = 0;
-	StartDhcp();
 	const uint uStart = Now();
 	while(gDhcpState != DHCPSTATE_BOUND)
 	{
@@ -986,54 +1054,38 @@ uint Network::Ping(uint uAddress, uint uTimeout, uint uSequence)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//"10.0.0.1" without asking anyone.
-static bool ParseIp(const char *sText, uint *pOut)
-{
-	uint uResult = 0;
-	for(uint uPart = 0; uPart < 4; uPart++)
-	{
-		if(*sText < '0' || *sText > '9')
-		{
-			return false;
-		}
-		uint uValue = 0;
-		for(uint uDigits = 0; *sText >= '0' && *sText <= '9'; uDigits++)
-		{
-			uValue = uValue * 10 + (*sText++ - '0');
-			if(uDigits > 2 || uValue > 255)
-			{
-				return false;
-			}
-		}
-		uResult |= uValue << (uPart * 8);
-		if(uPart < 3 && *sText++ != '.')
-		{
-			return false;
-		}
-	}
-	*pOut = uResult;
-	return *sText == '\0';
-}
 
 bool Network::Resolve(const char *sName, uint *pIp)
 {
-	if(ParseIp(sName, pIp))
+	if(ParseIpAddress(sName, pIp))
 	{
 		return true;
 	}
 	const uint uNameLength = strlen(sName);
-	if(!gHaveDevice || !uIp || !uDns || uNameLength == 0 || uNameLength > 250)
+	if(!gHaveDevice || !uIp || !uDns[0] || uNameLength == 0 || uNameLength > 250)
 	{
 		return false;
 	}
 
-	if(!NetStack::Resolve(uDns, 3000))
+	//Each server in turn, all of them twice. A single one is asked three times.
+	uint uServers = 1;
+	while(uServers < NET_DNS_SERVERS && uDns[uServers])
 	{
-		return false;
+		uServers++;
 	}
-
-	for(uint uTry = 0; uTry < 3; uTry++)
+	const uint uTries = (uServers == 1) ? 3 : uServers * 2;
+	for(uint uTry = 0; uTry < uTries; uTry++)
 	{
+		if(KBD->KillCommand() || CurrentProcess()->bKilled)
+		{
+			return false;
+		}
+		gDnsServer = uDns[uTry % uServers];
+		if(!NetStack::Resolve(gDnsServer, 1000))
+		{
+			continue; //It is off, or there is no gateway to it.
+		}
+
 		//The question: the name as labels with their length in front, then type A and class IN.
 		byte *pData = gTxFrame + IP_DATA_OFFSET + sizeof(UDPHEADER);
 		DNSHEADER *pDns = (DNSHEADER *)pData;
@@ -1068,19 +1120,16 @@ bool Network::Resolve(const char *sName, uint *pIp)
 		*pOut++ = 0; *pOut++ = 1;
 
 		gDnsDone = false;
+		gDnsFailed = false;
 		gDnsResult = 0;
-		SendUdp(uDns, gDnsPort, DNS_PORT, pOut - pData);
+		SendUdp(gDnsServer, gDnsPort, DNS_PORT, pOut - pData);
 
 		const uint uStart = Now();
 		while(!gDnsDone && WaitPoll(uStart, 2000));
-		if(gDnsDone)
+		if(gDnsDone && !gDnsFailed)
 		{
 			*pIp = gDnsResult;
 			return gDnsResult != 0;
-		}
-		if(KBD->KillCommand() || CurrentProcess()->bKilled)
-		{
-			return false;
 		}
 	}
 	return false;

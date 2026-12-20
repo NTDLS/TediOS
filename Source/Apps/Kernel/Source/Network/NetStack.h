@@ -12,6 +12,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
+#include "../../../../Common/SysCall.H"
 
 #include "NetDevice.h"
 
@@ -113,7 +114,7 @@ namespace NetStack {
 	extern uint uIp;
 	extern uint uMask;
 	extern uint uGateway;
-	extern uint uDns;
+	extern uint uDns[NET_DNS_SERVERS];
 
 	uint Now(void);		//Milliseconds, see GetTickCount().
 

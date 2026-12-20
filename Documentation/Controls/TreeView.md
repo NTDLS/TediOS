@@ -157,6 +157,7 @@ for(TreeNode *pNode = this->Tree.NextSelected(NULL); pNode; pNode = this->Tree.N
 | Left | Closes the node, or goes to its parent when it is closed |
 | Enter | Raises `NodeActivated`. If that has no handler, the key goes to the form |
 | A click on the `+` or `-` | Opens or closes it |
+| A double click on a node | Raises `NodeActivated`. If that has no handler, it opens or closes the node |
 | The wheel | Scrolls |
 | Ctrl+click, Shift+click, Shift with the arrows, Ctrl+A, Ctrl+Space | As in a [ListBox](ListBox.md), with `SetMultiSelect(true)` |
 

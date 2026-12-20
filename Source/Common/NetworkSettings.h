@@ -1,0 +1,38 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _NETWORKSETTINGS_H_
+#define _NETWORKSETTINGS_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Reads System\Network.yaml, which says where the computer gets its address. The kernel does when it starts, and
+        "ipconfig /reload" when the file has changed, so both understand it in the same way.
+
+        dhcp: false
+        address: 192.168.1.50
+        mask: 255.255.255.0
+        gateway: 192.168.1.1
+        dns: [192.168.1.1, 1.1.1.1]
+
+    See Documentation/Guide/Network.md.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "SysCall.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define NETWORK_SETTINGS_FILE	"C:\\System\\Network.yaml"
+#define NETWORK_SETTINGS_SIZE	8192	//The largest file.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+typedef struct _tag_Network_Settings {
+	SYSNETINFO Info;		//For Network::Configure(). uIp is 0 for DHCP, and then the rest is too, except uDns.
+	uint uErrorLine;		//Where sError is, from 1. 0 if it is about the whole file.
+	const char *sError;		//NULL if there is none.
+} NETWORKSETTINGS;
+
+//Reads the text of the file, which it changes. False with the error, and DHCP in Info, if something is wrong.
+bool ParseNetworkSettings(char *sText, NETWORKSETTINGS *pOut);
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

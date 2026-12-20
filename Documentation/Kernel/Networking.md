@@ -24,6 +24,12 @@ The first card that is found is used.
 The normal network adapter of Hyper-V needs a driver that TediOS does not have. [Changing the kernel](Extending.md#a-new-network-card) says how to
 add a card.
 
+## The address
+
+`Network::Initialize()` reads [`System\Network.yaml`](../Guide/Network.md) from `C:`, and then uses that address or starts DHCP. `ParseNetworkSettings()` in
+`Common/NetworkSettings.cpp` understands the file, also for `ipconfig /reload`. A name is asked of each DNS server in turn, for 2 seconds each, until one
+answers. That a name does not exist is an answer, and an error of the server is not.
+
 ## How it works
 
 The card interrupts when a frame arrives. The handler only turns off that interrupt and wakes the network thread. The thread takes all frames,
@@ -68,6 +74,7 @@ Sockets are made when they are first needed, up to 16,384 for the whole system, 
 | `TCP_ORPHAN_LIMIT` | `TCP.cpp` | 30000 | Milliseconds until a closed connection that the other side does not finish is reset |
 | `UDP_SOCKETS`, `UDP_BUFFER_SIZE` | `UDP.cpp` | 8, 8192 | UDP ports of all programs, and the buffer of each |
 | `ARP_ENTRIES`, `ARP_LIFETIME` | `Network.cpp` | 16, 600000 | Addresses that are remembered, and for how many milliseconds |
+| `NET_DNS_SERVERS` | `SysCall.H` | 3 | The most DNS servers |
 | `DHCP_RETRY` | `Network.cpp` | 3000 | Milliseconds between questions for an address |
 | `NET_WAIT_INTERRUPT`, `NET_WAIT_POLLING` | `Network.cpp` | 100, 5 | Milliseconds that the network thread waits, with and without interrupts |
 

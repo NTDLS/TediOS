@@ -762,7 +762,8 @@ bool TreeView::OnMouseWheel(const MOUSEEVENT *pMouse)
 
 void TreeView::OnDoubleClick(void)
 {
-	if(this->pSelected)
+	//bItemPressed: on a node, not on its "+", which two quick clicks open and close, or below the nodes.
+	if(this->bItemPressed && this->pSelected)
 	{
 		if(this->NodeActivated.IsEmpty())
 		{

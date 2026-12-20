@@ -17,7 +17,8 @@
 
 namespace Network {
 	bool GetInfo(SYSNETINFO *pOut);			//False if there is no network card.
-	bool Configure(const SYSNETINFO *pIn);	//A fixed address, from uIp, uMask, uGateway and uDns.
+	//A fixed address, from uIp, uMask, uGateway and uDns. Until TediOS starts again: System\Network.yaml keeps it.
+	bool Configure(const SYSNETINFO *pIn);
 	bool UseDhcp(void);						//Asks DHCP for an address, waits up to 10 seconds.
 	//For a server, which can start before the cable is plugged in: asks DHCP until there is an address, and says so. False if
 	//	there is no network card, which it says too, or CTRL+C came.

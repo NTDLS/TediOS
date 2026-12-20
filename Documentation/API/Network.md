@@ -1,6 +1,7 @@
 # Network
 
-TCP/IP over the first network card. It asks DHCP for an address while TediOS starts. `ipconfig` shows it.
+TCP/IP over the first network card. The address comes from DHCP while TediOS starts, or from
+[`System\Network.yaml`](../Guide/Network.md). `ipconfig` shows it.
 
 | Class | Header | For |
 |---|---|---|
@@ -82,7 +83,7 @@ extern "C" int ProgramMain(void)
 | Member | What it does |
 |---|---|
 | `GetInfo(&Info)` | The card and the addresses, a `SYSNETINFO`. `false` if there is no card |
-| `Configure(&Info)` | A fixed address, from `uIp`, `uMask`, `uGateway` and `uDns` |
+| `Configure(&Info)` | A fixed address, from `uIp`, `uMask`, `uGateway` and `uDns`, until TediOS starts again |
 | `WaitForAddress(&Info)` | Waits until the PC has an address, for a server that starts with TediOS. `false` without a network card, or after Ctrl+C |
 | `UseDhcp()` | Asks DHCP for an address, for at most 10 seconds |
 | `Resolve(sName, &uIp)` | The address of a name like `example.com`. Also takes `10.0.0.1` |
@@ -94,7 +95,9 @@ extern "C" int ProgramMain(void)
 |---|---|
 | `sCard`, `uMac` | The name of the card, and its 6 bytes |
 | `bDhcp`, `bConfigured` | The address came from DHCP, and there is one |
-| `uIp`, `uMask`, `uGateway`, `uDns` | The addresses |
+| `uIp`, `uMask`, `uGateway` | The addresses |
+| `uDns[NET_DNS_SERVERS]` | The DNS servers, 0 for those that are not there |
+| `bOwnDns` | The DNS servers were set, and do not come from DHCP |
 | `uFramesIn`, `uFramesOut` | How much went through it |
 
 ## TcpConnection
@@ -142,6 +145,7 @@ There are 8 UDP ports in all programs together. A datagram can get lost, also wh
 | `NET_ERROR` | 0xFFFFFFFF | It failed, or Ctrl+C was pressed |
 | `NET_TIMEOUT` | 0xFFFFFFFE | The time was up |
 | `NET_UDP_MAX_DATA` | 1472 | The most data of a datagram |
+| `NET_DNS_SERVERS` | 3 | The most DNS servers |
 | `IP_TEXT_SIZE` | 16 | Room for an address as text |
 
 There is no TLS, so no HTTPS, and no IPv6.
