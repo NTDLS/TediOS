@@ -32,6 +32,8 @@ public:
 	//	lock there, waits for it at most uTimeout milliseconds: 0 does not wait, WAIT_FOREVER does until it is gone. False with
 	//	SFSERROR_LOCKED if the time ran out.
 	bool Lock(ui64 uStart, ui64 uLength, uint uMode, uint uTimeout = 0);
+	//Returns when what was written is on the disk: the write cache of the kernel writes it later otherwise, see SYS_FILE_SYNC.
+	bool Sync(void);
 
 private:
 	//Not copied: two objects would close the same handle.

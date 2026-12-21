@@ -31,6 +31,7 @@
 #include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
 
+#include "../FileSystems/DiskCache.h"
 #include "../FileSystems/FileManager.h"
 #include "../FileSystems/SimpleFileSystem.h"
 
@@ -121,6 +122,7 @@ static bool ZeroATASectors(ushort uChannel, ushort uDisk, uint uStartSector, uin
 		return false;
 	}
 
+	(void)SFS->SyncDisk(uChannel, uDisk); //What the write cache has would be written over this later.
 	bool bResult = ATA->ZeroSectors(uChannel, uDisk, uStartSector, uCount);
 	SFS->DiskChanged(uChannel, uDisk); //This can destroy its file system.
 	return bResult;
@@ -635,6 +637,24 @@ static uintptr_t Dispatch(struct regs *r)
 			RequireText(r, uP1);
 			uResult = MoveDiskBlocks(r, (const char *)uP1, uP2);
 			break;
+		case SYS_SFS_SYNC:
+			if(uP1)
+			{
+				RequireText(r, uP1);
+			}
+			uResult = Files->Sync((const char *)uP1);
+			break;
+		case SYS_SFS_GETCACHE:
+			RequireOutput(r, uP1, sizeof(SYSIOCACHEINFO));
+			IOCache->GetInfo((SYSIOCACHEINFO *)uP1);
+			break;
+		case SYS_SFS_SETCACHE:
+		{
+			RequireInput(r, uP1, sizeof(SYSIOCACHESETTINGS));
+			const SYSIOCACHESETTINGS Settings = *(const SYSIOCACHESETTINGS *)uP1; //The process can change it meanwhile.
+			uResult = Files->SetCache(&Settings);
+			break;
+		}
 		case SYS_SFS_RECOVER:
 			uResult = Files->Recover(uP1, uP2, uP3 != 0);
 			break;
@@ -666,6 +686,9 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_FILE_LOCK:
 			uResult = Files->LockFile(uP1, uP2, uP3, uP4, uP5);
+			break;
+		case SYS_FILE_SYNC:
+			uResult = Files->SyncFile(uP1);
 			break;
 		case SYS_FILE_WAITUNLOCK:
 			uResult = Files->WaitUnlock(uP1);
@@ -969,6 +992,8 @@ static uintptr_t Dispatch(struct regs *r)
 
 		//System:
 		case SYS_REBOOT:
+			Scheduler::Lock(&gStorageLock); //What the write cache has goes to the disks first.
+			(void)IOCache->Flush(NULL);
 			Reboot();
 			Hang();
 			break;

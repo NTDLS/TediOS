@@ -107,6 +107,23 @@ bool FileSystem::MoveBlocks(const char *sPath, struct _tag_SFS_Move *pMove)
 	return SysCall(SYS_SFS_MOVE, (uintptr_t)sPath, (uintptr_t)pMove) != 0;
 }
 
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileSystem::Sync(const char *sPath)
+{
+	return SysCall(SYS_SFS_SYNC, (uintptr_t)sPath) != 0;
+}
+
+void FileSystem::GetCache(SYSIOCACHEINFO *pOut)
+{
+	SysCall(SYS_SFS_GETCACHE, (uintptr_t)pOut);
+}
+
+bool FileSystem::SetCache(const SYSIOCACHESETTINGS *pSettings)
+{
+	return SysCall(SYS_SFS_SETCACHE, (uintptr_t)pSettings) != 0;
+}
+
 bool FileSystem::Recover(ushort uChannel, ushort uDisk, bool bWrite)
 {
 	return SysCall(SYS_SFS_RECOVER, uChannel, uDisk, bWrite) != 0;

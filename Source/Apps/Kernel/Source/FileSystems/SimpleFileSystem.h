@@ -93,8 +93,14 @@ public:
 	//	Call with uStep from 0 to (*uTotalSteps - 1).
 	bool FormatStep(ushort uChannel, ushort uDisk, uint uStep, uint *uTotalSteps);
 
-	//Call this after changing a disk directly. Closes its files and reads its superblock again.
+	//Call SyncDisk() before changing a disk directly, and DiskChanged() after it: that closes its files and reads its superblock again.
+	bool SyncDisk(ushort uChannel, ushort uDisk);
 	void DiskChanged(ushort uChannel, ushort uDisk);
+
+	//The write cache, see DiskCache.h: SYS_SFS_SYNC, SYS_FILE_SYNC and SYS_SFS_SETCACHE.
+	bool Sync(const char *sPath);
+	bool SyncFile(uint uHandle);
+	bool SetCache(const SYSIOCACHESETTINGS *pSettings);
 
 	SFSENUMDISK *GetDisk(ushort uChannel, ushort uDisk);
 	SFSENUMDISK *GetDisk(const char *sPath); //Returns NULL if the disk is not formatted.
@@ -138,6 +144,7 @@ private:
 	bool MountDisk(SFSENUMDISK *pDisk);
 	void UnmountDisk(SFSENUMDISK *pDisk);
 	bool IsWritable(SFSENUMDISK *pDisk);
+	static bool DeviceWrite(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn);
 	bool ReadSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount, void *pOut);
 	bool WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn);
 	bool ZeroSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount);

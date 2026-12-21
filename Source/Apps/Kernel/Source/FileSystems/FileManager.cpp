@@ -252,6 +252,24 @@ bool FileManager::GetFreeSpace(const char *sPath, ui64 *uBytes)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//A CD has nothing in the write cache.
+bool FileManager::Sync(const char *sPath)
+{
+	return (sPath && this->IsCD(sPath)) ? true : this->Result(SFS->Sync(sPath), false);
+}
+
+bool FileManager::SyncFile(uint uHandle)
+{
+	return (uHandle & CD_HANDLE) ? true : this->Result(SFS->SyncFile(uHandle), false);
+}
+
+bool FileManager::SetCache(const SYSIOCACHESETTINGS *pSettings)
+{
+	return this->Result(SFS->SetCache(pSettings), false);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool FileManager::WriteBootCode(const char *sPath, const byte *pCode, uint uBytes)
 {
 	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->WriteBootCode(sPath, pCode, uBytes), false);
