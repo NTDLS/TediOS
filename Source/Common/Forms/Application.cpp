@@ -24,6 +24,7 @@
 
 static Form *gForms;
 static Timer *gTimers;
+static uint gTimerRound;	//Counts the calls of RunTimers().
 static uint gEventsInRow;		//Handled since the timers had their turn.
 static ContextMenu *gOpenMenu;
 static Form *gOpenMenuOwner;
@@ -384,19 +385,21 @@ void ApplicationLoop::RemoveTimer(Timer *pTimer)
 void ApplicationLoop::RunTimers(void)
 {
 	const uint uNow = GetTickCount();
+	gTimerRound++;
 	//One at a time, from the start of the list again: a Tick can stop or destroy any timer.
 	for(int iTick = 0; iTick < MAX_TIMER_TICKS; iTick++)
 	{
 		Timer *pDue = NULL;
 		for(Timer *pTimer = gTimers; pTimer && !pDue; pTimer = pTimer->pNext)
 		{
-			pDue = ((int)(uNow - pTimer->uDue) >= 0) ? pTimer : NULL;
+			pDue = (pTimer->uRound != gTimerRound && (int)(uNow - pTimer->uDue) >= 0) ? pTimer : NULL;
 		}
 		if(!pDue)
 		{
 			break;
 		}
-		pDue->uDue = uNow + (pDue->uInterval ? pDue->uInterval : 1); //Not again before the windows are painted.
+		pDue->uRound = gTimerRound; //Each timer once in a call, so that one with an interval of 0 is not again before the windows are painted.
+		pDue->uDue = uNow + pDue->uInterval;
 		pDue->Tick.Raise(pDue);
 	}
 }

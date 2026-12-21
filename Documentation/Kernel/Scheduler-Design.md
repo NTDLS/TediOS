@@ -103,6 +103,11 @@ too, with `fxsave`, and processes may use it.
 The timer interrupts every millisecond. `GetTickCount()` comes from the time stamp counter of the CPU, measured against the timer at the start: Hyper-V
 leaves out most interrupts while the CPU halts, so a clock that counted them ran ten times too slow. Counting is only for a CPU without that counter.
 
+How long a thread ran is counted in microseconds, with `GetMicroseconds()`, which reads the same counter without rounding to milliseconds. A thread that
+waits for other threads, like the workers of a game, runs for a fraction of a millisecond at a time: with whole milliseconds such slices were counted
+as 0 or 1 depending on where the millisecond began, and the CPU usage of a process that did this came out at a quarter of the truth. The system calls
+still give milliseconds, so they did not change.
+
 **Waits that end on time** use the timer of the local APIC of the first CPU as an alarm. `Scheduler::Wait()` and `Tick()` set it for the next thread
 whose time is up (`Smp::SetAlarm()`), so the thread wakes up in the right millisecond, and an idle system gets no extra interrupts. With only the
 timer chip, `Sleep(1)` took 16 ms in Hyper-V. A process that drew its picture in less than a millisecond and then waited for the rest of it was much

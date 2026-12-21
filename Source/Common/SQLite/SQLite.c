@@ -19,6 +19,8 @@
 #define SQLITE_ENABLE_RTREE			1	//Searching in areas.
 #define SQLITE_ENABLE_MATH_FUNCTIONS	1	//sin(), log(), pow() and the others, with CRuntime/Math.c.
 #define SQLITE_DQS					0	//"text" is a name, 'text' is text, like in other databases.
+#define SQLITE_DEFAULT_PAGE_SIZE	65536	//Each write to a file is a command to the disk, which takes about as long for 64 KB as for
+#define SQLITE_MAX_DEFAULT_PAGE_SIZE	65536	//	4 KB: large pages write a lot of data many times faster. PRAGMA page_size changes it.
 #define NDEBUG						1
 
 //SQLite has mutexes for Unix and Windows, and else ones that do nothing: sqlite3NoopMutex(). Its definition has (void) and the calls

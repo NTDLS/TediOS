@@ -21,6 +21,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/Application/API.h"
 #include "../../../Common/SQLite/sqlite3.h"
+#include "../../../Common/SQLite/SQLite.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -824,6 +825,128 @@ static int Add(const char *sPath, int iCount)
 }
 
 //The stack of the first thread starts small, and the kernel adds pages when it is used: SQLite needs that for deep expressions.
+//The classes of SQLite.h: parameters of every type, reading by name, and the errors that are values and not exceptions.
+static void TestWrapper(void)
+{
+	SQLite Db;
+	Expect(!Db.IsOpen() && !Db.Execute("SELECT 1;") && *Db.GetError(), "class: Execute() on a database that is not open fails");
+	Expect(Db.Open(":memory:") && Db.IsOpen(), "class: Open()");
+	Expect(Db.ExecuteScript("CREATE TABLE T (Id INTEGER PRIMARY KEY, S TEXT, I INTEGER, D REAL); CREATE TABLE U (A);"), "class: ExecuteScript()");
+
+	SQLiteParameters P;
+	P.Add("@S", "it's \"quoted\"; DROP TABLE T; --");
+	P.Add("@I", (long long)5000000000LL);
+	P.Add("@D", 0.1);
+	Expect(Db.Execute("INSERT INTO T (S, I, D) VALUES (@S, @I, @D);", &P), "class: Execute() with text, 64 bits and a double");
+	Expect(Db.GetLastInsertId() == 1 && Db.GetLastRowCount() == 1, "class: GetLastInsertId() and GetLastRowCount()");
+
+	P.Clear();
+	P.AddNull("@S");
+	P.Add("@I", -7);
+	P.Add("@D", 2.5f);
+	Expect(Db.Execute("INSERT INTO T (S, I, D) VALUES (@S, @I, @D);", &P), "class: Execute() with NULL");
+	Expect(Db.GetLastInsertId() == 2, "class: GetLastInsertId() of the second");
+
+	SQLiteRecordSet Rows;
+	Expect(Db.ExecuteQuery(&Rows, "SELECT Id, S, I, D FROM T ORDER BY Id;"), "class: ExecuteQuery()");
+	Expect(Rows.GetFieldCount() == 4 && Rows.HasField("s") && !Rows.HasField("Nothing") && strcmp(Rows.GetFieldName(3), "D") == 0 && !Rows.GetFieldName(4), "class: fields");
+	Expect(Rows.GetInt("Id") == 0 && *Rows.GetError(), "class: a get before Next() fails");
+	Expect(Rows.Next() && Rows.GetInt("id") == 1, "class: first row, a name without its case");
+	Expect(strcmp(Rows.GetString("S"), "it's \"quoted\"; DROP TABLE T; --") == 0 && !Rows.IsNull("S"), "class: text came back as it was put in");
+	Expect(Rows.GetInt64("I") == 5000000000LL, "class: 64 bits");
+	Expect(Rows.GetDouble("D") == 0.1, "class: double");
+	Expect(Rows.Next() && Rows.IsNull("S") && *Rows.GetString("S") == '\0' && Rows.GetInt("I") == -7 && Rows.GetDouble("D") == 2.5, "class: second row, NULL and the values");
+	Expect(!Rows.Next(), "class: no third row");
+	Rows.Close();
+
+	P.Clear();
+	P.Add("@Min", 1);
+	Expect(Db.ExecuteQuery(&Rows, "SELECT count(*) AS N FROM T WHERE Id > @Min;", &P) && Rows.Next() && Rows.GetInt("N") == 1, "class: a record set is used again");
+	Rows.GetInt("Missing");
+	Expect(strncmp(Rows.GetError(), "Field not found", 15) == 0, "class: a field that is not there");
+	Rows.Close();
+
+	P.Clear();
+	P.Add("@Nothing", 1);
+	Expect(!Db.Execute("DELETE FROM T WHERE Id = @Id;", &P) && strncmp(Db.GetError(), "Parameter not found", 19) == 0, "class: a parameter that the statement does not have");
+	Expect(!Db.Execute("SELEKT 1;") && strncmp(Db.GetError(), "Error preparing", 15) == 0, "class: SQL with an error");
+	Expect(!Db.Execute("SELECT 1;") && strncmp(Db.GetError(), "Execute() does not give rows", 28) == 0, "class: Execute() with a query");
+	Expect(!Db.Execute("INSERT INTO T (Id) VALUES (1);") && strncmp(Db.GetError(), "Error executing statement: UNIQUE", 33) == 0, "class: a constraint");
+	Expect(Db.Execute("") == false && *Db.GetError(), "class: an empty statement");
+
+	//Parameters grow: 200 of them, and a name of 100 characters.
+	char *sSql = (char *)malloc(4096);
+	char sLong[128];
+	P.Clear();
+	strcpy(sSql, "SELECT 0");
+	long long iSum = 0;
+	for(int i = 0; i < 200; i++)
+	{
+		char sName[16];
+		snprintf(sName, sizeof(sName), "@P%d", i);
+		P.Add(sName, i);
+		strcat(sSql, " + ");
+		strcat(sSql, sName);
+		iSum += i;
+	}
+	strcat(sSql, " AS N;");
+	Expect(Db.ExecuteQuery(&Rows, sSql, &P) && Rows.Next() && Rows.GetInt64("N") == iSum, "class: 200 parameters");
+	Rows.Close();
+	free(sSql);
+	strcpy(sLong, "@");
+	for(int i = 0; i < 100; i++)
+	{
+		strcat(sLong, "N");
+	}
+	P.Clear();
+	P.Add(sLong, 41);
+	char sLongSql[160];
+	snprintf(sLongSql, sizeof(sLongSql), "SELECT %s + 1 AS N;", sLong);
+	Expect(Db.ExecuteQuery(&Rows, sLongSql, &P) && Rows.Next() && Rows.GetInt("N") == 42, "class: a name of 100 characters");
+	Rows.Close();
+
+	//Blobs: with zero bytes inside, empty, NULL, and larger than a page.
+	Expect(Db.Execute("CREATE TABLE B (Id INTEGER PRIMARY KEY, Data BLOB);"), "class: a table for blobs");
+	const unsigned char Small[6] = { 1, 0, 2, 0, 255, 3 };
+	unsigned char *pBig = (unsigned char *)malloc(300000);
+	for(uint u = 0; u < 300000; u++)
+	{
+		pBig[u] = (unsigned char)(u * 7 + (u >> 8));
+	}
+	P.Clear();
+	P.AddBlob("@Data", Small, sizeof(Small));
+	Expect(Db.Execute("INSERT INTO B (Data) VALUES (@Data);", &P), "class: a blob with zero bytes");
+	P.Clear();
+	P.AddBlob("@Data", Small, 0);
+	Expect(Db.Execute("INSERT INTO B (Data) VALUES (@Data);", &P), "class: an empty blob");
+	P.Clear();
+	P.AddBlob("@Data", NULL, 0);
+	Expect(Db.Execute("INSERT INTO B (Data) VALUES (@Data);", &P), "class: a blob that is NULL");
+	P.Clear();
+	P.AddBlob("@Data", pBig, 300000);
+	Expect(Db.Execute("INSERT INTO B (Data) VALUES (@Data);", &P), "class: a blob of 300000 bytes");
+
+	Expect(Db.ExecuteQuery(&Rows, "SELECT Id, Data, typeof(Data) AS T FROM B ORDER BY Id;"), "class: query of blobs");
+	ui64 uBytes = 99;
+	Expect(Rows.Next() && Rows.GetBlob("Data", &uBytes) && uBytes == 6 && memcmp((void *)Rows.GetBlob("Data"), (void *)Small, 6) == 0 && Rows.GetSize("Data") == 6, "class: the blob with zero bytes came back");
+	Expect(Rows.Next() && !Rows.IsNull("Data") && Rows.GetSize("Data") == 0 && strcmp(Rows.GetString("T"), "blob") == 0, "class: the empty blob is not NULL");
+	Expect(Rows.Next() && Rows.IsNull("Data") && !Rows.GetBlob("Data", &uBytes) && uBytes == 0, "class: the NULL blob");
+	Expect(Rows.Next() && Rows.GetSize("Data") == 300000 && memcmp((void *)Rows.GetBlob("Data"), pBig, 300000) == 0, "class: the large blob came back");
+	free(pBig);
+	Rows.Close();
+
+	P.Clear();
+	P.Add("@Id", 2);
+	Expect(Db.Begin() && Db.Execute("DELETE FROM T WHERE Id = @Id;", &P) && Db.GetLastRowCount() == 1 && Db.Rollback(), "class: Begin(), Execute() and Rollback()");
+	Expect(Db.ExecuteQuery(&Rows, "SELECT count(*) AS N FROM T;") && Rows.Next() && Rows.GetInt("N") == 2, "class: the rollback kept the row");
+	Expect(Db.Begin() && Db.Execute("DELETE FROM T WHERE Id = @Id;", &P) && Db.Commit(), "class: Begin() and Commit()");
+	Rows.Close();
+	Expect(Db.ExecuteQuery(&Rows, "SELECT count(*) AS N FROM T;") && Rows.Next() && Rows.GetInt("N") == 1, "class: the commit deleted the row");
+	Rows.Close();
+
+	Expect(!Db.Open("C:\\Nothing\\There\\Is.db") && *Db.GetError() && !Db.IsOpen(), "class: Open() of a path that is not there");
+}
+
 static void TestStack(void)
 {
 	int iExitCode = -1;
@@ -913,6 +1036,7 @@ extern "C" int ApplicationMain(void)
 	TestCrash(sDirectory);
 	TestProcesses(sDirectory);
 	TestThreads(sDirectory);
+	TestWrapper();
 	TestStack();
 	printf("%d tests passed, %d failed, in %u ms.\n", gPassed, gFailed, GetTickCount() - uStart);
 	return gFailed ? 1 : 0;

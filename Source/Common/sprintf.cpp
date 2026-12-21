@@ -103,11 +103,21 @@ static void AddText(TEXTOUTPUT *pOut, const char *sText)
 
 	Supports: %s %c %d %l %u %x %X %p %f %%
 	%.2f sets the number of decimal places (15 at most). %8u and %08u set the minimum width of a number, also for %d, %x
-	and %X. %llu, %lld and %llx (or with one l) take 64 bits, like ui64.
+	and %X, and %20s that of a text. %-20s and %-8u put the spaces after it instead. %llu, %lld and %llx (or with one l)
+	take 64 bits, like ui64.
 */
-static void AddPadded(TEXTOUTPUT *pOut, const char *sValue, int iMinWidth, char cPadWith)
+static void AddPadded(TEXTOUTPUT *pOut, const char *sValue, int iMinWidth, char cPadWith, bool bLeft = false)
 {
 	int iLength = strlen(sValue);
+	if(bLeft)
+	{
+		AddText(pOut, sValue);
+		for(; iLength < iMinWidth; iLength++)
+		{
+			AddChar(pOut, ' ');
+		}
+		return;
+	}
 	if(*sValue == '-' && cPadWith == '0')
 	{
 		AddChar(pOut, '-'); //-0042, not 00-42.
@@ -149,8 +159,14 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 			}
 		}
 
+		bool bLeft = false;
+		if(*sFormat == '-')
+		{
+			bLeft = true;
+			sFormat++;
+		}
 		char cPadWith = ' ';
-		if(*sFormat == '0')
+		if(*sFormat == '0' && !bLeft)
 		{
 			cPadWith = '0';
 			sFormat++;
@@ -176,7 +192,7 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 			const bool bNegative = *sFormat == 'd' && (si64)uValue < 0;
 			const uint uBase = (*sFormat == 'x' || *sFormat == 'X') ? 16 : 10;
 			Int64ToText(bNegative ? (ui64)(-(si64)uValue) : uValue, bNegative, uBase, *sFormat == 'X', sValue);
-			AddPadded(&Out, sValue, iMinWidth, cPadWith);
+			AddPadded(&Out, sValue, iMinWidth, cPadWith, bLeft);
 			continue;
 		}
 		switch(*sFormat)
@@ -185,24 +201,27 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 				AddChar(&Out, '%');
 				break;
 			case 's':
-				AddText(&Out, va_arg(args, const char *));
+			{
+				const char *sText = va_arg(args, const char *);
+				AddPadded(&Out, sText ? sText : "(null)", iMinWidth, ' ', bLeft);
 				break;
+			}
 			case 'c':
 				AddChar(&Out, (char)va_arg(args, int));
 				break;
 			case 'd':
 			case 'l':
 				itoa(va_arg(args, int), sValue);
-				AddPadded(&Out, sValue, iMinWidth, cPadWith);
+				AddPadded(&Out, sValue, iMinWidth, cPadWith, bLeft);
 				break;
 			case 'u':
 				utoa(va_arg(args, uint), sValue);
-				AddPadded(&Out, sValue, iMinWidth, cPadWith);
+				AddPadded(&Out, sValue, iMinWidth, cPadWith, bLeft);
 				break;
 			case 'x':
 			case 'X':
 				(void)HexToText(va_arg(args, uint), sValue, *sFormat == 'X');
-				AddPadded(&Out, sValue, iMinWidth, cPadWith);
+				AddPadded(&Out, sValue, iMinWidth, cPadWith, bLeft);
 				break;
 			case 'p':
 			{

@@ -645,13 +645,14 @@ uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 		pInfo->uState = PROCESSSTATE_WAITING;
 		pInfo->uCpu = 0;
 		pInfo->uCpuTime = 0;
+		ui64 uMicroseconds = 0;
 		pInfo->uThreads = 0;
 		for(const THREAD *pThread = pProcess->pThreads; pThread; pThread = pThread->pNextInProcess)
 		{
-			pInfo->uCpuTime += pThread->uCpuTime;
+			uMicroseconds += pThread->uCpuMicroseconds;
 			if(pThread->uState == THREAD_RUNNING) //Maybe on another CPU right now.
 			{
-				pInfo->uCpuTime += GetTickCount() - pThread->uRunStart;
+				uMicroseconds += GetMicroseconds() - pThread->uRunStartMicroseconds;
 			}
 			if(pThread->uState != THREAD_DEAD)
 			{
@@ -664,6 +665,7 @@ uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 				pInfo->uCpu = pThread->uCpu;
 			}
 		}
+		pInfo->uCpuTime = (uint)(uMicroseconds / 1000);
 		pInfo->uMemory = pProcess->Image.Header.uMemoryBytes + Libraries::PrivateBytes(&pProcess->Libraries)
 			+ (PROCESS_LIMIT_ADDRESS - pProcess->uStackStart)
 			+ (pProcess->uHeapEnd - PROCESS_HEAP_ADDRESS) + pProcess->uWindowBytes;

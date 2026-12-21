@@ -9,7 +9,8 @@
         busy handler waits for the others to be given back, see TediosBusyWait().
 
     What else TediOS does differently:
-        - Everything that is written is on the disk when the call returns, so xSync() has nothing to do.
+        - The kernel has a write cache, so xSync() calls SYS_FILE_SYNC, which writes all that the disk of the file has in the
+            cache. That is also the journal, which SQLite syncs at the same times.
         - A file that is open can not be deleted. Another connection opens the journal for a moment to see if it is needed, so
             Delete() tries again for a while.
         - A position can not be past the end of a file: writing there first fills the gap with zeros.
@@ -249,10 +250,10 @@ static int Truncate(sqlite3_file *pBase, sqlite3_int64 iSize)
 	return SysCall(SYS_FILE_SETSIZE, pFile->uHandle, (ui64)iSize) ? SQLITE_OK : SQLITE_IOERR_TRUNCATE;
 }
 
-//Everything is on the disk already.
-static int Sync(sqlite3_file *, int)
+//The write cache of the kernel writes the whole disk of the file, which is what SQLite needs: also the journal.
+static int Sync(sqlite3_file *pBase, int)
 {
-	return SQLITE_OK;
+	return SysCall(SYS_FILE_SYNC, ((TEDIOSFILE *)pBase)->uHandle) ? SQLITE_OK : SQLITE_IOERR_FSYNC;
 }
 
 static int FileSize(sqlite3_file *pBase, sqlite3_int64 *pSize)
@@ -436,13 +437,14 @@ static int Open(sqlite3_vfs *, const char *zName, sqlite3_file *pBase, int iFlag
 }
 
 //Another connection may have the file open for a moment, see the top of this file.
-static int Delete(sqlite3_vfs *, const char *zName, int)
+//With bSync, the deleted journal is the end of a transaction: that has to be on the disk when this returns.
+static int Delete(sqlite3_vfs *, const char *zName, int bSync)
 {
 	for(uint uTry = 1; ; uTry++)
 	{
 		if(FileSystem::DeleteFile(zName))
 		{
-			return SQLITE_OK;
+			return (!bSync || FileSystem::Sync(zName)) ? SQLITE_OK : SQLITE_IOERR_DIR_FSYNC;
 		}
 		if(FileSystem::LastError() == SFSERROR_NOT_FOUND)
 		{

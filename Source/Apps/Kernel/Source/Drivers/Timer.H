@@ -14,6 +14,7 @@
 void TimerHandler(struct regs *r);
 bool Timer_Install(void);
 uint GetTickCount(void);			//Milliseconds since the start. Starts over after 49 days, compare differences.
+ui64 GetMicroseconds(void);		//Since the start, 64 bits, with the resolution of the time stamp counter. Only differences mean anything.
 uint MicrosecondsUntil(uint uTick);	//Until GetTickCount() returns this value. 0 if it already did, and never more than a second.
 void Sleep(uint uMilliSeconds);		//Waits for at least this time, and lets other threads run meanwhile when it can.
 void Delay(uint uMilliSeconds);		//Waits for at least this time without letting anything else run.

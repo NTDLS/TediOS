@@ -101,5 +101,10 @@ bool File::Lock(ui64 uStart, ui64 uLength, uint uMode, uint uTimeout)
 	return this->uHandle && SysCall(SYS_FILE_LOCK, this->uHandle, uStart, uLength, uMode, uTimeout) != 0;
 }
 
+bool File::Sync(void)
+{
+	return this->uHandle && SysCall(SYS_FILE_SYNC, this->uHandle) != 0;
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

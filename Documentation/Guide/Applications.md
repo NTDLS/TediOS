@@ -212,7 +212,10 @@ there are changes. F1 lists the keys.
 | `sha1 <text>` | The SHA1 hash of a text | A very small application |
 | `hashcol [-t threads] <text>` | Searches for a text with the same SHA1 hash, on every CPU | [Threads](../API/Threads.md) |
 | `sql [file] ["statements"]` | A database: SQL statements, and the commands `.tables`, `.schema`, `.open` and `.read` | [SQLite](../Libraries/SQLite.md) |
+| `notes [add <text> \| find <text> \| del <number>]` | A list of notes in a database: the smallest example of reading and writing with the classes of SQLite.h | [SQLite](../Libraries/SQLite.md#sqliteh-the-classes) |
 | `sqltest` | Tests SQLite and the C functions under it | [SQLite](../Libraries/SQLite.md#tests) |
+| `iostress [directory] [MB]` | Measures how fast files are written and read in pieces of several sizes, without and with the write cache, and checks what it reads back | [SQLite](../Libraries/SQLite.md#speed) |
+| `iocache [/reload \| /on \| /off \| /sync]` | Displays and sets the write cache of the disks | [Write cache](../Kernel/DiskCache.md) |
 | `sqlstress [seconds]` | Uses SQLite from many processes and threads at once, kills them, fuzzes it, and checks that nothing gets lost | [SQLite](../Libraries/SQLite.md#stress-tests) |
 | `datatest [file] [path]` | Tests the JSON, YAML and XML readers, `setjmp()`, and copying and deleting directories, or displays what is in a file | [The Text library](../Libraries/Text.md) |
 

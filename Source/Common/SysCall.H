@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			43
+#define SYSCALL_VERSION			44
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -142,6 +142,11 @@ enum SYSCALLNUMBER {
 								//	else is on it. Without bWrite, only says if a disk without a letter needs it and if it can be done.
 	SYS_SFS_MOVE,				//(const char *sPath, SFSMOVE *pInOut) -> bool, moves blocks of a file or directory to free ones,
 								//	see "SFSFormat.H"
+	SYS_SFS_SYNC,				//(const char *sPath) -> bool, writes what the write cache has of the disk of the path to it, or of
+								//	all disks with NULL or "". False if a disk could not be written.
+	SYS_SFS_GETCACHE,			//(SYSIOCACHEINFO *pOut), the settings of the write cache, and what it does
+	SYS_SFS_SETCACHE,			//(const SYSIOCACHESETTINGS *pIn) -> bool, writes what it has, and uses the new settings. False with
+								//	SFSERROR_NO_MEMORY if there is not enough, and then the cache is off.
 
 	//Files and directories. Paths look like "C:\Folder\File.txt", and always start at the root directory.
 	//New calls for disks and files go before SYS_DIR_READ: the kernel locks the disks for all from SYS_ATA_GETCHANNELCOUNT to there.
@@ -165,6 +170,8 @@ enum SYSCALLNUMBER {
 								//	does not allow it, waits until that one is gone, at most uTimeout milliseconds (0 never waits,
 								//	WAIT_FOREVER until then). False with SFSERROR_LOCKED when the time ran out, or when CTRL+C stopped the
 								//	wait. A lock can be past the end of the file.
+	SYS_FILE_SYNC,				//(uint uHandle) -> bool, what was written to the file, and everything else of its disk, is on the
+								//	disk when it returns. Without it, the write cache can keep it up to SYSIOCACHESETTINGS.uFlushAfter.
 	SYS_FILE_WAITUNLOCK,		//(uint uTimeout) -> bool, waits until any handle gives back a lock, or closes with one. False if the
 								//	time ran out first. For waiting on several locks at once, then trying them again.
 	SYS_DIR_READ,				//(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount) -> count, 0 at the end
@@ -768,6 +775,32 @@ typedef struct _tag_Sys_SFS_Disk_Info {
 	ushort uDisk;
 	ui64 uCapacity;
 } SYSSFSDISKINFO, *LPSYSSFSDISKINFO;
+
+//The write cache of the disks, see SYS_SFS_SETCACHE and System\IOCache.yaml. What is written stays in memory, and goes to the disk
+//	with SYS_FILE_SYNC or SYS_SFS_SYNC, when the cache is full, when it waited uFlushAfter, and before TediOS turns off or restarts.
+#define IOCACHE_MAX_MB			1024
+#define IOCACHE_LETTERS			27		//Drive letters that are never cached, with a 0 at the end.
+
+typedef struct _tag_IO_Cache_Settings {
+	bool bEnabled;
+	uint uMegabytes;			//Memory for it, 1 to IOCACHE_MAX_MB.
+	uint uFlushAfter;			//Milliseconds that something written may wait before it goes to the disk anyway.
+	char sExclude[IOCACHE_LETTERS];	//Like "DE": what is written there goes to the disk at once.
+} SYSIOCACHESETTINGS;
+
+typedef struct _tag_IO_Cache_Info {
+	SYSIOCACHESETTINGS Settings;
+	uint uPieces;				//Of IOCACHE_PIECE bytes, that fit in it.
+	uint uUsed;					//That hold something.
+	uint uChanged;				//That hold something that the disk does not have yet.
+	ui64 uWritten;				//Bytes that were written to the cache.
+	ui64 uFlushed;				//Bytes that went from the cache to the disk.
+	ui64 uReadFromCache;		//Bytes that were read from the cache instead of the disk.
+	uint uFlushes;				//Times that it wrote to the disk.
+	uint uErrors;				//Writes to the disk that failed. What they had stays in the cache, and is tried again.
+} SYSIOCACHEINFO;
+
+#define IOCACHE_PIECE			4096
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Files:

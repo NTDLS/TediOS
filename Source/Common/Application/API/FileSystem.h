@@ -69,6 +69,11 @@ namespace FileSystem {
 	bool Repair(const char *sPath, struct _tag_SFS_Repair *pRepair);	//An SFSREPAIR. See SYS_SFS_REPAIR.
 	bool MoveBlocks(const char *sPath, struct _tag_SFS_Move *pMove);	//An SFSMOVE. See SYS_SFS_MOVE.
 	bool Recover(ushort uChannel, ushort uDisk, bool bWrite);			//Makes a damaged superblock again. See SYS_SFS_RECOVER.
+
+	//The write cache of the kernel, see Documentation/Kernel/DiskCache.md.
+	bool Sync(const char *sPath = NULL);	//Returns when what was written to the disk of sPath is on it. NULL: all disks.
+	void GetCache(SYSIOCACHEINFO *pOut);
+	bool SetCache(const SYSIOCACHESETTINGS *pSettings);	//Until the system restarts. Writes what the cache has first.
 };
 
 

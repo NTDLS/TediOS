@@ -42,6 +42,9 @@ public:
 	bool DeleteDirectory(const char *sPath);
 	uint ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
 	bool GetFreeSpace(const char *sPath, ui64 *uBytes);
+	bool Sync(const char *sPath);			//The write cache, see DiskCache.h.
+	bool SyncFile(uint uHandle);
+	bool SetCache(const SYSIOCACHESETTINGS *pSettings);
 	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes);
 	bool Rename(const char *sFrom, const char *sTo);
 	bool SetFileTime(const char *sPath, const SYSFILETIME *pModified);

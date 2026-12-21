@@ -8,6 +8,7 @@
 #include "../../../../Common/STDLib.H"
 #include "../../../../Common/String.H"
 
+#include "DiskCache.h"
 #include "FileManager.h"
 #include "SimpleFileSystem.h"
 
@@ -19,6 +20,7 @@
 #include "../Drivers/BiosDisks.h"
 #include "../Drivers/CDDrive.h"
 #include "../Drivers/Clock.h"
+#include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -69,10 +71,12 @@ bool SimpleFileSystem::Initialize(void)
 	this->uCacheUses = 0;
 	this->pData = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
 	this->pDirectory = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
-	if(!this->pData || !this->pDirectory)
+	IOCache = (DiskCache *) calloc(sizeof(DiskCache), 1);
+	if(!this->pData || !this->pDirectory || !IOCache)
 	{
 		return false;
 	}
+	IOCache->Initialize(DeviceWrite); //Off until the kernel has read System\IOCache.yaml.
 
 	char sDisks[(SFS_MAX_DISKS * 3) + 1];
 	sDisks[0] = '\0';
@@ -295,6 +299,15 @@ bool SimpleFileSystem::WriteBootCode(const char *sPath, const byte *pCode, uint 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The disk itself, without the write cache. For the cache too, when it writes what it has.
+bool SimpleFileSystem::DeviceWrite(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn)
+{
+	return (pDisk->uChannel == SFS_BIOS_CHANNEL)
+		? BIOSDisks->WriteSectors(pDisk->uDisk, uSector, uCount, pIn)
+		: ATA->WriteSectors(pDisk->uChannel, pDisk->uDisk, uSector, uCount, pIn);
+}
+
+//From the write cache when it has all of it. Otherwise from the disk, with what the cache has that the disk may not have yet.
 bool SimpleFileSystem::ReadSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount, void *pOut)
 {
 	if(pDisk->pMemory)
@@ -302,15 +315,23 @@ bool SimpleFileSystem::ReadSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount
 		memcpy(pOut, pDisk->pMemory + (uSector * SECTOR_SIZE), uCount * SECTOR_SIZE);
 		return true;
 	}
-	if(pDisk->uChannel == SFS_BIOS_CHANNEL)
+	if(IOCache->ReadAll(pDisk, uSector, uCount, pOut))
 	{
-		return BIOSDisks->ReadSectors(pDisk->uDisk, uSector, uCount, pOut);
+		return true;
 	}
-	return ATA->ReadSectors(pDisk->uChannel, pDisk->uDisk, uSector, uCount, pOut);
+	const bool bRead = (pDisk->uChannel == SFS_BIOS_CHANNEL)
+		? BIOSDisks->ReadSectors(pDisk->uDisk, uSector, uCount, pOut)
+		: ATA->ReadSectors(pDisk->uChannel, pDisk->uDisk, uSector, uCount, pOut);
+	if(bRead)
+	{
+		IOCache->ReadOver(pDisk, uSector, uCount, pOut);
+	}
+	return bRead;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//To the write cache, see DiskCache.h. Large writes, and disks that it does not cache, go to the disk at once.
 bool SimpleFileSystem::WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn)
 {
 	pDisk->uChanges++;
@@ -319,9 +340,18 @@ bool SimpleFileSystem::WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCoun
 		memcpy(pDisk->pMemory + (uSector * SECTOR_SIZE), pIn, uCount * SECTOR_SIZE);
 		return true;
 	}
-	const bool bWritten = (pDisk->uChannel == SFS_BIOS_CHANNEL)
-		? BIOSDisks->WriteSectors(pDisk->uDisk, uSector, uCount, pIn)
-		: ATA->WriteSectors(pDisk->uChannel, pDisk->uDisk, uSector, uCount, pIn);
+	bool bWritten;
+	if(IOCache->IsCached(pDisk) && uCount * SECTOR_SIZE < IOCACHE_DIRECT_BYTES)
+	{
+		bWritten = IOCache->Write(pDisk, uSector, uCount, pIn);
+	}
+	else{
+		bWritten = DeviceWrite(pDisk, uSector, uCount, pIn);
+		if(bWritten)
+		{
+			IOCache->Written(pDisk, uSector, uCount, pIn);
+		}
+	}
 	this->UpdateCache(pDisk, uSector, uCount, bWritten ? pIn : NULL);
 	return bWritten;
 }
@@ -337,11 +367,14 @@ bool SimpleFileSystem::ZeroSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount
 		memset(pDisk->pMemory + (uSector * SECTOR_SIZE), 0, uCount * SECTOR_SIZE);
 		return true;
 	}
-	if(pDisk->uChannel == SFS_BIOS_CHANNEL)
+	const bool bZeroed = (pDisk->uChannel == SFS_BIOS_CHANNEL)
+		? BIOSDisks->ZeroSectors(pDisk->uDisk, uSector, uCount)
+		: ATA->ZeroSectors(pDisk->uChannel, pDisk->uDisk, uSector, uCount);
+	if(bZeroed)
 	{
-		return BIOSDisks->ZeroSectors(pDisk->uDisk, uSector, uCount);
+		IOCache->Written(pDisk, uSector, uCount, NULL);
 	}
-	return ATA->ZeroSectors(pDisk->uChannel, pDisk->uDisk, uSector, uCount);
+	return bZeroed;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -542,6 +575,12 @@ bool SimpleFileSystem::MountDisk(SFSENUMDISK *pDisk)
 
 void SimpleFileSystem::UnmountDisk(SFSENUMDISK *pDisk)
 {
+	//What the write cache has goes to the disk first. If that fails, it is lost: the disk is gone, or about to be formatted.
+	if(!IOCache->Flush(pDisk))
+	{
+		Serial->Log("SFS: what was written to %c: could not all be written to the disk", pDisk->cIdentifier ? pDisk->cIdentifier : '?');
+	}
+	IOCache->Forget(pDisk);
 	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{
 		if(this->Files[uFile].pDisk == pDisk)
@@ -558,6 +597,58 @@ void SimpleFileSystem::UnmountDisk(SFSENUMDISK *pDisk)
 	this->ForgetDisk(pDisk);
 	pDisk->cIdentifier = 0;
 	pDisk->uMapBlock = SFS_NO_BLOCK;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Before a disk is changed directly: what the write cache has of it goes to the disk first.
+bool SimpleFileSystem::SyncDisk(ushort uChannel, ushort uDisk)
+{
+	SFSENUMDISK *pDisk = this->GetDisk(uChannel, uDisk);
+	return !pDisk || IOCache->Flush(pDisk);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//SYS_SFS_SYNC: one disk, or all with NULL or "".
+bool SimpleFileSystem::Sync(const char *sPath)
+{
+	this->uLastError = SFSERROR_NONE;
+	SFSENUMDISK *pDisk = NULL;
+	if(sPath && *sPath)
+	{
+		pDisk = this->GetDisk(sPath);
+		if(!pDisk)
+		{
+			return this->Fail(SFSERROR_NO_DISK);
+		}
+	}
+	return IOCache->Flush(pDisk) || this->Fail(SFSERROR_DISK_ERROR);
+}
+
+//SYS_FILE_SYNC: the whole disk of the file. Keeping track of what belongs to which file would cost more than it saves.
+bool SimpleFileSystem::SyncFile(uint uHandle)
+{
+	this->uLastError = SFSERROR_NONE;
+	FILEHANDLE *pFile = this->GetHandle(uHandle);
+	if(!pFile)
+	{
+		return false;
+	}
+	return IOCache->Flush(pFile->pDisk) || this->Fail(SFSERROR_DISK_ERROR);
+}
+
+//SYS_SFS_SETCACHE.
+bool SimpleFileSystem::SetCache(const SYSIOCACHESETTINGS *pSettings)
+{
+	this->uLastError = SFSERROR_NONE;
+	if(!IOCache->Configure(pSettings))
+	{
+		SYSIOCACHEINFO Info;
+		IOCache->GetInfo(&Info);
+		return this->Fail(Info.uChanged ? SFSERROR_DISK_ERROR : SFSERROR_NO_MEMORY);
+	}
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

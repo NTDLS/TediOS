@@ -20,6 +20,7 @@
 #include "../Drivers/Consoles.h"
 #include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
+#include "../FileSystems/DiskCache.h"
 #include "../FileSystems/FileManager.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -64,6 +65,10 @@ static void ShutDownNow(void)
 	}
 
 	Scheduler::Lock(&gStorageLock); //Nothing is being written now, and nothing will be.
+	if(!IOCache->Flush(NULL))
+	{
+		Serial->Log("Some of what the write cache had could not be written to the disks");
+	}
 	Serial->Log("%s", gRestart ? "Restarting" : "Turning off");
 	if(gRestart)
 	{

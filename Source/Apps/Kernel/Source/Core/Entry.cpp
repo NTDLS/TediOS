@@ -41,6 +41,7 @@
 #include "../Drivers/Timer.H"
 
 #include "../FileSystems/CDFileSystem.h"
+#include "../FileSystems/DiskCache.h"
 #include "../FileSystems/FileManager.h"
 #include "../FileSystems/SimpleFileSystem.h"
 
@@ -137,6 +138,11 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		printf("         (%u running)\n", uCpus);
 		EndInitText(&IST, true, false);
 		CriticalInit("Power", Power::Initialize());
+		const char *sCacheError = IOCache->Start(); //After the CPUs, so that what they write is cached too.
+		if(*sCacheError)
+		{
+			printf("%s\n", sCacheError);
+		}
 		(void)VMBus::Initialize(); //Only in a virtual machine of Hyper-V.
 		BeginInitText(&IST, "Network");
 		if(Network::Initialize())
@@ -243,6 +249,10 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 	}
 
 
+	{
+		MutexGuard Guard(&gStorageLock); //What the write cache has goes to the disks first.
+		(void)IOCache->Flush(NULL);
+	}
 	StopInterrupts();
 	Reboot();
 

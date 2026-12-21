@@ -139,6 +139,12 @@ void GameView::OnTick(Component *pSender)
 		return; //It stopped itself.
 	}
 
+	if(this->iFrameRate <= 0)
+	{
+		this->Clock.SetInterval(0); //No limit: the next frame as soon as the events are handled and the window is painted, not after a wait for the timer.
+		return;
+	}
+
 	//The frames are at fixed times, however long this one took. The time that is lost when they are too slow is not made up.
 	const uint uLength = (this->iFrameRate > 0) ? (uint)(1000 / this->iFrameRate) : 1;
 	this->uNextFrame += uLength;

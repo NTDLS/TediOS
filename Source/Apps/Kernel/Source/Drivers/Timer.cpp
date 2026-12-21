@@ -35,6 +35,7 @@ static volatile uint guInterrupts = 0;	//Changed by the interrupt, while other c
 static uint guTscPerMs = 0;				//0 without a time stamp counter.
 static uint guBaseLow, guBaseHigh;		//The counter at millisecond guBaseMs.
 static uint guBaseMs;
+static ui64 guStartTsc;				//The counter when the time started: GetMicroseconds() counts from it, and never wraps.
 
 static void ReadTsc(uint *pLow, uint *pHigh)
 {
@@ -78,6 +79,20 @@ uint GetTickCount(void)
 {
 	uint uCounts;
 	return guTscPerMs ? ReadTime(&uCounts) : guInterrupts;
+}
+
+//Microseconds since the start, from the counter itself: for what is shorter than a millisecond, like how long a thread ran. It
+//	does not wrap in any time that matters, so differences are right at any distance.
+ui64 GetMicroseconds(void)
+{
+	if(!guTscPerMs)
+	{
+		return (ui64)guInterrupts * 1000;
+	}
+	uint uLow, uHigh;
+	ReadTsc(&uLow, &uHigh);
+	const ui64 uCounts = (((ui64)uHigh << 32) | uLow) - guStartTsc;
+	return uCounts / guTscPerMs * 1000 + uCounts % guTscPerMs * 1000 / guTscPerMs;
 }
 
 uint MicrosecondsUntil(uint uTick)
@@ -194,6 +209,7 @@ bool Timer_Install(void)
 			guBaseLow = uLow2;
 			guBaseHigh = uHigh2;
 			guBaseMs = 0;
+			guStartTsc = ((ui64)uHigh2 << 32) | uLow2;
 		}
 	}
 
