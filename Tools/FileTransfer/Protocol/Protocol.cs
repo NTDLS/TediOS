@@ -30,7 +30,7 @@ namespace FileTransfer.Protocol
 
     public static class ProtocolInfo
     {
-        public const uint Version = 1;
+        public const uint Version = 2;      //2: sizes of files and disks have 64 bits.
         public const int DefaultPort = 2424;
         public const int HeaderSize = 12;
         public const int MaxRead = 65536;       //The most that one Read returns, and that one Write should send.

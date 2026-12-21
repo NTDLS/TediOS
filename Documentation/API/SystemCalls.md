@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 39. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 43. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -88,7 +88,7 @@ See [Desktop and windows](Desktop.md). A process belongs to the desktop of the p
 | 27 | `SYS_WINDOW_GETPIXELS` | `(uint uWindow)` -> address of the pixels of the window, `uWidth * uHeight` of 0x00RRGGBB. The kernel uses the same memory. It moves when the window gets a new size. |
 | 28 | `SYS_WINDOW_DRAW` | `(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)` -> bool. Displays a part of the window, after the process has changed its pixels. |
 | 29 | `SYS_WINDOW_WAITEVENT` | `(WINDOWEVENT *pOut, uint uTimeout)` -> bool, false if the time was up or CTRL+C came. For all windows of this process. |
-| 126 | `SYS_DESKTOP_JOIN` | `(bool bJoin)` -> bool, false if no desktop runs. With `bJoin`, a process that is on no desktop gets on the one that runs, else it only looks. |
+| 129 | `SYS_DESKTOP_JOIN` | `(bool bJoin)` -> bool, false if no desktop runs. With `bJoin`, a process that is on no desktop gets on the one that runs, else it only looks. |
 
 ### Keyboard
 
@@ -149,7 +149,7 @@ Only in graphics mode.
 |---|---|---|
 | 54 | `SYS_SFS_GETDISK` | `(const char *sPath, SYSSFSDISKINFO *pOut)` -> bool |
 | 55 | `SYS_SFS_FORMATSTEP` | `(ushort uChannel, ushort uDisk, uint uStep, uint *uTotalSteps)` -> bool. Call with uStep from 0 to (uTotalSteps - 1) to format a disk. |
-| 56 | `SYS_SFS_GETFREE` | `(const char *sPath, uint *uBytes)` -> bool, free space on the disk |
+| 56 | `SYS_SFS_GETFREE` | `(const char *sPath, ui64 *uBytes)` -> bool, free space on the disk |
 | 57 | `SYS_SFS_GETERROR` | `()` -> `SFSERROR_*`, the reason that the last of the calls below failed |
 | 58 | `SYS_SFS_LISTDISKS` | `(SYSDISKINFO *pOut, uint uMaxCount)` -> count, all disks with a letter, by letter |
 | 59 | `SYS_SFS_WRITEBOOT` | `(const char *sPath, const void *pCode, uint uBytes)` -> bool, writes the boot loader "boot\diskboot.bin" to the disk of the path, so that the BIOS can start TediOS from it |
@@ -169,31 +169,34 @@ Paths look like "C:\Folder\File.txt", and always start at the root directory.
 | 66 | `SYS_FILE_CLOSE` | `(uint uHandle)` -> bool |
 | 67 | `SYS_FILE_READ` | `(uint uHandle, void *pOut, uint uBytes)` -> bytes read, 0 at the end of the file, or `FILE_ERROR` |
 | 68 | `SYS_FILE_WRITE` | `(uint uHandle, const void *pIn, uint uBytes)` -> bytes written, less than uBytes if it failed |
-| 69 | `SYS_FILE_SEEK` | `(uint uHandle, uint uPosition)` -> bool, not past the end of the file |
-| 70 | `SYS_FILE_SETSIZE` | `(uint uHandle, uint uSize)` -> bool, makes an open file smaller. Needs `FILE_WRITE` |
+| 69 | `SYS_FILE_SEEK` | `(uint uHandle, ui64 uPosition)` -> bool, not past the end of the file |
+| 70 | `SYS_FILE_SETSIZE` | `(uint uHandle, ui64 uSize)` -> bool, makes an open file smaller. Needs `FILE_WRITE` |
 | 71 | `SYS_FILE_GETINFO` | `(const char *sPath, SYSFILEINFO *pOut)` -> bool, also for directories |
 | 72 | `SYS_FILE_DELETE` | `(const char *sPath)` -> bool |
 | 73 | `SYS_DIR_CREATE` | `(const char *sPath)` -> bool |
 | 74 | `SYS_DIR_DELETE` | `(const char *sPath)` -> bool, only if it is empty |
 | 75 | `SYS_FILE_RENAME` | `(const char *sFrom, const char *sTo)` -> bool, renames or moves a file or directory. Only on the same disk, and never into a file that exists. |
 | 76 | `SYS_FILE_SETTIME` | `(const char *sPath, const SYSFILETIME *pModified)` -> bool, when a file or directory was changed |
-| 77 | `SYS_DIR_READ` | `(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)` -> count, 0 at the end. Start with `*uPosition` = 0, the kernel updates it. Returns `FILE_ERROR` if it failed. |
+| 77 | `SYS_FILE_GETSIZE` | `(uint uHandle)` -> `ui64`, the size of the open file now, also after another handle changed it, or `FILE_NO_SIZE`. |
+| 78 | `SYS_FILE_LOCK` | `(uint uHandle, ui64 uStart, ui64 uLength, uint uMode, uint uTimeout)` -> bool. Locks the bytes with `FILE_LOCK_SHARED` or `FILE_LOCK_EXCLUSIVE`, or unlocks them with `FILE_LOCK_NONE`. When another handle has a lock there, waits up to uTimeout ms for it to go (0 does not wait, `WAIT_FOREVER` until then): `false` with `SFSERROR_LOCKED` when the time ran out or CTRL+C ended the wait. See [Sharing a file](Files.md#sharing-a-file). |
+| 79 | `SYS_FILE_WAITUNLOCK` | `(uint uTimeout)` -> bool, waits until any handle unlocks, locks, or closes with a lock, without locking anything. `false` when the time ran out first. For waiting on several locks, then trying them again. |
+| 80 | `SYS_DIR_READ` | `(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount)` -> count, 0 at the end. Start with `*uPosition` = 0, the kernel updates it. Returns `FILE_ERROR` if it failed. |
 
 ### Processes
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 78 | `SYS_PROCESS_RUN` | `(const char *sPath, const char *sArguments, int *pExitCode)` -> PROCESSRESULT, returns when the process exits. pExitCode can be `NULL` |
-| 79 | `SYS_PROCESS_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROCESS_RUN` was called with |
-| 80 | `SYS_PROCESS_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the process, like "C:\APPS\FILEMAN.BXE". |
-| 81 | `SYS_PROCESS_GETDIRECTORY` | `(char *sOut, uint uMaxSize)` the current directory, like "C:\Folder". Empty if it has none. |
-| 82 | `SYS_PROCESS_SETDIRECTORY` | `(const char *sPath)` -> bool, a complete path of a directory that exists. A process starts in the current directory of the process that started it. |
-| 83 | `SYS_PROCESS_START` | `(const char *sPath, const char *sArguments, uint *pId)` -> PROCESSRESULT, `PROCESS_EXITED` if it started. It runs at the same time, on a console of its own: see `SYS_PROCESS_SHOW`. |
-| 84 | `SYS_PROCESS_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROCESSRESULT of the process when it exited, `PROCESS_RUNNING` if the time was up or CTRL+C came first. `PROCESS_NOT_FOUND` once the kernel has freed a started process: wait before it exits to get its result. |
-| 85 | `SYS_PROCESS_KILL` | `(uint uId)` -> bool. Terminates the process, and the processes that it runs and waits for. For a process that exited and whose console this one hosts: throws that away. |
-| 86 | `SYS_PROCESS_SHOW` | `(uint uId)` -> bool. Brings the console of the process to the front, false if there is no such process. Alt+F1 goes back to the console of the shell. |
-| 87 | `SYS_PROCESS_LIST` | `(PROCESSINFO *pOut, uint uMaxCount)` -> number of processes, also those that did not fit. Nothing is kept of a process that has exited. |
-| 88 | `SYS_PROCESS_GETID` | `()` -> the id of this process. |
+| 81 | `SYS_PROCESS_RUN` | `(const char *sPath, const char *sArguments, int *pExitCode)` -> PROCESSRESULT, returns when the process exits. pExitCode can be `NULL` |
+| 82 | `SYS_PROCESS_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROCESS_RUN` was called with |
+| 83 | `SYS_PROCESS_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the process, like "C:\APPS\FILEMAN.BXE". |
+| 84 | `SYS_PROCESS_GETDIRECTORY` | `(char *sOut, uint uMaxSize)` the current directory, like "C:\Folder". Empty if it has none. |
+| 85 | `SYS_PROCESS_SETDIRECTORY` | `(const char *sPath)` -> bool, a complete path of a directory that exists. A process starts in the current directory of the process that started it. |
+| 86 | `SYS_PROCESS_START` | `(const char *sPath, const char *sArguments, uint *pId)` -> PROCESSRESULT, `PROCESS_EXITED` if it started. It runs at the same time, on a console of its own: see `SYS_PROCESS_SHOW`. |
+| 87 | `SYS_PROCESS_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROCESSRESULT of the process when it exited, `PROCESS_RUNNING` if the time was up or CTRL+C came first. `PROCESS_NOT_FOUND` once the kernel has freed a started process: wait before it exits to get its result. |
+| 88 | `SYS_PROCESS_KILL` | `(uint uId)` -> bool. Terminates the process, and the processes that it runs and waits for. For a process that exited and whose console this one hosts: throws that away. |
+| 89 | `SYS_PROCESS_SHOW` | `(uint uId)` -> bool. Brings the console of the process to the front, false if there is no such process. Alt+F1 goes back to the console of the shell. |
+| 90 | `SYS_PROCESS_LIST` | `(PROCESSINFO *pOut, uint uMaxCount)` -> number of processes, also those that did not fit. Nothing is kept of a process that has exited. |
+| 91 | `SYS_PROCESS_GETID` | `()` -> the id of this process. |
 
 ### Hosted consoles
 
@@ -201,12 +204,12 @@ A process that displays the console of another one, see [HostedConsole](Desktop.
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 89 | `SYS_CONSOLE_START` | `(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions)` -> PROCESSRESULT, like `SYS_PROCESS_START`, but this process is the host of its console. A process on it that uses graphics gets the whole screen until it stops. |
-| 90 | `SYS_CONSOLE_GETINFO` | `(uint uId, SYSCONSOLEINFO *pOut)` -> bool. After this, the next change of the console posts a `WINDOWEVENT_CONSOLE`. False once it was killed, its text is gone then. |
-| 91 | `SYS_CONSOLE_READ` | `(uint uId, uint uLine, uint uCount, ushort *pOut)` -> bool. Lines as SYSCONSOLEINFO counts them, uWidth characters each: the low byte is the character, the high one its colors. |
-| 92 | `SYS_CONSOLE_SENDKEY` | `(uint uId, const KEYPRESS *pKey)` -> bool, false if it ended or does not read its keys. |
-| 93 | `SYS_CONSOLE_BREAK` | `(uint uId)` -> bool. CTRL+C, for the process that runs on the console now. |
-| 94 | `SYS_CONSOLE_WAIT` | `(uint uId, uint uTimeout)` -> bool. Waits for the next change after `SYS_CONSOLE_GETINFO`, for a process without windows. False if the time was up, or the console is gone. |
+| 92 | `SYS_CONSOLE_START` | `(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions)` -> PROCESSRESULT, like `SYS_PROCESS_START`, but this process is the host of its console. A process on it that uses graphics gets the whole screen until it stops. |
+| 93 | `SYS_CONSOLE_GETINFO` | `(uint uId, SYSCONSOLEINFO *pOut)` -> bool. After this, the next change of the console posts a `WINDOWEVENT_CONSOLE`. False once it was killed, its text is gone then. |
+| 94 | `SYS_CONSOLE_READ` | `(uint uId, uint uLine, uint uCount, ushort *pOut)` -> bool. Lines as SYSCONSOLEINFO counts them, uWidth characters each: the low byte is the character, the high one its colors. |
+| 95 | `SYS_CONSOLE_SENDKEY` | `(uint uId, const KEYPRESS *pKey)` -> bool, false if it ended or does not read its keys. |
+| 96 | `SYS_CONSOLE_BREAK` | `(uint uId)` -> bool. CTRL+C, for the process that runs on the console now. |
+| 97 | `SYS_CONSOLE_WAIT` | `(uint uId, uint uTimeout)` -> bool. Waits for the next change after `SYS_CONSOLE_GETINFO`, for a process without windows. False if the time was up, or the console is gone. |
 
 ### Pipes
 
@@ -214,19 +217,17 @@ A process whose text goes to the process that started it, instead of to the scre
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 127 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)` -> PROCESSRESULT, like `SYS_PROCESS_START`. At most `PIPE_MAX_INPUT` bytes, for `SYS_PIPE_GETINPUT`. |
-| 128 | `SYS_PIPE_READ` | `(uint uId, void *pOut, uint uBytes, uint uTimeout)` -> bytes read, 0 when the process exited and all was read, `PIPE_TIMEOUT` if the time was up or CTRL+C came, or `PIPE_ERROR`. |
-| 129 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROCESSRESULT, `PROCESS_RUNNING` if it had not ended: this ends it. |
-| 130 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end. For the process that was started. |
+| 130 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)` -> PROCESSRESULT, like `SYS_PROCESS_START`. At most `PIPE_MAX_INPUT` bytes, for `SYS_PIPE_GETINPUT`. |
+| 131 | `SYS_PIPE_READ` | `(uint uId, void *pOut, uint uBytes, uint uTimeout)` -> bytes read, 0 when the process exited and all was read, `PIPE_TIMEOUT` if the time was up or CTRL+C came, or `PIPE_ERROR`. |
+| 132 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROCESSRESULT, `PROCESS_RUNNING` if it had not ended: this ends it. |
+| 133 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end. For the process that was started. |
 
 ### Libraries
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 131 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
-| 132 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
-| 133 | `SYS_FILE_LOCK` | `(uint uHandle, uint uStart, uint uLength, uint uMode)` -> bool. Locks the bytes with `FILE_LOCK_SHARED` or `FILE_LOCK_EXCLUSIVE`, or unlocks them with `FILE_LOCK_NONE`. Never waits: `false` with `SFSERROR_LOCKED` when another handle has a lock there. See [Sharing a file](Files.md#sharing-a-file). |
-| 134 | `SYS_FILE_GETSIZE` | `(uint uHandle)` -> the size of the open file now, also after another handle changed it, or `FILE_ERROR`. |
+| 134 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
+| 135 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
 
 ### Threads of a process
 
@@ -234,16 +235,16 @@ They share its memory, files and console, and run on all CPUs at once. The [func
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 95 | `SYS_THREAD_CREATE` | `(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId)` -> bool. The thread starts at the entry address, with RSP at the stack address and the argument in RDI. The process provides the stack. |
-| 96 | `SYS_THREAD_EXIT` | `(int iExitCode)` ends this thread. The process exits when its last thread did, or when any thread calls `SYS_PROCESS_EXIT` or crashes. |
-| 97 | `SYS_THREAD_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROCESSRESULT: `PROCESS_EXITED` once the thread ended, then its id is gone. `PROCESS_RUNNING` if the time was up or CTRL+C came, `PROCESS_NOT_FOUND` if this process has no such thread. |
-| 98 | `SYS_THREAD_GETID` | `()` -> the id of this thread, unique in the whole system. |
-| 99 | `SYS_THREAD_WAITON` | `(const uint *pAddress, uint uExpected, uint uTimeout)` -> `WAITON_*`. Waits until `SYS_THREAD_WAKE` for the address, if it still holds uExpected. A wake can also come for another address: check again. |
-| 100 | `SYS_THREAD_WAKE` | `(const uint *pAddress)` wakes every thread of this process that waits on the address. |
-| 101 | `SYS_THREAD_YIELD` | `()` gives the rest of the time slice to another thread that is ready. |
-| 102 | `SYS_THREAD_CPUCOUNT` | `()` -> the number of CPUs that run threads, 1 or more. That many threads can run at once. |
-| 103 | `SYS_CPU_GETINFO` | `(SYSCPUINFO *pOut, uint uMaxCount)` -> number of CPUs, also those that did not fit. Two calls tell how busy each one was in between: what it was not idle. |
-| 104 | `SYS_CPU_GETFEATURES` | `()` -> CPUFEATURE_*, what a process may use. |
+| 98 | `SYS_THREAD_CREATE` | `(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId)` -> bool. The thread starts at the entry address, with RSP at the stack address and the argument in RDI. The process provides the stack. |
+| 99 | `SYS_THREAD_EXIT` | `(int iExitCode)` ends this thread. The process exits when its last thread did, or when any thread calls `SYS_PROCESS_EXIT` or crashes. |
+| 100 | `SYS_THREAD_WAIT` | `(uint uId, uint uTimeout, int *pExitCode)` -> PROCESSRESULT: `PROCESS_EXITED` once the thread ended, then its id is gone. `PROCESS_RUNNING` if the time was up or CTRL+C came, `PROCESS_NOT_FOUND` if this process has no such thread. |
+| 101 | `SYS_THREAD_GETID` | `()` -> the id of this thread, unique in the whole system. |
+| 102 | `SYS_THREAD_WAITON` | `(const uint *pAddress, uint uExpected, uint uTimeout)` -> `WAITON_*`. Waits until `SYS_THREAD_WAKE` for the address, if it still holds uExpected. A wake can also come for another address: check again. |
+| 103 | `SYS_THREAD_WAKE` | `(const uint *pAddress)` wakes every thread of this process that waits on the address. |
+| 104 | `SYS_THREAD_YIELD` | `()` gives the rest of the time slice to another thread that is ready. |
+| 105 | `SYS_THREAD_CPUCOUNT` | `()` -> the number of CPUs that run threads, 1 or more. That many threads can run at once. |
+| 106 | `SYS_CPU_GETINFO` | `(SYSCPUINFO *pOut, uint uMaxCount)` -> number of CPUs, also those that did not fit. Two calls tell how busy each one was in between: what it was not idle. |
+| 107 | `SYS_CPU_GETFEATURES` | `()` -> CPUFEATURE_*, what a process may use. |
 
 ### Environment variables
 
@@ -251,9 +252,9 @@ Like PATH. Each process has its own, and starts with a copy of those of the proc
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 105 | `SYS_ENV_GET` | `(const char *sName, char *sOut, uint uMaxSize)` -> bool, false if there is no such variable |
-| 106 | `SYS_ENV_SET` | `(const char *sName, const char *sValue)` -> bool, an empty value removes it. False if the name is not valid (letters, digits and _) or there is no room. |
-| 107 | `SYS_ENV_ENUM` | `(uint uIndex, char *sOut, uint uMaxSize)` -> bool, "NAME=value" of each, false after the last |
+| 108 | `SYS_ENV_GET` | `(const char *sName, char *sOut, uint uMaxSize)` -> bool, false if there is no such variable |
+| 109 | `SYS_ENV_SET` | `(const char *sName, const char *sValue)` -> bool, an empty value removes it. False if the name is not valid (letters, digits and _) or there is no room. |
+| 110 | `SYS_ENV_ENUM` | `(uint uIndex, char *sOut, uint uMaxSize)` -> bool, "NAME=value" of each, false after the last |
 
 ### Network
 
@@ -261,29 +262,29 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 108 | `SYS_NET_GETINFO` | `(SYSNETINFO *pOut)` -> bool, false if there is no network card |
-| 109 | `SYS_NET_CONFIGURE` | `(const SYSNETINFO *pIn)` -> bool, sets uIp, uMask, uGateway and uDns. With uIp 0, asks DHCP and waits up to 10 seconds for an address. False if none came. uDns is then used instead of the DNS servers of DHCP, if it has any. |
-| 110 | `SYS_NET_PING` | `(uint uIp, uint uTimeout, uint uSequence)` -> round trip in milliseconds, or `NET_TIMEOUT` |
-| 111 | `SYS_NET_RESOLVE` | `(const char *sName, uint *pIp)` -> bool, a name like "example.com", or "10.0.0.1" |
-| 112 | `SYS_NET_CONNECT` | `(uint uIp, uint uPort, uint uTimeout)` -> handle of a TCP connection, 0 if it failed |
-| 113 | `SYS_NET_LISTEN` | `(uint uPort)` -> handle that waits for TCP connections, 0 if it failed |
-| 114 | `SYS_NET_ACCEPT` | `(uint uHandle, uint uTimeout)` -> handle of the next connection, 0 if none came in time |
-| 115 | `SYS_NET_SEND` | `(uint uHandle, const void *pIn, uint uBytes)` -> uBytes, or `NET_ERROR`. Returns when the data is in the send buffer, which can mean waiting for the other side. |
-| 116 | `SYS_NET_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout)` -> bytes, 0 when the other side has closed the connection and everything was read, `NET_TIMEOUT` or `NET_ERROR` |
-| 117 | `SYS_NET_CLOSE` | `(uint uHandle)` -> bool, sends what is left and closes the connection, does not wait |
-| 118 | `SYS_NET_GETPEER` | `(uint uHandle, SYSNETPEER *pOut)` -> bool, both ends of a connection. For UDP: the local port, and where the last datagram came from. |
-| 119 | `SYS_NET_UDP_OPEN` | `(uint uPort)` -> handle for UDP on this local port, 0 picks a free one. 0 if it failed. `SYS_NET_CLOSE` closes it. |
-| 120 | `SYS_NET_UDP_SEND` | `(uint uHandle, uint uIp, uint uPort, const void *pIn, uint uBytes)` -> uBytes, `NET_TIMEOUT` if the receiver was not found, or `NET_ERROR`. At most `NET_UDP_MAX_DATA` bytes. |
-| 121 | `SYS_NET_UDP_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout, SYSNETPEER *pFrom)` -> bytes of one datagram, cut off at uMaxBytes, or `NET_TIMEOUT` / `NET_ERROR`. pFrom can be NULL. |
+| 111 | `SYS_NET_GETINFO` | `(SYSNETINFO *pOut)` -> bool, false if there is no network card |
+| 112 | `SYS_NET_CONFIGURE` | `(const SYSNETINFO *pIn)` -> bool, sets uIp, uMask, uGateway and uDns. With uIp 0, asks DHCP and waits up to 10 seconds for an address. False if none came. uDns is then used instead of the DNS servers of DHCP, if it has any. |
+| 113 | `SYS_NET_PING` | `(uint uIp, uint uTimeout, uint uSequence)` -> round trip in milliseconds, or `NET_TIMEOUT` |
+| 114 | `SYS_NET_RESOLVE` | `(const char *sName, uint *pIp)` -> bool, a name like "example.com", or "10.0.0.1" |
+| 115 | `SYS_NET_CONNECT` | `(uint uIp, uint uPort, uint uTimeout)` -> handle of a TCP connection, 0 if it failed |
+| 116 | `SYS_NET_LISTEN` | `(uint uPort)` -> handle that waits for TCP connections, 0 if it failed |
+| 117 | `SYS_NET_ACCEPT` | `(uint uHandle, uint uTimeout)` -> handle of the next connection, 0 if none came in time |
+| 118 | `SYS_NET_SEND` | `(uint uHandle, const void *pIn, uint uBytes)` -> uBytes, or `NET_ERROR`. Returns when the data is in the send buffer, which can mean waiting for the other side. |
+| 119 | `SYS_NET_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout)` -> bytes, 0 when the other side has closed the connection and everything was read, `NET_TIMEOUT` or `NET_ERROR` |
+| 120 | `SYS_NET_CLOSE` | `(uint uHandle)` -> bool, sends what is left and closes the connection, does not wait |
+| 121 | `SYS_NET_GETPEER` | `(uint uHandle, SYSNETPEER *pOut)` -> bool, both ends of a connection. For UDP: the local port, and where the last datagram came from. |
+| 122 | `SYS_NET_UDP_OPEN` | `(uint uPort)` -> handle for UDP on this local port, 0 picks a free one. 0 if it failed. `SYS_NET_CLOSE` closes it. |
+| 123 | `SYS_NET_UDP_SEND` | `(uint uHandle, uint uIp, uint uPort, const void *pIn, uint uBytes)` -> uBytes, `NET_TIMEOUT` if the receiver was not found, or `NET_ERROR`. At most `NET_UDP_MAX_DATA` bytes. |
+| 124 | `SYS_NET_UDP_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout, SYSNETPEER *pFrom)` -> bytes of one datagram, cut off at uMaxBytes, or `NET_TIMEOUT` / `NET_ERROR`. pFrom can be NULL. |
 
 ### System
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 122 | `SYS_RANDOM_GET` | `(void *pOut, uint uBytes)` random numbers that nobody can guess, for keys. |
-| 123 | `SYS_REBOOT` | `()` Does not return. |
-| 124 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
-| 125 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
+| 125 | `SYS_RANDOM_GET` | `(void *pOut, uint uBytes)` random numbers that nobody can guess, for keys. |
+| 126 | `SYS_REBOOT` | `()` Does not return. |
+| 127 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
+| 128 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
 
 ## Applications and libraries
 

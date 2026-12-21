@@ -1,6 +1,6 @@
 namespace FileTransfer.Protocol
 {
-    public sealed record RemoteDisk(char Letter, DiskType Type, bool ReadOnly, uint Capacity, uint Free)
+    public sealed record RemoteDisk(char Letter, DiskType Type, bool ReadOnly, long Capacity, long Free)
     {
         public string Root => $"{Letter}:\\";
 
@@ -12,7 +12,7 @@ namespace FileTransfer.Protocol
         };
     }
 
-    public sealed record RemoteEntry(string Name, RemoteAttributes Attributes, uint Size, DateTime? Created, DateTime? Modified)
+    public sealed record RemoteEntry(string Name, RemoteAttributes Attributes, long Size, DateTime? Created, DateTime? Modified)
     {
         public bool IsDirectory => Attributes.HasFlag(RemoteAttributes.Directory);
         public bool IsReadOnly => Attributes.HasFlag(RemoteAttributes.ReadOnly);

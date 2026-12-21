@@ -73,14 +73,14 @@ SB_BLOCKSIZE		EQU SB + 424
 SB_SECTORSPERBLOCK	EQU SB + 426
 SB_SIGNATURE		EQU SB + 438
 SFS_MAGIC			EQU 128
-SFS_VERSION			EQU 2
+SFS_VERSION			EQU 3
 MAP_PER_SECTOR		EQU 128			; Entries of 4 bytes in each sector of the block map.
 
 ; A directory entry of SFS, see INDEXENTRY in SimpleFileSystem.h.
 ENTRY_SIZE			EQU 128
 ENTRY_ATTRIBUTES	EQU 96
 ENTRY_FIRSTBLOCK	EQU 100
-ENTRY_BYTES			EQU 104
+ENTRY_BYTES			EQU 104		; 64 bits, the files that this loads fit in the first 32.
 ATTRIBUTE_USED		EQU 0x0001
 
 	JMP Main

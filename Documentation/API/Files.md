@@ -23,7 +23,7 @@ static void List(const char *sDirectory)
 		for(uint uFile = 0; uFile < uCount; uFile++)
 		{
 			const SYSFILEINFO *pInfo = &Info[uFile];
-			printf("\n%04d-%02d-%02d %10u %s%s", pInfo->Modified.uYear, pInfo->Modified.uMonth, pInfo->Modified.uDay,
+			printf("\n%04d-%02d-%02d %10llu %s%s", pInfo->Modified.uYear, pInfo->Modified.uMonth, pInfo->Modified.uDay,
 				pInfo->uSize, pInfo->sName, (pInfo->uAttributes & FILEATTRIB_DIRECTORY) ? "\\" : "");
 		}
 	}
@@ -64,10 +64,10 @@ extern "C" int ApplicationMain(void)
 | `IsOpen()` | It is open |
 | `Read(pOut, uBytes)` | Returns how many bytes it read, 0 at the end, or `FILE_ERROR` |
 | `Write(pIn, uBytes)` | Returns how many bytes it wrote. Fewer than asked, or `FILE_ERROR`, means that it failed, like on a full disk |
-| `Seek(uPosition)` | Goes to a byte, from 0. `false` past the end |
+| `Seek(uPosition)` | Goes to a byte, from 0. `false` past the end. Positions and sizes are `ui64`: files can be larger than 4 GB |
 | `SetSize(uSize)` | Makes the file smaller: what is after that is gone. Needs `FILE_WRITE` |
-| `Size()` | How large it is now, also after another handle changed it. `FILE_ERROR` when it is not open |
-| `Lock(uStart, uLength, uMode)` | [Locks bytes](#sharing-a-file), or unlocks them. `false` when another handle has a lock there |
+| `Size()` | How large it is now, also after another handle changed it. `FILE_NO_SIZE` when it is not open |
+| `Lock(uStart, uLength, uMode, uTimeout)` | [Locks bytes](#sharing-a-file), or unlocks them. `false` when another handle still has a lock there after `uTimeout` ms (default 0: it does not wait) |
 
 | Mode | Meaning |
 |---|---|
@@ -104,9 +104,9 @@ Locks say who may do what. They are on bytes, and can be past the end of the fil
 
 ```cpp
 File Data("C:\\Shop\\Stock.dat", FILE_READ | FILE_WRITE | FILE_SHARED);
-while(!Data.Lock(0, 1, FILE_LOCK_EXCLUSIVE))	//Byte 0 says: I change the file.
+if(!Data.Lock(0, 1, FILE_LOCK_EXCLUSIVE, 5000))	//Byte 0 says: I change the file. Waits up to 5 seconds for others.
 {
-	Sleep(10);								//Lock() never waits.
+	return false;
 }
 Data.Seek(Data.Size());
 Data.Write(sLine, strlen(sLine));
@@ -117,7 +117,10 @@ Data.Lock(0, 1, FILE_LOCK_NONE);
   process exits or crashes.
 - Locking a range again changes it: an exclusive lock can become a shared one, and the other way around when nobody else has one there.
 - Reading and writing do not look at locks. They only work when every handle locks before it reads or writes.
-- A handle has at most `FILE_MAX_LOCKS` (8) ranges. Ranges end below 4 GB.
+- A handle has at most `FILE_MAX_LOCKS` (8) ranges. Ranges are 64 bits, like positions.
+- A lock that waits wakes up as soon as any handle unlocks, closes with a lock, or locks something (the range may be free in another way
+  then), and tries again. It does not wait in a queue: who gets the lock after a wait is chance. Ending the process ends the wait.
+- `SYS_FILE_WAITUNLOCK` waits only for that moment, up to a time, without locking. SQLite's busy handler uses it.
 - A handle whose file another handle made smaller reads nothing past the new end, and can not write there before it uses `Seek()`.
 - On a CD every lock works: nobody can change the file.
 
@@ -179,7 +182,7 @@ While a directory is read, do not make or delete files in it: collect the names 
 ```cpp
 static bool ShowProgress(FILEOPERATION *pOperation)
 {
-	printf("\n%s, %u KB", pOperation->sPath, pOperation->uDone / 1024);
+	printf("\n%s, %llu KB", pOperation->sPath, pOperation->uDone / 1024);
 	return !Keyboard::KillCommand();	//Ctrl+C stops it.
 }
 

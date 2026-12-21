@@ -22,14 +22,14 @@ says it in words. Paths are complete, like `C:\Folder\File.txt`; a backslash at 
 |---|---|---|---|
 | 1 | `MSG_HELLO` | uint version, string client name | uint version, string server name, bool password, 20 bytes challenge |
 | 2 | `MSG_LOGIN` | 20 bytes: SHA1(challenge + password) | nothing |
-| 3 | `MSG_DISKS` | nothing | uint count, each: byte letter, byte type, bool read-only, uint capacity, uint free |
+| 3 | `MSG_DISKS` | nothing | uint count, each: byte letter, byte type, bool read-only, 8 bytes capacity, 8 bytes free |
 | 4 | `MSG_LIST` | string directory | uint count, each an entry |
 | 5 | `MSG_INFO` | string path | an entry |
 | 6 | `MSG_CREATE_DIRECTORY` | string path | nothing |
 | 7 | `MSG_DELETE` | string path | nothing. A directory with everything in it. |
 | 8 | `MSG_MOVE` | string from, string to | nothing. Renames, moves, also to another disk (a copy, then a delete). |
 | 9 | `MSG_COPY` | string from, string to | nothing. A directory with everything in it. "to" must not exist. |
-| 10 | `MSG_OPEN_READ` | string path | uint handle, uint size |
+| 10 | `MSG_OPEN_READ` | string path | uint handle, 8 bytes size |
 | 11 | `MSG_READ` | uint handle, uint most bytes (at most 65,536) | block of bytes, empty at the end |
 | 12 | `MSG_OPEN_WRITE` | string path, bool replace | uint handle |
 | 13 | `MSG_WRITE` | uint handle, block of bytes (at most 65,536) | nothing |
@@ -38,7 +38,7 @@ says it in words. Paths are complete, like `C:\Folder\File.txt`; a backslash at 
 | 16 | `MSG_SYSTEM` | nothing | uint SYSCALL_VERSION, string address, uint CPUs, 8 bytes memory, 8 bytes memory used, uint milliseconds since the start, uint clients |
 
 A disk type is 1 for a hard disk, 2 for a CD and 3 for the boot disk. An entry is: string name, uint attributes (1 used,
-2 directory, 4 read-only), uint size (0 for directories), then the times it was created and modified, 8 bytes each: `ushort`
+2 directory, 4 read-only), 8 bytes size (0 for directories), then the times it was created and modified, 8 bytes each: `ushort`
 year, then a byte each for month, day, hour, minute and second, and a 0.
 
 ## Starting
@@ -84,7 +84,7 @@ In `Source/Apps/FileServ/Source/Protocol.h`:
 | `FILESERV_MAX_READ` | 65536 | The most bytes in one read or write |
 | `FILESERV_IDLE_TIME` | 900000 | Milliseconds that a client can be silent: 15 minutes |
 | `FILESERV_PATH_SIZE`, `FILESERV_PASSWORD_SIZE` | 512, 64 | The longest path and password, with the 0 |
-| `FILESERV_VERSION` | 1 | The version in `MSG_HELLO` |
+| `FILESERV_VERSION` | 2 | The version in `MSG_HELLO`. Version 1 had 4 bytes for sizes. The server answers another version with `FSERROR_BAD_REQUEST` |
 
 ## FileTransfer and tft
 

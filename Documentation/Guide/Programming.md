@@ -159,7 +159,7 @@ network use no CPU while they wait. Times are in milliseconds, and `WAIT_FOREVER
 | The arguments of an application | `APPLICATION_MAX_ARGUMENTS`, 512 characters |
 | All environment variables together | `ENV_MAX_SIZE`, 2048 characters. The name of one: `ENV_MAX_NAME`, 32 |
 | Files open at the same time, in all applications together | 16, and 16 more on the CD |
-| The size of a file | What fits on the disk, less than 4 GB |
+| The size of a file | What fits on the disk. Disks up to 2 TB. One read or write is at most 4 GB |
 | TCP connections, in all applications together | 16,384, and memory |
 | UDP ports | 8 |
 | Applications and threads | Memory |

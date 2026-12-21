@@ -105,25 +105,29 @@ current directory. `":memory:"` is a database in memory.
 Several connections can use one database, also in different processes. They take turns as on other systems: many can read at the same time,
 and one writes. TediOS has [shared files and locks](../API/Files.md#sharing-a-file) for that, on the bytes that SQLite uses on Unix.
 
-- A connection that has to wait gets `SQLITE_BUSY`, "database is locked", at once. `sqlite3_busy_timeout(pDb, 10000)` makes it try again for
-  up to 10 seconds first. `sql` does that.
+- A connection that has to wait gets `SQLITE_BUSY`, "database is locked", at once. `sqlite3_busy_timeout(pDb, 10000)` makes it wait for up
+  to 10 seconds first. `sql` does that. It really waits: the [lock](../API/Files.md#sharing-a-file) sleeps until the other connection
+  gives its lock back, and goes on at once then, without using the processor in between. SQLite's busy handler waits the same way
+  (`TediosBusyWait()` in `SQLiteFiles.cpp`), with `SYS_FILE_WAITUNLOCK`.
+- Only locks that can not keep each other out wait: a connection that wants to write waits for readers to finish, but one that wants to
+  start writing (`RESERVED`) while another writes gets `SQLITE_BUSY` at once, because both waiting could last forever. The busy handler
+  then waits for it.
 - Start a transaction that writes with `BEGIN IMMEDIATE`. With only `BEGIN`, two connections that both read first and then want to write keep
   each other out, and one gets `SQLITE_BUSY` without waiting.
-- Each connection is for one thread at a time. Threads can each have their own connection to the same database.
+- Threads can share a connection, or each have their own to the same database.
 - A process that crashes in a transaction leaves the journal, and loses its locks: the next connection undoes the transaction.
 
 ## What is different
 
-`Source/Common/SQLite/SQLite.c` has the settings, and `SQLiteFiles.cpp` how SQLite uses files on TediOS: its VFS.
+`Source/Common/SQLite/SQLite.c` has the settings, `SQLiteFiles.cpp` how SQLite uses files on TediOS (its VFS), and `SQLiteMutex.cpp` the
+mutexes, which are those of TediOS. `SQLITE_THREADSAFE` is 1. Databases can be as large as the disk: files and positions are 64 bits.
 
 | | Why |
 |---|---|
-| One thread uses a connection | `SQLITE_THREADSAFE` is 0. Each thread can have its own connection |
 | No WAL | `PRAGMA journal_mode = WAL` needs memory that processes share. The journal is a file next to the database, like `Shop.db-journal`, which is gone after the transaction |
 | Temporary tables are in memory | `SQLITE_TEMP_STORE` is 3: there is no directory for temporary files |
 | No `localtime` | SQLite does not know the time zone. `datetime('now')` is UTC |
 | No extensions from files | `load_extension()` is left out |
-| Files up to 4 GB | Like every file on TediOS |
 | "text" is a name | `SQLITE_DQS` is 0: text is between single quotes, as in other databases. `"text"` is the name of a column or a table |
 
 ### When the power goes out
@@ -144,10 +148,15 @@ and the next transaction replaces it.
 
 ## Tests
 
-`sqltest` runs 255 tests, in memory and in `AppData\SQLTest`: values and the [C functions](CRuntime.md) under them, queries, a deep expression,
-shared files and locks, transactions and rollback, a second connection that reads while the first one writes, 5 MB of blobs and `VACUUM`, a
-transaction over two files, a process that exits in the middle of a transaction, four processes that write to one database at the same time,
-and a stack that grows. It displays the ones that fail, and how long the slow ones took.
+`sqltest` runs 278 tests, in memory and in `AppData\SQLTest`: values and the [C functions](CRuntime.md) under them, queries, a deep expression,
+shared files and locks that wait, reads at random places of a file of 24 MB, transactions and rollback, a second connection that reads while the
+first one writes, a busy timeout in vain and one that a reader in another thread ends, 5 MB of blobs and `VACUUM`, a transaction over two files,
+a process that exits in the middle of a transaction, four processes that write to one database at the same time, four threads with one
+connection and with a connection each, and a stack that grows. It displays the ones that fail, and how long the slow ones took. In Hyper-V
+it takes about 30 seconds.
+
+`sqltest large D:\` writes a file of a little more than 4 GB on a disk with room for it, reads it at the end, past 4 GB and at random places,
+locks and changes it there with two handles, and deletes it again.
 
 ## A newer version
 
