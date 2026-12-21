@@ -1,6 +1,6 @@
 # TediOS
 
-TediOS (pronounced tedious, because it was a pain in the a$$ to write taking me over 26 years), is a hybrid GUI/console-based operating system that is so simple that you can literally read the source-code, in its entirety, inside of a few hours.
+TediOS (pronounced tedious, because it was a pain in the a$$ to write taking me over 26 years), is a 64bit hybrid GUI/console-based operating system that is so simple that you can literally read the source-code, in its entirety, inside of a few hours.
 
 __Desktop Environment__
 
@@ -19,7 +19,7 @@ __It now serves as:__
 - Just good fun for those of us with a proper fixation.
 
 ## Building 🔨
-Want to compile it yourself? Just grab the [Compilers and Linkers](https://networkdls.com/File/Entity/tedios/compilers-and-linkers.zip) and extract them to `C:\OCAL`, then all of the build scripts will work.
+Want to compile it yourself? Just grab the [Compilers and Linkers](https://networkdls.com/File/Entity/tedios/tosbuildtools.zip) and extract them to `C:\tOSBuildTools`, then all of the build scripts will work.
 
 ## Apps and Making Changes 😎
 We used Qwen to generate a ton of documentation for anyone that wants to make changes, write apps, or just peruse the API. So be sure to check out the [documentation](https://github.com/NTDLS/TediOS/tree/main/Documentation).
