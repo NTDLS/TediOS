@@ -88,8 +88,48 @@ current directory. `":memory:"` is a database in memory.
   its own takes about 20 ms.
 - Use `?` and `sqlite3_bind_...()` for values, never text put together with `sprintf()`: a `'` in a value would end the text. `sqlite3_mprintf()`
   has `%Q`, which quotes a text.
-- `Source/Apps/Notes/Source/Entry.cpp` is a complete small example: a list of notes in `C:\AppData\Notes\Notes.db` that reads, adds, finds and
-  deletes with `notes`, `notes add <text>`, `notes find <text>` and `notes del <number>`. Each step is commented.
+
+### SQLite.h: the classes
+
+`#include "../../../Common/SQLite/SQLite.h"` (after `STDLib.H` and `API.h`) gives three classes over the C functions, all in the header. The C
+functions stay available: `Db.Handle()` is the `sqlite3 *`.
+
+```cpp
+SQLite Db;                                      //Closed when it goes out of scope.
+if(!Db.Open("C:\\AppData\\Shop\\Shop.db"))
+{
+	printf("%s\n", Db.GetError());
+	return 1;
+}
+Db.ExecuteScript("CREATE TABLE IF NOT EXISTS Notes (Id INTEGER PRIMARY KEY, Text TEXT);");
+
+SQLiteParameters Parameters;                    //Values are given by name, never put in the SQL.
+Parameters.Add("@Text", "Buy milk");
+Db.Execute("INSERT INTO Notes (Text) VALUES (@Text);", &Parameters);
+printf("Note %d\n", (int)Db.GetLastInsertId());
+
+SQLiteRecordSet Rows;                           //Declared after Db, so it is closed first.
+if(Db.ExecuteQuery(&Rows, "SELECT Id, Text FROM Notes;"))
+{
+	while(Rows.Next())
+	{
+		printf("%d %s\n", Rows.GetInt("Id"), Rows.GetString("Text"));
+	}
+}
+```
+
+| | |
+|---|---|
+| `SQLite` | `Open(path)`, `Close()`, `Execute(sql, &parameters)` for statements without rows, `ExecuteQuery(&rows, sql, &parameters)`, `ExecuteScript(sql)` for several statements, `Begin()`, `Commit()`, `Rollback()`, `GetLastInsertId()`, `GetLastRowCount()`, `GetError()` |
+| `SQLiteParameters` | `Add("@Name", value)` for text, `int`, `long long`, `double` and the others, `AddBlob("@Name", data, bytes)`, `AddNull("@Name")`, `Clear()`. As many as are added, with names of any length |
+| `SQLiteRecordSet` | `Next()`, then `GetString()`, `GetInt()`, `GetInt64()`, `GetDouble()`, `GetBlob(name, &bytes)`, `GetSize()` and `IsNull()` with the name of a field, which is not case sensitive. `HasField()`, `GetFieldCount()`, `GetFieldName()` |
+
+There are no exceptions in TediOS. What can fail gives `false`, and `GetError()` of the `SQLite` (or the record set) says why. A field that is not
+there gives 0 or an empty text and an error. `GetString()` and `GetBlob()` are only good until the next `Next()`: copy them to keep them. An empty blob is not NULL: `GetBlob()` gives NULL for both, `IsNull()` and `GetSize()` tell them apart. `NULL` gives an empty text, and
+`IsNull()` tells them apart.
+
+`notes` (`Source/Apps/Notes/Source/Entry.cpp`) is a complete small example: a list of notes in `C:\AppData\Notes\Notes.db` with `notes`,
+`notes add <text>`, `notes find <text>` and `notes del <number>`.
 
 ## What is there
 
