@@ -88,6 +88,8 @@ current directory. `":memory:"` is a database in memory.
   its own takes about 20 ms.
 - Use `?` and `sqlite3_bind_...()` for values, never text put together with `sprintf()`: a `'` in a value would end the text. `sqlite3_mprintf()`
   has `%Q`, which quotes a text.
+- `Source/Apps/Notes/Source/Entry.cpp` is a complete small example: a list of notes in `C:\AppData\Notes\Notes.db` that reads, adds, finds and
+  deletes with `notes`, `notes add <text>`, `notes find <text>` and `notes del <number>`. Each step is commented.
 
 ## What is there
 
