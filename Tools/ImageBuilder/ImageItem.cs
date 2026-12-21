@@ -3,10 +3,10 @@ namespace ImageBuilder
     /// <summary>A file or directory on the image.</summary>
     internal abstract class ImageItem
     {
-        /// <summary>In lower case, for the CD.</summary>
+        /// <summary>In lower case: to find and sort items, and to see that two are not the same.</summary>
         public required string Name { get; init; }
 
-        /// <summary>As it is on the disk of this PC, for the USB stick.</summary>
+        /// <summary>As it is on the disk of this PC: the name that the CD and the USB stick show.</summary>
         public required string DisplayName { get; init; }
 
         /// <summary>From the root of the image, in lower case, like "apps\shell.bxe". Empty for the root.</summary>

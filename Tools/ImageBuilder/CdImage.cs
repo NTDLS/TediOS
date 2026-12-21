@@ -4,8 +4,9 @@ using System.Text;
 namespace ImageBuilder
 {
     /// <summary>
-    /// Creates a bootable CD: ISO 9660 with an El Torito boot record. File names are ISO 9660 level 2, but in lower case,
-    /// which TediOS also displays. The standard asks for upper case, but the CD driver of TediOS ignores the case.
+    /// Creates a bootable CD: ISO 9660 with an El Torito boot record. File names are ISO 9660 level 2, but with the case that they
+    /// have on this PC, which TediOS also displays: "AppData\Desktop\Menu\Games" is not shown in lower case. The standard asks for
+    /// upper case, but the CD driver of TediOS ignores the case. The directories are still sorted by the name in lower case.
     /// </summary>
     internal sealed class CdImage
     {
@@ -96,7 +97,7 @@ namespace ImageBuilder
             foreach (var directory in _files.Directories)
             {
                 short parentNumber = (short)(directory.Parent ?? directory).Number;
-                byte[] name = directory.Parent == null ? [0] : Encoding.ASCII.GetBytes(directory.Name);
+                byte[] name = directory.Parent == null ? [0] : Encoding.ASCII.GetBytes(directory.DisplayName);
                 byte[] padding = name.Length % 2 != 0 ? [0] : [];
 
                 BinaryPrimitives.WriteInt32LittleEndian(sector, directory.Start);
@@ -207,12 +208,12 @@ namespace ImageBuilder
         {
             if (item is ImageDirectory directory)
             {
-                return GetRecord(Encoding.ASCII.GetBytes(directory.Name), directory.Start, directory.Size, true);
+                return GetRecord(Encoding.ASCII.GetBytes(directory.DisplayName), directory.Start, directory.Size, true);
             }
 
             //The standard wants a dot and a version in every file name.
             var file = (ImageFile)item;
-            string name = file.Name.Contains('.') ? $"{file.Name};1" : $"{file.Name}.;1";
+            string name = file.DisplayName.Contains('.') ? $"{file.DisplayName};1" : $"{file.DisplayName}.;1";
             return GetRecord(Encoding.ASCII.GetBytes(name), file.Start, file.Data.Length, false);
         }
 
