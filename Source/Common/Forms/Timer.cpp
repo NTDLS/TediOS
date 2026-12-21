@@ -16,6 +16,7 @@ Timer::Timer(void)
 {
 	this->uInterval = 1000;
 	this->uDue = 0;
+	this->uRound = 0;
 	this->bEnabled = false;
 	this->pNext = NULL;
 }

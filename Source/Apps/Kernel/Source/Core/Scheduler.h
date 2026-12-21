@@ -110,8 +110,8 @@ typedef struct _tag_Thread {
 
 	uint uSysCall;				//The system call it is in, NO_SYSCALL if none. For DumpThreads().
 	uint uFileError;			//SFSERROR_* of its last call for a file, see FileManager::LastError().
-	uint uCpuTime;				//Milliseconds it has run.
-	uint uRunStart;				//When it started running this time.
+	ui64 uCpuMicroseconds;		//Microseconds it has run: slices are shorter than a millisecond, so whole milliseconds would lose most of it.
+	ui64 uRunStartMicroseconds;	//GetMicroseconds() when it started running this time.
 
 	bool bFpuUsed;				//Fpu holds its state, unless it runs and has used the FPU since.
 	byte Fpu[512 + 16];			//FXSAVE, at the first address in it that can be divided by 16.

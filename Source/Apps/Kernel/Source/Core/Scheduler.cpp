@@ -122,7 +122,8 @@ uint Scheduler::IdleTime(uint uIndex)
 	uint uTime = 0;
 	if(pCpu->pIdle)
 	{
-		uTime = pCpu->pIdle->uCpuTime + ((pCpu->pCurrent == pCpu->pIdle) ? GetTickCount() - pCpu->pIdle->uRunStart : 0);
+		ui64 uMicroseconds = pCpu->pIdle->uCpuMicroseconds + ((pCpu->pCurrent == pCpu->pIdle) ? GetMicroseconds() - pCpu->pIdle->uRunStartMicroseconds : 0);
+		uTime = (uint)(uMicroseconds / 1000);
 	}
 	Spin_Release(&gReadyLock);
 	Irq_Restore(uFlags);
@@ -313,8 +314,9 @@ static void Schedule(void)
 	if(pNext != pCurrent)
 	{
 		const uint uNow = GetTickCount();
-		pCurrent->uCpuTime += uNow - pCurrent->uRunStart;
-		pNext->uRunStart = uNow;
+		const ui64 uNowMicroseconds = GetMicroseconds();
+		pCurrent->uCpuMicroseconds += uNowMicroseconds - pCurrent->uRunStartMicroseconds;
+		pNext->uRunStartMicroseconds = uNowMicroseconds;
 		pCpu->uSliceStart = uNow;
 
 		//With TS clear, the thread used the FPU since it started running. Its state goes with it, to any CPU. With TS
@@ -511,8 +513,8 @@ uintptr_t Scheduler::PrepareCpu(uint uIndex, uint uApicId)
 void Scheduler::RunCpu(void)
 {
 	PERCPU *pCpu = Cpu();
-	pCpu->pIdle->uRunStart = GetTickCount();
-	pCpu->uSliceStart = pCpu->pIdle->uRunStart;
+	pCpu->pIdle->uRunStartMicroseconds = GetMicroseconds();
+	pCpu->uSliceStart = GetTickCount();
 	pCpu->bOnline = true;
 	IdleThread(NULL);
 }
@@ -760,7 +762,7 @@ void Scheduler::DumpThreads(void)
 		}
 		Serial->Log("  %u %s, process %u, %s on CPU %u, %u ms CPU, system call %s%s", pThread->uId, pThread->sName,
 			pThread->pProcess ? pThread->pProcess->uId : 0, sStates[pThread->uState <= THREAD_DEAD ? pThread->uState : 0],
-			pThread->uCpu, pThread->uCpuTime, sSysCall, sWait);
+			pThread->uCpu, (uint)(pThread->uCpuMicroseconds / 1000), sSysCall, sWait);
 	}
 	Irq_Restore(uFlags);
 }
