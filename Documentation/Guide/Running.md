@@ -123,6 +123,7 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 | `vidtest` | Graphics, the keyboard and the mouse |
 | `datatest` | The readers for JSON, YAML and XML, `setjmp()`, and copying, moving and deleting in a directory on `C:` |
 | `sqltest` | SQLite, the C functions under it, a process that exits in a transaction, and a stack that grows |
+| `sqlstress` | SQLite under load: many processes and threads, killed processes, random statements, and leaks |
 | `hashcol abc` | Threads on every CPU |
 
 `@Crash` and `@Crash2` in the shell crash it on purpose, the second one on another CPU. The kernel displays why and starts the shell again.

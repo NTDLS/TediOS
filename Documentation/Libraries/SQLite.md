@@ -158,6 +158,42 @@ it takes about 30 seconds.
 `sqltest large D:\` writes a file of a little more than 4 GB on a disk with room for it, reads it at the end, past 4 GB and at random places,
 locks and changes it there with two handles, and deletes it again.
 
+### Stress tests
+
+`sqlstress` uses SQLite for a long time, from many processes and threads at once, and checks that nothing gets lost. Its databases are in
+`AppData\SQLStress`. Without a command it measures the speed and runs the bank three times, the leak test and the fuzzer, each for
+60 seconds, or for the number of seconds after it: `sqlstress 30`. The parts can also run alone:
+
+| Command | What it does |
+|---|---|
+| `sqlstress bank <seconds> <processes> <threads> [kill] [shared] [keep]` | The bank, below. `kill` kills a worker process every few seconds, in the middle of whatever it does, and starts another one. `shared` makes two threads of each process share a connection. `keep` uses the bank that is there |
+| `sqlstress verify` | Checks the bank, like after the power went out while `bank` ran, and says whether a journal was left |
+| `sqlstress speed` | Transactions per second of one connection, with each `journal_mode`, and reads per second |
+| `sqlstress leaks` | Opens and closes connections, statements, blobs, backups and locks hundreds of times in other processes. Afterwards SQLite must have no memory left, the heap of the process must not grow, and neither must the memory of the kernel |
+| `sqlstress fuzz <seconds>` | Random statements and damaged files, in another process that must not crash |
+| `sqlstress full <directory>` | Fills the disk of the directory with a database |
+| `sqlstress large <directory> <MB>` | Makes a database of that size, 5 GB without one, and reads and changes it everywhere |
+
+**The bank** is two database files: money moves between 1100 accounts, some of them in a second file that every connection attaches, so that
+some transactions change both files. Every transfer also adds a row to a history and counts it for its worker, in the same transaction. So the
+money is always the same, and the history has as many rows as the workers counted. Each thread of each worker process has its own connection and
+does random things: transfers, transactions that read first and write later, batches of 50 transfers, savepoints that are undone, rollbacks,
+deleting old history, blobs that come and go, reports that sort and group, a schema change now and then, `VACUUM`, closing and opening the
+connection again, and checking the sums. Meanwhile the first process checks the sums twice a second. At the end both files must pass
+`PRAGMA integrity_check`, no worker may have had an error, and no journal may be left.
+
+**The fuzzer** builds random expressions out of literals (the largest and smallest numbers, text, blobs, dates, JSON), operators, functions,
+`CAST`, `CASE`, subqueries, windows, recursion, full text search and r-trees, and also statements of random words. Errors are fine: crashing
+and running forever are not. For expressions it also checks the results: every row is where `E` is true, where `NOT E` is true, or where `E`
+is `NULL`, so the three counts must add up to all rows. Every few seconds it makes a database file, damages it (bytes, a block, a page of
+zeros, a shorter file), and uses it: SQLite has to report the damage. The seed that it displays does the same again: `sqlstress fuzzer 60 <seed>`.
+
+**The full disk**: SQLite must say `SQLITE_FULL`, keep everything that was committed, leave no journal, and go on once there is room again.
+
+The results in Hyper-V with 4 CPUs and 256 MB, all without a problem:
+
+RESULTS
+
 ## A newer version
 
 Download the amalgamation from [sqlite.org](https://sqlite.org/download.html), and replace `Source/Common/SQLite/Original/sqlite3.c` and
