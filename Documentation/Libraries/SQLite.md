@@ -192,7 +192,19 @@ zeros, a shorter file), and uses it: SQLite has to report the damage. The seed t
 
 The results in Hyper-V with 4 CPUs and 256 MB, all without a problem:
 
-RESULTS
+| Test | Result |
+|---|---|
+| `speed` | 44 commits per second with the journal file (`DELETE`, the default), 46 with `TRUNCATE`, 32 with `PERSIST`, 302 with `MEMORY`, 260 with `OFF`. 3961 reads per second. The journal file costs the time: each write goes to the disk before it returns |
+| `bank 240 6 3` | 18 threads for 4 minutes: 1258 transactions, 419 checks while they ran, none wrong. With one thread it does 9 transactions a second, with 18 threads 6 |
+| `bank 240 6 2 kill` | 81 processes killed in the middle of their work in 4 minutes, none wrong |
+| `bank 90 3 4 shared` | Two threads of each process on one connection, none wrong |
+| Power | `bank 900 4 3` turned off 6 times at random moments and started again: each time the next connection undid the transaction that the journal held, the money and `integrity_check` were right, and scandisk found nothing. A rerun after a fix of the test itself is still to do |
+| `leaks` | After 100 rounds SQLite has 0 bytes left, and neither the heap of the process nor the memory of the kernel grew |
+| `fuzz 240` | 194,526 statements, 29,859 expressions checked, 51 damaged files, no crash |
+| `full C:\` | `SQLITE_FULL` on a 64 MB disk, everything committed was there, and scandisk found nothing |
+
+Writing a lot of data at once is slow: 2 MB a second with pages of 4 KB, because each page is a write that goes to the disk at once.
+Filling a database with 5 GB, as `large` does, takes about 45 minutes. A small change to a large database is as fast as to a small one.
 
 ## A newer version
 
