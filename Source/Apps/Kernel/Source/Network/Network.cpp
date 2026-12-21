@@ -895,7 +895,7 @@ static void ReadSettings(SYSNETINFO *pOut)
 	const uint uHandle = sText ? Files->OpenFile(NETWORK_SETTINGS_FILE, FILE_READ) : 0;
 	if(uHandle)
 	{
-		if(Files->ReadFile(uHandle, sText, File.uSize) == File.uSize)
+		if(Files->ReadFile(uHandle, sText, (uint)File.uSize) == File.uSize)
 		{
 			(void)ParseNetworkSettings(sText, &Settings);
 		}

@@ -48,8 +48,8 @@ private:
 	bool SendListing(void);
 	bool SendError(uint uStatus, const char *sLocation = NULL);
 	bool SendPage(uint uStatus, const char *sHeaders, const char *sPage, uint uLength, const char *sType = NULL);
-	uint WriteHeader(uint uStatus, const char *sType, uint uLength, const char *sHeaders);
-	void Log(uint uStatus, uint uBytes);
+	uint WriteHeader(uint uStatus, const char *sType, ui64 uLength, const char *sHeaders);
+	void Log(uint uStatus, ui64 uBytes);
 
 	//The page of an application, see WebApplications.cpp:
 	bool SendApplication(const WEBAPPLICATION *pApplication);

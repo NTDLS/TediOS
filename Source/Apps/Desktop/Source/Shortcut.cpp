@@ -300,7 +300,7 @@ static uint AddSignature(const char *sDirectory, uint uDepth, uint uHash)
 			{
 				uHash = uHash * 33 + (byte)*p;
 			}
-			uHash = uHash * 33 + pInfo->uSize;
+			uHash = uHash * 33 + (uint)pInfo->uSize;
 			const byte *pTime = (const byte *)&pInfo->Modified;
 			for(uint i = 0; i < sizeof(pInfo->Modified); i++)
 			{

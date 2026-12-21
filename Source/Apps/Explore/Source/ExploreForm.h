@@ -42,7 +42,7 @@ private:
 	void Refresh(void);						//After changes: the disks, the tree and the list again.
 	void UpdateStatus(void);
 	bool TreeIsSource(void);				//The tree has the focus: commands work on the current directory.
-	void FormatSize(uint uSize, char *sOut, int iSize);
+	void FormatSize(ui64 uSize, char *sOut, int iSize);
 
 	void OnTreeSelect(Component *pSender);
 	void OnTreeExpand(Component *pSender);
@@ -106,7 +106,7 @@ private:
 	void Fail(const FILEOPERATION *pOperation);			//Displays why copying or deleting failed, nothing if it was stopped.
 	void Message(const char *sCaption, const char *sText);
 	bool InputName(const char *sCaption, const char *sPrompt, char *sName, int iSize);	//Asks until it is valid.
-	void ShowProgress(const char *sWhat, const char *sName, uint uDone, uint uTotal);	//In the status bar.
+	void ShowProgress(const char *sWhat, const char *sName, ui64 uDone, ui64 uTotal);	//In the status bar.
 
 	MainMenu Menu;
 	OpenWithMenu OpenWith[2];
@@ -141,9 +141,9 @@ private:
 	bool bClipCut;
 
 	const char *sZipWhat;		//While a zip file is made or extracted: "Zipping" or "Extracting".
-	uint uZipDone;				//Bytes of the files that are done, the current file not included.
-	uint uZipFile;				//The size of the current file.
-	uint uZipTotal;
+	ui64 uZipDone;				//Bytes of the files that are done, the current file not included.
+	ui64 uZipFile;				//The size of the current file.
+	ui64 uZipTotal;
 	uint uZipShown;				//When the status bar was drawn, drawing it for each small file would take most of the time.
 	bool bZipStop;				//Cancelled.
 

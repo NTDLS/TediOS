@@ -46,7 +46,12 @@
 #define ATA_WRITEL_NO_RETRY 	0x33
 
 #define ATA_READ_DMA			0xC8
-#define ATA_WRITE_DMA			0xCA
+#define ATA_WRITE_DMA			0xCA
+#define ATA_READ_EXT			0x24 //The same as these four, with 48 bits for the sector.
+#define ATA_WRITE_EXT			0x34
+#define ATA_READ_DMA_EXT		0x25
+#define ATA_WRITE_DMA_EXT		0x35
+#define ATA_LBA28_SECTORS		0x10000000u //Sectors that 28 bits reach: 128 GB. LBA48 is only used past them.
 //other:
 #define ATA_FORMAT_TRACK		0x50
 
@@ -118,11 +123,14 @@ private:
 
 	void WaitStatus(unsigned short command, uchar set, uchar clear);
 	void SetSector(word uChannel, uchar uDisk, uint uStartSector, uchar SectorCount, ushort uCommand);
+	bool SelectSectors(word Base, uchar uDisk, uint uStartSector, uchar SectorCount, bool bLba48);
+	bool UseLba48(word uChannel, uchar uDisk, uint uStartSector, uchar SectorCount);
 
 	const char *WordToText(const word *pwData, int iStart, int iEnd);
 	ATAATTACHEDINFO ADI; //Information pertaining to attached disks.
 	bool bDma[2][2];		//The disk can do DMA, by channel and disk.
 	bool bDmaFailed[2];		//DMA failed once on the channel, so it is not used there anymore.
+	bool bLba48[2][2];		//The disk knows the commands with 48 bits for the sector.
 };
 
 extern ATADisks *ATA;

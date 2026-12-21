@@ -102,7 +102,7 @@ public:
 	bool Confirm(const char *sTitle, const char *sText);
 	int Ask(const char *sTitle, const char *sText, const char **sButtons, int iButtons); //-1 if cancelled.
 	bool InputText(const char *sTitle, const char *sPrompt, char *sInOut, int iMaxSize);
-	void ShowProgress(const char *sTitle, const char *sText, uint uDone, uint uTotal);
+	void ShowProgress(const char *sTitle, const char *sText, ui64 uDone, ui64 uTotal);
 	bool Cancelled(void); //Esc was pressed during a long operation.
 
 private:

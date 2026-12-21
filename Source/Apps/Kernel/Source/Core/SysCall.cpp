@@ -138,7 +138,7 @@ static bool GetSFSDisk(const char *sPath, SYSSFSDISKINFO *pOut)
 	pOut->cIdentifier = pDisk->cIdentifier;
 	pOut->uChannel = pDisk->uChannel;
 	pOut->uDisk = pDisk->uDisk;
-	pOut->uCapacity = pDisk->uSectors * SECTOR_SIZE;
+	pOut->uCapacity = (ui64)pDisk->uSectors * SECTOR_SIZE;
 	return true;
 }
 
@@ -604,8 +604,8 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_SFS_GETFREE:
 			RequireText(r, uP1);
-			RequireOutput(r, uP2, sizeof(uint));
-			uResult = Files->GetFreeSpace((const char *)uP1, (uint *)uP2);
+			RequireOutput(r, uP2, sizeof(ui64));
+			uResult = Files->GetFreeSpace((const char *)uP1, (ui64 *)uP2);
 			break;
 		case SYS_SFS_GETERROR:
 			uResult = Files->LastError();
@@ -665,7 +665,10 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Files->GetFileSize(uP1);
 			break;
 		case SYS_FILE_LOCK:
-			uResult = Files->LockFile(uP1, uP2, uP3, uP4);
+			uResult = Files->LockFile(uP1, uP2, uP3, uP4, uP5);
+			break;
+		case SYS_FILE_WAITUNLOCK:
+			uResult = Files->WaitUnlock(uP1);
 			break;
 		case SYS_FILE_GETINFO:
 			RequireText(r, uP1);

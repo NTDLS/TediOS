@@ -21,6 +21,7 @@
 
 
 #define SQL_LINE_SIZE		1024
+#define SQL_MAX_FILE		(64 * 1024 * 1024)	//For .read.
 #define SQL_MAX_COLUMNS		32		//Displayed. A result with more has its first 32.
 #define SQL_MAX_WIDTH		40		//Of a column. Longer values end with "~".
 #define SQL_MAX_ROWS		500		//That are kept to find the widths. Results with more are displayed in parts.
@@ -245,9 +246,14 @@ static void ReadFile(SQLSTATE *pState, const char *sPath)
 		printf("Error: %s does not exist.\n", sPath);
 		return;
 	}
+	if(Info.uSize > SQL_MAX_FILE)
+	{
+		printf("Error: %s is too large, .read takes files up to %u MB.\n", sPath, SQL_MAX_FILE / (1024 * 1024));
+		return;
+	}
 	char *sText = (char *)malloc(Info.uSize + 1);
 	File Input(sFull, FILE_READ);
-	if(!sText || !Input.IsOpen() || Input.Read(sText, Info.uSize) != Info.uSize)
+	if(!sText || !Input.IsOpen() || Input.Read(sText, (uint)Info.uSize) != Info.uSize)
 	{
 		printf("Error: %s could not be read.\n", sPath);
 		free(sText);

@@ -15,7 +15,8 @@
 #include "FileManager.h"
 #include "SimpleFileSystem.h"
 
-#include "../Core/MemoryManager.h"
+#include "../Core/MemoryManager.h"
+#include "../Drivers/Timer.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -93,6 +94,10 @@ bool FileManager::CloseFile(uint uHandle)
 {
 	const bool bIsCD = (uHandle & CD_HANDLE) != 0;
 	const bool bResult = bIsCD ? CDFS->CloseFile(uHandle & ~CD_HANDLE) : SFS->CloseFile(uHandle);
+	if(bResult && !bIsCD)
+	{
+		Scheduler::WakeAll(&gUnlocked); //Its locks are gone.
+	}
 	return bResult || this->Result(false, bIsCD);
 }
 
@@ -120,7 +125,7 @@ uint FileManager::WriteFile(uint uHandle, const void *pIn, uint uBytes)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool FileManager::SeekFile(uint uHandle, uint uPosition)
+bool FileManager::SeekFile(uint uHandle, ui64 uPosition)
 {
 	if(uHandle & CD_HANDLE)
 	{
@@ -131,31 +136,68 @@ bool FileManager::SeekFile(uint uHandle, uint uPosition)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool FileManager::SetFileSize(uint uHandle, uint uSize)
+bool FileManager::SetFileSize(uint uHandle, ui64 uSize)
 {
 	return (uHandle & CD_HANDLE) ? this->ReadOnly() : this->Result(SFS->SetFileSize(uHandle, uSize), false);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint FileManager::GetFileSize(uint uHandle)
+ui64 FileManager::GetFileSize(uint uHandle)
 {
 	if(uHandle & CD_HANDLE)
 	{
-		return this->Result(CDFS->GetFileSize(uHandle & ~CD_HANDLE), true);
+		const ui64 uSize = CDFS->GetFileSize(uHandle & ~CD_HANDLE);
+		this->Result(0, true);
+		return uSize;
 	}
-	return this->Result(SFS->GetFileSize(uHandle), false);
+	const ui64 uSize = SFS->GetFileSize(uHandle);
+	this->Result(0, false);
+	return uSize;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Nothing can change a file on a CD, so every lock is granted there: there is nobody to keep out.
-bool FileManager::LockFile(uint uHandle, uint uStart, uint uLength, uint uMode)
+//Nothing can change a file on a CD, so every lock is granted there: there is nobody to keep out. Every lock that works can have
+//	given back one, so it wakes those that wait. The handle can be closed while this waits, then the next try fails.
+bool FileManager::LockFile(uint uHandle, ui64 uStart, ui64 uLength, uint uMode, uint uTimeout)
 {
 	if(uHandle & CD_HANDLE)
 	{
-		return this->Result(CDFS->GetFileSize(uHandle & ~CD_HANDLE) != FILE_ERROR, true);
+		return this->Result(CDFS->GetFileSize(uHandle & ~CD_HANDLE) != FILE_NO_SIZE, true);
 	}
-	return this->Result(SFS->LockFile(uHandle, uStart, uLength, uMode), false);
+	const uint uBegin = GetTickCount();
+	for(;;)
+	{
+		const uint uSeen = gUnlocked.uGeneration; //Before the try: a lock that goes after it still ends the wait.
+		if(SFS->LockFile(uHandle, uStart, uLength, uMode))
+		{
+			Scheduler::WakeAll(&gUnlocked);
+			return this->Result(true, false);
+		}
+		const uint uWaited = GetTickCount() - uBegin;
+		if(SFS->LastError() != SFSERROR_LOCKED || uWaited >= uTimeout)
+		{
+			return this->Result(false, false);
+		}
+		Scheduler::Unlock(&gStorageLock);
+		const uint uWake = Scheduler::Wait(&gUnlocked, uSeen, uTimeout == WAIT_FOREVER ? WAIT_FOREVER : uTimeout - uWaited, true);
+		Scheduler::Lock(&gStorageLock);
+		if(uWake == WAKE_KILLED)
+		{
+			return this->Result(false, false);
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool FileManager::WaitUnlock(uint uTimeout)
+{
+	const uint uSeen = gUnlocked.uGeneration;
+	Scheduler::Unlock(&gStorageLock);
+	const uint uWake = Scheduler::Wait(&gUnlocked, uSeen, uTimeout, true);
+	Scheduler::Lock(&gStorageLock);
+	return uWake == WAKE_EVENT;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -203,7 +245,7 @@ uint FileManager::ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool FileManager::GetFreeSpace(const char *sPath, uint *uBytes)
+bool FileManager::GetFreeSpace(const char *sPath, ui64 *uBytes)
 {
 	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->GetFreeSpace(sPath, uBytes), false);
 }
@@ -302,6 +344,7 @@ bool FileManager::Recover(ushort uChannel, ushort uDisk, bool bWrite)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 MUTEX gStorageLock;
+WAITQUEUE gUnlocked; //Woken when a handle gives back a lock, see LockFile().
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -309,6 +352,7 @@ void FileManager::CloseAllFiles(uint uProcess)
 {
 	CDFS->CloseAllFiles(uProcess);
 	SFS->CloseAllFiles(uProcess);
+	Scheduler::WakeAll(&gUnlocked);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -523,18 +523,22 @@ void ExploreForm::Refresh(void)
 	}
 }
 
-void ExploreForm::FormatSize(uint uSize, char *sOut, int iSize)
+void ExploreForm::FormatSize(ui64 uSize, char *sOut, int iSize)
 {
 	if(uSize < 10 * 1024)
 	{
-		snprintf(sOut, iSize, "%u bytes", uSize);
+		snprintf(sOut, iSize, "%llu bytes", uSize);
 	}
 	else if(uSize < 10 * 1024 * 1024)
 	{
-		snprintf(sOut, iSize, "%u KB", (uSize + 1023) / 1024);
+		snprintf(sOut, iSize, "%llu KB", (uSize + 1023) / 1024);
+	}
+	else if(uSize < 10ull * 1024 * 1024 * 1024)
+	{
+		snprintf(sOut, iSize, "%llu MB", (uSize + 1024 * 1024 - 1) / (1024 * 1024));
 	}
 	else{
-		snprintf(sOut, iSize, "%u MB", (uSize + 1024 * 1024 - 1) / (1024 * 1024));
+		snprintf(sOut, iSize, "%llu GB", (uSize + 1024 * 1024 * 1024 - 1) / (1024 * 1024 * 1024));
 	}
 }
 

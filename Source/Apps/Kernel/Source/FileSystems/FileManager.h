@@ -16,7 +16,8 @@
 
 #include "../Core/Scheduler.h"
 
-extern MUTEX gStorageLock;
+extern MUTEX gStorageLock;
+extern WAITQUEUE gUnlocked;
 
 struct _tag_Enum_Disk;
 
@@ -30,16 +31,17 @@ public:
 	bool CloseFile(uint uHandle);
 	uint ReadFile(uint uHandle, void *pOut, uint uBytes);
 	uint WriteFile(uint uHandle, const void *pIn, uint uBytes);
-	bool SeekFile(uint uHandle, uint uPosition);
-	bool SetFileSize(uint uHandle, uint uSize);
-	uint GetFileSize(uint uHandle);
-	bool LockFile(uint uHandle, uint uStart, uint uLength, uint uMode);
+	bool SeekFile(uint uHandle, ui64 uPosition);
+	bool SetFileSize(uint uHandle, ui64 uSize);
+	ui64 GetFileSize(uint uHandle);
+	bool LockFile(uint uHandle, ui64 uStart, ui64 uLength, uint uMode, uint uTimeout); //Gives gStorageLock back while it waits.
+	bool WaitUnlock(uint uTimeout); //The same.
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
 	bool DeleteFile(const char *sPath);
 	bool CreateDirectory(const char *sPath);
 	bool DeleteDirectory(const char *sPath);
 	uint ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
-	bool GetFreeSpace(const char *sPath, uint *uBytes);
+	bool GetFreeSpace(const char *sPath, ui64 *uBytes);
 	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes);
 	bool Rename(const char *sFrom, const char *sTo);
 	bool SetFileTime(const char *sPath, const SYSFILETIME *pModified);

@@ -102,10 +102,10 @@ bool ExploreForm::InputName(const char *sCaption, const char *sPrompt, char *sNa
 }
 
 //In the status bar, drawn at once: the work goes on without handling input.
-void ExploreForm::ShowProgress(const char *sWhat, const char *sName, uint uDone, uint uTotal)
+void ExploreForm::ShowProgress(const char *sWhat, const char *sName, ui64 uDone, ui64 uTotal)
 {
 	char sText[FILE_MAX_NAME + 64];
-	const uint uPercent = (uTotal == 0) ? 0 : (uTotal > 0x1000000) ? uDone / (uTotal / 100) : uDone * 100 / uTotal;
+	const uint uPercent = (uTotal == 0) ? 0 : (uint)((uTotal > 0x1000000) ? uDone / (uTotal / 100) : uDone * 100 / uTotal);
 	snprintf(sText, sizeof(sText), "%s %s... %u%%", sWhat, sName, (uPercent > 100) ? 100 : uPercent);
 	this->Status.SetText(sText);
 	Application::Update();

@@ -53,7 +53,7 @@ static uint MessagesSize(void)
 	char sPath[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
 	AppSettings::GetPath(APP_NAME, "Messages.txt", sPath);
-	return FileSystem::GetFileInfo(sPath, &Info) ? Info.uSize : 0;
+	return !FileSystem::GetFileInfo(sPath, &Info) ? 0 : (Info.uSize > 0xFFFFFFFFull) ? 0xFFFFFFFFu : (uint)Info.uSize;
 }
 
 //Returns what went wrong, or NULL.

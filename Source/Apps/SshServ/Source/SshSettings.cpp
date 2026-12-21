@@ -273,7 +273,7 @@ static char *ReadKeys(void)
 	}
 	File Input(sPath, FILE_READ);
 	char *pText = (char *)calloc(Info.uSize + 1, 1);
-	if(pText && (!Input.IsOpen() || Input.Read(pText, Info.uSize) != Info.uSize))
+	if(pText && (!Input.IsOpen() || Input.Read(pText, (uint)Info.uSize) != Info.uSize))
 	{
 		free(pText);
 		pText = NULL;

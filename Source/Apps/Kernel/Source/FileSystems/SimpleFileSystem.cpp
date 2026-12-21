@@ -546,7 +546,7 @@ void SimpleFileSystem::UnmountDisk(SFSENUMDISK *pDisk)
 	{
 		if(this->Files[uFile].pDisk == pDisk)
 		{
-			this->Files[uFile].pDisk = NULL;
+			this->FreeHandle(&this->Files[uFile]);
 		}
 	}
 
@@ -620,7 +620,7 @@ SFSENUMDISK *SimpleFileSystem::GetDisk(const char *sPath)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SimpleFileSystem::GetFreeSpace(const char *sPath, uint *uBytes)
+bool SimpleFileSystem::GetFreeSpace(const char *sPath, ui64 *uBytes)
 {
 	this->uLastError = SFSERROR_NONE;
 
@@ -649,7 +649,7 @@ bool SimpleFileSystem::GetFreeSpace(const char *sPath, uint *uBytes)
 		pDisk->bFreeBlocksKnown = true;
 	}
 
-	*uBytes = pDisk->uFreeBlocks * pDisk->SB.uBlockSize;
+	*uBytes = (ui64)pDisk->uFreeBlocks * pDisk->SB.uBlockSize;
 	return true;
 }
 
@@ -1678,6 +1678,7 @@ void SimpleFileSystem::ShareChanges(FILEHANDLE *pFile, bool bChainChanged)
 			if(bChainChanged || !pOther->uFirstBlock)
 			{
 				pOther->uCurrentIndex = SFS_NO_BLOCK;
+				this->ForgetChain(pOther, 0);
 			}
 		}
 	}
@@ -1766,6 +1767,7 @@ uint SimpleFileSystem::OpenFile(const char *sPath, uint uMode)
 	}
 
 	FILEHANDLE *pFile = &this->Files[uFile];
+	this->FreeHandle(pFile); //What the one before had.
 	memset(pFile, 0, sizeof(FILEHANDLE));
 	pFile->pDisk = pDisk;
 	pFile->uProcess = CurrentProcessId();
@@ -1792,7 +1794,7 @@ bool SimpleFileSystem::CloseFile(uint uHandle)
 	{
 		return false;
 	}
-	pFile->pDisk = NULL;
+	this->FreeHandle(pFile);
 	return true;
 }
 
@@ -1804,14 +1806,14 @@ void SimpleFileSystem::CloseAllFiles(uint uProcess)
 	{
 		if(this->Files[uFile].uProcess == uProcess)
 		{
-			this->Files[uFile].pDisk = NULL;
+			this->FreeHandle(&this->Files[uFile]);
 		}
 	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SimpleFileSystem::SeekFile(uint uHandle, uint uPosition)
+bool SimpleFileSystem::SeekFile(uint uHandle, ui64 uPosition)
 {
 	this->uLastError = SFSERROR_NONE;
 
@@ -1830,24 +1832,24 @@ bool SimpleFileSystem::SeekFile(uint uHandle, uint uPosition)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint SimpleFileSystem::GetFileSize(uint uHandle)
+ui64 SimpleFileSystem::GetFileSize(uint uHandle)
 {
 	this->uLastError = SFSERROR_NONE;
 
 	FILEHANDLE *pFile = this->GetHandle(uHandle);
-	return pFile ? pFile->uSize : FILE_ERROR;
+	return pFile ? pFile->uSize : FILE_NO_SIZE;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //First checks the locks of the other handles of the file. Then the locks of this handle in the range are cut out, and the new one is
 //	added: a lock can become shared or exclusive, and a part of a lock can be unlocked.
-bool SimpleFileSystem::LockFile(uint uHandle, uint uStart, uint uLength, uint uMode)
+bool SimpleFileSystem::LockFile(uint uHandle, ui64 uStart, ui64 uLength, uint uMode)
 {
 	this->uLastError = SFSERROR_NONE;
 
 	FILEHANDLE *pFile = this->GetHandle(uHandle);
-	const ui64 uEnd = (ui64)uStart + uLength;
-	if(!pFile || uLength == 0 || uEnd > 0x100000000ull || uMode > FILE_LOCK_EXCLUSIVE)
+	const ui64 uEnd = uStart + uLength;
+	if(!pFile || uLength == 0 || uEnd < uStart || uMode > FILE_LOCK_EXCLUSIVE)
 	{
 		return this->Fail(SFSERROR_INVALID_PARAMETER);
 	}
@@ -1864,7 +1866,7 @@ bool SimpleFileSystem::LockFile(uint uHandle, uint uStart, uint uLength, uint uM
 			for(uint uLock = 0; uLock < FILE_MAX_LOCKS; uLock++)
 			{
 				const FILELOCK *pLock = &pOther->Locks[uLock];
-				if(pLock->uLength && pLock->uStart < uEnd && (ui64)pLock->uStart + pLock->uLength > uStart
+				if(pLock->uLength && pLock->uStart < uEnd && pLock->uStart + pLock->uLength > uStart
 					&& (pLock->uMode == FILE_LOCK_EXCLUSIVE || uMode == FILE_LOCK_EXCLUSIVE))
 				{
 					return this->Fail(SFSERROR_LOCKED);
@@ -1879,7 +1881,7 @@ bool SimpleFileSystem::LockFile(uint uHandle, uint uStart, uint uLength, uint uM
 	for(uint uLock = 0; uLock < FILE_MAX_LOCKS; uLock++)
 	{
 		const FILELOCK *pLock = &pFile->Locks[uLock];
-		const ui64 uLockEnd = (ui64)pLock->uStart + pLock->uLength;
+		const ui64 uLockEnd = pLock->uStart + pLock->uLength;
 		if(!pLock->uLength)
 		{
 			continue;
@@ -1897,8 +1899,8 @@ bool SimpleFileSystem::LockFile(uint uHandle, uint uStart, uint uLength, uint uM
 		}
 		if(uLockEnd > uEnd)
 		{
-			New[uCount].uStart = (uint)uEnd;
-			New[uCount].uLength = (uint)(uLockEnd - uEnd);
+			New[uCount].uStart = uEnd;
+			New[uCount].uLength = uLockEnd - uEnd;
 			New[uCount++].uMode = pLock->uMode;
 		}
 	}
@@ -1921,7 +1923,7 @@ bool SimpleFileSystem::LockFile(uint uHandle, uint uStart, uint uLength, uint uM
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Only smaller. The entry changes first: when that is all that gets on the disk, the file has blocks that it does not need, and
 //	not a size without blocks.
-bool SimpleFileSystem::SetFileSize(uint uHandle, uint uSize)
+bool SimpleFileSystem::SetFileSize(uint uHandle, ui64 uSize)
 {
 	this->uLastError = SFSERROR_NONE;
 
@@ -1937,7 +1939,7 @@ bool SimpleFileSystem::SetFileSize(uint uHandle, uint uSize)
 
 	SFSENUMDISK *pDisk = pFile->pDisk;
 	const uint uBlockSize = pDisk->SB.uBlockSize;
-	const uint uKeep = (uSize / uBlockSize) + ((uSize % uBlockSize) ? 1 : 0); //Blocks.
+	const uint uKeep = (uint)((uSize / uBlockSize) + ((uSize % uBlockSize) ? 1 : 0)); //Blocks.
 	uint uFree = pFile->uFirstBlock;	//The first one that the file does not need any more.
 	if(uKeep > 0 && (!this->FindFileBlock(pFile, uKeep - 1) || !this->GetNextBlock(pDisk, pFile->uCurrentBlock, &uFree)))
 	{
@@ -1946,6 +1948,7 @@ bool SimpleFileSystem::SetFileSize(uint uHandle, uint uSize)
 
 	pFile->uSize = uSize;
 	pFile->uPosition = (pFile->uPosition < uSize) ? pFile->uPosition : uSize;
+	this->ForgetChain(pFile, uKeep);
 	if(uKeep == 0)
 	{
 		pFile->uFirstBlock = 0;
@@ -1964,10 +1967,18 @@ bool SimpleFileSystem::SetFileSize(uint uHandle, uint uSize)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Sets pFile->uCurrentBlock to the block at position uIndex of the file, which must exist.
+//Sets pFile->uCurrentBlock to the block at position uIndex of the file, which must exist. It starts at the nearest block before it that
+//	it knows: the current one, or one in pChain. So it follows the map for at most SFS_CHAIN_STEP blocks, after the first time.
 bool SimpleFileSystem::FindFileBlock(FILEHANDLE *pFile, uint uIndex)
 {
-	if(pFile->uCurrentIndex == SFS_NO_BLOCK || pFile->uCurrentIndex > uIndex)
+	const uint uKnown = (uIndex / SFS_CHAIN_STEP < pFile->uChainCount) ? uIndex / SFS_CHAIN_STEP : pFile->uChainCount - 1;
+	if(pFile->uChainCount && (pFile->uCurrentIndex == SFS_NO_BLOCK || pFile->uCurrentIndex > uIndex
+		|| pFile->uCurrentIndex < uKnown * SFS_CHAIN_STEP))
+	{
+		pFile->uCurrentBlock = pFile->pChain[uKnown];
+		pFile->uCurrentIndex = uKnown * SFS_CHAIN_STEP;
+	}
+	else if(pFile->uCurrentIndex == SFS_NO_BLOCK || pFile->uCurrentIndex > uIndex)
 	{
 		if(!this->IsFileBlock(pFile->pDisk, pFile->uFirstBlock))
 		{
@@ -1975,6 +1986,7 @@ bool SimpleFileSystem::FindFileBlock(FILEHANDLE *pFile, uint uIndex)
 		}
 		pFile->uCurrentBlock = pFile->uFirstBlock;
 		pFile->uCurrentIndex = 0;
+		this->RememberBlock(pFile);
 	}
 
 	while(pFile->uCurrentIndex < uIndex)
@@ -1990,9 +2002,57 @@ bool SimpleFileSystem::FindFileBlock(FILEHANDLE *pFile, uint uIndex)
 		}
 		pFile->uCurrentBlock = uNextBlock;
 		pFile->uCurrentIndex++;
+		this->RememberBlock(pFile);
 	}
 
 	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Puts the current block in pChain if it is the next one that it needs. Without memory for it, the map is followed for longer.
+void SimpleFileSystem::RememberBlock(FILEHANDLE *pFile)
+{
+	if(pFile->uCurrentIndex != pFile->uChainCount * SFS_CHAIN_STEP)
+	{
+		return;
+	}
+	if(pFile->uChainCount == pFile->uChainSize)
+	{
+		const uint uSize = pFile->uChainSize ? pFile->uChainSize * 2 : 64;
+		uint *pChain = (uint *)realloc(pFile->pChain, uSize * sizeof(uint));
+		if(!pChain)
+		{
+			return;
+		}
+		pFile->pChain = pChain;
+		pFile->uChainSize = uSize;
+	}
+	pFile->pChain[pFile->uChainCount++] = pFile->uCurrentBlock;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Only the blocks before uBlocks are still the same.
+void SimpleFileSystem::ForgetChain(FILEHANDLE *pFile, uint uBlocks)
+{
+	const uint uKeep = (uBlocks + SFS_CHAIN_STEP - 1) / SFS_CHAIN_STEP;
+	if(pFile->uChainCount > uKeep)
+	{
+		pFile->uChainCount = uKeep;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void SimpleFileSystem::FreeHandle(FILEHANDLE *pFile)
+{
+	pFile->pDisk = NULL;
+	if(pFile->pChain)
+	{
+		free(pFile->pChain);
+		pFile->pChain = NULL;
+	}
+	pFile->uChainCount = 0;
+	pFile->uChainSize = 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2029,7 +2089,7 @@ uint SimpleFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 	}
 	if(uBytes > pFile->uSize - pFile->uPosition)
 	{
-		uBytes = pFile->uSize - pFile->uPosition;
+		uBytes = (uint)(pFile->uSize - pFile->uPosition);
 	}
 
 	const uint uBlockSize = pFile->pDisk->SB.uBlockSize;
@@ -2037,14 +2097,14 @@ uint SimpleFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 
 	while(uDone < uBytes)
 	{
-		const uint uOffset = pFile->uPosition % uBlockSize;
+		const uint uOffset = (uint)(pFile->uPosition % uBlockSize);
 		uint uPart = uBlockSize - uOffset;
 		if(uPart > uBytes - uDone)
 		{
 			uPart = uBytes - uDone;
 		}
 
-		if(!this->FindFileBlock(pFile, pFile->uPosition / uBlockSize))
+		if(!this->FindFileBlock(pFile, (uint)(pFile->uPosition / uBlockSize)))
 		{
 			return FILE_ERROR;
 		}
@@ -2098,9 +2158,9 @@ uint SimpleFileSystem::WriteFile(uint uHandle, const void *pIn, uint uBytes)
 
 	while(uDone < uBytes)
 	{
-		const uint uIndex = pFile->uPosition / uBlockSize;
-		const uint uOffset = pFile->uPosition % uBlockSize;
-		const uint uBlocks = (pFile->uSize / uBlockSize) + ((pFile->uSize % uBlockSize) ? 1 : 0);
+		const uint uIndex = (uint)(pFile->uPosition / uBlockSize);
+		const uint uOffset = (uint)(pFile->uPosition % uBlockSize);
+		const uint uBlocks = (uint)((pFile->uSize / uBlockSize) + ((pFile->uSize % uBlockSize) ? 1 : 0));
 		const void *pSource = ((const byte *)pIn) + uDone;
 		uint uPart = uBlockSize - uOffset;
 		if(uPart > uBytes - uDone)

@@ -380,7 +380,7 @@ void CDFileSystem::CloseAllFiles(uint uProcess)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool CDFileSystem::SeekFile(uint uHandle, uint uPosition)
+bool CDFileSystem::SeekFile(uint uHandle, ui64 uPosition)
 {
 	this->uLastError = SFSERROR_NONE;
 
@@ -399,12 +399,12 @@ bool CDFileSystem::SeekFile(uint uHandle, uint uPosition)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint CDFileSystem::GetFileSize(uint uHandle)
+ui64 CDFileSystem::GetFileSize(uint uHandle)
 {
 	this->uLastError = SFSERROR_NONE;
 
 	CDFILEHANDLE *pFile = this->GetHandle(uHandle);
-	return pFile ? pFile->uSize : FILE_ERROR;
+	return pFile ? pFile->uSize : FILE_NO_SIZE;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -420,14 +420,14 @@ uint CDFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 	}
 	if(uBytes > pFile->uSize - pFile->uPosition)
 	{
-		uBytes = pFile->uSize - pFile->uPosition;
+		uBytes = (uint)(pFile->uSize - pFile->uPosition);
 	}
 
 	uint uDone = 0;
 	while(uDone < uBytes)
 	{
-		const uint uSector = pFile->uSector + (pFile->uPosition / CD_SECTOR_SIZE);
-		const uint uOffset = pFile->uPosition % CD_SECTOR_SIZE;
+		const uint uSector = pFile->uSector + (uint)(pFile->uPosition / CD_SECTOR_SIZE);
+		const uint uOffset = (uint)(pFile->uPosition % CD_SECTOR_SIZE);
 		byte *pTarget = ((byte *)pOut) + uDone;
 		uint uPart;
 

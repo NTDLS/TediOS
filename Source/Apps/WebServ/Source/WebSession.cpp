@@ -358,7 +358,7 @@ bool WebSession::SendFile(const SYSFILEINFO *pInfo)
 	//The size and the time of the last change: another one when the file is saved again.
 	const SYSFILETIME *pTime = &pInfo->Modified;
 	char sTag[WEB_ETAG_SIZE];
-	snprintf(sTag, sizeof(sTag), "\"%u-%u-%u-%u-%u-%u-%u\"", pInfo->uSize, (uint)pTime->uYear, (uint)pTime->uMonth,
+	snprintf(sTag, sizeof(sTag), "\"%llu-%u-%u-%u-%u-%u-%u\"", pInfo->uSize, (uint)pTime->uYear, (uint)pTime->uMonth,
 		(uint)pTime->uDay, (uint)pTime->uHour, (uint)pTime->uMinute, (uint)pTime->uSecond);
 	//no-cache: the browser keeps it, but asks each time whether it has changed.
 	char sHeaders[128];
@@ -376,12 +376,12 @@ bool WebSession::SendFile(const SYSFILEINFO *pInfo)
 		return this->SendError(503); //It is there, but only so many files can be open, or another application writes it.
 	}
 	uint uUsed = this->WriteHeader(200, this->pServer->pSettings->TypeOf(this->sPath), pInfo->uSize, sHeaders);
-	uint uLeft = this->bHead ? 0 : pInfo->uSize;
-	uint uSent = 0;
+	ui64 uLeft = this->bHead ? 0 : pInfo->uSize;
+	ui64 uSent = 0;
 	bool bSent = true;
 	do
 	{
-		const uint uPart = (uLeft > WEB_BUFFER_SIZE) ? WEB_BUFFER_SIZE : uLeft;
+		const uint uPart = (uLeft > WEB_BUFFER_SIZE) ? WEB_BUFFER_SIZE : (uint)uLeft;
 		if(uPart && Input.Read(this->Buffer + uUsed, uPart) != uPart)
 		{
 			bSent = false; //The browser was told another size: closing the connection tells it that this is not all.
@@ -452,12 +452,12 @@ bool WebSession::SendPage(uint uStatus, const char *sHeaders, const char *sPage,
 }
 
 //Puts the headers of an answer in Buffer, and returns their size. Without sType, the answer has no content: a 304.
-uint WebSession::WriteHeader(uint uStatus, const char *sType, uint uLength, const char *sHeaders)
+uint WebSession::WriteHeader(uint uStatus, const char *sType, ui64 uLength, const char *sHeaders)
 {
 	char sContent[WEB_TYPE_SIZE + 64] = "";
 	if(sType)
 	{
-		snprintf(sContent, sizeof(sContent), "Content-Type: %s\r\nContent-Length: %u\r\n", sType, uLength);
+		snprintf(sContent, sizeof(sContent), "Content-Type: %s\r\nContent-Length: %llu\r\n", sType, uLength);
 	}
 	snprintf((char *)this->Buffer, WEB_HEADER_SIZE, "HTTP/1.1 %u %s\r\nServer: TediOS\r\n%s%sConnection: %s\r\n\r\n", uStatus,
 		StatusText(uStatus), sContent, sHeaders, this->bKeepAlive ? "keep-alive" : "close");
@@ -465,7 +465,7 @@ uint WebSession::WriteHeader(uint uStatus, const char *sType, uint uLength, cons
 }
 
 //A line like "13:05:22 10.0.0.7 200 1234 GET /index.html".
-void WebSession::Log(uint uStatus, uint uBytes)
+void WebSession::Log(uint uStatus, ui64 uBytes)
 {
 	const WebSettings *pSettings = this->pServer->pSettings;
 	if(!pSettings->bLog && !pSettings->bLogFile)
@@ -473,7 +473,7 @@ void WebSession::Log(uint uStatus, uint uBytes)
 		return;
 	}
 	char sLine[640];
-	snprintf(sLine, sizeof(sLine), "%s %u %u %s %s", this->sPeer, uStatus, uBytes, this->sMethod[0] ? this->sMethod : "-",
+	snprintf(sLine, sizeof(sLine), "%s %u %llu %s %s", this->sPeer, uStatus, uBytes, this->sMethod[0] ? this->sMethod : "-",
 		this->sTarget ? this->sTarget : "-");
 	this->pServer->pLog->Write(sLine, pSettings->bLog);
 }

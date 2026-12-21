@@ -182,7 +182,7 @@ uint ReadBinaryTables(uint uHandle, const BINARYHEADER *pHeader, BINARYTABLES *p
 	pTables->pSites = (const uint *)(pTables->pMemory + uLibraries + uImports + uExports);
 	pTables->pRebases = pTables->pSites + pHeader->uSites;
 
-	const bool bRead = Files->SeekFile(uHandle, sizeof(BINARYHEADER)) && Files->ReadFile(uHandle, pTables->pMemory, uBytes) == uBytes;
+	const bool bRead = Files->SeekFile(uHandle, sizeof(BINARYHEADER)) && Files->ReadFile(uHandle, pTables->pMemory, (uint)uBytes) == uBytes;
 	if(!bRead || !CheckTables(pTables))
 	{
 		FreeBinaryTables(pTables);

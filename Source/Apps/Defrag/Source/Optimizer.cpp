@@ -17,8 +17,10 @@
 Optimizer::Optimizer(void)
 {
 	this->pMap = NULL;
-	this->pPrevious = NULL;
-	this->pOwners = NULL;
+	this->pRuns = NULL;
+	this->uRuns = 0;
+	this->uMaxRuns = 0;
+	this->uStarts = 0;
 	this->pItems = NULL;
 	this->pOrder = NULL;
 	this->uMoved = 0;
@@ -35,14 +37,12 @@ Optimizer::~Optimizer(void)
 
 void Optimizer::Free(void)
 {
-	free(this->pMap);
-	free(this->pPrevious);
-	free(this->pOwners);
+	free(this->pRuns);
 	free(this->pItems);
 	free(this->pOrder);
-	this->pMap = NULL;
-	this->pPrevious = NULL;
-	this->pOwners = NULL;
+	this->pRuns = NULL;
+	this->uRuns = 0;
+	this->uMaxRuns = 0;
 	this->pItems = NULL;
 	this->pOrder = NULL;
 }
@@ -70,32 +70,16 @@ bool Optimizer::Start(DiskChecker *pChecker, uint uMethod)
 	this->uItems = pChecker->ItemCount();
 	this->Last.uCount = 0;
 
-	const size_t uBytes = (size_t)this->uTotalBlocks * sizeof(uint);
-	this->pMap = (uint *)malloc(uBytes);
-	this->pPrevious = (uint *)malloc(uBytes);
-	this->pOwners = (uint *)malloc(uBytes);
+	this->pMap = pChecker->Map();
 	this->pItems = (OPTIMIZERITEM *)malloc((size_t)this->uItems * sizeof(OPTIMIZERITEM));
 	this->pOrder = (uint *)malloc((size_t)this->uItems * sizeof(uint));
-	if(!this->pMap || !this->pPrevious || !this->pOwners || !this->pItems || !this->pOrder)
+	if(!this->pItems || !this->pOrder)
 	{
 		this->Free();
 		this->sError = "There is not enough memory";
 		return false;
 	}
-
-	memset(this->pPrevious, 0, uBytes);
-	for(uint uIndex = 0; uIndex < this->uTotalBlocks; uIndex++)
-	{
-		this->pMap[uIndex] = pChecker->BlockState(uIndex);
-		this->pOwners[uIndex] = pChecker->BlockOwner(uIndex);
-	}
-	for(uint uIndex = this->uRootBlock; uIndex < this->uTotalBlocks; uIndex++)
-	{
-		if(this->pOwners[uIndex] && this->pMap[uIndex] != SFSMAP_END)
-		{
-			this->pPrevious[this->pMap[uIndex]] = uIndex;
-		}
-	}
+	uint uUsed = 0;
 	for(uint uIndex = 0; uIndex < this->uItems; uIndex++)
 	{
 		const CHECKITEM *pItem = pChecker->GetItem(uIndex);
@@ -103,6 +87,13 @@ bool Optimizer::Start(DiskChecker *pChecker, uint uMethod)
 		this->pItems[uIndex].uBlocks = pItem->uBlocks;
 		this->pItems[uIndex].uEntryBlock = pItem->uEntryBlock;
 		this->pItems[uIndex].uEntryIndex = pItem->uEntryIndex;
+		uUsed += pItem->uBlocks;
+	}
+	if(!this->FindRuns())
+	{
+		this->Free();
+		this->sError = this->pMap->Failed() ? "The block map can not be read" : "There is not enough memory";
+		return false;
 	}
 
 	this->uOrdered = 0;
@@ -118,21 +109,17 @@ bool Optimizer::Start(DiskChecker *pChecker, uint uMethod)
 	}
 
 	//Where everything ends when there are no gaps any more.
-	uint uUsed = 0;
-	for(uint uIndex = this->uRootBlock; uIndex < this->uTotalBlocks; uIndex++)
-	{
-		uUsed += (this->pOwners[uIndex] != 0);
-	}
 	this->uSpaceStart = this->uRootBlock;
 	while(uUsed > 0 && this->uSpaceStart < this->uTotalBlocks)
 	{
-		uUsed -= (this->pMap[this->uSpaceStart++] != SFSMAP_BAD);
+		uUsed -= (this->pMap->Get(this->uSpaceStart++) != SFSMAP_BAD);
 	}
 	this->uSpace = this->uSpaceStart;
 
 	this->uOrder = 0;
 	this->uLeft = 0;
 	this->uTarget = this->uRootBlock;
+	this->uStarts++;
 	return true;
 }
 
@@ -143,17 +130,231 @@ bool Optimizer::IsStarted(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//By their place on the disk now. The root directory is the first one, because nothing can be before it.
+//By their place on the disk now: the order of their first runs. The root directory is the first one, because nothing can be before it.
 void Optimizer::AddToOrder(bool bDirectories)
 {
-	for(uint uIndex = this->uRootBlock; uIndex < this->uTotalBlocks; uIndex++)
+	for(uint uIndex = 0; uIndex < this->uRuns; uIndex++)
 	{
-		const uint uOwner = this->pOwners[uIndex];
-		if(uOwner && this->pItems[uOwner - 1].uFirstBlock == uIndex && this->pChecker->GetItem(uOwner - 1)->bDirectory == bDirectories)
+		const OPTIMIZERRUN *pRun = &this->pRuns[uIndex];
+		if(pRun->uPrevious == 0 && this->pChecker->GetItem(pRun->uItem)->bDirectory == bDirectories)
 		{
-			this->pOrder[this->uOrdered++] = uOwner - 1;
+			this->pOrder[this->uOrdered++] = pRun->uItem;
 		}
 	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Makes the list of runs from the chains of all files and directories, which the checker found without problems.
+bool Optimizer::FindRuns(void)
+{
+	this->uRuns = 0;
+	for(uint uItem = 0; uItem < this->uItems; uItem++)
+	{
+		uint uBlock = this->pItems[uItem].uFirstBlock;
+		uint uPrevious = 0;
+		uint uLeft = this->pItems[uItem].uBlocks;
+		while(uLeft > 0)
+		{
+			uint uCount = 1;
+			uint uNext = this->pMap->Get(uBlock);
+			while(uCount < uLeft && uNext == uBlock + uCount)
+			{
+				uNext = this->pMap->Get(uBlock + uCount++);
+			}
+			if(this->pMap->Failed() || !this->InsertRun(this->uRuns, uBlock, uCount, uItem, uPrevious))
+			{
+				return false;
+			}
+			uPrevious = uBlock + uCount - 1;
+			uBlock = uNext;
+			uLeft -= uCount;
+		}
+	}
+	this->SortRuns();
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Heapsort by uStart: in place, and never slow.
+void Optimizer::SortRuns(void)
+{
+	OPTIMIZERRUN *pRuns = this->pRuns;
+	struct Heap {
+		static void Sink(OPTIMIZERRUN *pRuns, uint uNode, uint uCount)
+		{
+			while(true)
+			{
+				uint uLargest = uNode;
+				const uint uLeft = uNode * 2 + 1;
+				const uint uRight = uLeft + 1;
+				uLargest = (uLeft < uCount && pRuns[uLeft].uStart > pRuns[uLargest].uStart) ? uLeft : uLargest;
+				uLargest = (uRight < uCount && pRuns[uRight].uStart > pRuns[uLargest].uStart) ? uRight : uLargest;
+				if(uLargest == uNode)
+				{
+					return;
+				}
+				const OPTIMIZERRUN Swap = pRuns[uNode];
+				pRuns[uNode] = pRuns[uLargest];
+				pRuns[uLargest] = Swap;
+				uNode = uLargest;
+			}
+		}
+	};
+	for(uint uNode = this->uRuns / 2; uNode > 0; uNode--)
+	{
+		Heap::Sink(pRuns, uNode - 1, this->uRuns);
+	}
+	for(uint uEnd = this->uRuns; uEnd > 1; uEnd--)
+	{
+		const OPTIMIZERRUN Swap = pRuns[0];
+		pRuns[0] = pRuns[uEnd - 1];
+		pRuns[uEnd - 1] = Swap;
+		Heap::Sink(pRuns, 0, uEnd - 1);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Optimizer::InsertRun(uint uIndex, uint uStart, uint uCount, uint uItem, uint uPrevious)
+{
+	if(this->uRuns == this->uMaxRuns)
+	{
+		const uint uMax = this->uMaxRuns ? this->uMaxRuns * 2 : 1024;
+		OPTIMIZERRUN *pNew = (OPTIMIZERRUN *)realloc(this->pRuns, (size_t)uMax * sizeof(OPTIMIZERRUN));
+		if(!pNew)
+		{
+			return false;
+		}
+		this->pRuns = pNew;
+		this->uMaxRuns = uMax;
+	}
+	memmove(&this->pRuns[uIndex + 1], &this->pRuns[uIndex], (size_t)(this->uRuns - uIndex) * sizeof(OPTIMIZERRUN));
+	OPTIMIZERRUN *pRun = &this->pRuns[uIndex];
+	pRun->uStart = uStart;
+	pRun->uCount = uCount;
+	pRun->uItem = uItem;
+	pRun->uPrevious = uPrevious;
+	this->uRuns++;
+	return true;
+}
+
+void Optimizer::DeleteRun(uint uIndex)
+{
+	this->uRuns--;
+	memmove(&this->pRuns[uIndex], &this->pRuns[uIndex + 1], (size_t)(this->uRuns - uIndex) * sizeof(OPTIMIZERRUN));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The first run that starts after uBlock, or uRuns.
+uint Optimizer::FirstRunAfter(uint uBlock)
+{
+	uint uLow = 0;
+	uint uHigh = this->uRuns;
+	while(uLow < uHigh)
+	{
+		const uint uMiddle = uLow + (uHigh - uLow) / 2;
+		if(this->pRuns[uMiddle].uStart <= uBlock)
+		{
+			uLow = uMiddle + 1;
+		}
+		else{
+			uHigh = uMiddle;
+		}
+	}
+	return uLow;
+}
+
+//The run that has the block, or NO_RUN if it is not part of a file.
+uint Optimizer::FindRun(uint uBlock)
+{
+	const uint uIndex = this->FirstRunAfter(uBlock);
+	if(uIndex == 0 || uBlock - this->pRuns[uIndex - 1].uStart >= this->pRuns[uIndex - 1].uCount)
+	{
+		return NO_RUN;
+	}
+	return uIndex - 1;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Takes blocks that have moved away out of the runs. They follow each other in one file, but can be in more than one run. What is
+//	left of a run after them gets the right uPrevious from AddBlocks().
+bool Optimizer::TakeBlocks(uint uFrom, uint uCount)
+{
+	while(uCount > 0)
+	{
+		const uint uIndex = this->FindRun(uFrom);
+		if(uIndex == NO_RUN)
+		{
+			return false;
+		}
+		OPTIMIZERRUN *pRun = &this->pRuns[uIndex];
+		const uint uEnd = pRun->uStart + pRun->uCount;
+		const uint uPart = (uEnd - uFrom < uCount) ? uEnd - uFrom : uCount;
+		if(uFrom == pRun->uStart && uPart == pRun->uCount)
+		{
+			this->DeleteRun(uIndex);
+		}
+		else if(uFrom == pRun->uStart)
+		{
+			pRun->uStart += uPart;
+			pRun->uCount -= uPart;
+			pRun->uPrevious = pRun->uStart - 1;
+		}
+		else if(uFrom + uPart == uEnd)
+		{
+			pRun->uCount -= uPart;
+		}
+		else{
+			pRun->uCount = uFrom - pRun->uStart;
+			if(!this->InsertRun(uIndex + 1, uFrom + uPart, uEnd - uFrom - uPart, pRun->uItem, uFrom + uPart - 1))
+			{
+				return false;
+			}
+		}
+		uFrom += uPart;
+		uCount -= uPart;
+	}
+	return true;
+}
+
+//Adds blocks that have moved here. Joins them with the runs before and after them, when they follow each other in the file.
+bool Optimizer::AddBlocks(uint uStart, uint uCount, uint uItem, uint uPrevious)
+{
+	uint uIndex = this->FirstRunAfter(uStart);
+	if(uIndex > 0)
+	{
+		OPTIMIZERRUN *pBefore = &this->pRuns[uIndex - 1];
+		if(pBefore->uItem == uItem && pBefore->uStart + pBefore->uCount == uStart && uPrevious == uStart - 1)
+		{
+			pBefore->uCount += uCount;
+			uIndex--;
+		}
+		else if(!this->InsertRun(uIndex, uStart, uCount, uItem, uPrevious))
+		{
+			return false;
+		}
+	}
+	else if(!this->InsertRun(uIndex, uStart, uCount, uItem, uPrevious))
+	{
+		return false;
+	}
+
+	OPTIMIZERRUN *pRun = &this->pRuns[uIndex];
+	const uint uEnd = pRun->uStart + pRun->uCount;
+	if(uIndex + 1 < this->uRuns)
+	{
+		const OPTIMIZERRUN *pAfter = &this->pRuns[uIndex + 1];
+		if(pAfter->uItem == uItem && pAfter->uStart == uEnd && pAfter->uPrevious == uEnd - 1)
+		{
+			pRun->uCount += pAfter->uCount;
+			this->DeleteRun(uIndex + 1);
+		}
+	}
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -164,11 +365,11 @@ bool Optimizer::IsFragmented(uint uItem)
 	for(uint uCount = 1; uCount < this->pItems[uItem].uBlocks; uCount++)
 	{
 		uint uExpected = uCurrent + 1;
-		while(uExpected < this->uTotalBlocks && this->pMap[uExpected] == SFSMAP_BAD)
+		while(uExpected < this->uTotalBlocks && this->pMap->Get(uExpected) == SFSMAP_BAD)
 		{
 			uExpected++;
 		}
-		uCurrent = this->pMap[uCurrent];
+		uCurrent = this->pMap->Get(uCurrent);
 		if(uCurrent != uExpected)
 		{
 			return true;
@@ -187,11 +388,11 @@ void Optimizer::Analyze(ANALYSIS *pOut)
 		pOut->uItems++;
 		pOut->uFragmented += this->IsFragmented(this->pOrder[uIndex]);
 	}
-	uint uFree = 0;
-	for(uint uIndex = this->uRootBlock; uIndex < this->uTotalBlocks; uIndex++)
+	//The free blocks before the last one that is used.
+	const uint uEnd = this->uRuns ? this->pRuns[this->uRuns - 1].uStart + this->pRuns[this->uRuns - 1].uCount : 0;
+	for(uint uIndex = this->uRootBlock; uIndex < uEnd; uIndex++)
 	{
-		uFree += (this->pMap[uIndex] == SFSMAP_FREE);
-		pOut->uGaps = this->pOwners[uIndex] ? uFree : pOut->uGaps;
+		pOut->uGaps += (this->pMap->Get(uIndex) == SFSMAP_FREE);
 	}
 }
 
@@ -237,7 +438,7 @@ uint Optimizer::StepFull(void)
 		{
 			return STEP_DONE;
 		}
-		while(this->pMap[this->uTarget] == SFSMAP_BAD)
+		while(this->pMap->Get(this->uTarget) == SFSMAP_BAD)
 		{
 			this->uTarget++;
 		}
@@ -249,7 +450,7 @@ uint Optimizer::StepFull(void)
 		{
 			return STEP_MORE;
 		}
-		this->uBlock = this->pMap[this->uBlock];
+		this->uBlock = this->pMap->Get(this->uBlock);
 		this->uTarget++;
 		this->uLeft--;
 		this->uDoneWork++;
@@ -258,7 +459,7 @@ uint Optimizer::StepFull(void)
 	//The next blocks of the file go to the places from uTarget on, up to a bad block.
 	uint uWindow = 1;
 	const uint uMaxWindow = (this->uLeft < this->uMaxBlocks) ? this->uLeft : this->uMaxBlocks;
-	while(uWindow < uMaxWindow && this->pMap[this->uTarget + uWindow] != SFSMAP_BAD)
+	while(uWindow < uMaxWindow && this->pMap->Get(this->uTarget + uWindow) != SFSMAP_BAD)
 	{
 		uWindow++;
 	}
@@ -301,7 +502,7 @@ uint Optimizer::StepUnfragment(void)
 		{
 			//The first block of the root directory can not move. The others can only come after it.
 			this->uTarget = this->uBlock + 1;
-			this->uBlock = this->pMap[this->uBlock];
+			this->uBlock = this->pMap->Get(this->uBlock);
 			this->uLeft--;
 			this->uDoneWork++;
 			this->uTarget = (this->CountFree(this->uTarget, this->uLeft) == this->uLeft) ? this->uTarget : 0;
@@ -324,7 +525,7 @@ uint Optimizer::StepUnfragment(void)
 //The next blocks of the file go to uTarget, where it is free.
 uint Optimizer::MoveInPlace(uint uCount)
 {
-	const uint uNext = this->pMap[this->uBlock + uCount - 1];
+	const uint uNext = this->pMap->Get(this->uBlock + uCount - 1);
 	const uint uResult = this->Move(this->uBlock, this->uTarget, uCount);
 	if(uResult == STEP_MORE)
 	{
@@ -374,9 +575,15 @@ uint Optimizer::MoveAway(uint uFrom)
 //One move on the disk, and the same in memory.
 uint Optimizer::Move(uint uFrom, uint uTo, uint uCount)
 {
-	const uint uOwner = this->pOwners[uFrom];
-	const uint uBefore = this->pPrevious[uFrom];
-	OPTIMIZERITEM *pItem = &this->pItems[uOwner - 1];
+	const uint uRun = this->FindRun(uFrom);
+	if(uRun == NO_RUN)
+	{
+		return this->Fail("A block to move belongs to no file");
+	}
+	const uint uOwner = this->pRuns[uRun].uItem;
+	const uint uBefore = (uFrom > this->pRuns[uRun].uStart) ? uFrom - 1 : this->pRuns[uRun].uPrevious;
+	const uint uNext = this->pMap->Get(uFrom + uCount - 1); //Before the move: after it, the disk has SFSMAP_FREE there.
+	OPTIMIZERITEM *pItem = &this->pItems[uOwner];
 
 	SFSMOVE Change;
 	Change.uChanges = this->uChanges;
@@ -403,26 +610,32 @@ uint Optimizer::Move(uint uFrom, uint uTo, uint uCount)
 	this->uMoved += uCount;
 	memcpy(&this->Last, &Change, sizeof(Change));
 
-	const uint uNext = this->pMap[uFrom + uCount - 1];
 	for(uint uIndex = 0; uIndex < uCount; uIndex++)
 	{
-		this->pMap[uTo + uIndex] = (uIndex + 1 < uCount) ? uTo + uIndex + 1 : uNext;
-		this->pPrevious[uTo + uIndex] = uIndex ? uTo + uIndex - 1 : uBefore;
-		this->pOwners[uTo + uIndex] = uOwner;
-		this->pMap[uFrom + uIndex] = SFSMAP_FREE;
-		this->pPrevious[uFrom + uIndex] = 0;
-		this->pOwners[uFrom + uIndex] = 0;
-	}
-	if(uNext != SFSMAP_END)
-	{
-		this->pPrevious[uNext] = uTo + uCount - 1;
+		this->pMap->Set(uTo + uIndex, (uIndex + 1 < uCount) ? uTo + uIndex + 1 : uNext);
+		this->pMap->Set(uFrom + uIndex, SFSMAP_FREE);
 	}
 	if(uBefore)
 	{
-		this->pMap[uBefore] = uTo;
+		this->pMap->Set(uBefore, uTo);
 	}
 	else{
 		pItem->uFirstBlock = uTo;
+	}
+
+	//The run after the blocks starts at uNext, also when it was the rest of theirs.
+	if(!this->TakeBlocks(uFrom, uCount))
+	{
+		return this->Fail("The blocks that moved were not in the list of files");
+	}
+	const uint uAfter = (uNext != SFSMAP_END) ? this->FindRun(uNext) : NO_RUN;
+	if(uAfter != NO_RUN && this->pRuns[uAfter].uStart == uNext)
+	{
+		this->pRuns[uAfter].uPrevious = uTo + uCount - 1;
+	}
+	if(!this->AddBlocks(uTo, uCount, uOwner, uBefore))
+	{
+		return this->Fail("There is not enough memory");
 	}
 
 	//The current file can be the one that was in the way.
@@ -431,7 +644,7 @@ uint Optimizer::Move(uint uFrom, uint uTo, uint uCount)
 		this->uBlock = uTo + (this->uBlock - uFrom);
 	}
 	//With a directory, the entries of what is in it have moved.
-	for(uint uIndex = 1; this->pChecker->GetItem(uOwner - 1)->bDirectory && uIndex < this->uItems; uIndex++)
+	for(uint uIndex = 1; this->pChecker->GetItem(uOwner)->bDirectory && uIndex < this->uItems; uIndex++)
 	{
 		if(this->pItems[uIndex].uEntryBlock >= uFrom && this->pItems[uIndex].uEntryBlock < uFrom + uCount)
 		{
@@ -447,7 +660,7 @@ uint Optimizer::Move(uint uFrom, uint uTo, uint uCount)
 uint Optimizer::CountRun(uint uBlock, uint uMaxCount)
 {
 	uint uCount = 1;
-	while(uCount < uMaxCount && this->pMap[uBlock + uCount - 1] == uBlock + uCount)
+	while(uCount < uMaxCount && this->pMap->Get(uBlock + uCount - 1) == uBlock + uCount)
 	{
 		uCount++;
 	}
@@ -458,7 +671,7 @@ uint Optimizer::CountRun(uint uBlock, uint uMaxCount)
 uint Optimizer::CountFree(uint uBlock, uint uMaxCount)
 {
 	uint uCount = 0;
-	while(uCount < uMaxCount && uBlock + uCount < this->uTotalBlocks && this->pMap[uBlock + uCount] == SFSMAP_FREE)
+	while(uCount < uMaxCount && uBlock + uCount < this->uTotalBlocks && this->pMap->Get(uBlock + uCount) == SFSMAP_FREE)
 	{
 		uCount++;
 	}
@@ -474,7 +687,7 @@ bool Optimizer::FindSpace(uint uStart, uint uEnd, uint uNeeded, uint *uBest, uin
 	uint uCount = 0;
 	for(uint uBlock = uStart; uBlock < uEnd; uBlock++)
 	{
-		uCount = (this->pMap[uBlock] == SFSMAP_FREE) ? uCount + 1 : 0;
+		uCount = (this->pMap->Get(uBlock) == SFSMAP_FREE) ? uCount + 1 : 0;
 		if(uCount > *uBestCount)
 		{
 			*uBest = uBlock + 1 - uCount;
@@ -533,7 +746,12 @@ const char *Optimizer::ErrorText(void)
 
 uint Optimizer::BlockState(uint uBlock)
 {
-	return this->pMap[uBlock];
+	return this->pMap->Get(uBlock);
+}
+
+uint Optimizer::Starts(void)
+{
+	return this->uStarts;
 }
 
 uint Optimizer::Finished(void)

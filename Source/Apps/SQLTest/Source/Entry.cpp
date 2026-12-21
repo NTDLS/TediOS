@@ -31,6 +31,19 @@
 #define TEST_DEPTH			900		//Of an expression. SQLite allows 1000.
 #define TEST_PROCESSES		3		//That add to one number at the same time as this one.
 #define TEST_ADDS			100		//Transactions of each.
+#define TEST_THREADS		4
+#define TEST_THREAD_ADDS	25		//Transactions of each thread: each is two commits, which the disk makes slow.
+#define TEST_THREAD_STACK	(256 * 1024)	//SQLite needs more than THREAD_STACK_SIZE.
+#define TEST_RANDOM_SIZE	(24 * 1024 * 1024)	//The file for reads out of order, see TestRandom().
+#define TEST_RANDOM_READS	4000
+#define TEST_CHUNK			(1024 * 1024)		//Written at once.
+#define TEST_LARGE_EXTRA	(3 * 65536 + 5)		//Past 4 GB, for "sqltest large".
+
+struct THREADTEST {
+	sqlite3 *pDb;			//Shared by the threads, or NULL: each opens sPath.
+	const char *sPath;
+	volatile uint uFailed;
+};
 
 static int gPassed;
 static int gFailed;
@@ -101,7 +114,7 @@ static bool Exists(const char *sPath)
 static uint SizeOf(const char *sPath)
 {
 	SYSFILEINFO Info;
-	return FileSystem::GetFileInfo(sPath, &Info) ? Info.uSize : 0;
+	return !FileSystem::GetFileInfo(sPath, &Info) ? 0 : (Info.uSize > 0xFFFFFFFFull) ? 0xFFFFFFFFu : (uint)Info.uSize;
 }
 
 static sqlite3 *OpenFile(const char *sPath)
@@ -276,6 +289,160 @@ static void TestDepth(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Says if a wait took about as long as it should.
+static void Waited(const char *sWhat, uint uStart, uint uLeast, uint uMost)
+{
+	const uint uWaited = GetTickCount() - uStart;
+	char sGot[32], sExpected[48];
+	snprintf(sGot, sizeof(sGot), "%u ms", uWaited);
+	snprintf(sExpected, sizeof(sExpected), "%u to %u ms", uLeast, uMost);
+	Report(uWaited >= uLeast && uWaited <= uMost, sWhat, sGot, sExpected);
+}
+
+//For TestLocks(), in another thread: gives back the locks of a handle after a while, or closes it.
+static int UnlockLater(void *pArgument)
+{
+	Sleep(200);
+	((File *)pArgument)->Lock(0, 0xFFFFFFFFu, FILE_LOCK_NONE);
+	return 0;
+}
+
+static int CloseLater(void *pArgument)
+{
+	Sleep(200);
+	((File *)pArgument)->Close();
+	return 0;
+}
+
+//Every 8 bytes of the test files hold their own position, so any part can be checked.
+static void FillChunk(ui64 *pChunk, ui64 uPosition, uint uBytes)
+{
+	for(uint u = 0; u < uBytes / 8; u++)
+	{
+		pChunk[u] = uPosition + u * 8;
+	}
+}
+
+//Writes uSize bytes of positions. False if it failed. pChunk has TEST_CHUNK bytes.
+static bool WritePositions(File *pFile, ui64 uSize, ui64 *pChunk)
+{
+	for(ui64 uAt = 0; uAt < uSize; uAt += TEST_CHUNK)
+	{
+		const uint uPart = (uSize - uAt < TEST_CHUNK) ? (uint)(uSize - uAt) : TEST_CHUNK;
+		FillChunk(pChunk, uAt, uPart);
+		if(pFile->Write(pChunk, uPart) != uPart)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+//Reads uCount values at random places of a file from WritePositions(). Returns how many were wrong.
+static uint ReadAtRandom(File *pFile, ui64 uSize, uint uCount)
+{
+	uint uWrong = 0;
+	ui64 uRandom = 12345;
+	for(uint u = 0; u < uCount; u++)
+	{
+		uRandom = uRandom * 6364136223846793005ull + 1442695040888963407ull;
+		const ui64 uAt = ((uRandom >> 16) % (uSize / 8)) * 8;
+		ui64 uValue = 0;
+		if(!pFile->Seek(uAt) || pFile->Read(&uValue, 8) != 8 || uValue != uAt)
+		{
+			uWrong++;
+		}
+	}
+	return uWrong;
+}
+
+//Reads out of order: the file system finds each place without following all the blocks before it.
+static void TestRandom(const char *sDirectory)
+{
+	char sPath[APPLICATION_MAX_PATH];
+	snprintf(sPath, sizeof(sPath), "%s\\Random.bin", sDirectory);
+	ui64 *pChunk = (ui64 *)malloc(TEST_CHUNK);
+	File Test(sPath, FILE_READ | FILE_WRITE | FILE_CREATE | FILE_TRUNCATE);
+	uint uStart = GetTickCount();
+	Expect(pChunk && Test.IsOpen() && WritePositions(&Test, TEST_RANDOM_SIZE, pChunk), "Writing a file for random reads");
+	printf("%u MB written: %u ms\n", TEST_RANDOM_SIZE / (1024 * 1024), GetTickCount() - uStart);
+	uStart = GetTickCount();
+	const uint uWrong = ReadAtRandom(&Test, TEST_RANDOM_SIZE, TEST_RANDOM_READS);
+	printf("%u reads at random places of %u MB: %u ms\n", TEST_RANDOM_READS, TEST_RANDOM_SIZE / (1024 * 1024), GetTickCount() - uStart);
+	Expect(uWrong == 0, "Reads at random places");
+	Test.Close();
+	free(pChunk);
+	FileSystem::DeleteFile(sPath);
+}
+
+//"sqltest large D:\": a file of more than 4 GB, on a disk with room for it.
+static int TestLarge(const char *sDirectory)
+{
+	printf("\n");
+	char sPath[APPLICATION_MAX_PATH];
+	snprintf(sPath, sizeof(sPath), "%s%sLarge.bin", sDirectory, sDirectory[strlen(sDirectory) - 1] == '\\' ? "" : "\\");
+	const ui64 uSize = 0x100000000ull + TEST_LARGE_EXTRA;
+	ui64 uFreeBefore = 0, uFree = 0;
+	FileSystem::DeleteFile(sPath);
+	Expect(FileSystem::GetFreeSpace(sPath, &uFreeBefore), "Free space");
+	printf("Free: %llu bytes\n", uFreeBefore);
+
+	ui64 *pChunk = (ui64 *)malloc(TEST_CHUNK);
+	File Test(sPath, FILE_READ | FILE_WRITE | FILE_CREATE | FILE_TRUNCATE | FILE_SHARED);
+	uint uStart = GetTickCount();
+	Expect(pChunk && Test.IsOpen() && WritePositions(&Test, uSize, pChunk), "Writing more than 4 GB");
+	uint uTime = GetTickCount() - uStart;
+	printf("%llu bytes written: %u ms, %u MB/s\n", uSize, uTime, (uint)(uSize / 1024 / 1024 * 1000 / (uTime ? uTime : 1)));
+
+	SYSFILEINFO Info;
+	char sGot[32], sExpected[32];
+	snprintf(sExpected, sizeof(sExpected), "%llu", uSize);
+	snprintf(sGot, sizeof(sGot), "%llu", Test.Size());
+	Report(Test.Size() == uSize, "The size of the open file", sGot, sExpected);
+	snprintf(sGot, sizeof(sGot), "%llu", FileSystem::GetFileInfo(sPath, &Info) ? Info.uSize : 0);
+	Report(strcmp(sGot, sExpected) == 0, "The size in the directory", sGot, sExpected);
+	Expect(FileSystem::GetFreeSpace(sPath, &uFree) && uFreeBefore - uFree >= uSize && uFreeBefore - uFree < uSize + 65536,
+		"The free space is less by the size");
+
+	ui64 uValue = 0;
+	Expect(Test.Seek(0x100000000ull) && Test.Read(&uValue, 8) == 8 && uValue == 0x100000000ull, "Reading at 4 GB");
+	Expect(Test.Seek(uSize - 5) && Test.Read(&uValue, 8) == 5, "Reading the last 5 bytes");
+	Expect(!Test.Seek(uSize + 1), "No position after the end");
+	uStart = GetTickCount();
+	const uint uWrong = ReadAtRandom(&Test, uSize & ~7ull, TEST_RANDOM_READS);
+	printf("%u reads at random places of 4 GB: %u ms\n", TEST_RANDOM_READS, GetTickCount() - uStart);
+	Expect(uWrong == 0, "Reads at random places of 4 GB");
+
+	//Changing and locking past 4 GB, with a second handle.
+	uValue = 0x1122334455667788ull;
+	File Other(sPath, FILE_READ | FILE_WRITE | FILE_SHARED);
+	Expect(Test.Seek(0x100000008ull) && Test.Write(&uValue, 8) == 8, "Writing at 4 GB");
+	uValue = 0;
+	Expect(Other.Seek(0x100000008ull) && Other.Read(&uValue, 8) == 8 && uValue == 0x1122334455667788ull, "Reading that with another handle");
+	Expect(Test.Lock(0x100000000ull, 16, FILE_LOCK_EXCLUSIVE), "A lock at 4 GB");
+	Expect(!Other.Lock(0x10000000Full, 1, FILE_LOCK_SHARED) && Other.Lock(0x100000010ull, 1, FILE_LOCK_SHARED), "Locks after 4 GB");
+	Expect(Test.SetSize(0x100000003ull) && Other.Size() == 0x100000003ull, "A size of 4 GB and 3 bytes");
+	Expect(Other.Seek(0xFFFFFFFEull) && Other.Read(&uValue, 8) == 5, "Reading over 4 GB to the new end");
+	Other.Close();
+	Test.Close();
+	free(pChunk);
+
+	uStart = GetTickCount();
+	Expect(FileSystem::DeleteFile(sPath), "Deleting it");
+	printf("Deleting: %u ms\n", GetTickCount() - uStart);
+	Expect(FileSystem::GetFreeSpace(sPath, &uFree) && uFree == uFreeBefore, "The free space is back");
+	printf("%d tests passed, %d failed.\n", gPassed, gFailed);
+	return gFailed ? 1 : 0;
+}
+
+//For TestFile(), in another thread: finishes the transaction of a connection after a while.
+static int CommitLater(void *pArgument)
+{
+	Sleep(300);
+	sqlite3_exec((sqlite3 *)pArgument, "COMMIT", NULL, NULL, NULL);
+	return 0;
+}
+
 //The calls of the kernel under SQLite: two handles of a file with FILE_SHARED, and the locks of SYS_FILE_LOCK.
 static void TestLocks(const char *sDirectory)
 {
@@ -309,9 +476,27 @@ static void TestLocks(const char *sDirectory)
 		uLocks++;
 	}
 	Expect(uLocks == FILE_MAX_LOCKS && FileSystem::LastError() == SFSERROR_TOO_MANY_LOCKS, "FILE_MAX_LOCKS locks");
-	Expect(!A.Lock(0xFFFFFFF0u, 0x20, FILE_LOCK_SHARED), "No lock past 4 GB");
+	Expect(!A.Lock(0xFFFFFFFFFFFFFFF0ull, 0x20, FILE_LOCK_SHARED) && FileSystem::LastError() == SFSERROR_INVALID_PARAMETER,
+		"No lock past the end of 64 bits");
 	A.Close();
 	Expect(B.Lock(100, 10, FILE_LOCK_EXCLUSIVE), "The locks are gone with the handle");
+
+	//Waiting for a lock: until the time is over, until the other handle gives it back, and until it is closed.
+	File D(sPath, FILE_READ | FILE_SHARED);
+	uint uStart = GetTickCount();
+	Expect(!D.Lock(100, 1, FILE_LOCK_SHARED, 150) && FileSystem::LastError() == SFSERROR_LOCKED, "A lock that waits in vain");
+	Waited("Waiting until the time is over", uStart, 145, 400);
+	uint uThread = 0;
+	Expect(CreateThread(UnlockLater, &B, &uThread, TEST_THREAD_STACK), "A thread that unlocks");
+	uStart = GetTickCount();
+	Expect(D.Lock(100, 1, FILE_LOCK_SHARED, 5000), "A lock that waits until another handle unlocks");
+	Waited("Waiting until the other handle unlocks", uStart, 150, 1000);
+	WaitThread(uThread, WAIT_FOREVER, NULL);
+	Expect(CreateThread(CloseLater, &D, &uThread, TEST_THREAD_STACK), "A thread that closes a file");
+	uStart = GetTickCount();
+	Expect(B.Lock(100, 1, FILE_LOCK_EXCLUSIVE, WAIT_FOREVER), "A lock that waits until another handle closes");
+	Waited("Waiting until the other handle closes", uStart, 150, 1000);
+	WaitThread(uThread, WAIT_FOREVER, NULL);
 	B.Close();
 	Expect(FileSystem::DeleteFile(sPath), "Deleting it after the last handle");
 }
@@ -367,8 +552,20 @@ static void TestFile(const char *sDirectory)
 	Run(pDb, "BEGIN; UPDATE t SET value = 1 WHERE id = 2;");
 	Busy(pDb, "COMMIT");	//While the second one reads.
 	Check(pSecond, "SELECT value FROM t WHERE id = 2", "0.0");
-	Run(pSecond, "COMMIT");
+
+	//With a busy timeout, the writer waits for the reader: once in vain, once until the reader finishes in another thread.
+	sqlite3_busy_timeout(pDb, 200);
+	uStart = GetTickCount();
+	Busy(pDb, "COMMIT");
+	Waited("COMMIT waits for the busy timeout", uStart, 195, 450);
+	sqlite3_busy_timeout(pDb, 5000);
+	uint uThread = 0;
+	Report(CreateThread(CommitLater, pSecond, &uThread, TEST_THREAD_STACK), "A thread for the reader", "failed", "started");
+	uStart = GetTickCount();
 	Run(pDb, "COMMIT");
+	Waited("COMMIT waits for the reader to finish", uStart, 250, 1500);
+	WaitThread(uThread, WAIT_FOREVER, NULL);
+	sqlite3_busy_timeout(pDb, 0);
 	Check(pSecond, "SELECT value FROM t WHERE id = 2", "1.0");
 	sqlite3_close(pSecond);
 
@@ -540,6 +737,70 @@ static void TestProcesses(const char *sDirectory)
 	FileSystem::DeleteFile(sPath);
 }
 
+//A thread of TestThreads(): adds rows to a shared connection, or to its own one.
+static int ThreadWork(void *pArgument)
+{
+	THREADTEST *pTest = (THREADTEST *)pArgument;
+	sqlite3 *pDb = pTest->pDb;
+	if(!pDb && sqlite3_open(pTest->sPath, &pDb) != SQLITE_OK)
+	{
+		AtomicAdd(&pTest->uFailed, 1);
+		return 1;
+	}
+	sqlite3_busy_timeout(pDb, 20000);
+	for(int i = 0; i < TEST_THREAD_ADDS; i++)
+	{
+		if(sqlite3_exec(pDb, "INSERT INTO w(thread) VALUES (1); UPDATE c SET n = n + 1;", NULL, NULL, NULL) != SQLITE_OK)
+		{
+			AtomicAdd(&pTest->uFailed, 1);
+			break;
+		}
+	}
+	if(!pTest->pDb)
+	{
+		sqlite3_close(pDb);
+	}
+	return 0;
+}
+
+//Threads that use one connection together, and threads with a connection each to the same file.
+static void TestThreads(const char *sDirectory)
+{
+	char sPath[APPLICATION_MAX_PATH], sExpected[16];
+	snprintf(sPath, sizeof(sPath), "%s\\Threads.db", sDirectory);
+	sqlite3 *pDb = OpenFile(sPath);
+	Run(pDb, "CREATE TABLE w(thread INTEGER); CREATE TABLE c(n INTEGER); INSERT INTO c VALUES (0);");
+
+	for(int iShared = 1; iShared >= 0; iShared--)
+	{
+		THREADTEST Test;
+		Test.pDb = iShared ? pDb : NULL;
+		Test.sPath = sPath;
+		Test.uFailed = 0;
+		const uint uStart = GetTickCount();
+		uint Ids[TEST_THREADS];
+		uint uStarted = 0;
+		for(uint u = 0; u < TEST_THREADS; u++)
+		{
+			uStarted += CreateThread(ThreadWork, &Test, &Ids[uStarted], TEST_THREAD_STACK) ? 1 : 0;
+		}
+		for(uint u = 0; u < uStarted; u++)
+		{
+			WaitThread(Ids[u], WAIT_FOREVER, NULL);
+		}
+		Report(uStarted == TEST_THREADS && Test.uFailed == 0, iShared ? "Threads with one connection" : "Threads with a connection each",
+			"failed", "all worked");
+		printf("%d threads with %s: %u ms\n", TEST_THREADS, iShared ? "one connection" : "a connection each", GetTickCount() - uStart);
+		itoa(TEST_THREAD_ADDS * TEST_THREADS * (iShared ? 1 : 2), sExpected);
+		Check(pDb, "SELECT count(*) FROM w", sExpected);
+		Check(pDb, "SELECT n FROM c", sExpected);
+	}
+	Check(pDb, "PRAGMA integrity_check", "ok");
+	sqlite3_close(pDb);
+	Report(sqlite3_threadsafe() == 1, "sqlite3_threadsafe()", "not 1", "1");
+	FileSystem::DeleteFile(sPath);
+}
+
 //For TestProcesses(), in another process.
 static int Add(const char *sPath, int iCount)
 {
@@ -619,6 +880,10 @@ extern "C" int ApplicationMain(void)
 	{
 		return NextArgument(&sArguments, sWord, sizeof(sWord)) ? Power(sWord) : 1;
 	}
+	if(strcmpi(sWord, "large") == 0)
+	{
+		return NextArgument(&sArguments, sWord, sizeof(sWord)) ? TestLarge(sWord) : 1;
+	}
 	if(strcmpi(sWord, "stack") == 0)
 	{
 		const uint uKilobytes = NextArgument(&sArguments, sWord, sizeof(sWord)) ? (uint)atoi(sWord) : 0;
@@ -642,10 +907,12 @@ extern "C" int ApplicationMain(void)
 	TestQueries();
 	TestDepth();
 	TestLocks(sDirectory);
+	TestRandom(sDirectory);
 	TestFile(sDirectory);
 	TestAttach(sDirectory);
 	TestCrash(sDirectory);
 	TestProcesses(sDirectory);
+	TestThreads(sDirectory);
 	TestStack();
 	printf("%d tests passed, %d failed, in %u ms.\n", gPassed, gFailed, GetTickCount() - uStart);
 	return gFailed ? 1 : 0;

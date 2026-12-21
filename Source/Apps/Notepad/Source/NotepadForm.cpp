@@ -236,7 +236,7 @@ bool NotepadForm::LoadFile(const char *sPath, bool bNewIfMissing)
 	{
 		while(uRead < Info.uSize)
 		{
-			const uint uBytes = Input.Read(pBuffer + uRead, Info.uSize - uRead);
+			const uint uBytes = Input.Read(pBuffer + uRead, (uint)(Info.uSize - uRead));
 			if(uBytes == 0 || uBytes == FILE_ERROR)
 			{
 				break;
@@ -256,7 +256,7 @@ bool NotepadForm::LoadFile(const char *sPath, bool bNewIfMissing)
 		snprintf(sText, sizeof(sText), "%s could not be read: %s.", sPath, FileSystem::LastErrorText());
 		this->Error("Open", sText);
 	}
-	else if(!this->Editor.LoadText(pBuffer, Info.uSize))
+	else if(!this->Editor.LoadText(pBuffer, (int)Info.uSize))
 	{
 		this->sPath[0] = '\0';
 		this->Error("Open", "There is not enough memory for this file.");

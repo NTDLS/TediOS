@@ -75,7 +75,7 @@
 #define MODE_READONLY		0100444
 
 #define ROOT_LENGTH			3		//Of "C:\". The disks and what is above them can not be changed.
-#define UNKNOWN_POSITION	0xFFFFFFFFu
+#define UNKNOWN_POSITION	0xFFFFFFFFFFFFFFFFull
 #define HANDLE_SIZE			8		//Of a handle: which entry it is, and the number of that.
 #define OPEN_STEP			16		//Entries for open files that are added at once.
 #define READDIR_COUNT		32		//Names in one answer.
@@ -267,11 +267,11 @@ void SftpServer::PutAttributes(const SYSFILEINFO *pInfo)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //What is in a request:
 
-uint SftpServer::GetLong(void)
+ui64 SftpServer::GetLong(void)
 {
-	const uint uHigh = this->Reader.Number();
+	const ui64 uHigh = this->Reader.Number();
 	const uint uLow = this->Reader.Number();
-	return uHigh ? 0xFFFFFFFFu : uLow;
+	return (uHigh << 32) | uLow;
 }
 
 static bool IsSlash(char cIn)
@@ -529,7 +529,7 @@ void SftpServer::OnRead(void)
 	{
 		return;
 	}
-	const uint uPosition = this->GetLong();
+	const ui64 uPosition = this->GetLong();
 	uint uBytes = this->Reader.Number();
 	uBytes = (uBytes < SFTP_MAX_DATA) ? uBytes : SFTP_MAX_DATA;
 	if(uPosition >= pFrom->uSize || uBytes == 0)
@@ -555,24 +555,24 @@ void SftpServer::OnRead(void)
 }
 
 //Beyond the end of the file, what is between becomes zeros: a file of TediOS has no holes.
-bool SftpServer::WriteAt(OPEN *pTo, uint uPosition, const void *pData, uint uBytes)
+bool SftpServer::WriteAt(OPEN *pTo, ui64 uPosition, const void *pData, uint uBytes)
 {
 	static const byte Zeros[512] = { 0 };
-	if(uPosition > 0xFFFFFFFFu - uBytes)
+	if(uPosition > 0xFFFFFFFFFFFFFFFFull - uBytes)
 	{
 		return false;
 	}
-	const uint uStart = (uPosition < pTo->uSize) ? uPosition : pTo->uSize;
+	const ui64 uStart = (uPosition < pTo->uSize) ? uPosition : pTo->uSize;
 	if(uStart != pTo->uPosition && !pTo->pFile->Seek(uStart))
 	{
 		pTo->uPosition = UNKNOWN_POSITION;
 		return false;
 	}
-	uint uAt = uStart;
+	ui64 uAt = uStart;
 	pTo->uPosition = UNKNOWN_POSITION; //Until all of it has worked.
 	while(uAt < uPosition)
 	{
-		const uint uPart = (uPosition - uAt < sizeof(Zeros)) ? uPosition - uAt : sizeof(Zeros);
+		const uint uPart = (uPosition - uAt < sizeof(Zeros)) ? (uint)(uPosition - uAt) : sizeof(Zeros);
 		if(this->pStream->IsGone() || pTo->pFile->Write(Zeros, uPart) != uPart)
 		{
 			return false;
@@ -590,7 +590,7 @@ bool SftpServer::WriteAt(OPEN *pTo, uint uPosition, const void *pData, uint uByt
 	return true;
 }
 
-bool SftpServer::SetSize(OPEN *pTo, uint uSize)
+bool SftpServer::SetSize(OPEN *pTo, ui64 uSize)
 {
 	if(uSize >= pTo->uSize)
 	{
@@ -613,7 +613,7 @@ void SftpServer::OnWrite(void)
 		return;
 	}
 	uint uBytes;
-	const uint uPosition = this->GetLong();
+	const ui64 uPosition = this->GetLong();
 	const byte *pData = this->Reader.String(&uBytes);
 	if(this->Reader.bBad)
 	{
@@ -636,15 +636,15 @@ void SftpServer::OnCopyData(void)
 	{
 		return;
 	}
-	uint uFrom = this->GetLong();
-	uint uLeft = this->GetLong();
-	uLeft = uLeft ? uLeft : 0xFFFFFFFFu; //0 is until the end.
+	ui64 uFrom = this->GetLong();
+	ui64 uLeft = this->GetLong();
+	uLeft = uLeft ? uLeft : 0xFFFFFFFFFFFFFFFFull; //0 is until the end.
 	OPEN *pTo = this->GetHandle(true);
 	if(!pTo)
 	{
 		return;
 	}
-	uint uTo = this->GetLong();
+	ui64 uTo = this->GetLong();
 	if(!pTo->bWrite || pFrom == pTo || this->Reader.bBad)
 	{
 		this->SendError(SFSERROR_INVALID_PARAMETER);
@@ -655,7 +655,7 @@ void SftpServer::OnCopyData(void)
 	while(bCopied && uLeft > 0 && uFrom < pFrom->uSize && !this->pStream->IsGone())
 	{
 		//pOut is free until the answer.
-		const uint uRead = pFrom->pFile->Read(this->pOut, (uLeft < SFTP_MAX_DATA) ? uLeft : SFTP_MAX_DATA);
+		const uint uRead = pFrom->pFile->Read(this->pOut, (uLeft < SFTP_MAX_DATA) ? (uint)uLeft : SFTP_MAX_DATA);
 		bCopied = uRead != FILE_ERROR && uRead > 0 && this->WriteAt(pTo, uTo, this->pOut, uRead);
 		uFrom += uRead;
 		uTo += uRead;
@@ -703,7 +703,7 @@ void SftpServer::OnSetStat(bool bHandle)
 	//WinSCP says the path of a file that it still has open, which TediOS does not change by its path.
 	pFile = bHandle ? pFile : this->FindWritten(sPath);
 	const uint uWhich = this->Reader.Number();
-	const uint uSize = (uWhich & ATTR_SIZE) ? this->GetLong() : 0;
+	const ui64 uSize = (uWhich & ATTR_SIZE) ? this->GetLong() : 0;
 	this->Reader.Bytes(((uWhich & ATTR_OWNER) ? 8 : 0) + ((uWhich & ATTR_MODE) ? 4 : 0) + ((uWhich & ATTR_TIME) ? 4 : 0));
 	const uint uTime = (uWhich & ATTR_TIME) ? this->Reader.Number() : 0; //After the one when it was read, which is skipped.
 	if(this->Reader.bBad)
@@ -813,11 +813,12 @@ static void MakeLine(const SYSFILEINFO *pInfo, char *sOut, uint uSize)
 	const SYSFILETIME *pTime = &pInfo->Modified;
 	const char *sMode = (pInfo->uAttributes & FILEATTRIB_DIRECTORY) ? "drwxr-xr-x"
 		: (pInfo->uAttributes & FILEATTRIB_READONLY) ? "-r--r--r--" : "-rw-r--r--";
-	char sSize[16];
+	char sSize[24];
 	char sSpaces[16];
-	snprintf(sSize, sizeof(sSize), "%u", pInfo->uSize);
+	snprintf(sSize, sizeof(sSize), "%llu", pInfo->uSize);
 	strcpy(sSpaces, "          ");
-	sSpaces[10 - strlen(sSize)] = '\0'; //At most 10 digits.
+	const uint uDigits = strlen(sSize);
+	sSpaces[(uDigits < 10) ? 10 - uDigits : 0] = '\0'; //Sizes line up up to 10 digits.
 	snprintf(sOut, uSize, "%s    1 tedios   tedios   %s%s %04u-%02u-%02u %02u:%02u %s", sMode, sSpaces, sSize, pTime->uYear,
 		pTime->uMonth, pTime->uDay, pTime->uHour, pTime->uMinute, pInfo->sName);
 }
@@ -836,8 +837,8 @@ void SftpServer::OnReadDirectory(void)
 		free(pInfo);
 		return;
 	}
-	const uint uCount = pDirectory->sPath[0] ? FileSystem::ReadDirectory(pDirectory->sPath, &pDirectory->uPosition, pInfo, READDIR_COUNT)
-		: ReadDisks(&pDirectory->uPosition, pInfo, READDIR_COUNT);
+	const uint uCount = pDirectory->sPath[0] ? FileSystem::ReadDirectory(pDirectory->sPath, &pDirectory->uEntry, pInfo, READDIR_COUNT)
+		: ReadDisks(&pDirectory->uEntry, pInfo, READDIR_COUNT);
 	if(uCount == FILE_ERROR)
 	{
 		this->SendResult(false);

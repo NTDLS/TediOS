@@ -68,7 +68,7 @@ bool FileManager::InputText(const char *sTitle, const char *sPrompt, char *sInOu
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void FileManager::ShowProgress(const char *sTitle, const char *sText, uint uDone, uint uTotal)
+void FileManager::ShowProgress(const char *sTitle, const char *sText, ui64 uDone, ui64 uTotal)
 {
 	this->bDirty = true;
 	this->UI.ShowProgress(sTitle, sText, uDone, uTotal);
