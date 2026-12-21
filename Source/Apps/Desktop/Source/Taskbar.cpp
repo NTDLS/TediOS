@@ -399,9 +399,10 @@ void Taskbar::BuildMenu(void)
 	}
 	this->Menu.Add("Run...", this, &Taskbar::OnRun);
 	this->Menu.AddSeparator();
-	this->Menu.Add("About " TOS_APP_NAME, this, &Taskbar::OnAbout);
+	//this->Menu.Add("About " TOS_APP_NAME, this, &Taskbar::OnAbout);
 	this->Menu.Add("Exit", this, &Taskbar::OnExit);
 }
+
 
 //Builds the menu at the start and when its files have changed, but not while it is used.
 void Taskbar::OnCheckMenu(Component *pSender)

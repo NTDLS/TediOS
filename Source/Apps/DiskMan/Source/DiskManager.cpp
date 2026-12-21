@@ -9,6 +9,7 @@
 #include "../../../Common/String.H"
 
 #include "../../../Common/Application/API.h"
+#include "../../../Common/DiskTools/PhysicalDisks.h"
 #include "Window.h"
 #include "DiskManager.h"
 
@@ -85,77 +86,13 @@ void DiskManager::ReadCommand(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Finds all hard disks, and the drive letters of the formatted ones.
+//Finds all hard disks, and the drive letters of the formatted ones. The list is made by the DiskTools library, as for every tool that formats.
 void DiskManager::FindDisks(void)
 {
-	this->uDiskCount = 0;
-
-	ATAATTACHEDINFO ADI;
-	ATADisks::GetADI(&ADI);
-
-	for(ushort uChannel = 0; uChannel < ADI.uChannels; uChannel++)
-	{
-		for(ushort uDisk = 0; uDisk < ADI.Channel[uChannel].uMaxDisks; uDisk++)
-		{
-			if(ADI.Channel[uChannel].Disk[uDisk].bPresent && this->uDiskCount < DISKMAN_MAX_DISKS)
-			{
-				DISKMANDISK *pDisk = &this->Disks[this->uDiskCount++];
-				pDisk->uChannel = uChannel;
-				pDisk->uDisk = uDisk;
-				memcpy(&pDisk->Info, &ADI.Channel[uChannel].Disk[uDisk], sizeof(ATADISKINFO));
-				pDisk->cLetter = 0;
-			}
-		}
-	}
-
-	ATADisks::DestroyADI(&ADI);
-
-	char sPath[4] = "C:\\";
-	for(char cLetter = 'C'; cLetter <= 'Z'; cLetter++)
-	{
-		SYSSFSDISKINFO Info;
-		sPath[0] = cLetter;
-		if(cLetter == BOOT_DISK_LETTER || !FileSystem::GetDisk(sPath, &Info))
-		{
-			continue;
-		}
-		for(ushort uIndex = 0; uIndex < this->uDiskCount; uIndex++)
-		{
-			if(this->Disks[uIndex].uChannel == Info.uChannel && this->Disks[uIndex].uDisk == Info.uDisk)
-			{
-				this->Disks[uIndex].cLetter = Info.cIdentifier;
-			}
-		}
-	}
+	this->uDiskCount = PhysicalDisks::List(this->Disks, DISKMAN_MAX_DISKS);
 }
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//Like "C:  255.94 MB  Virtual HD", or "--" instead of the letter if it is not formatted.
-void DiskManager::Describe(const DISKMANDISK *pDisk, char *sOut, int iMaxOut)
-{
-	char sSize[32];
-	FriendlySize(pDisk->Info.uCapacity, sSize, sizeof(sSize), 2);
-
-	char sLetter[4] = "--";
-	if(pDisk->cLetter)
-	{
-		sLetter[0] = pDisk->cLetter;
-		sLetter[1] = ':';
-	}
-
-	//printf has no widths for text, so add the spaces here to keep the columns straight.
-	char sColumns[64];
-	memset(sColumns, ' ', sizeof(sColumns));
-	memcpy(sColumns, sLetter, strlen(sLetter));
-	const int iSize = strlen(sSize) < 12 ? strlen(sSize) : 12;
-	memcpy(sColumns + 4 + 12 - iSize, sSize, iSize);
-	sColumns[4 + 12 + 2] = '\0';
-
-	snprintf(sOut, iMaxOut, "%s%s", sColumns, pDisk->Info.sModel);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////
 
 bool DiskManager::Run(void)
 {
@@ -176,7 +113,7 @@ bool DiskManager::Run(void)
 			uY++;
 			for(ushort uIndex = 0; uIndex < this->uDiskCount; uIndex++)
 			{
-				this->Describe(&this->Disks[uIndex], sText, sizeof(sText));
+				PhysicalDisks::Describe(&this->Disks[uIndex], sText, sizeof(sText));
 				printf(MENU_LEFT, uY++, "%u) %s", uIndex + 1, sText);
 			}
 			uY++;
@@ -219,14 +156,14 @@ void DiskManager::ShowDisk(ushort uIndex)
 		{
 			return;
 		}
-		const DISKMANDISK *pDisk = &this->Disks[uIndex];
+		const PHYSICALDISK *pDisk = &this->Disks[uIndex];
 		const ATADISKINFO *pInfo = &pDisk->Info;
 
 		this->ClearWindow();
 
 		char sText[96];
 		ushort uY = MENU_TOP;
-		this->Describe(pDisk, sText, sizeof(sText));
+		PhysicalDisks::Describe(pDisk, sText, sizeof(sText));
 		printf(MENU_LEFT - 2, uY++, "Disk %u: %s", uIndex + 1, sText);
 
 		uY++;
@@ -269,10 +206,15 @@ void DiskManager::ShowDisk(ushort uIndex)
 //Formats or wipes a disk, after the user has typed YES.
 void DiskManager::Erase(ushort uIndex, bool bWipe)
 {
-	const DISKMANDISK *pDisk = &this->Disks[uIndex];
+	PHYSICALDISK *pDisk = &this->Disks[uIndex];
 
 	char sText[96];
-	this->Describe(pDisk, sText, sizeof(sText));
+	PhysicalDisks::Describe(pDisk, sText, sizeof(sText));
+	if(pDisk->bSystem)
+	{
+		this->Alert("TediOS runs from this disk, so it can not be erased. Press any key.", RED);
+		return;
+	}
 
 	ushort uY = Console::Height() - 6;
 	Console::SetColor(YELLOW, BLUE);
@@ -305,9 +247,10 @@ void DiskManager::Erase(ushort uIndex, bool bWipe)
 	DrawWindow(sTitle, Data.uLeft, Data.uTop, Data.uWidth, Data.uHeight, (uchar)176);
 	Console::GetXY(&Data.uLastX, &Data.uLastY);
 
+	char sError[128];
 	const bool bResult = bWipe
-		? ATADisks::ZeroDisk(pDisk->uChannel, pDisk->uDisk, ProgressCallback, &Data)
-		: FileSystem::FormatDisk(pDisk->uChannel, pDisk->uDisk, ProgressCallback, &Data);
+		? PhysicalDisks::Wipe(pDisk, ProgressCallback, &Data, sError, sizeof(sError))
+		: PhysicalDisks::Format(pDisk, ProgressCallback, &Data, sError, sizeof(sError));
 
 	Console::ShowCursor();
 	this->ClearWindow();
@@ -320,8 +263,7 @@ void DiskManager::Erase(ushort uIndex, bool bWipe)
 	}
 	if(!bResult)
 	{
-		snprintf(sText, sizeof(sText), "%s failed: %s. Press any key to continue.",
-			bWipe ? "Wiping" : "Formatting", bWipe ? "the disk reported an error" : FileSystem::LastErrorText());
+		snprintf(sText, sizeof(sText), "%s failed: %s Press any key to continue.", bWipe ? "Wiping" : "Formatting", sError);
 		this->Alert(sText, RED);
 		return;
 	}

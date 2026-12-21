@@ -4,17 +4,11 @@
 
 #include "../../../Common/Types.H"
 #include "../../../Common/SysCall.H"
+#include "../../../Common/DiskTools/PhysicalDisks.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define DISKMAN_MAX_DISKS	8
-
-typedef struct _tag_DiskMan_Disk {
-	ushort uChannel;
-	ushort uDisk;
-	char cLetter;		//0 if it is not formatted.
-	ATADISKINFO Info;
-} DISKMANDISK;
+#define DISKMAN_MAX_DISKS	PHYSICALDISK_MAX
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -30,11 +24,10 @@ private:
 	void ReadCommand(void);
 
 	void FindDisks(void);
-	void Describe(const DISKMANDISK *pDisk, char *sOut, int iMaxOut);
 	void ShowDisk(ushort uIndex);
 	void Erase(ushort uIndex, bool bWipe);
 
-	DISKMANDISK Disks[DISKMAN_MAX_DISKS];
+	PHYSICALDISK Disks[DISKMAN_MAX_DISKS];
 	ushort uDiskCount;
 
 	char *sCmd;

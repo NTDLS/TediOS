@@ -203,7 +203,8 @@ there are changes. F1 lists the keys.
 
 | Application | What it is | Its source displays |
 |---|---|---|
-| `diskman` | Formats disks. **Erases them** | [Physical disks](../API/Disks.md) |
+| `diskman` | Formats and wipes disks. **Erases them** | [Physical disks](../API/Disks.md), the `PhysicalDisks` class of DiskTools |
+| `format [/Y] [drive or number]` | Without a disk, lists the hard disks. With one, formats it after you type `YES`, or at once with `/Y`. **Erases it.** The disk that TediOS runs from is refused | The `PhysicalDisks` class of DiskTools, which an installer can use too |
 | `scandisk [-t] [drive]` | [Checks a disk](#scandisk) for problems | A full screen in text mode, reading the [blocks of a disk](../Kernel/SFS-Format.md) |
 | `defrag [-t] [drive]` | [Puts the pieces of files together](#defrag) | Moving blocks [without risk](../Kernel/SFS-Format.md#moving-files) |
 | `install [disk]` | Puts TediOS on a disk, see [Installing](Installing.md#on-a-hard-disk) | Copying directories, the boot loader |
