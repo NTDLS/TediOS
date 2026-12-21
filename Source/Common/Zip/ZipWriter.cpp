@@ -291,7 +291,11 @@ uint ZipWriter::AddDirectory(const char *sName, const SYSFILETIME *pTime)
 
 uint ZipWriter::AddFile(const char *sPath, const char *sName, const SYSFILEINFO *pInfo, ZIPPROGRESS Progress, void *pUser)
 {
-	if(Progress && !Progress(pUser, sName, 0, pInfo->uSize))
+	if(pInfo->uSize > 0xFFFFFFFFull)
+	{
+		return this->Fail(ZIP_TOO_LARGE); //No Zip64.
+	}
+	if(Progress && !Progress(pUser, sName, 0, (uint)pInfo->uSize))
 	{
 		return this->Fail(ZIP_CANCELLED);
 	}
@@ -356,7 +360,7 @@ uint ZipWriter::AddFile(const char *sPath, const char *sName, const SYSFILEINFO 
 			}
 		} while(this->pStream->avail_out == 0);
 
-		if(Progress && !Progress(pUser, sName, Entry.uSize, pInfo->uSize))
+		if(Progress && !Progress(pUser, sName, Entry.uSize, (uint)pInfo->uSize))
 		{
 			return this->Fail(ZIP_CANCELLED);
 		}

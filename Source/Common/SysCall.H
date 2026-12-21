@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			42
+#define SYSCALL_VERSION			43
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -118,14 +118,15 @@ enum SYSCALLNUMBER {
 	SYS_ATA_GETCHANNELCOUNT,	//() -> count
 	SYS_ATA_GETCHANNEL,			//(ushort uChannel, SYSCHANNELINFO *pOut) -> bool
 	SYS_ATA_GETDISK,			//(ushort uChannel, ushort uDisk, ATADISKINFO *pOut) -> bool
-	SYS_ATA_ZEROSECTORS,		//(ushort uChannel, ushort uDisk, uint uStartSector, uint uCount) -> bool, uCount <= 255
+	SYS_ATA_ZEROSECTORS,		//(ushort uChannel, ushort uDisk, uint uStartSector, uint uCount) -> bool, uCount <= 255. Disks have
+								//	at most 2^32 sectors of 512 bytes: 2 TB.
 	SYS_ATA_DEBUG,				//()
 
 	//File system:
 	SYS_SFS_GETDISK,			//(const char *sPath, SYSSFSDISKINFO *pOut) -> bool
 	SYS_SFS_FORMATSTEP,			//(ushort uChannel, ushort uDisk, uint uStep, uint *uTotalSteps) -> bool
 								//	Call with uStep from 0 to (uTotalSteps - 1) to format a disk.
-	SYS_SFS_GETFREE,			//(const char *sPath, uint *uBytes) -> bool, free space on the disk
+	SYS_SFS_GETFREE,			//(const char *sPath, ui64 *uBytes) -> bool, free space on the disk
 	SYS_SFS_GETERROR,			//() -> SFSERROR_*, the reason that the last of the calls below failed
 	SYS_SFS_LISTDISKS,			//(SYSDISKINFO *pOut, uint uMaxCount) -> count, all disks with a letter, by letter
 	SYS_SFS_WRITEBOOT,			//(const char *sPath, const void *pCode, uint uBytes) -> bool, writes the boot loader
@@ -148,8 +149,8 @@ enum SYSCALLNUMBER {
 	SYS_FILE_CLOSE,				//(uint uHandle) -> bool
 	SYS_FILE_READ,				//(uint uHandle, void *pOut, uint uBytes) -> bytes read, 0 at the end of the file, or FILE_ERROR
 	SYS_FILE_WRITE,				//(uint uHandle, const void *pIn, uint uBytes) -> bytes written, less than uBytes if it failed
-	SYS_FILE_SEEK,				//(uint uHandle, uint uPosition) -> bool, not past the end of the file
-	SYS_FILE_SETSIZE,			//(uint uHandle, uint uSize) -> bool, makes an open file smaller. Needs FILE_WRITE.
+	SYS_FILE_SEEK,				//(uint uHandle, ui64 uPosition) -> bool, not past the end of the file
+	SYS_FILE_SETSIZE,			//(uint uHandle, ui64 uSize) -> bool, makes an open file smaller. Needs FILE_WRITE.
 	SYS_FILE_GETINFO,			//(const char *sPath, SYSFILEINFO *pOut) -> bool, also for directories
 	SYS_FILE_DELETE,			//(const char *sPath) -> bool
 	SYS_DIR_CREATE,				//(const char *sPath) -> bool
@@ -157,6 +158,15 @@ enum SYSCALLNUMBER {
 	SYS_FILE_RENAME,			//(const char *sFrom, const char *sTo) -> bool, renames or moves a file or directory
 								//	Only on the same disk, and never into a file that exists.
 	SYS_FILE_SETTIME,			//(const char *sPath, const SYSFILETIME *pModified) -> bool, when a file or directory was changed
+	SYS_FILE_GETSIZE,			//(uint uHandle) -> ui64, the size of the open file, also after another handle changed it, or
+								//	FILE_NO_SIZE
+	SYS_FILE_LOCK,				//(uint uHandle, ui64 uStart, ui64 uLength, uint uMode, uint uTimeout) -> bool. Locks bytes uStart to
+								//	uStart + uLength - 1, or unlocks them with FILE_LOCK_NONE. When another handle has a lock there that
+								//	does not allow it, waits until that one is gone, at most uTimeout milliseconds (0 never waits,
+								//	WAIT_FOREVER until then). False with SFSERROR_LOCKED when the time ran out, or when CTRL+C stopped the
+								//	wait. A lock can be past the end of the file.
+	SYS_FILE_WAITUNLOCK,		//(uint uTimeout) -> bool, waits until any handle gives back a lock, or closes with one. False if the
+								//	time ran out first. For waiting on several locks at once, then trying them again.
 	SYS_DIR_READ,				//(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount) -> count, 0 at the end
 								//	Start with *uPosition = 0, the kernel updates it. Returns FILE_ERROR if it failed.
 
@@ -270,12 +280,8 @@ enum SYSCALLNUMBER {
 
 	//Libraries:
 	SYS_LIBRARY_LIST,			//(LIBRARYINFO *pOut, uint uMaxCount) -> number of libraries in memory, also those that did not fit.
-	SYS_LIBRARY_GETFAILED,		//(char *sOut, uint uMaxSize), the library that made SYS_PROCESS_RUN or START return
+	SYS_LIBRARY_GETFAILED		//(char *sOut, uint uMaxSize), the library that made SYS_PROCESS_RUN or START return
 								//	PROCESS_NO_LIBRARY or PROCESS_WRONG_LIBRARY, like "FORMS".
-	SYS_FILE_LOCK,				//(uint uHandle, uint uStart, uint uLength, uint uMode) -> bool. Locks bytes uStart to uStart + uLength - 1,
-								//	or unlocks them with FILE_LOCK_NONE. Never waits: false with SFSERROR_LOCKED when another handle
-								//	has a lock there that does not allow it. A lock can be past the end of the file.
-	SYS_FILE_GETSIZE			//(uint uHandle) -> the size of the open file, also after another handle changed it, or FILE_ERROR
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -743,7 +749,7 @@ typedef struct _tag_Hard_Drive_Information {
 	uint uBytesPerSector;
 	uint uCylinders;
 	uint uSectors;
-	uint uCapacity;
+	ui64 uCapacity;		//In bytes.
 
 	bool bPresent;
 } ATADISKINFO, *LPATADISKINFO;
@@ -760,7 +766,7 @@ typedef struct _tag_Sys_SFS_Disk_Info {
 	unsigned char cIdentifier;	//Drive letter.
 	ushort uChannel;
 	ushort uDisk;
-	uint uCapacity;
+	ui64 uCapacity;
 } SYSSFSDISKINFO, *LPSYSSFSDISKINFO;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -769,7 +775,8 @@ typedef struct _tag_Sys_SFS_Disk_Info {
 #define BOOT_DISK_LETTER		'X' //Read-only disk in memory, with the files that the boot loader has loaded.
 #define CD_DISK_LETTER			'D' //Only if there is a CD drive, otherwise a hard disk can have this letter.
 
-#define FILE_ERROR				0xFFFFFFFFu
+#define FILE_ERROR				0xFFFFFFFFu	//From SYS_FILE_READ and SYS_FILE_WRITE: they move at most 4 GB at a time.
+#define FILE_NO_SIZE			0xFFFFFFFFFFFFFFFFull	//From SYS_FILE_GETSIZE. Files can be as large as the disk.
 
 //Modes of SYS_FILE_OPEN. A file can be open several times for reading, or once for writing.
 #define FILE_READ				0x0001u
@@ -841,8 +848,8 @@ typedef struct _tag_Disk_Info {
 	byte uType;			//DISKTYPE_*
 	bool bReadOnly;
 	byte uReserved;
-	uint uCapacity;		//In bytes, 0 if it is not known, like for a CD.
-	uint uFree;			//In bytes.
+	ui64 uCapacity;		//In bytes, 0 if it is not known, like for a CD.
+	ui64 uFree;			//In bytes.
 } SYSDISKINFO, *LPSYSDISKINFO;
 
 #define NET_ERROR				0xFFFFFFFFu
@@ -874,7 +881,7 @@ typedef struct _tag_Net_Peer {
 typedef struct _tag_File_Info {
 	char sName[FILE_MAX_NAME];
 	uint uAttributes;	//FILEATTRIB_*
-	uint uSize;			//In bytes, 0 for directories.
+	ui64 uSize;			//In bytes, 0 for directories.
 	SYSFILETIME Created;
 	SYSFILETIME Modified;
 } SYSFILEINFO, *LPSYSFILEINFO;

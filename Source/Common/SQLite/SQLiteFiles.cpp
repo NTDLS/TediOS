@@ -4,14 +4,15 @@
 
     Every file is opened with FILE_SHARED, so that several connections, also of other processes, can have a database. They agree who
         reads and who writes with the locks of SYS_FILE_LOCK, on the same bytes that SQLite uses on Unix, past the end of a database
-        of 1 GB (PENDING_BYTE): see Lock(). A connection that does not get a lock gets SQLITE_BUSY, and sqlite3_busy_timeout()
-        makes it wait.
+        of 1 GB (PENDING_BYTE): see Lock(). A connection that does not get a lock gets SQLITE_BUSY, unless it has
+        sqlite3_busy_timeout(): then Lock() waits for the locks that can not keep two connections waiting for each other, and the
+        busy handler waits for the others to be given back, see TediosBusyWait().
 
     What else TediOS does differently:
         - Everything that is written is on the disk when the call returns, so xSync() has nothing to do.
         - A file that is open can not be deleted. Another connection opens the journal for a moment to see if it is needed, so
             Delete() tries again for a while.
-        - Files can not be larger than 4 GB, and a position can not be past their end: writing there first fills the gap with zeros.
+        - A position can not be past the end of a file: writing there first fills the gap with zeros.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -22,10 +23,12 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define SQLITE_TEDIOS_VFS		"tedios"
-#define FILE_LIMIT				0xFFFFFFFFull
 #define ZERO_CHUNK				4096
 #define UNIX_EPOCH_JULIAN_MS	210866760000000ll	//1970-01-01 as a Julian day, in milliseconds.
 #define DELETE_TRIES			10			//With 10 ms more to wait each time: half a second in all.
+#define BUSY_SLOTS				32			//Connections that can wait at the same time, see TediosBusyWait().
+#define BUSY_MAX_WAIT			100			//Milliseconds: the busy handler tries again at least this often.
+#define BUSY_GAVE_UP			50			//Milliseconds that the busy handler still knows that Lock() waited the whole time.
 
 //The bytes that SQLite locks, as in os_unix.c. Nothing is ever written there: SQLite leaves that page out of a database.
 #define PENDING_BYTE			0x40000000u	//A connection waits to write: no new readers.
@@ -38,7 +41,19 @@ typedef struct _tag_Tedios_File {
 	uint uHandle;
 	int iLock;				//SQLITE_LOCK_NONE, SHARED, RESERVED, PENDING or EXCLUSIVE.
 	char *sDeleteOnClose;	//The path, for SQLITE_OPEN_DELETEONCLOSE. From sqlite3_malloc().
+	void *pBusyArg;			//From SQLITE_FCNTL_BUSYHANDLER, only for a database, see TediosConnection().
 } TEDIOSFILE;
+
+//A connection that waits for a lock, see TediosBusyWait(). Found by its address: two in one slot only make one wait longer.
+typedef struct _tag_Busy_Slot {
+	void *pDb;
+	uint uStart;		//When its busy handler started.
+	uint uGaveUp;		//When Lock() waited until the end of the busy timeout, 0 if it did not.
+} BUSYSLOT;
+
+static BUSYSLOT gBusy[BUSY_SLOTS];
+
+extern "C" void *TediosConnection(void *pBusyArg, int *pTimeout);	//SQLite.c
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -55,15 +70,68 @@ static int ErrorOf(int iDefault)
 	}
 }
 
-static bool LockBytes(TEDIOSFILE *pFile, uint uStart, uint uLength, uint uMode)
+static bool LockBytes(TEDIOSFILE *pFile, ui64 uStart, ui64 uLength, uint uMode, uint uTimeout = 0)
 {
-	return SysCall(SYS_FILE_LOCK, pFile->uHandle, uStart, uLength, uMode) != 0;
+	return SysCall(SYS_FILE_LOCK, pFile->uHandle, uStart, uLength, uMode, uTimeout) != 0;
+}
+
+static BUSYSLOT *SlotOf(void *pDb)
+{
+	return &gBusy[((uintptr_t)pDb >> 4) % BUSY_SLOTS];
+}
+
+//The busy handler of sqlite3_busy_timeout(), from SQLite.c. It waits until any handle gives back a lock, at most BUSY_MAX_WAIT
+//	(a lock that goes just before it waits is not seen), and then SQLite tries again. Gives up when the time is over, or right away
+//	when Lock() already waited all of it.
+extern "C" int TediosBusyWait(void *pDb, int iTimeout, int iCount)
+{
+	BUSYSLOT *pSlot = SlotOf(pDb);
+	const uint uNow = GetTickCount();
+	if(pSlot->pDb == pDb && pSlot->uGaveUp && uNow - pSlot->uGaveUp < BUSY_GAVE_UP)
+	{
+		pSlot->uGaveUp = 0;
+		return 0;
+	}
+	if(iCount == 0 || pSlot->pDb != pDb)
+	{
+		pSlot->pDb = pDb;
+		pSlot->uStart = uNow;
+		pSlot->uGaveUp = 0;
+	}
+	const uint uWaited = uNow - pSlot->uStart;
+	if(iTimeout <= 0 || uWaited >= (uint)iTimeout)
+	{
+		return 0;
+	}
+	const uint uLeft = (uint)iTimeout - uWaited;
+	SysCall(SYS_FILE_WAITUNLOCK, uLeft < BUSY_MAX_WAIT ? uLeft : BUSY_MAX_WAIT);
+	return 1;
+}
+
+//How long Lock() may wait. When it waited that long in vain, the busy handler should not wait again.
+static uint TimeoutOf(TEDIOSFILE *pFile, void **ppDb)
+{
+	int iTimeout = 0;
+	*ppDb = pFile->pBusyArg ? TediosConnection(pFile->pBusyArg, &iTimeout) : NULL;
+	return *ppDb && iTimeout > 0 ? (uint)iTimeout : 0;
+}
+
+//A lock that waited for uTimeout did not work.
+static int TimedOut(void *pDb, uint uTimeout)
+{
+	if(uTimeout && FileSystem::LastError() == SFSERROR_LOCKED)
+	{
+		BUSYSLOT *pSlot = SlotOf(pDb);
+		pSlot->pDb = pDb;
+		pSlot->uGaveUp = GetTickCount() | 1; //Never 0.
+	}
+	return ErrorOf(SQLITE_IOERR_LOCK);
 }
 
 //Now: another connection can have changed it.
-static uint SizeOf(TEDIOSFILE *pFile)
+static ui64 SizeOf(TEDIOSFILE *pFile)
 {
-	return (uint)SysCall(SYS_FILE_GETSIZE, pFile->uHandle);
+	return (ui64)SysCall(SYS_FILE_GETSIZE, pFile->uHandle);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -91,7 +159,7 @@ static int Read(sqlite3_file *pBase, void *pOut, int iBytes, sqlite3_int64 iOffs
 {
 	TEDIOSFILE *pFile = (TEDIOSFILE *)pBase;
 	uint uRead = 0;
-	if((sqlite3_uint64)iOffset < FILE_LIMIT && SysCall(SYS_FILE_SEEK, pFile->uHandle, (uint)iOffset))
+	if(iOffset >= 0 && SysCall(SYS_FILE_SEEK, pFile->uHandle, (ui64)iOffset))
 	{
 		uRead = (uint)SysCall(SYS_FILE_READ, pFile->uHandle, (uintptr_t)pOut, (uint)iBytes);
 		if(uRead == FILE_ERROR)
@@ -118,11 +186,11 @@ static int WriteHere(TEDIOSFILE *pFile, const void *pIn, uint uBytes)
 }
 
 //Fills the file with zeros up to uSize. A position can not be past the end of a file.
-static int Extend(TEDIOSFILE *pFile, uint uSize)
+static int Extend(TEDIOSFILE *pFile, ui64 uSize)
 {
 	static const byte Zeros[ZERO_CHUNK] = { 0 };
-	uint uNow = SizeOf(pFile);
-	if(uNow == FILE_ERROR)
+	ui64 uNow = SizeOf(pFile);
+	if(uNow == FILE_NO_SIZE)
 	{
 		return SQLITE_IOERR_FSTAT;
 	}
@@ -136,7 +204,7 @@ static int Extend(TEDIOSFILE *pFile, uint uSize)
 	}
 	while(uNow < uSize)
 	{
-		const uint uPart = (uSize - uNow < ZERO_CHUNK) ? uSize - uNow : ZERO_CHUNK;
+		const uint uPart = (uSize - uNow < ZERO_CHUNK) ? (uint)(uSize - uNow) : ZERO_CHUNK;
 		const int iResult = WriteHere(pFile, Zeros, uPart);
 		if(iResult != SQLITE_OK)
 		{
@@ -150,14 +218,14 @@ static int Extend(TEDIOSFILE *pFile, uint uSize)
 static int Write(sqlite3_file *pBase, const void *pIn, int iBytes, sqlite3_int64 iOffset)
 {
 	TEDIOSFILE *pFile = (TEDIOSFILE *)pBase;
-	if((sqlite3_uint64)iOffset + (sqlite3_uint64)iBytes > FILE_LIMIT)
+	if(iOffset < 0)
 	{
-		return SQLITE_FULL;
+		return SQLITE_IOERR_WRITE;
 	}
-	int iResult = Extend(pFile, (uint)iOffset);
+	int iResult = Extend(pFile, (ui64)iOffset);
 	if(iResult == SQLITE_OK)
 	{
-		iResult = SysCall(SYS_FILE_SEEK, pFile->uHandle, (uint)iOffset) ? WriteHere(pFile, pIn, (uint)iBytes) : SQLITE_IOERR_WRITE;
+		iResult = SysCall(SYS_FILE_SEEK, pFile->uHandle, (ui64)iOffset) ? WriteHere(pFile, pIn, (uint)iBytes) : SQLITE_IOERR_WRITE;
 	}
 	return iResult;
 }
@@ -165,20 +233,20 @@ static int Write(sqlite3_file *pBase, const void *pIn, int iBytes, sqlite3_int64
 static int Truncate(sqlite3_file *pBase, sqlite3_int64 iSize)
 {
 	TEDIOSFILE *pFile = (TEDIOSFILE *)pBase;
-	if((sqlite3_uint64)iSize > FILE_LIMIT)
+	if(iSize < 0)
 	{
-		return SQLITE_FULL;
+		return SQLITE_IOERR_TRUNCATE;
 	}
-	const uint uNow = SizeOf(pFile);
-	if(uNow == FILE_ERROR)
+	const ui64 uNow = SizeOf(pFile);
+	if(uNow == FILE_NO_SIZE)
 	{
 		return SQLITE_IOERR_FSTAT;
 	}
-	if((uint)iSize >= uNow)
+	if((ui64)iSize >= uNow)
 	{
-		return Extend(pFile, (uint)iSize);
+		return Extend(pFile, (ui64)iSize);
 	}
-	return SysCall(SYS_FILE_SETSIZE, pFile->uHandle, (uint)iSize) ? SQLITE_OK : SQLITE_IOERR_TRUNCATE;
+	return SysCall(SYS_FILE_SETSIZE, pFile->uHandle, (ui64)iSize) ? SQLITE_OK : SQLITE_IOERR_TRUNCATE;
 }
 
 //Everything is on the disk already.
@@ -189,9 +257,9 @@ static int Sync(sqlite3_file *, int)
 
 static int FileSize(sqlite3_file *pBase, sqlite3_int64 *pSize)
 {
-	const uint uSize = SizeOf((TEDIOSFILE *)pBase);
-	*pSize = (uSize == FILE_ERROR) ? 0 : uSize;
-	return (uSize == FILE_ERROR) ? SQLITE_IOERR_FSTAT : SQLITE_OK;
+	const ui64 uSize = SizeOf((TEDIOSFILE *)pBase);
+	*pSize = (uSize == FILE_NO_SIZE) ? 0 : (sqlite3_int64)uSize;
+	return (uSize == FILE_NO_SIZE) ? SQLITE_IOERR_FSTAT : SQLITE_OK;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -202,6 +270,9 @@ static int FileSize(sqlite3_file *pBase, sqlite3_int64 *pSize)
 //	RESERVED:	an exclusive lock on RESERVED_BYTE. The others can still read.
 //	EXCLUSIVE:	first an exclusive lock on PENDING_BYTE, so that no new readers come (that is PENDING), then an exclusive lock on
 //				SHARED_FIRST, when the last reader is gone. Until then this is SQLITE_BUSY, and the connection stays PENDING.
+//With a busy timeout, SHARED waits for a writer to finish, and EXCLUSIVE after RESERVED waits for the readers: they can always
+//	finish. RESERVED never waits: the one that has it may wait for this connection to stop reading. Nor does EXCLUSIVE right after
+//	SHARED, for a journal that has to be undone: two connections could do that at once.
 static int Lock(sqlite3_file *pBase, int iLock)
 {
 	TEDIOSFILE *pFile = (TEDIOSFILE *)pBase;
@@ -209,15 +280,17 @@ static int Lock(sqlite3_file *pBase, int iLock)
 	{
 		return SQLITE_OK;
 	}
+	void *pDb;
+	const uint uTimeout = TimeoutOf(pFile, &pDb);
 
 	if(iLock == SQLITE_LOCK_SHARED)
 	{
-		if(!LockBytes(pFile, PENDING_BYTE, 1, FILE_LOCK_SHARED))
+		if(!LockBytes(pFile, PENDING_BYTE, 1, FILE_LOCK_SHARED, uTimeout))
 		{
-			return ErrorOf(SQLITE_IOERR_LOCK);
+			return TimedOut(pDb, uTimeout);
 		}
-		const bool bShared = LockBytes(pFile, SHARED_FIRST, SHARED_SIZE, FILE_LOCK_SHARED);
-		const int iResult = bShared ? SQLITE_OK : ErrorOf(SQLITE_IOERR_LOCK);
+		const bool bShared = LockBytes(pFile, SHARED_FIRST, SHARED_SIZE, FILE_LOCK_SHARED, uTimeout);
+		const int iResult = bShared ? SQLITE_OK : TimedOut(pDb, uTimeout);
 		LockBytes(pFile, PENDING_BYTE, 1, FILE_LOCK_NONE);
 		if(bShared)
 		{
@@ -237,17 +310,18 @@ static int Lock(sqlite3_file *pBase, int iLock)
 	}
 
 	//EXCLUSIVE, also from SHARED for undoing what a journal says.
+	const uint uWait = pFile->iLock >= SQLITE_LOCK_RESERVED ? uTimeout : 0;
 	if(pFile->iLock < SQLITE_LOCK_PENDING)
 	{
-		if(!LockBytes(pFile, PENDING_BYTE, 1, FILE_LOCK_EXCLUSIVE))
+		if(!LockBytes(pFile, PENDING_BYTE, 1, FILE_LOCK_EXCLUSIVE, uWait))
 		{
-			return ErrorOf(SQLITE_IOERR_LOCK);
+			return TimedOut(pDb, uWait);
 		}
 		pFile->iLock = SQLITE_LOCK_PENDING;
 	}
-	if(!LockBytes(pFile, SHARED_FIRST, SHARED_SIZE, FILE_LOCK_EXCLUSIVE))
+	if(!LockBytes(pFile, SHARED_FIRST, SHARED_SIZE, FILE_LOCK_EXCLUSIVE, uWait))
 	{
-		return ErrorOf(SQLITE_IOERR_LOCK);
+		return TimedOut(pDb, uWait);
 	}
 	pFile->iLock = SQLITE_LOCK_EXCLUSIVE;
 	return SQLITE_OK;
@@ -289,8 +363,14 @@ static int CheckReservedLock(sqlite3_file *pBase, int *pResult)
 	return SQLITE_OK;
 }
 
-static int FileControl(sqlite3_file *, int, void *)
+//SQLITE_FCNTL_BUSYHANDLER gives the busy handler of the database: SQLite.c finds the connection and its timeout with its argument.
+static int FileControl(sqlite3_file *pBase, int iOperation, void *pArgument)
 {
+	if(iOperation == SQLITE_FCNTL_BUSYHANDLER)
+	{
+		((TEDIOSFILE *)pBase)->pBusyArg = ((void **)pArgument)[1];
+		return SQLITE_OK;
+	}
 	return SQLITE_NOTFOUND;
 }
 

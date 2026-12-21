@@ -43,7 +43,7 @@ bool FileSystem::FormatDisk(ushort uChannel, ushort uDisk, DISKPROGRESSCALLBACK 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool FileSystem::GetFreeSpace(const char *sPath, uint *uBytes)
+bool FileSystem::GetFreeSpace(const char *sPath, ui64 *uBytes)
 {
 	return SysCall(SYS_SFS_GETFREE, (uintptr_t)sPath, (uintptr_t)uBytes) != 0;
 }

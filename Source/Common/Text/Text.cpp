@@ -442,7 +442,7 @@ bool DataDocument::Load(const char *sPath, uint uFormat)
 	{
 		while(uRead < Info.uSize)
 		{
-			const uint uBytes = Input.Read(sData + uRead, Info.uSize - uRead);
+			const uint uBytes = Input.Read(sData + uRead, (uint)(Info.uSize - uRead));
 			if(uBytes == 0 || uBytes == FILE_ERROR)
 			{
 				break;

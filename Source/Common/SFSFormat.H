@@ -15,7 +15,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define SFS_MAGICNUMBER			128
-#define SFS_CURRENTVERSION		2
+#define SFS_CURRENTVERSION		3			//3: 64-bit sizes of files, disks up to 2 TB.
 #define SFS_SIGNATURE			"TediSFS"		//8 bytes, including the terminating null.
 #define SFS_BOOT_SIGNATURE		0xAA55			//At the end of the first sector, the BIOS only starts a disk with it.
 
@@ -55,10 +55,9 @@ typedef struct _tag_IndexEntry { //One file or directory, must be exactly 128 by
 	ushort uAttributes;		//FILEATTRIB_*, 0 if the entry is free.
 	ushort uReserved1;
 	uint uFirstBlock;		//0 if the file is empty.
-	uint uSize;				//In bytes, not used for directories.
+	ui64 uSize;				//In bytes, not used for directories. Its first half is where version 2 had all of it.
 	SYSFILETIME Created;
 	SYSFILETIME Modified;
-	uint uReserved2;
 } INDEXENTRY, *LPINDEXENTRY;
 #pragma pack(pop)
 

@@ -40,7 +40,7 @@ public:
 	bool InputText(const char *sTitle, const char *sPrompt, char *sInOut, int iMaxSize, bool bExact = false);
 
 	//Displays how far a long operation is. Does not wait, call Cancelled() in between.
-	void ShowProgress(const char *sTitle, const char *sText, uint uDone, uint uTotal);
+	void ShowProgress(const char *sTitle, const char *sText, ui64 uDone, ui64 uTotal);
 	bool Cancelled(void);	//Esc or CTRL+C was pressed since ResetCancel().
 	void ResetCancel(void);
 

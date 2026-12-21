@@ -60,7 +60,7 @@ uint ZipReader::Open(const char *sPath)
 	this->pOut = (byte *)malloc(ZIP_OUT_SIZE);
 	if(this->pIn && this->pOut)
 	{
-		uError = this->ReadDirectory(Info.uSize);
+		uError = (Info.uSize > 0xFFFFFFFFull) ? ZIP_TOO_LARGE : this->ReadDirectory((uint)Info.uSize); //No Zip64.
 	}
 	if(uError != ZIP_OK)
 	{

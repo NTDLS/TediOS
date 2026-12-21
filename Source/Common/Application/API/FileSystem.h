@@ -18,8 +18,8 @@ typedef struct _tag_File_Operation {
 	//	Return false to stop. Can be NULL.
 	bool (*OnProgress)(struct _tag_File_Operation *pOperation);
 	void *pUserData;				//For OnProgress().
-	uint uDone;						//The bytes that were copied. They are added, so one operation can count several calls.
-	uint uTotal;					//Only CountTree() adds to it.
+	ui64 uDone;						//The bytes that were copied. They are added, so one operation can count several calls.
+	ui64 uTotal;					//Only CountTree() adds to it.
 
 	//When it failed:
 	uint uError;					//SFSERROR_*, SFSERROR_CANCELED when OnProgress() stopped it.
@@ -33,7 +33,7 @@ struct _tag_SFS_Move;
 namespace FileSystem {
 	bool GetDisk(const char *sPath, SYSSFSDISKINFO *pOut);
 	bool FormatDisk(ushort uChannel, ushort uDisk, DISKPROGRESSCALLBACK pCallback, void *pUserData);
-	bool GetFreeSpace(const char *sPath, uint *uBytes);
+	bool GetFreeSpace(const char *sPath, ui64 *uBytes);
 	bool WriteBootCode(const char *sPath, const void *pCode, uint uBytes); //Makes the disk of the path start TediOS.
 	uint LastError(void);			//SFSERROR_*, of this thread.
 	const char *LastErrorText(void);

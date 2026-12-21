@@ -111,7 +111,7 @@ bool Image::Load(const char *sPath)
 	{
 		while(uRead < Info.uSize)
 		{
-			const uint uBytes = Input.Read(pData + uRead, Info.uSize - uRead);
+			const uint uBytes = Input.Read(pData + uRead, (uint)(Info.uSize - uRead));
 			if(uBytes == 0 || uBytes == FILE_ERROR)
 			{
 				break;

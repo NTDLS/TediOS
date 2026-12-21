@@ -21,7 +21,6 @@
 
 #define FOUND_DIRECTORY		"Found"		//Where lost blocks are saved.
 #define FOUND_MAX_FILES		9999
-#define SAVED_BLOCK			0xFFFFFFFEu	//In pOwners: a lost block that has been saved.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -122,7 +121,7 @@ uint DiskChecker::Fix(uint uProblem, bool bSave)
 				Entry.uAttributes &= FILEATTRIB_USED | FILEATTRIB_DIRECTORY | FILEATTRIB_READONLY;
 			}
 			else{
-				Entry.uSize = this->pItems[uItem].uBlocks * this->SB.uBlockSize; //0 without blocks.
+				Entry.uSize = (ui64)this->pItems[uItem].uBlocks * this->SB.uBlockSize; //0 without blocks.
 			}
 			return this->WriteEntry(uItem, &Entry);
 
@@ -184,7 +183,7 @@ uint DiskChecker::FixLinks(uint uBlock, uint uCount, uint uValue)
 	const uint uResult = this->Repair(&Change);
 	for(uint uIndex = 0; uResult == FIX_DONE && uIndex < uCount; uIndex++)
 	{
-		this->pMap[uBlock + uIndex] = uValue;
+		this->Blocks.Set(uBlock + uIndex, uValue);
 	}
 	return uResult;
 }
@@ -217,12 +216,12 @@ uint DiskChecker::FixRuns(bool (DiskChecker::*Matches)(uint), uint uFrom, uint u
 
 bool DiskChecker::IsNotReserved(uint uBlock)
 {
-	return this->pMap[uBlock] != SFSMAP_RESERVED;
+	return this->Blocks.Get(uBlock) != SFSMAP_RESERVED;
 }
 
 bool DiskChecker::IsReserved(uint uBlock)
 {
-	return this->pMap[uBlock] == SFSMAP_RESERVED;
+	return this->Blocks.Get(uBlock) == SFSMAP_RESERVED;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -263,7 +262,7 @@ uint DiskChecker::FindFreeBlock(void)
 	for(uint uIndex = 0; uIndex < uCount; uIndex++)
 	{
 		const uint uBlock = uFirst + (this->uNextFree + uIndex) % uCount;
-		if(this->pMap[uBlock] == SFSMAP_FREE && !this->IsKnownBad(uBlock))
+		if(this->Blocks.Get(uBlock) == SFSMAP_FREE && !this->IsKnownBad(uBlock))
 		{
 			this->uNextFree = uBlock - uFirst + 1;
 			return uBlock;
@@ -303,7 +302,7 @@ bool DiskChecker::FindPrevious(uint uItem, uint uBlock, uint *uPrevious)
 			return false;
 		}
 		*uPrevious = uCurrent;
-		uCurrent = this->pMap[uCurrent];
+		uCurrent = this->Blocks.Get(uCurrent);
 	}
 	return false;
 }
@@ -354,7 +353,7 @@ uint DiskChecker::CutChain(uint uItem, uint uLastBlock)
 		{
 			return FIX_CHECK_AGAIN; //Another repair has already changed this chain.
 		}
-		for(uint uBlock = pItem->uFirstBlock; uBlock != uLastBlock; uBlock = this->pMap[uBlock])
+		for(uint uBlock = pItem->uFirstBlock; uBlock != uLastBlock; uBlock = this->Blocks.Get(uBlock))
 		{
 			uBlocks++;
 		}
@@ -372,7 +371,7 @@ uint DiskChecker::CutChain(uint uItem, uint uLastBlock)
 	}
 	else if(!pItem->bDirectory)
 	{
-		const uint uMaxSize = uBlocks * this->SB.uBlockSize;
+		const ui64 uMaxSize = (ui64)uBlocks * this->SB.uBlockSize;
 		Entry.uSize = (Entry.uSize > uMaxSize) ? uMaxSize : Entry.uSize;
 		Entry.uFirstBlock = uBlocks ? Entry.uFirstBlock : 0;
 	}
@@ -422,7 +421,7 @@ uint DiskChecker::CopyChain(const CHECKPROBLEM *pProblem)
 	{
 		return FIX_FAILED;
 	}
-	const uint uNeeds = (Entry.uSize / this->SB.uBlockSize) + ((Entry.uSize % this->SB.uBlockSize) ? 1 : 0);
+	const uint uNeeds = (uint)((Entry.uSize / this->SB.uBlockSize) + ((Entry.uSize % this->SB.uBlockSize) ? 1 : 0));
 
 	//The copy is complete before the file gets it, so stopping halfway only leaves lost blocks.
 	uint uFirstCopy = 0;
@@ -446,14 +445,14 @@ uint DiskChecker::CopyChain(const CHECKPROBLEM *pProblem)
 		{
 			break;
 		}
-		this->pOwners[Change.uValue] = uItem + 1;
+		this->SetClaimed(Change.uValue);
 		if(uLastCopy && (uResult = this->FixLinks(uLastCopy, 1, Change.uValue)) != FIX_DONE)
 		{
 			break;
 		}
 		uFirstCopy = uFirstCopy ? uFirstCopy : Change.uValue;
 		uLastCopy = Change.uValue;
-		uSource = this->pMap[uSource];
+		uSource = this->Blocks.Get(uSource);
 	}
 
 	if(uResult == FIX_FAILED)
@@ -461,7 +460,7 @@ uint DiskChecker::CopyChain(const CHECKPROBLEM *pProblem)
 		//Give back what was copied, for example when the disk is full.
 		for(uint uBlock = uFirstCopy; uBlock && uBlock != SFSMAP_END; )
 		{
-			const uint uNext = this->pMap[uBlock];
+			const uint uNext = this->Blocks.Get(uBlock);
 			if(this->FixLinks(uBlock, 1, SFSMAP_FREE) != FIX_DONE)
 			{
 				break;
@@ -487,8 +486,12 @@ uint DiskChecker::FixBadBlock(uint uBlock)
 		return this->FixLinks(uBlock, 1, SFSMAP_BAD);
 	}
 
-	const uint uItem = this->pOwners[uBlock] - 1;
+	const uint uItem = this->FindOwner(uBlock);
 	uint uPrevious;
+	if(uItem == CHECK_NO_ITEM)
+	{
+		return FIX_CHECK_AGAIN;
+	}
 	if(!this->FindPrevious(uItem, uBlock, &uPrevious))
 	{
 		return FIX_CHECK_AGAIN;
@@ -512,11 +515,11 @@ uint DiskChecker::FixBadBlock(uint uBlock)
 	uint uResult = this->Repair(&Change);
 	if(uResult == FIX_DONE)
 	{
-		uResult = this->FixLinks(Change.uValue, 1, this->pMap[uBlock]);
+		uResult = this->FixLinks(Change.uValue, 1, this->Blocks.Get(uBlock));
 	}
 	if(uResult == FIX_DONE)
 	{
-		this->pOwners[Change.uValue] = uItem + 1;
+		this->SetClaimed(Change.uValue);
 		uResult = this->LinkChain(uItem, uPrevious, Change.uValue);
 	}
 	if(uResult == FIX_DONE)
@@ -608,7 +611,7 @@ uint DiskChecker::SaveLost(void)
 	{
 		for(uint uBlock = this->SB.uRootBlock + 1; uBlock < this->SB.uTotalBlocks; uBlock++)
 		{
-			if(this->IsInUse(uBlock) && (this->pOwners[uBlock] == 0 || (uRound == 1 && this->IsLost(uBlock))))
+			if(this->IsLost(uBlock) && (uRound == 1 || !this->IsLinked(uBlock)))
 			{
 				const uint uResult = this->SaveChain(uBlock, &uNumber);
 				if(uResult != FIX_DONE)
@@ -627,9 +630,9 @@ uint DiskChecker::SaveChain(uint uFirstBlock, uint *uNumber)
 {
 	uint uCount = 0;
 	uint uLast = uFirstBlock;
-	for(uint uBlock = uFirstBlock; this->IsFileBlock(uBlock) && this->IsLost(uBlock); uBlock = this->pMap[uBlock])
+	for(uint uBlock = uFirstBlock; this->IsFileBlock(uBlock) && this->IsLost(uBlock); uBlock = this->Blocks.Get(uBlock))
 	{
-		this->pOwners[uBlock] = SAVED_BLOCK;
+		this->SetClaimed(uBlock); //Saved: it is not lost any more.
 		uLast = uBlock;
 		uCount++;
 	}
@@ -659,7 +662,7 @@ uint DiskChecker::SaveChain(uint uFirstBlock, uint *uNumber)
 	//The kernel has made the entry of an empty file. Give it the blocks, after making sure that their chain ends.
 	this->uChanges = FileSystem::GetChanges(this->sRoot);
 	uint uResult = FIX_DONE;
-	if(this->pMap[uLast] != SFSMAP_END)
+	if(this->Blocks.Get(uLast) != SFSMAP_END)
 	{
 		uResult = this->FixLinks(uLast, 1, SFSMAP_END);
 	}
@@ -680,7 +683,7 @@ uint DiskChecker::SaveChain(uint uFirstBlock, uint *uNumber)
 	}
 	Change.uAction = SFSREPAIR_ENTRY;
 	Change.Entry.uFirstBlock = uFirstBlock;
-	Change.Entry.uSize = uCount * this->SB.uBlockSize;
+	Change.Entry.uSize = (ui64)uCount * this->SB.uBlockSize;
 	return this->Repair(&Change);
 }
 
@@ -709,7 +712,7 @@ uint DiskChecker::FindInDirectory(uint uDirectoryBlock, const char *sName, SFSRE
 			}
 		}
 
-		//The directory can have grown since the check, so do not use pMap.
+		//The directory can have grown since the check, so do not use the map in memory.
 		if(!FileSystem::ReadBlocks(this->sRoot, this->SB.uStartingBlock + uBlock / uEntriesPerBlock, 1, this->pBuffer))
 		{
 			break;
