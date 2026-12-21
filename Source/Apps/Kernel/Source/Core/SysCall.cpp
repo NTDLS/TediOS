@@ -888,6 +888,9 @@ static uintptr_t Dispatch(struct regs *r)
 			RequireOutput(r, uP1, uP2);
 			GetFailedLibrary((char *)uP1, uP2);
 			break;
+		case SYS_SYSTEM_GETBOOTDRIVE:
+			uResult = SFS->BootDrive();
+			break;
 		case SYS_CONSOLE_GETINFO:
 			RequireOutput(r, uP2, sizeof(SYSCONSOLEINFO));
 			uResult = GetConsoleInfo(uP1, (SYSCONSOLEINFO *)uP2);

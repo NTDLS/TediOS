@@ -60,7 +60,7 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 | `Imaging` | PNG and BMP pictures, icons | [Imaging](../Libraries/Imaging.md) |
 | `ImageWriter` | Saving pictures | [Imaging](../Libraries/Imaging.md#saving) |
 | `Text` | JSON, YAML and XML | [Text](../Libraries/Text.md) |
-| `DiskTools` | `DiskChecker` finds and repairs problems on a disk. `BlockMap` reads the map of a disk in pieces. `PhysicalDisks` lists the hard disks and formats or wipes one, with the check that TediOS does not erase the disk it runs from | [Checking a disk](../Kernel/SFS-Format.md#checking-a-disk) |
+| `DiskTools` | `DiskChecker` finds and repairs problems on a disk. `BlockMap` reads the map of a disk in pieces. `PhysicalDisks` lists the hard disks and formats or wipes one, with the check that TediOS does not erase the disk it runs from. `Installer` copies TediOS to a formatted disk and marks it as installed | [Checking a disk](../Kernel/SFS-Format.md#checking-a-disk) |
 | `TextUI` | `TextScreen`, the base of full screen applications in text mode: buttons, boxes and a progress bar, like the tools of MS-DOS | [scandisk](Applications.md#scandisk), [defrag](Applications.md#defrag) |
 | `Zip`, `Zlib` | Zip files. [zlib](https://zlib.net/) is from others, unchanged | [Zip](../Libraries/Zip.md) |
 | `SQLite` | Databases. `Original` is [SQLite](https://sqlite.org) from others, unchanged, `SQLite.c` has the settings and `SQLiteFiles.cpp` the files of TediOS | [SQLite](../Libraries/SQLite.md) |

@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			44
+#define SYSCALL_VERSION			45
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -287,8 +287,12 @@ enum SYSCALLNUMBER {
 
 	//Libraries:
 	SYS_LIBRARY_LIST,			//(LIBRARYINFO *pOut, uint uMaxCount) -> number of libraries in memory, also those that did not fit.
-	SYS_LIBRARY_GETFAILED		//(char *sOut, uint uMaxSize), the library that made SYS_PROCESS_RUN or START return
+	SYS_LIBRARY_GETFAILED,		//(char *sOut, uint uMaxSize), the library that made SYS_PROCESS_RUN or START return
 								//	PROCESS_NO_LIBRARY or PROCESS_WRONG_LIBRARY, like "FORMS".
+
+	//The start:
+	SYS_SYSTEM_GETBOOTDRIVE		//() -> the number that the BIOS gave the drive that the boot loader started from: 0x80 for the first hard disk or
+								//	USB stick, 0xE0 and up for a CD. BOOT_DRIVE_UNKNOWN if it is not known.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -805,6 +809,9 @@ typedef struct _tag_IO_Cache_Info {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Files:
 
+#define BOOT_DRIVE_UNKNOWN		0xFFFFu	//SYS_SYSTEM_GETBOOTDRIVE: the kernel was not started by the boot loader.
+#define BOOT_DRIVE_FIRST_DISK	0x80	//The BIOS numbers its hard disks from here, in the order of the BIOS.
+#define BOOT_DRIVE_FIRST_CD		0xE0	//And a CD that the PC started from, from here.
 #define BOOT_DISK_LETTER		'X' //Read-only disk in memory, with the files that the boot loader has loaded.
 #define CD_DISK_LETTER			'D' //Only if there is a CD drive, otherwise a hard disk can have this letter.
 

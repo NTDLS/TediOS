@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 44. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 45. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -232,6 +232,7 @@ A process whose text goes to the process that started it, instead of to the scre
 |---|---|---|
 | 138 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
 | 139 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
+| 140 | `SYS_SYSTEM_GETBOOTDRIVE` | `()` -> the number that the BIOS gave the drive that the boot loader started from: `0x80` and up for hard disks and USB sticks, `0xE0` and up for a CD, `BOOT_DRIVE_UNKNOWN` if it is not known. `FileSystem::GetBootDisk()` turns it into a drive letter. |
 
 ### Threads of a process
 
