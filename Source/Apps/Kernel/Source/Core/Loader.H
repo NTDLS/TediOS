@@ -30,6 +30,7 @@ typedef struct _tag_Process {
 	bool bStarted;						//With SYS_PROCESS_START: nobody waits to free it, the reaper does.
 	PAGEENTRY *pDirectory;					//Its address space, see Paging.H.
 	uintptr_t uHeapEnd;
+	uintptr_t uStackStart;				//The lowest address of the stack of the first thread, see Paging_GrowStack().
 	uint uWindowBytes;			//Of the pixels of its windows, see Desktops.cpp.
 	BINARYTABLES Image;					//Of the application. The tables are freed once it is loaded.
 	LIBRARYSET Libraries;				//That it uses.
@@ -116,7 +117,11 @@ void ExitProcess(int iExitCode);
 //Adds pages to the heap of the process, see SYS_MEM_GROWHEAP.
 uintptr_t GrowProcessHeap(uint uPages);
 
-//Does the process have access to all of this memory? With bWrite, can it also write there? Not in the code of a library.
+//Gives the stack of the first thread more pages, after a page fault at uAddress. False if that is not where the stack can grow.
+bool GrowProcessStack(uintptr_t uAddress);
+
+//Does the process have access to all of this memory? With bWrite, can it also write there? Not in the code of a library. Memory
+//	below the stack that the stack can grow into gets its pages first.
 bool IsProcessRange(uintptr_t uAddress, uintptr_t uBytes, bool bWrite);
 
 //The library that the last application that this process wanted to start could not use. Empty if there was none.

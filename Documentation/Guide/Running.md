@@ -69,6 +69,7 @@ Often, a few lines of `printf()` are faster. The most common causes:
 | A global object with a constructor | Its members are 0 and it has no virtual functions. See [Programming](Programming.md#no-global-objects) |
 | A buffer that is too small | Anything, often later |
 | A large array on the stack of a thread | `Page Fault`: a stack is 64 KB |
+| Recursion that does not stop | `Stack Overflow`, when the stack of `ApplicationMain()` reaches 8 MB |
 | A division by 0 | `Division By Zero` |
 
 When the kernel itself fails, the screen displays the reason and the registers, and the PC stops. That is always a bug in the kernel.
@@ -121,6 +122,8 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 | `wintest` | The desktops of the kernel, without the library |
 | `vidtest` | Graphics, the keyboard and the mouse |
 | `datatest` | The readers for JSON, YAML and XML, `setjmp()`, and copying, moving and deleting in a directory on `C:` |
+| `sqltest` | SQLite, the C functions under it, a process that exits in a transaction, and a stack that grows |
+| `sqlstress` | SQLite under load: many processes and threads, killed processes, random statements, and leaks |
 | `hashcol abc` | Threads on every CPU |
 
 `@Crash` and `@Crash2` in the shell crash it on purpose, the second one on another CPU. The kernel displays why and starts the shell again.

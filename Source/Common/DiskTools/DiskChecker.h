@@ -5,6 +5,7 @@
 /*
     Checks the file system of a disk, in small steps so that the application can draw and read keys in between. It has no screen of its
         own. Checking only reads. Fix() repairs one of the problems that were found, see Repairs.cpp.
+    It keeps two bits for each block, and reads the map in pieces (BlockMap.h), so that it also works on a disk of 2 TB.
     Other applications can use the disk meanwhile. When one of them writes to it, the check waits until that is done and starts
         again: what was read before would no longer match the rest.
 */
@@ -14,6 +15,8 @@
 #include "../SysCall.H"
 #include "../SFSFormat.H"
 
+#include "BlockMap.h"
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define CHECK_BUFFER_SIZE	65536	//Holds at least one block of the largest size.
@@ -22,6 +25,7 @@
 #define CHECK_WAIT_TIME		100		//Milliseconds. Between looking if another application still writes.
 #define CHECK_QUIET_WAITS	5		//So many without writing, and the check starts again.
 #define CHECK_MAX_WAITS		600		//In total, a minute.
+#define CHECK_NO_ITEM		0xFFFFFFFFu
 
 //The areas, in the order that they are checked.
 enum {
@@ -121,11 +125,11 @@ public:
 	bool SetBadBlocks(const uint *pBlocks, uint uCount);
 	const char *Root(void);					//Like "C:\\".
 	uint BlockState(uint uBlock);			//Its value in the map.
+	BlockMap *Map(void);					//For applications that move blocks: they Set() what they changed.
 
 	//What was found, after a check without problems. For applications that move files.
 	uint ItemCount(void);
 	const CHECKITEM *GetItem(uint uItem);	//0 is the root directory.
-	uint BlockOwner(uint uBlock);			//The item that has the block + 1, or 0.
 	uint RootBlock(void);					//The first block that is not of the boot area or the map.
 	uint Changes(void);						//Of SYS_SFS_GETCHANGES when the disk was checked.
 
@@ -152,6 +156,7 @@ private:
 
 	uint CheckSuperBlock(void);
 	uint CheckMap(void);
+	void CountMap(uint uFirst, uint uEnd);
 	uint CheckDirectories(void);
 	uint CheckLost(void);
 	void CheckBadBlocks(void);
@@ -159,6 +164,13 @@ private:
 	bool IsFileBlock(uint uBlock);
 	bool IsInUse(uint uBlock);
 	bool IsLost(uint uBlock);
+	bool IsClaimed(uint uBlock);
+	void SetClaimed(uint uBlock);
+	bool IsLinked(uint uBlock);
+	void SetLinked(uint uBlock);
+	bool ChainHas(uint uItem, uint uBlock);
+	uint FindOwner(uint uBlock);
+	uint MapFailed(void);
 	void CheckEntry(const INDEXENTRY *pEntry, uint uBlock, uint uIndex);
 	bool AddItem(uint uParent, const char *sName, bool bDirectory, uint uFirstBlock);
 	bool ClaimBlocks(uint uItem);
@@ -200,9 +212,14 @@ private:
 	uint uDirectoryItems;	//The first item in it.
 	uint uClaimed;			//Blocks of all files and directories so far.
 
-	uint uMapBlocks;		//Blocks of the map that have entries of blocks that exist.
-	uint *pMap;
-	uint *pOwners;			//For each block the item that it belongs to + 1, or 0.
+	uint uNotReserved;		//While the map is read: blocks of the boot area and the map itself that a file could get.
+	uint uReserved;			//Other blocks that no file can get.
+	bool bLinksDone;		//Of the lost blocks: which ones others link to.
+	uint uChains;			//Of lost blocks.
+
+	BlockMap Blocks;
+	byte *pClaimed;			//A bit for each block: a file or directory has it, or it was saved as a lost block.
+	byte *pLinked;			//A bit for each block: it is lost, and another lost block links to it.
 	byte *pBuffer;
 
 	CHECKITEM *pItems;

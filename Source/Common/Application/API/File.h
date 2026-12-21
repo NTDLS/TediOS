@@ -25,8 +25,13 @@ public:
 
 	uint Read(void *pOut, uint uBytes);			//The bytes read, 0 at the end, or FILE_ERROR.
 	uint Write(const void *pIn, uint uBytes);	//The bytes written, or FILE_ERROR.
-	bool Seek(uint uPosition);
-	bool SetSize(uint uSize);					//Makes it smaller, what is after it is gone. Needs FILE_WRITE.
+	bool Seek(ui64 uPosition);
+	bool SetSize(ui64 uSize);					//Makes it smaller, what is after it is gone. Needs FILE_WRITE.
+	ui64 Size(void);							//Now, also when another handle of a FILE_SHARED file changed it. FILE_NO_SIZE if it is not open.
+	//Locks bytes, see SYS_FILE_LOCK: FILE_LOCK_SHARED, FILE_LOCK_EXCLUSIVE, or FILE_LOCK_NONE to unlock. When another handle has a
+	//	lock there, waits for it at most uTimeout milliseconds: 0 does not wait, WAIT_FOREVER does until it is gone. False with
+	//	SFSERROR_LOCKED if the time ran out.
+	bool Lock(ui64 uStart, ui64 uLength, uint uMode, uint uTimeout = 0);
 
 private:
 	//Not copied: two objects would close the same handle.

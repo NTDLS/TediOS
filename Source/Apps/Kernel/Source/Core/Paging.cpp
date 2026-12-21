@@ -202,7 +202,7 @@ static bool MapProcessPages(PAGEENTRY *pSpace, uintptr_t uStartAddress, uintptr_
 PAGEENTRY *Paging_CreateSpace(uint uImageBytes, uint uLibraryBytes)
 {
 	const ui64 uRequired = (ui64)uImageBytes + uLibraryBytes + PROCESS_STACK_SIZE + (PROCESS_TABLES * MEMORY_PAGE_SIZE);
-	if(uImageBytes > PROCESS_LIMIT_ADDRESS - PROCESS_IMAGE_ADDRESS - (2 * PROCESS_STACK_SIZE) || GetFreeMemory() < uRequired)
+	if(uImageBytes > PROCESS_LIMIT_ADDRESS - PROCESS_IMAGE_ADDRESS - PROCESS_STACK_MAX || GetFreeMemory() < uRequired)
 	{
 		return NULL;
 	}
@@ -281,6 +281,39 @@ void Paging_FreeSpace(PAGEENTRY *pSpace)
 		FreeTable(TableOf(pSpace[PROCESS_ENTRY]), FIRST_LEVEL_SHIFT - LEVEL_BITS);
 	}
 	Mem->Free(pSpace);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Paging_IsStackRoom(uintptr_t uAddress)
+{
+	return uAddress >= PROCESS_LIMIT_ADDRESS - PROCESS_STACK_MAX && uAddress < PROCESS_LIMIT_ADDRESS;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//From the top down, one page at a time: when the memory runs out, *pStackStart is still where the mapped pages start.
+bool Paging_GrowStack(PAGEENTRY *pSpace, uintptr_t *pStackStart, uintptr_t uAddress)
+{
+	const uintptr_t uLowest = PROCESS_LIMIT_ADDRESS - PROCESS_STACK_MAX + MEMORY_PAGE_SIZE; //The page below it stays unmapped.
+	if(uAddress < uLowest || uAddress >= *pStackStart)
+	{
+		return false;
+	}
+	const uintptr_t uStart = uAddress - (uAddress % MEMORY_PAGE_SIZE);
+	if(((*pStackStart - uStart) / MEMORY_PAGE_SIZE + 4) * MEMORY_PAGE_SIZE > GetFreeMemory())
+	{
+		return false;
+	}
+	while(*pStackStart > uStart)
+	{
+		if(!MapProcessPages(pSpace, *pStackStart - MEMORY_PAGE_SIZE, *pStackStart))
+		{
+			return false;
+		}
+		*pStackStart -= MEMORY_PAGE_SIZE;
+	}
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

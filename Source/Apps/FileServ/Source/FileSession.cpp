@@ -158,7 +158,7 @@ void FileSession::PutEntry(Packet *pOut, const SYSFILEINFO *pInfo)
 {
 	pOut->PutString(pInfo->sName);
 	pOut->PutUInt(pInfo->uAttributes);
-	pOut->PutUInt(pInfo->uSize);
+	pOut->PutUInt64(pInfo->uSize);
 	pOut->PutBytes(&pInfo->Created, sizeof(SYSFILETIME));
 	pOut->PutBytes(&pInfo->Modified, sizeof(SYSFILETIME));
 }
@@ -212,6 +212,10 @@ bool FileSession::OnHello(Packet *pIn)
 	{
 		return this->Error(pIn, FSERROR_BAD_REQUEST, "MSG_HELLO needs a version and a name.");
 	}
+	if(uVersion != FILESERV_VERSION)
+	{
+		return this->Error(pIn, FSERROR_BAD_REQUEST, "This server needs version 2 of the protocol, with 64-bit sizes.");
+	}
 	this->bHello = true;
 	const bool bPassword = this->pOwner->Password()[0] != '\0';
 	this->bLoggedIn = !bPassword;
@@ -260,8 +264,8 @@ bool FileSession::OnDisks(Packet *pIn)
 		Out.PutByte(Disks[uDisk].cLetter);
 		Out.PutByte(Disks[uDisk].uType);
 		Out.PutBool(Disks[uDisk].bReadOnly);
-		Out.PutUInt(Disks[uDisk].uCapacity);
-		Out.PutUInt(Disks[uDisk].uFree);
+		Out.PutUInt64(Disks[uDisk].uCapacity);
+		Out.PutUInt64(Disks[uDisk].uFree);
 	}
 	return this->Send(pIn, &Out);
 }
@@ -474,7 +478,7 @@ bool FileSession::OnOpenRead(Packet *pIn)
 
 	Packet Out(MSG_OK);
 	Out.PutUInt(uSlot + 1);
-	Out.PutUInt(Info.uSize);
+	Out.PutUInt64(Info.uSize);
 	return this->Send(pIn, &Out);
 }
 

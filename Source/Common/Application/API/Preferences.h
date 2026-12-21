@@ -61,7 +61,7 @@ private:
 	static void Format(const char *sFormat, const SystemDate *pDate, const SystemTime *pTime, char *sOut, uint uSize);
 
 	char sPath[APPLICATION_MAX_PATH];		//"" while there is no file.
-	uint uFileSize;
+	ui64 uFileSize;
 	SYSFILETIME Modified;
 	VALUE Values[PREFERENCES_MAX_VALUES];
 	int iCount;

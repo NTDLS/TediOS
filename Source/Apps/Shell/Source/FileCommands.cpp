@@ -330,7 +330,7 @@ void FileCommands::List(const char *sPath)
 	uint uPosition = 0;
 	uint uFiles = 0;
 	uint uDirectories = 0;
-	uint uBytes = 0;
+	ui64 uBytes = 0;
 	uint uCount;
 	char sSize[64];
 	char sTime[PREFERENCES_TEXT_SIZE];
@@ -367,7 +367,7 @@ void FileCommands::List(const char *sPath)
 				uDirectories++;
 			}
 			else{
-				snprintf(sSize, sizeof(sSize), "%u", pFile->uSize);
+				snprintf(sSize, sizeof(sSize), "%llu", pFile->uSize);
 				uFiles++;
 				uBytes += pFile->uSize;
 			}
@@ -385,7 +385,7 @@ void FileCommands::List(const char *sPath)
 
 	printf("\nFiles: %u (%s)", uFiles, FriendlySize(uBytes, sSize, sizeof(sSize), 2));
 	printf(", Directories: %u", uDirectories);
-	uint uFree;
+	ui64 uFree;
 	if(FileSystem::GetFreeSpace(sPath, &uFree))
 	{
 		printf(", Free: %s", FriendlySize(uFree, sSize, sizeof(sSize), 2));

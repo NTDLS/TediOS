@@ -15,8 +15,9 @@
             3 GB have a hole for their devices below 4 GB, and the rest of their memory above that.
         - The first page is not mapped at all, to catch the use of NULL pointers.
         - The application is at PROCESS_IMAGE_ADDRESS, its stack ends at PROCESS_LIMIT_ADDRESS, and its heap is at
-            PROCESS_HEAP_ADDRESS. They are backed by any free physical pages. The unused space below the stack is not mapped, so a
-            stack that grows too large is caught.
+            PROCESS_HEAP_ADDRESS. They are backed by any free physical pages. The stack starts with PROCESS_STACK_SIZE, and gets
+            more pages when it is used below them, up to PROCESS_STACK_MAX: see Paging_GrowStack(). The page below that is
+            never mapped, so a stack that grows too large is caught.
         - The libraries are from PROCESS_LIBRARY_ADDRESS, see Libraries.h. All processes have the same pages of their code, which
             they can not write to, and each has its own pages for the variables.
         - The pixels of the windows of the process are at PROCESS_WINDOWS_ADDRESS. The kernel uses the same memory.
@@ -69,6 +70,11 @@ void Paging_FreeSpace(PAGEENTRY *pSpace);
 //Adds zeroed pages to the heap of the address space in use. *pHeapEnd is where the heap ends, and moves. Returns the
 //	address of the first new page or 0.
 uintptr_t Paging_GrowHeap(PAGEENTRY *pSpace, uintptr_t *pHeapEnd, uint uPages);
+
+//Adds zeroed pages to the stack of the first thread, so that uAddress can be used. *pStackStart is the lowest address of the stack,
+//	and moves. False if uAddress is not in the room for the stack, or there is not enough memory.
+bool Paging_GrowStack(PAGEENTRY *pSpace, uintptr_t *pStackStart, uintptr_t uAddress);
+bool Paging_IsStackRoom(uintptr_t uAddress);	//In the room for the stack, also in the page that is never mapped.
 
 //Memory that a process shares with the kernel, for the pixels of a window. The kernel has it at the address that this
 //	returns, where it is contiguous, and the process at *pProcessAddress. Zeroed. NULL if there is not enough memory.

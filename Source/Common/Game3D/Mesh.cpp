@@ -237,7 +237,7 @@ bool Mesh::Load(const char *sPath)
 		this->sError = "Not enough memory";
 		return false;
 	}
-	const uint uRead = Input.Read(sText, Info.uSize);
+	const uint uRead = Input.Read(sText, (uint)Info.uSize);
 	bool bLoaded = false;
 	if(uRead == Info.uSize)
 	{

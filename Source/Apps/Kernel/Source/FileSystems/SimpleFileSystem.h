@@ -17,7 +17,8 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SFS_MAX_SECTORS			0x007FFFFFu	//Just below 4 GB, sizes in bytes must fit in 32 bits.
+#define SFS_MAX_SECTORS			0xFFFFFFFFu	//2 TB: sector numbers have 32 bits.
+#define SFS_CHAIN_STEP			32			//FILEHANDLE.pChain knows every 32nd block of a file.
 #define SFS_MAX_DISKS			8				//Not including the boot disk.
 #define SFS_BOOT_CHANNEL		0xFFFF			//The boot disk is not connected to a controller.
 
@@ -56,16 +57,27 @@ typedef struct _tag_Entry_Location {
 	uint uIndex;	//Index of the entry in that block.
 } SFSLOCATION, *LPSFSLOCATION;
 
+typedef struct _tag_File_Lock {
+	ui64 uStart;
+	ui64 uLength;				//0 if this one is not used.
+	uint uMode;					//FILE_LOCK_SHARED or FILE_LOCK_EXCLUSIVE.
+} FILELOCK, *LPFILELOCK;
+
 typedef struct _tag_File_Handle {
 	SFSENUMDISK *pDisk;			//NULL if the handle is not in use.
 	uint uProcess;				//The process that opened it, see CurrentProcessId().
 	uint uMode;
 	SFSLOCATION Location;		//The directory entry of the file.
 	uint uFirstBlock;
-	uint uSize;
-	uint uPosition;
+	ui64 uSize;
+	ui64 uPosition;
 	uint uCurrentBlock;			//The last used block, so that it does not have to be found from the start every time.
 	uint uCurrentIndex;			//Its position in the file, SFS_NO_BLOCK if there is none.
+	FILELOCK Locks[FILE_MAX_LOCKS];	//See SYS_FILE_LOCK. They go when the handle is not used anymore.
+	uint *pChain;				//Block SFS_CHAIN_STEP * i of the file in pChain[i], so that FindFileBlock() never has to follow
+								//	the map for long. Filled as it follows the map. NULL until then, freed with the handle.
+	uint uChainCount;			//How many of them are known.
+	uint uChainSize;			//How many fit in pChain.
 } FILEHANDLE, *LPFILEHANDLE;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -86,7 +98,7 @@ public:
 
 	SFSENUMDISK *GetDisk(ushort uChannel, ushort uDisk);
 	SFSENUMDISK *GetDisk(const char *sPath); //Returns NULL if the disk is not formatted.
-	bool GetFreeSpace(const char *sPath, uint *uBytes);
+	bool GetFreeSpace(const char *sPath, ui64 *uBytes);
 	bool ReadBlocks(SFSENUMDISK *pDisk, uint uBlock, uint uCount, void *pOut); //Also those that are not part of a file.
 
 	//For applications that repair a disk, see SYS_SFS_REPAIR and SYS_SFS_RECOVER. In DiskRepair.cpp.
@@ -101,8 +113,10 @@ public:
 	bool CloseFile(uint uHandle);
 	uint ReadFile(uint uHandle, void *pOut, uint uBytes);
 	uint WriteFile(uint uHandle, const void *pIn, uint uBytes);
-	bool SeekFile(uint uHandle, uint uPosition);
-	bool SetFileSize(uint uHandle, uint uSize);
+	bool SeekFile(uint uHandle, ui64 uPosition);
+	bool SetFileSize(uint uHandle, ui64 uSize);
+	ui64 GetFileSize(uint uHandle);
+	bool LockFile(uint uHandle, ui64 uStart, ui64 uLength, uint uMode);
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
 	bool DeleteFile(const char *sPath);
 	bool CreateDirectory(const char *sPath);
@@ -170,7 +184,12 @@ private:
 
 	//Files:
 	FILEHANDLE *GetHandle(uint uHandle);
-	bool IsOpen(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, bool bForWriting);
+	void FreeHandle(FILEHANDLE *pFile);
+	void ForgetChain(FILEHANDLE *pFile, uint uBlocks);
+	void RememberBlock(FILEHANDLE *pFile);
+	bool IsOpen(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, uint uMode);
+	bool IsSameFile(const FILEHANDLE *pFile, const FILEHANDLE *pOther);
+	void ShareChanges(FILEHANDLE *pFile, bool bChainChanged);
 	bool FindFileBlock(FILEHANDLE *pFile, uint uIndex);
 	uint CountNeighbours(FILEHANDLE *pFile, uint uMaxCount);
 	bool UpdateFileEntry(FILEHANDLE *pFile);

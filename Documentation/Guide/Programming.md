@@ -81,13 +81,14 @@ A `static` object inside a function is also not supported.
 | What | Where | Size |
 |---|---|---|
 | The application, with its global data | From 0x8000000000 (512 GB) | 255 MB at most |
-| The stack of `ApplicationMain()` | Below 0x8010000000 | 64 KB |
+| The stack of `ApplicationMain()` | Below 0x8010000000 | 64 KB, and more when it is used, up to 8 MB |
 | The [libraries](../Kernel/Libraries.md) | From 0x8010000000 | The same address in every process |
 | The stack of a thread | On the heap | 64 KB, or what `CreateThread()` is given |
 | The heap | From 0x8080000000 | As much as the PC has, up to 256 GB |
 | The pixels of its windows | From 0xC000000000 | As much as the PC has |
 
-- Put large things on the heap: `malloc()` or `new`. An array of 32 KB on the stack is too much.
+- Put large things on the heap: `malloc()` or `new`. An array of 32 KB on the stack of a thread is too much. The stack of `ApplicationMain()`
+  gets pages when they are used: deep recursion works there, but costs memory until the process exits.
 - `malloc()` returns `NULL` when there is no memory. `new` never does: the process exits with a message instead.
 - Memory is not cleared, except by `calloc()`. Set every member in the constructor.
 - `new` goes with `delete`, `new[]` with `delete[]`, and `malloc()` with `free()`.
@@ -158,7 +159,7 @@ network use no CPU while they wait. Times are in milliseconds, and `WAIT_FOREVER
 | The arguments of an application | `APPLICATION_MAX_ARGUMENTS`, 512 characters |
 | All environment variables together | `ENV_MAX_SIZE`, 2048 characters. The name of one: `ENV_MAX_NAME`, 32 |
 | Files open at the same time, in all applications together | 16, and 16 more on the CD |
-| The size of a file | What fits on the disk, less than 4 GB |
+| The size of a file | What fits on the disk. Disks up to 2 TB. One read or write is at most 4 GB |
 | TCP connections, in all applications together | 16,384, and memory |
 | UDP ports | 8 |
 | Applications and threads | Memory |

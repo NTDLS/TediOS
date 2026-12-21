@@ -184,9 +184,9 @@ namespace ImageBuilder
             Encoding.ASCII.GetBytes(item.DisplayName, entry);
             BinaryPrimitives.WriteInt16LittleEndian(entry[96..], (short)(file != null ? Used : Used | Directory));
             BinaryPrimitives.WriteInt32LittleEndian(entry[100..], item.Start);
-            BinaryPrimitives.WriteInt32LittleEndian(entry[104..], file?.Data.Length ?? 0);
-            WriteDate(entry[108..]);        //Created.
-            WriteDate(entry[116..]);        //Modified.
+            BinaryPrimitives.WriteInt64LittleEndian(entry[104..], file?.Data.Length ?? 0);
+            WriteDate(entry[112..]);        //Created.
+            WriteDate(entry[120..]);        //Modified.
         }
 
         /// <summary>2000-01-01 like SYSFILETIME: the year, then a byte each for month, day, hour, minute and second.</summary>
@@ -207,7 +207,7 @@ namespace ImageBuilder
             BinaryPrimitives.WriteInt32LittleEndian(fields, _rootBlock - _mapStart);        //The size of the map.
             BinaryPrimitives.WriteInt32LittleEndian(fields[4..], _rootBlock);
             BinaryPrimitives.WriteInt16LittleEndian(fields[8..], 128);                      //The magic number.
-            BinaryPrimitives.WriteInt16LittleEndian(fields[10..], 2);                       //The version.
+            BinaryPrimitives.WriteInt16LittleEndian(fields[10..], 3);                       //The version, SFS_CURRENTVERSION.
             BinaryPrimitives.WriteInt32LittleEndian(fields[12..], _totalBlocks);
             BinaryPrimitives.WriteInt32LittleEndian(fields[16..], _mapStart);
             BinaryPrimitives.WriteInt16LittleEndian(fields[20..], (short)_blockSize);

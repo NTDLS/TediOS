@@ -15,7 +15,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define FILESERV_VERSION		1
+#define FILESERV_VERSION		2	//2: sizes of files and disks have 64 bits.
 #define FILESERV_PORT			2424
 #define FILESERV_MAX_CLIENTS	8
 #define FILESERV_MAX_READ		65536	//The most that one MSG_READ returns.
@@ -27,14 +27,14 @@
 enum FILESERVMESSAGE {
 	MSG_HELLO = 1,			//uint version, string client name -> uint version, string server name, bool password, bytes[20] challenge
 	MSG_LOGIN,				//bytes[20] answer, see PacketAuth -> nothing
-	MSG_DISKS,				//-> uint count, each: byte letter, byte DISKTYPE_*, bool read-only, uint capacity, uint free
+	MSG_DISKS,				//-> uint count, each: byte letter, byte DISKTYPE_*, bool read-only, ui64 capacity, ui64 free
 	MSG_LIST,				//string directory -> uint count, each an entry
 	MSG_INFO,				//string path -> an entry
 	MSG_CREATE_DIRECTORY,	//string path -> nothing
 	MSG_DELETE,				//string path -> nothing. A directory with everything in it.
 	MSG_MOVE,				//string from, string to -> nothing. Also to another disk, and to rename.
 	MSG_COPY,				//string from, string to -> nothing. A directory with everything in it. "to" must not exist.
-	MSG_OPEN_READ,			//string path -> uint handle, uint size
+	MSG_OPEN_READ,			//string path -> uint handle, ui64 size
 	MSG_READ,				//uint handle, uint most bytes -> block of bytes, empty at the end
 	MSG_OPEN_WRITE,			//string path, bool replace -> uint handle. Written to a new file, see MSG_CLOSE.
 	MSG_WRITE,				//uint handle, block of bytes -> nothing
@@ -46,7 +46,7 @@ enum FILESERVMESSAGE {
 #define MSG_OK					0x8000
 #define MSG_ERROR				0x8001
 
-//An entry: string name, uint FILEATTRIB_*, uint size, 8 bytes created, 8 bytes modified (SYSFILETIME: ushort year,
+//An entry: string name, uint FILEATTRIB_*, ui64 size, 8 bytes created, 8 bytes modified (SYSFILETIME: ushort year,
 //	then month, day, hour, minute, second and a 0).
 
 //Errors besides SFSERROR_*.

@@ -49,6 +49,10 @@ DefragScreen::DefragScreen(DiskChecker *pChecker, Optimizer *pOptimizer) : Runne
 	this->uRows = PANEL_TOP - MAP_TOP - 1;
 	this->uBlocksPerCell = 1;
 	this->pCells = (uchar *)malloc(this->uColumns * this->uRows);
+	this->pUsed = (uint *)malloc(this->uColumns * this->uRows * sizeof(uint));
+	this->pBad = (bool *)malloc(this->uColumns * this->uRows * sizeof(bool));
+	this->uCountedStarts = 0;
+	this->uCountedSize = 0;
 	this->bStarted = false;
 	this->bDone = false;
 	this->uStartTime = 0;
@@ -58,6 +62,8 @@ DefragScreen::DefragScreen(DiskChecker *pChecker, Optimizer *pOptimizer) : Runne
 DefragScreen::~DefragScreen(void)
 {
 	free(this->pCells);
+	free(this->pUsed);
+	free(this->pBad);
 }
 
 const char *DefragScreen::ErrorText(void)
@@ -69,7 +75,7 @@ const char *DefragScreen::ErrorText(void)
 
 uint DefragScreen::Run(uint uMethod)
 {
-	if(!this->pCells)
+	if(!this->pCells || !this->pUsed || !this->pBad)
 	{
 		return RUN_FAILED;
 	}
@@ -234,9 +240,14 @@ bool DefragScreen::OnChecking(bool bWaiting)
 
 bool DefragScreen::OnStep(void)
 {
+	const SFSMOVE *pMove = this->pOptimizer->LastMove();
+	if(pMove->uCount && this->uCountedStarts == this->pOptimizer->Starts())
+	{
+		this->CountMove(pMove->uFrom, pMove->uCount, -1);
+		this->CountMove(pMove->uTo, pMove->uCount, 1);
+	}
 	if(GetTickCount() - this->uDrawTime > DRAW_TIME)
 	{
-		const SFSMOVE *pMove = this->pOptimizer->LastMove();
 		this->DrawMap();
 		if(pMove->uCount)
 		{
@@ -331,21 +342,55 @@ void DefragScreen::DrawMap(void)
 		return; //The disk has not been read yet.
 	}
 	const uint uFinished = this->bDone ? uTotal : this->bStarted ? this->pOptimizer->Finished() : 0;
+	if(!this->CountCells())
+	{
+		return;
+	}
 
 	for(uint uCell = 0; uCell * this->uBlocksPerCell < uTotal; uCell++)
 	{
 		const uint uFirst = uCell * this->uBlocksPerCell;
 		const uint uEnd = (uFirst + this->uBlocksPerCell < uTotal) ? uFirst + this->uBlocksPerCell : uTotal;
-		bool bUsed = false;
-		bool bBad = false;
-		for(uint uBlock = uFirst; uBlock < uEnd && !bBad; uBlock++)
-		{
-			const uint uState = this->pOptimizer->BlockState(uBlock);
-			bBad = (uState == SFSMAP_BAD);
-			bUsed = bUsed || uState != SFSMAP_FREE;
-		}
-		this->DrawCell(uCell, bBad ? CELL_BAD : (uFirst <= this->pChecker->RootBlock()) ? CELL_UNMOVABLE : !bUsed ? CELL_UNUSED
-			: (uEnd <= uFinished) ? CELL_FINISHED : CELL_USED);
+		this->DrawCell(uCell, this->pBad[uCell] ? CELL_BAD : (uFirst <= this->pChecker->RootBlock()) ? CELL_UNMOVABLE
+			: !this->pUsed[uCell] ? CELL_UNUSED : (uEnd <= uFinished) ? CELL_FINISHED : CELL_USED);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Reads the whole map once after each start of the optimizer, which comes after a check: the disk can have changed then. False if
+//	the map can not be read.
+bool DefragScreen::CountCells(void)
+{
+	if(this->uCountedStarts == this->pOptimizer->Starts() && this->uCountedSize == this->uBlocksPerCell)
+	{
+		return true;
+	}
+	const uint uTotal = this->pChecker->Totals()->uTotalBlocks;
+	const uint uCells = (uTotal + this->uBlocksPerCell - 1) / this->uBlocksPerCell;
+	memset(this->pUsed, 0, uCells * sizeof(uint));
+	memset(this->pBad, 0, uCells * sizeof(bool));
+	for(uint uBlock = 0; uBlock < uTotal; uBlock++)
+	{
+		const uint uState = this->pOptimizer->BlockState(uBlock);
+		this->pUsed[uBlock / this->uBlocksPerCell] += (uState != SFSMAP_FREE);
+		this->pBad[uBlock / this->uBlocksPerCell] |= (uState == SFSMAP_BAD);
+	}
+	if(this->pChecker->Map()->Failed())
+	{
+		return false;
+	}
+	this->uCountedStarts = this->pOptimizer->Starts();
+	this->uCountedSize = this->uBlocksPerCell;
+	return true;
+}
+
+//Blocks that became free (-1) or used (1).
+void DefragScreen::CountMove(uint uBlock, uint uCount, int iChange)
+{
+	for(uint uIndex = 0; uIndex < uCount; uIndex++)
+	{
+		this->pUsed[(uBlock + uIndex) / this->uBlocksPerCell] += (uint)iChange;
 	}
 }
 

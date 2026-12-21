@@ -200,13 +200,13 @@ namespace FileTransfer.Protocol
             var disks = new List<RemoteDisk>((int)count);
             for (uint i = 0; i < count; i++)
             {
-                disks.Add(new RemoteDisk((char)r.Byte(), (DiskType)r.Byte(), r.Bool(), r.UInt(), r.UInt()));
+                disks.Add(new RemoteDisk((char)r.Byte(), (DiskType)r.Byte(), r.Bool(), (long)r.UInt64(), (long)r.UInt64()));
             }
             return disks;
         }
 
         private static RemoteEntry ReadEntry(PacketReader r)
-            => new(r.String(), (RemoteAttributes)r.UInt(), r.UInt(), r.Time(), r.Time());
+            => new(r.String(), (RemoteAttributes)r.UInt(), (long)r.UInt64(), r.Time(), r.Time());
 
         public async Task<IReadOnlyList<RemoteEntry>> ListAsync(string directory, CancellationToken cancel = default)
         {

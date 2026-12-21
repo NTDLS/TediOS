@@ -56,7 +56,7 @@ private:
 	TASK *pTasks;
 	uint uCount;
 	bool bLog;
-	uint uFileSize;
+	ui64 uFileSize;
 	SYSFILETIME FileTime;
 };
 

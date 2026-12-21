@@ -26,5 +26,5 @@ SET KERNEL_CFLAGS=%CFLAGS% -mno-red-zone -mgeneral-regs-only -DKERNEL
 REM The code of applications and libraries works at any address: the kernel decides where a library goes.
 SET CFLAGS=%CFLAGS% -fpie
 
-REM C files are from others, so far only zlib. Z_SOLO is for zlib without a C library.
-SET C_FLAGS=-m64 -O2 -fpie -ffreestanding -nostdlib -fno-builtin -DZ_SOLO -DNO_GZIP
+REM C files are from others: zlib and SQLite. Z_SOLO is for zlib without a C library. The headers of the C library are in CRuntime.
+SET C_FLAGS=-m64 -O2 -fpie -ffreestanding -nostdlib -fno-builtin -I"%~dp0CRuntime" -DZ_SOLO -DNO_GZIP

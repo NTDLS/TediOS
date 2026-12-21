@@ -49,8 +49,9 @@ private:
 		File *pFile;		//NULL for a directory.
 		bool bWrite;
 		bool bAppend;		//Everything is written at the end.
-		uint uPosition;		//Of the file, or for ReadDirectory().
-		uint uSize;
+		ui64 uPosition;		//Of the file.
+		ui64 uSize;
+		uint uEntry;		//For ReadDirectory().
 		bool bSetTime;		//When it is closed, because an open file can not get one.
 		SYSFILETIME Modified;
 		char sPath[APPLICATION_MAX_PATH];	//"" for the root.
@@ -80,8 +81,8 @@ private:
 	OPEN *FindWritten(const char *sPath);	//The file that this client has open for writing, NULL if it has not.
 	OPEN *NewHandle(const char *sPath);		//NULL if there is no memory, which is the answer then.
 	void FreeHandle(OPEN *pOpen);
-	bool WriteAt(OPEN *pOpen, uint uPosition, const void *pData, uint uBytes);
-	bool SetSize(OPEN *pOpen, uint uSize);	//Larger or smaller.
+	bool WriteAt(OPEN *pOpen, ui64 uPosition, const void *pData, uint uBytes);
+	bool SetSize(OPEN *pOpen, ui64 uSize);	//Larger or smaller.
 	static bool OnProgress(FILEOPERATION *pOperation);
 
 	void Begin(byte uType);					//An answer to this request.
@@ -92,7 +93,7 @@ private:
 	void SendHandle(const OPEN *pOpen);
 	void PutAttributes(const SYSFILEINFO *pInfo);
 	void PutLong(ui64 uValue);
-	uint GetLong(void);						//At most 0xFFFFFFFF, because files can not be larger.
+	ui64 GetLong(void);
 
 	uint ToUnix(const SYSFILETIME *pTime);	//Files have local times, and SFTP has UTC.
 	void FromUnix(uint uTime, SYSFILETIME *pOut);

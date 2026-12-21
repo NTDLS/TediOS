@@ -2,7 +2,8 @@
 
 The disk format of TediOS. The driver is `Source/Apps/Kernel/Source/FileSystems/SimpleFileSystem.cpp`.
 
-This is version 2. Version 1 only had names. Its disks get no drive letter, and have to be formatted again with `diskman`.
+This is version 3. Version 2 had 32-bit file sizes and version 1 only had names. Disks of an older version get no drive letter, and have to
+be formatted again with `diskman`.
 
 ## Layout
 
@@ -82,10 +83,12 @@ another directory, so directories can be nested. There are no entries for `.` an
 | 96 | 2 | `uAttributes` | 0 = entry is free, 0x0001 = used, 0x0002 = directory, 0x0004 = read-only |
 | 98 | 2 | Reserved | 0 |
 | 100 | 4 | `uFirstBlock` | 0 if the file is empty |
-| 104 | 4 | `uSize` | In bytes. Not used for directories, their size follows from their blocks |
-| 108 | 8 | `Created` | `ushort` year, then one byte each for month, day, hour, minute, second and 0 |
-| 116 | 8 | `Modified` | The same |
-| 124 | 4 | Reserved | 0 |
+| 104 | 8 | `uSize` | In bytes, 64 bits. Not used for directories, their size follows from their blocks |
+| 112 | 8 | `Created` | `ushort` year, then one byte each for month, day, hour, minute, second and 0 |
+| 120 | 8 | `Modified` | The same |
+
+Name, attributes, first block and the low half of the size are where version 2 had them, so the boot loader reads them the same way. It
+only loads small files.
 
 - A free entry can be reused and does not mark the end of the directory. The end is the end of the last block.
 - Names do not contain the drive letter. It is only assigned at startup and changes when disks are added or removed.
@@ -113,6 +116,26 @@ power, the driver does not flush that cache.
   if the number is the same after reading as it was at the start, then everything that was read belongs together. If not, the check waits until nothing is written for half a second, and starts again.
 
 The structures are in `Source/Common/SFSFormat.H`, for the kernel and for processes.
+
+### Memory of the disk tools
+
+The map of a disk of 2 TB is 1 GB, so `scandisk` and `defrag` do not keep it in memory. `BlockMap` (`Source/Common/DiskTools`) reads it in
+pieces of 64 KB when they are needed, and keeps those that were used last, 16 MB at most (`BLOCKMAP_MEMORY`). A disk of up to about 30 GB fits
+completely. Reading the map from start to end, and following the chains of files, uses the pieces one after the other, so few are read twice.
+
+For each block, the checker only keeps two bits: whether a file or directory has it, and whether a lost block links to it. Which file has a
+block is only needed for a problem, like two files that share a block, and then it follows the chains again (`FindOwner()`). Defrag keeps a
+list of runs: blocks of one file that are next to each other on the disk and in the file, sorted by where they are. A disk without many
+files in pieces has about as many runs as files. Its screen keeps a count of the used blocks of each cell of the map, so that drawing does
+not read the map.
+
+| Disk | Blocks | Map in memory | Bits | Together |
+|---|---|---|---|---|
+| 64 MB | 32,768 | 128 KB | 8 KB | 136 KB |
+| 300 GB | 39 million | 16 MB | 10 MB | 26 MB |
+| 2 TB | 268 million | 16 MB | 67 MB | 83 MB |
+
+`defrag` checks the disk first, so it needs the same, and its runs. Both also keep about 120 bytes for each file and directory.
 
 ## Repairing a disk
 
@@ -146,12 +169,18 @@ The boot code in the superblock can not be made again this way. If it was damage
 
 ## Limits
 
-- The driver uses at most the first 4 GB of a disk. The format itself allows more.
-- Files smaller than 4 GB.
-- Finding a position in a file means following the map from the first block. This is fast when reading from start to end, and
-  slower when jumping around in a large file.
+- Disks up to 2 TB: sector numbers are 32 bits, as in the MBR and the IDE disks of Hyper-V. Disks past 128 GB use the 48-bit commands of
+  ATA (LBA48), smaller ones the 28-bit commands.
+- Block numbers are 32 bits. With blocks of 8 KB, that is more than any disk of 2 TB needs.
+- Files can be as large as the disk. Sizes and positions are 64 bits, a single read or write is at most 4 GB.
+- To find a position in a file, the driver follows the map, but not from the first block: each handle remembers every 32nd block of its
+  file (`pChain`, see `FindFileBlock()`), so it starts at most 31 links before the position. Reading at 4000 random places of a file of 4 GB
+  takes about 3 seconds in Hyper-V, most of it reading the disk. Changes to the size of the file forget the part of the list past the new
+  end, in every handle of the file.
+- `scandisk` and `defrag` work on disks of any size: see [their memory](#memory-of-the-disk-tools).
 - Any number of files can be open at the same time, the table of them grows (`GrowFileTable()`). A file can be open several times for reading, or
-  once for writing.
+  once for writing, or any number of times with `FILE_SHARED`. Shared handles get the size and the first block from each other
+  (`ShareChanges()`), and have the locks of `SYS_FILE_LOCK` in their entry of the table: closing it takes them away.
 
 ## Programming interface
 
@@ -164,7 +193,7 @@ The kernel closes all files of a process when it exits or crashes.
 
 - Disk `X:` has the same format, but is in memory. The kernel creates it at startup from the files that the boot loader has loaded, and
   then makes it read-only.
-- The map of disk 1 is 2 MB, so the driver does not keep all of it in memory. It keeps the last 32 blocks of directories and of the map that it
+- The map of a large disk is large (a disk of 300 GB has a map of 150 MB), so the driver does not keep all of it in memory. It keeps the last 32 blocks of directories and of the map that it
   used. Without them, an application that looks every second if a file changed would read the disk every second. Writes go to the disk at once, in
   the same order, and change the blocks in memory too.
 - Blocks of a file that are next to each other on the disk are read and written with one command. A command takes about as long for one block

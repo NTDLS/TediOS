@@ -262,7 +262,7 @@ private:
 	uint uCount;
 	int iSelected;			//-1 for none.
 	uint uSignature;
-	uint uSettingsSize;		//Of Settings.yaml when it was read, 0 without the file.
+	ui64 uSettingsSize;		//Of Settings.yaml when it was read, 0 without the file.
 	SYSFILETIME SettingsTime;
 	Timer Checker;			//Looks for new files in Contents, and at Settings.yaml.
 	ContextMenu Menu;		//Of the icon that is selected.

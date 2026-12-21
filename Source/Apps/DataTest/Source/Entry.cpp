@@ -521,9 +521,9 @@ static void TestFiles(TESTS *pTests)
 	}
 	Check(pTests, "many files", bMany, true);
 
-	Check(pTests, "CountTree()", FileSystem::CountTree(TEST_DIRECTORY "\\A", &Operation) ? Operation.uTotal : 0, 2 * TEST_FILE_SIZE);
+	Check(pTests, "CountTree()", FileSystem::CountTree(TEST_DIRECTORY "\\A", &Operation) ? (uint)Operation.uTotal : 0, 2 * TEST_FILE_SIZE);
 	Check(pTests, "CopyTree()", FileSystem::CopyTree(TEST_DIRECTORY "\\A", TEST_DIRECTORY "\\B", &Operation), true);
-	Check(pTests, "uDone", Operation.uDone, 2 * TEST_FILE_SIZE);
+	Check(pTests, "uDone", (uint)Operation.uDone, 2 * TEST_FILE_SIZE);
 	Check(pTests, "the copies", TestFile(TEST_DIRECTORY "\\B\\One.bin", false) && TestFile(TEST_DIRECTORY "\\B\\Sub\\Two.bin", false)
 		&& Exists(TEST_DIRECTORY "\\B\\Sub\\Small39.txt") && Exists(TEST_DIRECTORY "\\B\\Empty"), true);
 	Check(pTests, "CopyTree() to a directory that exists", FileSystem::CopyTree(TEST_DIRECTORY "\\A", TEST_DIRECTORY "\\B"), true);

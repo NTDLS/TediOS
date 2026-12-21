@@ -26,8 +26,8 @@ typedef struct _tag_CD_File_Handle {
 	bool bUsed;
 	uint uProcess;				//The process that opened it, see CurrentProcessId().
 	uint uSector;
-	uint uSize;
-	uint uPosition;
+	uint uSize;				//Files on a CD have at most 4 GB.
+	ui64 uPosition;
 } CDFILEHANDLE, *LPCDFILEHANDLE;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -40,7 +40,8 @@ public:
 	uint OpenFile(const char *sPath, uint uMode);
 	bool CloseFile(uint uHandle);
 	uint ReadFile(uint uHandle, void *pOut, uint uBytes);
-	bool SeekFile(uint uHandle, uint uPosition);
+	bool SeekFile(uint uHandle, ui64 uPosition);
+	ui64 GetFileSize(uint uHandle);
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
 	uint ReadDirectory(const char *sPath, uint *uPosition, SYSFILEINFO *pOut, uint uMaxCount);
 

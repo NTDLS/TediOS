@@ -5,8 +5,11 @@
 /*
     See "DiskChecker.h", and "Documentation/Kernel/SFS-Format.md" for what is on a disk.
 
-    The map is read completely first. Then the directories are read, starting at the root directory, and each file and directory claims the
-        blocks of its chain. A block that is claimed twice is cross-linked, and one that is in use but never claimed is lost.
+    The map is read completely first, in pieces, to count its blocks. Then the directories are read, starting at the root directory, and
+        each file and directory claims the blocks of its chain. A block that is claimed twice is cross-linked, and one that is in use but
+        never claimed is lost.
+    A block has only a bit that says that it was claimed, not by what: that would be 4 bytes for each block. When a problem needs the
+        file that has a block, FindOwner() follows the chains again. That is slow, but only for the few blocks of problems.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -18,7 +21,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define LOST_LINKED		0xFFFFFFFFu	//In pOwners: a lost block that another lost block links to.
 #define PATH_SIZE		512			//Longer paths are cut off in messages.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -30,8 +32,8 @@ DiskChecker::DiskChecker(void)
 	this->uRestarts = 0;
 	this->uQuietWaits = 0;
 	this->uWaits = 0;
-	this->pMap = NULL;
-	this->pOwners = NULL;
+	this->pClaimed = NULL;
+	this->pLinked = NULL;
 	this->pBuffer = NULL;
 	this->pItems = NULL;
 	this->uMaxItems = 0;
@@ -53,13 +55,14 @@ DiskChecker::~DiskChecker(void)
 void DiskChecker::Free(void)
 {
 	this->Reset();
-	free(this->pMap);
-	free(this->pOwners);
+	this->Blocks.Close();
+	free(this->pClaimed);
+	free(this->pLinked);
 	free(this->pBuffer);
 	free(this->pItems);
 	free(this->pBad);
-	this->pMap = NULL;
-	this->pOwners = NULL;
+	this->pClaimed = NULL;
+	this->pLinked = NULL;
 	this->pBuffer = NULL;
 	this->pItems = NULL;
 	this->uMaxItems = 0;
@@ -88,9 +91,13 @@ void DiskChecker::Reset(void)
 	this->uDirectoryBlock = 0;
 	this->uDirectoryItems = 0;
 	this->uClaimed = 0;
-	this->uMapBlocks = 0;
+	this->uNotReserved = 0;
+	this->uReserved = 0;
+	this->bLinksDone = false;
+	this->uChains = 0;
 	this->uItems = 0;
 	this->uNextFree = 0;
+	this->Blocks.Forget(); //The disk may have changed.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -147,6 +154,10 @@ uint DiskChecker::Step(void)
 		case CHECKAREA_DIRECTORIES:	uResult = this->CheckDirectories(); break;
 		case CHECKAREA_LOST:		uResult = this->CheckLost(); break;
 	}
+	if(this->Blocks.Failed() && uResult != CHECK_FAILED)
+	{
+		uResult = this->MapFailed();
+	}
 
 	//Compared after reading: if nothing was written since the start, then everything that was read belongs together.
 	const uint uNow = FileSystem::GetChanges(this->sRoot);
@@ -193,6 +204,19 @@ uint DiskChecker::Fail(const char *sText)
 {
 	this->sError = sText;
 	return CHECK_FAILED;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//A piece of the map could not be read. What was found in this step is not right then, so this problem is the only one.
+uint DiskChecker::MapFailed(void)
+{
+	const uint uBlock = this->Blocks.FailedBlock();
+	this->Reset();
+	this->AddProblem(CHECKAREA_MAP, PROBLEM_NOT_FIXABLE, 0, 0, 0, 0,
+		"The block map can not be read, near block %u. Nothing else can be checked.", uBlock);
+	this->uArea = CHECKAREA_MAP;
+	return this->StopAtDamage();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -311,15 +335,16 @@ uint DiskChecker::CheckSuperBlock(void)
 			"The boot signature in the superblock is wrong, so the PC can not start from this disk.");
 	}
 
-	this->uMapBlocks = (pSB->uTotalBlocks + uEntriesPerBlock - 1) / uEntriesPerBlock;
 	this->Total.uBlockSize = pSB->uBlockSize;
 	this->Total.uTotalBlocks = pSB->uTotalBlocks;
 
-	free(this->pMap);
-	free(this->pOwners);
-	this->pMap = (uint *)malloc((size_t)this->uMapBlocks * pSB->uBlockSize);
-	this->pOwners = (uint *)calloc(pSB->uTotalBlocks, sizeof(uint));
-	if(!this->pMap || !this->pOwners)
+	//The disk can be another one since the last check.
+	free(this->pClaimed);
+	free(this->pLinked);
+	const size_t uBitmap = ((size_t)pSB->uTotalBlocks + 7) / 8;
+	this->pClaimed = (byte *)calloc(uBitmap, 1);
+	this->pLinked = (byte *)calloc(uBitmap, 1);
+	if(!this->pClaimed || !this->pLinked || !this->Blocks.Open(this->sRoot, pSB))
 	{
 		return this->Fail("There is not enough memory");
 	}
@@ -331,61 +356,30 @@ uint DiskChecker::CheckSuperBlock(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Reads one piece of the map. After the last one, looks at the values.
+//Reads one piece of the map, and counts its values. After the last one, says what was wrong.
 uint DiskChecker::CheckMap(void)
 {
-	if(this->uPosition < this->uMapBlocks)
+	if(this->uPosition < this->Blocks.PieceCount())
 	{
-		uint uCount = CHECK_BUFFER_SIZE / this->SB.uBlockSize;
-		uCount = (uCount > SFS_MAX_READ_BLOCKS) ? SFS_MAX_READ_BLOCKS : uCount;
-		uCount = (uCount > this->uMapBlocks - this->uPosition) ? this->uMapBlocks - this->uPosition : uCount;
-		if(!FileSystem::ReadBlocks(this->sRoot, this->SB.uStartingBlock + this->uPosition, uCount,
-			(byte *)this->pMap + (size_t)this->uPosition * this->SB.uBlockSize))
+		if(this->Blocks.ReadPiece(this->uPosition)) //Step() sees it if not.
 		{
-			this->AddProblem(CHECKAREA_MAP, PROBLEM_NOT_FIXABLE, 0, 0, 0, 0,
-				"The block map can not be read, near block %u. Nothing else can be checked.",
-				this->SB.uStartingBlock + this->uPosition);
-			return this->StopAtDamage();
+			const uint uFirst = this->uPosition * this->Blocks.PieceEntries();
+			const uint uLeft = this->SB.uTotalBlocks - uFirst;
+			this->CountMap(uFirst, uFirst + ((uLeft < this->Blocks.PieceEntries()) ? uLeft : this->Blocks.PieceEntries()));
+			this->uPosition++;
 		}
-		this->uPosition += uCount;
 		return CHECK_MORE;
 	}
 
-	uint uNotReserved = 0;	//Blocks of the boot area and the map itself that a file could get.
-	uint uReserved = 0;		//Other blocks that no file can get.
-	for(uint uBlock = 0; uBlock < this->SB.uTotalBlocks; uBlock++)
-	{
-		const uint uValue = this->pMap[uBlock];
-		if(uBlock < this->SB.uRootBlock)
-		{
-			uNotReserved += (uValue != SFSMAP_RESERVED);
-		}
-		else if(uValue == SFSMAP_FREE)
-		{
-			this->Total.uFreeBlocks++;
-		}
-		else if(uValue == SFSMAP_BAD)
-		{
-			this->Total.uBadBlocks++;
-		}
-		else if(uValue == SFSMAP_RESERVED)
-		{
-			uReserved += (uBlock > this->SB.uRootBlock); //The root directory is checked with the other directories.
-		}
-		else{
-			this->Total.uUsedBlocks++; //A wrong link is found with the file that has it, or with the lost blocks.
-		}
-	}
-
-	if(uNotReserved)
+	if(this->uNotReserved)
 	{
 		this->AddProblem(CHECKAREA_MAP, PROBLEM_NOT_RESERVED, 0, 0, 0, 0,
-			"%u block(s) of the boot area and the block map are not marked as reserved.", uNotReserved);
+			"%u block(s) of the boot area and the block map are not marked as reserved.", this->uNotReserved);
 	}
-	if(uReserved)
+	if(this->uReserved)
 	{
 		this->AddProblem(CHECKAREA_MAP, PROBLEM_RESERVED, 0, 0, 0, 0,
-			"%u block(s) are marked as reserved, but they are for files.", uReserved);
+			"%u block(s) are marked as reserved, but they are for files.", this->uReserved);
 	}
 	this->uArea = CHECKAREA_DIRECTORIES;
 	if(!this->AddItem(0, "", true, this->SB.uRootBlock))
@@ -400,6 +394,36 @@ uint DiskChecker::CheckMap(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The values of the blocks from uFirst to uEnd - 1, which are in memory.
+void DiskChecker::CountMap(uint uFirst, uint uEnd)
+{
+	for(uint uBlock = uFirst; uBlock < uEnd; uBlock++)
+	{
+		const uint uValue = this->Blocks.Get(uBlock);
+		if(uBlock < this->SB.uRootBlock)
+		{
+			this->uNotReserved += (uValue != SFSMAP_RESERVED);
+		}
+		else if(uValue == SFSMAP_FREE)
+		{
+			this->Total.uFreeBlocks++;
+		}
+		else if(uValue == SFSMAP_BAD)
+		{
+			this->Total.uBadBlocks++;
+		}
+		else if(uValue == SFSMAP_RESERVED)
+		{
+			this->uReserved += (uBlock > this->SB.uRootBlock); //The root directory is checked with the other directories.
+		}
+		else{
+			this->Total.uUsedBlocks++; //A wrong link is found with the file that has it, or with the lost blocks.
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 //Reads one block of a directory. The items are also the list of the directories that still have to be read.
 uint DiskChecker::CheckDirectories(void)
 {
@@ -409,6 +433,7 @@ uint DiskChecker::CheckDirectories(void)
 			if(++this->uDirectory >= this->uItems)
 			{
 				this->uArea = CHECKAREA_LOST;
+				this->uPosition = this->SB.uRootBlock;
 				return CHECK_MORE;
 			}
 		} while(!this->pItems[this->uDirectory].bDirectory);
@@ -441,7 +466,7 @@ uint DiskChecker::CheckDirectories(void)
 			this->GetPath(this->uDirectory, sPath, sizeof(sPath)), this->uPosition);
 	}
 
-	this->uPosition = this->pMap[this->uPosition]; //Only used if the directory has another block.
+	this->uPosition = this->Blocks.Get(this->uPosition); //Only used if the directory has another block.
 	this->uDirectoryBlock++;
 	return CHECK_MORE;
 }
@@ -511,7 +536,7 @@ void DiskChecker::CheckEntry(const INDEXENTRY *pEntry, uint uBlock, uint uIndex)
 	{
 		if(pEntry->uSize != 0)
 		{
-			this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_NO_BLOCKS, uItem, 0, 0, 0, "%s: the size is %u bytes, but it has no blocks.", sPath, pEntry->uSize);
+			this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_NO_BLOCKS, uItem, 0, 0, 0, "%s: the size is %llu bytes, but it has no blocks.", sPath, pEntry->uSize);
 		}
 		return;
 	}
@@ -520,11 +545,11 @@ void DiskChecker::CheckEntry(const INDEXENTRY *pEntry, uint uBlock, uint uIndex)
 		return; //With a damaged chain, the size is wrong for that reason.
 	}
 
-	const uint uNeeded = (pEntry->uSize / this->SB.uBlockSize) + ((pEntry->uSize % this->SB.uBlockSize) ? 1 : 0);
+	const ui64 uNeeded = (pEntry->uSize / this->SB.uBlockSize) + ((pEntry->uSize % this->SB.uBlockSize) ? 1 : 0);
 	const uint uBlocks = this->pItems[uItem].uBlocks;
 	if(uBlocks != uNeeded)
 	{
-		this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_SIZE, uItem, 0, 0, 0, "%s: the size is %u bytes, which needs %u block(s), but it has %u.",
+		this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_SIZE, uItem, 0, 0, 0, "%s: the size is %llu bytes, which needs %llu block(s), but it has %u.",
 			sPath, pEntry->uSize, uNeeded, uBlocks);
 	}
 }
@@ -580,20 +605,28 @@ bool DiskChecker::ClaimBlocks(uint uItem)
 			return false;
 		}
 
-		const uint uOwner = this->pOwners[uBlock];
-		const uint uNext = this->pMap[uBlock];
-		if(uOwner == uItem + 1)
+		const uint uNext = this->Blocks.Get(uBlock);
+		if(this->IsClaimed(uBlock))
 		{
-			this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_CHAIN, uItem, uBlock, uPrevious, 0,
-				"%s: its chain has no end, after %u block(s) it goes back to block %u.",
-				this->GetPath(uItem, sPath, sizeof(sPath)), pItem->uBlocks, uBlock);
-			return false;
-		}
-		if(uOwner)
-		{
-			this->AddProblem(CHECKAREA_LOST, PROBLEM_CROSSED, uItem, uBlock, uPrevious, uOwner - 1,
+			if(this->ChainHas(uItem, uBlock))
+			{
+				this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_CHAIN, uItem, uBlock, uPrevious, 0,
+					"%s: its chain has no end, after %u block(s) it goes back to block %u.",
+					this->GetPath(uItem, sPath, sizeof(sPath)), pItem->uBlocks, uBlock);
+				return false;
+			}
+			//Which one has it is only needed for a problem that is described, and can be repaired.
+			const uint uOwner = (this->uDescribed < CHECK_MAX_PROBLEMS) ? this->FindOwner(uBlock) : 0;
+			if(uOwner == CHECK_NO_ITEM)
+			{
+				this->AddProblem(CHECKAREA_DIRECTORIES, PROBLEM_CHAIN, uItem, uBlock, uPrevious, 0,
+					"%s: after %u block(s) its chain goes to block %u, which another file has.",
+					this->GetPath(uItem, sPath, sizeof(sPath)), pItem->uBlocks, uBlock);
+				return false;
+			}
+			this->AddProblem(CHECKAREA_LOST, PROBLEM_CROSSED, uItem, uBlock, uPrevious, uOwner,
 				"%s and %s are cross-linked at block %u.",
-				this->GetPath(uOwner - 1, sOther, sizeof(sOther)), this->GetPath(uItem, sPath, sizeof(sPath)), uBlock);
+				this->GetPath(uOwner, sOther, sizeof(sOther)), this->GetPath(uItem, sPath, sizeof(sPath)), uBlock);
 			return false;
 		}
 		if(uNext == SFSMAP_FREE || uNext == SFSMAP_BAD || uNext == SFSMAP_RESERVED)
@@ -605,7 +638,7 @@ bool DiskChecker::ClaimBlocks(uint uItem)
 			return false;
 		}
 
-		this->pOwners[uBlock] = uItem + 1;
+		this->SetClaimed(uBlock);
 		pItem->uBlocks++;
 		this->uClaimed++;
 		if(uNext == SFSMAP_END)
@@ -651,33 +684,48 @@ const char *DiskChecker::GetPath(uint uItem, char *sOut, uint uMaxSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Counts the blocks that are in use but that nothing has claimed.
+//Counts the blocks that are in use but that nothing has claimed, a piece of the map in each step. Then which of them start a chain:
+//	those that no other lost block links to.
 uint DiskChecker::CheckLost(void)
 {
-	for(uint uBlock = this->SB.uRootBlock; uBlock < this->SB.uTotalBlocks; uBlock++)
+	if(this->uPosition < this->SB.uTotalBlocks)
 	{
-		const uint uValue = this->pMap[uBlock];
-		if(this->IsLost(uBlock))
+		const uint uLeft = this->SB.uTotalBlocks - this->uPosition;
+		const uint uEnd = this->uPosition + ((uLeft < this->Blocks.PieceEntries()) ? uLeft : this->Blocks.PieceEntries());
+		for(uint uBlock = this->uPosition; uBlock < uEnd; uBlock++)
 		{
-			this->Total.uLostBlocks++;
-			if(this->IsFileBlock(uValue) && this->pOwners[uValue] == 0)
+			if(!this->IsLost(uBlock))
 			{
-				this->pOwners[uValue] = LOST_LINKED;
+				continue;
+			}
+			if(!this->bLinksDone)
+			{
+				const uint uValue = this->Blocks.Get(uBlock);
+				this->Total.uLostBlocks++;
+				if(this->IsFileBlock(uValue) && !this->IsClaimed(uValue))
+				{
+					this->SetLinked(uValue);
+				}
+			}
+			else{
+				this->uChains += !this->IsLinked(uBlock);
 			}
 		}
+		this->uPosition = uEnd;
+		return CHECK_MORE;
+	}
+	if(!this->bLinksDone && this->Total.uLostBlocks)
+	{
+		this->bLinksDone = true;
+		this->uPosition = this->SB.uRootBlock;
+		return CHECK_MORE;
 	}
 
 	if(this->Total.uLostBlocks)
 	{
-		//A chain starts with a lost block that no other links to.
-		uint uChains = 0;
-		for(uint uBlock = this->SB.uRootBlock; uBlock < this->SB.uTotalBlocks; uBlock++)
-		{
-			uChains += (this->IsInUse(uBlock) && this->pOwners[uBlock] == 0);
-		}
-
+		const uint uChains = this->uChains;
 		char sSize[32];
-		FriendlySize(this->Total.uLostBlocks * this->SB.uBlockSize, sSize, sizeof(sSize), 1);
+		FriendlySize((ui64)this->Total.uLostBlocks * this->SB.uBlockSize, sSize, sizeof(sSize), 1);
 		this->AddProblem(CHECKAREA_LOST, PROBLEM_LOST, 0, 0, 0, 0,
 			"%u lost block(s) in %u chain(s) (%s): they are in use, but no file or directory has them.",
 			this->Total.uLostBlocks, uChains ? uChains : 1, sSize);
@@ -693,13 +741,65 @@ uint DiskChecker::CheckLost(void)
 //Is the block part of something, also when that is lost?
 bool DiskChecker::IsInUse(uint uBlock)
 {
-	const uint uValue = this->pMap[uBlock];
+	const uint uValue = this->Blocks.Get(uBlock);
 	return uValue != SFSMAP_FREE && uValue != SFSMAP_BAD && uValue != SFSMAP_RESERVED;
 }
 
 bool DiskChecker::IsLost(uint uBlock)
 {
-	return this->IsInUse(uBlock) && (this->pOwners[uBlock] == 0 || this->pOwners[uBlock] == LOST_LINKED);
+	return this->IsInUse(uBlock) && !this->IsClaimed(uBlock);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool DiskChecker::IsClaimed(uint uBlock)
+{
+	return (this->pClaimed[uBlock >> 3] >> (uBlock & 7)) & 1;
+}
+
+void DiskChecker::SetClaimed(uint uBlock)
+{
+	this->pClaimed[uBlock >> 3] |= (byte)(1 << (uBlock & 7));
+}
+
+bool DiskChecker::IsLinked(uint uBlock)
+{
+	return (this->pLinked[uBlock >> 3] >> (uBlock & 7)) & 1;
+}
+
+void DiskChecker::SetLinked(uint uBlock)
+{
+	this->pLinked[uBlock >> 3] |= (byte)(1 << (uBlock & 7));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Does the part of the chain that the item has claimed so far have the block?
+bool DiskChecker::ChainHas(uint uItem, uint uBlock)
+{
+	uint uCurrent = this->pItems[uItem].uFirstBlock;
+	for(uint uCount = 0; uCount < this->pItems[uItem].uBlocks; uCount++)
+	{
+		if(uCurrent == uBlock)
+		{
+			return true;
+		}
+		uCurrent = this->Blocks.Get(uCurrent);
+	}
+	return false;
+}
+
+//The item that has claimed a block, or CHECK_NO_ITEM. Follows all chains, so it is only for blocks of problems.
+uint DiskChecker::FindOwner(uint uBlock)
+{
+	for(uint uItem = 0; uItem < this->uItems; uItem++)
+	{
+		if(this->ChainHas(uItem, uBlock))
+		{
+			return uItem;
+		}
+	}
+	return CHECK_NO_ITEM;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -716,14 +816,14 @@ void DiskChecker::CheckBadBlocks(void)
 				"Block %u can not be read. It is part of the %s, which can not move. Save your files on another disk.", uBlock,
 				(uBlock == this->SB.uRootBlock) ? "root directory" : "boot area or the block map");
 		}
-		else if(this->pMap[uBlock] == SFSMAP_BAD)
+		else if(this->Blocks.Get(uBlock) == SFSMAP_BAD)
 		{
 			continue; //Nothing uses it.
 		}
-		else if(this->IsInUse(uBlock) && !this->IsLost(uBlock))
+		else if(this->IsInUse(uBlock) && !this->IsLost(uBlock) && this->FindOwner(uBlock) != CHECK_NO_ITEM)
 		{
 			char sPath[PATH_SIZE];
-			const uint uItem = this->pOwners[uBlock] - 1;
+			const uint uItem = this->FindOwner(uBlock);
 			this->AddProblem(CHECKAREA_SURFACE, PROBLEM_BAD_BLOCK, uItem, uBlock, 0, 0, "Block %u can not be read. It is part of %s.",
 				uBlock, this->GetPath(uItem, sPath, sizeof(sPath)));
 		}
@@ -759,7 +859,12 @@ const char *DiskChecker::Root(void)
 
 uint DiskChecker::BlockState(uint uBlock)
 {
-	return this->pMap[uBlock];
+	return this->Blocks.Get(uBlock);
+}
+
+BlockMap *DiskChecker::Map(void)
+{
+	return &this->Blocks;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -772,11 +877,6 @@ uint DiskChecker::ItemCount(void)
 const CHECKITEM *DiskChecker::GetItem(uint uItem)
 {
 	return &this->pItems[uItem];
-}
-
-uint DiskChecker::BlockOwner(uint uBlock)
-{
-	return this->pOwners[uBlock];
 }
 
 uint DiskChecker::RootBlock(void)
@@ -817,11 +917,11 @@ uint DiskChecker::Percent(void)
 		case CHECKAREA_SUPERBLOCK:
 			return 0;
 		case CHECKAREA_MAP:
-			return (uint)((ui64)this->uPosition * 30 / this->uMapBlocks);
+			return (uint)((ui64)this->uPosition * 30 / this->Blocks.PieceCount());
 		case CHECKAREA_DIRECTORIES:
 			return 30 + (this->Total.uUsedBlocks ? (uint)((ui64)this->uClaimed * 65 / this->Total.uUsedBlocks) : 0);
 		case CHECKAREA_LOST:
-			return 95;
+			return 95 + (uint)((ui64)this->uPosition * 2 / this->SB.uTotalBlocks) + (this->bLinksDone ? 2 : 0);
 	}
 	return 100;
 }

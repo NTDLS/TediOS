@@ -472,7 +472,7 @@ void FileManager::DrawStatus(void)
 	char sSize[32];
 	int iDirectories = 0;
 	int iSelected = 0;
-	uint uSelectedBytes = 0;
+	ui64 uSelectedBytes = 0;
 	for(int iItem = 0; iItem < this->iItemCount; iItem++)
 	{
 		const LISTITEM *pItem = &this->pItems[iItem];

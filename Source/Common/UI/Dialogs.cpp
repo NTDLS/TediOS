@@ -353,7 +353,7 @@ bool Dialogs::InputText(const char *sTitle, const char *sPrompt, char *sInOut, i
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Displays how far a long operation is. Does not wait, see Cancelled().
-void Dialogs::ShowProgress(const char *sTitle, const char *sText, uint uDone, uint uTotal)
+void Dialogs::ShowProgress(const char *sTitle, const char *sText, ui64 uDone, ui64 uTotal)
 {
 	const int iHeight = DIALOG_TITLE + DIALOG_MARGIN + UI_ROW_HEIGHT * 3 + 8 + DIALOG_MARGIN;
 	const int iX = (this->pScreen->Width() - DIALOG_WIDTH) / 2;
@@ -361,12 +361,11 @@ void Dialogs::ShowProgress(const char *sTitle, const char *sText, uint uDone, ui
 	const int iBarWidth = DIALOG_WIDTH - 2 * DIALOG_MARGIN;
 	const int iTop = iY + DIALOG_TITLE + DIALOG_MARGIN;
 
-	//Without floating point: uDone can be large, so scale it down first.
+	//Without floating point: 64 bits hold the product as long as the sizes are below 2^52.
 	int iFilled = 0;
 	if(uTotal > 0)
 	{
-		const uint uScale = (uTotal > 0x00FFFFFFu) ? 256 : 1;
-		iFilled = (int)((uDone / uScale) * (uint)iBarWidth / ((uTotal / uScale) ? (uTotal / uScale) : 1));
+		iFilled = (int)(((uDone < uTotal) ? uDone : uTotal) * (ui64)iBarWidth / uTotal);
 		iFilled = (iFilled > iBarWidth) ? iBarWidth : iFilled;
 	}
 

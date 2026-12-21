@@ -120,6 +120,11 @@ void CommandShell::RunStartupFile(void)
 	{
 		return;
 	}
+	if(Info.uSize > STARTUP_MAX_SIZE)
+	{
+		printf("%s is too large: at most %u KB.\n", STARTUP_FILE, STARTUP_MAX_SIZE / 1024);
+		return;
+	}
 
 	char *pText = (char *)calloc(Info.uSize + 1, 1);
 	File Input;
@@ -132,7 +137,7 @@ void CommandShell::RunStartupFile(void)
 		}
 		return;
 	}
-	const uint uRead = Input.Read(pText, Info.uSize);
+	const uint uRead = Input.Read(pText, (uint)Info.uSize);
 	Input.Close();
 	pText[(uRead == FILE_ERROR) ? 0 : uRead] = '\0';
 

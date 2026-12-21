@@ -308,7 +308,7 @@ uint CDFileSystem::OpenFile(const char *sPath, uint uMode)
 {
 	CDENTRY Entry;
 
-	if(uMode != FILE_READ)
+	if((uMode & ~FILE_SHARED) != FILE_READ) //Everybody can read the same file.
 	{
 		return this->Fail((uMode & FILE_WRITE) ? SFSERROR_READ_ONLY : SFSERROR_INVALID_PARAMETER);
 	}
@@ -380,7 +380,7 @@ void CDFileSystem::CloseAllFiles(uint uProcess)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool CDFileSystem::SeekFile(uint uHandle, uint uPosition)
+bool CDFileSystem::SeekFile(uint uHandle, ui64 uPosition)
 {
 	this->uLastError = SFSERROR_NONE;
 
@@ -398,6 +398,16 @@ bool CDFileSystem::SeekFile(uint uHandle, uint uPosition)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+ui64 CDFileSystem::GetFileSize(uint uHandle)
+{
+	this->uLastError = SFSERROR_NONE;
+
+	CDFILEHANDLE *pFile = this->GetHandle(uHandle);
+	return pFile ? pFile->uSize : FILE_NO_SIZE;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Returns the number of bytes read, 0 at the end of the file, or FILE_ERROR.
 uint CDFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 {
@@ -410,14 +420,14 @@ uint CDFileSystem::ReadFile(uint uHandle, void *pOut, uint uBytes)
 	}
 	if(uBytes > pFile->uSize - pFile->uPosition)
 	{
-		uBytes = pFile->uSize - pFile->uPosition;
+		uBytes = (uint)(pFile->uSize - pFile->uPosition);
 	}
 
 	uint uDone = 0;
 	while(uDone < uBytes)
 	{
-		const uint uSector = pFile->uSector + (pFile->uPosition / CD_SECTOR_SIZE);
-		const uint uOffset = pFile->uPosition % CD_SECTOR_SIZE;
+		const uint uSector = pFile->uSector + (uint)(pFile->uPosition / CD_SECTOR_SIZE);
+		const uint uOffset = (uint)(pFile->uPosition % CD_SECTOR_SIZE);
 		byte *pTarget = ((byte *)pOut) + uDone;
 		uint uPart;
 

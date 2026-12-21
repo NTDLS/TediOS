@@ -17,6 +17,27 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Writes uValue as hexadecimal digits, returns the length.
+//Digits of a 64-bit number, in any base up to 16.
+static void Int64ToText(ui64 uValue, bool bNegative, uint uBase, bool bUpperCase, char *sOut)
+{
+	const char *sDigits = bUpperCase ? "0123456789ABCDEF" : "0123456789abcdef";
+	char sReversed[24];
+	int iCount = 0;
+	do {
+		sReversed[iCount++] = sDigits[uValue % uBase];
+		uValue /= uBase;
+	} while(uValue);
+	if(bNegative)
+	{
+		*sOut++ = '-';
+	}
+	while(iCount > 0)
+	{
+		*sOut++ = sReversed[--iCount];
+	}
+	*sOut = '\0';
+}
+
 static int HexToText(uint uValue, char *sOut, bool bUpperCase)
 {
 	const char *sDigits = bUpperCase ? "0123456789ABCDEF" : "0123456789abcdef";
@@ -82,7 +103,7 @@ static void AddText(TEXTOUTPUT *pOut, const char *sText)
 
 	Supports: %s %c %d %l %u %x %X %p %f %%
 	%.2f sets the number of decimal places (15 at most). %8u and %08u set the minimum width of a number, also for %d, %x
-	and %X.
+	and %X. %llu, %lld and %llx (or with one l) take 64 bits, like ui64.
 */
 static void AddPadded(TEXTOUTPUT *pOut, const char *sValue, int iMinWidth, char cPadWith)
 {
@@ -141,7 +162,23 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 			iMinWidth = (iMinWidth * 10) + (*sFormat - '0');
 		}
 
+		bool b64 = false; //%ll and %l before d, u, x or X.
+		if(sFormat[0] == 'l' && (sFormat[1] == 'l' || sFormat[1] == 'd' || sFormat[1] == 'u' || sFormat[1] == 'x' || sFormat[1] == 'X'))
+		{
+			b64 = true;
+			sFormat += (sFormat[1] == 'l') ? 2 : 1;
+		}
+
 		char sValue[_CVTBUFSIZE]; //Large enough for any number.
+		if(b64 && (*sFormat == 'd' || *sFormat == 'u' || *sFormat == 'x' || *sFormat == 'X'))
+		{
+			const ui64 uValue = va_arg(args, ui64);
+			const bool bNegative = *sFormat == 'd' && (si64)uValue < 0;
+			const uint uBase = (*sFormat == 'x' || *sFormat == 'X') ? 16 : 10;
+			Int64ToText(bNegative ? (ui64)(-(si64)uValue) : uValue, bNegative, uBase, *sFormat == 'X', sValue);
+			AddPadded(&Out, sValue, iMinWidth, cPadWith);
+			continue;
+		}
 		switch(*sFormat)
 		{
 			case '%':

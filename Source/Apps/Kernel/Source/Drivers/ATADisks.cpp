@@ -94,6 +94,40 @@ bool ATADisks::Transfer(word uChannel, uchar uDisk, uint uiLBAAddress, uint uSec
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Only past ATA_LBA28_SECTORS: older disks do not know LBA48, and for the others it is the same below that.
+bool ATADisks::UseLba48(word uChannel, uchar uDisk, uint uStartSector, uchar SectorCount)
+{
+	return this->bLba48[uChannel & 1][uDisk & 1] && (ui64)uStartSector + SectorCount > ATA_LBA28_SECTORS;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Selects the disk in LBA mode and gives it the first sector and the count, for the command that comes next. With LBA48, each port
+//	takes two bytes, the high one first. Sectors have 32 bits here, so the two highest bytes are 0.
+bool ATADisks::SelectSectors(word Base, uchar uDisk, uint uStartSector, uchar SectorCount, bool bLba48)
+{
+	outportb(Base + PORT_ATA_HEAD, bLba48 ? (0x40 | (uDisk << 4)) : (0xE0 | (uDisk << 4) | ((uStartSector >> 24) & 0x0F)));
+	this->ShortDelay(Base);
+	if(!this->StatusWait(Base, ATA_STATUS_DRDY))
+	{
+		return false;
+	}
+
+	outportb(Base + PORT_ATA_ERROR, 0x00);
+	if(bLba48)
+	{
+		outportb(Base + PORT_ATA_SECCOUNT, 0);
+		outportb(Base + PORT_ATA_SECSTART, (uchar)(uStartSector >> 24));
+		outportb(Base + PORT_ATA_CYL_LO, 0);
+		outportb(Base + PORT_ATA_CYL_HI, 0);
+	}
+	outportb(Base + PORT_ATA_SECCOUNT, SectorCount);
+	outportb(Base + PORT_ATA_SECSTART, (uchar)uStartSector);
+	outportb(Base + PORT_ATA_CYL_LO, (uchar)((uStartSector >> 8) & 0xFF));
+	outportb(Base + PORT_ATA_CYL_HI, (uchar)((uStartSector >> 16) & 0xFF));
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //At most IDE_DMA_SECTORS, through the buffer of IDE.
 bool ATADisks::DmaTransfer(word uChannel, uchar uDisk, uint uiLBAAddress, uchar SectorCount, ushort *pOut,
 	const ushort *pIn, bool bWrite)
@@ -106,9 +140,8 @@ bool ATADisks::DmaTransfer(word uChannel, uchar uDisk, uint uiLBAAddress, uchar 
 	{
 		return false;
 	}
-	outportb(Base + PORT_ATA_HEAD, 0xE0 | (uDisk << 4) | ((uiLBAAddress >> 24) & 0x0F));
-	this->ShortDelay(Base);
-	if(!this->StatusWait(Base, ATA_STATUS_DRDY))
+	const bool bLba48 = this->UseLba48(uChannel, uDisk, uiLBAAddress, SectorCount);
+	if(!this->SelectSectors(Base, uDisk, uiLBAAddress, SectorCount, bLba48))
 	{
 		return false;
 	}
@@ -123,12 +156,8 @@ bool ATADisks::DmaTransfer(word uChannel, uchar uDisk, uint uiLBAAddress, uchar 
 			memset(pBuffer, 0, uBytes);
 		}
 	}
-	outportb(Base + PORT_ATA_ERROR, 0x00);
-	outportb(Base + PORT_ATA_SECCOUNT, SectorCount);
-	outportb(Base + PORT_ATA_SECSTART, (uchar)uiLBAAddress);
-	outportb(Base + PORT_ATA_CYL_LO, (uchar)((uiLBAAddress>>8)&0xFF));
-	outportb(Base + PORT_ATA_CYL_HI, (uchar)((uiLBAAddress>>16)&0xFF));
-	if(!IDE::DmaCommand(uChannel, bWrite ? ATA_WRITE_DMA : ATA_READ_DMA, bWrite, uBytes))
+	const uchar uCommand = bLba48 ? (bWrite ? ATA_WRITE_DMA_EXT : ATA_READ_DMA_EXT) : (bWrite ? ATA_WRITE_DMA : ATA_READ_DMA);
+	if(!IDE::DmaCommand(uChannel, uCommand, bWrite, uBytes))
 	{
 		return false;
 	}
@@ -151,20 +180,15 @@ bool ATADisks::PioTransfer(word uChannel, uchar uDisk, uint uiLBAAddress, uchar 
 		return false;
 	}
 
-	//----( Get the drive, the Upperbits of the sector and put the drive in LBA mode ) ----
-	//Send the drive indicator, some magic bits, and highest 4 bits of the block address:
-	outportb(Base + PORT_ATA_HEAD, 0xE0 | (uDisk << 4) | ((uiLBAAddress >> 24) & 0x0F));
-	this->ShortDelay(Base);
-	if(!this->StatusWait(Base, ATA_STATUS_DRDY))
+	const bool bLba48 = this->UseLba48(uChannel, uDisk, uiLBAAddress, SectorCount);
+	if(!this->SelectSectors(Base, uDisk, uiLBAAddress, SectorCount, bLba48))
 	{
 		return false;
 	}
-
-	outportb(Base + PORT_ATA_ERROR, 0x00);
-	outportb(Base + PORT_ATA_SECCOUNT, SectorCount);
-	outportb(Base + PORT_ATA_SECSTART, (uchar)uiLBAAddress);
-	outportb(Base + PORT_ATA_CYL_LO, (uchar)((uiLBAAddress>>8)&0xFF));
-	outportb(Base + PORT_ATA_CYL_HI, (uchar)((uiLBAAddress>>16)&0xFF));
+	if(bLba48)
+	{
+		uCommand = (uCommand == ATA_READ_WITH_RETRY) ? ATA_READ_EXT : ATA_WRITE_EXT;
+	}
 	outportb(Base + PORT_ATA_COMMAND, uCommand);
 
 	for(uint uSector = 0; uSector < SectorCount; uSector++)
@@ -268,8 +292,20 @@ bool ATADisks::GetDiskInfo(word uChannel, uchar uDisk, ATADISKINFO *pATADI)
 	pATADI->uSectorsPerTrack = pwData[6];
 	pATADI->uCylinders = pwData[1];
 	pATADI->uBytesPerSector = pwData[5];
-	pATADI->uCapacity = pATADI->uCylinders * pATADI->uHeads * pATADI->uSectorsPerTrack * SECTOR_SIZE;
-	pATADI->uSectors = pATADI->uCylinders * pATADI->uHeads * pATADI->uSectorsPerTrack;
+	//The size: words 60 and 61 with LBA, 100 to 103 with LBA48. The cylinders, heads and sectors only reach 8 GB.
+	uint uSectors = pATADI->uCylinders * pATADI->uHeads * pATADI->uSectorsPerTrack;
+	if(pwData[49] & 0x0200)
+	{
+		uSectors = (uint)pwData[60] | ((uint)pwData[61] << 16);
+	}
+	this->bLba48[uChannel & 1][uDisk & 1] = (pwData[83] & 0x0400) != 0;
+	if(this->bLba48[uChannel & 1][uDisk & 1])
+	{
+		const ui64 uLba48 = (ui64)pwData[100] | ((ui64)pwData[101] << 16) | ((ui64)pwData[102] << 32) | ((ui64)pwData[103] << 48);
+		uSectors = (uLba48 > 0xFFFFFFFFull) ? 0xFFFFFFFFu : (uint)uLba48; //Sectors have 32 bits: the first 2 TB.
+	}
+	pATADI->uSectors = uSectors;
+	pATADI->uCapacity = (ui64)uSectors * SECTOR_SIZE;
 
 	strcpy(pATADI->sModel, this->WordToText(pwData, 27, 46));
 	CleanWhiteSpaces(pATADI->sModel);

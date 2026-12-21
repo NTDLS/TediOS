@@ -411,7 +411,7 @@ bool Editor::LoadFile(const char *sPath, bool bNewIfMissing)
 	{
 		while(uRead < Info.uSize)
 		{
-			const uint uBytes = Input.Read(pBuffer + uRead, Info.uSize - uRead);
+			const uint uBytes = Input.Read(pBuffer + uRead, (uint)(Info.uSize - uRead));
 			if(uBytes == 0 || uBytes == FILE_ERROR)
 			{
 				break;
@@ -431,7 +431,7 @@ bool Editor::LoadFile(const char *sPath, bool bNewIfMissing)
 		snprintf(sText, sizeof(sText), "%s could not be read: %s.", sPath, FileSystem::LastErrorText());
 		this->UI.Message("Open", sText);
 	}
-	else if(!this->Doc.SetText(pBuffer, Info.uSize))
+	else if(!this->Doc.SetText(pBuffer, (int)Info.uSize))
 	{
 		this->Doc.SetText("", 0);
 		this->sPath[0] = '\0';

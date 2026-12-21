@@ -54,7 +54,7 @@ static bool ReadSettings(NETWORKSETTINGS *pOut)
 	static char sText[NETWORK_SETTINGS_SIZE + 4];
 	memset(sText, 0, sizeof(sText));
 	File Settings(NETWORK_SETTINGS_FILE, FILE_READ);
-	if(Info.uSize > NETWORK_SETTINGS_SIZE || !Settings.IsOpen() || Settings.Read(sText, Info.uSize) != Info.uSize)
+	if(Info.uSize > NETWORK_SETTINGS_SIZE || !Settings.IsOpen() || Settings.Read(sText, (uint)Info.uSize) != Info.uSize)
 	{
 		pOut->sError = "the file could not be read";
 	}
