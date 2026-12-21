@@ -10,6 +10,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | [Libraries](Libraries.md) | The files of applications and libraries, and how processes share libraries |
 | [Scheduler](Scheduler-Design.md) | Threads, processes, waiting, and several CPUs |
 | [Simple File System](SFS-Format.md) | The format of the disks |
+| [Write cache](DiskCache.md) | What is written to the disks waits in memory, `System\IOCache.yaml`, and syncing |
 | [Networking](Networking.md) | The network cards and TCP/IP |
 | [Hyper-V and shutting down](HyperV.md) | The mouse, heartbeat and shutdown of Hyper-V, and the power button |
 | [Forms: how it works](../Forms/Design.md) | Desktops and windows |
@@ -40,6 +41,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | | `SerialPort` | COM1 and COM2, and the log |
 | | `IDE`, `ATADisks`, `CDDrive`, `BiosDisks`, `PCI` | Disks |
 | `FileSystems` | `SimpleFileSystem`, `CDFileSystem`, `FileManager` | Disks of TediOS, CDs, and the one that picks between them by the letter |
+| | `DiskCache` | The [write cache](DiskCache.md) under the file system |
 | `HyperV` | `VMBus`, `Integration`, `SyntheticMouse` | See [Hyper-V](HyperV.md) |
 | `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
 | `Desktop` | `Desktops` | Windows of several processes on one screen |
@@ -141,6 +143,7 @@ memory is used again.
 | `MAX_GRAPHICS_MODES` | `Drivers/GraphicsScreen.h` | 48 | Screen sizes that are listed |
 | `ATA_TIMEOUT`, `CD_TIMEOUT` | `Drivers` | 2000, 10000 | Milliseconds to wait for a disk or a CD |
 | `SFS_CACHE_BLOCKS` | `FileSystems/SimpleFileSystem.h` | 32 | Blocks of directories and of the map that stay in memory |
+| `IOCACHE_DIRECT_BYTES`, `IOCACHE_RUN_SECTORS` | `FileSystems/DiskCache.h` | 256 KB, 256 | Writes that skip the [write cache](DiskCache.md), and the most it writes at once |
 | `BIOSDISK_MAX_DISKS` | `Drivers/BiosDisks.h` | 8 | Disks that are used through the BIOS |
 | `CACHE_LINES`, `LINE_SECTORS` | `Drivers/BiosDisks.cpp` | 64, 16 | Their cache: 512 KB |
 

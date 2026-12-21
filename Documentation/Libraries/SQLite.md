@@ -132,8 +132,9 @@ mutexes, which are those of TediOS. `SQLITE_THREADSAFE` is 1. Databases can be a
 
 ### When the power goes out
 
-TediOS writes to the disk before a write returns, so `xSync()` has nothing to do: what SQLite wrote is on the disk. When the power goes out in the
-middle of a transaction, the journal is still there. The next connection that opens the database finds it, and puts the database back as it was
+The kernel has a [write cache](../Kernel/DiskCache.md), so `xSync()` calls `SYS_FILE_SYNC`, which returns when what SQLite wrote is on the disk.
+SQLite does that before it changes the database and at the end of each transaction, so a committed transaction is never lost. When the power
+goes out in the middle of a transaction, the journal is still there. The next connection that opens the database finds it, and puts the database back as it was
 before the transaction. Then the journal is gone.
 
 `sqltest power C:\Power.db` commits transactions until it is stopped. Turning off a virtual machine while it runs, and starting it again, must give
@@ -194,17 +195,49 @@ The results in Hyper-V with 4 CPUs and 256 MB, all without a problem:
 
 | Test | Result |
 |---|---|
-| `speed` | 44 commits per second with the journal file (`DELETE`, the default), 46 with `TRUNCATE`, 32 with `PERSIST`, 302 with `MEMORY`, 260 with `OFF`. 3961 reads per second. The journal file costs the time: each write goes to the disk before it returns |
+| `speed` | 163 commits per second with the journal file (`DELETE`, the default), 141 with `TRUNCATE`, 163 with `PERSIST`, 574 with `MEMORY`, 598 with `OFF`. 169,277 reads per second. See [Speed](#speed) |
 | `bank 240 6 3` | 18 threads for 4 minutes: 1258 transactions, 419 checks while they ran, none wrong. With one thread it does 9 transactions a second, with 18 threads 6 |
 | `bank 240 6 2 kill` | 81 processes killed in the middle of their work in 4 minutes, none wrong |
 | `bank 90 3 4 shared` | Two threads of each process on one connection, none wrong |
-| Power | `bank 900 4 3` turned off 6 times at random moments and started again: each time the next connection undid the transaction that the journal held, the money and `integrity_check` were right, and scandisk found nothing. A rerun after a fix of the test itself is still to do |
+| Power | `bank 900 4 3` turned off 6 times at random moments and started again: each time the next connection undid the transaction that the journal held, the money and `integrity_check` were right, and scandisk found nothing. With the write cache, 3 more times, also after a fix of the test itself: the same |
 | `leaks` | After 100 rounds SQLite has 0 bytes left, and neither the heap of the process nor the memory of the kernel grew |
 | `fuzz 240` | 194,526 statements, 29,859 expressions checked, 51 damaged files, no crash |
 | `full C:\` | `SQLITE_FULL` on a 64 MB disk, everything committed was there, and scandisk found nothing |
 
-Writing a lot of data at once is slow: 2 MB a second with pages of 4 KB, because each page is a write that goes to the disk at once.
-Filling a database with 5 GB, as `large` does, takes about 45 minutes. A small change to a large database is as fast as to a small one.
+With the write cache, `sqlstress 20` passed all 60 checks, and `sqltest` all 278, in 9.5 seconds instead of 22.5.
+
+### Speed
+
+Each write to a disk is a command that takes about as long for 512 bytes as for 64 KB. Two things make SQLite write fewer of them:
+
+- Pages of 64 KB: `SQLITE_DEFAULT_PAGE_SIZE` is 65536 in `SQLite.c`. `PRAGMA page_size = 4096` before the first table still makes a database
+  with small pages.
+- The [write cache](../Kernel/DiskCache.md) of the kernel, which puts many pieces in one command.
+
+`sqlstress speed` in Hyper-V, at each step:
+
+| | Pages of 4 KB, no cache | Pages of 64 KB | And the cache |
+|---|---|---|---|
+| Commits per second, `DELETE` | 42 | 58 | 163 |
+| Commits per second, `MEMORY` | 282 | 473 | 574 |
+| Reads per second, each a transaction | 4,165 | 4,145 | 169,277 |
+| 16 MB in one transaction, pages of 4 KB | 2.2 MB/s | 3.2 MB/s | 14.9 MB/s |
+| 16 MB in one transaction, pages of 64 KB | 28 MB/s | 35 MB/s | 84 MB/s |
+
+So filling a database with 5 GB, as `large` does, should take about a minute instead of 45, which is still to be measured. A small change to a large database is as fast as to a small one.
+The numbers change by about 30% from one run to the next.
+
+`iostress [directory] [MB]` measures files without and with the cache, and checks everything that it reads back:
+
+| 16 MB file on C: | Without cache | With cache |
+|---|---|---|
+| Write, pieces of 512 bytes | 319 KB/s | 2,333 KB/s |
+| Write, pieces of 4 KB | 2,544 KB/s | 18,788 KB/s |
+| Write, pieces of 64 KB | 38 MB/s | 72 MB/s |
+| Write, pieces of 1 MB | 79 MB/s | 115 MB/s |
+| Random writes of 4 KB | 794 / s | 3,405 / s |
+| Write 4 KB and sync | 582 / s | 593 / s |
+| Make a file of 4 KB | 450 / s | 2,380 / s |
 
 ## A newer version
 

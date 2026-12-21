@@ -68,6 +68,7 @@ extern "C" int ApplicationMain(void)
 | `SetSize(uSize)` | Makes the file smaller: what is after that is gone. Needs `FILE_WRITE` |
 | `Size()` | How large it is now, also after another handle changed it. `FILE_NO_SIZE` when it is not open |
 | `Lock(uStart, uLength, uMode, uTimeout)` | [Locks bytes](#sharing-a-file), or unlocks them. `false` when another handle still has a lock there after `uTimeout` ms (default 0: it does not wait) |
+| `Sync()` | Returns when what was written is on the disk. Without it, the [write cache](../Kernel/DiskCache.md) writes it within 2 seconds. For what must survive the power going out, like the end of a transaction |
 
 | Mode | Meaning |
 |---|---|
@@ -142,6 +143,8 @@ Data.Lock(0, 1, FILE_LOCK_NONE);
 | `LastError()`, `LastErrorText()`, `ErrorText(uError)` | Why the last call failed, see [Errors](#errors) |
 | `ListDisks(pOut, uMaxCount)` | All disks with a letter, as `SYSDISKINFO`. Returns how many |
 | `GetFreeSpace(sPath, &uBytes)` | The free space of the disk of a path |
+| `Sync(sPath)` | Returns when what was written to the disk of a path is on it. NULL: all disks |
+| `GetCache(&Info)`, `SetCache(&Settings)` | The [write cache](../Kernel/DiskCache.md): its settings and counters, and new settings until the system restarts |
 | `GetDisk(sPath, &Info)`, `FormatDisk(...)`, `WriteBootCode(...)` | See [Disks](Disks.md) |
 
 While a directory is read, do not make or delete files in it: collect the names first.
