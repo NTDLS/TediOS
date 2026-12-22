@@ -2,14 +2,14 @@
 
 ## Rules for kernel code
 
-- **Kernel code has the kernel lock, and is never interrupted by another thread.** Threads only switch where one waits, and on the way
-  back to a process. So data needs no lock, unless the code waits while it uses it.
-- **Code for files and disks does not have the kernel lock**, only `gStorageLock`. It must not use other parts of the kernel, except memory, the scheduler,
-  the serial log, the clock and the BIOS calls. The same is true for the network and `gNetworkLock`. See
-  [Kernel on every CPU](Multi-CPU-Kernel-Design.md#storage).
-- **Code that waits can come back to another world.** Another process may have made the same system call meanwhile. Keep a `MUTEX` for that:
-  `MutexGuard Guard(&gStorageLock);`. Everything about disks and files needs `gStorageLock`, and ping, DNS and DHCP `gNetQuestionLock`.
-- **Interrupt handlers can come at any time.** Data that they share needs `Irq_Save()` and `Irq_Restore()` around it. A handler never waits: it
+- **Other CPUs run kernel code at the same time.** All data that more than one thread can use needs a lock. On its own CPU, kernel code is never interrupted by another thread.
+- **Take the lock of the part that you change**, with `MutexGuard Guard(&gStorageLock);`: `gStorageLock` for disks and files, `gNetworkLock` for the network, `gDisplayLock` for the screen, desktops and
+  windows, `gPipesLock` for pipes, `PROCESS::Lock` for the memory and the variables of a process. A `MUTEX` is for code that may wait. A `KLOCK` is for a few instructions, and for data that an interrupt
+  handler uses.
+- **Take locks in their order**, which is in `Locks.h`. The other way around, two threads wait for each other forever. The kernel stops with a message for a wrong `KLOCK`, but not for a wrong `MUTEX`. See
+  [The order of the locks](Multi-CPU-Kernel-Design.md#the-order-of-the-locks).
+- **Code that waits can come back to another world.** `Scheduler::Wait()` keeps the `MUTEX`es of the thread. Code that gives one back to wait has to check everything again.
+- **Interrupt handlers can come at any time.** Data that they share needs a `KLOCK`: turning interrupts off only keeps out the ones of this CPU. A handler never waits: it
   wakes a queue with `Scheduler::WakeAll()`.
 - **Never wait in a loop.** Use `Scheduler::Wait()` on a `WAITQUEUE`, or `Scheduler::Sleep()`. [Scheduler](Scheduler-Design.md#waiting) has the
   pattern. `Delay()` is only for microseconds that a device needs.
@@ -41,7 +41,7 @@
    	break;
    ```
 
-   Calls for disks and files are behind `gStorageLock`, with the others.
+   Calls for disks and files have `gStorageLock` already, and those for the network `gNetworkLock`. For all others, the function that does the work takes the lock that it needs.
 
 3. **`Source/Common/Application/API`**: add a function to the header where a programmer would look for it, and its source:
 
@@ -104,6 +104,7 @@ Commands are in `Source/Apps/Shell`, see [The shell](../Guide/Shell.md#in-the-so
 ## Testing
 
 - `Serial->Log()` writes to the [log](../Guide/Running.md#the-log), also where nothing can be displayed.
+- `procstress` starts, kills and crashes processes from many threads, and `iostress` and `sqlstress` use the files. Run them after every change of the kernel.
 - Test with one and with several CPUs: `Emulators\HyperV\Run.bat --cpus 1`, and without.
 - `ps` before and after displays threads and memory that were not freed. `memory` does too.
 - `wintest`, `vidtest` and `formtest` test the desktop, graphics and forms. `hashcol` keeps every CPU busy.

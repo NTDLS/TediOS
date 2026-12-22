@@ -189,7 +189,12 @@ void BreakConsole(VCONSOLE *pConsole, uint uActive)
 		pProcess = pConsole->pForeground;
 	}
 	pConsole->bBreak = true; //Before the waits end: their threads look at it.
-	InterruptProcess(pProcess); //For the network, a key or a timeout.
+	//For the network, a key or a timeout. The ones that run it are on the same console, so CTRL+C is for them too: the thread that ran it waits for
+	//	its end, but others can be waiting for something else.
+	for(; pProcess && pProcess->pConsole == pConsole; pProcess = pProcess->pParent)
+	{
+		InterruptProcess(pProcess);
+	}
 	KLock_Release(&gProcessLock, uFlags);
 }
 

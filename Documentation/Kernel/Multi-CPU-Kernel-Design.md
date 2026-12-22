@@ -1,6 +1,6 @@
 # Kernel on every CPU: design
 
-Status: layers 1 and 2 are built, and of layer 3 the scheduler, the memory, the storage and the network: see "Layer 3: what is built". The rest is design. Before this, the
+Status: all three layers are built, see "Layer 3: what is built". No system call has the big kernel lock anymore. Spreading the interrupts is design. Before this, the
 kernel code ran on the first CPU only. This document describes how to let it run on all of them, and then how to spread the interrupts of the devices, which is
 what the I/O APIC work was preparing. "Why it is hard" is about the kernel as it was then.
 
@@ -59,15 +59,14 @@ The BKL is split, one subsystem at a time, in the order of contention. Each step
 
 | Order | Subsystem | Lock | Why this order |
 |---|---|---|---|
-| 1 | **Done:** heap (page tables are changed under the BKL) | `gMemoryLock` | Everything allocates, so it is the first contention |
-| 2 | Console and graphics | one per virtual console | Applications that print and draw at the same time |
+| 1 | **Done:** heap | `gMemoryLock`, and `PROCESS::Lock` for the page tables | Everything allocates, so it is the first contention |
+| 2 | **Done:** console, graphics, desktop and input | one per console for its text, `gDisplayLock` for the screen | Applications that print and draw at the same time |
 | 3 | **Done:** files, the disk cache and the disk drivers | one for all of it: `gStorageLock` | Disk-heavy applications |
 | 4 | **Done:** the IDE handler | none needed, see below | It runs without the BKL |
 | 5 | **Done:** network | one for all of it: `gNetworkLock` | The thread already separates the handler from the work |
-| 6 | Pipes, process list, loader | per object | Last: rarely contended |
+| 6 | **Done:** pipes, process list, loader | `gPipesLock`, one `KLOCK` for the list, one lock per process | Last: rarely contended |
 
-The order of the locks (outer to inner) is fixed: scheduler, process list, files, cache, disks (`IDE`), network, memory, console, with the innermost being
-the memory heap and the serial log. Never the other way around.
+The order of the locks (outer to inner) is fixed, and is in `Locks.h`. Never the other way around. See [The order of the locks](#the-order-of-the-locks).
 
 A driver handler shares data with its thread, so the driver lock is taken **with interrupts off** (`KLock_Acquire()`) on both sides. This is the one rule drivers
 get, and it is the same as today's `Irq_Save()`, only now it also keeps the other CPUs out.
@@ -135,8 +134,7 @@ This is the layer the I/O APIC is for. It only makes sense after layer 3 has spl
    - **No kernel thread is tied to the first CPU anymore.** The kernel queue only holds pinned threads. The timer alarm is the first CPU's: other CPUs ask it by an interrupt
      (`APIC_ALARM_VECTOR`).
    - **The interrupts that other CPUs wait for do not take the lock:** the flush, the stop, the wake, the timers of the other CPUs.
-3. Layer 3, one row of the table at a time. **Done:** the scheduler, the memory, the storage and the network (below). **To do:** the console and graphics, and the pipes,
-   processes and loader.
+3. **Done:** layer 3, one row of the table at a time (below).
 4. `IoApic::SetTarget()`, the vector allocator, the counters, the round robin policy (spreading).
 5. MSI-X for the network card.
 
@@ -181,7 +179,7 @@ file took 2 ms next to an application that uses the disk all the time.
 `gMemoryLock` is a `KLOCK` around the page attributes. Clearing and copying memory happens outside of it. `Free()` and `ReAlloc()` have inner functions, which return the error
 instead of showing the blue screen with the lock held.
 
-**Page tables are only changed with the kernel lock**, but the file calls read them without it, to check the pointers of the process. `Paging.cpp` lists why that works. Two places had to change:
+**The page tables of a process are only changed with its lock** (`PROCESS::Lock`), but the system calls read them without it, to check the pointers of the process. `Paging.cpp` lists why that works. Two places had to change:
 
 - `Paging_GrowHeap()` publishes the new end of the heap once all pages are there, and `IsProcessRange()` refuses what is above the end.
 - Destroying or resizing a window frees its pixels, and a file call of another thread can be reading a picture to them. These two calls take `gStorageLock` first, if the
@@ -195,11 +193,9 @@ each other, but nothing else waits for them. The thread of the disk cache runs w
 | What | How |
 |---|---|
 | Memory, threads, waiting | Their own locks |
-| The serial log, the clock, the BIOS calls, growing the stack, a process that crashes | Take the kernel lock for that moment |
+| The clock, the BIOS calls | Take the kernel lock for that moment |
+| The serial log, growing the stack, a process that crashes | Their own locks |
 | The IDE handler | Runs without the kernel lock. It reads the status, counts and wakes, and the thread looks again after a wake, so there is nothing to lock |
-
-**The order:** `gNetQuestionLock`, `gStorageLock`, `gNetworkLock`, then the kernel lock, then a `KLOCK`, then the scheduler's lock. A thread that has the kernel lock may still ask for one of the first three, because
-it gives the kernel lock back while it waits. Taking the kernel lock with a `KLOCK` held stops the kernel with a message.
 
 **The blue screen takes no locks** (`Locks_Panic()`): the CPUs that it stopped can have some.
 
@@ -214,13 +210,93 @@ threads in `WaitPoll()`, and that is still so: only `WaitPoll()` gives the lock 
   apart. And a buffer in the pixels of a window can be gone. Both were possible before, too.
 
 Tested on 1, 2, 4 and 8 CPUs: 12 connections at once to `webserv` for a minute, some of them cut off, with `iostress`, `ping` and `fetch` over the loopback at the same time. Every answer that arrived was
-complete and right. About one in ten connections timed out, with the old kernel as well. The cause of that was not examined.
+complete and right. About one in ten connections timed out, with the old kernel as well. The cause was the driver of the Tulip card: it had room for 16 received frames, and the ones that found it full were
+lost, among them all requests for the connections that failed. With room for 256, none failed, and in a minute the server answered 440 requests instead of 190.
 
-### What it brought
+### Console, graphics, desktop and input
 
-`sqlstress bank`, `iostress` and `Demo3D` at once, on 4 CPUs in Hyper-V, three runs of each kernel in turn:
+| Lock | For |
+|---|---|
+| `gDisplayLock` | The screen, which console is in front, the table of consoles, the desktops and windows |
+| `TextConsole::Lock`, one for each console | Its text and cursor. An application that prints does not wait for one that draws |
+| `gInputLock`, a `KLOCK` | What the interrupts of the keyboard and the mouse share with the threads |
+| `gEventLock`, a `KLOCK` | The queues of window events. A console tells its host about new text, with only the lock of the text |
 
-| | Only the kernel lock | Now |
+- **A console that is in front stays there while its text is written:** the switch takes the lock of the text too, before it moves the text out of the video memory.
+- **CTRL+C is not done in the interrupt.** It wakes the thread "Consoles", which marks the console and interrupts the process that has the keys, and also the ones that run it. Only
+  the first of them was interrupted at first: the `Sleep()` of a parent then went on to its end.
+- **Scroll Lock** writes the threads to the log after the handler gave its lock back.
+
+### Processes, pipes and the loader
+
+- `gProcessLock`, a `KLOCK`, covers the list of processes, their threads, how they end and who waits for them. It is held for a moment only.
+- `PROCESS::Lock` covers the page tables, the variables and the directory of one process.
+- `gPipesLock` covers the pipes. A thread gives it back while it waits for text, and never kills a process with it.
+- **A process that ends is freed once.** `Unlink()` takes it out of the list, and only the thread that did that frees it. Two threads do this work ("Reaper"), and they take the oldest process
+  first. With one thread that took the newest first, processes that had ended stayed for as long as new ones kept coming: in one test a parent waited for more than 20 seconds for the end of a pipe.
+- **Memory that goes away during a system call.** The kernel checks a pointer, and another thread of the process can free that memory before it is used. That stopped the whole system. Now such a
+  page fault crashes only the process ("A system call used memory that the process has freed"), and its locks are given back. If the CPU has a `KLOCK` or is in an interrupt handler, it is still the
+  blue screen.
+
+### The serial log
+
+A character takes 87 us at 115,200 bits per second, and the kernel used to wait for each one, with its lock. Now the text goes to a buffer of 64 KB, and the thread "Log" sends it.
+One spin lock covers the buffer and the ports, inside of all other locks, so any code can write to the log.
+
+- When the buffer is full, whoever writes sends until there is room. So nothing is lost, and an application that prints without end runs at the speed of the port.
+- The blue screen sends what is in the buffer first. So do a restart and turning off.
+
+### The order of the locks
+
+Outer first. A thread that has one can only take those below it:
+
+1. `gNetQuestionLock`
+2. `gStorageLock`
+3. `gNetworkLock`
+4. `gDisplayLock`
+5. `TextConsole::Lock`
+6. `gPipesLock`
+7. `PROCESS::Lock`
+8. The kernel lock
+9. The `KLOCK`s, by their rank: processes, input, events, memory
+10. The lock of the serial ports
+11. The scheduler's lock
+
+A thread that has the kernel lock may still ask for a `MUTEX` (1 to 7), because it gives the kernel lock back while it waits. Taking the kernel lock with a `KLOCK` held stops the kernel with a message.
+
+### What is left of the kernel lock
+
+Starting the kernel, the BIOS calls, the clock chip, the threads for the power button and the VMBus, `Smp::FlushOthers()`, and the interrupt handlers of devices that did not ask to run without it. No system call takes
+it for all of its work.
+
+### How it is tested
+
+[`procstress`](../Guide/Running.md#applications-that-test-tedios) was made for this step. It starts, kills and crashes processes in every way there is, from many threads at once, with pipes, hosted consoles, CTRL+C and windows. It checks
+every result, and at the end that no process and no memory is left.
+
+In Hyper-V, on 1, 2, 4 and 8 CPUs:
+
+- `procstress` ran in the shell and in a window of the desktop, and for 90 seconds together with `iostress`, `sqlstress` with killed workers, `Demo3D` and `ping`: about 14,000 tests on 2 CPUs, and 10,000 on 8.
+- All of `sqlstress` on 4 CPUs, and the network test above.
+- The blue screen, from the shell and from the desktop, with other applications running.
+- Starting from the CD.
+
+Not tested: a real PC, other network cards than the Tulip, and an application that opens a serial port.
+
+The load of the table below, on 4 CPUs, for the kernel with only the kernel lock and for this one, three runs of each:
+
+| | Only the kernel lock | All locks |
+|---|---|---|
+| Transactions of `sqlstress` in 50 s | 313 to 427 | 401 to 452 |
+| Longest transaction | 5.0 to 7.6 s | 2.5 to 2.9 s |
+| Writing new files in pieces of 4 KB, with the write cache | 5.6 to 7.2 MB/s | 10.9 to 11.3 MB/s |
+| Reading in pieces of 64 KB, without the write cache | 18 to 37 MB/s | 14 to 21 MB/s |
+
+### What the first steps brought
+
+This is from the step that split the storage and the network. `sqlstress bank`, `iostress` and `Demo3D` at once, on 4 CPUs in Hyper-V, three runs of each kernel in turn:
+
+| | Only the kernel lock | With that step |
 |---|---|---|
 | Transactions of `sqlstress` in 50 s | 281 to 379 | 370 to 399 |
 | Longest transaction | 4.4 to 10.1 s | 2.2 to 4.5 s |

@@ -50,7 +50,7 @@
 #define TDES1_FIRST			0x20000000u
 #define TDES1_LAST			0x40000000u
 
-#define RX_COUNT			16
+#define RX_COUNT			256		//A frame that finds the ring full is lost. With 16, whole connections never got through under load.
 #define TX_COUNT			8
 #define BUFFER_SIZE			1536
 #define SETUP_FRAME_SIZE	192

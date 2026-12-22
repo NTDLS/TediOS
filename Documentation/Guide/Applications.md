@@ -216,6 +216,7 @@ there are changes. F1 lists the keys.
 | `notes [add <text> \| find <text> \| del <number>]` | A list of notes in a database: the smallest example of reading and writing with the classes of SQLite.h | [SQLite](../Libraries/SQLite.md#sqliteh-the-classes) |
 | `sqltest` | Tests SQLite and the C functions under it | [SQLite](../Libraries/SQLite.md#tests) |
 | `iostress [directory] [MB]` | Measures how fast files are written and read in pieces of several sizes, without and with the write cache, and checks what it reads back | [SQLite](../Libraries/SQLite.md#speed) |
+| `procstress [seconds] [threads] [nowindows]` | Starts, kills and crashes processes from many threads at once, with pipes, consoles, Ctrl+C and windows, and checks that nothing is left over. On a desktop, `nowindows` leaves the windows out, which take the keys | [Testing the kernel](../Kernel/Extending.md#testing) |
 | `iocache [/reload \| /on \| /off \| /sync]` | Displays and sets the write cache of the disks | [Write cache](../Kernel/DiskCache.md) |
 | `sqlstress [seconds]` | Uses SQLite from many processes and threads at once, kills them, fuzzes it, and checks that nothing gets lost | [SQLite](../Libraries/SQLite.md#stress-tests) |
 | `datatest [file] [path]` | Tests the JSON, YAML and XML readers, `setjmp()`, and copying and deleting directories, or displays what is in a file | [The Text library](../Libraries/Text.md) |

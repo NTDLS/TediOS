@@ -8,7 +8,7 @@ How TediOS runs processes at the same time, on every CPU, without using the CPU 
 - **Nothing polls.** Whatever waits sleeps until something happens. A process that waits for a key, the network or a time uses no CPU.
 - **Processes run at the same time**, and one in the background keeps running.
 - **All CPUs are used.** This is where TediOS started: reversing SHA1 hashes is work for as many CPUs as there are.
-- **The kernel stays simple.** Most of its code runs on one CPU at a time (the big kernel lock), and it is never interrupted by another thread.
+- **The kernel runs on all CPUs too.** Each part of it has a lock of its own. On its CPU, kernel code is never interrupted by another thread.
 
 Not goals: priorities, real-time guarantees, and swapping memory to disk.
 
@@ -22,7 +22,8 @@ A `THREAD` is something that runs. Each has its own kernel stack, for its system
 | Idle, one for each CPU | Halts the CPU when nothing can run |
 | Network | Handles received frames, and the timers of DHCP and TCP |
 | Consoles | Switches between consoles, since the video BIOS has to set the mode |
-| Reaper | Frees started processes that have exited |
+| Reaper, two of them | Free started processes that have exited |
+| Log | Sends the log to the serial port |
 | Desktop input | Reads keys and the mouse while a desktop is in front |
 | Processes | At least one for each |
 
@@ -81,8 +82,8 @@ Interrupt handlers call `WakeAll()`, and never wait. `WakeAddress()` is for `SYS
 the threads of one process that wait for one address. With 30 processes on 16 CPUs, waking the whole queue kept the first CPU busy with nothing else.
 
 **MUTEX**, with `Scheduler::Lock()` or `MutexGuard`, is for code that waits while it uses something. The thread that has it can take it again.
-`gStorageLock` is held by every system call for disks and files, and `gNetQuestionLock` by ping, DNS and DHCP. A process that is terminated gives its
-locks back (`Scheduler::Abandon()`).
+`gStorageLock` is held by every system call for disks and files, and `gNetQuestionLock` by ping, DNS and DHCP. `Locks.h` lists all of them, in their
+order. A thread that is terminated gives its locks back (`Scheduler::AbandonAll()`).
 
 ## Switching
 
@@ -120,12 +121,10 @@ slower than one that needed longer: Demo3D went from 290 to 985 pictures per sec
 The ACPI tables list the CPUs. The first one starts the others after the boot disk was made, each with an idle thread, its own TSS and the timer of its
 local APIC, every 5 ms (`TIMER_PERIOD`).
 
-**Kernel code runs on every CPU, most of it one at a time.** The big kernel lock (`Bkl` in `Locks.h`) is held by whoever is in the kernel: system calls, faults, interrupt
-handlers and kernel threads. The exceptions are the calls for files and disks, which have `gStorageLock`, those for the network, which have `gNetworkLock`, the threads of the
-disk cache and the network, and the handlers of the timers, the IDE channels and the network card. A thread that waits or is switched gives it back and takes it again when it runs, maybe on another CPU. Processes run their own
-code without it, so they run in parallel. The lock is recursive for the CPU, so an interrupt that arrives in kernel code on the same CPU goes in again, as it
-did with one CPU: turning interrupts off keeps handlers out of this CPU, and the lock keeps the other CPUs out. So a driver only needs a lock against
-other CPUs if it is used without the kernel lock, see [Kernel on every CPU](Multi-CPU-Kernel-Design.md#layer-3-what-is-built).
+**Kernel code runs on every CPU, at the same time.** Each part has its own lock: files and disks, the network, the screen, the text of each console, the pipes, each process. A
+system call takes the locks of what it uses, so two applications only wait for each other when they use the same thing. A big kernel lock (`Bkl` in `Locks.h`) is left for a few parts:
+starting the kernel, BIOS calls and the clock chip. The handlers of the timers, the IDE channels, the network card, the keyboard, the mouse and the serial ports run without it.
+[Kernel on every CPU](Multi-CPU-Kernel-Design.md#layer-3-what-is-built) has all of it, and the order of the locks.
 BIOS calls only work on the first CPU: they pin the thread to it (`PinToFirstCpu()`). Device interrupts still go to the first CPU.
 While a CPU waits for the lock it lets interrupts in between the tries, since the CPU that has it may wait for an answer to an interrupt (`FlushOthers()`).
 
@@ -136,8 +135,8 @@ The handlers are the same, only the end of the interrupt goes to the local APIC.
 `0x20` then, and the stubs for the vectors `0x30` to `0xEF` end whatever arrives that nobody asked for. The PIC keeps a routed IRQ masked, also after
 a BIOS call put it back (`IRQ_SetRouted()`). If the timer does not arrive from the I/O APIC within 100 ms, the PIC takes it back. `IRQ_Mask()` masks the input of the I/O APIC for a routed IRQ. A network card whose interrupt never comes from the I/O APIC (it may be wired to another input) goes back to the PIC before the driver falls back to polling.
 
-Three calls that only read a value run where the process is: `SYS_KBD_GETBREAK`, `SYS_TIME_GETTICKS` and `SYS_PROCESS_GETID`. Processes ask for
-Ctrl+C in their inner loops, and that would crowd the kernel lock.
+Some calls only read a value, like `SYS_KBD_GETBREAK`, `SYS_TIME_GETTICKS` and `SYS_PROCESS_GETID`. They need no lock, and are not counted: processes ask for
+Ctrl+C in their inner loops.
 
 - **Two queues** of threads that are ready, with one spin lock, which also covers the wait queues, the mutexes and the states of the threads. The process queue has all threads, for every CPU. The kernel queue only has the threads that are
   pinned to the first CPU (a BIOS call).
@@ -147,7 +146,7 @@ Ctrl+C in their inner loops, and that would crowd the kernel lock.
   is too slow: it should come every millisecond, but Hyper-V can hold it back for 16. That kept the threads of a `WorkerPool` from running at the same time.
 - The blue screen stops all with `APIC_STOP_VECTOR`.
 - A CPU finds its own data (`PERCPU`) by the TSS that it has loaded.
-- Page tables are changed under the kernel lock. A CPU that removes pages tells the others to forget them (`FlushOthers()`), which they answer without the kernel lock.
+- The page tables of a process are changed with its lock (`PROCESS::Lock`). A CPU that removes pages tells the others to forget them (`FlushOthers()`), which they answer without the kernel lock.
 - During a call of the video BIOS the first CPU takes no interrupts of the others, which go on running processes.
 
 Without ACPI tables, the APIC is not used. With one CPU, only its alarm is, see [Time](#time).
@@ -187,5 +186,4 @@ the processes, and [Task Manager](../Guide/Applications.md#taskman) how busy eac
 
 ## Known limits
 
-- The error of the last file system call is shared by all processes (`SYS_SFS_GETERROR`). Ask for it right away.
-- A long operation in the kernel that does not wait holds back all other system calls.
+- The calls for files take turns, also for different disks: there is one lock for all of the storage.

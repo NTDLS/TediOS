@@ -125,6 +125,7 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 | `sqltest` | SQLite, the C functions under it, a process that exits in a transaction, and a stack that grows |
 | `iostress` | The speed of files, without and with the write cache |
 | `sqlstress` | SQLite under load: many processes and threads, killed processes, random statements, and leaks |
+| `procstress` | Processes, pipes, consoles and windows under load, on every CPU |
 | `hashcol abc` | Threads on every CPU |
 
 `@Crash` and `@Crash2` in the shell crash it on purpose, the second one on another CPU. The kernel displays why and starts the shell again.
