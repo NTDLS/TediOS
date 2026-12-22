@@ -275,6 +275,34 @@ static uint CreateWindow(struct regs *r, uintptr_t uAddress)
 */
 static uintptr_t Dispatch(struct regs *r);
 
+//For the log (Scroll Lock): how often each system call ran, and how long it waited for the kernel lock. Changed under the kernel lock.
+static uint gCalls[256];
+static ui64 gWaited[256];		//Microseconds.
+static ui64 gWaitedTotal;
+
+void SysCall_DumpStats(void)
+{
+	Serial->Log("System calls that waited for the kernel lock, %llu us in all:", gWaitedTotal);
+	bool bShown[256] = { false };
+	for(uint uRank = 0; uRank < 12; uRank++)
+	{
+		int iBest = -1;
+		for(uint uCall = 0; uCall < 256; uCall++)
+		{
+			if(!bShown[uCall] && gCalls[uCall] && (iBest < 0 || gWaited[uCall] > gWaited[iBest]))
+			{
+				iBest = (int)uCall;
+			}
+		}
+		if(iBest < 0 || !gWaited[iBest])
+		{
+			break;
+		}
+		bShown[iBest] = true;
+		Serial->Log("  call %d: %u times, waited %llu us, %llu us each.", iBest, gCalls[iBest], gWaited[iBest], gWaited[iBest] / gCalls[iBest]);
+	}
+}
+
 extern "C" void SysCall_Handler(struct regs *r)
 {
 	//Calls that only read a value run without the kernel lock, so that a process that asks often, like for CTRL+C in a loop, does
@@ -302,8 +330,14 @@ extern "C" void SysCall_Handler(struct regs *r)
 			r->rax = 0;
 			break;
 		default:
+			const ui64 uAsked = GetMicroseconds();
 			Bkl::Enter();
 			bKernel = true;
+			const uint uCall = (uint)r->rax & 255;
+			const ui64 uWaited = GetMicroseconds() - uAsked;
+			gCalls[uCall]++;
+			gWaited[uCall] += uWaited;
+			gWaitedTotal += uWaited;
 			r->rax = Dispatch(r);
 			break;
 	}

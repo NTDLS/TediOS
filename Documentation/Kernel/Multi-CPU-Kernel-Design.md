@@ -135,8 +135,32 @@ This is the layer the I/O APIC is for. It only makes sense after layer 3 has spl
    - **No kernel thread is tied to the first CPU anymore.** The kernel queue only holds pinned threads. The timer alarm is the first CPU's: other CPUs ask it by an interrupt
      (`APIC_ALARM_VECTOR`).
    - **The interrupts that other CPUs wait for do not take the lock:** the flush, the stop, the wake, the timers of the other CPUs.
-3. Layer 3, one row of the table at a time.
+3. Layer 3, one row of the table at a time. **Started with a measurement** (below). Nothing is split yet.
 4. `IoApic::SetTarget()`, the vector allocator, the counters, the round robin policy (spreading).
 5. MSI-X for the network card.
 
 Steps 1 and 2 are the kernel rewrite proper; both leave the kernel behaving as now, but correct on any CPU. Everything after them is incremental.
+
+## What the kernel lock costs: the first measurements (layer 3)
+
+Scroll Lock now also lists the system calls that waited longest for the kernel lock (`SysCall_DumpStats()`). With `sqlstress`, `iostress` and `Demo3D` at once on 4
+CPUs, for about 100 seconds:
+
+| System call | Times | Waited in all | Each |
+|---|---|---|---|
+| `SYS_FILE_SYNC` | 1.2 million | 28 s | 23 us |
+| `SYS_FILE_SEEK` | 137 thousand | 16 s | 117 us |
+| `SYS_FILE_SETSIZE`, `_LOCK`, `_WRITE`, `_DELETE`, `SYS_DIR_READ`, `_READ` | 0.2 to 0.35 million each | 4 to 11 s each | 20 to 30 us |
+
+So the waiting is all **storage**: the one workload that is almost all file calls. `Demo3D` and the console calls hardly show. This changes what the table above promises:
+
+- A split only pays off where **different** subsystems run at once. A lock of its own for the files would make `sqlstress` no faster, since its calls then wait for each other
+  instead of for the kernel lock. It would help a file copy beside a game or the network.
+- The storage stack is **one piece**: `FileManager`, `SimpleFileSystem` (which keeps state for the object, like `uLastError`, not for the thread), `DiskCache`, `ATADisks` and
+  `IDE`. Only the entry points can take the lock, and the callers inside the kernel (the loader, the desktop menus, boot) must take it too, or they would race with a system call
+  that runs without the kernel lock. The IDE interrupt handler shares the channel with the thread, so it takes a channel lock, not the kernel lock.
+- The memory manager is first in the table, and is the easy part to get wrong: its functions call each other (`ReAlloc()` calls `Alloc()` and `Free()`), so a plain lock
+  around each of them deadlocks. They need an inner version without the lock.
+
+Order that follows: (1) the memory lock with inner versions, (2) the channel lock of IDE, (3) the lock of the storage stack with all the entry points, (4) only then
+the file system calls run without the kernel lock, one group at a time, starting with the ones that only read (`SEEK`, `GETSIZE`, `READ`).

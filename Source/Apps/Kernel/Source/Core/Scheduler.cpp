@@ -19,6 +19,7 @@
 #include "Processor.h"
 #include "Scheduler.h"
 #include "Smp.h"
+#include "SysCall.H"
 
 #include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
@@ -768,6 +769,7 @@ void Scheduler::DumpThreads(void)
 		}
 	}
 	KLock_Dump();
+	SysCall_DumpStats();
 	for(THREAD *pThread = gAllThreads; pThread; pThread = pThread->pNextOfAll)
 	{
 		char sSysCall[16] = "-";
