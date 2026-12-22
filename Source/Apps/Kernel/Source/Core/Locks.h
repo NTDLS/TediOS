@@ -83,4 +83,33 @@ bool KLock_IsHeld(const KLOCK *pLock);				//By the CPU that calls it.
 void KLock_Dump(void);								//The statistics of all locks to the serial log.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The big kernel lock (BKL). Kernel code runs on every CPU, but only one at a time: whoever is in the kernel has it. That is every
+        system call, every interrupt handler, every kernel thread and every process that is in the kernel (a fault). Processes
+        that run their own code, and idle CPUs, do not have it, and so run in parallel. It is what turning interrupts off was on one CPU.
+
+    - It is recursive for the CPU: an interrupt handler on the CPU that has it (which interrupted kernel code with interrupts on)
+        takes it again, as it ran in that code before.
+    - A thread that waits or is switched gives it back (Scheduler.cpp, Schedule()) and takes it again, as often as it had it,
+        when it runs again, maybe on another CPU. The depth is saved in the thread's own stack.
+    - While a CPU waits for it, interrupts are let in between the tries: the CPU that has it may wait for an answer to an interrupt
+        (FlushOthers() does), and an interrupt that needs it waits in turn. It is not a ticket lock because of that: a handler
+        would be behind the code that it interrupted.
+    - Interrupts that other CPUs need to answer, and the timers of the other CPUs, do not take it.
+    - Code that runs without it never uses what it protects. A thread in the kernel that may not run on another CPU (the BIOS
+        calls) is pinned to the first one, see Scheduler::PinToFirstCpu().
+
+    It is no replacement for a lock on its own data: Irq_Save() keeps interrupt handlers of this CPU out, the BKL keeps the other
+        CPUs out, and both together are what turning interrupts off was.
+*/
+namespace Bkl {
+	void Enter(void);			//Any CPU, interrupts on or off, they are the same afterwards.
+	void Leave(void);
+	uint ReleaseAll(void);		//For a switch of threads: gives it back, returns how often this CPU had it.
+	void Reacquire(uint uDepth);//Takes it again as often as ReleaseAll() said. 0 does nothing.
+	bool IsHeld(void);			//By this CPU.
+	void AssertFree(const char *sWhere); //Stops the kernel if this CPU has it: before the code of a process runs.
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

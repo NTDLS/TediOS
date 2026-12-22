@@ -1,6 +1,6 @@
 # Kernel on every CPU: design
 
-Status: layer 1 is built (`Locks.h`, `Locks.cpp`, used by the list of all threads in `Scheduler.cpp`). The rest is design. Today the kernel code runs on the first CPU only (see [Scheduler-Design.md](Scheduler-Design.md), "Several CPUs"). This
+Status: layers 1 and 2 are built (`Locks.h`, `Locks.cpp`, `Scheduler.cpp`). The rest is design. Today the kernel code runs on the first CPU only (see [Scheduler-Design.md](Scheduler-Design.md), "Several CPUs"). This
 document describes how to let it run on all of them, and then how to spread the interrupts of the devices, which is what the I/O APIC work was
 preparing. Applications already run on every CPU. Only the kernel is in the way.
 
@@ -126,7 +126,15 @@ This is the layer the I/O APIC is for. It only makes sense after layer 3 has spl
 
 1. **Done:** `KLOCK` (ticket lock), ranks, watchdog, atomics, the per-CPU interrupt counts and the lock statistics (Scroll Lock writes both to the log, with the threads).
    The scheduler's own `SPINLOCK`s stay: a ready-queue lock is handed to the thread that runs next, which a `KLOCK` can not do.
-2. The BKL, system calls and handlers on any CPU, `RunOnFirstCpu()` for the BIOS (layer 2). Test: everything that works today, on 4 CPUs.
+2. **Done:** the BKL, system calls, faults and handlers on any CPU, `PinToFirstCpu()` for the BIOS (layer 2). Tested on 1 and 4 CPUs with `iostress`, `sqlstress`, `vidtest`, `ping` and the installer.
+   What the build taught us, which the design above does not say:
+   - **It is not a ticket lock.** The CPU that has it can wait for an answer to an interrupt (`FlushOthers()`), so a CPU that waits lets interrupts in between the tries,
+     and a ticket lock would put the handler behind the code that it interrupted.
+   - **Woken threads must preempt.** The old kernel queue made a woken thread run at once. In the process queue a thread that spins and yields (the `sqlstress` workers)
+     starved it for a time slice at each hand-over, and the workers timed out. `Enqueue()` now makes the CPU that woke a thread switch at its next safe point.
+   - **No kernel thread is tied to the first CPU anymore.** The kernel queue only holds pinned threads. The timer alarm is the first CPU's: other CPUs ask it by an interrupt
+     (`APIC_ALARM_VECTOR`).
+   - **The interrupts that other CPUs wait for do not take the lock:** the flush, the stop, the wake, the timers of the other CPUs.
 3. Layer 3, one row of the table at a time.
 4. `IoApic::SetTarget()`, the vector allocator, the counters, the round robin policy (spreading).
 5. MSI-X for the network card.

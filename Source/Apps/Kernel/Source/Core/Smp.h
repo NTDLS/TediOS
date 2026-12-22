@@ -31,6 +31,7 @@
 #define APIC_STOP_VECTOR		0xF2	//The blue screen: halt.
 #define APIC_FLUSH_VECTOR		0xF3	//Forget the page table entries: the first CPU has removed some.
 #define VMBUS_VECTOR			0xF4	//From Hyper-V, see "HyperV/VMBus.h".
+#define APIC_ALARM_VECTOR		0xF5	//To the first CPU: another CPU has set an alarm, SetAlarm() sets its timer.
 #define APIC_SPURIOUS_VECTOR	0xFF
 
 namespace Smp {
@@ -40,8 +41,8 @@ namespace Smp {
 	uint Start(BootStatusMsg bootStatusMsg);			//Starts the other CPUs, before the first process. Returns how many CPUs run.
 	uint FoundCpus(void);
 
-	//Calls Scheduler::Tick() once after this time, instead of the last alarm. Only on the first CPU. Nothing without an APIC:
-	//	the timer chip still calls it.
+	//Calls Scheduler::Tick() once after this time, instead of the last alarm, on the first CPU. From another CPU it asks the first
+	//	one. Nothing without an APIC: the timer chip still calls it.
 	void SetAlarm(uint uMicroseconds);
 
 	void HandleInterrupt(uint uVector); //APIC_*_VECTOR, from IRQ_Handler().

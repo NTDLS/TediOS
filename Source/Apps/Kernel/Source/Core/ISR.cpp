@@ -97,6 +97,8 @@ void ISR_Install(BootStatusMsg bootStatusMsg)
         happening and messing up kernel data structures
 */
 
+static void HandleFault(struct regs *r);
+
 extern "C" void ISR_FaultHandler(struct regs *r)
 {
     if(r->int_no == INT_DEVICE_NOT_AVAILABLE)
@@ -105,13 +107,28 @@ extern "C" void ISR_FaultHandler(struct regs *r)
         return;
     }
 
+    //A fault in a process is handled in the kernel, which only one CPU does at a time. A fault in the kernel has the lock.
+    const bool bProcess = (r->cs & 3) == 3;
+    if(bProcess)
+    {
+        Bkl::Enter();
+    }
+    HandleFault(r);
+    if(bProcess)
+    {
+        Bkl::Leave();
+        Bkl::AssertFree("a fault");
+    }
+}
+
+static void HandleFault(struct regs *r)
+{
     if(r->int_no < 32)
     {
 		//The lower two bits of CS are the privilege level of the code that failed.
 		if((r->cs & 3) == 3)
 		{
 			const uintptr_t uFaultAddress = Paging_FaultAddress(); //CR2 belongs to this CPU.
-			Scheduler::MoveToFirstCpu();
 			//A page that is not there, below the stack: the stack grows, and the instruction runs again.
 			const bool bStack = (r->int_no == INT_PAGE_FAULT) && !(r->err_code & 1) && Paging_IsStackRoom(uFaultAddress);
 			if(bStack && GrowProcessStack(uFaultAddress))

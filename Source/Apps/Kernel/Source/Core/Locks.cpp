@@ -121,10 +121,111 @@ bool KLock_IsHeld(const KLOCK *pLock)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The big kernel lock, see Locks.h.
+
+#define BKL_REPORT_SPINS	(1u << 26)	//Rounds of waiting before it says so in the log, and then after as many again.
+
+static volatile uint gBklLocked;
+static volatile uint gBklOwner;			//The CPU plus one, 0 for nobody.
+static volatile uint gBklDepth;
+static const void * volatile gBklCaller;	//Where the owner took it.
+
+//Takes it for this CPU, which does not have it. The first of the tries with the interrupts as they were, then each of the
+//	others with the interrupts let in for a moment.
+static void Acquire(uint uCpu, const void *pCaller)
+{
+	for(uint uSpin = 1; AtomicExchange(&gBklLocked, 1); uSpin++)
+	{
+		while(AtomicLoad(&gBklLocked))
+		{
+			__asm__ __volatile__ ("sti; pause; pause; pause; pause; cli" : : : "memory"); //An interrupt is taken after the sti.
+			if(++uSpin % BKL_REPORT_SPINS == 0)
+			{
+				Serial->Log("CPU %u waits for the kernel lock, which CPU %d has had since %p.", uCpu, (int)gBklOwner - 1, gBklCaller);
+			}
+		}
+	}
+	gBklOwner = uCpu + 1;
+	gBklCaller = pCaller;
+}
+
+void Bkl::Enter(void)
+{
+	const uint uFlags = Irq_Save();
+	const uint uCpu = GDT_CpuIndex();
+	if(gBklOwner == uCpu + 1)
+	{
+		gBklDepth++;
+	}
+	else{
+		Acquire(uCpu, __builtin_return_address(0));
+		gBklDepth = 1;
+	}
+	Irq_Restore(uFlags);
+}
+
+void Bkl::Leave(void)
+{
+	const uint uFlags = Irq_Save();
+	if(gBklOwner != GDT_CpuIndex() + 1 || gBklDepth == 0)
+	{
+		BSOD("The kernel lock was given back by a CPU that does not have it.");
+	}
+	if(--gBklDepth == 0)
+	{
+		gBklOwner = 0;
+		AtomicStore(&gBklLocked, 0);
+	}
+	Irq_Restore(uFlags);
+}
+
+uint Bkl::ReleaseAll(void)
+{
+	const uint uFlags = Irq_Save();
+	uint uDepth = 0;
+	if(gBklOwner == GDT_CpuIndex() + 1)
+	{
+		uDepth = gBklDepth;
+		gBklDepth = 0;
+		gBklOwner = 0;
+		AtomicStore(&gBklLocked, 0);
+	}
+	Irq_Restore(uFlags);
+	return uDepth;
+}
+
+void Bkl::Reacquire(uint uDepth)
+{
+	if(uDepth)
+	{
+		const uint uFlags = Irq_Save();
+		Acquire(GDT_CpuIndex(), __builtin_return_address(0));
+		gBklDepth = uDepth;
+		Irq_Restore(uFlags);
+	}
+}
+
+void Bkl::AssertFree(const char *sWhere)
+{
+	if(gBklOwner == GDT_CpuIndex() + 1)
+	{
+		snprintf(gFailure, sizeof(gFailure), "A process was resumed with the kernel lock held (depth %u, since %p), at %s.", gBklDepth, gBklCaller, sWhere);
+		BSOD(gFailure);
+	}
+}
+
+bool Bkl::IsHeld(void)
+{
+	return gBklOwner == GDT_CpuIndex() + 1;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void KLock_Dump(void)
 {
 	const uint uCount = gRegistered < KLOCK_REGISTRY_MAX ? gRegistered : KLOCK_REGISTRY_MAX;
 	Serial->Log("Locks: %u.", uCount);
+	Serial->Log("  Kernel lock: CPU %d has it, depth %u, since %p.", (int)gBklOwner - 1, gBklDepth, gBklCaller);
 	for(uint uIndex = 0; uIndex < uCount; uIndex++)
 	{
 		const KLOCK *pLock = gRegistry[uIndex];

@@ -57,6 +57,7 @@ static void RunBIOSCode(byte uInterrupt, BIOSREGS *pRegs)
 
 void CallBIOS(byte uInterrupt, BIOSREGS *pRegs)
 {
+	Scheduler::PinToFirstCpu(); //Real mode, only on the first CPU.
 	//The BIOS can enable interrupts, but the numbers that IRQ_Remap() gave them mean something else in real mode.
 	const byte uMask1 = inportb(PIC_MASTER_DATA);
 	const byte uMask2 = inportb(PIC_SLAVE_DATA);
@@ -69,12 +70,14 @@ void CallBIOS(byte uInterrupt, BIOSREGS *pRegs)
 	Smp::HoldInterrupts(false);
 	outportb(PIC_MASTER_DATA, uMask1);
 	outportb(PIC_SLAVE_DATA, uMask2);
+	Scheduler::UnpinFromFirstCpu();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void CallBIOSWithTimer(byte uInterrupt, BIOSREGS *pRegs, ushort uIrqs)
 {
+	Scheduler::PinToFirstCpu();
 	const uint uFlags = Irq_Save(); //Nothing may come in while the controller has the numbers of the BIOS.
 	const byte uMask1 = inportb(PIC_MASTER_DATA);
 	const byte uMask2 = inportb(PIC_SLAVE_DATA);
@@ -99,6 +102,7 @@ void CallBIOSWithTimer(byte uInterrupt, BIOSREGS *pRegs, ushort uIrqs)
 
 	Smp::HoldInterrupts(false);
 	Irq_Restore(uFlags);
+	Scheduler::UnpinFromFirstCpu();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

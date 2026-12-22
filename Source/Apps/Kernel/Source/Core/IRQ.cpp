@@ -20,6 +20,7 @@
 #include "Scheduler.h"
 #include "Smp.h"
 #include "IoApic.h"
+#include "Locks.h"
 #include "System.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -198,7 +199,45 @@ bool IRQ_Install(BootStatusMsg bootStatusMsg)
 *  interrupt at BOTH controllers, otherwise, you only send
 *  an EOI command to the first controller. If you don't send
 *  an EOI, you won't raise any more IRQs */
+//Which interrupts need the kernel lock (see Locks.h). Not those that other CPUs wait for, and not the timers of the CPUs that do not run
+//	the kernel's alarm: they only touch the CPU's own data.
+static bool NeedsKernelLock(uint uVector)
+{
+    switch(uVector)
+    {
+        case APIC_TIMER_VECTOR:
+            return Scheduler::Cpu()->uIndex == 0;
+        case APIC_WAKE_VECTOR:
+        case APIC_STOP_VECTOR:
+        case APIC_FLUSH_VECTOR:
+        case APIC_SPURIOUS_VECTOR:
+            return false;
+        default:
+            return true;
+    }
+}
+
+static void HandleIrq(struct regs *r);
+
 extern "C" void IRQ_Handler(struct regs *r)
+{
+    const bool bLock = NeedsKernelLock(r->int_no);
+    if(bLock)
+    {
+        Bkl::Enter();
+    }
+    HandleIrq(r);
+    if(bLock)
+    {
+        Bkl::Leave();
+    }
+    if((r->cs & 3) == 3)
+    {
+        Bkl::AssertFree("an interrupt");
+    }
+}
+
+static void HandleIrq(struct regs *r)
 {
     void (*handler)(struct regs *r); //This is a blank function pointer.
     Scheduler::EnterInterrupt();

@@ -8,7 +8,7 @@ How TediOS runs processes at the same time, on every CPU, without using the CPU 
 - **Nothing polls.** Whatever waits sleeps until something happens. A process that waits for a key, the network or a time uses no CPU.
 - **Processes run at the same time**, and one in the background keeps running.
 - **All CPUs are used.** This is where TediOS started: reversing SHA1 hashes is work for as many CPUs as there are.
-- **The kernel stays simple.** Its code runs on the first CPU only, and is never interrupted by another thread.
+- **The kernel stays simple.** Its code runs on one CPU at a time (the big kernel lock), and is never interrupted by another thread.
 
 Not goals: priorities, real-time guarantees, and swapping memory to disk.
 
@@ -120,10 +120,12 @@ slower than one that needed longer: Demo3D went from 290 to 985 pictures per sec
 The ACPI tables list the CPUs. The first one starts the others after the boot disk was made, each with an idle thread, its own TSS and the timer of its
 local APIC, every 5 ms (`TIMER_PERIOD`).
 
-**Kernel code only runs on the first CPU.** The others only run code of processes. A process that makes a system call or fails on another CPU first moves
-to the first one (`MoveToFirstCpu()`). Interrupts of devices also only go to the first CPU. So everything in the kernel works like with one CPU:
-turning interrupts off keeps everything else out, and no driver needs locks against other CPUs. Processes that calculate hardly use the kernel,
-and get nearly all of every CPU.
+**Kernel code runs on every CPU, one at a time.** The big kernel lock (`Bkl` in `Locks.h`) is held by whoever is in the kernel: system calls, faults, interrupt
+handlers and kernel threads. A thread that waits or is switched gives it back and takes it again when it runs, maybe on another CPU. Processes run their own
+code without it, so they run in parallel. The lock is recursive for the CPU, so an interrupt that arrives in kernel code on the same CPU goes in again, as it
+did with one CPU: turning interrupts off keeps handlers out of this CPU, and the lock keeps the other CPUs out. So no driver needs locks against other CPUs yet.
+BIOS calls only work on the first CPU: they pin the thread to it (`PinToFirstCpu()`). Device interrupts still go to the first CPU.
+While a CPU waits for the lock it lets interrupts in between the tries, since the CPU that has it may wait for an answer to an interrupt (`FlushOthers()`).
 
 **Device interrupts** come from the I/O APIC when the system has one: the timer (IRQ 0), the keyboard (IRQ 1), the IDE channels (14 and 15) and the network card
 (PCI, level triggered, active low). The mouse and the rest stay with the 8259 PIC. `IoApic::Route()` sets them up after the CPUs have started, as the vectors
@@ -133,18 +135,17 @@ The handlers are the same, only the end of the interrupt goes to the local APIC.
 a BIOS call put it back (`IRQ_SetRouted()`). If the timer does not arrive from the I/O APIC within 100 ms, the PIC takes it back. `IRQ_Mask()` masks the input of the I/O APIC for a routed IRQ. A network card whose interrupt never comes from the I/O APIC (it may be wired to another input) goes back to the PIC before the driver falls back to polling.
 
 Three calls that only read a value run where the process is: `SYS_KBD_GETBREAK`, `SYS_TIME_GETTICKS` and `SYS_PROCESS_GETID`. Processes ask for
-Ctrl+C in their inner loops, and that would crowd the first CPU.
+Ctrl+C in their inner loops, and that would crowd the kernel lock.
 
-- **Two queues** of threads that are ready, with one spin lock. The kernel queue has threads that go on in the kernel, for the first CPU. The process
-  queue has threads on their way back to their process, for every CPU.
-- A process that used up its time on the first CPU moves to one that is idle.
+- **Two queues** of threads that are ready, with one spin lock. The process queue has all threads, for every CPU. The kernel queue only has the threads that are
+  pinned to the first CPU (a BIOS call).
+- A process that used up its time makes way for the next thread, on any CPU.
 - A CPU without work halts. A CPU that puts a thread in a queue wakes it with `APIC_WAKE_VECTOR`.
-- When a thread needs the first CPU while a process runs there, that interrupt makes the process leave at once. Waiting for the next timer interrupt
+- When a thread is woken and no CPU is idle, the CPU that woke it switches at its next safe point, and a pinned thread makes the first CPU do it by an interrupt. Waiting for the next timer interrupt
   is too slow: it should come every millisecond, but Hyper-V can hold it back for 16. That kept the threads of a `WorkerPool` from running at the same time.
 - The blue screen stops all with `APIC_STOP_VECTOR`.
 - A CPU finds its own data (`PERCPU`) by the TSS that it has loaded.
-- Only the first CPU changes page tables, and it only adds pages while a process runs. So no CPU has to be told to forget one. If the heap ever gets
-  smaller, that is needed.
+- Page tables are changed under the kernel lock. A CPU that removes pages tells the others to forget them (`FlushOthers()`), which they answer without the kernel lock.
 - During a call of the video BIOS the first CPU takes no interrupts of the others, which go on running processes.
 
 Without ACPI tables, the APIC is not used. With one CPU, only its alarm is, see [Time](#time).

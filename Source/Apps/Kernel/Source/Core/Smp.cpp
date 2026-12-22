@@ -98,6 +98,7 @@ extern "C" void apic_wake(void);
 extern "C" void apic_stop(void);
 extern "C" void apic_flush(void);
 extern "C" void apic_vmbus(void);
+extern "C" void apic_alarm(void);
 extern "C" void apic_spurious(void);
 
 //The GDT and IDT pointers of the kernel.
@@ -292,6 +293,15 @@ static void CalibrateTimer(void)
 
 void Smp::SetAlarm(uint uMicroseconds)
 {
+	if(Scheduler::Cpu()->uIndex != 0)
+	{
+		//The timer of the first CPU is the alarm. The CPU that has the kernel lock asks it to set it from the time that the scheduler has.
+		if(gApic)
+		{
+			SendIpi(Scheduler::GetCpu(0)->uApicId, ICR_FIXED | ICR_ASSERT | APIC_ALARM_VECTOR);
+		}
+		return;
+	}
 	if(gCountsPerMs)
 	{
 		WriteApic(APIC_TIMER_INITIAL, (uint)((ui64)uMicroseconds * gCountsPerMs / 1000) + 1); //Writing 0 would stop it.
@@ -339,6 +349,7 @@ bool Smp::EnableApic(void)
 	IDT_Set_Gate(APIC_WAKE_VECTOR, (uintptr_t)apic_wake, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_STOP_VECTOR, (uintptr_t)apic_stop, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_FLUSH_VECTOR, (uintptr_t)apic_flush, KERNEL_CODE_SELECTOR, 0x8E);
+	IDT_Set_Gate(APIC_ALARM_VECTOR, (uintptr_t)apic_alarm, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(VMBUS_VECTOR, (uintptr_t)apic_vmbus, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uintptr_t)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E); //DropBiosInterrupts() can have done nothing.
 
@@ -439,6 +450,9 @@ void Smp::HandleInterrupt(uint uVector)
 			else{
 				Scheduler::TickCpu();
 			}
+			break;
+		case APIC_ALARM_VECTOR:
+			Scheduler::SetAlarmTimer();
 			break;
 		case VMBUS_VECTOR:
 			VMBus::HandleInterrupt();

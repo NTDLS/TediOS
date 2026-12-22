@@ -277,8 +277,9 @@ static uintptr_t Dispatch(struct regs *r);
 
 extern "C" void SysCall_Handler(struct regs *r)
 {
-	//Calls that only read a value run on any CPU, so that a process that asks often, like for CTRL+C in a loop, does not
-	//	have to wait for the first CPU each time. All other kernel code only runs there, see Scheduler.h.
+	//Calls that only read a value run without the kernel lock, so that a process that asks often, like for CTRL+C in a loop, does
+	//	not have to wait for another CPU in the kernel each time. All other kernel code has it, see Locks.h.
+	bool bKernel = false; //Has the kernel lock, which only the calls below do not need.
 	switch(r->rax)
 	{
 		case SYS_KBD_GETBREAK:
@@ -301,7 +302,8 @@ extern "C" void SysCall_Handler(struct regs *r)
 			r->rax = 0;
 			break;
 		default:
-			Scheduler::MoveToFirstCpu();
+			Bkl::Enter();
+			bKernel = true;
 			r->rax = Dispatch(r);
 			break;
 	}
@@ -309,6 +311,11 @@ extern "C" void SysCall_Handler(struct regs *r)
 	//A thread that was woken meanwhile can run now, on the way back to the process.
 	Scheduler::ReturnToProcess();
 	EndIfKilled();
+	if(bKernel)
+	{
+		Bkl::Leave();
+	}
+	Bkl::AssertFree("a system call");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

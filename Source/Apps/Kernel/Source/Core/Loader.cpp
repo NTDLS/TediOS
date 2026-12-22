@@ -128,6 +128,7 @@ static void ProcessThread(void *pArgument)
 		ExitProcessThread(0);
 	}
 
+	(void)Bkl::ReleaseAll(); //The process runs its own code without the kernel lock.
 	StartUserMode(PROCESS_IMAGE_ADDRESS + Header.uEntry, PROCESS_LIMIT_ADDRESS, 0);
 }
 
@@ -232,7 +233,7 @@ void EndIfKilled(void)
 	PROCESS *pProcess = CurrentProcess();
 	if(pProcess->bKilled && pProcess != &gKernelProcess)
 	{
-		Scheduler::MoveToFirstCpu();
+		Bkl::Enter(); //Not given back: the thread ends.
 		EndProcess(PROCESS_KILLED, -1);
 	}
 }
@@ -918,6 +919,7 @@ void ExitProcess(int iExitCode)
 static void ProcessThreadStart(void *pArgument)
 {
 	THREAD *pThread = Scheduler::Current();
+	(void)Bkl::ReleaseAll();
 	StartUserMode(pThread->uStartAddress, pThread->uStartStack, pThread->uStartArgument);
 }
 

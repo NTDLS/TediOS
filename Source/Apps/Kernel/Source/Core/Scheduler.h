@@ -20,14 +20,16 @@
     A process that does not wait gets TIME_SLICE milliseconds, then the next ready thread runs. That happens when the
         timer interrupt returns to the process, so it never interrupts the kernel either.
 
-    With more CPUs (see Smp.h), processes run on all of them, but kernel code only runs on the first CPU. A process that
-        makes a system call, or fails, on another CPU first moves to the first CPU (MoveToFirstCpu()), and the kernel
-        works there as it does with one CPU: turning interrupts off still keeps everything else out. The other CPUs only
-        run process code, their own timer and the scheduler, whose ready queues have a spin lock.
+    With more CPUs (see Smp.h), all threads run on all of them, kernel code too, but only one CPU at a time is in the kernel:
+        it has the big kernel lock (see Locks.h, Bkl). Interrupts, system calls and faults take it, a thread that waits or is
+        switched gives it back and takes it again when it runs, and a process runs its own code without it. So the kernel works
+        as with one CPU: turning interrupts off keeps interrupt handlers out of this CPU, the lock keeps the other CPUs out. The
+        scheduler's ready queues have their own spin locks, since it runs where the kernel lock is given back.
 
-        Threads that continue in the kernel wait for the first CPU in the kernel queue: new threads, woken threads, and
-        threads that moved. A process thread that was switched on its way back to its process goes to the process
-        queue, which every CPU takes threads from. A CPU without work halts until another CPU wakes it.
+        All ready threads wait in the process queue, which every CPU takes threads from. Only a thread that is pinned to the
+        first CPU (PinToFirstCpu(): a BIOS call) waits in the kernel queue, which only the first CPU takes. A woken thread goes to
+        the front, and the CPU that woke it switches at its next safe point if no CPU is idle, so that a process that spins does
+        not hold it up for a time slice. A CPU without work halts until another CPU wakes it.
 
     To wait for something without missing it, read the generation of the queue first, then check the condition, then
         wait with that generation: a wake in between makes Wait() return at once.
@@ -107,7 +109,7 @@ typedef struct _tag_Thread {
 	struct _tag_Thread *pNextOfAll;
 
 	bool bIdle;					//The idle thread of a CPU, never in a ready queue.
-	bool bAnyCpu;				//It is on the way back to its process, so it may continue on any CPU.
+	bool bPinned;				//It may only run on the first CPU: a BIOS call, see PinToFirstCpu().
 	uint uCpu;					//The CPU that runs it, or ran it last.
 
 	uint uSysCall;				//The system call it is in, NO_SYSCALL if none. For DumpThreads().
@@ -172,8 +174,10 @@ namespace Scheduler {
 	uintptr_t PrepareCpu(uint uIndex, uint uApicId);
 	void RunCpu(void);
 
-	//Continues the current thread on the first CPU, so that it can run kernel code. With interrupts on.
-	void MoveToFirstCpu(void);
+	//Continues the current thread on the first CPU, and keeps it there until UnpinFromFirstCpu(): for the BIOS calls, which only
+	//	work there. With interrupts on, not in interrupt handlers on another CPU.
+	void PinToFirstCpu(void);
+	void UnpinFromFirstCpu(void);
 
 	//Waits until the queue is woken after uSeen, or the time is up. Not in interrupt handlers.
 	uint Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterruptible);
@@ -203,6 +207,7 @@ namespace Scheduler {
 	void LeaveInterrupt(void);
 	void Tick(void);
 	void AlarmRang(void);
+	void SetAlarmTimer(void);	//On the first CPU, for the alarm that another CPU has set.
 	void TickCpu(void);
 	void ReturnToProcess(void);	//Switches if a thread waits. Only on the way back to a process.
 }

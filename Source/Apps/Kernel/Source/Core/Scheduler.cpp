@@ -210,13 +210,19 @@ static void Kick(PERCPU *pCpu)
 static void Enqueue(THREAD *pThread, bool bFront)
 {
 	pThread->uState = THREAD_READY;
-	if(pThread->bAnyCpu)
+	if(!pThread->bPinned)
 	{
 		Push(&gProcessQueue, pThread, bFront);
 		PERCPU *pIdle = FindIdleCpu(Scheduler::Cpu());
 		if(pIdle)
 		{
 			Kick(pIdle);
+		}
+		else if(bFront)
+		{
+			//A thread that was woken must not wait for the end of a time slice of a process that spins: this CPU, which woke it, switches at its
+			//	next safe point (the way back to a process) and puts the one that ran at the end of the queue.
+			Scheduler::Cpu()->bSwitchWanted = true;
 		}
 	}
 	else{
@@ -287,13 +293,8 @@ static void Schedule(void)
 	const bool bRunning = (pCurrent->uState == THREAD_RUNNING);
 	if(!pNext)
 	{
-		//Kernel code can not stay on another CPU: it waits for the first one. A process leaves the first CPU for one
-		//	that is idle, to keep the first one free for the kernel.
-		bool bMayStay = bRunning;
-		if(!pCurrent->bIdle)
-		{
-			bMayStay = bMayStay && ((pCpu->uIndex == 0) ? !(pCurrent->bAnyCpu && FindIdleCpu(pCpu)) : pCurrent->bAnyCpu);
-		}
+		//A thread that may only run on the first CPU waits for it, in the kernel queue.
+		const bool bMayStay = bRunning && !(pCurrent->bPinned && pCpu->uIndex != 0);
 		pNext = bMayStay ? pCurrent : pCpu->pIdle;
 	}
 	if(bRunning && pNext != pCurrent)
@@ -312,8 +313,10 @@ static void Schedule(void)
 	pNext->uState = THREAD_RUNNING;
 	pNext->uCpu = pCpu->uIndex;
 
+	uint uBkl = 0; //How often this thread had the kernel lock, which it gives back to the next thread. It takes it again below.
 	if(pNext != pCurrent)
 	{
+		uBkl = Bkl::ReleaseAll();
 		const uint uNow = GetTickCount();
 		const ui64 uNowMicroseconds = GetMicroseconds();
 		pCurrent->uCpuMicroseconds += uNowMicroseconds - pCurrent->uRunStartMicroseconds;
@@ -346,6 +349,7 @@ static void Schedule(void)
 	}
 
 	Spin_Release(&gReadyLock);
+	Bkl::Reacquire(uBkl); //After the ready lock: the CPU that has the kernel lock may want it.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -354,6 +358,10 @@ static void ThreadStart(void)
 {
 	Spin_Release(&gReadyLock);
 	THREAD *pThread = Scheduler::Current();
+	if(!pThread->bIdle)
+	{
+		Bkl::Reacquire(1); //A thread starts in the kernel.
+	}
 	__asm__ __volatile__ ("sti");
 	pThread->pEntry(pThread->pArgument);
 
@@ -457,6 +465,7 @@ bool Scheduler::Initialize(BootStatusMsg bootStatusMsg)
 	gBootThread.bFpuUsed = true; //Processor::Initialize() set the FPU up for it, and left TS clear.
 	gAllThreads = &gBootThread;
 	gCpus[0].pCurrent = &gBootThread;
+	Bkl::Reacquire(1); //The thread that starts the kernel has the kernel lock.
 
 	gCpus[0].pIdle = CreateThread("Idle", IdleThread, NULL, IDLE_STACK_SIZE);
 	if(!gCpus[0].pIdle)
@@ -527,7 +536,7 @@ bool Scheduler::CanWait(void)
 	uintptr_t uFlags;
 	__asm__ __volatile__ ("pushfq; popq %0" : "=r" (uFlags));
 	PERCPU *pCpu = Cpu();
-	return gRunning && (uFlags & 0x200) && pCpu->uIndex == 0 && pCpu->uInterruptDepth == 0
+	return gRunning && (uFlags & 0x200) && pCpu->uInterruptDepth == 0
 		&& pCpu->pCurrent != pCpu->pIdle;
 }
 
@@ -745,6 +754,17 @@ void Scheduler::DumpThreads(void)
 		if(gCpus[uCpu].bOnline)
 		{
 			Serial->Log("  CPU %u (APIC id %u): %u interrupts.", uCpu, gCpus[uCpu].uApicId, gCpus[uCpu].uInterruptTotal);
+			char sVectors[200] = "";
+			for(uint uVector = 0; uVector < 256; uVector++)
+			{
+				if(gCpus[uCpu].uVectors[uVector] && strlen(sVectors) < sizeof(sVectors) - 24)
+				{
+					char sOne[24];
+					snprintf(sOne, sizeof(sOne), " %02X:%u", uVector, gCpus[uCpu].uVectors[uVector]);
+					strcat(sVectors, sOne);
+				}
+			}
+			Serial->Log("    vectors%s", sVectors);
 		}
 	}
 	KLock_Dump();
@@ -862,6 +882,16 @@ void Scheduler::AlarmRang(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Another CPU waits for a time, and asked the first one to set its timer. It has the kernel lock.
+void Scheduler::SetAlarmTimer(void)
+{
+	if(gAlarmSet)
+	{
+		Smp::SetAlarm(MicrosecondsUntil(gAlarmTime));
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //From the timer of another CPU.
 void Scheduler::TickCpu(void)
 {
@@ -916,24 +946,38 @@ void Scheduler::ReturnToProcess(void)
 	if(gRunning && Cpu()->bSwitchWanted)
 	{
 		const uint uFlags = Irq_Save();
-		THREAD *pThread = Current();
-		pThread->bAnyCpu = true;
 		Schedule();
-		pThread->bAnyCpu = false;
 		Irq_Restore(uFlags);
 	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void Scheduler::MoveToFirstCpu(void)
+void Scheduler::PinToFirstCpu(void)
 {
+	if(!gRunning)
+	{
+		return; //Only the first CPU runs.
+	}
+	Current()->bPinned = true;
 	if(GDT_CpuIndex() != 0)
 	{
-		//Not bAnyCpu, so Schedule() puts it in the kernel queue, and this CPU runs something else.
+		if(Cpu()->uInterruptDepth)
+		{
+			BSOD("A BIOS call from an interrupt on a CPU that is not the first.");
+		}
+		//Pinned, so Schedule() puts it in the kernel queue, and this CPU runs something else.
 		const uint uFlags = Irq_Save();
 		Schedule();
 		Irq_Restore(uFlags);
+	}
+}
+
+void Scheduler::UnpinFromFirstCpu(void)
+{
+	if(gRunning)
+	{
+		Current()->bPinned = false;
 	}
 }
 
