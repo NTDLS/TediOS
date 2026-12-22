@@ -292,10 +292,11 @@ IDT_Load:
     pop rax
 %endmacro
 
-; A stub for each exception (0 to 31) and each interrupt of the PIC (32 to 47). They put their number on the stack, all
-; of the rest is the same. The interrupt gates have already turned interrupts off.
+; A stub for each exception (0 to 31), each interrupt of the PIC (32 to 47), and the vectors from 48 to 239: those of the I/O
+; APIC (IRQ_IOAPIC_VECTOR in "IRQ.H"), and the others that nothing may use, so that one that arrives still gets its end of interrupt.
+; They put their number on the stack, all of the rest is the same. The interrupt gates have already turned interrupts off.
 %assign Number 0
-%rep 48
+%rep 240
     interrupt_%+Number:
     ; For these exceptions, the processor adds an error code by itself.
     %if !(Number = 8 || (Number >= 10 && Number <= 14) || Number = 17 || Number = 21 || Number = 29 || Number = 30)
@@ -310,13 +311,13 @@ IDT_Load:
     %assign Number Number+1
 %endrep
 
-; extern "C" const uintptr_t InterruptStubs[48], for the IDT.
+; extern "C" const uintptr_t InterruptStubs[240], for the IDT.
 SECTION .rodata
 global InterruptStubs
 ALIGN 8
 InterruptStubs:
 %assign Number 0
-%rep 48
+%rep 240
     dq interrupt_%+Number
     %assign Number Number+1
 %endrep

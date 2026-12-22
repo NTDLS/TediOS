@@ -24,6 +24,7 @@
 #include "MemoryManager.h"
 #include "Paging.H"
 #include "Power.h"
+#include "IoApic.h"
 #include "Processor.h"
 #include "Scheduler.h"
 #include "Smp.h"
@@ -115,6 +116,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		//----------------------------------------------------------------------------------------------
 		//Only reads and displays them for now: the PIC still does the work. Also before paging, which does not map the tables.
 		BeginInitText(&ist, "I/O APIC");
+		EndInitText(&ist, IoApic::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
 
 		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Dropping BIOS interrupts");
@@ -207,6 +209,16 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		BeginInitText(&ist, "Start CPU SMP");
 		const uint uCpus = Smp::Start(BootStatusMsgCallbak);
 		EndInitText(&ist, uCpus > 0 ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		//After the CPUs: the local APIC is on then. The timer and the keyboard come from the I/O APIC now, the rest from the PIC.
+		if(IoApic::ChipCount() > 0)
+		{
+			BeginInitText(&ist, "I/O APIC routing");
+			const bool bTimer = IoApic::Route(BootStatusMsgCallbak, 0, true);
+			const bool bKeyboard = bTimer && IoApic::Route(BootStatusMsgCallbak, 1, false);
+			EndInitText(&ist, (bTimer && bKeyboard) ? BSR_SUCCESS : BSR_FAIL);
+		}
 
 		//----------------------------------------------------------------------------------------------
 		//The thread that shuts down for the power button, Hyper-V and when the shell exits. After the scheduler.

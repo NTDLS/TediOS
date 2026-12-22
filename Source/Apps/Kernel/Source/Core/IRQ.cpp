@@ -42,6 +42,25 @@ bool IRQ_InUse(int irq)
 {
     return IRQ_Routines[irq] != 0;
 }
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static uint gIoApicCounts[16];	//Interrupts that came from the I/O APIC, to see that it works.
+static ushort gRoutedMask;		//The IRQs that the I/O APIC delivers: the PIC must not.
+
+uint IRQ_IoApicCount(int irq)
+{
+    return gIoApicCounts[irq & 15];
+}
+
+//The PIC masks an IRQ that the I/O APIC delivers, and IRQ_SetVectors() keeps it so.
+void IRQ_SetRouted(int irq, bool bRouted)
+{
+    const uint uFlags = Irq_Save();
+    gRoutedMask = bRouted ? (gRoutedMask | (1 << irq)) : (gRoutedMask & ~(1 << irq));
+    IRQ_Mask(irq, bRouted);
+    Irq_Restore(uFlags);
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Masks or unmasks one interrupt line in the interrupt controllers. A masked request is remembered, and arrives when it
 //	is unmasked.
@@ -88,6 +107,14 @@ void IRQ_SetVectors(byte uMaster, byte uSlave)
     outportb(0xA1, 0x01);
     outportb(0x21, 0x0);
     outportb(0xA1, 0x0);
+
+    //With the vectors of the BIOS, the PIC delivers everything, also what the I/O APIC does: the BIOS needs its timer. The vectors
+    //	of the kernel come with the I/O APIC, which would give each of those twice.
+    if(uMaster == IRQ_MASTER_VECTOR)
+    {
+        outportb(0x21, gRoutedMask & 0xFF);
+        outportb(0xA1, gRoutedMask >> 8);
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -136,6 +163,30 @@ extern "C" void IRQ_Handler(struct regs *r)
     if(r->int_no >= APIC_TIMER_VECTOR)
     {
         Smp::HandleInterrupt(r->int_no);
+        Scheduler::LeaveInterrupt();
+        if((r->cs & 3) == 3)
+        {
+            Scheduler::ReturnToProcess();
+            EndIfKilled();
+        }
+        return;
+    }
+
+    //From an I/O APIC: IRQ 0 to 15, or something that nobody wants, like what the BIOS left waiting in the local APIC. All of it
+    //	gets its end of interrupt, from the local APIC.
+    if(r->int_no >= IRQ_IOAPIC_VECTOR)
+    {
+        const uint uIrq = r->int_no - IRQ_IOAPIC_VECTOR;
+        if(uIrq < 16)
+        {
+            gIoApicCounts[uIrq]++;
+            handler = IRQ_Routines[uIrq];
+            if(handler)
+            {
+                handler(r);
+            }
+        }
+        Smp::EndOfInterrupt();
         Scheduler::LeaveInterrupt();
         if((r->cs & 3) == 3)
         {

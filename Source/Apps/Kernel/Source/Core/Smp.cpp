@@ -55,6 +55,7 @@
 //The task priority of every CPU: only vectors from 0xF0 come through, which are ours. The BIOS can leave others pending.
 #define TPR_NORMAL			0xE0
 #define TPR_HOLD			0xF0
+#define TPR_DEVICES			0x20	//Vectors from 0x30 on get through, those of the exceptions and the PIC (which do not care) do not.
 
 //The I/O APIC: a register is selected by its number, then read or written through the window. As offsets in bytes.
 #define IOAPIC_SELECT		0x00
@@ -113,6 +114,7 @@ static byte gApicIds[MAX_CPUS];
 static uint gFound;
 static uint gIoApics[IOAPIC_MAX];
 static uint gIoApicCount;
+static uint gTaskPriority = TPR_NORMAL;
 static uint gCountsPerMs;			//Of the APIC timer. 0 until it is measured.
 static volatile uint gStartingCpu;
 static volatile uint gFlushesLeft;	//The CPUs that FlushOthers() waits for.
@@ -248,7 +250,7 @@ bool Smp::DropBiosInterrupts(BootStatusMsg bootStatusMsg)
 	volatile uint *pApic = (volatile uint *)PhysicalToPointer(uBase & 0xFFFFF000);
 	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uintptr_t)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E);
 	pApic[APIC_SVR / 4] = (pApic[APIC_SVR / 4] & ~0xFFu) | APIC_SPURIOUS_VECTOR;
-	pApic[APIC_TPR / 4] = TPR_NORMAL;
+	pApic[APIC_TPR / 4] = gTaskPriority;
 
 	return true;
 }
@@ -310,7 +312,7 @@ static void ApEntry(void)
 	__asm__ __volatile__ ("movq %0, %%cr0" : : "r" (uCr0 | 0x08u));
 
 	WriteApic(APIC_SVR, APIC_ENABLED | APIC_SPURIOUS_VECTOR);
-	WriteApic(APIC_TPR, TPR_NORMAL);
+	WriteApic(APIC_TPR, gTaskPriority);
 	WriteApic(APIC_LVT_LINT0, APIC_MASKED); //The PIC only interrupts the first CPU.
 	WriteApic(APIC_LVT_LINT1, APIC_MASKED);
 	WriteApic(APIC_TIMER_DIVIDE, 0x3);
@@ -342,7 +344,7 @@ bool Smp::EnableApic(void)
 
 	//The first CPU keeps getting the interrupts of the PIC through LINT0, as the BIOS set it up.
 	WriteApic(APIC_SVR, APIC_ENABLED | APIC_SPURIOUS_VECTOR);
-	WriteApic(APIC_TPR, TPR_NORMAL);
+	WriteApic(APIC_TPR, gTaskPriority);
 	CalibrateTimer();
 	WriteApic(APIC_LVT_TIMER, APIC_TIMER_VECTOR); //Once each time, see SetAlarm().
 	return true;
@@ -461,6 +463,39 @@ void Smp::HandleInterrupt(uint uVector)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool Smp::IsApicEnabled(void)
+{
+	return gApic != NULL;
+}
+
+uint Smp::CurrentApicId(void)
+{
+	return gApic ? (ReadApic(APIC_ID) >> 24) : 0;
+}
+
+void Smp::EndOfInterrupt(void)
+{
+	if(gApic)
+	{
+		WriteApic(APIC_EOI, 0);
+	}
+}
+
+//The task priority was 0xE0 until now: that keeps what the BIOS left waiting in the local APIC from arriving, and the PIC is not
+//	held back by it. The stubs of the vectors that nobody uses end such an interrupt now.
+void Smp::AllowDeviceInterrupts(void)
+{
+	const uint uFlags = Irq_Save();
+	gTaskPriority = TPR_DEVICES;
+	if(gApic)
+	{
+		WriteApic(APIC_TPR, gTaskPriority);
+	}
+	Irq_Restore(uFlags);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void Smp::Wake(uint uApicId)
 {
 	if(gApic)
@@ -496,7 +531,7 @@ void Smp::HoldInterrupts(bool bHold)
 {
 	if(gApic)
 	{
-		WriteApic(APIC_TPR, bHold ? TPR_HOLD : TPR_NORMAL);
+		WriteApic(APIC_TPR, bHold ? TPR_HOLD : gTaskPriority);
 	}
 }
 

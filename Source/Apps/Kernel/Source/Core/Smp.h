@@ -9,8 +9,8 @@
         through its local APIC: the other CPU starts in real mode in "ApStart.asm", which takes it to protected mode with
         paging, and then becomes the idle thread of that CPU.
 
-    Device interrupts still come from the 8259 PIC, and only to the first CPU. Each other CPU has the timer of its local
-        APIC, for time slices. CPUs wake each other with an inter-processor interrupt when there is work.
+    Device interrupts come from the 8259 PIC, and only to the first CPU, except those that IoApic::Route() has moved to the I/O
+        APIC: the timer and the keyboard. Each other CPU has the timer of its local APIC, for time slices. CPUs wake each other with an inter-processor interrupt when there is work.
 
     The timer of the local APIC of the first CPU is an alarm: it interrupts once, when the next thread must wake up. Also
         with one CPU.
@@ -45,6 +45,12 @@ namespace Smp {
 	void SetAlarm(uint uMicroseconds);
 
 	void HandleInterrupt(uint uVector); //APIC_*_VECTOR, from IRQ_Handler().
+
+	//For the interrupts of the I/O APIC, see IoApic.h. IsApicEnabled() is false without a usable local APIC.
+	bool IsApicEnabled(void);
+	uint CurrentApicId(void);		//Of the CPU that calls it.
+	void EndOfInterrupt(void);		//Of an interrupt that the I/O APIC delivered.
+	void AllowDeviceInterrupts(void);	//Lowers the task priority, so that the vectors of the I/O APIC get through. The CPUs that start later too.
 	void Wake(uint uApicId);
 	void StopOthers(void);		//The blue screen.
 

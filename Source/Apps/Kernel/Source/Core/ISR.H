@@ -14,9 +14,9 @@
 
 extern unsigned char *gsISR_Msssages[];
 
-//The stubs in "Start.asm" for the interrupts 0 to 47: the exceptions, which Intel gave the first 32 numbers, and then
-//	those of the interrupt controller. See IRQ.H.
-#define INTERRUPT_STUBS		48
+//The stubs in "Start.asm" for the interrupts 0 to 239: the exceptions, which Intel gave the first 32 numbers, then
+//	those of the interrupt controller, and then those of the I/O APIC. See IRQ.H. The local APIC has the ones above.
+#define INTERRUPT_STUBS		240
 #define EXCEPTIONS			32
 extern "C" const uintptr_t InterruptStubs[INTERRUPT_STUBS];
 
