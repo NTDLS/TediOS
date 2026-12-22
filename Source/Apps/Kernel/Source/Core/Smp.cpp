@@ -143,7 +143,7 @@ static void SendIpi(uint uApicId, uint uCommand)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Smp::FindCpus(void)
+bool Smp::FindCpus(BootStatusMsg bootStatusMsg)
 {
 	gFound = 0;
 
@@ -151,12 +151,14 @@ bool Smp::FindCpus(void)
 	__asm__ __volatile__ ("cpuid" : "+a" (uEax), "=b" (uEbx), "=c" (uEcx), "=d" (uEdx));
 	if(!(uEdx & (1 << 9)))
 	{
+	    bootStatusMsg(BMS_FAIL, "Advanced Programmable Interrupt Controller in unavailable.");
 		return false; //No local APIC.
 	}
 
 	const byte *pMadt = Acpi::FindTable("APIC");
 	if(!pMadt)
 	{
+	    bootStatusMsg(BMS_FAIL, "Advanced Programmable Interrupt Controller not found.");
 		return false;
 	}
 	const uint uLength = *(const uint *)(pMadt + 4);
@@ -176,6 +178,9 @@ bool Smp::FindCpus(void)
 			gApicPhysical = *(const uint *)(pEntry + 4); //The APIC is at another address, below 4 GB.
 		}
 	}
+
+ bootStatusMsg(BMS_FAIL, "Advanced Programmable Interrupt Controller in unavailable.");
+
 
 	return true;
 }

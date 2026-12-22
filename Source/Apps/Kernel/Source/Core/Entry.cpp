@@ -89,26 +89,34 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		}
 		EndInitText(&ist, Mem->Initialize(BootStatusMsgCallbak, pBoot) ? BSR_SUCCESS : BSR_HALT);
 
-		/*
+		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Global Descriptor Table");
-		EndInit(GDT_Install(), true);
+		GDT_Install();
+		EndInitText(&ist, BSR_SUCCESS);
 
-		StartInit("IDT");
-		EndInit(IDT_Install(), true);
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Interrupt Descriptor Table");
+		IDT_Install(BootStatusMsgCallbak);
+		EndInitText(&ist, BSR_SUCCESS);
 
-		StartInit("ISR");
-		EndInit(ISR_Install(), true);
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Interrupt Service Routines");
+		ISR_Install(BootStatusMsgCallbak);
+		EndInitText(&ist, BSR_SUCCESS);
 
-		StartInit("ACPI");
-		EndInit(Acpi::Initialize(), true);
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "ACPI");
+		EndInitText(&ist, Acpi::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
-		StartInit("SMP");
-		EndInit(Smp::FindCpus(), true);
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "SMP");
+		EndInitText(&ist, Smp::FindCpus(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
-		/*
 
 		StartInit("Dropping BIOS interrupts");
 		EndInit(Smp::DropBiosInterrupts(), true);
+
+		/*
 
 		StartInit("Paging");
 		EndInit(Paging_Install(), true);

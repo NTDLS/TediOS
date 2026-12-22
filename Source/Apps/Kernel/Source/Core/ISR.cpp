@@ -72,19 +72,19 @@ unsigned char *gsISR_Msssages[] =
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
+    Interrupt Service Routine
     We set the first 32 entries in the IDT to the stubs of the exceptions. We set the access
         flags to 0x8E. This means that the entry is present, is
         running in ring 0 (kernel level), and has the lower 5 bits
         set to the required '14', which is represented by 'E' in
         hex.
 */
-bool ISR_Install(void)
+void ISR_Install(BootStatusMsg bootStatusMsg)
 {
     for(uint uNumber = 0; uNumber < EXCEPTIONS; uNumber++)
     {
         IDT_Set_Gate(uNumber, InterruptStubs[uNumber], KERNEL_CODE_SELECTOR, 0x8E);
     }
-    return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
