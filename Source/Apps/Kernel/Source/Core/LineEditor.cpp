@@ -11,6 +11,7 @@
 #include "../../../../Common/String.H"
 
 #include "LineEditor.h"
+#include "Scheduler.h"
 
 #include "../Drivers/Console.h"
 #include "../Drivers/Keyboard.h"
@@ -45,6 +46,15 @@ static void DrawRest(const char *sText, int iPos, int iLength, int iErase)
         Console->PutCh(' ');
     }
     MoveBack(iLength - iPos + iErase);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The text is in the memory of the process, which can change it meanwhile.
+static void Remember(char *sOut, const char *sText)
+{
+    strncpy(sOut, sText, LINE_HISTORY_LENGTH - 1);
+    sOut[LINE_HISTORY_LENGTH - 1] = '\0';
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -102,7 +112,14 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
             }
             iHistoryPos = iNewPos;
 
-            const char *sNew = (iHistoryPos < this->iHistoryCount) ? this->sHistory[iHistoryPos] : "";
+            char sNew[LINE_HISTORY_LENGTH] = "";
+            {
+                MutexGuard Guard(&this->HistoryLock);
+                if(iHistoryPos < this->iHistoryCount)
+                {
+                    strcpy(sNew, this->sHistory[iHistoryPos]);
+                }
+            }
             const int iOldLength = iLength;
 
             MoveBack(iPos);
@@ -178,9 +195,10 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
             sOutBuf[iLength] = '\0';
             if(iLength > 0 && iLength < (int)sizeof(this->sHistory[0])) //Longer text is not remembered.
             {
+                MutexGuard Guard(&this->HistoryLock);
                 if(this->iHistoryCount < LINE_HISTORY_SIZE )
                 {
-                    strcpy(this->sHistory[this->iHistoryCount++], sOutBuf);
+                    Remember(this->sHistory[this->iHistoryCount++], sOutBuf);
                 }
                 else{
                     for(int iCache = 0; iCache < this->iHistoryCount - 1; iCache++)
@@ -188,7 +206,7 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
                         memset(this->sHistory[iCache], 0, sizeof(this->sHistory[iCache]));
                         strcpy(this->sHistory[iCache], this->sHistory[iCache + 1]);
                     }
-                    strcpy(this->sHistory[this->iHistoryCount - 1], sOutBuf);
+                    Remember(this->sHistory[this->iHistoryCount - 1], sOutBuf);
                 }
             }
             break;
