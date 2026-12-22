@@ -7,6 +7,9 @@
 
     COM1 gets a log, which another system or the emulator can read. It contains all text that is displayed on the screen,
         even in graphics mode, and the messages of Serial->Log(). The log stops while a process has opened the port.
+    A character takes 87 microseconds, so nobody waits for the port: the text goes to a buffer, and the "Log" thread writes that to the
+        port. Only when the buffer is full, before that thread runs, and on the blue screen, whoever writes sends it itself.
+    One spin lock covers both ports and the buffer. Code with any other lock may write to the log, also interrupt handlers.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -35,17 +38,29 @@ public:
 	//Writes a line to only the log. The text can have up to 1,023 characters.
 	void Log(const char *sFormat, ...) __attribute__((format(printf, 2, 3)));
 
-	void PutCh(uchar c);
+	//The text of a console, for the log. It says first which console it is, if that changed.
+	void WriteConsole(uint uConsole, const char *pText, uint uLength);
 	void EndLine(void); //Only ends the current line if there is text on it.
+
+	static bool StartLog(void);	//The thread, after the scheduler.
+	void Flush(void);			//Returns when all of the log is sent. Before the system turns off.
 
 private:
 	void WriteByte(uchar c);
+	bool Pump(void);
+	void Drain(void);
+	void Add(byte uByte, uint *pFlags);
+	void AddCh(uchar c, uint *pFlags);
+	void AddText(const char *pText, uint uLength, uint *pFlags);
+	void Finish(uint uFlags);
+	static void LogThread(void *pArgument);
 
 	uint uBase;			//First I/O port.
+	uint uFifo;			//Bytes that it takes at once.
 	uint uInterrupt;
 	bool bPresent;		//Is there a port?
 	bool bAvailable;	//False if it stopped working.
-	bool bOpen;			//Used by a process.
+	volatile bool bOpen; //Used by a process.
 	uint uOwner;		//That process.
 	bool bLineStart;
 
