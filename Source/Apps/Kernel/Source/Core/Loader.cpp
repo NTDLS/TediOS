@@ -46,8 +46,10 @@
 #define MAX_LOG_PATH		128		//Longer paths are cut off in the log.
 #define KERNEL_STACK_SIZE	32768	//For the system calls and interrupts of a process.
 #define REAPER_STACK_SIZE	16384
+#define MAX_DEATH_TIME		5000	//Milliseconds until a thread that said that it ends has to be dead.
 
 static PROCESS gKernelProcess;		//Id 0, no directory, no variables, console 0. Owns the threads of the kernel.
+static KLOCK gProcessLock;			//See Loader.H.
 static PROCESS *gProcesses;			//Every process, newest first.
 static uint gNextId = 1;
 static WAITQUEUE gReapQueue;		//A started process exited, or the last one stopped waiting for it.
@@ -128,13 +130,13 @@ static void ProcessThread(void *pArgument)
 		ExitProcessThread(0);
 	}
 
-	(void)Bkl::ReleaseAll(); //The process runs its own code without the kernel lock.
 	StartUserMode(PROCESS_IMAGE_ADDRESS + Header.uEntry, PROCESS_LIMIT_ADDRESS, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void InterruptProcess(PROCESS *pProcess)
+//With the lock of the processes, like the next ones. Interrupts the waits of every thread that allow it. pProcess can be NULL.
+static void InterruptProcess(PROCESS *pProcess)
 {
 	if(pProcess)
 	{
@@ -145,21 +147,54 @@ void InterruptProcess(PROCESS *pProcess)
 	}
 }
 
-static bool AllThreadsDead(const PROCESS *pProcess)
+static PROCESS *FindProcess(uint uId)
 {
-	for(const THREAD *pThread = pProcess->pThreads; pThread; pThread = pThread->pNextInProcess)
+	PROCESS *pProcess = gProcesses;
+	while(pProcess && pProcess->uId != uId)
 	{
-		if(pThread->uState != THREAD_DEAD)
+		pProcess = pProcess->pNext;
+	}
+	return pProcess;
+}
+
+//Takes a process that ended off the list: from here on, only the caller has it. The console it was on goes back to the process that ran it.
+static void Unlink(PROCESS *pProcess)
+{
+	for(PROCESS **ppLink = &gProcesses; *ppLink; ppLink = &(*ppLink)->pNext)
+	{
+		if(*ppLink == pProcess)
 		{
-			return false;
+			*ppLink = pProcess->pNext;
+			break;
 		}
 	}
-	return true;
+	if(pProcess->pConsole->pForeground == pProcess)
+	{
+		pProcess->pConsole->pForeground = pProcess->pParent;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void BreakConsole(VCONSOLE *pConsole, uint uActive)
+{
+	const uint uFlags = KLock_Acquire(&gProcessLock);
+	PROCESS *pProcess = uActive ? FindProcess(uActive) : NULL;
+	if(pProcess)
+	{
+		pConsole = pProcess->pConsole;
+	}
+	else{
+		pProcess = pConsole->pForeground;
+	}
+	pConsole->bBreak = true; //Before the waits end: their threads look at it.
+	InterruptProcess(pProcess); //For the network, a key or a timeout.
+	KLock_Release(&gProcessLock, uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Marks it and the processes that it runs. Each thread ends on its way back to the process, or when its wait is
-//	interrupted.
+//	interrupted. With the lock of the processes.
 static void Kill(PROCESS *pProcess)
 {
 	if(pProcess->bKilled || pProcess->bExited)
@@ -187,11 +222,12 @@ void ExitProcessThread(int iExitCode)
 	{
 		BSOD("The kernel tried to end itself like a process.");
 	}
-	Scheduler::Abandon(&gNetworkLock); //A process can crash in a system call, see RequireInput() in SysCall.cpp.
-	Scheduler::Abandon(&gStorageLock);
-	Scheduler::Abandon(&gNetQuestionLock);
+	Scheduler::AbandonAll(); //A process can crash in a system call, see RequireInput() in SysCall.cpp.
 	Scheduler::Current()->iExitCode = iExitCode;
-	Scheduler::WakeAll(&pProcess->ThreadEnded);
+
+	//The process can be freed as soon as this thread is dead, and not before: FreeProcess() waits for that.
+	const uint uFlags = KLock_Acquire(&gProcessLock);
+	Scheduler::Current()->bEnded = true; //SYS_THREAD_WAIT can have it now.
 	if(--pProcess->uLiveThreads == 0)
 	{
 		if(!pProcess->bEnding)
@@ -207,6 +243,8 @@ void ExitProcessThread(int iExitCode)
 			Scheduler::WakeAll(&gReapQueue);
 		}
 	}
+	Scheduler::WakeAll(&pProcess->ThreadEnded);
+	KLock_Release(&gProcessLock, uFlags);
 	Scheduler::ExitThread();
 }
 
@@ -217,6 +255,7 @@ static void EndProcess(uint uResult, int iExitCode)
 	PROCESS *pProcess = CurrentProcess();
 	if(pProcess != &gKernelProcess)
 	{
+		const uint uFlags = KLock_Acquire(&gProcessLock);
 		if(!pProcess->bEnding)
 		{
 			pProcess->bEnding = true;
@@ -224,6 +263,7 @@ static void EndProcess(uint uResult, int iExitCode)
 			pProcess->iExitCode = iExitCode;
 		}
 		Kill(pProcess);
+		KLock_Release(&gProcessLock, uFlags);
 	}
 	ExitProcessThread(iExitCode);
 }
@@ -235,21 +275,8 @@ void EndIfKilled(void)
 	PROCESS *pProcess = CurrentProcess();
 	if(pProcess->bKilled && pProcess != &gKernelProcess)
 	{
-		Bkl::Enter(); //Not given back: the thread ends.
 		EndProcess(PROCESS_KILLED, -1);
 	}
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-PROCESS *FindProcess(uint uId)
-{
-	PROCESS *pProcess = gProcesses;
-	while(pProcess && pProcess->uId != uId)
-	{
-		pProcess = pProcess->pNext;
-	}
-	return pProcess;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -291,13 +318,15 @@ static void FreeMemory(PROCESS *pProcess)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Makes a process with its thread, which starts to run. pParent is NULL for a started process.
+//Makes a process with its thread, which does not run yet: see Launch(). pParent is NULL for a started process.
 static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pParent, VCONSOLE *pConsole,
 	PROCESS **ppOut)
 {
 	//Both texts belong to the process that asked, copy them while its address space is in use.
 	PROCESS *pCreator = CurrentProcess();
+	Scheduler::Lock(&pCreator->Lock);
 	pCreator->sFailedLibrary[0] = '\0';
+	Scheduler::Unlock(&pCreator->Lock);
 	PROCESS *pProcess = (PROCESS *)calloc(1, sizeof(PROCESS));
 	if(!pProcess)
 	{
@@ -306,27 +335,29 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	pProcess->pParent = pParent;
 	pProcess->uParentId = pCreator->uId;
 	pProcess->bStarted = (pParent == NULL);
-	pProcess->uConsole = pConsole->uIndex;
-	pProcess->uDesktop = pCreator->uDesktop;
+	pProcess->pConsole = pConsole;
 	CopyText(pProcess->sPath, sPath, APPLICATION_MAX_PATH);
 	CopyText(pProcess->sArguments, sArguments, APPLICATION_MAX_ARGUMENTS);
+	Scheduler::Lock(&pCreator->Lock);
 	strcpy(pProcess->sDirectory, pCreator->sDirectory);
 	memcpy(pProcess->sEnvironment, pCreator->sEnvironment, ENV_MAX_SIZE);
+	Scheduler::Unlock(&pCreator->Lock);
 	pProcess->uHeapEnd = PROCESS_HEAP_ADDRESS;
 	pProcess->uStackStart = PROCESS_LIMIT_ADDRESS - PROCESS_STACK_SIZE;
 
 	const uint uResult = PrepareMemory(pProcess);
 	if(uResult != PROCESS_EXITED)
 	{
+		Scheduler::Lock(&pCreator->Lock);
 		strcpy(pCreator->sFailedLibrary, pProcess->Libraries.sFailed);
+		Scheduler::Unlock(&pCreator->Lock);
 		FreeMemory(pProcess);
 		free(pProcess);
 		return uResult;
 	}
 
-	//The thread starts at the next switch, so the process is complete before it runs.
 	pProcess->pThreads = Scheduler::CreateThread("Process", ProcessThread, pProcess, KERNEL_STACK_SIZE,
-		pProcess, pProcess->pDirectory);
+		pProcess, pProcess->pDirectory, false);
 	pProcess->uLiveThreads = 1;
 	if(!pProcess->pThreads)
 	{
@@ -334,26 +365,53 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 		free(pProcess);
 		return PROCESS_NO_MEMORY;
 	}
+
+	const uint uFlags = KLock_Acquire(&gProcessLock);
 	pProcess->uId = gNextId++;
+	pProcess->uDesktop = pCreator->uDesktop;	//Now, because the desktop can have closed while the files were read.
+	pProcess->bKilled = pParent && pParent->bKilled; //Kill() did not see this one.
 	pProcess->pNext = gProcesses;
 	gProcesses = pProcess;
+	pConsole->pForeground = pProcess; //It gets CTRL+C.
+	KLock_Release(&gProcessLock, uFlags);
 
 	Serial->Log("Starting %u: %s %s", pProcess->uId, pProcess->sPath, pProcess->sArguments);
 	*ppOut = pProcess;
 	return PROCESS_EXITED;
 }
 
+//Lets a process of CreateProcess() run. A started one can end, and be freed, before this returns.
+static void Launch(PROCESS *pProcess)
+{
+	Scheduler::StartThread(pProcess->pThreads);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//After its thread ended: closes what the process left open and frees all of its memory.
+//The last thread said that the process has ended, but it can still be on its way out, on another CPU. That takes microseconds.
+static void WaitForDeath(const THREAD *pThread)
+{
+	const uint uStart = GetTickCount();
+	while(*(const volatile uint *)&pThread->uState != THREAD_DEAD)
+	{
+		if(GetTickCount() - uStart > MAX_DEATH_TIME)
+		{
+			BSOD("A process was freed while it could still run.");
+		}
+		Scheduler::GiveWay(); //It can be ready on this CPU.
+		__asm__ __volatile__ ("pause" : : : "memory");
+	}
+}
+
+//After its last thread ended, and Unlink(): closes what the process left open and frees all of its memory.
 static void FreeProcess(PROCESS *pProcess)
 {
-	if(!AllThreadsDead(pProcess))
+	for(const THREAD *pThread = pProcess->pThreads; pThread; pThread = pThread->pNextInProcess)
 	{
-		BSOD("A process was freed while it could still run.");
+		WaitForDeath(pThread);
 	}
 
 	//The process can leave all of these in any state.
-	VCONSOLE *pConsole = Consoles::Get(pProcess->uConsole);
+	VCONSOLE *pConsole = pProcess->pConsole;
 	Consoles::CloseHost(pProcess->uId);
 	Pipes::CloseReader(pProcess->uId);
 	Desktops::CloseProcess(pProcess->uId);
@@ -374,15 +432,6 @@ static void FreeProcess(PROCESS *pProcess)
 	}
 	FreeMemory(pProcess);
 
-	for(PROCESS **ppLink = &gProcesses; *ppLink; ppLink = &(*ppLink)->pNext)
-	{
-		if(*ppLink == pProcess)
-		{
-			*ppLink = pProcess->pNext;
-			break;
-		}
-	}
-
 	const char *sHow = (pProcess->uResult == PROCESS_CRASHED) ? "crashed" : (pProcess->uResult == PROCESS_KILLED) ? "been killed" : "exited";
 	Serial->Log("%u: %s has %s", pProcess->uId, pProcess->sPath, sHow);
 	free(pProcess);
@@ -402,17 +451,25 @@ uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode)
 	}
 	Consoles::StopGraphics(pConsole); //Every process starts in text mode.
 
-	//It gets CTRL+C while it runs, then the parent again. A process that is killed kills the ones it runs too, so the
+	//It gets CTRL+C while it runs, then the parent again, see Unlink(). A process that is killed kills the ones it runs too, so the
 	//	parent does not need to be woken for that.
-	PROCESS *pParentForeground = pConsole->pForeground;
-	pConsole->pForeground = pProcess;
-	uint uSeen = pProcess->Exited.uGeneration;
-	while(!pProcess->bExited || pProcess->uWaiters > 0)
+	Launch(pProcess);
+	for(;;)
 	{
+		const uint uSeen = pProcess->Exited.uGeneration;
+		const uint uFlags = KLock_Acquire(&gProcessLock);
+		const bool bDone = pProcess->bExited && pProcess->uWaiters == 0;
+		if(bDone)
+		{
+			Unlink(pProcess);
+		}
+		KLock_Release(&gProcessLock, uFlags);
+		if(bDone)
+		{
+			break;
+		}
 		(void)Scheduler::Wait(&pProcess->Exited, uSeen, WAIT_FOREVER, false);
-		uSeen = pProcess->Exited.uGeneration;
 	}
-	pConsole->pForeground = pParentForeground;
 
 	uResult = pProcess->uResult;
 	if(pExitCode)
@@ -440,14 +497,15 @@ uint StartApplication(const char *sPath, const char *sArguments, uint *pId, bool
 		Consoles::Release(pConsole, false);
 		return uResult;
 	}
-	pConsole->pForeground = pProcess;
-	pConsole->uProcessId = pProcess->uId;
+	const uint uId = pProcess->uId; //Once it runs, it can be freed at any time.
+	pConsole->uProcessId = uId;
 	pConsole->pPipe = pPipe;
 	if(bHosted)
 	{
-		Consoles::StartHosting(pConsole, pOptions); //The process did not run yet.
+		Consoles::StartHosting(pConsole, pOptions);
 	}
-	*pId = pProcess->uId;
+	Launch(pProcess);
+	*pId = uId;
 	return PROCESS_EXITED;
 }
 
@@ -455,28 +513,32 @@ uint StartApplication(const char *sPath, const char *sArguments, uint *pId, bool
 //Frees the started processes that exited, and gives their consoles back.
 static void ReaperThread(void *pArgument)
 {
+	(void)Bkl::ReleaseAll();
 	for(;;)
 	{
-		uint uSeen = gReapQueue.uGeneration;
+		const uint uSeen = gReapQueue.uGeneration;
+		const uint uFlags = KLock_Acquire(&gProcessLock);
 		PROCESS *pProcess = gProcesses;
-		while(pProcess && !(pProcess->bStarted && pProcess->bExited && pProcess->uWaiters == 0
-			&& AllThreadsDead(pProcess)))
+		while(pProcess && !(pProcess->bStarted && pProcess->bExited && pProcess->uWaiters == 0))
 		{
 			pProcess = pProcess->pNext;
 		}
+		if(pProcess)
+		{
+			Unlink(pProcess);
+		}
+		KLock_Release(&gProcessLock, uFlags);
 		if(!pProcess)
 		{
 			(void)Scheduler::Wait(&gReapQueue, uSeen, WAIT_FOREVER, false);
 			continue;
 		}
 
-		VCONSOLE *pConsole = Consoles::Get(pProcess->uConsole);
+		VCONSOLE *pConsole = pProcess->pConsole;
 		char sText[PROCESSINFO_PATH + 96];
 		snprintf(sText, sizeof(sText), "\n\n%s has %s.%s\n", pProcess->sPath,
 			(pProcess->uResult == PROCESS_CRASHED) ? "crashed" : (pProcess->uResult == PROCESS_KILLED) ? "been killed" : "exited",
 			pConsole->bHosted ? "" : " Alt+F1 goes back to the shell.");
-		//Nothing is kept of a process that exited, except while its host displays the last text.
-		const bool bKeep = pConsole->uHostId && pProcess->uResult != PROCESS_KILLED;
 		const uint uResult = pProcess->uResult;
 		const int iExitCode = pProcess->iExitCode;
 		FreeProcess(pProcess);
@@ -485,6 +547,10 @@ static void ReaperThread(void *pArgument)
 			Pipes::WriterEnded(pConsole->pPipe, uResult, iExitCode);
 			pConsole->pPipe = NULL;
 		}
+
+		//Nothing is kept of a process that exited, except while its host displays the last text.
+		MutexGuard Guard(&gDisplayLock);
+		const bool bKeep = pConsole->uHostId && uResult != PROCESS_KILLED;
 		//The host of one that is text only tells it itself.
 		const bool bTell = !pConsole->bTextOnly || uResult != PROCESS_EXITED;
 		if(bTell && (bKeep || pConsole == Consoles::Front()))
@@ -493,13 +559,14 @@ static void ReaperThread(void *pArgument)
 		}
 		pConsole->uResult = uResult;
 		pConsole->iExitCode = iExitCode;
-		Consoles::TellHost(pConsole->uIndex); //Nothing for a console without a host.
+		Consoles::TellHost(pConsole); //Nothing for a console without a host.
 		Consoles::Release(pConsole, bKeep);
 	}
 }
 
 bool StartReaper()
 {
+	KLock_Init(&gProcessLock, "processes", LOCK_RANK_PROCESSES);
 	return Scheduler::CreateThread("Reaper", ReaperThread, NULL, REAPER_STACK_SIZE) != NULL;
 }
 
@@ -507,13 +574,22 @@ bool StartReaper()
 
 uint WaitProcess(uint uId, uint uTimeout, int *pExitCode)
 {
+	uint uFlags = KLock_Acquire(&gProcessLock);
 	PROCESS *pProcess = FindProcess(uId);
-	if(!pProcess || pProcess == CurrentProcess())
+	if(pProcess == CurrentProcess())
+	{
+		pProcess = NULL;
+	}
+	if(pProcess)
+	{
+		pProcess->uWaiters++; //It is not freed until this is 0 again.
+	}
+	KLock_Release(&gProcessLock, uFlags);
+	if(!pProcess)
 	{
 		return PROCESS_NOT_FOUND;
 	}
 
-	pProcess->uWaiters++;
 	const uint uStart = GetTickCount();
 	uint uSeen = pProcess->Exited.uGeneration;
 	while(!pProcess->bExited)
@@ -531,13 +607,16 @@ uint WaitProcess(uint uId, uint uTimeout, int *pExitCode)
 		uSeen = pProcess->Exited.uGeneration;
 	}
 
+	uFlags = KLock_Acquire(&gProcessLock);
 	const uint uResult = pProcess->bExited ? pProcess->uResult : PROCESS_RUNNING;
-	*pExitCode = pProcess->iExitCode;
+	const int iExitCode = pProcess->iExitCode;
 	if(--pProcess->uWaiters == 0 && pProcess->bExited)
 	{
 		Scheduler::WakeAll(&pProcess->Exited); //Its parent may wait to free it.
 		Scheduler::WakeAll(&gReapQueue);
 	}
+	KLock_Release(&gProcessLock, uFlags);
+	*pExitCode = iExitCode;
 	return uResult;
 }
 
@@ -546,8 +625,11 @@ uint WaitProcess(uint uId, uint uTimeout, int *pExitCode)
 
 bool ShowProcess(uint uId)
 {
-	PROCESS *pProcess = FindProcess(uId);
-	VCONSOLE *pCurrent = pProcess ? Consoles::Get(pProcess->uConsole) : NULL;
+	MutexGuard Guard(&gDisplayLock); //So that the console is not freed.
+	const uint uFlags = KLock_Acquire(&gProcessLock);
+	const PROCESS *pProcess = FindProcess(uId);
+	VCONSOLE *pCurrent = pProcess ? pProcess->pConsole : NULL;
+	KLock_Release(&gProcessLock, uFlags);
 	if(pCurrent && pCurrent->bHosted && !pCurrent->uGraphicsWidth)
 	{
 		Consoles::ShowHome(pCurrent); //It is in a window there.
@@ -555,7 +637,7 @@ bool ShowProcess(uint uId)
 	}
 	if(pCurrent)
 	{
-		Consoles::RequestSwitch(pProcess->uConsole); //A process that another one runs is on the console of that one.
+		Consoles::RequestSwitch(pCurrent->uIndex); //A process that another one runs is on the console of that one.
 		return true;
 	}
 	return false;
@@ -566,19 +648,27 @@ bool ShowProcess(uint uId)
 //A hosted process that exited leaves its console to its host, killing it frees that.
 bool KillProcess(uint uId)
 {
+	const uint uFlags = KLock_Acquire(&gProcessLock);
 	PROCESS *pProcess = FindProcess(uId);
-	if(!pProcess || pProcess->bExited)
+	const bool bRuns = pProcess && !pProcess->bExited;
+	if(bRuns)
 	{
-		VCONSOLE *pConsole = Consoles::FindHosted(uId);
-		if(!pConsole)
-		{
-			return false;
-		}
-		pConsole->uHostId = 0; //If the reaper did not free the process yet, it frees the console too.
-		Consoles::Dismiss(pConsole);
+		Kill(pProcess);
+	}
+	KLock_Release(&gProcessLock, uFlags);
+	if(bRuns)
+	{
 		return true;
 	}
-	Kill(pProcess);
+
+	MutexGuard Guard(&gDisplayLock);
+	VCONSOLE *pConsole = Consoles::FindHosted(uId);
+	if(!pConsole)
+	{
+		return false;
+	}
+	pConsole->uHostId = 0; //If the reaper did not free the process yet, it frees the console too.
+	Consoles::Dismiss(pConsole);
 	return true;
 }
 
@@ -590,6 +680,7 @@ static bool IsFirstShell(const PROCESS *pProcess)
 
 void KillAllProcesses(void)
 {
+	const uint uFlags = KLock_Acquire(&gProcessLock);
 	for(PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
 	{
 		if(!IsFirstShell(pProcess))
@@ -597,22 +688,24 @@ void KillAllProcesses(void)
 			Kill(pProcess);
 		}
 	}
+	KLock_Release(&gProcessLock, uFlags);
 }
 
 bool AreProcessesRunning(void)
 {
+	bool bRunning = false;
+	const uint uFlags = KLock_Acquire(&gProcessLock);
 	for(const PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
 	{
-		if(!IsFirstShell(pProcess) && !pProcess->bExited)
-		{
-			return true;
-		}
+		bRunning |= !IsFirstShell(pProcess) && !pProcess->bExited;
 	}
-	return false;
+	KLock_Release(&gProcessLock, uFlags);
+	return bRunning;
 }
 
 void KillDesktopProcesses(uint uDesktop)
 {
+	const uint uFlags = KLock_Acquire(&gProcessLock);
 	for(PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
 	{
 		if(pProcess->uDesktop == uDesktop)
@@ -624,6 +717,7 @@ void KillDesktopProcesses(uint uDesktop)
 			}
 		}
 	}
+	KLock_Release(&gProcessLock, uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -631,6 +725,7 @@ void KillDesktopProcesses(uint uDesktop)
 uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 {
 	uint uCount = 0;
+	const uint uFlags = KLock_Acquire(&gProcessLock);
 	for(PROCESS *pProcess = gProcesses; pProcess; pProcess = pProcess->pNext)
 	{
 		if(pProcess->bExited)
@@ -674,6 +769,7 @@ uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 			+ (pProcess->uHeapEnd - PROCESS_HEAP_ADDRESS) + pProcess->uWindowBytes;
 		CopyText(pInfo->sPath, pProcess->sPath, PROCESSINFO_PATH);
 	}
+	KLock_Release(&gProcessLock, uFlags);
 	return uCount;
 }
 
@@ -733,6 +829,7 @@ static char *FindEnv(const char *sName, uint uNameLength, char **pEnd)
 
 bool GetProcessEnv(const char *sName, char *sOut, uint uMaxSize)
 {
+	MutexGuard Guard(&CurrentProcess()->Lock);
 	char *sEnd;
 	const uint uNameLength = EnvNameLength(sName);
 	const char *sEntry = uNameLength ? FindEnv(sName, uNameLength, &sEnd) : NULL;
@@ -747,8 +844,17 @@ bool GetProcessEnv(const char *sName, char *sOut, uint uMaxSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SetProcessEnv(const char *sName, const char *sValue)
+bool SetProcessEnv(const char *sNameIn, const char *sValueIn)
 {
+	//Copies, because another thread of the process could change them after the lengths were checked.
+	static MUTEX CopyLock;
+	static char sName[ENV_MAX_NAME + 1];
+	static char sValue[ENV_MAX_SIZE + 1];
+	MutexGuard Copies(&CopyLock);
+	CopyText(sName, sNameIn, sizeof(sName));
+	CopyText(sValue, sValueIn, sizeof(sValue)); //One that is cut off does not fit anyway.
+
+	MutexGuard Guard(&CurrentProcess()->Lock);
 	char *sEnd;
 	const uint uNameLength = EnvNameLength(sName);
 	if(!uNameLength)
@@ -789,6 +895,7 @@ bool SetProcessEnv(const char *sName, const char *sValue)
 
 bool EnumProcessEnv(uint uIndex, char *sOut, uint uMaxSize)
 {
+	MutexGuard Guard(&CurrentProcess()->Lock);
 	const char *sEntry = CurrentProcess()->sEnvironment;
 	for(; *sEntry && uIndex > 0; uIndex--)
 	{
@@ -808,13 +915,20 @@ bool EnumProcessEnv(uint uIndex, char *sOut, uint uMaxSize)
 uintptr_t GrowProcessHeap(uint uPages)
 {
 	PROCESS *pProcess = CurrentProcess();
+	MutexGuard Guard(&pProcess->Lock);
 	return (pProcess == &gKernelProcess) ? 0 : Paging_GrowHeap(pProcess->pDirectory, &pProcess->uHeapEnd, uPages);
 }
 
 bool GrowProcessStack(uintptr_t uAddress)
 {
 	PROCESS *pProcess = CurrentProcess();
-	return pProcess != &gKernelProcess && Paging_GrowStack(pProcess->pDirectory, &pProcess->uStackStart, uAddress);
+	if(pProcess == &gKernelProcess)
+	{
+		return false;
+	}
+	MutexGuard Guard(&pProcess->Lock);
+	//Another thread can have made it larger just before.
+	return Paging_IsProcessRange(pProcess->pDirectory, uAddress, 1, true) || Paging_GrowStack(pProcess->pDirectory, &pProcess->uStackStart, uAddress);
 }
 
 //A system call can get a buffer on the stack, below the pages that it has so far.
@@ -827,9 +941,8 @@ bool IsProcessRange(uintptr_t uAddress, uintptr_t uBytes, bool bWrite)
 	}
 	if(uAddress < pProcess->uStackStart && uBytes <= PROCESS_STACK_MAX && uAddress + uBytes <= PROCESS_LIMIT_ADDRESS)
 	{
-		Bkl::Enter(); //The system calls for files do not have it, and only code that has it changes page tables.
+		MutexGuard Guard(&pProcess->Lock);
 		(void)Paging_GrowStack(pProcess->pDirectory, &pProcess->uStackStart, uAddress);
-		Bkl::Leave();
 	}
 	//Pages above the end of the heap can be there for a moment, while another thread makes it larger.
 	const uintptr_t uLast = uAddress + (uBytes > 0 ? uBytes - 1 : 0);
@@ -857,6 +970,7 @@ void GetFailedLibrary(char *sOut, uint uMaxSize)
 {
 	if(uMaxSize > 0)
 	{
+		MutexGuard Guard(&CurrentProcess()->Lock);
 		CopyText(sOut, CurrentProcess()->sFailedLibrary, uMaxSize);
 	}
 }
@@ -867,6 +981,7 @@ void GetProcessDirectory(char *sOut, uint uMaxSize)
 {
 	if(uMaxSize > 0)
 	{
+		MutexGuard Guard(&CurrentProcess()->Lock);
 		strncpy(sOut, CurrentProcess()->sDirectory, uMaxSize - 1);
 		sOut[uMaxSize - 1] = '\0';
 	}
@@ -874,15 +989,18 @@ void GetProcessDirectory(char *sOut, uint uMaxSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SetProcessDirectory(const char *sPath)
+bool SetProcessDirectory(const char *sPathIn)
 {
 	SYSFILEINFO Info;
+	char sPath[APPLICATION_MAX_PATH + 1]; //A copy, because another thread of the process could change it after it was checked.
+	CopyText(sPath, sPathIn, sizeof(sPath));
 	MutexGuard Guard(&gStorageLock);
 	if(strlen(sPath) >= APPLICATION_MAX_PATH || sPath[0] == '\0' || sPath[1] != ':' || sPath[2] != '\\'
 		|| !Files->GetFileInfo(sPath, &Info) || !(Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		return false;
 	}
+	MutexGuard Own(&CurrentProcess()->Lock);
 	strcpy(CurrentProcess()->sDirectory, sPath);
 	CurrentProcess()->sDirectory[0] = ToUpper(sPath[0]);
 	return true;
@@ -894,9 +1012,12 @@ bool SetProcessDirectory(const char *sPath)
 */
 void CrashProcess(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 {
-	Bkl::Enter(); //The system calls for files do not have it. Not given back: the thread ends.
+	Scheduler::AbandonAll(); //The system call that it crashed in does not go on, and what follows takes the locks in their order.
 	SerialPort::CloseAll(CurrentProcessId()); //The reason belongs in the log.
-	Graphics->Stop();
+	{
+		MutexGuard Guard(&gDisplayLock);
+		Graphics->Stop();
+	}
 	Console->SetColor(RED, BLACK);
 	printf("\n\nThe process has been terminated: %s\n", sReason);
 	Console->SetColor(WHITE, BLACK);
@@ -931,7 +1052,6 @@ void ExitProcess(int iExitCode)
 static void ProcessThreadStart(void *pArgument)
 {
 	THREAD *pThread = Scheduler::Current();
-	(void)Bkl::ReleaseAll();
 	StartUserMode(pThread->uStartAddress, pThread->uStartStack, pThread->uStartArgument);
 }
 
@@ -944,9 +1064,8 @@ bool CreateProcessThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintp
 	{
 		return false;
 	}
-	//It only starts at the next switch of this CPU, which is after these are set.
 	THREAD *pThread = Scheduler::CreateThread("Thread", ProcessThreadStart, NULL, KERNEL_STACK_SIZE, pProcess,
-		pProcess->pDirectory);
+		pProcess->pDirectory, false);
 	if(!pThread)
 	{
 		return false;
@@ -954,10 +1073,14 @@ bool CreateProcessThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintp
 	pThread->uStartAddress = uEntryAddress;
 	pThread->uStartStack = uStackAddress;
 	pThread->uStartArgument = uArgument;
+	const uint uId = pThread->uId; //Another thread can wait for it and free it once it runs.
+	const uint uFlags = KLock_Acquire(&gProcessLock);
 	pThread->pNextInProcess = pProcess->pThreads;
 	pProcess->pThreads = pThread;
 	pProcess->uLiveThreads++;
-	*pId = pThread->uId;
+	KLock_Release(&gProcessLock, uFlags);
+	Scheduler::StartThread(pThread);
+	*pId = uId;
 	return true;
 }
 
@@ -970,21 +1093,30 @@ uint WaitProcessThread(uint uId, uint uTimeout, int *pExitCode)
 	for(;;)
 	{
 		const uint uSeen = pProcess->ThreadEnded.uGeneration;
+		const uint uFlags = KLock_Acquire(&gProcessLock);
 		THREAD **ppLink = &pProcess->pThreads;
 		while(*ppLink && (*ppLink)->uId != uId)
 		{
 			ppLink = &(*ppLink)->pNextInProcess;
 		}
 		THREAD *pThread = *ppLink;
-		if(!pThread || pThread == Scheduler::Current())
+		const bool bFound = pThread && pThread != Scheduler::Current();
+		const bool bEnded = bFound && pThread->bEnded;
+		if(bEnded)
+		{
+			*ppLink = pThread->pNextInProcess; //From here on, only this thread has it.
+		}
+		KLock_Release(&gProcessLock, uFlags);
+		if(!bFound)
 		{
 			return PROCESS_NOT_FOUND;
 		}
-		if(pThread->uState == THREAD_DEAD)
+		if(bEnded)
 		{
-			*pExitCode = pThread->iExitCode;
-			*ppLink = pThread->pNextInProcess;
+			WaitForDeath(pThread);
+			const int iExitCode = pThread->iExitCode;
 			Scheduler::FreeThread(pThread);
+			*pExitCode = iExitCode;
 			return PROCESS_EXITED;
 		}
 

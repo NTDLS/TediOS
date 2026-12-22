@@ -20,12 +20,16 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Two locks: "the processes" (a KLOCK in Loader.cpp) is for the list, the threads in it, how a process ends, uDesktop, and
+//	pForeground of the consoles. Lock (a MUTEX) is for the page tables of the process, uHeapEnd, uStackStart, its directory and its variables.
+//	What is not listed there does not change while its threads run.
 typedef struct _tag_Process {
 	uint uId;							//0 for the kernel.
 	uint uParentId;
 	struct _tag_Process *pParent;		//Only while it waits for this one, NULL for a started process.
 	struct _tag_Process *pNext;			//All processes, newest first.
-	uint uConsole;						//See Consoles.h, 0 for the one of the shell.
+	MUTEX Lock;
+	struct _tag_Virtual_Console *pConsole; //See Consoles.h. NULL for the kernel, which has the one of the shell.
 	uint uDesktop;						//See "Desktop/Desktops.h", 0 if it is on none. From the process that started it.
 	bool bStarted;						//With SYS_PROCESS_START: nobody waits to free it, the reaper does.
 	PAGEENTRY *pDirectory;					//Its address space, see Paging.H.
@@ -47,7 +51,7 @@ typedef struct _tag_Process {
 	WAITQUEUE Exited;					//The parent waits here, and SYS_PROCESS_WAIT.
 	bool bEnding;						//A thread ended the whole process, so uResult is set.
 	THREAD *pThreads;					//All of its threads, newest first. Each is freed by SYS_THREAD_WAIT, or with it.
-	uint uLiveThreads;					//Those that did not end yet. It has ended when none is left.
+	volatile uint uLiveThreads;			//Those that did not end yet. It has ended when none is left.
 	WAITQUEUE ThreadEnded;				//SYS_THREAD_WAIT waits here.
 } PROCESS;
 
@@ -82,9 +86,9 @@ uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount);
 //	process. Interrupts may be off.
 void EndIfKilled(void);
 
-//Interrupts the waits of every thread of a process that allow it, for CTRL+C. pProcess can be NULL.
-void InterruptProcess(PROCESS *pProcess);
-PROCESS *FindProcess(uint uId);	//NULL if no process has that id.
+
+//CTRL+C for the process uActive, on its own console, or if there is none (0) for the one that runs on pConsole.
+void BreakConsole(struct _tag_Virtual_Console *pConsole, uint uActive);
 
 //The threads of the process, see SYS_THREAD_*.
 bool CreateProcessThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId);
