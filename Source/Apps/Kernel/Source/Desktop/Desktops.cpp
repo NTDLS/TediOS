@@ -14,6 +14,8 @@
     The process and the kernel share the pixels of a window, see Paging_MapShared(). They belong to the address space of
         the process: when it exits they are freed with it, so only its own calls free them before that.
     The windows of a desktop are in one list from the bottom up, in three layers: WINDOW_BOTTOM, normal, WINDOW_TOPMOST.
+    gDisplayLock (see Consoles.h) covers all of it, except the queues of events: those have a KLOCK, because a console tells its host about new text,
+        and that has only the lock of the text. A process makes its queue itself, and it goes with the process.
     The input thread waits until the console in front is a desktop and has a key or mouse event, and puts it in the
         queue of the process of the window it is for.
 */
@@ -108,6 +110,11 @@ static uint gWindowCount;		//On all desktops.
 
 static DESKTOP *gDesktops;
 static EVENTQUEUE *gQueues;
+static KLOCK gEventLock;		//For gQueues and the events in them.
+
+//What the keyboard asks for all the time, without a lock.
+static volatile bool gDesktopInFront;
+static volatile uint gFrontProcess;
 static uint gNextDesktopId = 1;
 static uint gNextWindowId = 1;
 
@@ -185,6 +192,7 @@ static void CopyTitle(char *sOut, const char *sIn)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Events.
 
+//With gEventLock. The queue of the current process stays as long as the process.
 static EVENTQUEUE *GetQueue(uint uProcessId, bool bCreate)
 {
 	EVENTQUEUE *pQueue = gQueues;
@@ -213,10 +221,12 @@ static bool IsMove(const WINDOWEVENT *pEvent)
 //Puts an event in the queue of a process. Movements of the mouse in a row become one event.
 static void Post(uint uProcessId, const WINDOWEVENT *pEvent)
 {
-	EVENTQUEUE *pQueue = GetQueue(uProcessId, true);
+	const uint uFlags = KLock_Acquire(&gEventLock);
+	EVENTQUEUE *pQueue = GetQueue(uProcessId, false);
 	if(!pQueue)
 	{
-		return; //Without memory, the event is lost.
+		KLock_Release(&gEventLock, uFlags);
+		return; //It has ended.
 	}
 
 	WINDOWEVENT *pLast = (pQueue->uCount > 0) ? &pQueue->Events[pQueue->uCount - 1] : NULL;
@@ -233,6 +243,16 @@ static void Post(uint uProcessId, const WINDOWEVENT *pEvent)
 		memcpy(&pQueue->Events[pQueue->uCount++], pEvent, sizeof(WINDOWEVENT));
 	}
 	Scheduler::WakeAll(&pQueue->Queue);
+	KLock_Release(&gEventLock, uFlags);
+}
+
+//Makes the queue of the current process. NULL without memory.
+static EVENTQUEUE *OwnQueue(void)
+{
+	const uint uFlags = KLock_Acquire(&gEventLock);
+	EVENTQUEUE *pQueue = GetQueue(CurrentProcessId(), true);
+	KLock_Release(&gEventLock, uFlags);
+	return pQueue;
 }
 
 static void PostSimple(const KWINDOW *pWindow, uint uType, uint uData)
@@ -449,6 +469,14 @@ static void LinkOnTop(KWINDOW *pWindow)
 	*ppLink = pWindow;
 }
 
+//For the keyboard: after another window is the active one, or another console is in front.
+static void UpdateFront(void)
+{
+	const DESKTOP *pDesktop = Consoles::Front()->pDesktop;
+	gFrontProcess = (pDesktop && pDesktop->pActive) ? pDesktop->pActive->uProcessId : 0;
+	gDesktopInFront = (pDesktop != NULL);
+}
+
 static void SetActive(DESKTOP *pDesktop, KWINDOW *pWindow)
 {
 	if(pDesktop->pActive == pWindow)
@@ -464,6 +492,7 @@ static void SetActive(DESKTOP *pDesktop, KWINDOW *pWindow)
 		PostSimple(pDesktop->pActive, WINDOWEVENT_DEACTIVATED, 0);
 	}
 	pDesktop->pActive = pWindow;
+	UpdateFront();
 	if(pWindow)
 	{
 		PostSimple(pWindow, WINDOWEVENT_ACTIVATED, 0);
@@ -515,6 +544,7 @@ static void Forget(KWINDOW *pWindow)
 	{
 		pDesktop->pActive = NULL;
 		PickActive(pDesktop);
+		UpdateFront();
 	}
 }
 
@@ -522,6 +552,7 @@ static void Forget(KWINDOW *pWindow)
 static uint *AllocPixels(uint uWidth, uint uHeight, uintptr_t *pProcessPixels)
 {
 	PROCESS *pProcess = CurrentProcess();
+	MutexGuard Guard(&pProcess->Lock);
 	const uint uBytes = uWidth * uHeight * sizeof(uint);
 	uint *pPixels = (uint *)Paging_MapShared(pProcess->pDirectory, uBytes, pProcessPixels);
 	pProcess->uWindowBytes += pPixels ? uBytes : 0;
@@ -531,6 +562,7 @@ static uint *AllocPixels(uint uWidth, uint uHeight, uintptr_t *pProcessPixels)
 static void FreePixels(uintptr_t uProcessPixels, uint uWidth, uint uHeight)
 {
 	PROCESS *pProcess = CurrentProcess();
+	MutexGuard Guard(&pProcess->Lock);
 	const uint uBytes = uWidth * uHeight * sizeof(uint);
 	Paging_UnmapShared(pProcess->pDirectory, uProcessPixels, uBytes);
 	pProcess->uWindowBytes -= uBytes;
@@ -640,11 +672,17 @@ static void RouteKey(DESKTOP *pDesktop, const KEYPRESS *pKey)
 
 static void InputThread(void *pArgument)
 {
+	(void)Bkl::ReleaseAll(); //gDisplayLock is enough.
 	for(;;)
 	{
 		PS2Controller::WaitForDesktopInput();
 
-		//The front can change while waiting, but not while this runs.
+		//The front can change while waiting, but not while this runs. If it is not a desktop anymore, the input is not for this thread.
+		MutexGuard Guard(&gDisplayLock);
+		if(!gDesktopInFront)
+		{
+			continue;
+		}
 		VCONSOLE *pConsole = Consoles::Front();
 		DESKTOP *pDesktop = gDesktops;
 		while(pDesktop && pDesktop->pConsole != pConsole)
@@ -673,20 +711,16 @@ static void InputThread(void *pArgument)
 
 bool Desktops::Initialize()
 {
+	KLock_Init(&gEventLock, "events", LOCK_RANK_EVENTS);
 	return Scheduler::CreateThread("Desktops", InputThread, NULL, INPUT_STACK_SIZE) != NULL;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The desktop.
 
-bool Desktops::Create(uint uWidth, uint uHeight, uint uColor)
+//For the console of the process, which is in front and has no desktop.
+static bool CreateDesktop(PROCESS *pProcess, uint uWidth, uint uHeight, uint uColor)
 {
-	PROCESS *pProcess = CurrentProcess();
-	if(pProcess->uDesktop || !Consoles::CanUseGraphics() || !Consoles::WaitForFront() || !ReserveParts())
-	{
-		return false;
-	}
-
 	DESKTOP *pDesktop = (DESKTOP *)calloc(1, sizeof(DESKTOP));
 	uint *pScreen = (pDesktop && uWidth <= MAX_WINDOW_SIZE && uHeight <= MAX_WINDOW_SIZE) ? (uint *)malloc(uWidth * uHeight * sizeof(uint)) : NULL;
 	if(!pScreen)
@@ -729,6 +763,7 @@ bool Desktops::Create(uint uWidth, uint uHeight, uint uColor)
 	gDesktops = pDesktop;
 	pConsole->pDesktop = pDesktop;
 	pProcess->uDesktop = pDesktop->uId;
+	UpdateFront();
 
 	Compose(pDesktop, 0, 0, uWidth, uHeight);
 	if(Mouse->IsPresent())
@@ -739,8 +774,21 @@ bool Desktops::Create(uint uWidth, uint uHeight, uint uColor)
 	return true;
 }
 
+bool Desktops::Create(uint uWidth, uint uHeight, uint uColor)
+{
+	PROCESS *pProcess = CurrentProcess();
+	if(!Consoles::CanUseGraphics() || !Consoles::LockFront())
+	{
+		return false;
+	}
+	const bool bResult = !pProcess->uDesktop && ReserveParts() && OwnQueue() && CreateDesktop(pProcess, uWidth, uHeight, uColor);
+	Scheduler::Unlock(&gDisplayLock);
+	return bResult;
+}
+
 bool Desktops::GetInfo(SYSDESKTOPINFO *pOut)
 {
+	MutexGuard Guard(&gDisplayLock);
 	const DESKTOP *pDesktop = CurrentDesktop();
 	if(!pDesktop)
 	{
@@ -759,6 +807,7 @@ bool Desktops::GetInfo(SYSDESKTOPINFO *pOut)
 //The desktop in front, or else the first one.
 bool Desktops::Join(bool bJoin)
 {
+	MutexGuard Guard(&gDisplayLock);
 	const DESKTOP *pFound = gDesktops;
 	for(const DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
 	{
@@ -774,6 +823,7 @@ bool Desktops::Join(bool bJoin)
 
 bool Desktops::SetWorkArea(int iX, int iY, uint uWidth, uint uHeight)
 {
+	MutexGuard Guard(&gDisplayLock);
 	DESKTOP *pDesktop = CurrentDesktop();
 	if(!pDesktop || pDesktop->uOwnerId != CurrentProcessId() || iX < 0 || iY < 0 || uWidth == 0 || uHeight == 0
 		|| uWidth > pDesktop->uWidth || uHeight > pDesktop->uHeight
@@ -790,6 +840,7 @@ bool Desktops::SetWorkArea(int iX, int iY, uint uWidth, uint uHeight)
 
 uint Desktops::List(SYSWINDOWINFO *pOut, uint uMaxCount)
 {
+	MutexGuard Guard(&gDisplayLock);
 	DESKTOP *pDesktop = CurrentDesktop();
 	if(!pDesktop)
 	{
@@ -846,6 +897,7 @@ static void CloseDesktop(DESKTOP *pDesktop)
 		}
 	}
 	pDesktop->pConsole->pDesktop = NULL;
+	UpdateFront();
 	Consoles::StopGraphics(pDesktop->pConsole);
 	free(pDesktop->pScreen);
 	free(pDesktop);
@@ -853,6 +905,7 @@ static void CloseDesktop(DESKTOP *pDesktop)
 
 void Desktops::CloseProcess(uint uProcessId)
 {
+	MutexGuard Guard(&gDisplayLock);
 	if(Mouse->Captor() == uProcessId)
 	{
 		Mouse->EndCapture();
@@ -882,6 +935,7 @@ void Desktops::CloseProcess(uint uProcessId)
 	}
 
 	//Last, because closing windows tells the owner of the desktop.
+	const uint uFlags = KLock_Acquire(&gEventLock);
 	for(EVENTQUEUE **ppLink = &gQueues; *ppLink; ppLink = &(*ppLink)->pNext)
 	{
 		if((*ppLink)->uProcessId == uProcessId)
@@ -892,6 +946,7 @@ void Desktops::CloseProcess(uint uProcessId)
 			break;
 		}
 	}
+	KLock_Release(&gEventLock, uFlags);
 }
 
 uint Desktops::ActiveProcess(VCONSOLE *pConsole)
@@ -903,6 +958,7 @@ uint Desktops::ActiveProcess(VCONSOLE *pConsole)
 
 uint Desktops::CurrentConsole(void)
 {
+	MutexGuard Guard(&gDisplayLock);
 	const DESKTOP *pDesktop = CurrentDesktop();
 	return pDesktop ? pDesktop->pConsole->uIndex : 0;
 }
@@ -913,14 +969,32 @@ void Desktops::ConsoleChanged(uint uHostId, uint uProcessId)
 	memset(&Event, 0, sizeof(Event));
 	Event.uType = WINDOWEVENT_CONSOLE;
 	Event.uData = uProcessId;
-	if(FindProcess(uHostId)) //Else its queue would stay forever.
-	{
-		Post(uHostId, &Event);
-	}
+	Post(uHostId, &Event);
+}
+
+void Desktops::FrontChanged(void)
+{
+	UpdateFront();
+}
+
+bool Desktops::IsFront(void)
+{
+	return gDesktopInFront;
+}
+
+uint Desktops::FrontProcess(void)
+{
+	return gFrontProcess;
+}
+
+void Desktops::NeedEvents(void)
+{
+	(void)OwnQueue();
 }
 
 void Desktops::AskToClose(void)
 {
+	MutexGuard Guard(&gDisplayLock);
 	for(const DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
 	{
 		for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
@@ -935,6 +1009,7 @@ void Desktops::AskToClose(void)
 
 bool Desktops::HasProcessWindows(void)
 {
+	MutexGuard Guard(&gDisplayLock);
 	for(const DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
 	{
 		for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
@@ -950,6 +1025,7 @@ bool Desktops::HasProcessWindows(void)
 
 void Desktops::ConsoleShown(VCONSOLE *pConsole)
 {
+	MutexGuard Guard(&gDisplayLock);
 	DESKTOP *pDesktop = pConsole->pDesktop;
 	if(pDesktop)
 	{
@@ -962,9 +1038,10 @@ void Desktops::ConsoleShown(VCONSOLE *pConsole)
 
 uint Desktops::CreateWindow(const WINDOWCREATE *pIn)
 {
+	MutexGuard Guard(&gDisplayLock);
 	DESKTOP *pDesktop = CurrentDesktop();
 	if(!pDesktop || pIn->uWidth == 0 || pIn->uHeight == 0 || pIn->uWidth > MAX_WINDOW_SIZE || pIn->uHeight > MAX_WINDOW_SIZE
-		|| !ReserveParts())
+		|| !ReserveParts() || !OwnQueue())
 	{
 		return 0;
 	}
@@ -1001,6 +1078,7 @@ uint Desktops::CreateWindow(const WINDOWCREATE *pIn)
 
 bool Desktops::DestroyWindow(uint uWindow)
 {
+	MutexGuard Guard(&gDisplayLock);
 	KWINDOW *pWindow = GetWindow(uWindow, false);
 	if(!pWindow)
 	{
@@ -1016,6 +1094,7 @@ bool Desktops::DestroyWindow(uint uWindow)
 
 bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight)
 {
+	MutexGuard Guard(&gDisplayLock);
 	KWINDOW *pWindow = GetWindow(uWindow, false);
 	if(!pWindow || uWidth == 0 || uHeight == 0 || uWidth > MAX_WINDOW_SIZE || uHeight > MAX_WINDOW_SIZE)
 	{
@@ -1097,6 +1176,7 @@ static void ChangeState(KWINDOW *pWindow, uint uState)
 
 bool Desktops::SetState(uint uWindow, uint uState)
 {
+	MutexGuard Guard(&gDisplayLock);
 	KWINDOW *pWindow = GetWindow(uWindow, true);
 	if(!pWindow || uState > WINDOWSTATE_MAXIMIZED)
 	{
@@ -1108,6 +1188,7 @@ bool Desktops::SetState(uint uWindow, uint uState)
 
 bool Desktops::SetTitle(uint uWindow, const char *sTitle)
 {
+	MutexGuard Guard(&gDisplayLock);
 	KWINDOW *pWindow = GetWindow(uWindow, false);
 	if(pWindow)
 	{
@@ -1119,6 +1200,7 @@ bool Desktops::SetTitle(uint uWindow, const char *sTitle)
 
 bool Desktops::Activate(uint uWindow)
 {
+	MutexGuard Guard(&gDisplayLock);
 	//Any process of the desktop can do this, like the Task Manager.
 	KWINDOW *pWindow = FindWindow(uWindow);
 	if(!pWindow || pWindow->pDesktop != CurrentDesktop())
@@ -1140,12 +1222,14 @@ bool Desktops::Activate(uint uWindow)
 
 uintptr_t Desktops::GetPixels(uint uWindow)
 {
+	MutexGuard Guard(&gDisplayLock);
 	const KWINDOW *pWindow = GetWindow(uWindow, false);
 	return pWindow ? pWindow->uProcessPixels : 0;
 }
 
 bool Desktops::Draw(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)
 {
+	MutexGuard Guard(&gDisplayLock);
 	KWINDOW *pWindow = GetWindow(uWindow, false);
 	if(!pWindow || uX > pWindow->uWidth || uWidth > pWindow->uWidth - uX || uY > pWindow->uHeight || uHeight > pWindow->uHeight - uY)
 	{
@@ -1155,39 +1239,49 @@ bool Desktops::Draw(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)
 	return true;
 }
 
+//Takes the oldest event out of the queue. False if it is empty.
+static bool TakeEvent(EVENTQUEUE *pQueue, WINDOWEVENT *pOut)
+{
+	const uint uFlags = KLock_Acquire(&gEventLock);
+	const bool bEvent = pQueue->uCount > 0;
+	if(bEvent)
+	{
+		memcpy(pOut, &pQueue->Events[0], sizeof(WINDOWEVENT));
+		pQueue->uCount--;
+		memmove(&pQueue->Events[0], &pQueue->Events[1], pQueue->uCount * sizeof(WINDOWEVENT));
+	}
+	KLock_Release(&gEventLock, uFlags);
+	return bEvent;
+}
+
 bool Desktops::WaitEvent(WINDOWEVENT *pOut, uint uTimeout)
 {
-	EVENTQUEUE *pQueue = GetQueue(CurrentProcessId(), true);
+	EVENTQUEUE *pQueue = OwnQueue();
 	if(!pQueue)
 	{
 		return false;
 	}
 
 	const uint uStart = GetTickCount();
-	uint uSeen = pQueue->Queue.uGeneration;
-	while(pQueue->uCount == 0)
+	for(;;)
 	{
-		uint uLeft = WAIT_FOREVER;
-		if(uTimeout != WAIT_FOREVER)
+		const uint uSeen = pQueue->Queue.uGeneration;
+		WINDOWEVENT Event; //The memory of the process must not be used with a KLOCK, it can cause a page fault.
+		if(TakeEvent(pQueue, &Event))
 		{
-			const uint uPassed = GetTickCount() - uStart;
-			if(uPassed >= uTimeout)
-			{
-				return false;
-			}
-			uLeft = uTimeout - uPassed;
+			memcpy(pOut, &Event, sizeof(WINDOWEVENT));
+			return true;
 		}
-		if(Scheduler::Wait(&pQueue->Queue, uSeen, uLeft, true) == WAKE_KILLED)
+		const uint uPassed = GetTickCount() - uStart;
+		if(uTimeout != WAIT_FOREVER && uPassed >= uTimeout)
 		{
 			return false;
 		}
-		uSeen = pQueue->Queue.uGeneration;
+		if(Scheduler::Wait(&pQueue->Queue, uSeen, (uTimeout == WAIT_FOREVER) ? WAIT_FOREVER : uTimeout - uPassed, true) == WAKE_KILLED)
+		{
+			return false;
+		}
 	}
-
-	memcpy(pOut, &pQueue->Events[0], sizeof(WINDOWEVENT));
-	pQueue->uCount--;
-	memmove(&pQueue->Events[0], &pQueue->Events[1], pQueue->uCount * sizeof(WINDOWEVENT));
-	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

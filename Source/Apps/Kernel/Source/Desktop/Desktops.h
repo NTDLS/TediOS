@@ -22,6 +22,7 @@
 
 struct _tag_Virtual_Console;
 
+//They take gDisplayLock themselves, see Consoles.h.
 namespace Desktops {
 	bool Initialize();		//After the scheduler: the thread that reads the input of the desktop in front.
 
@@ -48,17 +49,26 @@ namespace Desktops {
 	//A process has exited: closes its windows and its queue, and the desktop that it owns.
 	void CloseProcess(uint uProcessId);
 
-	//The process of the active window on the desktop of the console, 0 if there is none. For CTRL+C.
+	//The process of the active window on the desktop of the console, 0 if there is none. For CTRL+C. With gDisplayLock.
 	uint ActiveProcess(struct _tag_Virtual_Console *pConsole);
 
 	//The index of the console with the desktop of the current process, 0 if it is on none.
 	uint CurrentConsole(void);
 
-	//Tells a process that a console it hosts changed, see Consoles.h: WINDOWEVENT_CONSOLE.
+	//Tells a process that a console it hosts changed, see Consoles.h: WINDOWEVENT_CONSOLE. Needs no lock.
 	void ConsoleChanged(uint uHostId, uint uProcessId);
 
 	//The console of a desktop came to the front: draws all of it.
 	void ConsoleShown(struct _tag_Virtual_Console *pConsole);
+
+	//Another console is in front. With gDisplayLock.
+	void FrontChanged(void);
+	//Without a lock, for the keyboard: is a desktop in front, and whose window is the active one on it? 0 for none.
+	bool IsFront(void);
+	uint FrontProcess(void);
+
+	//Makes the queue of WINDOWEVENTs of the current process. Events for a process without one are lost.
+	void NeedEvents(void);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
