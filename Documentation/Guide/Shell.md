@@ -84,7 +84,8 @@ For tests: `@crash` and `@crash2` crash the shell, `prints` prints a lot, and `@
 
 ## Startup.sh
 
-When the shell starts, it runs the commands in `C:\System\Startup.sh`, one for each line. Lines that start with `#` are skipped,
+When the shell starts, it runs the commands in `System\Startup.sh` of the disk that TediOS started from (the CD, the USB stick or the
+hard disk), one for each line. Lines that start with `#` are skipped,
 and so are those with `REM` or `::`. This is what comes with TediOS:
 
 ```sh
@@ -92,17 +93,20 @@ and so are those with `REM` or `::`. This is what comes with TediOS:
 path C:\Tools;%PATH%
 #start webserv
 #start sshserv
+install /StartIfNotInstalled
 start scheduler
 desktop
 ```
 
-So TediOS starts with the desktop. Remove the last line to start with the shell. Things to add: `ipconfig /static ...` for a fixed
+`install /StartIfNotInstalled` ends at once when a disk has TediOS installed on it. Otherwise, as on the CD and on the USB stick, it shows
+[the installer](Installing.md#on-a-hard-disk). When the user chooses *Exit (Run Live)*, the next lines run. So TediOS starts with the desktop.
+Remove the last line to start with the shell. Things to add: `ipconfig /static ...` for a fixed
 address, or `start fileserv`, before `desktop`. `sshserv` needs [a password or a key](Applications.md#sshserv) first.
 
 Use `start` for an application that keeps running, like a server: it gets a console of its own in the background, and the next line runs at
 once. Without `start`, the lines after it wait until it has ended. `ps` displays its id, `switch` its text, and `kill` ends it.
 
-The file comes from `FileSystem\System` of the source. `install` does not replace one that is there. Without a disk `C:` it does not run,
+The file comes from `FileSystem\System` of the source. `install` does not replace one that is there. If the disk that TediOS started from has none, `C:` is used, and without that it does not run,
 and the `PATH` is `C:\Apps;D:\Apps;X:\Apps`. The shell in *Cmd* does not run it either: `shell NOSTARTUP` leaves it out.
 
 `shell /C <command>` runs one command and ends, with the exit code of the application. It is 127 for an unknown command, and 126 if the application
@@ -117,7 +121,7 @@ There are no scripts otherwise: no `if`, no `goto`, and another `.sh` file can n
 | Constant | Value | Meaning |
 |---|---|---|
 | `CONSOLE_CMD_SIZE` | 512 | The longest line |
-| `STARTUP_FILE` | `C:\System\Startup.sh` | What runs at the start |
+| `STARTUP_FILE` | `System\Startup.sh` | What runs at the start, on the disk that TediOS started from or else on `C:` |
 | `NO_STARTUP_FILE` | `NOSTARTUP` | The argument that leaves it out |
 | `ONE_COMMAND` | `/C ` | The argument to run one command |
 | `DEFAULT_PATH` | `C:\Apps;D:\Apps;X:\Apps` | The `PATH` before the startup file |

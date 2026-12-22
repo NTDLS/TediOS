@@ -126,6 +126,90 @@ uint TextScreen::ShowBox(const char *sTitle, const char *sText, const char *sMor
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+uint TextScreen::ShowList(const char *sTitle, const char *sText, const char * const *sItems, uint uCount, uint uFirst)
+{
+	const uint uTextWidth = TEXTSCREEN_BOX_WIDTH - 6;
+	char sLine[TEXTSCREEN_BOX_WIDTH];
+
+	//The lines of the text.
+	uint uTextLines = 0;
+	const char *sLeft = sText;
+	while(*sLeft)
+	{
+		CutLine(&sLeft, uTextWidth, sLine);
+		uTextLines++;
+	}
+
+	//Room for the items: the others scroll.
+	const uint uMaxHeight = this->uHeight - BOX_TOP - 4;
+	uint uRows = uCount;
+	if(uRows + uTextLines + 5 > uMaxHeight)
+	{
+		uRows = uMaxHeight - uTextLines - 5;
+	}
+	const uint uBoxHeight = uTextLines + uRows + 5;
+	const uint uLeft = (this->uWidth - TEXTSCREEN_BOX_WIDTH) / 2;
+
+	Console::SetColor(BLACK, LIGHTGRAY);
+	DrawFrame(uLeft, BOX_TOP, TEXTSCREEN_BOX_WIDTH, uBoxHeight, sTitle);
+	uint uY = BOX_TOP + 2;
+	sLeft = sText;
+	while(*sLeft)
+	{
+		CutLine(&sLeft, uTextWidth, sLine);
+		printf(uLeft + 3, uY++, "%s", sLine);
+	}
+	const uint uListY = uY + 1;
+
+	uint uSelected = (uFirst < uCount) ? uFirst : 0;
+	uint uTop = 0;
+	while(true)
+	{
+		//Keep the chosen item in view.
+		uTop = (uSelected < uTop) ? uSelected : uTop;
+		uTop = (uSelected >= uTop + uRows) ? uSelected - uRows + 1 : uTop;
+		for(uint uRow = 0; uRow < uRows; uRow++)
+		{
+			const uint uItem = uTop + uRow;
+			const bool bChosen = (uItem == uSelected);
+			Console::SetColor(bChosen ? WHITE : BLACK, bChosen ? BLUE : LIGHTGRAY);
+			Console::GotoXY(uLeft + 3, uListY + uRow);
+			const uint uLength = strlen(sItems[uItem]);
+			for(uint uX = 0; uX < uTextWidth; uX++)
+			{
+				Console::PutCh(uX < uLength ? sItems[uItem][uX] : ' ', false);
+			}
+		}
+
+		KEYPRESS Key;
+		if(!this->WaitForKey(&Key))
+		{
+			Console::SetColor(WHITE, BLUE);
+			return BUTTON_CANCEL;
+		}
+		if(Key.uKey == KEY_ESCAPE)
+		{
+			Console::SetColor(WHITE, BLUE);
+			return BUTTON_CANCEL;
+		}
+		else if(Key.uKey == KEY_RETURN || Key.uKey == KEY_SPACE)
+		{
+			Console::SetColor(WHITE, BLUE);
+			return uSelected;
+		}
+		else if(Key.uKey == KEY_ARROWUP)
+		{
+			uSelected = (uSelected + uCount - 1) % uCount;
+		}
+		else if(Key.uKey == KEY_ARROWDOWN || Key.uKey == KEY_TAB)
+		{
+			uSelected = (uSelected + 1) % uCount;
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 uint TextScreen::CutLine(const char **sText, uint uMax, char *sLine)
 {
 	uint uLength = strlen(*sText);

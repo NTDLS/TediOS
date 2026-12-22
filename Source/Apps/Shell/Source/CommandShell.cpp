@@ -6,8 +6,9 @@
     The command prompt. Reads the commands that the user types and executes them. A command that the shell does not know
         itself is started as a process, from the current directory or a directory in PATH.
 
-    At the start it runs the commands in C:\System\Startup.sh, like "path C:\Tools;%PATH%". "shell nostartup" does not,
-        which is what Cmd starts in its window: that happened already when TediOS started.
+    At the start it runs the commands in System\Startup.sh of the disk that TediOS started from, like "path C:\Tools;%PATH%". That is
+        the CD, the USB stick or the hard disk, so the CD can start the installer. Without one there, C: is used. "shell nostartup"
+        does not, which is what Cmd starts in its window: that happened already when TediOS started.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -112,25 +113,48 @@ int CommandShell::Run(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Where the startup file is: on the disk that TediOS started from, otherwise on C:. False if there is none.
+bool CommandShell::FindStartupFile(char *sOut, uint uMaxSize)
+{
+	const char cBoot = FileSystem::GetBootDisk();
+	const char cDisks[2] = { cBoot, 'C' };
+	for(uint uTry = 0; uTry < 2; uTry++)
+	{
+		SYSFILEINFO Info;
+		if(cDisks[uTry])
+		{
+			snprintf(sOut, uMaxSize, "%c:\\%s", cDisks[uTry], STARTUP_FILE);
+			if(FileSystem::GetFileInfo(sOut, &Info) && !(Info.uAttributes & FILEATTRIB_DIRECTORY))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 //Runs each line of the startup file as a command. Empty lines and lines that start with #, REM or :: are skipped.
 void CommandShell::RunStartupFile(void)
 {
+	char sStartup[32];
 	SYSFILEINFO Info;
-	if(!FileSystem::GetFileInfo(STARTUP_FILE, &Info) || (Info.uAttributes & FILEATTRIB_DIRECTORY) || Info.uSize == 0)
+	if(!FindStartupFile(sStartup, sizeof(sStartup)) || !FileSystem::GetFileInfo(sStartup, &Info) || (Info.uAttributes & FILEATTRIB_DIRECTORY) || Info.uSize == 0)
 	{
 		return;
 	}
 	if(Info.uSize > STARTUP_MAX_SIZE)
 	{
-		printf("%s is too large: at most %u KB.\n", STARTUP_FILE, STARTUP_MAX_SIZE / 1024);
+		printf("%s is too large: at most %u KB.\n", sStartup, STARTUP_MAX_SIZE / 1024);
 		return;
 	}
 
 	char *pText = (char *)calloc(Info.uSize + 1, 1);
 	File Input;
-	if(!pText || !Input.Open(STARTUP_FILE, FILE_READ))
+	if(!pText || !Input.Open(sStartup, FILE_READ))
 	{
-		printf("%s could not be read: %s\n", STARTUP_FILE, FileSystem::LastErrorText());
+		printf("%s could not be read: %s\n", sStartup, FileSystem::LastErrorText());
 		if(pText)
 		{
 			free(pText);

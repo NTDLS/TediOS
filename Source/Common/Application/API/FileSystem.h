@@ -62,6 +62,11 @@ namespace FileSystem {
 
 	uint ListDisks(SYSDISKINFO *pOut, uint uMaxCount);	//All disks with a letter, by letter.
 
+	//Where TediOS started from. GetBootDrive() is the number that the BIOS gave the drive (BOOT_DRIVE_*), GetBootDisk() the drive letter of it:
+	//	that of the CD for a CD, otherwise that of the formatted disk that has the number among the hard disks. 0 if there is none.
+	uint GetBootDrive(void);
+	char GetBootDisk(void);
+
 	//For applications that check a disk, see "Common/SFSFormat.H". At most SFS_MAX_READ_BLOCKS, and room for blocks of 8 KB unless the
 	//	size is known: it is in the superblock, at the start of block 0.
 	bool ReadBlocks(const char *sPath, uint uBlock, uint uCount, void *pOut);

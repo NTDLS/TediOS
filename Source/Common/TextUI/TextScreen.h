@@ -41,6 +41,9 @@ protected:
 
 	//Draws a box with two texts, the second can be NULL, and waits for a button. These are below it, or in the box itself.
 	uint ShowBox(const char *sTitle, const char *sText, const char *sMore, bool bButtonsInBox = false);
+	//Draws a box with a text and a list to choose from: the arrow keys move, Enter chooses, Escape or CTRL+C cancels. Returns the
+	//	index of the item or BUTTON_CANCEL. uFirst is the item that is chosen first. The lines of an item are at most BOX_WIDTH - 8.
+	uint ShowList(const char *sTitle, const char *sText, const char * const *sItems, uint uCount, uint uFirst = 0);
 	static void DrawFrame(uint uX, uint uY, uint uFrameWidth, uint uFrameHeight, const char *sTitle);	//In the current color.
 
 	//The text of a button is not copied. Its first letter also chooses it.

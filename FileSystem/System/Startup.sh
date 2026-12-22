@@ -2,5 +2,6 @@
 path C:\Tools;%PATH%
 #start webserv
 #start sshserv
+install /StartIfNotInstalled
 start scheduler
 desktop

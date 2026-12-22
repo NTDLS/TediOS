@@ -65,6 +65,7 @@ static void EntryToInfo(const INDEXENTRY *pEntry, SYSFILEINFO *pOut)
 bool SimpleFileSystem::Initialize(void)
 {
 	this->uDiskCount = 0;
+	this->uBootDrive = BOOT_DRIVE_UNKNOWN;
 	this->pDirectoryDisk = NULL;
 	this->pMove = NULL;
 	memset(this->Cache, 0, sizeof(this->Cache));
@@ -161,6 +162,7 @@ uint SimpleFileSystem::LastError(void)
 */
 bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 {
+	this->uBootDrive = pBoot ? pBoot->uBootDrive : BOOT_DRIVE_UNKNOWN;
 	if(!pBoot || pBoot->uFileCount < 1 || pBoot->uFileCount > BOOT_MAX_FILES)
 	{
 		printf("\nThe boot loader has not loaded any applications.\n");
