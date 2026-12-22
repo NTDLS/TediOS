@@ -35,6 +35,8 @@ typedef struct _tag_Pipe {
 	char Text[PIPE_SIZE];
 } PIPE;
 
+extern struct _tag_Mutex gPipesLock;
+
 namespace Pipes {
 	//Like StartApplication() in Loader.H.
 	uint Start(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId);
