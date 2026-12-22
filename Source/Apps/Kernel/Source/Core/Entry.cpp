@@ -144,7 +144,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 
 		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Virtual consoles");
-		EndInitText(&ist, Consoles::StartSwitching() ? BSR_SUCCESS : BSR_HALT);
+		EndInitText(&ist, (SerialPort::StartLog() && Consoles::StartSwitching()) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Thread reaper");
