@@ -28,6 +28,8 @@
 
 #define STACK_GUARD			0x5AFE57ACu	//At the bottom of each stack, to catch an overflow.
 #define IDLE_STACK_SIZE		8192
+#define MUTEX_SPIN_TIME		50				//Microseconds to try to get a mutex before the thread stops running.
+#define MUTEX_HAND_TIME		2000			//Microseconds after which a thread that waits is the next one to get it.
 #define CPU_STACK_SIZE		16384			//The idle thread of another CPU, which also starts the CPU on it.
 
 typedef struct _tag_Ready_Queue {
@@ -38,16 +40,18 @@ typedef struct _tag_Ready_Queue {
 static PERCPU gCpus[MAX_CPUS];
 static THREAD gBootThread;
 static THREAD *gAllThreads;
-static KLOCK gAllLock;
 static bool gRunning;
 static WAITQUEUE gSleepQueue;		//Nobody wakes it, only the timeouts.
 static bool gAlarmSet;				//Smp::SetAlarm() was called for gAlarmTime, and that has not come yet.
 static uint gAlarmTime;
 static uint gNextThreadId = 1;
 
-//The ready threads, see Scheduler.h. The lock also covers each switch: Schedule() takes it, and the thread that runs
-//	next gives it back, so that no other CPU can take a thread from a queue before its registers are saved.
-static SPINLOCK gReadyLock;
+//Everything of the scheduler that several CPUs use: the ready queues, every wait queue, the states of the threads, the mutexes, the
+//	list of all threads and the alarm. One lock for all of it, so that a thread can not be woken between the moment that it is in
+//	a wait queue and the moment that it stopped running. The lock also covers each switch: the thread that stops running takes it, and
+//	the one that runs next gives it back, so no other CPU sees a thread before its registers are saved.
+//It is the innermost of all locks: code that has it takes no other lock, and it does not need the kernel lock. Interrupts must be off.
+static SPINLOCK gSchedulerLock;
 static READYQUEUE gKernelQueue;		//Only for the first CPU.
 static READYQUEUE gProcessQueue;	//For every CPU.
 
@@ -67,7 +71,7 @@ void Irq_Restore(uint uFlags)
 
 void Spin_Acquire(SPINLOCK *pLock)
 {
-	for(;;)
+	while(!Locks_InPanic()) //The blue screen must not wait for what it interrupted.
 	{
 		uint uWas = 1;
 		__asm__ __volatile__ ("xchgl %0, %1" : "+r" (uWas), "+m" (pLock->uLocked) : : "memory");
@@ -119,7 +123,7 @@ uint Scheduler::IdleTime(uint uIndex)
 {
 	//With the lock, so that the idle thread does not start or stop between the two parts of the sum.
 	const uint uFlags = Irq_Save();
-	Spin_Acquire(&gReadyLock);
+	Spin_Acquire(&gSchedulerLock);
 	const PERCPU *pCpu = &gCpus[uIndex];
 	uint uTime = 0;
 	if(pCpu->pIdle)
@@ -127,7 +131,7 @@ uint Scheduler::IdleTime(uint uIndex)
 		ui64 uMicroseconds = pCpu->pIdle->uCpuMicroseconds + ((pCpu->pCurrent == pCpu->pIdle) ? GetMicroseconds() - pCpu->pIdle->uRunStartMicroseconds : 0);
 		uTime = (uint)(uMicroseconds / 1000);
 	}
-	Spin_Release(&gReadyLock);
+	Spin_Release(&gSchedulerLock);
 	Irq_Restore(uFlags);
 	return uTime;
 }
@@ -207,7 +211,7 @@ static void Kick(PERCPU *pCpu)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Puts a thread in its ready queue, and wakes a CPU for it. gReadyLock must be held.
+//Puts a thread in its ready queue, and wakes a CPU for it. gSchedulerLock must be held.
 static void Enqueue(THREAD *pThread, bool bFront)
 {
 	pThread->uState = THREAD_READY;
@@ -239,17 +243,13 @@ static void Enqueue(THREAD *pThread, bool bFront)
 	}
 }
 
-//A woken thread goes to the front, so that waiting for the user or a device stays quick. Interrupts must be off.
-static void MakeReady(THREAD *pThread, bool bFront)
+//Ends the wait of a thread that was taken off its queue. It goes to the front, so that waiting for the user or a device stays quick.
+//	gSchedulerLock must be held.
+static void EndWait(THREAD *pThread, uint uReason)
 {
-	if(pThread->bIdle)
-	{
-		pThread->uState = THREAD_READY;
-		return; //Runs when nothing else can.
-	}
-	Spin_Acquire(&gReadyLock);
-	Enqueue(pThread, bFront);
-	Spin_Release(&gReadyLock);
+	pThread->pWaitingOn = NULL;
+	pThread->uWakeReason = uReason;
+	Enqueue(pThread, true);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -271,19 +271,25 @@ static void RestoreFpu(THREAD *pThread)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Runs the next ready thread, or the idle thread. Interrupts must be off. The current thread keeps running if it can and
-//	nothing else waits for this CPU, or it is blocked, or it goes to the back of its ready queue.
-static void Schedule(void)
+//Turns interrupts off and takes gSchedulerLock, for code that switches after this. Returns the flags for Irq_Restore().
+static uint BeginSwitch(void)
 {
-	PERCPU *pCpu = Scheduler::Cpu();
-	THREAD *pCurrent = pCpu->pCurrent;
-
-	if(pCurrent->pStack && *(uint *)pCurrent->pStack != STACK_GUARD)
+	const uint uFlags = Irq_Save();
+	const THREAD *pCurrent = Scheduler::Current();
+	if(pCurrent->pStack && *(const uint *)pCurrent->pStack != STACK_GUARD)
 	{
 		BSOD("A kernel thread overflowed its stack.");
 	}
+	Spin_Acquire(&gSchedulerLock);
+	return uFlags;
+}
 
-	Spin_Acquire(&gReadyLock);
+//Runs the next ready thread, or the idle thread. BeginSwitch() must be called before, and gSchedulerLock is free when this returns. The
+//	current thread keeps running if it can and nothing else waits for this CPU, or it is blocked, or it goes to the back of its queue.
+static void Switch(void)
+{
+	PERCPU *pCpu = Scheduler::Cpu();
+	THREAD *pCurrent = pCpu->pCurrent;
 
 	THREAD *pNext = (pCpu->uIndex == 0) ? Pop(&gKernelQueue) : NULL;
 	if(!pNext)
@@ -349,15 +355,32 @@ static void Schedule(void)
 		//pCurrent runs again, maybe on another CPU: pCpu is not valid anymore.
 	}
 
-	Spin_Release(&gReadyLock);
-	Bkl::Reacquire(uBkl); //After the ready lock: the CPU that has the kernel lock may want it.
+	Spin_Release(&gSchedulerLock);
+	Bkl::Reacquire(uBkl); //After the scheduler's lock: the CPU that has the kernel lock may want it.
+}
+
+//Gives this CPU to another thread, if one is ready.
+static void Schedule(void)
+{
+	const uint uFlags = BeginSwitch();
+	Switch();
+	Irq_Restore(uFlags);
+}
+
+//Ends the current thread. Its stack stays, it is in use until the switch: FreeThread() takes the lock to wait for that.
+static void Die(void)
+{
+	(void)BeginSwitch();
+	Scheduler::Current()->uState = THREAD_DEAD;
+	Switch();
+	BSOD("A thread that ended was run again.");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Where every new thread starts, with interrupts off and gReadyLock held from Schedule().
+//Where every new thread starts, with interrupts off and gSchedulerLock held from Switch().
 static void ThreadStart(void)
 {
-	Spin_Release(&gReadyLock);
+	Spin_Release(&gSchedulerLock);
 	THREAD *pThread = Scheduler::Current();
 	if(!pThread->bIdle)
 	{
@@ -365,12 +388,7 @@ static void ThreadStart(void)
 	}
 	__asm__ __volatile__ ("sti");
 	pThread->pEntry(pThread->pArgument);
-
-	//Ended. Its stack stays, it is still in use until the switch.
-	Irq_Save();
-	pThread->uState = THREAD_DEAD;
-	Schedule();
-	for(;;);
+	Die();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -396,12 +414,20 @@ static void IdleThread(void *pArgument)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void AddToAll(THREAD *pThread)
+//Adds a thread to the list of all threads, and to the ready ones if it is not an idle thread. Threads are only made and freed with the
+//	kernel lock, so code that has that lock can read the list without the scheduler's.
+static void Add(THREAD *pThread)
 {
-	const uint uFlags = KLock_Acquire(&gAllLock);
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gSchedulerLock);
 	pThread->pNextOfAll = gAllThreads;
 	gAllThreads = pThread;
-	KLock_Release(&gAllLock, uFlags);
+	if(!pThread->bIdle)
+	{
+		Enqueue(pThread, false);
+	}
+	Spin_Release(&gSchedulerLock);
+	Irq_Restore(uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -421,7 +447,7 @@ THREAD *Scheduler::CreateThread(const char *sName, void (*pEntry)(void *pArgumen
 	pThread->pStack = pStack;
 	pThread->uStackSize = uStackSize;
 	pThread->pEntry = pEntry;
-	pThread->uId = gNextThreadId++;
+	pThread->uId = AtomicAdd(&gNextThreadId, 1);
 	pThread->pArgument = pArgument;
 	pThread->uSysCall = NO_SYSCALL;
 	pThread->pProcess = pProcess;
@@ -441,13 +467,7 @@ THREAD *Scheduler::CreateThread(const char *sName, void (*pEntry)(void *pArgumen
 	*--pTop = 0x002;				//The flags, with interrupts off.
 	pThread->uStack = (uintptr_t)pTop;
 
-	AddToAll(pThread);
-	if(!pThread->bIdle)
-	{
-		const uint uFlags = Irq_Save();
-		MakeReady(pThread, false);
-		Irq_Restore(uFlags);
-	}
+	Add(pThread);
 	return pThread;
 }
 
@@ -456,10 +476,9 @@ THREAD *Scheduler::CreateThread(const char *sName, void (*pEntry)(void *pArgumen
 bool Scheduler::Initialize(BootStatusMsg bootStatusMsg)
 {
 	memset(gCpus, 0, sizeof(gCpus));
-	KLock_Init(&gAllLock, "threads", LOCK_RANK_THREADS);
 	memset(&gBootThread, 0, sizeof(gBootThread));
 	gBootThread.sName = "Boot";
-	gBootThread.uId = gNextThreadId++;
+	gBootThread.uId = AtomicAdd(&gNextThreadId, 1);
 	gBootThread.uState = THREAD_RUNNING;
 	gBootThread.uCr3 = PointerToPhysical(Paging_KernelSpace());
 	gBootThread.uSysCall = NO_SYSCALL;
@@ -500,7 +519,7 @@ uintptr_t Scheduler::PrepareCpu(uint uIndex, uint uApicId)
 			return 0;
 		}
 		snprintf(pCpu->sIdleName, sizeof(pCpu->sIdleName), "Idle %u", uIndex);
-		pThread->uId = gNextThreadId++;
+		pThread->uId = AtomicAdd(&gNextThreadId, 1);
 		pThread->sName = pCpu->sIdleName;
 		pThread->pStack = pStack;
 		pThread->uStackSize = CPU_STACK_SIZE;
@@ -510,7 +529,7 @@ uintptr_t Scheduler::PrepareCpu(uint uIndex, uint uApicId)
 		pThread->bIdle = true;
 		pThread->uCpu = uIndex;
 		*(uint *)pStack = STACK_GUARD;
-		AddToAll(pThread);
+		Add(pThread);
 		pCpu->pIdle = pThread;
 	}
 	pCpu->uIndex = uIndex;
@@ -542,29 +561,10 @@ bool Scheduler::CanWait(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Wakes threads that were taken off a queue, from pThread on. Interrupts must be off.
-static void MakeAllReady(THREAD *pThread)
-{
-	while(pThread)
-	{
-		THREAD *pNext = pThread->pNext;
-		pThread->pWaitingOn = NULL;
-		pThread->uWakeReason = WAKE_EVENT;
-		MakeReady(pThread, true);
-		pThread = pNext;
-	}
-}
-
-//Takes a thread off the queue it waits on. Interrupts must be off.
+//Takes a thread off the queue it waits on. gSchedulerLock must be held.
 static void Unwait(THREAD *pThread)
 {
-	WAITQUEUE *pQueue = pThread->pWaitingOn;
-	if(!pQueue)
-	{
-		return;
-	}
-	Spin_Acquire(&pQueue->Lock);
-	for(THREAD **ppLink = &pQueue->pFirst; *ppLink; ppLink = &(*ppLink)->pNext)
+	for(THREAD **ppLink = &pThread->pWaitingOn->pFirst; *ppLink; ppLink = &(*ppLink)->pNext)
 	{
 		if(*ppLink == pThread)
 		{
@@ -572,13 +572,11 @@ static void Unwait(THREAD *pThread)
 			break;
 		}
 	}
-	Spin_Release(&pQueue->Lock);
-	pThread->pWaitingOn = NULL;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Makes sure that Tick() runs at this time, however few interrupts of the timer chip arrive. Interrupts must be off.
+//Makes sure that Tick() runs at this time, however few interrupts of the timer chip arrive. gSchedulerLock must be held.
 static void SetAlarm(uint uTime)
 {
 	if(!gAlarmSet || (int)(uTime - gAlarmTime) < 0)
@@ -589,34 +587,14 @@ static void SetAlarm(uint uTime)
 	}
 }
 
-uint Scheduler::Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterruptible)
+//Puts the current thread in a wait queue and runs another one until it is woken. BeginSwitch() must be called before, and gSchedulerLock is
+//	free when this returns: nobody can see the thread in the queue before it stopped running. Returns WAKE_*.
+static uint Block(WAITQUEUE *pQueue, uint uTimeout, bool bInterruptible)
 {
-	if(!CanWait())
-	{
-		BSOD("A thread tried to wait where that is not possible.");
-	}
-
-	const uint uFlags = Irq_Save();
-	THREAD *pThread = Current();
-
-	Spin_Acquire(&pQueue->Lock);
-	if(pQueue->uGeneration != uSeen)
-	{
-		Spin_Release(&pQueue->Lock);
-		Irq_Restore(uFlags);
-		return WAKE_EVENT;
-	}
-	if(uTimeout == 0)
-	{
-		Spin_Release(&pQueue->Lock);
-		Irq_Restore(uFlags);
-		return WAKE_TIMEOUT;
-	}
+	THREAD *pThread = Scheduler::Current();
 	pThread->pNext = pQueue->pFirst;
 	pQueue->pFirst = pThread;
 	pThread->pWaitingOn = pQueue;
-	Spin_Release(&pQueue->Lock);
-
 	pThread->bTimed = (uTimeout != WAIT_FOREVER);
 	pThread->uWakeTime = GetTickCount() + uTimeout;
 	if(pThread->bTimed)
@@ -626,9 +604,41 @@ uint Scheduler::Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterru
 	pThread->bInterruptible = bInterruptible;
 	pThread->uWakeReason = 0;
 	pThread->uState = THREAD_BLOCKED;
-	Schedule();
+	Switch();
+	return pThread->uWakeReason;
+}
 
-	const uint uReason = pThread->uWakeReason;
+uint Scheduler::Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterruptible)
+{
+	if(!CanWait())
+	{
+		BSOD("A thread tried to wait where that is not possible.");
+	}
+
+	const uint uFlags = BeginSwitch();
+	const THREAD *pThread = Current();
+	uint uReason = 0;
+	if(pQueue->uGeneration != uSeen)
+	{
+		uReason = WAKE_EVENT;
+	}
+	else if(bInterruptible && pThread->pProcess && pThread->pProcess->bKilled)
+	{
+		//Kill() marks the process, and then interrupts the threads that wait. This one did not wait yet.
+		uReason = WAKE_KILLED;
+	}
+	else if(uTimeout == 0)
+	{
+		uReason = WAKE_TIMEOUT;
+	}
+
+	if(uReason)
+	{
+		Spin_Release(&gSchedulerLock);
+	}
+	else{
+		uReason = Block(pQueue, uTimeout, bInterruptible);
+	}
 	Irq_Restore(uFlags);
 	return uReason;
 }
@@ -638,36 +648,38 @@ uint Scheduler::Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterru
 void Scheduler::WakeAddress(WAITQUEUE *pQueue, const struct _tag_Process *pProcess, uintptr_t uAddress)
 {
 	const uint uFlags = Irq_Save();
-	Spin_Acquire(&pQueue->Lock);
+	Spin_Acquire(&gSchedulerLock);
 	pQueue->uGeneration++;
-	THREAD *pWoken = NULL;
 	for(THREAD **ppLink = &pQueue->pFirst; *ppLink;)
 	{
 		THREAD *pThread = *ppLink;
 		if(pThread->pProcess == pProcess && pThread->uWaitAddress == uAddress)
 		{
 			*ppLink = pThread->pNext;
-			pThread->pNext = pWoken;
-			pWoken = pThread;
+			EndWait(pThread, WAKE_EVENT);
 		}
 		else{
 			ppLink = &pThread->pNext;
 		}
 	}
-	Spin_Release(&pQueue->Lock);
-	MakeAllReady(pWoken);
+	Spin_Release(&gSchedulerLock);
 	Irq_Restore(uFlags);
 }
 
 void Scheduler::WakeAll(WAITQUEUE *pQueue)
 {
 	const uint uFlags = Irq_Save();
-	Spin_Acquire(&pQueue->Lock);
+	Spin_Acquire(&gSchedulerLock);
 	pQueue->uGeneration++;
 	THREAD *pThread = pQueue->pFirst;
 	pQueue->pFirst = NULL;
-	Spin_Release(&pQueue->Lock);
-	MakeAllReady(pThread);
+	while(pThread)
+	{
+		THREAD *pNext = pThread->pNext; //EndWait() changes it.
+		EndWait(pThread, WAKE_EVENT);
+		pThread = pNext;
+	}
+	Spin_Release(&gSchedulerLock);
 	Irq_Restore(uFlags);
 }
 
@@ -691,13 +703,18 @@ bool Scheduler::Sleep(uint uMilliseconds, bool bInterruptible)
 
 void Scheduler::Interrupt(THREAD *pThread)
 {
+	if(!gRunning || !pThread)
+	{
+		return;
+	}
 	const uint uFlags = Irq_Save();
-	if(gRunning && pThread && pThread->uState == THREAD_BLOCKED && pThread->bInterruptible)
+	Spin_Acquire(&gSchedulerLock);
+	if(pThread->uState == THREAD_BLOCKED && pThread->bInterruptible)
 	{
 		Unwait(pThread);
-		pThread->uWakeReason = WAKE_KILLED;
-		MakeReady(pThread, true);
+		EndWait(pThread, WAKE_KILLED);
 	}
+	Spin_Release(&gSchedulerLock);
 	Irq_Restore(uFlags);
 }
 
@@ -712,22 +729,17 @@ void Scheduler::Yield(void)
 
 void Scheduler::ExitThread(void)
 {
-	Irq_Save();
-	Current()->uState = THREAD_DEAD;
-	Schedule();
-	BSOD("A thread that ended was run again.");
+	Die();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Scheduler::FreeThread(THREAD *pThread)
 {
-	if(pThread->uState != THREAD_DEAD || pThread == Current() || !pThread->pStack)
-	{
-		BSOD("A thread was freed while it could still run.");
-	}
-
-	const uint uFlags = KLock_Acquire(&gAllLock);
+	//With the lock, the CPU that ran it last has left its stack.
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gSchedulerLock);
+	const bool bEnded = pThread->uState == THREAD_DEAD && pThread != Current() && pThread->pStack;
 	for(THREAD **ppLink = &gAllThreads; *ppLink; ppLink = &(*ppLink)->pNextOfAll)
 	{
 		if(*ppLink == pThread)
@@ -736,7 +748,12 @@ void Scheduler::FreeThread(THREAD *pThread)
 			break;
 		}
 	}
-	KLock_Release(&gAllLock, uFlags);
+	Spin_Release(&gSchedulerLock);
+	Irq_Restore(uFlags);
+	if(!bEnded)
+	{
+		BSOD("A thread was freed while it could still run.");
+	}
 
 	free(pThread->pStack);
 	free(pThread);
@@ -780,8 +797,9 @@ void Scheduler::DumpThreads(void)
 		char sWait[64] = "";
 		if(pThread->uState == THREAD_BLOCKED)
 		{
-			snprintf(sWait, sizeof(sWait), ", on %p (generation %u)%s", pThread->pWaitingOn,
-				pThread->pWaitingOn ? pThread->pWaitingOn->uGeneration : 0, pThread->bInterruptible ? ", CTRL+C ends it" : "");
+			const WAITQUEUE *pQueue = pThread->pWaitingOn; //Another CPU can wake it now.
+			snprintf(sWait, sizeof(sWait), ", on %p (generation %u)%s", pQueue, pQueue ? pQueue->uGeneration : 0,
+				pThread->bInterruptible ? ", CTRL+C ends it" : "");
 			if(pThread->bTimed)
 			{
 				char sTime[24];
@@ -828,14 +846,15 @@ void Scheduler::LeaveInterrupt(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Every millisecond, from the timer interrupt on the first CPU, and at each alarm: wakes the threads whose time is up. Only the first CPU
-//	blocks threads and wakes them, so the other CPUs never change these.
+//Every millisecond, from the timer interrupt on the first CPU, and at each alarm: wakes the threads whose time is up.
 void Scheduler::Tick(void)
 {
 	if(!gRunning)
 	{
 		return;
 	}
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gSchedulerLock);
 	const uint uNow = GetTickCount();
 	if((int)(uNow - gAlarmTime) >= 0)
 	{
@@ -852,8 +871,7 @@ void Scheduler::Tick(void)
 		if((int)(uNow - pThread->uWakeTime) >= 0)
 		{
 			Unwait(pThread);
-			pThread->uWakeReason = WAKE_TIMEOUT;
-			MakeReady(pThread, true);
+			EndWait(pThread, WAKE_TIMEOUT);
 		}
 		else if(!bNext || (int)(pThread->uWakeTime - uNext) < 0)
 		{
@@ -873,24 +891,34 @@ void Scheduler::Tick(void)
 	{
 		pCpu->bSwitchWanted = true;
 	}
+	Spin_Release(&gSchedulerLock);
+	Irq_Restore(uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The alarm can come a moment early, or after the longest time that it can wait. Then Tick() sets it again.
 void Scheduler::AlarmRang(void)
 {
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gSchedulerLock);
 	gAlarmSet = false;
+	Spin_Release(&gSchedulerLock);
+	Irq_Restore(uFlags);
 	Tick();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Another CPU waits for a time, and asked the first one to set its timer. It has the kernel lock.
+//Another CPU waits for a time, and asked the first one to set its timer.
 void Scheduler::SetAlarmTimer(void)
 {
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gSchedulerLock);
 	if(gAlarmSet)
 	{
 		Smp::SetAlarm(MicrosecondsUntil(gAlarmTime));
 	}
+	Spin_Release(&gSchedulerLock);
+	Irq_Restore(uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -906,6 +934,49 @@ void Scheduler::TickCpu(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Takes the mutex if it is free. gSchedulerLock must be held.
+static bool Take(MUTEX *pMutex, THREAD *pThread)
+{
+	if(pMutex->pOwner)
+	{
+		return false;
+	}
+	pMutex->pOwner = pThread;
+	pMutex->uDepth = 1;
+	return true;
+}
+
+//Most of the time, the thread that has the mutex runs on another CPU and is done in a few microseconds, less than a switch takes. Tries to get
+//	it while that is so, but not for long. Not with the kernel lock: the other thread may need that to go on.
+static bool SpinForMutex(MUTEX *pMutex, THREAD *pThread)
+{
+	const ui64 uStart = GetMicroseconds();
+	for(;;)
+	{
+		const THREAD *pOwner = pMutex->pOwner; //It can end and be freed meanwhile. Then this reads something else, which does no harm.
+		if(!pOwner)
+		{
+			const uint uFlags = Irq_Save();
+			Spin_Acquire(&gSchedulerLock);
+			const bool bTaken = Take(pMutex, pThread);
+			Spin_Release(&gSchedulerLock);
+			Irq_Restore(uFlags);
+			if(bTaken)
+			{
+				return true;
+			}
+			continue; //Another CPU was quicker.
+		}
+		if(*(const volatile uint *)&pOwner->uState != THREAD_RUNNING || Bkl::IsHeld() || GetMicroseconds() - uStart >= MUTEX_SPIN_TIME)
+		{
+			return false;
+		}
+		__asm__ __volatile__ ("pause" : : : "memory");
+	}
+}
+
+//A free mutex goes to whoever asks first, also before the threads that wait: a switch for each change of owner would take longer than what the
+//	mutex is for. But a thread that has waited for MUTEX_HAND_TIME gets it from the next Unlock(), so nobody waits for ever.
 void Scheduler::Lock(MUTEX *pMutex)
 {
 	if(!CanWait())
@@ -913,14 +984,45 @@ void Scheduler::Lock(MUTEX *pMutex)
 		return;
 	}
 	THREAD *pThread = Current();
-	uint uSeen = pMutex->Queue.uGeneration;
-	while(pMutex->pOwner && pMutex->pOwner != pThread)
+	if(pMutex->pOwner == pThread) //Only this thread itself can change that.
 	{
-		(void)Wait(&pMutex->Queue, uSeen, WAIT_FOREVER, false);
-		uSeen = pMutex->Queue.uGeneration;
+		pMutex->uDepth++;
+		return;
 	}
-	pMutex->pOwner = pThread;
-	pMutex->uDepth++;
+
+	const ui64 uStart = GetMicroseconds();
+	bool bWoken = false; //By Unlock(), which wakes no other thread until this one has the mutex or waits again.
+	while(!SpinForMutex(pMutex, pThread))
+	{
+		const uint uFlags = BeginSwitch();
+		if(Take(pMutex, pThread))
+		{
+			Spin_Release(&gSchedulerLock);
+			Irq_Restore(uFlags);
+			break;
+		}
+		if(bWoken)
+		{
+			pMutex->bWaking = false;
+		}
+		//An owner that sleeps waits for a disk. That takes longer than a switch, so then being fair costs nothing.
+		const bool bLost = bWoken && pMutex->pOwner->uState != THREAD_RUNNING;
+		if(!pMutex->pNextOwner && (bLost || GetMicroseconds() - uStart >= MUTEX_HAND_TIME))
+		{
+			pMutex->pNextOwner = pThread;
+		}
+		(void)Block(&pMutex->Queue, WAIT_FOREVER, false);
+		Irq_Restore(uFlags);
+		if(pMutex->pOwner == pThread)
+		{
+			return; //Unlock() gave it to this thread.
+		}
+		bWoken = true;
+	}
+	if(bWoken)
+	{
+		pMutex->bWaking = false; //Before the Unlock() of this thread, which is the next one that reads it.
+	}
 }
 
 void Scheduler::Abandon(MUTEX *pMutex)
@@ -934,11 +1036,29 @@ void Scheduler::Abandon(MUTEX *pMutex)
 
 void Scheduler::Unlock(MUTEX *pMutex)
 {
-	if(pMutex->pOwner == Current() && --pMutex->uDepth == 0)
+	if(pMutex->pOwner != Current() || --pMutex->uDepth > 0)
 	{
-		pMutex->pOwner = NULL;
-		WakeAll(&pMutex->Queue);
+		return;
 	}
+
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gSchedulerLock);
+	THREAD *pNext = pMutex->pNextOwner;
+	pMutex->pOwner = pNext;
+	pMutex->uDepth = pNext ? 1 : 0;
+	pMutex->pNextOwner = NULL;
+	for(THREAD *pThread = (pNext || pMutex->bWaking) ? NULL : pMutex->Queue.pFirst; pThread; pThread = pThread->pNext)
+	{
+		pNext = pThread; //The last one of the queue has waited the longest.
+	}
+	if(pNext)
+	{
+		pMutex->bWaking = !pMutex->pOwner || pMutex->bWaking;
+		Unwait(pNext);
+		EndWait(pNext, WAKE_EVENT);
+	}
+	Spin_Release(&gSchedulerLock);
+	Irq_Restore(uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -947,9 +1067,7 @@ void Scheduler::ReturnToProcess(void)
 {
 	if(gRunning && Cpu()->bSwitchWanted)
 	{
-		const uint uFlags = Irq_Save();
 		Schedule();
-		Irq_Restore(uFlags);
 	}
 }
 
@@ -969,9 +1087,7 @@ void Scheduler::PinToFirstCpu(void)
 			BSOD("A BIOS call from an interrupt on a CPU that is not the first.");
 		}
 		//Pinned, so Schedule() puts it in the kernel queue, and this CPU runs something else.
-		const uint uFlags = Irq_Save();
 		Schedule();
-		Irq_Restore(uFlags);
 	}
 }
 

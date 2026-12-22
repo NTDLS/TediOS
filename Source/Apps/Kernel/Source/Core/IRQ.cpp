@@ -37,11 +37,13 @@ void (*IRQ_Routines[16])(struct regs *r) =
 
 static ushort gRoutedMask;	//The IRQs that the I/O APIC delivers: the PIC must not.
 static bool gPicRetired;	//IRQ_RetirePic() has run.
+static bool gNoLock[16];	//The handlers that do not need the kernel lock.
 static void MaskPic(int irq, bool bMasked);
 
 /* This installs a custom IRQ handler for the given IRQ */
-void IRQ_Install_Handler(int irq, void (*handler)(struct regs *r))
+void IRQ_Install_Handler(int irq, void (*handler)(struct regs *r), bool bKernelLock)
 {
+    gNoLock[irq & 15] = !bKernelLock;
     IRQ_Routines[irq] = handler;
 
     //A driver that comes after IRQ_RetirePic(), like the serial port when a process opens it: the I/O APIC delivers it too, if it can,
@@ -68,13 +70,19 @@ uint IRQ_IoApicCount(int irq)
     return gIoApicCounts[irq & 15];
 }
 
+static SPINLOCK gPicLock;	//Two CPUs could change the same mask.
+
 //Masks or unmasks one line in the PIC, whatever delivers it.
 static void MaskPic(int irq, bool bMasked)
 {
+    const uint uFlags = Irq_Save();
+    Spin_Acquire(&gPicLock);
     const ushort uPort = (irq < 8) ? 0x21 : 0xA1;
     const byte uBit = 1 << (irq & 7);
     const byte uMask = inportb(uPort);
     outportb(uPort, bMasked ? (uMask | uBit) : (uMask & ~uBit));
+    Spin_Release(&gPicLock);
+    Irq_Restore(uFlags);
 }
 
 //Every IRQ that has a handler is routed, and nothing else is: the PIC has nothing to do. All of its lines are masked, and
@@ -115,9 +123,7 @@ void IRQ_Mask(int irq, bool bMasked)
         IoApic::Mask(irq, bMasked); //The input of the I/O APIC, the PIC keeps it masked.
         return;
     }
-    const uint uFlags = Irq_Save();
     MaskPic(irq, bMasked);
-    Irq_Restore(uFlags);
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The lines that have a request waiting, IRQ 0 to 15 as bits.
@@ -199,21 +205,25 @@ bool IRQ_Install(BootStatusMsg bootStatusMsg)
 *  interrupt at BOTH controllers, otherwise, you only send
 *  an EOI command to the first controller. If you don't send
 *  an EOI, you won't raise any more IRQs */
-//Which interrupts need the kernel lock (see Locks.h). Not those that other CPUs wait for, and not the timers of the CPUs that do not run
-//	the kernel's alarm: they only touch the CPU's own data.
+//Which interrupts need the kernel lock (see Locks.h). Not those that other CPUs wait for, not the timers and the
+//	alarm, which only use the scheduler, and not the handlers that say so when they are installed.
 static bool NeedsKernelLock(uint uVector)
 {
     switch(uVector)
     {
         case APIC_TIMER_VECTOR:
-            return Scheduler::Cpu()->uIndex == 0;
+        case APIC_ALARM_VECTOR:
         case APIC_WAKE_VECTOR:
         case APIC_STOP_VECTOR:
         case APIC_FLUSH_VECTOR:
         case APIC_SPURIOUS_VECTOR:
             return false;
         default:
-            return true;
+            if(uVector >= IRQ_IOAPIC_VECTOR && uVector < IRQ_IOAPIC_VECTOR + 16)
+            {
+                return !gNoLock[uVector - IRQ_IOAPIC_VECTOR];
+            }
+            return uVector < IRQ_MASTER_VECTOR || uVector >= IRQ_MASTER_VECTOR + 16 || !gNoLock[uVector - IRQ_MASTER_VECTOR];
     }
 }
 

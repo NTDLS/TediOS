@@ -19,6 +19,19 @@
 static KLOCK *gRegistry[KLOCK_REGISTRY_MAX];
 static volatile uint gRegistered;
 static char gFailure[160];	//The text of the blue screen, which needs it after this function is gone.
+static volatile uint gPanicCpu;	//The CPU with the blue screen plus one, 0 if there is none.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Locks_Panic(void)
+{
+	gPanicCpu = GDT_CpuIndex() + 1;
+}
+
+bool Locks_InPanic(void)
+{
+	return gPanicCpu && gPanicCpu == GDT_CpuIndex() + 1;
+}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -44,6 +57,7 @@ void KLock_Init(KLOCK *pLock, const char *sName, uint uRank)
 //Stops the kernel for a lock that is used wrongly. The text says which lock, and the CPU's own list of held locks tells the rest.
 static void Fail(const KLOCK *pLock, const char *sWhat, uint uCpu)
 {
+	Smp::StopOthers(); //First: the log below takes a lock too.
 	const PERCPU *pCpu = Scheduler::GetCpu(uCpu);
 	snprintf(gFailure, sizeof(gFailure), "Lock '%s' (rank %u): %s. CPU %u, owner CPU %d, taken at %p, %u locks held.", pLock->sName,
 		pLock->uRank, sWhat, uCpu, (int)pLock->uOwner - 1, pLock->pCaller, pCpu->uLocksHeld);
@@ -56,6 +70,10 @@ static void Fail(const KLOCK *pLock, const char *sWhat, uint uCpu)
 uint KLock_Acquire(KLOCK *pLock)
 {
 	const uint uFlags = Irq_Save();
+	if(Locks_InPanic())
+	{
+		return uFlags;
+	}
 	const uint uCpu = GDT_CpuIndex();
 	PERCPU *pCpu = Scheduler::Cpu();
 
@@ -96,6 +114,11 @@ uint KLock_Acquire(KLOCK *pLock)
 
 void KLock_Release(KLOCK *pLock, uint uFlags)
 {
+	if(Locks_InPanic())
+	{
+		Irq_Restore(uFlags);
+		return;
+	}
 	const uint uCpu = GDT_CpuIndex();
 	PERCPU *pCpu = Scheduler::Cpu();
 	if(pLock->uOwner != uCpu + 1)
@@ -134,6 +157,10 @@ static const void * volatile gBklCaller;	//Where the owner took it.
 //	others with the interrupts let in for a moment.
 static void Acquire(uint uCpu, const void *pCaller)
 {
+	if(Scheduler::Cpu()->uLocksHeld)
+	{
+		Fail((const KLOCK *)Scheduler::Cpu()->pLocks[0], "the CPU has it, and wants the kernel lock, which comes first", uCpu);
+	}
 	for(uint uSpin = 1; AtomicExchange(&gBklLocked, 1); uSpin++)
 	{
 		while(AtomicLoad(&gBklLocked))
@@ -141,7 +168,9 @@ static void Acquire(uint uCpu, const void *pCaller)
 			__asm__ __volatile__ ("sti; pause; pause; pause; pause; cli" : : : "memory"); //An interrupt is taken after the sti.
 			if(++uSpin % BKL_REPORT_SPINS == 0)
 			{
+				Scheduler::Cpu()->bReportsLock = true;
 				Serial->Log("CPU %u waits for the kernel lock, which CPU %d has had since %p.", uCpu, (int)gBklOwner - 1, gBklCaller);
+				Scheduler::Cpu()->bReportsLock = false;
 			}
 		}
 	}
@@ -149,11 +178,21 @@ static void Acquire(uint uCpu, const void *pCaller)
 	gBklCaller = pCaller;
 }
 
+//Is this CPU one that must not take the lock now? The blue screen, and the message above.
+static bool Exempt(void)
+{
+	return Locks_InPanic() || Scheduler::Cpu()->bReportsLock;
+}
+
 void Bkl::Enter(void)
 {
 	const uint uFlags = Irq_Save();
 	const uint uCpu = GDT_CpuIndex();
-	if(gBklOwner == uCpu + 1)
+	if(Exempt())
+	{
+		//Nothing, and Leave() does nothing either.
+	}
+	else if(gBklOwner == uCpu + 1)
 	{
 		gBklDepth++;
 	}
@@ -167,6 +206,11 @@ void Bkl::Enter(void)
 void Bkl::Leave(void)
 {
 	const uint uFlags = Irq_Save();
+	if(Exempt())
+	{
+		Irq_Restore(uFlags);
+		return;
+	}
 	if(gBklOwner != GDT_CpuIndex() + 1 || gBklDepth == 0)
 	{
 		BSOD("The kernel lock was given back by a CPU that does not have it.");
@@ -196,7 +240,7 @@ uint Bkl::ReleaseAll(void)
 
 void Bkl::Reacquire(uint uDepth)
 {
-	if(uDepth)
+	if(uDepth && !Locks_InPanic())
 	{
 		const uint uFlags = Irq_Save();
 		Acquire(GDT_CpuIndex(), __builtin_return_address(0));

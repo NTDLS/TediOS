@@ -9,16 +9,22 @@
         and keeps connections going while processes do other things. The card wakes it with an interrupt. A system call
         that waits for the network waits until the thread handled something.
 
-    The kernel only switches threads when one waits, so the system calls and the network thread never run in the network
-        code at the same time, and need no lock. They only switch in WaitPoll().
+    The system calls and the network thread have gNetworkLock in here, and not the kernel lock. WaitPoll() gives it back while
+        it waits, and nothing else does. So everything can change in WaitPoll(), also the connection that the caller uses: another
+        thread can close it, and it can belong to somebody else then.
+    The order of the locks: gNetQuestionLock, gStorageLock, gNetworkLock, then the kernel lock.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
 #include "../../Source/Core/Startup.h"
+#include "../Core/Scheduler.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+extern MUTEX gNetworkLock;		//For all functions here, except Initialize() and CloseProcess(), which take it.
+extern MUTEX gNetQuestionLock;	//Ping, DNS and DHCP: there is only room for one question of each. Before gNetworkLock.
 
 namespace Network {
 	bool Initialize(BootStatusMsg bootStatusMsg);				//Finds the card, and uses System\Network.yaml or DHCP. False if there is no card.

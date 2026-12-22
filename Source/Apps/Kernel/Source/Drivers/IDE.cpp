@@ -26,6 +26,7 @@
 #define CONTROL_PRIMARY		0x3F6	//Device control: bit 1 (nIEN) set stops the interrupts of the drives.
 #define CONTROL_SECONDARY	0x376
 
+#define DMA_TIMEOUT			10000	//Milliseconds. A busy or sleeping disk can take several seconds.
 #define SPIN_READS			256		//Status reads before a thread waits, a few microseconds.
 #define WAIT_SLICE			5		//Milliseconds to wait for an interrupt before the status is read again.
 #define SILENT_WAITS		20		//Waits that ended without any interrupt, after which the channel is only polled.
@@ -65,6 +66,9 @@ static volatile PRDENTRY *gDmaTable;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Reading the status lets go of the interrupt line, so the next interrupt can come.
+//This runs without the kernel lock, at the same time as the thread that uses the channel on another CPU, and needs no lock of its own: only this
+//	changes uInterrupts, and the status can be read at any time. If the interrupt is late, and this read takes the interrupt of the next command
+//	too, then the wake comes after the read, so WaitFor() looks again.
 static void Interrupted(CHANNEL *pChannel)
 {
 	(void)inportb(pChannel->uBase + PORT_ATA_STATUS);
@@ -137,7 +141,7 @@ void IDE::Initialize(BootStatusMsg bootStatusMsg)
 		gChannels[uChannel].bInterrupts = !IRQ_InUse(iIrq);
 		if(gChannels[uChannel].bInterrupts)
 		{
-			IRQ_Install_Handler(iIrq, uChannel ? SecondaryIrq : PrimaryIrq);
+			IRQ_Install_Handler(iIrq, uChannel ? SecondaryIrq : PrimaryIrq, false);
 		}
 	}
 	outportb(CONTROL_PRIMARY, 0x00);
@@ -160,7 +164,7 @@ static bool WaitFor(CHANNEL *pChannel, bool (*pDone)(CHANNEL *pChannel, uint uAr
 		}
 		if(GetTickCount() - uStart > uTimeout)
 		{
-			return false;
+			return pDone(pChannel, uArgument); //A virtual machine can stand still between the two lines above, and the disk was done meanwhile.
 		}
 		if(uRead < SPIN_READS || !pChannel->bInterrupts || !Scheduler::CanWait())
 		{
@@ -226,15 +230,25 @@ bool IDE::DmaCommand(uint uChannel, uchar uCommand, bool bToDrive, uint uBytes)
 	outportb(pChannel->uBase + PORT_ATA_COMMAND, uCommand);
 	outportb(uBusMaster + BM_COMMAND, uDirection | BM_START);
 
-	bool bDone = WaitFor(pChannel, DmaDone, 0, ATA_TIMEOUT);
+	const ui64 uStart = GetMicroseconds();
+	const uint uInterrupts = pChannel->uInterrupts;
+	const bool bDone = WaitFor(pChannel, DmaDone, 0, DMA_TIMEOUT);
 
 	outportb(uBusMaster + BM_COMMAND, uDirection); //Stop.
 	const uchar uStatus = inportb(uBusMaster + BM_STATUS);
 	outportb(uBusMaster + BM_STATUS, uStatus | BM_INTERRUPT | BM_ERROR);
 	BARRIER(); //Read the data only after this.
 
-	return bDone && !(uStatus & BM_ERROR) && IDE::Wait(pChannel->uBase, 0, ATA_TIMEOUT)
-		&& !(inportb(pChannel->uBase + PORT_ATA_STATUS) & (ATA_STATUS_ERROR | ATA_STATUS_DF));
+	const bool bReady = bDone && !(uStatus & BM_ERROR) && IDE::Wait(pChannel->uBase, 0, ATA_TIMEOUT);
+	const uchar uDriveStatus = inportb(pChannel->uBase + PORT_ATA_STATUS);
+	if(!bReady || (uDriveStatus & (ATA_STATUS_ERROR | ATA_STATUS_DF)))
+	{
+		Serial->Log("IDE: DMA command 0x%x, %u bytes, failed after %u ms: %s, bus master 0x%x, drive 0x%x, %u interrupts.", (uint)uCommand, uBytes,
+			(uint)((GetMicroseconds() - uStart) / 1000), bDone ? "ended" : "no end", (uint)uStatus, (uint)uDriveStatus,
+			pChannel->uInterrupts - uInterrupts);
+		return false;
+	}
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

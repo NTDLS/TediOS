@@ -16,7 +16,9 @@
 #define IRQ_SLAVE_VECTOR	0x28	//IRQ 8 to 15.
 #define IRQ_IOAPIC_VECTOR	0x30	//IRQ 0 to 15 when the I/O APIC delivers them, see IoApic.h. Up to 0xEF stubs ignore what comes.
 
-void IRQ_Install_Handler(int irq, void (*handler)(struct regs *r));
+//bKernelLock: the handler uses what the kernel lock protects. False for one that only uses its device and Scheduler::WakeAll(), it does not
+//	have to wait for the other CPUs then.
+void IRQ_Install_Handler(int irq, void (*handler)(struct regs *r), bool bKernelLock = true);
 bool IRQ_InUse(int irq);
 uint IRQ_IoApicCount(int irq);					//How many interrupts of an IRQ came from the I/O APIC.
 bool IRQ_RetirePic(void);							//When every IRQ that has a handler comes from the I/O APIC: the PIC is masked, and stays so.

@@ -14,6 +14,7 @@
 #include "FileManager.h"
 #include "SimpleFileSystem.h"
 
+#include "../Core/Locks.h"
 #include "../Core/MemoryManager.h"
 #include "../Core/Scheduler.h"
 #include "../Drivers/SerialPort.h"
@@ -47,6 +48,7 @@ static void FreeIfAny(void *pMemory)
 static void FlusherThread(void *pArgument)
 {
 	(void)pArgument;
+	(void)Bkl::ReleaseAll(); //gStorageLock is enough. So nothing but the calls for files waits while it writes.
 	for(;;)
 	{
 		(void)Scheduler::Sleep(FLUSHER_INTERVAL, false);

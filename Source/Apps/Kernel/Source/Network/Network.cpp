@@ -20,6 +20,7 @@
 #include "../Core/IRQ.H"
 #include "../Core/IoApic.h"
 #include "../Core/Loader.H"
+#include "../Core/Locks.h"
 #include "../Core/MemoryManager.h"
 #include "../Core/Scheduler.h"
 #include "../Drivers/Keyboard.h"
@@ -96,6 +97,9 @@ uint NetStack::uIp;
 uint NetStack::uMask;
 uint NetStack::uGateway;
 uint NetStack::uDns[NET_DNS_SERVERS];
+
+MUTEX gNetworkLock;
+MUTEX gNetQuestionLock;
 
 static NETDEVICE gDevice;
 static bool gHaveDevice;
@@ -798,15 +802,19 @@ bool NetStack::WaitPoll(uint uStart, uint uTimeout)
 		return false;
 	}
 
-	//The caller checked what it waits for after the last switch, and only the network thread changes it, which does not
-	//	run until this waits. So reading the generation now can not miss its wake.
-	(void)Scheduler::Wait(&gEvent, gEvent.uGeneration, uTimeout - uPassed, true);
+	//The caller has had the lock since it checked what it waits for, and the network thread needs the lock to change it. So reading
+	//	the generation before the lock is given back can not miss its wake.
+	const uint uSeen = gEvent.uGeneration;
+	Scheduler::Unlock(&gNetworkLock);
+	(void)Scheduler::Wait(&gEvent, uSeen, uTimeout - uPassed, true);
+	Scheduler::Lock(&gNetworkLock);
 	return !KBD->KillCommand() && !CurrentProcess()->bKilled && Now() - uStart < uTimeout;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The interrupt of the card only wakes the network thread: the drivers do not run in interrupts. The line stays masked
-//	until the thread has taken everything, so the card can not interrupt it again and again meanwhile.
+//	until the thread has taken everything, so the card can not interrupt it again and again meanwhile. It runs without the kernel
+//	lock: the mask is changed before the wake, so the thread always opens the line again after it.
 static void NetworkIrq(struct regs *r)
 {
 	IRQ_Mask(gDevice.uIrq, true);
@@ -822,9 +830,11 @@ static void NetworkIrq(struct regs *r)
 static void NetworkThread(void *pArgument)
 {
 	uint uMissed = 0; //Frames found without an interrupt before one ever came.
+	(void)Bkl::ReleaseAll(); //gNetworkLock is enough.
 	for(;;)
 	{
 		const uint uSeen = gWake.uGeneration;
+		Scheduler::Lock(&gNetworkLock);
 
 		if(gDevice.Acknowledge)
 		{
@@ -848,7 +858,9 @@ static void NetworkThread(void *pArgument)
 			{
 				//Not from the I/O APIC: it may be wired to another input than the IRQ says. The PIC gets its turn.
 				Serial->Log("Network: IRQ %d never came from the I/O APIC, the PIC takes it.", gDevice.uIrq);
+				Bkl::Enter();
 				IoApic::Unroute(gDevice.uIrq);
+				Bkl::Leave();
 				uMissed = 0;
 			}
 			else
@@ -859,6 +871,7 @@ static void NetworkThread(void *pArgument)
 			}
 		}
 
+		Scheduler::Unlock(&gNetworkLock);
 		(void)Scheduler::Wait(&gWake, uSeen, gPolling ? NET_WAIT_POLLING : NET_WAIT_INTERRUPT, false);
 	}
 }
@@ -960,6 +973,7 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 
 	SetAddress(&Settings); //The answers of DHCP come while the system starts.
 
+	MutexGuard Guard(&gNetworkLock); //The thread can run on another CPU before this is done.
 	gPolling = (gDevice.uIrq == NO_IRQ || gDevice.uIrq < 3 || gDevice.uIrq > 15 || IRQ_InUse(gDevice.uIrq));
 	gThread = Scheduler::CreateThread("Network", NetworkThread, NULL, 32768);
 	if(!gThread)
@@ -981,7 +995,7 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 
 		Serial->Log("Network: IRQ %d.", gDevice.uIrq);
 		IRQ_Mask(gDevice.uIrq, true); //Until the thread runs.
-		IRQ_Install_Handler(gDevice.uIrq, NetworkIrq);
+		IRQ_Install_Handler(gDevice.uIrq, NetworkIrq, false);
 		(void)IoApic::Route(bootStatusMsg, gDevice.uIrq, false, true); //PCI: level, active low. The PIC if that fails.
 		if(gDevice.EnableInterrupts)
 		{

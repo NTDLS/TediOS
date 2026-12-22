@@ -17,6 +17,7 @@
 
 #include "../Core/IRQ.H"
 #include "../Core/Loader.H"
+#include "../Core/Locks.h"
 #include "../Core/Ports.h"
 #include "../Core/Scheduler.h"
 #include "../Core/System.h"
@@ -158,6 +159,7 @@ void SerialPort::Log(const char *sFormat, ...)
 
 	va_list args;
 
+	Bkl::Enter(); //The console writes here too, and the system calls for files have no kernel lock.
 	this->EndLine();
 	WriteToLog("[Kernel] ", this);
 
@@ -166,6 +168,7 @@ void SerialPort::Log(const char *sFormat, ...)
 	va_end(args);
 
 	this->PutCh('\n');
+	Bkl::Leave();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

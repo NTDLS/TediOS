@@ -134,7 +134,7 @@ namespace NetStack {
 	bool Resolve(uint uIp, uint uTimeout);
 	bool Poll(void);		//Handles one received frame. Returns false if there was none. Network thread only.
 
-	//Waits until the network thread handled something, which may be what the caller waits for. False when the time since
+	//Waits until the network thread handled something, which may be what the caller waits for. Gives gNetworkLock back meanwhile. False when the time since
 	//	uStart is up or CTRL+C was pressed. For system calls only.
 	bool WaitPoll(uint uStart, uint uTimeout);
 

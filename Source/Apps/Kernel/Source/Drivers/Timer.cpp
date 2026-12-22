@@ -33,8 +33,6 @@
 
 static volatile uint guInterrupts = 0;	//Changed by the interrupt, while other code waits for it.
 static uint guTscPerMs = 0;				//0 without a time stamp counter.
-static uint guBaseLow, guBaseHigh;		//The counter at millisecond guBaseMs.
-static uint guBaseMs;
 static ui64 guStartTsc;				//The counter when the time started: GetMicroseconds() counts from it, and never wraps.
 
 static void ReadTsc(uint *pLow, uint *pHigh)
@@ -44,35 +42,15 @@ static void ReadTsc(uint *pLow, uint *pHigh)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The milliseconds since the start, and how much of the next one has passed, in counts of the time stamp counter. Only with one.
+//The milliseconds since the start, and how much of the next one has passed, in counts of the time stamp counter. Only with one. It changes
+//	nothing, so every CPU can call it at any time.
 static uint ReadTime(uint *pCounts)
 {
-	const uint uFlags = Irq_Save();
 	uint uLow, uHigh;
 	ReadTsc(&uLow, &uHigh);
-	const uint uBorrow = (uLow < guBaseLow) ? 1 : 0;
-	uLow -= guBaseLow;
-	uHigh -= guBaseHigh + uBorrow;
-
-	//The division below only works while the result fits in 32 bits. Every 2^30 milliseconds (12 days), move the base.
-	if(uHigh >= (guTscPerMs >> 2))
-	{
-		const uint uStepLow = guTscPerMs << 30;	//2^30 milliseconds of counts.
-		const uint uStepHigh = guTscPerMs >> 2;
-		const uint uCarry = (guBaseLow + uStepLow < guBaseLow) ? 1 : 0;
-		guBaseLow += uStepLow;
-		guBaseHigh += uStepHigh + uCarry;
-		guBaseMs += 1u << 30;
-		const uint uBorrow2 = (uLow < uStepLow) ? 1 : 0;
-		uLow -= uStepLow;
-		uHigh -= uStepHigh + uBorrow2;
-	}
-
-	uint uMs;
-	__asm__ ("divl %4" : "=a" (uMs), "=d" (*pCounts) : "a" (uLow), "d" (uHigh), "rm" (guTscPerMs));
-	const uint uResult = guBaseMs + uMs;
-	Irq_Restore(uFlags);
-	return uResult;
+	const ui64 uCounts = (((ui64)uHigh << 32) | uLow) - guStartTsc;
+	*pCounts = (uint)(uCounts % guTscPerMs);
+	return (uint)(uCounts / guTscPerMs);
 }
 
 uint GetTickCount(void)
@@ -206,9 +184,6 @@ bool Timer_Install(void)
 		if(uCounts >= 50 * 1000)
 		{
 			guTscPerMs = uCounts / 50;
-			guBaseLow = uLow2;
-			guBaseHigh = uHigh2;
-			guBaseMs = 0;
 			guStartTsc = ((ui64)uHigh2 << 32) | uLow2;
 		}
 	}

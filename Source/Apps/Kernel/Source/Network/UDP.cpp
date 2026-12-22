@@ -14,6 +14,7 @@
 #include "../../../../Common/STDLib.H"
 #include "../../../../Common/String.H"
 
+#include "../Core/Loader.H"
 #include "../Core/MemoryManager.h"
 
 #include "Network.h"
@@ -35,6 +36,7 @@ typedef struct _tag_UDP_Record {	//In front of each datagram in the buffer.
 
 typedef struct _tag_UDP_Socket {
 	bool bOpen;
+	uint uUse;						//Another number each time that the socket is used, see IsSame().
 	uint uProcess;
 	uint uPort;
 	uint uLastFrom;					//For GetPeer().
@@ -124,6 +126,12 @@ static UDPSOCKET *FromHandle(uint uHandle, uint uProcess)
 	return (pSocket->bOpen && pSocket->uProcess == uProcess) ? pSocket : NULL;
 }
 
+//After WaitPoll(): another thread of the process can have closed the handle, and the socket can belong to another process now.
+static bool IsSame(const UDPSOCKET *pSocket, uint uUse)
+{
+	return pSocket->bOpen && pSocket->uUse == uUse;
+}
+
 static bool PortInUse(uint uPort)
 {
 	for(uint uSocket = 0; uSocket < UDP_SOCKETS; uSocket++)
@@ -164,6 +172,7 @@ uint Network::UdpOpen(uint uPort, uint uProcess)
 		if(!pSocket->bOpen && pSocket->pBuffer)
 		{
 			pSocket->bOpen = true;
+			pSocket->uUse++;
 			pSocket->uProcess = uProcess;
 			pSocket->uPort = uPort;
 			pSocket->uLastFrom = 0;
@@ -186,9 +195,14 @@ uint Network::UdpSend(uint uHandle, uint uAddress, uint uPort, const void *pIn, 
 		return NET_ERROR;
 	}
 	uAddress = RealAddress(uAddress);
+	const uint uUse = pSocket->uUse;
 	if(!NetStack::Resolve(uAddress, UDP_RESOLVE_TIME))
 	{
 		return NET_TIMEOUT;
+	}
+	if(!IsSame(pSocket, uUse) || !IsProcessRange((uintptr_t)pIn, uBytes, false)) //The pixels of a window can be gone.
+	{
+		return NET_ERROR;
 	}
 
 	memcpy(TxFrame() + IP_DATA_OFFSET + sizeof(UDPHEADER), pIn, uBytes);
@@ -206,11 +220,17 @@ uint Network::UdpReceive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, S
 	}
 
 	const uint uStart = Now();
+	const uint uUse = pSocket->uUse;
 	while(!pSocket->uCount)
 	{
 		if(!WaitPoll(uStart, uTimeout))
 		{
 			return NET_TIMEOUT;
+		}
+		if(!IsSame(pSocket, uUse) || !IsProcessRange((uintptr_t)pOut, uBytes, true)
+			|| (pFrom && !IsProcessRange((uintptr_t)pFrom, sizeof(SYSNETPEER), true)))
+		{
+			return NET_ERROR;
 		}
 	}
 

@@ -51,6 +51,15 @@
 	#error "Code can only reach what is at most 2 GB away, see BindBinary()."
 #endif
 
+/*
+	Only code with the kernel lock changes page tables. Code without it (the system calls for files) reads them at the same time, to check the
+		pointers of the process. That works because:
+		- an entry is written at once, and a new table is clear before the entry that points to it is written;
+		- the tables of a process are only freed after its last thread has ended;
+		- the pages of a process only go away in two places. Paging_GrowHeap() takes back what it could not finish, and *pHeapEnd, which
+			IsProcessRange() checks, never had that. Paging_UnmapShared() has the storage lock if the process has other threads, see
+			SysCall.cpp, so no such call is running then.
+*/
 static PAGEENTRY *pKernelSpace = NULL; //The first table.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -337,29 +346,36 @@ uintptr_t Paging_GrowHeap(PAGEENTRY *pSpace, uintptr_t *pHeapEnd, uint uPages)
 	}
 
 	const uintptr_t uStartAddress = *pHeapEnd;
+	uintptr_t uEndAddress = uStartAddress; //*pHeapEnd only changes when all of it is there.
 
 	for(uint uPage = 0; uPage < uPages; uPage++)
 	{
-		PAGEENTRY *pEntry = GetEntry(pSpace, *pHeapEnd, true);
+		PAGEENTRY *pEntry = GetEntry(pSpace, uEndAddress, true);
 		void *pPage = pEntry ? Mem->AllocPage(MEMORY_PAGE_ATTRIB_PROCESS) : NULL;
 		if(!pPage)
 		{
-			//Undo, the heap only grows by the full amount.
-			while(*pHeapEnd > uStartAddress)
+			//Undo, the heap only grows by the full amount. Another thread of the process can have used the pages, although it should not: they are
+			//	only free once no CPU remembers them.
+			for(uintptr_t uAddress = uStartAddress; uAddress < uEndAddress; uAddress += MEMORY_PAGE_SIZE)
 			{
-				*pHeapEnd -= MEMORY_PAGE_SIZE;
-				pEntry = GetEntry(pSpace, *pHeapEnd, false);
+				*GetEntry(pSpace, uAddress, false) &= ~(PAGEENTRY)PAGE_PRESENT;
+			}
+			FlushTLB();
+			Smp::FlushOthers();
+			for(uintptr_t uAddress = uStartAddress; uAddress < uEndAddress; uAddress += MEMORY_PAGE_SIZE)
+			{
+				pEntry = GetEntry(pSpace, uAddress, false);
 				Mem->Free(PhysicalToPointer(*pEntry & PAGE_ADDRESS_MASK));
 				*pEntry = 0;
 			}
-			FlushTLB();
 			return 0;
 		}
 
 		*pEntry = PointerToPhysical(pPage) | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER;
-		*pHeapEnd += MEMORY_PAGE_SIZE;
+		uEndAddress += MEMORY_PAGE_SIZE;
 	}
 
+	*pHeapEnd = uEndAddress;
 	FlushTLB();
 	return uStartAddress;
 }

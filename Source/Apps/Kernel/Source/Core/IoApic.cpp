@@ -37,6 +37,7 @@ static uint gChipCount;
 static IOAPICOVERRIDE gOverrides[IOAPIC_OVERRIDES_MAX];
 static uint gOverrideCount;
 static volatile uint *gRegisters[IOAPIC_CHIPS_MAX];	//The chips as the kernel maps them, NULL until they are used.
+static SPINLOCK gRegisterLock;						//A register is two steps: select it, then use it. Another CPU must not come in between.
 static uint gRouted;								//Bit for each IRQ that the I/O APIC delivers.
 
 #define IOAPIC_ENTRIES			0x10	//Register, two for each input: the low half has the vector and how it arrives.
@@ -214,11 +215,13 @@ bool IoApic::Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bP
 	//	only then is the entry opened.
 	Smp::AllowDeviceInterrupts();
 	const uint uSaved = Irq_Save();
+	Spin_Acquire(&gRegisterLock);
 	WriteMapped(uChip, uRegister + 1, uApicId << 24);
 	WriteMapped(uChip, uRegister, uLow | ENTRY_MASKED);
 	gRouted |= (1u << uIrq);
 	IRQ_SetRouted(uIrq, true);
 	WriteMapped(uChip, uRegister, uLow);
+	Spin_Release(&gRegisterLock);
 	Irq_Restore(uSaved);
 
 	if(bVerify)
@@ -256,9 +259,11 @@ void IoApic::Unroute(uint uIrq)
 		{
 			const uint uRegister = IOAPIC_ENTRIES + (uGsi - gChips[uChip].uGsiBase) * 2;
 			const uint uSaved = Irq_Save();
+			Spin_Acquire(&gRegisterLock);
 			WriteMapped(uChip, uRegister, ReadMapped(uChip, uRegister) | ENTRY_MASKED);
 			gRouted &= ~(1u << uIrq);
 			IRQ_SetRouted(uIrq, false);
+			Spin_Release(&gRegisterLock);
 			Irq_Restore(uSaved);
 		}
 	}
@@ -280,8 +285,10 @@ void IoApic::Mask(uint uIrq, bool bMasked)
 		{
 			const uint uRegister = IOAPIC_ENTRIES + (uGsi - gChips[uChip].uGsiBase) * 2;
 			const uint uSaved = Irq_Save();
+			Spin_Acquire(&gRegisterLock);
 			const uint uLow = ReadMapped(uChip, uRegister);
 			WriteMapped(uChip, uRegister, bMasked ? (uLow | ENTRY_MASKED) : (uLow & ~ENTRY_MASKED));
+			Spin_Release(&gRegisterLock);
 			Irq_Restore(uSaved);
 		}
 	}

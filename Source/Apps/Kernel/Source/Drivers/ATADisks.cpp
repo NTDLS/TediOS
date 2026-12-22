@@ -70,11 +70,15 @@ bool ATADisks::Transfer(word uChannel, uchar uDisk, uint uiLBAAddress, uint uSec
 		const uchar uCount = (uSectorCount > IDE_DMA_SECTORS) ? IDE_DMA_SECTORS : uSectorCount;
 		bool bDone = false;
 		bool bDmaFailed = false;
-		if(IDE::HasDma(uChannel) && this->bDma[uChannel & 1][uDisk & 1] && !this->bDmaFailed[uChannel & 1])
+		if(IDE::HasDma(uChannel) && this->bDma[uChannel & 1][uDisk & 1] && this->uDmaFailures[uChannel & 1] < ATA_DMA_FAILURES)
 		{
 			bDone = this->DmaTransfer(uChannel, uDisk, uiLBAAddress, uCount, pOut, pIn,
 				uCommand != ATA_READ_WITH_RETRY);
 			bDmaFailed = !bDone;
+			if(bDone)
+			{
+				this->uDmaFailures[uChannel & 1] = 0;
+			}
 		}
 		if(!bDone && !this->PioTransfer(uChannel, uDisk, uiLBAAddress, uCount, uCommand, pOut, pIn))
 		{
@@ -82,8 +86,11 @@ bool ATADisks::Transfer(word uChannel, uchar uDisk, uint uiLBAAddress, uint uSec
 		}
 		if(bDmaFailed)
 		{
-			this->bDmaFailed[uChannel & 1] = true;
-			Serial->Log("ATA: DMA failed on channel %u, using programmed I/O.", (uint)uChannel);
+			//Programmed I/O could do it, so the disk works. One slow command is no reason to stay with that, it is much slower.
+			if(++this->uDmaFailures[uChannel & 1] == ATA_DMA_FAILURES)
+			{
+				Serial->Log("ATA: DMA failed %u times in a row on channel %u, using programmed I/O.", ATA_DMA_FAILURES, (uint)uChannel);
+			}
 		}
 		uiLBAAddress += uCount;
 		uSectorCount -= uCount;

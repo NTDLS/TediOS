@@ -20,11 +20,14 @@
     A process that does not wait gets TIME_SLICE milliseconds, then the next ready thread runs. That happens when the
         timer interrupt returns to the process, so it never interrupts the kernel either.
 
-    With more CPUs (see Smp.h), all threads run on all of them, kernel code too, but only one CPU at a time is in the kernel:
+    With more CPUs (see Smp.h), all threads run on all of them, kernel code too, but mostly only one CPU at a time is in the kernel:
         it has the big kernel lock (see Locks.h, Bkl). Interrupts, system calls and faults take it, a thread that waits or is
         switched gives it back and takes it again when it runs, and a process runs its own code without it. So the kernel works
-        as with one CPU: turning interrupts off keeps interrupt handlers out of this CPU, the lock keeps the other CPUs out. The
-        scheduler's ready queues have their own spin locks, since it runs where the kernel lock is given back.
+        as with one CPU: turning interrupts off keeps interrupt handlers out of this CPU, the lock keeps the other CPUs out.
+
+        The system calls for files and disks do not take the kernel lock, see SysCall_Handler(). They have gStorageLock, a MUTEX. So the
+        functions here work without the kernel lock: the scheduler has a lock of its own for all of its data, also the wait
+        queues and mutexes. Only CreateThread() and FreeThread() need the kernel lock.
 
         All ready threads wait in the process queue, which every CPU takes threads from. Only a thread that is pinned to the
         first CPU (PinToFirstCpu(): a BIOS call) waits in the kernel queue, which only the first CPU takes. A woken thread goes to
@@ -75,7 +78,6 @@ struct _tag_Thread;
 struct _tag_Process;
 
 typedef struct _tag_Wait_Queue {
-	SPINLOCK Lock;
 	volatile uint uGeneration;	//Counts the wakes.
 	struct _tag_Thread *pFirst;	//The threads that wait.
 } WAITQUEUE;
@@ -128,6 +130,7 @@ typedef struct _tag_Per_Cpu {
 	THREAD * volatile pCurrent;
 	THREAD *pIdle;
 	volatile bool bSwitchWanted; //A thread waits for this CPU: switch at the next safe point.
+	bool bReportsLock;			//It writes to the log that it waits for the kernel lock, which must not take that lock.
 	volatile bool bKicked;		//Another CPU woke it, and it did not look for work yet.
 	volatile uint uInterruptDepth;
 	uint uInterruptTotal;		//How many interrupts this CPU took, and how many of each vector. Only this CPU changes them.
@@ -141,7 +144,9 @@ typedef struct _tag_Per_Cpu {
 //For code that waits while it uses something that other threads must not use meanwhile. The thread that has it can
 //	take it again, it is free once it gave it back as often.
 typedef struct _tag_Mutex {
-	struct _tag_Thread *pOwner;
+	struct _tag_Thread * volatile pOwner;
+	struct _tag_Thread *pNextOwner;	//Gets it from the next Unlock(): it has waited for too long.
+	volatile bool bWaking;			//A thread was woken for it, and did not try to take it yet.
 	uint uDepth;
 	WAITQUEUE Queue;
 } MUTEX;

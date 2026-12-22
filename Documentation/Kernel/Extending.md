@@ -2,8 +2,11 @@
 
 ## Rules for kernel code
 
-- **Kernel code only runs on the first CPU, and is never interrupted by another thread.** Threads only switch where one waits, and on the way
+- **Kernel code has the kernel lock, and is never interrupted by another thread.** Threads only switch where one waits, and on the way
   back to a process. So data needs no lock, unless the code waits while it uses it.
+- **Code for files and disks does not have the kernel lock**, only `gStorageLock`. It must not use other parts of the kernel, except memory, the scheduler,
+  the serial log, the clock and the BIOS calls. The same is true for the network and `gNetworkLock`. See
+  [Kernel on every CPU](Multi-CPU-Kernel-Design.md#storage).
 - **Code that waits can come back to another world.** Another process may have made the same system call meanwhile. Keep a `MUTEX` for that:
   `MutexGuard Guard(&gStorageLock);`. Everything about disks and files needs `gStorageLock`, and ping, DNS and DHCP `gNetQuestionLock`.
 - **Interrupt handlers can come at any time.** Data that they share needs `Irq_Save()` and `Irq_Restore()` around it. A handler never waits: it

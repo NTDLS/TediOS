@@ -14,6 +14,7 @@
 
 #include "MemoryManager.h"
 #include "BSOD.h"
+#include "Locks.h"
 #include "Ports.h"
 #include "Startup.h"
 
@@ -22,6 +23,10 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define ALL_EIGHT_USED	(0x0101010101010101ull * MEMORY_PAGE_ATTRIB_USED) //The attributes of eight pages at once.
+
+//For the attributes of the pages, how many are used and where the searches start. Every CPU can allocate and free, with or without the kernel
+//	lock. Interrupts are off meanwhile, so what takes long (clearing and copying memory) happens without it: the pages belong to one caller then.
+static KLOCK gMemoryLock;
 
 MemoryManager gMem;
 MemoryManager *Mem = (MemoryManager *) &gMem;
@@ -116,6 +121,8 @@ bool MemoryManager::Initialize(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoo
 {
     char sText[255];
     char sBuf[64];
+
+	KLock_Init(&gMemoryLock, "memory", LOCK_RANK_MEMORY);
 
 	// Place the starting address of all usable "user mode" memory at the "2 megabyte barrier".
 	pBaseMemAddress = (byte *) BASE_MEMORY_ADDRESS;
@@ -288,41 +295,55 @@ uintptr_t MemoryManager::EndAddress(void) const
 */
 bool MemoryManager::Free(void *pAddress)
 {
+	const uint uFlags = KLock_Acquire(&gMemoryLock);
+	const char *sError = this->FreeLocked(pAddress);
+	KLock_Release(&gMemoryLock, uFlags);
+	if(sError)
+	{
+		BSOD(sError);
+	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Free() with gMemoryLock held. Returns what is wrong with the address, or NULL.
+const char *MemoryManager::FreeLocked(void *pAddress)
+{
 	//Check the address is at or above the base BEFORE subtracting, otherwise the
 	//unsigned subtraction wraps and the "uPage < 0" test below can never be true.
 	if(((uintptr_t)pAddress) < Pages.uBaseAddress)
 	{
-		BSOD("Attempt to free sub-base memory page!");
+		return "Attempt to free sub-base memory page!";
 	}
 
 	uint uPage = (((uintptr_t)pAddress) - Pages.uBaseAddress) / Pages.uSize;
 	if(uPage >= Pages.uCount)
 	{
-		BSOD("Attempt to free memory above the last page!");
+		return "Attempt to free memory above the last page!";
 	}
 
 	//Perform a few basic checks and basic memory protection.
 	if(!(Pages.uAttribs[uPage] &MEMORY_PAGE_ATTRIB_USED))
 	{
-		BSOD("Attempt to free unused memory page!");
+		return "Attempt to free unused memory page!";
 	}
 	else if((Pages.uAttribs[uPage] &MEMORY_PAGE_ATTRIB_MANAGER))
 	{
-		BSOD("Attempt to free memory manager page!");
+		return "Attempt to free memory manager page!";
 	}
 	else if((Pages.uAttribs[uPage] &MEMORY_PAGE_ATTRIB_HARDWARE))
 	{
-		BSOD("Attempt to free reserved hardware memory page!");
+		return "Attempt to free reserved hardware memory page!";
 	}
 	else if((Pages.uAttribs[uPage] &MEMORY_PAGE_ATTRIB_POTECTED))
 	{
-		BSOD("Attempt to free protected memory page!");
+		return "Attempt to free protected memory page!";
 	}
 	else if(uPage > 0
 		&& (Pages.uAttribs[uPage - 1] &MEMORY_PAGE_ATTRIB_USED)
 		&& !(Pages.uAttribs[uPage - 1] &MEMORY_PAGE_ATTRIB_ENDOFCHAIN))
 	{
-		BSOD("Attempt to free non-root memory page in page chain!");
+		return "Attempt to free non-root memory page in page chain!";
 	}
 
 	//2^n free pages in a row that did not exist before have one of these pages in them, so they start less than 2^n below.
@@ -342,12 +363,12 @@ bool MemoryManager::Free(void *pAddress)
 		if(Pages.uAttribs[uPage] &MEMORY_PAGE_ATTRIB_ENDOFCHAIN)
 		{
 			Pages.uAttribs[uPage] = 0;
-			return true;
+			return NULL;
 		}
 		Pages.uAttribs[uPage] = 0;
 	}
 
-	return false;
+	return "Attempt to free a page chain without an end!";
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -370,38 +391,69 @@ void *MemoryManager::ReAlloc(void *pAddress, size_t uTotalBytes, uint uAttribute
 		return this->Alloc(uTotalBytes, uAttributes);
 	}
 
+	size_t uOldBytes = 0;
+	const uint uFlags = KLock_Acquire(&gMemoryLock);
+	const char *sError = this->GrowLocked(pAddress, uTotalBytes, uAttributes, &uOldBytes);
+	KLock_Release(&gMemoryLock, uFlags);
+	if(sError)
+	{
+		BSOD(sError);
+	}
+	if(!uOldBytes)
+	{
+		return pAddress;
+	}
+
+	//We did not find the required number of contiguous pages, we have to relocate the memory.
+	byte *pNewAddress = (byte *)this->Alloc(uTotalBytes, uAttributes);
+	if(!pNewAddress)
+	{
+		return NULL; //Failed to find a large enough block of pages. The old address is still valid.
+	}
+	memcpy(pNewAddress, pAddress, uOldBytes);
+	this->Free(pAddress);
+	return pNewAddress;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+	Makes a block larger where it is, with gMemoryLock held. *pOldBytes stays 0 if it has the size then, else it gets the
+		size that the block has: there is no room behind it. Returns what is wrong with the address, or NULL.
+*/
+const char *MemoryManager::GrowLocked(void *pAddress, size_t uTotalBytes, uint uAttributes, size_t *pOldBytes)
+{
 	//Check the address against the base BEFORE subtracting, so a sub-base pointer
 	//hits this BSOD instead of wrapping around in the unsigned subtraction below.
 	if((uintptr_t)pAddress < Pages.uBaseAddress)
 	{
-		BSOD("Attempt to realloc sub-base memory page!");
+		return "Attempt to realloc sub-base memory page!";
 	}
 
 	uint uFirstPage = (((uintptr_t)pAddress) - Pages.uBaseAddress) / Pages.uSize;
 	uint uLastPage = uFirstPage;
 	if(uFirstPage >= Pages.uCount)
 	{
-		BSOD("Attempt to realloc memory above the last page!");
+		return "Attempt to realloc memory above the last page!";
 	}
 
 	//Perform a few basic checks and basic memory protection.
 	if(!(Pages.uAttribs[uFirstPage] &MEMORY_PAGE_ATTRIB_USED))
 	{
-		BSOD("Attempt to realloc unused memory page!");
+		return "Attempt to realloc unused memory page!";
 	}
 	else if((Pages.uAttribs[uFirstPage] &MEMORY_PAGE_ATTRIB_MANAGER))
 	{
-		BSOD("Attempt to realloc memory manager page!");
+		return "Attempt to realloc memory manager page!";
 	}
 	else if((Pages.uAttribs[uFirstPage] &MEMORY_PAGE_ATTRIB_HARDWARE))
 	{
-		BSOD("Attempt to realloc reserved hardware memory page!");
+		return "Attempt to realloc reserved hardware memory page!";
 	}
 	else if(uFirstPage > 0
 		&& (Pages.uAttribs[uFirstPage - 1] &MEMORY_PAGE_ATTRIB_USED)
 		&& !(Pages.uAttribs[uFirstPage - 1] &MEMORY_PAGE_ATTRIB_ENDOFCHAIN))
 	{
-		BSOD("Attempt to realloc non-root memory page in page chain!");
+		return "Attempt to realloc non-root memory page in page chain!";
 	}
 
 	//Find the end of the chain of pages.
@@ -420,7 +472,7 @@ void *MemoryManager::ReAlloc(void *pAddress, size_t uTotalBytes, uint uAttribute
 	//If we already have enough pages, just return the old address.
 	if(uPagesRequired <= uCurrentPages)
 	{
-		return pAddress; //Nothing to do, currently allocated page count is sufficient.
+		return NULL; //Nothing to do, currently allocated page count is sufficient.
 	}
 
 	//Check to see of we can add pages to our current block of pages.
@@ -452,28 +504,15 @@ void *MemoryManager::ReAlloc(void *pAddress, size_t uTotalBytes, uint uAttribute
 		Pages.uAttribs[uLastPage + uAddPages] |= (MEMORY_PAGE_ATTRIB_ENDOFCHAIN | uAttributes);
 	}
 	else{
-		//We did not find the required number of contiguous pages, we have to relocate the memory.
-
-		byte *pNewAddress = (byte *)this->Alloc(uTotalBytes, uAttributes);
-		if(pNewAddress)
-		{
-			//Move our data from the old pages to the new pages.
-			memcpy(pNewAddress, pAddress, ((uLastPage - uFirstPage) + 1) * Pages.uSize);
-			this->Free(pAddress); //Free the old pages.
-			return pNewAddress; //Return the new address.
-		}
-		else{
-			return NULL; //Failed to find a large enough block of pages. The old address is still valid.
-		}
+		*pOldBytes = uCurrentPages * Pages.uSize;
 	}
-
-	return pAddress;
+	return NULL;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
 	Finds the lowest uRequired free pages in a row, of which the first is a multiple of uAlignment. Returns Pages.uCount
-		if there are none.
+		if there are none. gMemoryLock must be held.
 	Remembers for each power of two how far down such a number of free pages can start, so that a search does not look
 		at everything below that again: most of it is in use, and the holes in it are too small. Free() moves these down.
 */
@@ -548,9 +587,11 @@ void *MemoryManager::Alloc(size_t uBytes, uint uAttributes)
 
 	//Figure out how many pages we need.
 	uint uPagesRequired = (uBytes / Pages.uSize) + ((uBytes % Pages.uSize) > 0);
+	const uint uFlags = KLock_Acquire(&gMemoryLock);
 	const uint uFirst = this->FindFree(uPagesRequired, 1);
 	if(uFirst >= Pages.uCount)
 	{
+		KLock_Release(&gMemoryLock, uFlags);
 		return NULL; //Insufficient memory or contiguous pages.
 	}
 
@@ -561,6 +602,7 @@ void *MemoryManager::Alloc(size_t uBytes, uint uAttributes)
 	}
 	Pages.uAttribs[uFirst + uPagesRequired - 1] |= MEMORY_PAGE_ATTRIB_ENDOFCHAIN;
 	Pages.uUsed += uPagesRequired;
+	KLock_Release(&gMemoryLock, uFlags);
 
 	return ((byte *)Pages.uBaseAddress) + (uFirst * Pages.uSize);
 }
@@ -605,6 +647,7 @@ void *MemoryManager::AllocPage(uint uAttributes)
 
 	static uint uNextStep = 0; //Continue after the last page, searching from the start every time is very slow.
 
+	const uint uFlags = KLock_Acquire(&gMemoryLock);
 	for(uint uSearched = 0; uSearched < uSteps; uSearched++)
 	{
 		uint uFirst = (uFirstStep + uNextStep) * uStep;
@@ -624,6 +667,7 @@ void *MemoryManager::AllocPage(uint uAttributes)
 				Pages.uUsed++;
 			}
 			Pages.uAttribs[uFirst + uStep - 1] |= MEMORY_PAGE_ATTRIB_ENDOFCHAIN;
+			KLock_Release(&gMemoryLock, uFlags);
 
 			void *pPage = ((byte *)Pages.uBaseAddress) + (uFirst * Pages.uSize);
 			memset(pPage, 0, MEMORY_PAGE_SIZE);
@@ -631,6 +675,7 @@ void *MemoryManager::AllocPage(uint uAttributes)
 		}
 	}
 
+	KLock_Release(&gMemoryLock, uFlags);
 	return NULL;
 }
 
@@ -645,9 +690,11 @@ void *MemoryManager::AllocPages(uint uPages, uint uAttributes)
 	}
 
 	const uint uRequired = uPages * uStep;
+	const uint uFlags = KLock_Acquire(&gMemoryLock);
 	const uint uFirst = this->FindFree(uRequired, uStep);
 	if(uFirst >= Pages.uCount)
 	{
+		KLock_Release(&gMemoryLock, uFlags);
 		return NULL; //Insufficient memory or contiguous pages.
 	}
 
@@ -657,6 +704,7 @@ void *MemoryManager::AllocPages(uint uPages, uint uAttributes)
 		Pages.uAttribs[uFirst + uOffset] = MEMORY_PAGE_ATTRIB_USED | uAttributes | (bLast ? MEMORY_PAGE_ATTRIB_ENDOFCHAIN : 0);
 	}
 	Pages.uUsed += uRequired;
+	KLock_Release(&gMemoryLock, uFlags);
 
 	void *pMemory = ((byte *)Pages.uBaseAddress) + (uFirst * Pages.uSize);
 	memset(pMemory, 0, uPages * MEMORY_PAGE_SIZE);

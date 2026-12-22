@@ -1,8 +1,8 @@
 # Kernel on every CPU: design
 
-Status: layers 1 and 2 are built (`Locks.h`, `Locks.cpp`, `Scheduler.cpp`). The rest is design. Today the kernel code runs on the first CPU only (see [Scheduler-Design.md](Scheduler-Design.md), "Several CPUs"). This
-document describes how to let it run on all of them, and then how to spread the interrupts of the devices, which is what the I/O APIC work was
-preparing. Applications already run on every CPU. Only the kernel is in the way.
+Status: layers 1 and 2 are built, and of layer 3 the scheduler, the memory, the storage and the network: see "Layer 3: what is built". The rest is design. Before this, the
+kernel code ran on the first CPU only. This document describes how to let it run on all of them, and then how to spread the interrupts of the devices, which is
+what the I/O APIC work was preparing. "Why it is hard" is about the kernel as it was then.
 
 ## Why it is hard
 
@@ -59,11 +59,11 @@ The BKL is split, one subsystem at a time, in the order of contention. Each step
 
 | Order | Subsystem | Lock | Why this order |
 |---|---|---|---|
-| 1 | Heap and page tables | `MemLock` (+ `FlushOthers()` from any CPU) | Everything allocates, so it is the first contention |
+| 1 | **Done:** heap (page tables are changed under the BKL) | `gMemoryLock` | Everything allocates, so it is the first contention |
 | 2 | Console and graphics | one per virtual console | Applications that print and draw at the same time |
-| 3 | Files and the disk cache | cache lock, a lock per SFS disk | Disk-heavy applications |
-| 4 | IDE channels | one per channel (the queue the handler uses) | The handler takes it with interrupts off |
-| 5 | Network | the stack (TCP, UDP), the card (ring) | The thread already separates the handler from the work |
+| 3 | **Done:** files, the disk cache and the disk drivers | one for all of it: `gStorageLock` | Disk-heavy applications |
+| 4 | **Done:** the IDE handler | none needed, see below | It runs without the BKL |
+| 5 | **Done:** network | one for all of it: `gNetworkLock` | The thread already separates the handler from the work |
 | 6 | Pipes, process list, loader | per object | Last: rarely contended |
 
 The order of the locks (outer to inner) is fixed: scheduler, process list, files, cache, disks (`IDE`), network, memory, console, with the innermost being
@@ -135,32 +135,101 @@ This is the layer the I/O APIC is for. It only makes sense after layer 3 has spl
    - **No kernel thread is tied to the first CPU anymore.** The kernel queue only holds pinned threads. The timer alarm is the first CPU's: other CPUs ask it by an interrupt
      (`APIC_ALARM_VECTOR`).
    - **The interrupts that other CPUs wait for do not take the lock:** the flush, the stop, the wake, the timers of the other CPUs.
-3. Layer 3, one row of the table at a time. **Started with a measurement** (below). Nothing is split yet.
+3. Layer 3, one row of the table at a time. **Done:** the scheduler, the memory, the storage and the network (below). **To do:** the console and graphics, and the pipes,
+   processes and loader.
 4. `IoApic::SetTarget()`, the vector allocator, the counters, the round robin policy (spreading).
 5. MSI-X for the network card.
 
 Steps 1 and 2 are the kernel rewrite proper; both leave the kernel behaving as now, but correct on any CPU. Everything after them is incremental.
 
-## What the kernel lock costs: the first measurements (layer 3)
+## Layer 3: what is built
 
-Scroll Lock now also lists the system calls that waited longest for the kernel lock (`SysCall_DumpStats()`). With `sqlstress`, `iostress` and `Demo3D` at once on 4
-CPUs, for about 100 seconds:
+### What the kernel lock cost
+
+Scroll Lock lists the system calls that waited longest for their lock (`SysCall_DumpStats()`). With only the kernel lock, `sqlstress`, `iostress` and `Demo3D` at once on
+4 CPUs, for about 100 seconds, waited 92 seconds in all, added up over the threads:
 
 | System call | Times | Waited in all | Each |
 |---|---|---|---|
-| `SYS_FILE_SYNC` | 1.2 million | 28 s | 23 us |
-| `SYS_FILE_SEEK` | 137 thousand | 16 s | 117 us |
-| `SYS_FILE_SETSIZE`, `_LOCK`, `_WRITE`, `_DELETE`, `SYS_DIR_READ`, `_READ` | 0.2 to 0.35 million each | 4 to 11 s each | 20 to 30 us |
+| 81 `SYS_FILE_LOCK` | 1,218,935 | 28.1 s | 23 us |
+| 71 `SYS_FILE_WRITE` | 137,445 | 16.2 s | 117 us |
+| 72 `SYS_FILE_SEEK` | 349,802 | 11.3 s | 32 us |
+| 80 `SYS_FILE_GETSIZE` | 294,215 | 9.0 s | 30 us |
+| 70 `SYS_FILE_READ` | 288,093 | 8.7 s | 30 us |
+| 74 `SYS_FILE_GETINFO` | 215,965 | 4.7 s | 21 us |
+| 83 `SYS_FILE_WAITUNLOCK` | 199,364 | 4.4 s | 22 us |
 
-So the waiting is all **storage**: the one workload that is almost all file calls. `Demo3D` and the console calls hardly show. This changes what the table above promises:
+The numbers of the calls start at 1 (`SYS_MEM_GROWHEAP`). Nearly all of the waiting was for files, so these came first.
 
-- A split only pays off where **different** subsystems run at once. A lock of its own for the files would make `sqlstress` no faster, since its calls then wait for each other
-  instead of for the kernel lock. It would help a file copy beside a game or the network.
-- The storage stack is **one piece**: `FileManager`, `SimpleFileSystem` (which keeps state for the object, like `uLastError`, not for the thread), `DiskCache`, `ATADisks` and
-  `IDE`. Only the entry points can take the lock, and the callers inside the kernel (the loader, the desktop menus, boot) must take it too, or they would race with a system call
-  that runs without the kernel lock. The IDE interrupt handler shares the channel with the thread, so it takes a channel lock, not the kernel lock.
-- The memory manager is first in the table, and is the easy part to get wrong: its functions call each other (`ReAlloc()` calls `Alloc()` and `Free()`), so a plain lock
-  around each of them deadlocks. They need an inner version without the lock.
+### The scheduler has one lock, and needs no other
 
-Order that follows: (1) the memory lock with inner versions, (2) the channel lock of IDE, (3) the lock of the storage stack with all the entry points, (4) only then
-the file system calls run without the kernel lock, one group at a time, starting with the ones that only read (`SEEK`, `GETSIZE`, `READ`).
+`Scheduler::Wait()` used to put the thread in the wait queue, give the lock of that queue back, and only then stop the thread. The kernel lock hid the gap: without it, a
+wake on another CPU in between would be lost. Now one lock, `gSchedulerLock`, covers the ready queues, all wait queues, the states of the threads, the alarm and the
+mutexes. The thread that stops takes it, and the one that runs next gives it back. So a waker sees a thread that runs, or one that has stopped, and nothing between.
+
+- `Wait()` also looks if the process was killed. Before, a kill that came just before the wait only had effect at its end.
+- `FreeThread()` takes the lock, which waits until the CPU that ran the thread last has left its stack.
+- The timers, the alarm and the wake interrupts do not take the kernel lock anymore.
+
+**A `MUTEX` tries for up to 50 us before it stops the thread.** The first version stopped it at once, and handed the mutex to the thread that waited the longest. That is fair,
+and halved `sqlstress`: every change of owner had to wake a halted CPU. Now a free mutex goes to whoever asks first, and `Unlock()` wakes one thread at a time. A thread
+gets the mutex handed over in two cases: it has waited for 2 ms, or it was woken and lost to an owner that sleeps, which means that it waits for a disk. Without the second case, each piece of a
+file took 2 ms next to an application that uses the disk all the time.
+
+### Memory
+
+`gMemoryLock` is a `KLOCK` around the page attributes. Clearing and copying memory happens outside of it. `Free()` and `ReAlloc()` have inner functions, which return the error
+instead of showing the blue screen with the lock held.
+
+**Page tables are only changed with the kernel lock**, but the file calls read them without it, to check the pointers of the process. `Paging.cpp` lists why that works. Two places had to change:
+
+- `Paging_GrowHeap()` publishes the new end of the heap once all pages are there, and `IsProcessRange()` refuses what is above the end.
+- Destroying or resizing a window frees its pixels, and a file call of another thread can be reading a picture to them. These two calls take `gStorageLock` first, if the
+  process has other threads.
+
+### Storage
+
+The system calls from `SYS_ATA_GETCHANNELCOUNT` to `SYS_DIR_READ` have `gStorageLock` and not the kernel lock. The storage stack is one piece, with one lock: calls for files still wait for
+each other, but nothing else waits for them. The thread of the disk cache runs without the kernel lock too. What these calls use outside of the storage:
+
+| What | How |
+|---|---|
+| Memory, threads, waiting | Their own locks |
+| The serial log, the clock, the BIOS calls, growing the stack, a process that crashes | Take the kernel lock for that moment |
+| The IDE handler | Runs without the kernel lock. It reads the status, counts and wakes, and the thread looks again after a wake, so there is nothing to lock |
+
+**The order:** `gNetQuestionLock`, `gStorageLock`, `gNetworkLock`, then the kernel lock, then a `KLOCK`, then the scheduler's lock. A thread that has the kernel lock may still ask for one of the first three, because
+it gives the kernel lock back while it waits. Taking the kernel lock with a `KLOCK` held stops the kernel with a message.
+
+**The blue screen takes no locks** (`Locks_Panic()`): the CPUs that it stopped can have some.
+
+### Network
+
+The system calls from `SYS_NET_GETINFO` to `SYS_NET_UDP_RECEIVE` and the network thread have `gNetworkLock` and not the kernel lock. The stack was written for a kernel that only switches
+threads in `WaitPoll()`, and that is still so: only `WaitPoll()` gives the lock back. It reads the generation of the queue before that, so it can not miss a wake.
+
+- **Ping, DNS and DHCP** also have `gNetQuestionLock`, and take it first. The other way around, a call that waits for its answer and one that waits for its turn would block each other.
+- **The handler of the card** runs without the kernel lock. It masks the line and wakes the thread. For that, the registers of the I/O APIC and the masks of the PIC have a spin lock.
+- **After each wait, everything is checked again.** Another thread of the process can have closed the connection, and the socket can belong to another process by then: `uUse` tells them
+  apart. And a buffer in the pixels of a window can be gone. Both were possible before, too.
+
+Tested on 1, 2, 4 and 8 CPUs: 12 connections at once to `webserv` for a minute, some of them cut off, with `iostress`, `ping` and `fetch` over the loopback at the same time. Every answer that arrived was
+complete and right. About one in ten connections timed out, with the old kernel as well. The cause of that was not examined.
+
+### What it brought
+
+`sqlstress bank`, `iostress` and `Demo3D` at once, on 4 CPUs in Hyper-V, three runs of each kernel in turn:
+
+| | Only the kernel lock | Now |
+|---|---|---|
+| Transactions of `sqlstress` in 50 s | 281 to 379 | 370 to 399 |
+| Longest transaction | 4.4 to 10.1 s | 2.2 to 4.5 s |
+| Reading in pieces of 64 KB, with the write cache | 91 to 321 MB/s | 215 to 410 MB/s |
+| Random reads, with the write cache | 1,629 to 3,876 per second | 7,686 to 26,716 per second |
+| Reading in pieces of 64 KB, without the write cache | 32 to 39 MB/s | 14 to 16 MB/s |
+
+The last line is the price of taking turns: without the cache, each piece holds `gStorageLock` while the disk works, and the other applications come in between. The way out is
+to not hold the lock while the disk works, which needs a lock for each disk and each file instead of the one for all.
+
+**A disk command that takes too long** does not turn DMA off anymore. That happened in one test, with three virtual machines on one disk, and the cause was not found. The driver now
+waits for up to 10 seconds, looks at the drive once more before it gives up, logs what it saw, and only stays with programmed I/O after three failures in a row.

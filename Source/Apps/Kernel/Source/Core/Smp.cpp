@@ -295,7 +295,7 @@ void Smp::SetAlarm(uint uMicroseconds)
 {
 	if(Scheduler::Cpu()->uIndex != 0)
 	{
-		//The timer of the first CPU is the alarm. The CPU that has the kernel lock asks it to set it from the time that the scheduler has.
+		//The timer of the first CPU is the alarm. This CPU asks it to set it, from the time that the scheduler has.
 		if(gApic)
 		{
 			SendIpi(Scheduler::GetCpu(0)->uApicId, ICR_FIXED | ICR_ASSERT | APIC_ALARM_VECTOR);
@@ -524,6 +524,7 @@ void Smp::StopOthers(void)
 	{
 		SendIpi(0, ICR_OTHERS | ICR_FIXED | ICR_ASSERT | APIC_STOP_VECTOR);
 	}
+	Locks_Panic(); //One of them can have a lock that this one needs for the blue screen.
 }
 
 void Smp::FlushOthers(void)

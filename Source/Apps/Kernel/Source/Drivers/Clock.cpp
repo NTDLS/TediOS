@@ -12,6 +12,7 @@
 
 #include "Clock.h"
 
+#include "../Core/Locks.h"
 #include "../Core/Ports.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -42,11 +43,16 @@ static bool IsBusy(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Two port writes belong together, so only one CPU at a time may do this. The system calls for files come here without the kernel lock. It is not a
+//	KLOCK, because the clock can be busy for 2 milliseconds: too long with interrupts off.
 static int ReadRegister(byte iAddress)
 {
+	Bkl::Enter();
 	while( IsBusy() );
 	outportb(CMOS_OUT_PORT, 0x80|iAddress ); // Use 0x80 because we need to disable NMI
-	return BCD2BIN(inportb(CMOS_IN_PORT));
+	const byte uValue = inportb(CMOS_IN_PORT);
+	Bkl::Leave();
+	return BCD2BIN(uValue);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

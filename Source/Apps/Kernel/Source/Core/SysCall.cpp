@@ -61,11 +61,6 @@ static void WriteMsr(uint uRegister, ui64 uValue)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//Ping, DNS and DHCP each remember one question at a time, so one process at a time may ask.
-static MUTEX gNetQuestionLock;
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Tells the processor what "syscall" and "sysret" do. It starts syscall_entry with interrupts off, and without the flags that
 //	a process could disturb the kernel with: single steps, the direction of copies, nested tasks and alignment checks.
 bool SysCall_InstallCpu()
@@ -275,14 +270,38 @@ static uint CreateWindow(struct regs *r, uintptr_t uAddress)
 */
 static uintptr_t Dispatch(struct regs *r);
 
-//For the log (Scroll Lock): how often each system call ran, and how long it waited for the kernel lock. Changed under the kernel lock.
+//The system calls for files and disks. They have gStorageLock and not the kernel lock, see FileManager.h.
+static bool IsStorageCall(uintptr_t uCall)
+{
+	return uCall >= SYS_ATA_GETCHANNELCOUNT && uCall <= SYS_DIR_READ;
+}
+
+//The system calls for the network. They have gNetworkLock and not the kernel lock, see Network.h.
+static bool IsNetworkCall(uintptr_t uCall)
+{
+	return uCall >= SYS_NET_GETINFO && uCall <= SYS_NET_UDP_RECEIVE;
+}
+
+//For the log (Scroll Lock): how often each system call ran, and how long it waited for its lock. Changed with that lock.
 static uint gCalls[256];
 static ui64 gWaited[256];		//Microseconds.
-static ui64 gWaitedTotal;
+static ui64 gWaitedKernel;
+static ui64 gWaitedStorage;
+static ui64 gWaitedNetwork;
+
+//Counts a call that has its lock now, and asked for it at uAsked.
+static void CountCall(uint uCall, ui64 uAsked, ui64 *pTotal)
+{
+	const ui64 uWaited = GetMicroseconds() - uAsked;
+	gCalls[uCall & 255]++;
+	gWaited[uCall & 255] += uWaited;
+	*pTotal += uWaited;
+}
 
 void SysCall_DumpStats(void)
 {
-	Serial->Log("System calls that waited for the kernel lock, %llu us in all:", gWaitedTotal);
+	Serial->Log("System calls that waited: %llu us for the kernel lock, %llu us for the storage lock, %llu us for the network lock:", gWaitedKernel, gWaitedStorage,
+		gWaitedNetwork);
 	bool bShown[256] = { false };
 	for(uint uRank = 0; uRank < 12; uRank++)
 	{
@@ -299,14 +318,16 @@ void SysCall_DumpStats(void)
 			break;
 		}
 		bShown[iBest] = true;
-		Serial->Log("  call %d: %u times, waited %llu us, %llu us each.", iBest, gCalls[iBest], gWaited[iBest], gWaited[iBest] / gCalls[iBest]);
+		Serial->Log("  call %d (%s): %u times, waited %llu us, %llu us each.", iBest,
+			IsStorageCall(iBest) ? "storage" : IsNetworkCall(iBest) ? "network" : "kernel", gCalls[iBest],
+			gWaited[iBest], gWaited[iBest] / gCalls[iBest]);
 	}
 }
 
 extern "C" void SysCall_Handler(struct regs *r)
 {
-	//Calls that only read a value run without the kernel lock, so that a process that asks often, like for CTRL+C in a loop, does
-	//	not have to wait for another CPU in the kernel each time. All other kernel code has it, see Locks.h.
+	//Calls that only read a value run without a lock, so that a process that asks often, like for CTRL+C in a loop, does not have to
+	//	wait for another CPU in the kernel each time. Those for files and disks have gStorageLock, those for the network gNetworkLock, and all others the kernel lock.
 	bool bKernel = false; //Has the kernel lock, which only the calls below do not need.
 	switch(r->rax)
 	{
@@ -329,15 +350,17 @@ extern "C" void SysCall_Handler(struct regs *r)
 			Scheduler::Yield(); //ReturnToProcess() below switches.
 			r->rax = 0;
 			break;
+		case SYS_SFS_GETERROR:
+			r->rax = Files->LastError(); //Of this thread.
+			break;
 		default:
-			const ui64 uAsked = GetMicroseconds();
-			Bkl::Enter();
-			bKernel = true;
-			const uint uCall = (uint)r->rax & 255;
-			const ui64 uWaited = GetMicroseconds() - uAsked;
-			gCalls[uCall]++;
-			gWaited[uCall] += uWaited;
-			gWaitedTotal += uWaited;
+			if(!IsStorageCall(r->rax) && !IsNetworkCall(r->rax))
+			{
+				const ui64 uAsked = GetMicroseconds();
+				Bkl::Enter();
+				bKernel = true;
+				CountCall((uint)r->rax, uAsked, &gWaitedKernel);
+			}
 			r->rax = Dispatch(r);
 			break;
 	}
@@ -353,7 +376,7 @@ extern "C" void SysCall_Handler(struct regs *r)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The system calls that run on the first CPU.
+//The system calls that need a lock: SysCall_Handler() took the kernel lock, except for the ones for files and disks.
 static uintptr_t Dispatch(struct regs *r)
 {
 	const uintptr_t uP1 = r->rsi;
@@ -367,10 +390,33 @@ static uintptr_t Dispatch(struct regs *r)
 	uintptr_t uResult = 0;
 
 	//The disk drivers wait in the middle of their work. A process that crashes in the call gives the lock back.
-	const bool bStorage = r->rax >= SYS_ATA_GETCHANNELCOUNT && r->rax <= SYS_DIR_READ;
+	//A call for a file or the network can use the pixels of a window of its process, to read a picture to it. While one runs in another thread,
+	//	these must not go away, so the two calls that free pixels wait for it.
+	bool bStorage = IsStorageCall(r->rax);
+	bool bNetwork = IsNetworkCall(r->rax);
+	const bool bQuestion = (r->rax == SYS_NET_CONFIGURE || r->rax == SYS_NET_PING || r->rax == SYS_NET_RESOLVE);
 	if(bStorage)
 	{
+		const ui64 uAsked = GetMicroseconds();
 		Scheduler::Lock(&gStorageLock);
+		CountCall((uint)r->rax, uAsked, &gWaitedStorage);
+	}
+	else if(bNetwork)
+	{
+		const ui64 uAsked = GetMicroseconds();
+		if(bQuestion)
+		{
+			Scheduler::Lock(&gNetQuestionLock); //First: a call that waits for its answer has this one, and not the other.
+		}
+		Scheduler::Lock(&gNetworkLock);
+		CountCall((uint)r->rax, uAsked, &gWaitedNetwork);
+	}
+	else if((r->rax == SYS_WINDOW_DESTROY || r->rax == SYS_WINDOW_SETBOUNDS) && CurrentProcess()->uLiveThreads > 1)
+	{
+		Scheduler::Lock(&gStorageLock);
+		Scheduler::Lock(&gNetworkLock);
+		bStorage = true;
+		bNetwork = true;
 	}
 
 	switch(r->rax)
@@ -652,9 +698,6 @@ static uintptr_t Dispatch(struct regs *r)
 			RequireOutput(r, uP2, sizeof(ui64));
 			uResult = Files->GetFreeSpace((const char *)uP1, (ui64 *)uP2);
 			break;
-		case SYS_SFS_GETERROR:
-			uResult = Files->LastError();
-			break;
 		case SYS_SFS_WRITEBOOT:
 			RequireText(r, uP1);
 			RequireInput(r, uP2, uP3);
@@ -806,22 +849,27 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_NET_CONFIGURE:
 		{
 			RequireInput(r, uP1, sizeof(SYSNETINFO));
-			MutexGuard Guard(&gNetQuestionLock);
 			uResult = Network::Configure((const SYSNETINFO *)uP1);
 			break;
 		}
 		case SYS_NET_PING:
-		{
-			MutexGuard Guard(&gNetQuestionLock);
 			uResult = Network::Ping(uP1, uP2, uP3);
 			break;
-		}
 		case SYS_NET_RESOLVE:
 		{
 			RequireText(r, uP1);
 			RequireOutput(r, uP2, sizeof(uint));
-			MutexGuard Guard(&gNetQuestionLock);
-			uResult = Network::Resolve((const char *)uP1, (uint *)uP2);
+			//Copies, because the memory of the process can be gone after the wait: the pixels of a window.
+			char sName[256];
+			uint uAddress = 0;
+			strncpy(sName, (const char *)uP1, sizeof(sName) - 1);
+			sName[sizeof(sName) - 1] = '\0'; //Too long for a name then, and refused.
+			uResult = Network::Resolve(sName, &uAddress);
+			if(uResult)
+			{
+				RequireOutput(r, uP2, sizeof(uint));
+				*(uint *)uP2 = uAddress;
+			}
 			break;
 		}
 		case SYS_NET_CONNECT:
@@ -1056,6 +1104,14 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 	}
 
+	if(bNetwork)
+	{
+		Scheduler::Unlock(&gNetworkLock);
+	}
+	if(bQuestion)
+	{
+		Scheduler::Unlock(&gNetQuestionLock);
+	}
 	if(bStorage)
 	{
 		Scheduler::Unlock(&gStorageLock);

@@ -187,7 +187,9 @@ void ExitProcessThread(int iExitCode)
 	{
 		BSOD("The kernel tried to end itself like a process.");
 	}
-	Scheduler::Abandon(&gStorageLock); //A process can crash in a system call, see RequireInput() in SysCall.cpp.
+	Scheduler::Abandon(&gNetworkLock); //A process can crash in a system call, see RequireInput() in SysCall.cpp.
+	Scheduler::Abandon(&gStorageLock);
+	Scheduler::Abandon(&gNetQuestionLock);
 	Scheduler::Current()->iExitCode = iExitCode;
 	Scheduler::WakeAll(&pProcess->ThreadEnded);
 	if(--pProcess->uLiveThreads == 0)
@@ -825,7 +827,15 @@ bool IsProcessRange(uintptr_t uAddress, uintptr_t uBytes, bool bWrite)
 	}
 	if(uAddress < pProcess->uStackStart && uBytes <= PROCESS_STACK_MAX && uAddress + uBytes <= PROCESS_LIMIT_ADDRESS)
 	{
+		Bkl::Enter(); //The system calls for files do not have it, and only code that has it changes page tables.
 		(void)Paging_GrowStack(pProcess->pDirectory, &pProcess->uStackStart, uAddress);
+		Bkl::Leave();
+	}
+	//Pages above the end of the heap can be there for a moment, while another thread makes it larger.
+	const uintptr_t uLast = uAddress + (uBytes > 0 ? uBytes - 1 : 0);
+	if(uAddress < PROCESS_HEAP_LIMIT && uLast >= PROCESS_HEAP_ADDRESS && uLast >= pProcess->uHeapEnd)
+	{
+		return false;
 	}
 	return Paging_IsProcessRange(pProcess->pDirectory, uAddress, uBytes, bWrite);
 }
@@ -867,6 +877,7 @@ void GetProcessDirectory(char *sOut, uint uMaxSize)
 bool SetProcessDirectory(const char *sPath)
 {
 	SYSFILEINFO Info;
+	MutexGuard Guard(&gStorageLock);
 	if(strlen(sPath) >= APPLICATION_MAX_PATH || sPath[0] == '\0' || sPath[1] != ':' || sPath[2] != '\\'
 		|| !Files->GetFileInfo(sPath, &Info) || !(Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
@@ -883,6 +894,7 @@ bool SetProcessDirectory(const char *sPath)
 */
 void CrashProcess(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 {
+	Bkl::Enter(); //The system calls for files do not have it. Not given back: the thread ends.
 	SerialPort::CloseAll(CurrentProcessId()); //The reason belongs in the log.
 	Graphics->Stop();
 	Console->SetColor(RED, BLACK);
@@ -990,8 +1002,8 @@ uint WaitProcessThread(uint uId, uint uTimeout, int *pExitCode)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Only the first CPU runs this, without a switch between reading the value and waiting, and SYS_THREAD_WAKE also runs
-//	there. So a wake after the process changed the value can not come in between and be missed.
+//The process changes the value first, and then calls SYS_THREAD_WAKE. The generation is read before the value, so a wake that comes in between
+//	ends the wait at once.
 static WAITQUEUE *WaitOnQueue(uintptr_t uAddress)
 {
 	return &gWaitOnQueues[(((uintptr_t)CurrentProcess()->pDirectory >> 12) + (uAddress >> 2)) % WAITON_QUEUES];

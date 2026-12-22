@@ -18,6 +18,7 @@
 #include "../../../../Common/STDLib.H"
 #include "../../../../Common/String.H"
 
+#include "../Core/Loader.H"
 #include "../Core/MemoryManager.h"
 #include "../Drivers/Timer.H"
 
@@ -85,6 +86,7 @@ typedef struct _tag_TCP_Socket {
 	uint uRetries;
 	uint uStateTime;		//When the state last changed, for the time limits.
 	uint uIndex;			//In gSockets, the handle is this + 1.
+	uint uUse;				//Another number each time that the socket is used, see IsSame().
 } TCPSOCKET;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -93,6 +95,7 @@ static TCPSOCKET *gSockets[TCP_SOCKETS];	//Made when first needed, then kept.
 static uint gSocketCount;					//How many were made: the loops look at these.
 static uint gNextPort;
 static uint gIssCounter;
+static uint gLastUse;
 
 using namespace NetStack;
 
@@ -184,6 +187,7 @@ static TCPSOCKET *Allocate(void)
 	const uint uIndex = pSocket->uIndex;
 	memset(pSocket, 0, sizeof(TCPSOCKET));
 	pSocket->uIndex = uIndex;
+	pSocket->uUse = ++gLastUse;
 	pSocket->pRx = pRx;
 	pSocket->pTx = pTx;
 	pSocket->uMss = 536; //The standard when the other side does not say.
@@ -725,6 +729,12 @@ static TCPSOCKET *FromHandle(uint uHandle, uint uProcess)
 	return (pSocket->uState != TCP_FREE && pSocket->bOpen && pSocket->uProcess == uProcess) ? pSocket : NULL;
 }
 
+//After WaitPoll(): another thread of the process can have closed the handle, and the socket can be another connection now.
+static bool IsSame(const TCPSOCKET *pSocket, uint uUse)
+{
+	return pSocket->uUse == uUse && pSocket->bOpen && pSocket->uState != TCP_FREE;
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 uint Network::Connect(uint uAddress, uint uPort, uint uTimeout, uint uProcess)
@@ -757,7 +767,12 @@ uint Network::Connect(uint uAddress, uint uPort, uint uTimeout, uint uProcess)
 	SendSegment(pSocket, TCP_SYN, pSocket->uSendUnacked, NULL, 0);
 	StartTimer(pSocket);
 
-	while(pSocket->uState == TCP_SYN_SENT && WaitPoll(uStart, uTimeout));
+	const uint uUse = pSocket->uUse;
+	while(IsSame(pSocket, uUse) && pSocket->uState == TCP_SYN_SENT && WaitPoll(uStart, uTimeout));
+	if(!IsSame(pSocket, uUse))
+	{
+		return 0;
+	}
 	if(pSocket->uState == TCP_ESTABLISHED || pSocket->uState == TCP_CLOSE_WAIT)
 	{
 		return Index(pSocket) + 1;
@@ -809,6 +824,7 @@ uint Network::Accept(uint uHandle, uint uTimeout, uint uProcess)
 	}
 
 	const uint uStart = Now();
+	const uint uUse = pListener->uUse;
 	while(true)
 	{
 		for(uint uSocket = 0; uSocket < gSocketCount; uSocket++)
@@ -823,7 +839,7 @@ uint Network::Accept(uint uHandle, uint uTimeout, uint uProcess)
 				return uSocket + 1;
 			}
 		}
-		if(!WaitPoll(uStart, uTimeout))
+		if(!WaitPoll(uStart, uTimeout) || !IsSame(pListener, uUse))
 		{
 			return 0;
 		}
@@ -843,6 +859,7 @@ uint Network::Send(uint uHandle, const void *pIn, uint uBytes, uint uProcess)
 	const byte *pData = (const byte *)pIn;
 	uint uSent = 0;
 	uint uStart = Now();
+	const uint uUse = pSocket->uUse;
 	while(uSent < uBytes)
 	{
 		if(pSocket->bReset || pSocket->bFinQueued
@@ -860,7 +877,8 @@ uint Network::Send(uint uHandle, const void *pIn, uint uBytes, uint uProcess)
 			uStart = Now();
 			Output(pSocket);
 		}
-		else if(!WaitPoll(uStart, 60000)) //The buffer is full: wait for the other side.
+		else if(!WaitPoll(uStart, 60000) || !IsSame(pSocket, uUse) //The buffer is full: wait for the other side.
+			|| !IsProcessRange((uintptr_t)pIn, uBytes, false)) //The pixels of a window can be gone.
 		{
 			return NET_ERROR;
 		}
@@ -879,6 +897,7 @@ uint Network::Receive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, uint
 	}
 
 	const uint uStart = Now();
+	const uint uUse = pSocket->uUse;
 	while(true)
 	{
 		if(pSocket->uRxCount)
@@ -909,6 +928,10 @@ uint Network::Receive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, uint
 		if(!WaitPoll(uStart, uTimeout))
 		{
 			return NET_TIMEOUT;
+		}
+		if(!IsSame(pSocket, uUse) || !IsProcessRange((uintptr_t)pOut, uBytes, true))
+		{
+			return NET_ERROR;
 		}
 	}
 }
@@ -960,6 +983,7 @@ bool Network::Close(uint uHandle, uint uProcess)
 
 void Network::CloseProcess(uint uProcess)
 {
+	MutexGuard Guard(&gNetworkLock);
 	UdpCloseProcess(uProcess);
 	for(uint uSocket = 0; uSocket < gSocketCount; uSocket++)
 	{

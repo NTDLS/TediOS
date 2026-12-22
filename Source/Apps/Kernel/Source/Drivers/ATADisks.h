@@ -11,6 +11,7 @@
 
 #define ATA_MAGIC_NUMBER		0x88
 #define ATA_TIMEOUT			2000 //Milliseconds to wait for a disk.
+#define ATA_DMA_FAILURES	3	//In a row, after which a channel only uses programmed I/O.
 
 /* ports */
 #define PORT_ATA_PRIBASE		0x1F0
@@ -134,7 +135,7 @@ private:
 	const char *WordToText(const word *pwData, int iStart, int iEnd);
 	ATAATTACHEDINFO ADI; //Information pertaining to attached disks.
 	bool bDma[2][2];		//The disk can do DMA, by channel and disk.
-	bool bDmaFailed[2];		//DMA failed once on the channel, so it is not used there anymore.
+	uint uDmaFailures[2];	//In a row, of each channel. DMA is not used there anymore after ATA_DMA_FAILURES.
 	bool bLba48[2][2];		//The disk knows the commands with 48 bits for the sector.
 };
 

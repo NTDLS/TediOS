@@ -8,7 +8,7 @@ How TediOS runs processes at the same time, on every CPU, without using the CPU 
 - **Nothing polls.** Whatever waits sleeps until something happens. A process that waits for a key, the network or a time uses no CPU.
 - **Processes run at the same time**, and one in the background keeps running.
 - **All CPUs are used.** This is where TediOS started: reversing SHA1 hashes is work for as many CPUs as there are.
-- **The kernel stays simple.** Its code runs on one CPU at a time (the big kernel lock), and is never interrupted by another thread.
+- **The kernel stays simple.** Most of its code runs on one CPU at a time (the big kernel lock), and it is never interrupted by another thread.
 
 Not goals: priorities, real-time guarantees, and swapping memory to disk.
 
@@ -120,10 +120,12 @@ slower than one that needed longer: Demo3D went from 290 to 985 pictures per sec
 The ACPI tables list the CPUs. The first one starts the others after the boot disk was made, each with an idle thread, its own TSS and the timer of its
 local APIC, every 5 ms (`TIMER_PERIOD`).
 
-**Kernel code runs on every CPU, one at a time.** The big kernel lock (`Bkl` in `Locks.h`) is held by whoever is in the kernel: system calls, faults, interrupt
-handlers and kernel threads. A thread that waits or is switched gives it back and takes it again when it runs, maybe on another CPU. Processes run their own
+**Kernel code runs on every CPU, most of it one at a time.** The big kernel lock (`Bkl` in `Locks.h`) is held by whoever is in the kernel: system calls, faults, interrupt
+handlers and kernel threads. The exceptions are the calls for files and disks, which have `gStorageLock`, those for the network, which have `gNetworkLock`, the threads of the
+disk cache and the network, and the handlers of the timers, the IDE channels and the network card. A thread that waits or is switched gives it back and takes it again when it runs, maybe on another CPU. Processes run their own
 code without it, so they run in parallel. The lock is recursive for the CPU, so an interrupt that arrives in kernel code on the same CPU goes in again, as it
-did with one CPU: turning interrupts off keeps handlers out of this CPU, and the lock keeps the other CPUs out. So no driver needs locks against other CPUs yet.
+did with one CPU: turning interrupts off keeps handlers out of this CPU, and the lock keeps the other CPUs out. So a driver only needs a lock against
+other CPUs if it is used without the kernel lock, see [Kernel on every CPU](Multi-CPU-Kernel-Design.md#layer-3-what-is-built).
 BIOS calls only work on the first CPU: they pin the thread to it (`PinToFirstCpu()`). Device interrupts still go to the first CPU.
 While a CPU waits for the lock it lets interrupts in between the tries, since the CPU that has it may wait for an answer to an interrupt (`FlushOthers()`).
 
@@ -137,7 +139,7 @@ a BIOS call put it back (`IRQ_SetRouted()`). If the timer does not arrive from t
 Three calls that only read a value run where the process is: `SYS_KBD_GETBREAK`, `SYS_TIME_GETTICKS` and `SYS_PROCESS_GETID`. Processes ask for
 Ctrl+C in their inner loops, and that would crowd the kernel lock.
 
-- **Two queues** of threads that are ready, with one spin lock. The process queue has all threads, for every CPU. The kernel queue only has the threads that are
+- **Two queues** of threads that are ready, with one spin lock, which also covers the wait queues, the mutexes and the states of the threads. The process queue has all threads, for every CPU. The kernel queue only has the threads that are
   pinned to the first CPU (a BIOS call).
 - A process that used up its time makes way for the next thread, on any CPU.
 - A CPU without work halts. A CPU that puts a thread in a queue wakes it with `APIC_WAKE_VECTOR`.
@@ -156,8 +158,8 @@ A process makes threads with `SYS_THREAD_CREATE`, on a stack that it provides. T
 
 `Mutex` and `Event` are in the memory of the process, and change with atomic instructions. Only a thread that has to wait calls the kernel:
 `SYS_THREAD_WAITON` sleeps if a value is still the one that the process saw, and `SYS_THREAD_WAKE` wakes those that wait for that address. In other
-systems this is called a futex. Both calls run on the first CPU, so no wake can come between looking at the value and going to sleep. A lock that
-nobody waits for makes no system call, which would move the thread to the first CPU.
+systems this is called a futex. The kernel reads the generation of the queue before the value, so a wake between looking at the value and going to sleep ends the wait at once. A lock that
+nobody waits for makes no system call.
 
 ## Consoles
 

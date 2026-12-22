@@ -109,6 +109,8 @@ private:
 	int PortByteExch(int iPort);
 	void SetRange(ui64 uStart, ui64 uEnd, bool bUsable);
 	uint FindFree(uint uRequired, uint uAlignment);
+	const char *FreeLocked(void *pAddress);
+	const char *GrowLocked(void *pAddress, size_t uTotalBytes, uint uAttributes, size_t *pOldBytes);
 
 	void *Alloc(size_t uBytes, uint uAttributes);
 	void *AllocZ(size_t uElementCount, size_t uElementSize, uint uAttributes);

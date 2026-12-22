@@ -58,8 +58,10 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 
 //The order of the locks, outer first: a CPU that holds one can only take those below it in this list. Add the new ones here, at the place
 //	where they belong. The gaps are for locks that come between.
-#define LOCK_RANK_THREADS		10	//The list of all threads, in Scheduler.cpp.
-//Planned, see the design: processes 20, files 30, disk cache 40, disks (IDE) 50, network 60, memory 70, console 80, log 90.
+#define LOCK_RANK_MEMORY		70	//The pages of MemoryManager.
+//Planned, see the design: processes 20, network 60, console 80.
+//Outside of these, taken before any of them: gStorageLock (a MUTEX, for the files and disks), and then the kernel lock below. The scheduler's own
+//	lock is inside of all of them: every lock may be held when a thread is woken.
 
 #define KLOCK_SPIN_LIMIT		(1u << 25)	//Rounds of waiting, about a second or more: a lock is held for microseconds.
 #define KLOCK_HELD_MAX			8			//Locks that a CPU holds at the same time.
@@ -82,11 +84,16 @@ void KLock_Release(KLOCK *pLock, uint uFlags);
 bool KLock_IsHeld(const KLOCK *pLock);				//By the CPU that calls it.
 void KLock_Dump(void);								//The statistics of all locks to the serial log.
 
+//For the blue screen: from here on, this CPU takes no locks, they are as good as its own. The other CPUs have stopped, some of them with a lock.
+void Locks_Panic(void);
+bool Locks_InPanic(void);							//On the CPU that has the blue screen.
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The big kernel lock (BKL). Kernel code runs on every CPU, but only one at a time: whoever is in the kernel has it. That is every
-        system call, every interrupt handler, every kernel thread and every process that is in the kernel (a fault). Processes
-        that run their own code, and idle CPUs, do not have it, and so run in parallel. It is what turning interrupts off was on one CPU.
+        system call but those for files and disks (see SysCall_Handler()), nearly every interrupt handler (see NeedsKernelLock() in
+        IRQ.cpp), every kernel thread that does not give it back, and every process that is in the kernel for a fault. Processes that
+        run their own code, and idle CPUs, do not have it, and so run in parallel. It is what turning interrupts off was on one CPU.
 
     - It is recursive for the CPU: an interrupt handler on the CPU that has it (which interrupted kernel code with interrupts on)
         takes it again, as it ran in that code before.
@@ -96,7 +103,10 @@ void KLock_Dump(void);								//The statistics of all locks to the serial log.
         (FlushOthers() does), and an interrupt that needs it waits in turn. It is not a ticket lock because of that: a handler
         would be behind the code that it interrupted.
     - Interrupts that other CPUs need to answer, and the timers of the other CPUs, do not take it.
-    - Code that runs without it never uses what it protects. A thread in the kernel that may not run on another CPU (the BIOS
+    - Code that runs without it never uses what it protects. If it needs something, it takes the lock for that moment: the serial log, the
+        clock, the BIOS calls and a process that crashes do. It may have a MUTEX then, but no KLOCK. A thread that has the kernel lock and
+        wants a MUTEX gives the kernel lock back while it waits, so the two can not wait for each other.
+    - A thread in the kernel that may not run on another CPU (the BIOS
         calls) is pinned to the first one, see Scheduler::PinToFirstCpu().
 
     It is no replacement for a lock on its own data: Irq_Save() keeps interrupt handlers of this CPU out, the BKL keeps the other
