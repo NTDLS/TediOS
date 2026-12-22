@@ -58,10 +58,19 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 
 //The order of the locks, outer first: a CPU that holds one can only take those below it in this list. Add the new ones here, at the place
 //	where they belong. The gaps are for locks that come between.
+#define LOCK_RANK_PROCESSES		20	//The list of processes, their threads and how they end, see Loader.cpp.
+#define LOCK_RANK_INPUT			40	//The keyboard, the mouse and its pointer: what their interrupts share with the threads.
+#define LOCK_RANK_EVENTS		50	//The queues of WINDOWEVENTs, see Desktops.cpp.
 #define LOCK_RANK_MEMORY		70	//The pages of MemoryManager.
-//Planned, see the design: processes 20, network 60, console 80.
-//Outside of these, taken before any of them: gStorageLock (a MUTEX, for the files and disks), and then the kernel lock below. The scheduler's own
-//	lock is inside of all of them: every lock may be held when a thread is woken.
+//Outside of these are the MUTEXes, which threads sleep for. They are taken in this order, before the kernel lock below and any KLOCK:
+//		gNetQuestionLock	Ping, DNS and DHCP: one question at a time.
+//		gStorageLock		Files, disks and libraries.
+//		gNetworkLock		The network.
+//		gDisplayLock		The screen, the table of consoles, desktops and windows.
+//		TextConsole::Lock	The text of one console.
+//		gPipesLock			The pipes, see Pipes.cpp.
+//		PROCESS::Lock		The page tables, variables and directory of one process.
+//Inside of all are the lock of the serial ports and, innermost, the scheduler's own: every lock may be held when a thread is woken.
 
 #define KLOCK_SPIN_LIMIT		(1u << 25)	//Rounds of waiting, about a second or more: a lock is held for microseconds.
 #define KLOCK_HELD_MAX			8			//Locks that a CPU holds at the same time.
@@ -78,6 +87,24 @@ typedef struct _tag_KLock {
 	uint uContended;
 } KLOCK;
 
+//What threads wait for. The functions for both are in Scheduler.h.
+typedef struct _tag_Wait_Queue {
+	volatile uint uGeneration;	//Counts the wakes.
+	struct _tag_Thread *pFirst;	//The threads that wait.
+} WAITQUEUE;
+
+//For code that waits while it uses something that other threads must not use meanwhile. The thread that has it can
+//	take it again, it is free once it gave it back as often.
+typedef struct _tag_Mutex {
+	struct _tag_Thread * volatile pOwner;
+	struct _tag_Thread *pNextOwner;	//Gets it from the next Unlock(): it has waited for too long.
+	volatile bool bWaking;			//A thread was woken for it, and did not try to take it yet.
+	uint uDepth;
+	WAITQUEUE Queue;
+	uint uWaits;					//For the log: how often a thread had to wait, and how many microseconds in all.
+	ui64 uWaited;
+} MUTEX;
+
 void KLock_Init(KLOCK *pLock, const char *sName, uint uRank);	//Before the first use, and it is entered in the list of KLock_Dump().
 uint KLock_Acquire(KLOCK *pLock);					//Turns interrupts off, returns the flags for KLock_Release().
 void KLock_Release(KLOCK *pLock, uint uFlags);
@@ -90,10 +117,10 @@ bool Locks_InPanic(void);							//On the CPU that has the blue screen.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The big kernel lock (BKL). Kernel code runs on every CPU, but only one at a time: whoever is in the kernel has it. That is every
-        system call but those for files and disks (see SysCall_Handler()), nearly every interrupt handler (see NeedsKernelLock() in
-        IRQ.cpp), every kernel thread that does not give it back, and every process that is in the kernel for a fault. Processes that
-        run their own code, and idle CPUs, do not have it, and so run in parallel. It is what turning interrupts off was on one CPU.
+    The big kernel lock (BKL). It once covered the whole kernel: only one CPU at a time was in it. Now everything that is used often has a
+        lock of its own, and no system call takes this one. What is left: the start of the kernel, the threads that do not give it back (the
+        power button, the VMBus), the interrupt handlers that did not say that they work without it (IRQ_Install_Handler()), the BIOS
+        calls, the clock chip, and Smp::FlushOthers(), one of which can run at a time.
 
     - It is recursive for the CPU: an interrupt handler on the CPU that has it (which interrupted kernel code with interrupts on)
         takes it again, as it ran in that code before.
@@ -103,8 +130,8 @@ bool Locks_InPanic(void);							//On the CPU that has the blue screen.
         (FlushOthers() does), and an interrupt that needs it waits in turn. It is not a ticket lock because of that: a handler
         would be behind the code that it interrupted.
     - Interrupts that other CPUs need to answer, and the timers of the other CPUs, do not take it.
-    - Code that runs without it never uses what it protects. If it needs something, it takes the lock for that moment: the serial log, the
-        clock, the BIOS calls and a process that crashes do. It may have a MUTEX then, but no KLOCK. A thread that has the kernel lock and
+    - Code that runs without it never uses what it protects. If it needs something, it takes the lock for that moment: the clock and the BIOS
+        calls do. It may have a MUTEX then, but no KLOCK. A thread that has the kernel lock and
         wants a MUTEX gives the kernel lock back while it waits, so the two can not wait for each other.
     - A thread in the kernel that may not run on another CPU (the BIOS
         calls) is pinned to the first one, see Scheduler::PinToFirstCpu().
