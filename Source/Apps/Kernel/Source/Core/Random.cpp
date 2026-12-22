@@ -13,6 +13,7 @@
 
 #include "Processor.h"
 #include "Random.h"
+#include "Scheduler.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -25,6 +26,7 @@ static volatile ui64 gEvents[EVENTS];	//A circle. Two CPUs can write the same on
 static volatile uint gEventCount;
 static byte gKey[CHACHA20_KEY];			//From the previous request.
 static ui64 gRequests;
+static MUTEX gRandomLock;				//For the key: two processes must not get the same numbers.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -69,6 +71,7 @@ static void AddHardware(Sha256 *pHash)
 
 void Random::Get(void *pOut, size_t uBytes)
 {
+	MutexGuard Guard(&gRandomLock);
 	Sha256 Hash;
 	const ui64 uNow[2] = { Cycles(), ++gRequests };
 	Hash.Add(gKey, sizeof(gKey));
