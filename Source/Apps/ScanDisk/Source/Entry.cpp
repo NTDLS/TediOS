@@ -177,7 +177,7 @@ static bool FindDamagedDisk(ushort *uChannel, ushort *uDisk, char *sDescription,
 				*uChannel = uC;
 				*uDisk = uD;
 				snprintf(sDescription, uMaxSize, "the disk of %s on controller %u, disk %u,",
-					FriendlySize(pInfo->uCapacity, sSize, sizeof(sSize), 1), uC, uD);
+					FriendlySize(sSize, sizeof(sSize), pInfo->uCapacity, 1), uC, uD);
 				bFound = true;
 			}
 		}

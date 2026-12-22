@@ -85,7 +85,7 @@ public:
 	void *ReAlloc(void *pAddress, size_t uTotalBytes);
 	bool Free(void *pAddress);
 
-	bool Initialize(BootStatusMsg bsm, const BOOTINFO *pBoot);
+	bool Initialize(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoot);
 	bool TestPhysical(void);
 	uint SearchForUpperLimit(void);
 

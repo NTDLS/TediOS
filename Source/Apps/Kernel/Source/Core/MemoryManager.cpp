@@ -112,9 +112,10 @@ static ui64 UsableTo(const BOOTINFO *pBoot, ui64 uAddress)
 		PCs with more than 3 GB have a hole in their memory, for the devices below 4 GB: the rest of the memory is above that.
 		The pages in such a hole are marked, and never given out.
 */
-bool MemoryManager::Initialize(BootStatusMsg bsm, const BOOTINFO *pBoot)
+bool MemoryManager::Initialize(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoot)
 {
-	char sText[64];
+    char sText[255];
+    char sBuf[64];
 
 	// Place the starting address of all usable "user mode" memory at the "2 megabyte barrier".
 	pBaseMemAddress = (byte *) BASE_MEMORY_ADDRESS;
@@ -126,9 +127,9 @@ bool MemoryManager::Initialize(BootStatusMsg bsm, const BOOTINFO *pBoot)
 	const bool bHaveMap = pBoot && pBoot->uMemoryCount;
 	ui64 uFirstEnd = 0; //Where the memory at the base ends, and where all of it ends.
 	ui64 uEnd = 0;
-	if(bHaveMap)
+	if(!bHaveMap)
 	{
-	    bsm(BMS_FAIL, "Memory map is unavailable.");
+	    bootStatusMsg(BMS_FAIL, "Memory map is unavailable.");
         return false;
 	}
 
@@ -173,7 +174,7 @@ bool MemoryManager::Initialize(BootStatusMsg bsm, const BOOTINFO *pBoot)
 	uFirstEnd = (uFirstEnd < BOOT_MAPPED_MEMORY) ? uFirstEnd : BOOT_MAPPED_MEMORY;
 	if(uFirstEnd < BASE_MEMORY_ADDRESS + ONEMEGABYTE)
 	{
-        bsm(BMS_FAIL, "Critically insufficient memory.");
+        bootStatusMsg(BMS_FAIL, "Critically insufficient memory.");
 		return false;
 	}
 
@@ -234,6 +235,12 @@ bool MemoryManager::Initialize(BootStatusMsg bsm, const BOOTINFO *pBoot)
 
 	//Mark the last block in a chain of pages as the "End of Chain".
 	Pages.uAttribs[Pages.uManagerPages - 1] |= MEMORY_PAGE_ATTRIB_ENDOFCHAIN;
+
+	strcpy(sText, FriendlySize(sBuf, sizeof(sBuf), Mem->MPI.uTotal, 0));
+	strcat(sText, " available memory in ");
+	strcat(sText, FormatNumeric(sBuf, sizeof(sBuf), Pages.uCount));
+	strcat(sText, " pages.");
+    bootStatusMsg(BMS_VERBOSE, sText);
 
     return true;
 }
@@ -703,7 +710,7 @@ uint MemoryManager::SearchForUpperLimit(void)
 
     iAddr += (uintptr_t)pBaseMemAddress;
 
-    printf("     (%s)\n", FriendlySize(iAddr, sText, sizeof(sText), 2));
+    printf("     (%s)\n", FriendlySize(sText, sizeof(sText), iAddr, 2));
 
     EndInitText(&IST, true);
 

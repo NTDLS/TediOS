@@ -56,7 +56,7 @@ private:
 	CPUINFO Info;
 
 public:
-    bool Initialize(BootStatusMsg bsm);
+    bool Initialize(BootStatusMsg bootStatusMsg);
 
 	void EnableFPU(void);
 	void ID(uint32 uCmd, cpu_info_t *pInfo);

@@ -20,17 +20,16 @@ Processor *CPU = (Processor *)&gCPU;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Processor::Initialize(BootStatusMsg bsm)
+bool Processor::Initialize(BootStatusMsg bootStatusMsg)
 {
     char sText[255];
 
-    //bsm(BMS_VERBOSE, "Nothing to see here...");
 	this->EnableFPU();
 	this->EnableWriteCombining();
 
 	CPUINFO *cpuInfo = this->Identify();
     snprintf(sText, sizeof(sText), "%s, family: %d, model: %d, stepping: %d", cpuInfo->sVendor, cpuInfo->uFamily, cpuInfo->uModel, cpuInfo->uStepping);
-    bsm(BMS_VERBOSE, sText);
+    bootStatusMsg(BMS_VERBOSE, sText);
 
 	return true;
 }

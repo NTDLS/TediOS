@@ -77,24 +77,20 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		char sInitMsg[255];
 		INITSTATTEXT ist;
 
+		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "CPU");
-		bInitResult = CPU->Initialize(BootStatusMsgCallbak);
-		EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_HALT);
+		EndInitText(&ist, CPU->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
-		/*
-		StartInit("RAM");
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "MEMORY");
 		if((uintptr_t)&_end > BASE_MEMORY_ADDRESS)
 		{
 			BSOD("The kernel is too large, it overlaps the memory of MemoryManager.");
 		}
-		bInitResult = Mem->Initialize(pBoot);
-		if(bInitResult)
-		{
-		    printf(" (%s)", FriendlySize(Mem->MPI.uTotal, sInitMsg, sizeof(sInitMsg), 0));
-		}
-		EndInit(bInitResult, true);
+		EndInitText(&ist, Mem->Initialize(BootStatusMsgCallbak, pBoot) ? BSR_SUCCESS : BSR_HALT);
 
-		StartInit("GDT");
+		/*
+		BeginInitText(&ist, "Global Descriptor Table");
 		EndInit(GDT_Install(), true);
 
 		StartInit("IDT");
@@ -108,6 +104,8 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 
 		StartInit("SMP");
 		EndInit(Smp::FindCpus(), true);
+
+		/*
 
 		StartInit("Dropping BIOS interrupts");
 		EndInit(Smp::DropBiosInterrupts(), true);

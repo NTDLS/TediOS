@@ -456,7 +456,7 @@ uint ScanScreen::DrawDetails(uint uTop, uint uRows)
 
 	if(pTotals->uTotalBlocks)
 	{
-		FriendlySize(pTotals->uFreeBlocks * pTotals->uBlockSize, sSize, sizeof(sSize), 1);
+		FriendlySize(sSize, sizeof(sSize), pTotals->uFreeBlocks * pTotals->uBlockSize, 1);
 		snprintf(sText, sizeof(sText), "%u files and %u directories. %s free.", pTotals->uFiles, pTotals->uDirectories, sSize);
 		uLine = this->DrawWrapped(sText, uLine, uTop, uRows);
 		snprintf(sText, sizeof(sText), "%u blocks of %u bytes: %u in use, %u free, %u bad, %u lost.", pTotals->uTotalBlocks,

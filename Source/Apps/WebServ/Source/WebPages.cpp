@@ -110,7 +110,7 @@ static void WriteRow(WebText *pPage, const SYSFILEINFO *pFile)
 	if(!*sSlash)
 	{
 		char sSize[32];
-		FriendlySize(pFile->uSize, sSize, sizeof(sSize), 0);
+		FriendlySize(sSize, sizeof(sSize), pFile->uSize, 0);
 		pPage->Add(sSize);
 	}
 	pPage->Add("</td></tr>\n");

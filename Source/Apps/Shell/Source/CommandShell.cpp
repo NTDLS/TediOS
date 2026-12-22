@@ -392,7 +392,7 @@ static void ListCommand(void)
 	{
 		const PROCESSINFO *pInfo = &Processes[uProcess];
 		char sMemory[32];
-		FriendlySize(pInfo->uMemory, sMemory, sizeof(sMemory), 0);
+		FriendlySize(sMemory, sizeof(sMemory), pInfo->uMemory, 0);
 		printf("%c%4u  %6u  ", (pInfo->uId == uSelf) ? '*' : ' ', pInfo->uId, pInfo->uParentId);
 		PrintPadded(sStates[(pInfo->uState <= PROCESSSTATE_WAITING) ? pInfo->uState : 0], 8, false);
 		if(pInfo->uState == PROCESSSTATE_RUNNING)
@@ -428,8 +428,8 @@ static void ListLibrariesCommand(void)
 		const LIBRARYINFO *pInfo = &Infos[uLibrary];
 		char sShared[32];
 		char sPrivate[32];
-		FriendlySize(pInfo->uSharedBytes, sShared, sizeof(sShared), 0);
-		FriendlySize(pInfo->uPrivateBytes, sPrivate, sizeof(sPrivate), 0);
+		FriendlySize(sShared, sizeof(sShared), pInfo->uSharedBytes, 0);
+		FriendlySize(sPrivate, sizeof(sPrivate),pInfo->uPrivateBytes, 0);
 		printf("  %9u  ", pInfo->uProcesses);
 		PrintPadded(sShared, 9, true);
 		PrintPadded(sPrivate, 14, true);
@@ -444,8 +444,8 @@ static void ListLibrariesCommand(void)
 
 	char sShared[32];
 	char sSaved[32];
-	FriendlySize(uShared, sShared, sizeof(sShared), 0);
-	FriendlySize(uSaved, sSaved, sizeof(sSaved), 0);
+	FriendlySize(sShared, sizeof(sShared), uShared, 0);
+	FriendlySize(sSaved, sizeof(sSaved), uSaved, 0);
 	printf("%s is shared. Without that, the processes would need %s more.", sShared, sSaved);
 }
 
@@ -569,22 +569,22 @@ bool CommandShell::Execute(const char *sLine)
 		GetMemoryInfo(&SMI);
 
 		printf("\nPhysical Information:\n");
-		printf("\tBase:            %s\n", FriendlySize(SMI.Physical.uBase, sSize, sizeof(sSize), 2));
-		printf("\tShadow:          %s\n", FriendlySize(SMI.Physical.uShadow, sSize, sizeof(sSize), 2));
-		printf("\tExtended:        %s\n", FriendlySize(SMI.Physical.uExtended, sSize, sizeof(sSize), 2));
-		printf("\tTotal:           %s\n", FriendlySize(SMI.Physical.uTotal, sSize, sizeof(sSize), 2));
-		printf("\tUnreserved:      %s\n", FriendlySize(SMI.Physical.uUnreserved, sSize, sizeof(sSize), 2));
+		printf("\tBase:            %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Physical.uBase, 2));
+		printf("\tShadow:          %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Physical.uShadow, 2));
+		printf("\tExtended:        %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Physical.uExtended, 2));
+		printf("\tTotal:           %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Physical.uTotal, 2));
+		printf("\tUnreserved:      %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Physical.uUnreserved, 2));
 
 		printf("\nManager Information:\n");
 		printf("\tTotal Pages:     %u\n", SMI.uPageCount);
 		printf("\tManager Pages:   %u\n", SMI.uManagerPages);
 		printf("\tAllocated Pages: %u\n", SMI.uUsedPages);
-		printf("\tPage Size:       %s\n", FriendlySize(SMI.uPageSize, sSize, sizeof(sSize), 2));
+		printf("\tPage Size:       %s\n", FriendlySize(sSize, sizeof(sSize), SMI.uPageSize, 2));
 
 		printf("\nStatus Information:\n");
-		printf("\tTotal:           %s\n", FriendlySize(SMI.Status.uBytesTotal, sSize, sizeof(sSize), 2));
-		printf("\tUsed:            %s\n", FriendlySize(SMI.Status.uBytesUsed, sSize, sizeof(sSize), 2));
-		printf("\tFree:            %s\n", FriendlySize(SMI.Status.uBytesFree, sSize, sizeof(sSize), 2));
+		printf("\tTotal:           %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Status.uBytesTotal, 2));
+		printf("\tUsed:            %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Status.uBytesUsed, 2));
+		printf("\tFree:            %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Status.uBytesFree, 2));
 	}
 	else if(strcmpi(sCommand, "@Crash") == 0)
 	{
