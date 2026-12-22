@@ -175,9 +175,11 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 
 		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Compact-disk (CD)");
-		if((CD = (CDDrive *) calloc(sizeof(CDDrive), 1)) == NULL)
+		CD = (CDDrive *) calloc(sizeof(CDDrive), 1);
+		if(CD == NULL)
 		{
-		    EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_HALT);
+		    BootStatusMsgCallbak(BMS_FAIL, "Memory allocation failed.");
+			EndInitText(&ist, BSR_HALT);
 		}
 		EndInitText(&ist, CD->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
 
@@ -193,19 +195,11 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 
 		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Simple File System (SFS)");
-		if((SFS = (SimpleFileSystem *) calloc(sizeof(SimpleFileSystem), 1)) == NULL)
-		{
-		    EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_HALT);
-		}
-		EndInitText(&ist, SFS->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+		SFS = (SimpleFileSystem *) calloc(sizeof(SimpleFileSystem), 1);
+		EndInitText(&ist, SFS != NULL && SFS->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
-		BeginInitText(&ist, "Boot");
-		Files = (FileManager *) calloc(sizeof(FileManager), 1);
-		EndInitText(&ist, Files != NULL ? BSR_SUCCESS : BSR_HALT);
-
-		//----------------------------------------------------------------------------------------------
-		BeginInitText(&ist, "Disk free boot");
+		BeginInitText(&ist, "Boot disk");
 		EndInitText(&ist, SFS->CreateBootDisk(BootStatusMsgCallbak, pBoot) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
