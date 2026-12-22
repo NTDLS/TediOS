@@ -16,11 +16,12 @@
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 namespace Network {
-	bool Initialize(void);				//Finds the card, and uses System\Network.yaml or DHCP. False if there is no card.
+	bool Initialize(BootStatusMsg bootStatusMsg);				//Finds the card, and uses System\Network.yaml or DHCP. False if there is no card.
 	const char *SettingsError(void);	//What is wrong in System\Network.yaml, "" if nothing.
 	void CloseProcess(uint uProcess);	//Closes the connections of a process that exited.
 

@@ -23,14 +23,14 @@ enum BootStepResult {
     BSR_HALT
 };
 
-typedef void (*BootStatusMsg)(BootMsgSeverity, char *statusMessage);
+typedef void (*BootStatusMsg)(BootMsgSeverity, const char *statusMessage);
 
 typedef struct _tag_Initialize_Status_Text {
     CONSOLEXY xyEndOfInit;
     uint uScrollCount;  //Console->GetScrollCount() when xyEndOfInit was saved: the line moves up when the screen scrolls.
 } INITSTATTEXT, *LPINITSTATTEXT;
 
-void BootStatusMsgCallbak(BootMsgSeverity severity, char *statusMessage);
+void BootStatusMsgCallbak(BootMsgSeverity severity, const char *statusMessage);
 void BeginInitText(INITSTATTEXT *pIST, const char *sText);
 BootStepResult EndInitText(INITSTATTEXT *pIST, BootStepResult result);
 

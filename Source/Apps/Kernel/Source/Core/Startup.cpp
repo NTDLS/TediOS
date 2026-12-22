@@ -18,7 +18,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void BootStatusMsgCallbak(BootMsgSeverity severity, char *statusMessage)
+void BootStatusMsgCallbak(BootMsgSeverity severity, const char *statusMessage)
 {
     switch (severity) {
         case BMS_VERBOSE:

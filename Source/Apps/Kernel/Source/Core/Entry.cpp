@@ -212,7 +212,6 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		//After the boot disk: the start code of the CPUs goes where the boot loader left its information.
 		BeginInitText(&ist, "Start CPU SMP");
 		const uint uCpus = Smp::Start(BootStatusMsgCallbak);
-		printf(" (%u) ", uCpus);
 		EndInitText(&ist, uCpus > 0 ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
@@ -221,34 +220,19 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		EndInitText(&ist, IOCache->Start(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
-
 		if(CPU->IsHyperV())
 		{
 		    BeginInitText(&ist, "Hyper-V vmBus");
 			EndInitText(&ist, VMBus::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
 		}
 
-		StartInit("Network");
-		if(Network::Initialize())
-		{
-			SYSNETINFO Info;
-			Network::GetInfo(&Info);
-			printf(" (%s) ", Info.sCard);
-		}
-		else{
-			printf(" n/a");
-		}
-
-		if(*Network::SettingsError())
-		{
-			printf(" %s ", Network::SettingsError());
-		}
-		EndInit(true, false);
+		//----------------------------------------------------------------------------------------------
+        BeginInitText(&ist, "Network and TCP/IP");
+		EndInitText(&ist, Network::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
 		///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-		VisualSpin(250);
 
-		//StartInit("Shell");
-		//VisualSpin(2);
+		BeginInitText(&ist, "Shell");
+		//VisualSpin(250);
 
 		//On the disk that TediOS started from if it has the shell, otherwise on the memory disk, see Documentation/Kernel/Boot.md.
 		char sShell[] = "X:\\APPS\\SHELL" APPLICATION_EXTENSION;
@@ -261,7 +245,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		{
 			printf(" The shell was built for another version of the kernel. Rebuild both ");
 		}
-		EndInit(uResult == PROCESS_EXITED, false);
+		EndInitText(&ist, uResult == PROCESS_EXITED ? BSR_SUCCESS : BSR_FAIL);
 
 		if(uResult == PROCESS_EXITED)
 		{
@@ -281,23 +265,23 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 			}
 		}
 
-		*/
-
-		Hang();
+		printf("Shell has exited...\n");
 	}
-
-	{
-		MutexGuard Guard(&gStorageLock); //What the write cache has goes to the disks first.
-		(void)IOCache->Flush(NULL);
-	}
-	StopInterrupts();
-	Reboot();
 
 	Console->SetColor(WHITE, BLACK);
 	Console->Clear();
-	printf("It is now safe to shutdown your system...\n");
 
-	Hang();
+	MutexGuard Guard(&gStorageLock); //What the write cache has goes to the disks first.
+	(void)IOCache->Flush(NULL);
+	printf("Disk cache flushed...\n");
+
+	StopInterrupts();
+	printf("Interrupts stopped...\n");
+
+	printf("It is now safe to shutdown your system...\n");
+	//Reboot();
+
+	//Hang();
 
 	return 0;
 }
