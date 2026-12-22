@@ -12,6 +12,8 @@
 #include "System.h"
 #include "Ports.h"
 
+#include "../Drivers/SerialPort.h"
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Hang(void)
@@ -44,6 +46,7 @@ bool StopInterrupts(void)
 
 void Reboot(void)
 {
+    Serial->Flush(); //What the log has not sent yet would be lost.
     int temp = 0;
 
     // Get ready for reboot...flush the keyboard controller
