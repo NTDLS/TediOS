@@ -30,9 +30,10 @@ void BootStatusMsgCallbak(BootMsgSeverity severity, char *statusMessage)
         case BMS_FAIL:
             Console->SetColor(RED, BLACK);
           break;
-        }
+    }
 
     printf("%s\n", statusMessage);
+    Console->SetColor(WHITE, BLACK);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -44,6 +45,7 @@ void BeginInitText(INITSTATTEXT *pIST, const char *sText)
     printf("Initializing [%s]: ", sText);
     Console->GetXY(&pIST->xyEndOfInit); //Save the X/Y coords where we will print OK/FAIL/HALT.
     printf("\n");
+    Console->SetColor(WHITE, BLACK);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

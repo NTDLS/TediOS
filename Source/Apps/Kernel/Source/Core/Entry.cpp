@@ -66,7 +66,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		//Without the information of the boot loader, there are no processes, and the memory is measured.
 		const BOOTINFO *pBoot = (uMagic == BOOTINFO_MAGIC) ? pBootInfo : NULL;
 
-		Console->SetColor(BLUE, BLACK);
+		Console->SetColor(LIGHTBLUE, BLACK);
 		printf("%s", OS_NAME);
 		Console->SetColor(GREEN, BLACK);
 		printf(" %s\n", OS_VERSION);
