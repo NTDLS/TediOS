@@ -211,21 +211,22 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		EndInitText(&ist, uCpus > 0 ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
-		//After the CPUs: the local APIC is on then. The timer and the keyboard come from the I/O APIC now, the rest from the PIC.
+		//After the CPUs: the local APIC is on then. The IRQs come from the I/O APIC now, and the PIC is retired by the network step, the last that installs one.
 		if(IoApic::ChipCount() > 0)
 		{
 			BeginInitText(&ist, "I/O APIC routing");
 			const bool bTimer = IoApic::Route(BootStatusMsgCallbak, 0, true);
 			const bool bKeyboard = bTimer && IoApic::Route(BootStatusMsgCallbak, 1, false);
-			bool bDisks = true;
-			for(uint uIrq = 14; uIrq <= 15; uIrq++)
+			//Everything else that has a handler: the mouse, the disks, the serial ports. The network card did it when it started.
+			bool bAll = bTimer && bKeyboard;
+			for(uint uIrq = 2; uIrq < 16; uIrq++)
 			{
-				if(IRQ_InUse(uIrq) && !IoApic::Route(BootStatusMsgCallbak, uIrq, false)) //IDE polls when its interrupts do not come.
+				if(uIrq != 2 && IRQ_InUse(uIrq) && !IoApic::IsRouted(uIrq) && !IoApic::Route(BootStatusMsgCallbak, uIrq, false))
 				{
-					bDisks = false;
+					bAll = false;
 				}
 			}
-			EndInitText(&ist, (bTimer && bKeyboard && bDisks) ? BSR_SUCCESS : BSR_FAIL);
+			EndInitText(&ist, bAll ? BSR_SUCCESS : BSR_FAIL);
 		}
 
 		//----------------------------------------------------------------------------------------------
@@ -248,6 +249,13 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		//----------------------------------------------------------------------------------------------
         BeginInitText(&ist, "Network and TCP/IP");
 		EndInitText(&ist, Network::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
+
+		//All of the drivers that use an IRQ have started now. The 8259 PIC has nothing left to do.
+		if(IoApic::ChipCount() > 0)
+		{
+			BeginInitText(&ist, "Retiring the 8259 PIC");
+			EndInitText(&ist, IRQ_RetirePic() ? BSR_SUCCESS : BSR_FAIL);
+		}
 		///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 		BeginInitText(&ist, "Shell");

@@ -55,7 +55,7 @@ namespace IoApic {
 	//	it waits a moment and checks that the IRQ arrives, and if not it goes back to the PIC: use it for the IRQ of the timer, which
 	//	always comes. False if it is not routed.
 	//With bPci the line is a PCI interrupt: level triggered and active low, unless an override says otherwise.
-	bool Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bPci = false);
+	bool Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bPci = false); //bootStatusMsg may be NULL.
 	void Mask(uint uIrq, bool bMasked);	//The input of a routed IRQ, like IRQ_Mask() does in the PIC.
 	void Unroute(uint uIrq);			//Back to the PIC.
 	bool IsRouted(uint uIrq);

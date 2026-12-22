@@ -196,7 +196,7 @@ bool IoApic::Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bP
 	if(uIrq >= 16 || (gRouted & (1u << uIrq)) || uChip == IOAPIC_CHIPS_MAX || !Smp::IsApicEnabled() || !Map(uChip))
 	{
 		snprintf(sText, sizeof(sText), "IRQ %u stays with the PIC.", uIrq);
-		bootStatusMsg(BMS_VERBOSE, sText);
+		if(bootStatusMsg) bootStatusMsg(BMS_VERBOSE, sText);
 		return false;
 	}
 
@@ -229,14 +229,14 @@ bool IoApic::Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bP
 		{
 			Unroute(uIrq);
 			snprintf(sText, sizeof(sText), "IRQ %u did not arrive from the I/O APIC, the PIC has it again.", uIrq);
-			bootStatusMsg(BMS_FAIL, sText);
+			if(bootStatusMsg) bootStatusMsg(BMS_FAIL, sText);
 			return false;
 		}
 	}
 
 	snprintf(sText, sizeof(sText), "IRQ %u (GSI %u) arrives from the I/O APIC, as vector 0x%02X on the CPU with APIC id %u.",
 		uIrq, uGsi, uVector, uApicId);
-	bootStatusMsg(BMS_VERBOSE, sText);
+	if(bootStatusMsg) bootStatusMsg(BMS_VERBOSE, sText);
 	return true;
 }
 

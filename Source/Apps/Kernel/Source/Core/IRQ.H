@@ -19,6 +19,7 @@
 void IRQ_Install_Handler(int irq, void (*handler)(struct regs *r));
 bool IRQ_InUse(int irq);
 uint IRQ_IoApicCount(int irq);					//How many interrupts of an IRQ came from the I/O APIC.
+bool IRQ_RetirePic(void);							//When every IRQ that has a handler comes from the I/O APIC: the PIC is masked, and stays so.
 void IRQ_SetRouted(int irq, bool bRouted);		//The I/O APIC delivers it: the PIC keeps it masked, also after IRQ_SetVectors().
 void IRQ_Mask(int irq, bool bMasked);
 ushort IRQ_Pending(void);

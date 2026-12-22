@@ -34,10 +34,24 @@ void (*IRQ_Routines[16])(struct regs *r) =
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static ushort gRoutedMask;	//The IRQs that the I/O APIC delivers: the PIC must not.
+static bool gPicRetired;	//IRQ_RetirePic() has run.
+static void MaskPic(int irq, bool bMasked);
+
 /* This installs a custom IRQ handler for the given IRQ */
 void IRQ_Install_Handler(int irq, void (*handler)(struct regs *r))
 {
     IRQ_Routines[irq] = handler;
+
+    //A driver that comes after IRQ_RetirePic(), like the serial port when a process opens it: the I/O APIC delivers it too, if it can,
+    //	and else the PIC gets this one line back.
+    if(gPicRetired && irq < 16 && irq != 2 && !IoApic::IsRouted(irq) && !IoApic::Route(NULL, irq, false))
+    {
+        const uint uFlags = Irq_Save();
+        gRoutedMask &= ~(1 << irq);
+        MaskPic(irq, false);
+        Irq_Restore(uFlags);
+    }
 }
 bool IRQ_InUse(int irq)
 {
@@ -47,7 +61,6 @@ bool IRQ_InUse(int irq)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static uint gIoApicCounts[16];	//Interrupts that came from the I/O APIC, to see that it works.
-static ushort gRoutedMask;		//The IRQs that the I/O APIC delivers: the PIC must not.
 
 uint IRQ_IoApicCount(int irq)
 {
@@ -61,6 +74,26 @@ static void MaskPic(int irq, bool bMasked)
     const byte uBit = 1 << (irq & 7);
     const byte uMask = inportb(uPort);
     outportb(uPort, bMasked ? (uMask | uBit) : (uMask & ~uBit));
+}
+
+//Every IRQ that has a handler is routed, and nothing else is: the PIC has nothing to do. All of its lines are masked, and
+//	IRQ_SetVectors() keeps them so (IRQ 2 is the cascade of the slave). False if one IRQ is still on the PIC.
+bool IRQ_RetirePic(void)
+{
+    for(int irq = 0; irq < 16; irq++)
+    {
+        if(irq != 2 && IRQ_InUse(irq) && !IoApic::IsRouted(irq))
+        {
+            return false;
+        }
+    }
+    const uint uFlags = Irq_Save();
+    gRoutedMask = 0xFFFF;
+    gPicRetired = true;
+    outportb(0x21, 0xFF);
+    outportb(0xA1, 0xFF);
+    Irq_Restore(uFlags);
+    return true;
 }
 
 //The PIC masks an IRQ that the I/O APIC delivers, and IRQ_SetVectors() keeps it so.
