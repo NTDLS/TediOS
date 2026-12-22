@@ -27,6 +27,7 @@ typedef void (*BootStatusMsg)(BootMsgSeverity, char *statusMessage);
 
 typedef struct _tag_Initialize_Status_Text {
     CONSOLEXY xyEndOfInit;
+    uint uScrollCount;  //Console->GetScrollCount() when xyEndOfInit was saved: the line moves up when the screen scrolls.
 } INITSTATTEXT, *LPINITSTATTEXT;
 
 void BootStatusMsgCallbak(BootMsgSeverity severity, char *statusMessage);

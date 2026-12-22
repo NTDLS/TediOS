@@ -44,6 +44,7 @@ void BeginInitText(INITSTATTEXT *pIST, const char *sText)
     Console->SetColor(WHITE, BLACK);
     printf("%s: ", sText);
     Console->GetXY(&pIST->xyEndOfInit); //Save the X/Y coords where we will print OK/FAIL/HALT.
+    pIST->uScrollCount = Console->GetScrollCount();
     printf("\n");
     Console->SetColor(WHITE, BLACK);
 }
@@ -55,21 +56,33 @@ BootStepResult EndInitText(INITSTATTEXT *pIST, BootStepResult result)
     CONSOLEXY xyReturn;
 
     Console->GetXY(&xyReturn); //Save the X/Y so we can move back after writing the result.
-    Console->GotoXY(pIST->xyEndOfInit); //Where we will write OK/FAIL/HALT.
+    //Where we will write OK/FAIL/HALT. If the screen scrolled since then, the line is higher now, or gone if it scrolled off.
+    const uint uScrolled = Console->GetScrollCount() - pIST->uScrollCount;
+    const bool bVisible = (uScrolled <= pIST->xyEndOfInit.iY);
+    if(bVisible)
+    {
+        Console->GotoXY(pIST->xyEndOfInit.iX, pIST->xyEndOfInit.iY - uScrolled);
+    }
 
     switch(result)
     {
         case BSR_SUCCESS:
             Console->SetColor(GREEN, BLACK);
-            printf("OK\n");
+            if(bVisible)
+            {
+                printf("OK\n");
+            }
             break;
         case BSR_FAIL:
             Console->SetColor(RED, BLACK);
-            printf("FAIL\n");
+            if(bVisible)
+            {
+                printf("FAIL\n");
+            }
             break;
         case BSR_HALT:
             Console->SetColor(RED, BLACK);
-            printf("HALT\n");
+            printf("HALT\n"); //Also when the line is gone: this is where the start ends.
             Hang();
             break;
     }

@@ -64,6 +64,7 @@ void TextConsole::Scroll(void)
         /* Move the current text chunk that makes up the screen
         *  back in the buffer by a line */
         temp = this->iY - this->uHeight + 1;
+        this->uScrollCount += temp;
         if(this->pHistory)
         {
             for(unsigned uLine = 0; uLine < temp && uLine < this->uHeight; uLine++)
