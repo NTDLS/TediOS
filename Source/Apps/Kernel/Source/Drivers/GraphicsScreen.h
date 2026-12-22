@@ -36,6 +36,7 @@ typedef struct _tag_Video_Mode {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//All of it needs gDisplayLock, see Consoles.h. Only the pointer also moves in the interrupt of the mouse, so that has gInputLock.
 class GraphicsScreen {
 public:
 	bool GetMode(uint uIndex, GRAPHICSMODE *pOut);	//Returns false if there are no more modes.
@@ -63,7 +64,7 @@ public:
 
 	//The pointer of the mouse. Every process starts without it.
 	void ShowPointer(bool bShow);
-	void MovePointer(int iX, int iY);				//Interrupts must be disabled if the pointer is visible.
+	void MovePointer(int iX, int iY);				//With gInputLock.
 
 	bool GetFont(void *pOut);						//Gets the font of the BIOS, GRAPHICS_FONT_BYTES in size.
 
@@ -80,7 +81,7 @@ private:
 	void ErasePointer(void);
 	bool IsUnderPointer(const GRAPHICSIMAGE *pImage);
 
-	//The interrupt of the mouse also uses these. It only remembers the new position while Draw() is busy.
+	//The interrupt of the mouse also uses these, with gInputLock. It only remembers the new position while Draw() is busy.
 	volatile bool bPointerVisible;
 	volatile bool bDrawing;
 	int iPointerX;

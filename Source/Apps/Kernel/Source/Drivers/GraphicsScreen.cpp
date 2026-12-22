@@ -13,6 +13,7 @@
 #include "GraphicsScreen.h"
 #include "Consoles.h"
 #include "Mouse.h"
+#include "PS2Controller.h"
 #include "SerialPort.h"
 
 #include "../Core/BIOS.H"
@@ -247,8 +248,11 @@ bool GraphicsScreen::GetMode(uint uIndex, GRAPHICSMODE *pOut)
 void GraphicsScreen::SetTextMode(void)
 {
 	Mouse->Stop();
+	const uint uFlags = KLock_Acquire(&gInputLock);
 	this->bPointerVisible = false;
 	this->bPointerDrawn = false; //It disappears together with everything else.
+	this->bDrawing = false; //A process can have crashed in Draw().
+	KLock_Release(&gInputLock, uFlags);
 
 	BIOSREGS Regs;
 	memset(&Regs, 0, sizeof(Regs));
@@ -445,7 +449,7 @@ void GraphicsScreen::ShowPointer(bool bShow)
 		return;
 	}
 
-	StopInterrupts();
+	const uint uFlags = KLock_Acquire(&gInputLock);
 	this->bPointerVisible = bShow;
 	if(bShow)
 	{
@@ -454,7 +458,7 @@ void GraphicsScreen::ShowPointer(bool bShow)
 	else{
 		this->ErasePointer();
 	}
-	StartInterrupts();
+	KLock_Release(&gInputLock, uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -471,13 +475,13 @@ bool GraphicsScreen::IsUnderPointer(const GRAPHICSIMAGE *pImage)
 void GraphicsScreen::Draw(const GRAPHICSIMAGE *pImage)
 {
 	//The pointer stays where it is until this is done, so that it does not save or overwrite half finished pixels.
-	StopInterrupts();
+	uint uFlags = KLock_Acquire(&gInputLock);
 	this->bDrawing = true;
 	if(this->IsUnderPointer(pImage))
 	{
 		this->ErasePointer();
 	}
-	StartInterrupts();
+	KLock_Release(&gInputLock, uFlags);
 
 	const uint uPixelBytes = (this->pCurrent->Size.uBitsPerPixel + 7) / 8;
 	const bool bSameFormat = uPixelBytes == 4
@@ -508,14 +512,14 @@ void GraphicsScreen::Draw(const GRAPHICSIMAGE *pImage)
 		}
 	}
 
-	StopInterrupts();
+	uFlags = KLock_Acquire(&gInputLock);
 	this->bDrawing = false;
 	if(this->bPointerVisible && (!this->bPointerDrawn
 		|| this->uDrawnX != (uint)this->iPointerX || this->uDrawnY != (uint)this->iPointerY))
 	{
 		this->MovePointer(this->iPointerX, this->iPointerY);
 	}
-	StartInterrupts();
+	KLock_Release(&gInputLock, uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
