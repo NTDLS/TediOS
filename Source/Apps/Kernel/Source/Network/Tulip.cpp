@@ -266,8 +266,12 @@ static void TulipAcknowledge(void)
 
 static void TulipEnableInterrupts(void)
 {
-	TulipAcknowledge();
 	outportl(CSR(7), CSR7_NORMAL | CSR7_ABNORMAL | CSR7_RX_UNAVAILABLE | CSR7_RX);
+}
+
+static void TulipDisableInterrupts(void)
+{
+	outportl(CSR(7), 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -332,6 +336,7 @@ bool Tulip_Probe(NETDEVICE *pDevice)
 	pDevice->uIOBase = gBase;
 	pDevice->uIrq = PCI::Irq(&Pci);
 	pDevice->EnableInterrupts = TulipEnableInterrupts;
+	pDevice->DisableInterrupts = TulipDisableInterrupts;
 	pDevice->Acknowledge = TulipAcknowledge;
 	pDevice->Send = TulipSend;
 	pDevice->Receive = TulipReceive;

@@ -11,6 +11,7 @@
 
 #include "VMBus.h"
 
+#include "../Core/IRQ.H"
 #include "../Core/MemoryManager.h"
 #include "../Core/Paging.H"
 #include "../Core/Processor.h"
@@ -226,6 +227,7 @@ static byte *gCallPage;
 static POSTINPUT *gPostInput;
 static byte *gMessagePage;
 static byte *gEventPage;
+static uint gVector;				//Of the interrupt.
 static WAITQUEUE gBusQueue;
 static uint gNextHandle = 0xE1E10;
 
@@ -582,7 +584,7 @@ void VMBus::SetWanted(const VMBUSSERVICE *pService, bool bWanted)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void VMBus::HandleInterrupt(void)
+static void BusInterrupt(struct regs *r)
 {
 	bool bWake = ((MESSAGESLOT *)gMessagePage + VMBUS_SOURCE)->uType != 0;
 
@@ -683,6 +685,9 @@ static void ServeChannel(VMBUSCHANNEL *pChannel)
 
 static void BusThread(void *pArgument)
 {
+	//The registers for messages and events are of one CPU, and Initialize() set up those of the first one. There the interrupt arrives too, so
+	//	turning interrupts off keeps it out.
+	Scheduler::PinToFirstCpu();
 	if(!Connect())
 	{
 		Serial->Log("VMBus: not connected");
@@ -730,18 +735,28 @@ bool VMBus::Initialize(BootStatusMsg bootStatusMsg)
 	gMessagePage = pPages + 2 * MEMORY_PAGE_SIZE;
 	gEventPage = pPages + 3 * MEMORY_PAGE_SIZE;
 
+	gVector = IRQ_AllocateVector("VMBus", BusInterrupt, true);
+	if(!gVector)
+	{
+		bootStatusMsg(BMS_FAIL, "There is no interrupt vector left for the VMBus.");
+		return false;
+	}
+
+	Scheduler::PinToFirstCpu(); //These registers are of one CPU, see BusThread().
 	WriteMsr(MSR_GUEST_ID, GUEST_ID);
 	WriteMsr(MSR_HYPERCALL, PointerToPhysical(gCallPage) | MSR_ENABLE);
 	if(!(ReadMsr(MSR_HYPERCALL) & MSR_ENABLE))
 	{
 	    bootStatusMsg(BMS_FAIL, "VMBus calls are not available");
 		Serial->Log("VMBus: calls are not available");
+		Scheduler::UnpinFromFirstCpu();
 		return false;
 	}
 	WriteMsr(MSR_MESSAGE_PAGE, PointerToPhysical(gMessagePage) | MSR_ENABLE);
 	WriteMsr(MSR_EVENT_PAGE, PointerToPhysical(gEventPage) | MSR_ENABLE);
-	WriteMsr(MSR_INTERRUPT_0 + VMBUS_SOURCE, VMBUS_VECTOR); //The other bits would mask it, or end the interrupt by itself.
+	WriteMsr(MSR_INTERRUPT_0 + VMBUS_SOURCE, gVector); //The other bits would mask it, or end the interrupt by itself.
 	WriteMsr(MSR_SYNIC_CONTROL, ReadMsr(MSR_SYNIC_CONTROL) | MSR_ENABLE);
+	Scheduler::UnpinFromFirstCpu();
 
 	return Scheduler::CreateThread("VMBus", BusThread, NULL, VMBUS_STACK_SIZE) != NULL;
 }

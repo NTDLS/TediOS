@@ -22,7 +22,6 @@
 
 #include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
-#include "../HyperV/VMBus.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -53,7 +52,7 @@
 #define ICR_STARTUP			0x600
 #define ICR_OTHERS			0xC0000	//To all CPUs but this one.
 
-//The task priority of every CPU: only vectors from 0xF0 come through, which are ours. The BIOS can leave others pending.
+//The task priority of the first CPU at the start: only vectors from 0xF0 come through, which are ours. The BIOS can leave others pending.
 #define TPR_NORMAL			0xE0
 #define TPR_HOLD			0xF0
 #define TPR_DEVICES			0x20	//Vectors from 0x30 on get through, those of the exceptions and the PIC (which do not care) do not.
@@ -98,7 +97,6 @@ extern "C" void apic_timer(void);
 extern "C" void apic_wake(void);
 extern "C" void apic_stop(void);
 extern "C" void apic_flush(void);
-extern "C" void apic_vmbus(void);
 extern "C" void apic_alarm(void);
 extern "C" void apic_spurious(void);
 
@@ -323,7 +321,7 @@ static void ApEntry(void)
 	__asm__ __volatile__ ("movq %0, %%cr0" : : "r" (uCr0 | 0x08u));
 
 	WriteApic(APIC_SVR, APIC_ENABLED | APIC_SPURIOUS_VECTOR);
-	WriteApic(APIC_TPR, gTaskPriority);
+	WriteApic(APIC_TPR, TPR_DEVICES); //The BIOS has left nothing waiting on this CPU.
 	WriteApic(APIC_LVT_LINT0, APIC_MASKED); //The PIC only interrupts the first CPU.
 	WriteApic(APIC_LVT_LINT1, APIC_MASKED);
 	WriteApic(APIC_TIMER_DIVIDE, 0x3);
@@ -351,12 +349,12 @@ bool Smp::EnableApic(void)
 	IDT_Set_Gate(APIC_STOP_VECTOR, (uintptr_t)apic_stop, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_FLUSH_VECTOR, (uintptr_t)apic_flush, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_ALARM_VECTOR, (uintptr_t)apic_alarm, KERNEL_CODE_SELECTOR, 0x8E);
-	IDT_Set_Gate(VMBUS_VECTOR, (uintptr_t)apic_vmbus, KERNEL_CODE_SELECTOR, 0x8E);
 	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uintptr_t)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E); //DropBiosInterrupts() can have done nothing.
 
 	//The first CPU keeps getting the interrupts of the PIC through LINT0, as the BIOS set it up.
 	WriteApic(APIC_SVR, APIC_ENABLED | APIC_SPURIOUS_VECTOR);
 	WriteApic(APIC_TPR, gTaskPriority);
+	Scheduler::SetFirstApicId(ReadApic(APIC_ID) >> 24);
 	CalibrateTimer();
 	WriteApic(APIC_LVT_TIMER, APIC_TIMER_VECTOR); //Once each time, see SetAlarm().
 	return true;
@@ -455,9 +453,6 @@ void Smp::HandleInterrupt(uint uVector)
 		case APIC_ALARM_VECTOR:
 			Scheduler::SetAlarmTimer();
 			break;
-		case VMBUS_VECTOR:
-			VMBus::HandleInterrupt();
-			break;
 		case APIC_FLUSH_VECTOR:
 		{
 			uintptr_t uDirectory;
@@ -500,6 +495,11 @@ void Smp::EndOfInterrupt(void)
 //	held back by it. The stubs of the vectors that nobody uses end such an interrupt now.
 void Smp::AllowDeviceInterrupts(void)
 {
+	if(gTaskPriority == TPR_DEVICES)
+	{
+		return;
+	}
+	Scheduler::PinToFirstCpu(); //The register is of the CPU that writes to it.
 	const uint uFlags = Irq_Save();
 	gTaskPriority = TPR_DEVICES;
 	if(gApic)
@@ -507,6 +507,7 @@ void Smp::AllowDeviceInterrupts(void)
 		WriteApic(APIC_TPR, gTaskPriority);
 	}
 	Irq_Restore(uFlags);
+	Scheduler::UnpinFromFirstCpu();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -114,7 +114,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		EndInitText(&ist, Smp::FindCpus(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
-		//Only reads and displays them for now: the PIC still does the work. Also before paging, which does not map the tables.
+		//Only reads and displays them: the PIC does the work until "I/O APIC routing". Also before paging, which does not map the tables.
 		BeginInitText(&ist, "I/O APIC");
 		EndInitText(&ist, IoApic::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
 
@@ -255,6 +255,10 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		{
 			BeginInitText(&ist, "Retiring the 8259 PIC");
 			EndInitText(&ist, IRQ_RetirePic() ? BSR_SUCCESS : BSR_FAIL);
+
+			BeginInitText(&ist, "Spreading interrupts");
+			IoApic::Spread();
+			EndInitText(&ist, BSR_SUCCESS);
 		}
 		///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

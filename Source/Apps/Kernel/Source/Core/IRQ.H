@@ -14,11 +14,22 @@
 
 #define IRQ_MASTER_VECTOR	0x20	//IRQ 0 to 7.
 #define IRQ_SLAVE_VECTOR	0x28	//IRQ 8 to 15.
-#define IRQ_IOAPIC_VECTOR	0x30	//IRQ 0 to 15 when the I/O APIC delivers them, see IoApic.h. Up to 0xEF stubs ignore what comes.
+#define IRQ_IOAPIC_VECTOR	0x30	//IRQ 0 to 15 when the I/O APIC delivers them, see IoApic.h.
+#define IRQ_FIRST_VECTOR	0x40	//From here to IRQ_LAST_VECTOR, IRQ_AllocateVector() gives them out. What comes with another one is ended and ignored.
+#define IRQ_LAST_VECTOR		0xEF
+
+typedef void (*IRQHANDLER)(struct regs *r);
 
 //bKernelLock: the handler uses what the kernel lock protects. False for one that only uses its device and Scheduler::WakeAll(), it does not
-//	have to wait for the other CPUs then.
-void IRQ_Install_Handler(int irq, void (*handler)(struct regs *r), bool bKernelLock = true);
+//	have to wait for the other CPUs then. It can run on any CPU, and for a moment on two, see IoApic.h. sName is for IRQ_GetInfo(), it is not copied.
+void IRQ_Install_Handler(int irq, const char *sName, IRQHANDLER handler, bool bKernelLock = true);
+
+//A vector for a device that sends its interrupts to a CPU itself, without an IRQ. The handler does not end the interrupt, that is done after it. 0 if none is left.
+uint IRQ_AllocateVector(const char *sName, IRQHANDLER handler, bool bKernelLock = true);
+void IRQ_FreeVector(uint uVector);		//The device must be silent.
+
+void IRQ_WaitForHandler(int irq);		//Until no other CPU runs the handler of an IRQ. Not in one.
+bool IRQ_GetInfo(uint uIndex, struct _tag_Interrupt_Info *pOut); //SYS_INTERRUPT_GETINFO.
 bool IRQ_InUse(int irq);
 uint IRQ_IoApicCount(int irq);					//How many interrupts of an IRQ came from the I/O APIC.
 bool IRQ_RetirePic(void);							//When every IRQ that has a handler comes from the I/O APIC: the PIC is masked, and stays so.

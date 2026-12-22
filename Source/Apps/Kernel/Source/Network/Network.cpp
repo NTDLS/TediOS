@@ -812,12 +812,22 @@ bool NetStack::WaitPoll(uint uStart, uint uTimeout)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The interrupt of the card only wakes the network thread: the drivers do not run in interrupts. The line stays masked
-//	until the thread has taken everything, so the card can not interrupt it again and again meanwhile. It runs without the kernel
-//	lock: the mask is changed before the wake, so the thread always opens the line again after it.
+static volatile bool gLineMasked; //The line of the card, by IRQ_Mask().
+
+//The interrupt of the card only wakes the network thread, which takes the frames. The card may not interrupt again until the thread has
+//	taken everything. It is told that itself, and its line is not masked: when the input of the I/O APIC is masked at the end of a level
+//	triggered interrupt, Hyper-V does not see that end, and never delivers another one. It runs on any CPU and without the kernel lock: the card
+//	is silent before the wake, so the thread always turns it on again after that.
 static void NetworkIrq(struct regs *r)
 {
-	IRQ_Mask(gDevice.uIrq, true);
+	if(gDevice.DisableInterrupts)
+	{
+		gDevice.DisableInterrupts();
+	}
+	else{
+		gLineMasked = true;
+		IRQ_Mask(gDevice.uIrq, true);
+	}
 	gInterrupts++;
 	Scheduler::WakeAll(&gWake);
 }
@@ -826,10 +836,13 @@ static void NetworkIrq(struct regs *r)
 
 #define NET_WAIT_INTERRUPT	100		//Milliseconds between looks without an interrupt, for the timers and lost interrupts.
 #define NET_WAIT_POLLING	5		//For a card without interrupts.
+#define NET_MAX_SILENT		10		//Times in a row that frames were there without an interrupt.
 
 static void NetworkThread(void *pArgument)
 {
 	uint uMissed = 0; //Frames found without an interrupt before one ever came.
+	uint uSilent = 0; //The same after that: how often in a row.
+	uint uLastInterrupts = 0;
 	(void)Bkl::ReleaseAll(); //gNetworkLock is enough.
 	for(;;)
 	{
@@ -848,9 +861,25 @@ static void NetworkThread(void *pArgument)
 		Timers();
 		if(!gPolling)
 		{
-			IRQ_Mask(gDevice.uIrq, false);
+			if(gLineMasked)
+			{
+				gLineMasked = false;
+				IRQ_Mask(gDevice.uIrq, false);
+			}
+			if(gDevice.EnableInterrupts)
+			{
+				gDevice.EnableInterrupts();
+			}
 		}
 		Scheduler::WakeAll(&gEvent);
+
+		//Everything still works when the interrupts stop, only much slower, so nobody would notice. The log says so.
+		uSilent = (uFrames > 0 && gInterrupts > 0 && gInterrupts == uLastInterrupts) ? uSilent + 1 : (gInterrupts != uLastInterrupts) ? 0 : uSilent;
+		uLastInterrupts = gInterrupts;
+		if(uSilent == NET_MAX_SILENT)
+		{
+			Serial->Log("Network: IRQ %d does not arrive anymore, frames wait for up to %d ms.", gDevice.uIrq, NET_WAIT_INTERRUPT);
+		}
 
 		if(!gPolling && uFrames > 0 && gInterrupts == 0 && ++uMissed >= 3)
 		{
@@ -994,11 +1023,16 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
         bootStatusMsg(BMS_VERBOSE, sText);
 
 		Serial->Log("Network: IRQ %d.", gDevice.uIrq);
-		IRQ_Mask(gDevice.uIrq, true); //Until the thread runs.
-		IRQ_Install_Handler(gDevice.uIrq, NetworkIrq, false);
+		gLineMasked = true; //Until the thread runs.
+		IRQ_Mask(gDevice.uIrq, true);
+		IRQ_Install_Handler(gDevice.uIrq, "Network", NetworkIrq, false);
 		(void)IoApic::Route(bootStatusMsg, gDevice.uIrq, false, true); //PCI: level, active low. The PIC if that fails.
 		if(gDevice.EnableInterrupts)
 		{
+			if(gDevice.Acknowledge)
+			{
+				gDevice.Acknowledge(); //What came before.
+			}
 			gDevice.EnableInterrupts();
 		}
 	}

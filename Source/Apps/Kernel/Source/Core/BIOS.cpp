@@ -17,6 +17,7 @@
 #include "Locks.h"
 #include "Paging.H"
 #include "Ports.h"
+#include "IoApic.h"
 #include "Scheduler.h"
 #include "Smp.h"
 #include "../Drivers/Timer.H"
@@ -66,9 +67,11 @@ void CallBIOS(byte uInterrupt, BIOSREGS *pRegs)
 	outportb(PIC_MASTER_DATA, 0xFF);
 	outportb(PIC_SLAVE_DATA, 0xFF);
 	Smp::HoldInterrupts(true); //The same for the interrupts from other CPUs, which keep running.
+	IoApic::HoldDevices(true); //And those of the devices that the BIOS may use, which can go to other CPUs.
 
 	RunBIOSCode(uInterrupt, pRegs);
 
+	IoApic::HoldDevices(false);
 	Smp::HoldInterrupts(false);
 	outportb(PIC_MASTER_DATA, uMask1);
 	outportb(PIC_SLAVE_DATA, uMask2);
@@ -86,6 +89,7 @@ void CallBIOSWithTimer(byte uInterrupt, BIOSREGS *pRegs, ushort uIrqs)
 	const byte uMask1 = inportb(PIC_MASTER_DATA);
 	const byte uMask2 = inportb(PIC_SLAVE_DATA);
 	Smp::HoldInterrupts(true);
+	IoApic::HoldDevices(true);
 
 	uIrqs |= (1 << 0); //The timer.
 	if(uIrqs & 0xFF00)
@@ -104,6 +108,7 @@ void CallBIOSWithTimer(byte uInterrupt, BIOSREGS *pRegs, ushort uIrqs)
 	outportb(PIC_MASTER_DATA, uMask1);
 	outportb(PIC_SLAVE_DATA, uMask2);
 
+	IoApic::HoldDevices(false);
 	Smp::HoldInterrupts(false);
 	Irq_Restore(uFlags);
 	Bkl::Leave();

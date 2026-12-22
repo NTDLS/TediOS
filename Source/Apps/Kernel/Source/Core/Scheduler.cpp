@@ -99,6 +99,12 @@ PERCPU *Scheduler::Cpu(void)
 	return &gCpus[GDT_CpuIndex()];
 }
 
+//PrepareCpu() does it for the others.
+void Scheduler::SetFirstApicId(uint uApicId)
+{
+	gCpus[0].uApicId = uApicId;
+}
+
 const PERCPU *Scheduler::GetCpu(uint uIndex)
 {
 	return &gCpus[uIndex < MAX_CPUS ? uIndex : 0];
@@ -215,7 +221,7 @@ static void Kick(PERCPU *pCpu)
 static void Enqueue(THREAD *pThread, bool bFront)
 {
 	pThread->uState = THREAD_READY;
-	if(!pThread->bPinned)
+	if(!pThread->uPinned)
 	{
 		Push(&gProcessQueue, pThread, bFront);
 		PERCPU *pIdle = FindIdleCpu(Scheduler::Cpu());
@@ -301,7 +307,7 @@ static void Switch(void)
 	if(!pNext)
 	{
 		//A thread that may only run on the first CPU waits for it, in the kernel queue.
-		const bool bMayStay = bRunning && !(pCurrent->bPinned && pCpu->uIndex != 0);
+		const bool bMayStay = bRunning && !(pCurrent->uPinned && pCpu->uIndex != 0);
 		pNext = bMayStay ? pCurrent : pCpu->pIdle;
 	}
 	if(bRunning && pNext != pCurrent)
@@ -1189,7 +1195,7 @@ void Scheduler::PinToFirstCpu(void)
 	{
 		return; //Only this CPU runs.
 	}
-	Current()->bPinned = true;
+	Current()->uPinned++;
 	if(GDT_CpuIndex() != 0)
 	{
 		if(Cpu()->uInterruptDepth)
@@ -1205,7 +1211,7 @@ void Scheduler::UnpinFromFirstCpu(void)
 {
 	if(gRunning)
 	{
-		Current()->bPinned = false;
+		Current()->uPinned--;
 	}
 }
 

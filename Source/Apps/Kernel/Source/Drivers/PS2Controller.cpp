@@ -308,8 +308,8 @@ bool PS2Controller::Initialize(BootStatusMsg bootStatusMsg)
 	}
 	this->WriteSettings(uSettings);
 
-	IRQ_Install_Handler(1, PS2_Handler, false);
-	IRQ_Install_Handler(12, PS2_Handler, false);
+	IRQ_Install_Handler(1, "Keyboard", PS2_Handler, false);
+	IRQ_Install_Handler(12, "Mouse", PS2_Handler, false);
 	this->FlushData();
 
 	return bKeyboard;

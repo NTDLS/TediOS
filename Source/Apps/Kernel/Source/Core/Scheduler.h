@@ -105,7 +105,7 @@ typedef struct _tag_Thread {
 	struct _tag_Thread *pNextOfAll;
 
 	bool bIdle;					//The idle thread of a CPU, never in a ready queue.
-	bool bPinned;				//It may only run on the first CPU: a BIOS call, see PinToFirstCpu().
+	uint uPinned;				//It may only run on the first CPU, like for a BIOS call. How often PinToFirstCpu() was called.
 	uint uCpu;					//The CPU that runs it, or ran it last.
 
 	uint uSysCall;				//The system call it is in, NO_SYSCALL if none.
@@ -123,7 +123,7 @@ typedef struct _tag_Thread {
 
 typedef struct _tag_Per_Cpu {
 	uint uIndex;				//0 for the first CPU, the one that runs the kernel.
-	uint uApicId;
+	uint uApicId;				//Of the first CPU too, once Smp::EnableApic() has run.
 	volatile bool bOnline;
 	THREAD * volatile pCurrent;
 	THREAD *pIdle;
@@ -160,6 +160,7 @@ namespace Scheduler {
 	THREAD *Current(void);
 	PERCPU *Cpu(void);			//The CPU that calls it.
 	const PERCPU *GetCpu(uint uIndex);
+	void SetFirstApicId(uint uApicId);
 	uint CpuCount(void);		//The CPUs that run.
 	bool IsFirstCpu(void);
 	uint IdleTime(uint uIndex);	//Milliseconds that this CPU had nothing to run.
@@ -170,7 +171,7 @@ namespace Scheduler {
 	void RunCpu(void);
 
 	//Continues the current thread on the first CPU, and keeps it there until UnpinFromFirstCpu(): for the BIOS calls, which only
-	//	work there. With interrupts on, not in interrupt handlers on another CPU.
+	//	work there. With interrupts on, not in interrupt handlers on another CPU. Each one needs its own UnpinFromFirstCpu().
 	void PinToFirstCpu(void);
 	void UnpinFromFirstCpu(void);
 

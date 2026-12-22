@@ -198,8 +198,12 @@ static void E1000Acknowledge(void)
 
 static void E1000EnableInterrupts(void)
 {
-	E1000Acknowledge();
 	WriteReg(REG_IMS, 0x80 | 0x40 | 0x10); //A frame arrived, the ring overflowed, the ring is almost full.
+}
+
+static void E1000DisableInterrupts(void)
+{
+	WriteReg(REG_IMC, 0xFFFFFFFFu);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -285,6 +289,7 @@ bool E1000_Probe(NETDEVICE *pDevice)
 	pDevice->uIOBase = gBase;
 	pDevice->uIrq = PCI::Irq(&Pci);
 	pDevice->EnableInterrupts = E1000EnableInterrupts;
+	pDevice->DisableInterrupts = E1000DisableInterrupts;
 	pDevice->Acknowledge = E1000Acknowledge;
 	pDevice->Send = E1000Send;
 	pDevice->Receive = E1000Receive;

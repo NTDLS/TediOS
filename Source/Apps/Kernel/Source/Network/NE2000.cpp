@@ -271,9 +271,10 @@ static void NE2000Acknowledge(void)
 static void NE2000EnableInterrupts(void)
 {
 	gImr = ISR_RX | ISR_RX_ERROR | ISR_OVERWRITE;
-	outportb(NE_ISR, gImr);
 	outportb(NE_IMR, gImr);
 }
+//There is no function that turns them off: this register is another one while the driver reads from the second page of registers, and the handler can
+//	run on another CPU just then.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*

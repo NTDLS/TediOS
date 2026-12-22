@@ -26,7 +26,9 @@ typedef struct _tag_Net_Device {
 	byte uMac[6];
 	uint uIOBase;					//For the log.
 	byte uIrq;						//NO_IRQ if it has none or it is not known.
-	void (*EnableInterrupts)(void);	//Lets the card interrupt for received frames. Called once, after the handler is in place.
+	void (*EnableInterrupts)(void);	//Lets the card interrupt for received frames, at once if one has arrived since Acknowledge().
+	void (*DisableInterrupts)(void); //In the interrupt handler, on any CPU: the card lets go of its line until EnableInterrupts(). NULL if that needs more
+									//	than one write to the card, then the line is masked instead.
 	void (*Acknowledge)(void);		//Clears the reasons for an interrupt, before the frames are taken.
 	bool (*Send)(const byte *pFrame, uint uLength);
 	uint (*Receive)(byte *pOut);	//Copies one frame of up to ETH_MAX_FRAME bytes. Returns 0 if there is none.

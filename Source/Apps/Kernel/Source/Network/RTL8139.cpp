@@ -126,8 +126,12 @@ static void RTL8139Acknowledge(void)
 
 static void RTL8139EnableInterrupts(void)
 {
-	RTL8139Acknowledge();
 	outportw(RTL_IMR, 0x0053); //Received, receive error, buffer overflow, FIFO overflow.
+}
+
+static void RTL8139DisableInterrupts(void)
+{
+	outportw(RTL_IMR, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -172,6 +176,7 @@ bool RTL8139_Probe(NETDEVICE *pDevice)
 	pDevice->uIOBase = gBase;
 	pDevice->uIrq = PCI::Irq(&Pci);
 	pDevice->EnableInterrupts = RTL8139EnableInterrupts;
+	pDevice->DisableInterrupts = RTL8139DisableInterrupts;
 	pDevice->Acknowledge = RTL8139Acknowledge;
 	pDevice->Send = RTL8139Send;
 	pDevice->Receive = RTL8139Receive;

@@ -12,7 +12,11 @@
         - An IRQ arrives as the vector IRQ_IOAPIC_VECTOR + IRQ (see IRQ.H), so the handlers that IRQ_Install_Handler() has are the
           same ones. IRQ_Handler() ends the interrupt in the local APIC, not in the PIC.
         - The PIC keeps the IRQ masked (IRQ_SetRouted()), also after the BIOS has been called.
-        - It goes to the first CPU, the one that calls Route().
+        - It goes to the first CPU until Spread(), which gives each one a CPU of its own, one after the other. SetTarget() moves one. The timer stays
+          on the first CPU, which keeps the time.
+        - The CPU is alone in the upper half of an entry, so one write moves an interrupt, and the input is not masked for it: that would lose an edge
+          triggered one. One that is on its way still arrives on the old CPU, also while the new one handles the next: handlers must allow that.
+        - Never mask the input of a level triggered interrupt in its handler: Hyper-V does not see the end of the interrupt then, and delivers no more.
 
         - Each I/O APIC has inputs, which ACPI numbers as "global system interrupts" (GSI) over all chips. A chip starts at its
           GSI base, and has as many as its version register says.
@@ -59,6 +63,14 @@ namespace IoApic {
 	void Mask(uint uIrq, bool bMasked);	//The input of a routed IRQ, like IRQ_Mask() does in the PIC.
 	void Unroute(uint uIrq);			//Back to the PIC.
 	bool IsRouted(uint uIrq);
+
+	bool SetTarget(uint uIrq, uint uCpu);	//The CPU that gets it from now on, as Scheduler::GetCpu() counts. False for the timer, or without the IRQ or the CPU.
+	uint Target(uint uIrq);
+	void Spread(void);						//All that are routed, and those that Route() adds later.
+	//While the BIOS runs on the first CPU, with Smp::HoldInterrupts(): the ISA devices interrupt that one, which takes it afterwards. The BIOS uses the
+	//	same keyboard and disks, and a handler on another CPU would come in between. Returns when no such handler runs.
+	void HoldDevices(bool bHold);
+	bool IsHeld(uint uIrq);					//It is one of them, and the BIOS runs.
 
 	uint ChipCount(void);
 	const IOAPICCHIP *GetChip(uint uIndex);			//NULL if there is none.

@@ -9,8 +9,9 @@
         through its local APIC: the other CPU starts in real mode in "ApStart.asm", which takes it to protected mode with
         paging, and then becomes the idle thread of that CPU.
 
-    Device interrupts come from the 8259 PIC, and only to the first CPU, except those that IoApic::Route() has moved to the I/O
-        APIC: the timer and the keyboard. Each other CPU has the timer of its local APIC, for time slices. CPUs wake each other with an inter-processor interrupt when there is work.
+    Device interrupts come from the I/O APIC, to the CPU that IoApic::SetTarget() says, or from the 8259 PIC if there is none, and then
+        only to the first CPU. Each other CPU has the timer of its local APIC, for time slices. CPUs wake each other with an
+        inter-processor interrupt when there is work.
 
     The timer of the local APIC of the first CPU is an alarm: it interrupts once, when the next thread must wake up. Also
         with one CPU.
@@ -30,7 +31,6 @@
 #define APIC_WAKE_VECTOR		0xF1	//Another CPU has work for it.
 #define APIC_STOP_VECTOR		0xF2	//The blue screen: halt.
 #define APIC_FLUSH_VECTOR		0xF3	//Forget the page table entries: the first CPU has removed some.
-#define VMBUS_VECTOR			0xF4	//From Hyper-V, see "HyperV/VMBus.h".
 #define APIC_ALARM_VECTOR		0xF5	//To the first CPU: another CPU has set an alarm, SetAlarm() sets its timer.
 #define APIC_SPURIOUS_VECTOR	0xFF
 
@@ -51,7 +51,7 @@ namespace Smp {
 	bool IsApicEnabled(void);
 	uint CurrentApicId(void);		//Of the CPU that calls it.
 	void EndOfInterrupt(void);		//Of an interrupt that the I/O APIC delivered.
-	void AllowDeviceInterrupts(void);	//Lowers the task priority, so that the vectors of the I/O APIC get through. The CPUs that start later too.
+	void AllowDeviceInterrupts(void);	//Lowers the task priority of the first CPU, so that the vectors of devices get through. The others start with it.
 	void Wake(uint uApicId);
 	void StopOthers(void);		//The blue screen.
 

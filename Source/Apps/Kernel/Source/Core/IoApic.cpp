@@ -39,6 +39,11 @@ static uint gOverrideCount;
 static volatile uint *gRegisters[IOAPIC_CHIPS_MAX];	//The chips as the kernel maps them, NULL until they are used.
 static SPINLOCK gRegisterLock;						//A register is two steps: select it, then use it. Another CPU must not come in between.
 static uint gRouted;								//Bit for each IRQ that the I/O APIC delivers.
+static uint gPciIrqs;								//Bit for each of them that is a PCI interrupt.
+static uint gTargets[16];							//The CPU of each IRQ.
+static uint gNextTarget;							//For Spread().
+static bool gSpread;								//It has run.
+static volatile bool gHeld;							//HoldDevices(true) has run.
 
 #define IOAPIC_ENTRIES			0x10	//Register, two for each input: the low half has the vector and how it arrives.
 #define ENTRY_LEVEL				(1u << 15)
@@ -97,6 +102,43 @@ static uint ToGsi(uint uIrq, uint *pFlags)
 	}
 	*pFlags = 0;
 	return uIrq;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Finds the entry of an IRQ: the chip and the register of its lower half. False if no chip has it.
+static bool FindEntry(uint uIrq, uint *pChip, uint *pRegister)
+{
+	uint uFlags;
+	const uint uGsi = ToGsi(uIrq, &uFlags);
+	for(uint uChip = 0; uChip < gChipCount; uChip++)
+	{
+		const IOAPICCHIP *pCheck = &gChips[uChip];
+		if(pCheck->uInputs && uGsi >= pCheck->uGsiBase && uGsi < pCheck->uGsiBase + pCheck->uInputs)
+		{
+			*pChip = uChip;
+			*pRegister = IOAPIC_ENTRIES + (uGsi - pCheck->uGsiBase) * 2;
+			return true;
+		}
+	}
+	return false;
+}
+
+//Writes the CPU to the entry of an IRQ. With gRegisterLock.
+static void WriteTarget(uint uIrq, uint uCpu)
+{
+	uint uChip, uRegister;
+	if(FindEntry(uIrq, &uChip, &uRegister) && gRegisters[uChip])
+	{
+		WriteMapped(uChip, uRegister + 1, Scheduler::GetCpu(uCpu)->uApicId << 24);
+	}
+}
+
+//The CPU for the next IRQ: one after the other. It starts with the second, because the first one has the timer.
+static uint NextTarget(void)
+{
+	gNextTarget = (gNextTarget + 1) % Scheduler::CpuCount();
+	return gNextTarget;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -183,28 +225,20 @@ bool IoApic::Initialize(BootStatusMsg bootStatusMsg)
 bool IoApic::Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bPci)
 {
 	char sText[96];
-	uint uFlags;
+	uint uFlags = 0;
 	const uint uGsi = (uIrq < 16) ? ToGsi(uIrq, &uFlags) : 0;
-	uint uChip = IOAPIC_CHIPS_MAX;
-	for(uint uIndex = 0; uIndex < gChipCount; uIndex++)
-	{
-		if(gChips[uIndex].uInputs && uGsi >= gChips[uIndex].uGsiBase && uGsi < gChips[uIndex].uGsiBase + gChips[uIndex].uInputs)
-		{
-			uChip = uIndex;
-		}
-	}
+	uint uChip = 0, uRegister = 0;
+	const bool bFound = uIrq < 16 && FindEntry(uIrq, &uChip, &uRegister);
 
-	if(uIrq >= 16 || (gRouted & (1u << uIrq)) || uChip == IOAPIC_CHIPS_MAX || !Smp::IsApicEnabled() || !Map(uChip))
+	if(!bFound || (gRouted & (1u << uIrq)) || !Smp::IsApicEnabled() || !Map(uChip))
 	{
 		snprintf(sText, sizeof(sText), "IRQ %u stays with the PIC.", uIrq);
 		if(bootStatusMsg) bootStatusMsg(BMS_VERBOSE, sText);
 		return false;
 	}
 
-	//The IRQ goes to this CPU, with the vector of IRQ_IOAPIC_VECTOR + IRQ: the handlers are the same as with the PIC.
+	//The IRQ gets the vector of IRQ_IOAPIC_VECTOR + IRQ: the handlers are the same as with the PIC.
 	const uint uVector = IRQ_IOAPIC_VECTOR + uIrq;
-	const uint uApicId = Smp::CurrentApicId();
-	const uint uRegister = IOAPIC_ENTRIES + (uGsi - gChips[uChip].uGsiBase) * 2;
 	uint uLow = uVector;
 	const bool bLevel = ((uFlags & IOAPIC_TRIGGER_MASK) == 12) || (bPci && !(uFlags & IOAPIC_TRIGGER_MASK));
 	const bool bLow = ((uFlags & IOAPIC_POLARITY_MASK) == 3) || (bPci && !(uFlags & IOAPIC_POLARITY_MASK));
@@ -216,8 +250,10 @@ bool IoApic::Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bP
 	Smp::AllowDeviceInterrupts();
 	const uint uSaved = Irq_Save();
 	Spin_Acquire(&gRegisterLock);
-	WriteMapped(uChip, uRegister + 1, uApicId << 24);
+	gTargets[uIrq] = (gSpread && uIrq != 0) ? NextTarget() : 0;
+	gPciIrqs = bPci ? (gPciIrqs | (1u << uIrq)) : (gPciIrqs & ~(1u << uIrq));
 	WriteMapped(uChip, uRegister, uLow | ENTRY_MASKED);
+	WriteTarget(uIrq, gHeld ? 0 : gTargets[uIrq]);
 	gRouted |= (1u << uIrq);
 	IRQ_SetRouted(uIrq, true);
 	WriteMapped(uChip, uRegister, uLow);
@@ -237,8 +273,8 @@ bool IoApic::Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bP
 		}
 	}
 
-	snprintf(sText, sizeof(sText), "IRQ %u (GSI %u) arrives from the I/O APIC, as vector 0x%02X on the CPU with APIC id %u.",
-		uIrq, uGsi, uVector, uApicId);
+	snprintf(sText, sizeof(sText), "IRQ %u (GSI %u) arrives from the I/O APIC, as vector 0x%02X on CPU %u.",
+		uIrq, uGsi, uVector, gTargets[uIrq]);
 	if(bootStatusMsg) bootStatusMsg(BMS_VERBOSE, sText);
 	return true;
 }
@@ -247,49 +283,109 @@ bool IoApic::Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bP
 
 void IoApic::Unroute(uint uIrq)
 {
-	uint uFlags;
-	if(uIrq >= 16 || !(gRouted & (1u << uIrq)))
+	uint uChip, uRegister;
+	if(!IoApic::IsRouted(uIrq) || !FindEntry(uIrq, &uChip, &uRegister))
 	{
 		return;
 	}
-	const uint uGsi = ToGsi(uIrq, &uFlags);
-	for(uint uChip = 0; uChip < gChipCount; uChip++)
-	{
-		if(gChips[uChip].uInputs && uGsi >= gChips[uChip].uGsiBase && uGsi < gChips[uChip].uGsiBase + gChips[uChip].uInputs && gRegisters[uChip])
-		{
-			const uint uRegister = IOAPIC_ENTRIES + (uGsi - gChips[uChip].uGsiBase) * 2;
-			const uint uSaved = Irq_Save();
-			Spin_Acquire(&gRegisterLock);
-			WriteMapped(uChip, uRegister, ReadMapped(uChip, uRegister) | ENTRY_MASKED);
-			gRouted &= ~(1u << uIrq);
-			IRQ_SetRouted(uIrq, false);
-			Spin_Release(&gRegisterLock);
-			Irq_Restore(uSaved);
-		}
-	}
+	const uint uSaved = Irq_Save();
+	Spin_Acquire(&gRegisterLock);
+	WriteMapped(uChip, uRegister, ReadMapped(uChip, uRegister) | ENTRY_MASKED);
+	gRouted &= ~(1u << uIrq);
+	gTargets[uIrq] = 0;
+	IRQ_SetRouted(uIrq, false);
+	Spin_Release(&gRegisterLock);
+	Irq_Restore(uSaved);
 }
 
 //Masks or opens the input of a routed IRQ. A masked request is lost by an edge triggered input, and kept by a level triggered one,
 //	which is how the PIC does it too.
 void IoApic::Mask(uint uIrq, bool bMasked)
 {
-	uint uFlags;
-	if(!IoApic::IsRouted(uIrq))
+	uint uChip, uRegister;
+	if(!IoApic::IsRouted(uIrq) || !FindEntry(uIrq, &uChip, &uRegister))
 	{
 		return;
 	}
-	const uint uGsi = ToGsi(uIrq, &uFlags);
-	for(uint uChip = 0; uChip < gChipCount; uChip++)
+	const uint uSaved = Irq_Save();
+	Spin_Acquire(&gRegisterLock);
+	const uint uLow = ReadMapped(uChip, uRegister);
+	WriteMapped(uChip, uRegister, bMasked ? (uLow | ENTRY_MASKED) : (uLow & ~ENTRY_MASKED));
+	Spin_Release(&gRegisterLock);
+	Irq_Restore(uSaved);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool IoApic::SetTarget(uint uIrq, uint uCpu)
+{
+	if(uIrq == 0 || !IoApic::IsRouted(uIrq) || uCpu >= Scheduler::CpuCount())
 	{
-		if(gChips[uChip].uInputs && gRegisters[uChip] && uGsi >= gChips[uChip].uGsiBase && uGsi < gChips[uChip].uGsiBase + gChips[uChip].uInputs)
+		return false;
+	}
+	const uint uSaved = Irq_Save();
+	Spin_Acquire(&gRegisterLock);
+	gTargets[uIrq] = uCpu;
+	if(!gHeld || (gPciIrqs & (1u << uIrq)))
+	{
+		WriteTarget(uIrq, uCpu); //Else HoldDevices(false) does it.
+	}
+	Spin_Release(&gRegisterLock);
+	Irq_Restore(uSaved);
+	return true;
+}
+
+uint IoApic::Target(uint uIrq)
+{
+	return (uIrq < 16) ? gTargets[uIrq] : 0;
+}
+
+void IoApic::Spread(void)
+{
+	gSpread = true;
+	//Those with the most interrupts first, so that they do not get the CPU of the timer: the PCI devices like the network card, then the disks.
+	const uint uDisks = (1u << 14) | (1u << 15);
+	const uint uOrder[] = { gPciIrqs, uDisks & ~gPciIrqs, ~(uDisks | gPciIrqs) };
+	for(uint uGroup = 0; uGroup < sizeof(uOrder) / sizeof(uOrder[0]); uGroup++)
+	{
+		for(uint uIrq = 1; uIrq < 16; uIrq++)
 		{
-			const uint uRegister = IOAPIC_ENTRIES + (uGsi - gChips[uChip].uGsiBase) * 2;
-			const uint uSaved = Irq_Save();
-			Spin_Acquire(&gRegisterLock);
-			const uint uLow = ReadMapped(uChip, uRegister);
-			WriteMapped(uChip, uRegister, bMasked ? (uLow | ENTRY_MASKED) : (uLow & ~ENTRY_MASKED));
-			Spin_Release(&gRegisterLock);
-			Irq_Restore(uSaved);
+			if((uOrder[uGroup] & (1u << uIrq)) && IoApic::IsRouted(uIrq))
+			{
+				(void)IoApic::SetTarget(uIrq, NextTarget());
+			}
+		}
+	}
+}
+
+bool IoApic::IsHeld(uint uIrq)
+{
+	return gHeld && uIrq != 0 && !(gPciIrqs & (1u << uIrq));
+}
+
+void IoApic::HoldDevices(bool bHold)
+{
+	uint uMoved = 0;
+	const uint uSaved = Irq_Save();
+	Spin_Acquire(&gRegisterLock);
+	gHeld = bHold;
+	__asm__ __volatile__ ("mfence" : : : "memory"); //Before the counts of the handlers are read, see EnterHandler() in IRQ.cpp.
+	for(uint uIrq = 1; uIrq < 16; uIrq++)
+	{
+		if((gRouted & ~gPciIrqs & (1u << uIrq)) && gTargets[uIrq] != 0)
+		{
+			WriteTarget(uIrq, bHold ? 0 : gTargets[uIrq]);
+			uMoved |= (1u << uIrq);
+		}
+	}
+	Spin_Release(&gRegisterLock);
+	Irq_Restore(uSaved);
+
+	for(uint uIrq = 1; bHold && uIrq < 16; uIrq++)
+	{
+		if(uMoved & (1u << uIrq))
+		{
+			IRQ_WaitForHandler(uIrq);
 		}
 	}
 }

@@ -141,7 +141,7 @@ void IDE::Initialize(BootStatusMsg bootStatusMsg)
 		gChannels[uChannel].bInterrupts = !IRQ_InUse(iIrq);
 		if(gChannels[uChannel].bInterrupts)
 		{
-			IRQ_Install_Handler(iIrq, uChannel ? SecondaryIrq : PrimaryIrq, false);
+			IRQ_Install_Handler(iIrq, uChannel ? "IDE channel 1" : "IDE channel 0", uChannel ? SecondaryIrq : PrimaryIrq, false);
 		}
 	}
 	outportb(CONTROL_PRIMARY, 0x00);

@@ -414,7 +414,7 @@ bool SerialPort::Open(void)
 	{
 		this->Flush(); //The last part of the log must not become a part of what the process sends.
 		Bkl::Enter(); //For what it changes in the I/O APIC. It writes to the log, so not with the lock below.
-		IRQ_Install_Handler(this->uInterrupt, Serial_Handler, false);
+		IRQ_Install_Handler(this->uInterrupt, "Serial port", Serial_Handler, false);
 		Bkl::Leave();
 	}
 

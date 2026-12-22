@@ -10,7 +10,7 @@
         through the rings, and an interrupt says that there is something in one.
 
     Two things go around the channels. "Messages" find the devices and open the channels. "Events" say which channels have
-        something to read. Both arrive in memory that Hyper-V was told about, with the interrupt VMBUS_VECTOR.
+        something to read. Both arrive in memory that Hyper-V was told about, with an interrupt of the first CPU.
 
     The thread "VMBus" does the messages and reads most channels. A channel with bInInterrupt is read by the interrupt itself,
         for what must not wait, like the mouse.
@@ -38,7 +38,6 @@ typedef struct _tag_Vmbus_Service {
 
 namespace VMBus {
 	bool Initialize(BootStatusMsg bootStatusMsg);		//After the other CPUs have started. Returns false if this is not Hyper-V. The rest goes by itself.
-	void HandleInterrupt(void);	//VMBUS_VECTOR.
 
 	//Puts a packet in the channel. False if there is no space.
 	bool Send(struct _tag_Vmbus_Channel *pChannel, const void *pData, uint uBytes, ui64 uId, bool bWantAnswer);

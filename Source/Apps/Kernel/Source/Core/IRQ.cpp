@@ -9,6 +9,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/STDLib.H"
+#include "../../../../Common/String.H"
+#include "../../../../Common/SysCall.H"
 
 #include "GDT.H"
 #include "IRQ.H"
@@ -38,11 +40,23 @@ void (*IRQ_Routines[16])(struct regs *r) =
 static ushort gRoutedMask;	//The IRQs that the I/O APIC delivers: the PIC must not.
 static bool gPicRetired;	//IRQ_RetirePic() has run.
 static bool gNoLock[16];	//The handlers that do not need the kernel lock.
+static const char *gNames[16];
+static volatile uint gRunning[16];	//How many CPUs are in the handler of an IRQ now.
 static void MaskPic(int irq, bool bMasked);
 
+typedef struct _tag_Vector {
+    IRQHANDLER Handler;		//NULL if it is free.
+    const char *sName;
+    bool bKernelLock;
+} VECTOR;
+
+static VECTOR gVectors[IRQ_LAST_VECTOR - IRQ_FIRST_VECTOR + 1];
+static SPINLOCK gVectorLock;
+
 /* This installs a custom IRQ handler for the given IRQ */
-void IRQ_Install_Handler(int irq, void (*handler)(struct regs *r), bool bKernelLock)
+void IRQ_Install_Handler(int irq, const char *sName, IRQHANDLER handler, bool bKernelLock)
 {
+    gNames[irq & 15] = sName;
     gNoLock[irq & 15] = !bKernelLock;
     IRQ_Routines[irq] = handler;
 
@@ -56,6 +70,115 @@ void IRQ_Install_Handler(int irq, void (*handler)(struct regs *r), bool bKernelL
         Irq_Restore(uFlags);
     }
 }
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint IRQ_AllocateVector(const char *sName, IRQHANDLER handler, bool bKernelLock)
+{
+    uint uVector = 0;
+    const uint uFlags = Irq_Save();
+    Spin_Acquire(&gVectorLock);
+    for(uint uIndex = 0; uIndex <= IRQ_LAST_VECTOR - IRQ_FIRST_VECTOR && !uVector; uIndex++)
+    {
+        VECTOR *pVector = &gVectors[uIndex];
+        if(!pVector->Handler)
+        {
+            pVector->sName = sName;
+            pVector->bKernelLock = bKernelLock;
+            pVector->Handler = handler;
+            uVector = IRQ_FIRST_VECTOR + uIndex;
+        }
+    }
+    Spin_Release(&gVectorLock);
+    Irq_Restore(uFlags);
+    if(uVector)
+    {
+        Smp::AllowDeviceInterrupts(); //Also without an I/O APIC.
+    }
+    return uVector;
+}
+
+void IRQ_FreeVector(uint uVector)
+{
+    if(uVector >= IRQ_FIRST_VECTOR && uVector <= IRQ_LAST_VECTOR)
+    {
+        gVectors[uVector - IRQ_FIRST_VECTOR].Handler = NULL;
+    }
+}
+
+void IRQ_WaitForHandler(int irq)
+{
+    while(AtomicLoad(&gRunning[irq & 15]))
+    {
+        __asm__ __volatile__ ("pause");
+    }
+}
+
+//The interrupts that the CPUs send themselves or each other.
+static const char *ApicName(uint uVector)
+{
+    switch(uVector)
+    {
+        case APIC_TIMER_VECTOR: return "Time slices, alarm";
+        case APIC_WAKE_VECTOR: return "Wake";
+        case APIC_FLUSH_VECTOR: return "Flush page tables";
+        case APIC_ALARM_VECTOR: return "Set the alarm";
+        case APIC_SPURIOUS_VECTOR: return "Spurious";
+        default: return NULL;
+    }
+}
+
+//Describes one vector. False if nothing uses it.
+static bool Describe(uint uVector, SYSINTERRUPTINFO *pOut)
+{
+    const char *sName = ApicName(uVector);
+    memset(pOut, 0, sizeof(SYSINTERRUPTINFO));
+    pOut->iIrq = -1;
+    pOut->iCpu = -1;
+    if(uVector >= IRQ_IOAPIC_VECTOR && uVector < IRQ_IOAPIC_VECTOR + 16)
+    {
+        const uint uIrq = uVector - IRQ_IOAPIC_VECTOR;
+        sName = IRQ_InUse(uIrq) ? gNames[uIrq] : NULL;
+        pOut->iIrq = uIrq;
+        pOut->iCpu = IoApic::Target(uIrq);
+        pOut->bPic = !IoApic::IsRouted(uIrq);
+        pOut->bCanMove = !pOut->bPic && uIrq != 0;
+    }
+    else if(uVector >= IRQ_FIRST_VECTOR && uVector <= IRQ_LAST_VECTOR && gVectors[uVector - IRQ_FIRST_VECTOR].Handler)
+    {
+        sName = gVectors[uVector - IRQ_FIRST_VECTOR].sName;
+    }
+    if(!sName)
+    {
+        return false;
+    }
+    pOut->uVector = uVector;
+    strncpy(pOut->sName, sName, sizeof(pOut->sName) - 1);
+    for(uint uCpu = 0; uCpu < Scheduler::CpuCount() && uCpu < SYSINTERRUPT_CPUS; uCpu++)
+    {
+        const PERCPU *pCpu = Scheduler::GetCpu(uCpu);
+        //What came from the PIC, before the I/O APIC had it or without one, is the same interrupt.
+        pOut->uCounts[uCpu] = pCpu->uVectors[uVector] + ((pOut->iIrq >= 0) ? pCpu->uVectors[IRQ_MASTER_VECTOR + pOut->iIrq] : 0);
+    }
+    return true;
+}
+
+bool IRQ_GetInfo(uint uIndex, SYSINTERRUPTINFO *pOut)
+{
+    for(uint uVector = IRQ_IOAPIC_VECTOR; uVector < 256; uVector++)
+    {
+        SYSINTERRUPTINFO Info;
+        if(Describe(uVector, &Info) && uIndex-- == 0)
+        {
+            memcpy(pOut, &Info, sizeof(Info));
+            return true;
+        }
+    }
+    return false;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool IRQ_InUse(int irq)
 {
     return IRQ_Routines[irq] != 0;
@@ -63,7 +186,7 @@ bool IRQ_InUse(int irq)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint gIoApicCounts[16];	//Interrupts that came from the I/O APIC, to see that it works.
+static volatile uint gIoApicCounts[16];	//Interrupts that came from the I/O APIC, to see that it works.
 
 uint IRQ_IoApicCount(int irq)
 {
@@ -223,6 +346,10 @@ static bool NeedsKernelLock(uint uVector)
             {
                 return !gNoLock[uVector - IRQ_IOAPIC_VECTOR];
             }
+            if(uVector >= IRQ_FIRST_VECTOR && uVector <= IRQ_LAST_VECTOR)
+            {
+                return gVectors[uVector - IRQ_FIRST_VECTOR].Handler && gVectors[uVector - IRQ_FIRST_VECTOR].bKernelLock;
+            }
             return uVector < IRQ_MASTER_VECTOR || uVector >= IRQ_MASTER_VECTOR + 16 || !gNoLock[uVector - IRQ_MASTER_VECTOR];
     }
 }
@@ -244,6 +371,25 @@ extern "C" void IRQ_Handler(struct regs *r)
     if((r->cs & 3) == 3)
     {
         Bkl::AssertFree("an interrupt");
+    }
+}
+
+//Counts this CPU as one that runs the handler of an IRQ. It was sent here before IoApic::HoldDevices() moved it, if a BIOS call runs on the first
+//  CPU now: then it waits for the end of that. Either HoldDevices() sees the count, or this sees that it has run.
+static void EnterHandler(uint uIrq)
+{
+    for(;;)
+    {
+        (void)AtomicAdd(&gRunning[uIrq], 1);
+        if(!IoApic::IsHeld(uIrq) || GDT_CpuIndex() == 0 || Locks_InPanic())
+        {
+            return;
+        }
+        (void)AtomicAdd(&gRunning[uIrq], (uint)-1);
+        while(IoApic::IsHeld(uIrq) && !Locks_InPanic())
+        {
+            __asm__ __volatile__ ("pause");
+        }
     }
 }
 
@@ -269,19 +415,25 @@ static void HandleIrq(struct regs *r)
         return;
     }
 
-    //From an I/O APIC: IRQ 0 to 15, or something that nobody wants, like what the BIOS left waiting in the local APIC. All of it
+    //From an I/O APIC: IRQ 0 to 15, from a device with a vector of its own, or something that nobody wants, like what the BIOS left waiting in the local APIC. All of it
     //	gets its end of interrupt, from the local APIC.
     if(r->int_no >= IRQ_IOAPIC_VECTOR)
     {
         const uint uIrq = r->int_no - IRQ_IOAPIC_VECTOR;
         if(uIrq < 16)
         {
-            gIoApicCounts[uIrq]++;
+            EnterHandler(uIrq);
+            (void)AtomicAdd(&gIoApicCounts[uIrq], 1);
             handler = IRQ_Routines[uIrq];
             if(handler)
             {
                 handler(r);
             }
+            (void)AtomicAdd(&gRunning[uIrq], (uint)-1);
+        }
+        else if(gVectors[r->int_no - IRQ_FIRST_VECTOR].Handler)
+        {
+            gVectors[r->int_no - IRQ_FIRST_VECTOR].Handler(r);
         }
         Smp::EndOfInterrupt();
         Scheduler::LeaveInterrupt();

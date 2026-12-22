@@ -11,6 +11,8 @@
 
 #include "SysCall.H"
 #include "GDT.H"
+#include "IoApic.h"
+#include "IRQ.H"
 #include "LineEditor.h"
 #include "Loader.H"
 #include "MemoryManager.h"
@@ -1090,6 +1092,13 @@ static uintptr_t Dispatch(struct regs *r)
 			}
 			break;
 		}
+		case SYS_INTERRUPT_GETINFO:
+			RequireOutput(r, uP2, sizeof(SYSINTERRUPTINFO));
+			uResult = IRQ_GetInfo(uP1, (SYSINTERRUPTINFO *)uP2);
+			break;
+		case SYS_INTERRUPT_SETCPU:
+			uResult = uP1 < 16 && uP2 < MAX_CPUS && IoApic::SetTarget(uP1, uP2);
+			break;
 		case SYS_PROCESS_GETID:
 			uResult = CurrentProcessId();
 			break;
