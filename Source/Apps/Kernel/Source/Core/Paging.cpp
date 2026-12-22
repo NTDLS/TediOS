@@ -52,13 +52,14 @@
 #endif
 
 /*
-	Only code with the kernel lock changes page tables. Code without it (the system calls for files) reads them at the same time, to check the
-		pointers of the process. That works because:
+	The page tables of a process are only changed with its lock (PROCESS::Lock), or by the thread that makes or frees the process. The ones of the devices
+		are only changed when the kernel starts, and with gDisplayLock. Checking the pointers of a process reads them without a lock. That works because:
 		- an entry is written at once, and a new table is clear before the entry that points to it is written;
 		- the tables of a process are only freed after its last thread has ended;
 		- the pages of a process only go away in two places. Paging_GrowHeap() takes back what it could not finish, and *pHeapEnd, which
-			IsProcessRange() checks, never had that. Paging_UnmapShared() has the storage lock if the process has other threads, see
-			SysCall.cpp, so no such call is running then.
+			IsProcessRange() checks, never had that. Paging_UnmapShared() has the storage and the network lock if the process has other threads, see
+			SysCall.cpp, so no such call is running then. Any other call that uses the memory after that has a page fault, which ends the process,
+			see HandleFault() in ISR.cpp.
 */
 static PAGEENTRY *pKernelSpace = NULL; //The first table.
 
@@ -452,13 +453,20 @@ void *Paging_MapDevice(uintptr_t uPhysicalAddress, uint uBytes)
 	}
 
 	//The tables exist and are shared, see Paging_Install().
+	bool bOther = false; //Something else was there, which other CPUs can remember.
 	for(uint uPage = 0; uPage < uPages; uPage++)
 	{
 		PAGEENTRY *pEntry = GetEntry(pKernelSpace, DEVICE_ADDRESS + (uPage * MEMORY_PAGE_SIZE), false);
-		*pEntry = (uPhysicalAddress - uOffset + (uPage * MEMORY_PAGE_SIZE)) | PAGE_PRESENT | PAGE_WRITABLE | PAGE_WRITE_COMBINING;
+		const PAGEENTRY uNew = (uPhysicalAddress - uOffset + (uPage * MEMORY_PAGE_SIZE)) | PAGE_PRESENT | PAGE_WRITABLE | PAGE_WRITE_COMBINING;
+		bOther |= (*pEntry & PAGE_PRESENT) && (*pEntry & PAGE_ADDRESS_MASK) != (uNew & PAGE_ADDRESS_MASK);
+		*pEntry = uNew;
 	}
 
 	FlushTLB();
+	if(bOther)
+	{
+		Smp::FlushOthers();
+	}
 	return (void *)((uintptr_t)DEVICE_ADDRESS + uOffset);
 }
 
