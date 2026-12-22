@@ -215,6 +215,11 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		EndInitText(&ist, uCpus > 0 ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
+		//The thread that shuts down for the power button, Hyper-V and when the shell exits. After the scheduler.
+		BeginInitText(&ist, "Power");
+		EndInitText(&ist, Power::Initialize() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
 		//After the CPUs, so that what they write is cached too.
 		BeginInitText(&ist, "I/O Cache");
 		EndInitText(&ist, IOCache->Start(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
