@@ -102,7 +102,7 @@ void IRQ_Remap(void)
 /* We first remap the interrupt controllers, and then we install
 *  the appropriate ISRs to the correct entries in the IDT. This
 *  is just like installing the exception handlers */
-bool IRQ_Install(void)
+bool IRQ_Install(BootStatusMsg bootStatusMsg)
 {
     IRQ_Remap();
 

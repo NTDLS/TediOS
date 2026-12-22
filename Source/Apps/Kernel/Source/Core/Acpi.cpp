@@ -161,24 +161,27 @@ static bool FindOffTypes(const byte *pTable)
 	return false;
 }
 
-void Acpi::Initialize(void)
+bool Acpi::Initialize(BootStatusMsg bootStatusMsg)
 {
 	const byte *pRsdp = FindRsdp();
 	if(!pRsdp)
 	{
-		return;
+	    bootStatusMsg(BMS_FAIL, "Root System Description Pointer not found.");
+		return false;
 	}
 	const byte *pRsdt = (const byte *)PhysicalToPointer(Read32(pRsdp + 16));
 	if(!IsSignature(pRsdt, "RSDT") || !Checksum(pRsdt, Read32(pRsdt + 4)))
 	{
-		return;
+        bootStatusMsg(BMS_FAIL, "Root System Description Pointer signature is invalid.");
+		return false;
 	}
 	gRsdt = pRsdt;
 
 	const byte *pFacp = FindTable("FACP");
 	if(!pFacp || Read32(pFacp + 4) < FACP_MIN_SIZE || (Read32(pFacp + FACP_FLAGS) & FLAG_NO_REGISTERS))
 	{
-		return;
+        bootStatusMsg(BMS_FAIL, "Fixed ACPI Description Table not found.");
+	    return false;
 	}
 	gSmiCommand = Read32(pFacp + FACP_SMI_COMMAND);
 	gAcpiEnable = pFacp[FACP_ACPI_ENABLE];
@@ -196,6 +199,7 @@ void Acpi::Initialize(void)
 
 	const byte *pDsdt = (const byte *)PhysicalToPointer(Read32(pFacp + FACP_DSDT));
 	gCanPowerOff = gHaveRegisters && pDsdt && IsSignature(pDsdt, "DSDT") && FindOffTypes(pDsdt);
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

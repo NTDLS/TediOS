@@ -143,7 +143,7 @@ static void SendIpi(uint uApicId, uint uCommand)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void Smp::FindCpus(void)
+bool Smp::FindCpus(BootStatusMsg bootStatusMsg)
 {
 	gFound = 0;
 
@@ -151,13 +151,15 @@ void Smp::FindCpus(void)
 	__asm__ __volatile__ ("cpuid" : "+a" (uEax), "=b" (uEbx), "=c" (uEcx), "=d" (uEdx));
 	if(!(uEdx & (1 << 9)))
 	{
-		return; //No local APIC.
+	    bootStatusMsg(BMS_FAIL, "Advanced Programmable Interrupt Controller in unavailable.");
+		return false; //No local APIC.
 	}
 
 	const byte *pMadt = Acpi::FindTable("APIC");
 	if(!pMadt)
 	{
-		return;
+	    bootStatusMsg(BMS_FAIL, "Advanced Programmable Interrupt Controller not found.");
+		return false;
 	}
 	const uint uLength = *(const uint *)(pMadt + 4);
 	gApicPhysical = *(const uint *)(pMadt + 36);
@@ -176,24 +178,43 @@ void Smp::FindCpus(void)
 			gApicPhysical = *(const uint *)(pEntry + 4); //The APIC is at another address, below 4 GB.
 		}
 	}
+
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The kernel uses the old interrupt controller (PIC). Some BIOSes use the I/O APIC instead and leave it on, then the timer
 //	also arrives with a vector of the BIOS, which the kernel has no handler for.
-void Smp::DropBiosInterrupts(void)
+bool Smp::DropBiosInterrupts(BootStatusMsg bootStatusMsg)
 {
 	uint uEax = 1, uEbx, uEcx, uEdx;
 	__asm__ __volatile__ ("cpuid" : "+a" (uEax), "=b" (uEbx), "=c" (uEcx), "=d" (uEdx));
-	if(!(uEdx & (1 << 9)) || !(uEdx & (1 << 5)))
+	if(!(uEdx & (1 << 9)))
 	{
-		return; //No local APIC, or no MSRs.
+		bootStatusMsg(BMS_FAIL, "The CPU has no local APIC.");
+		return false;
+	}
+	if(!(uEdx & (1 << 5)))
+	{
+		bootStatusMsg(BMS_FAIL, "The CPU has no model specific registers (MSRs).");
+		return false;
 	}
 	uint uBase, uHigh;
 	__asm__ __volatile__ ("rdmsr" : "=a" (uBase), "=d" (uHigh) : "c" (MSR_APIC_BASE));
-	if(!(uBase & MSR_APIC_ENABLED) || (uBase & MSR_APIC_X2) || uHigh != 0)
+	if(!(uBase & MSR_APIC_ENABLED))
 	{
-		return;
+		bootStatusMsg(BMS_FAIL, "The local APIC is turned off.");
+		return false;
+	}
+	if(uBase & MSR_APIC_X2)
+	{
+		bootStatusMsg(BMS_FAIL, "The local APIC is in x2APIC mode, which is not supported.");
+		return false;
+	}
+	if(uHigh != 0)
+	{
+		bootStatusMsg(BMS_FAIL, "The local APIC is above 4 GB, which is not supported.");
+		return false;
 	}
 
 	if(gIoApicCount == 0)
@@ -228,6 +249,8 @@ void Smp::DropBiosInterrupts(void)
 	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uintptr_t)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E);
 	pApic[APIC_SVR / 4] = (pApic[APIC_SVR / 4] & ~0xFFu) | APIC_SPURIOUS_VECTOR;
 	pApic[APIC_TPR / 4] = TPR_NORMAL;
+
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -327,10 +350,13 @@ bool Smp::EnableApic(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Smp::Start(void)
+uint Smp::Start(BootStatusMsg bootStatusMsg)
 {
+    char sText[96];
+
 	if(!EnableApic() || gFound < 2)
 	{
+        bootStatusMsg(BMS_VERBOSE, "1 CPU (non SMP).");
 		return 1;
 	}
 	const uint uFirstId = ReadApic(APIC_ID) >> 24;
@@ -381,14 +407,19 @@ uint Smp::Start(void)
 		}
 		if(!pCpu->bOnline)
 		{
-			Serial->Log("The CPU with APIC id %u did not start.", uApicId);
+            snprintf(sText, sizeof(sText), "The CPU with APIC id %u did not start.", uApicId);
+            bootStatusMsg(BMS_FAIL, sText);
+			Serial->Log("%s", sText);
 			break; //It could still start later, on the stack of the next one.
 		}
 		uIndex++;
 	}
 
 	const uint uRunning = Scheduler::CpuCount();
-	Serial->Log("CPUs: %u found, %u running.", gFound, uRunning);
+
+	snprintf(sText, sizeof(sText), "%u found CPUs, %u running.", gFound, uRunning);
+	bootStatusMsg(BMS_VERBOSE, sText);
+	Serial->Log("%s", sText);
 	return uRunning;
 }
 

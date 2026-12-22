@@ -43,64 +43,9 @@ bool FileSystem::FormatDisk(ushort uChannel, ushort uDisk, DISKPROGRESSCALLBACK 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint FileSystem::GetBootDrive(void)
-{
-	return (uint)SysCall(SYS_SYSTEM_GETBOOTDRIVE);
-}
-
-//The letter of the disk that TediOS started from. The BIOS counts its hard disks in the order of the controllers, like the IDE disks.
 char FileSystem::GetBootDisk(void)
 {
-	const uint uDrive = GetBootDrive();
-	if(uDrive >= BOOT_DRIVE_FIRST_CD && uDrive != BOOT_DRIVE_UNKNOWN)
-	{
-		SYSDISKINFO Disks[32];
-		const uint uCount = ListDisks(Disks, 32);
-		for(uint uIndex = 0; uIndex < uCount && uIndex < 32; uIndex++)
-		{
-			if(Disks[uIndex].uType == DISKTYPE_CD)
-			{
-				return Disks[uIndex].cLetter;
-			}
-		}
-		return 0;
-	}
-	if(uDrive < BOOT_DRIVE_FIRST_DISK)
-	{
-		return 0;
-	}
-
-	//The number of the disk among the IDE disks that are there, and then its letter.
-	ATAATTACHEDINFO ADI;
-	ATADisks::GetADI(&ADI);
-	uint uNumber = 0;
-	ushort uBootChannel = 0xFFFF;
-	ushort uBootDisk = 0;
-	for(ushort uChannel = 0; uChannel < ADI.uChannels && uBootChannel == 0xFFFF; uChannel++)
-	{
-		for(ushort uDisk = 0; uDisk < ADI.Channel[uChannel].uMaxDisks; uDisk++)
-		{
-			if(ADI.Channel[uChannel].Disk[uDisk].bPresent && uNumber++ == uDrive - BOOT_DRIVE_FIRST_DISK)
-			{
-				uBootChannel = uChannel;
-				uBootDisk = uDisk;
-				break;
-			}
-		}
-	}
-	ATADisks::DestroyADI(&ADI);
-
-	char sPath[4] = "C:\\";
-	for(char cLetter = 'C'; uBootChannel != 0xFFFF && cLetter <= 'Z'; cLetter++)
-	{
-		SYSSFSDISKINFO Info;
-		sPath[0] = cLetter;
-		if(cLetter != BOOT_DISK_LETTER && GetDisk(sPath, &Info) && Info.uChannel == uBootChannel && Info.uDisk == uBootDisk)
-		{
-			return Info.cIdentifier;
-		}
-	}
-	return 0;
+	return (char)SysCall(SYS_SYSTEM_GETBOOTDISK);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

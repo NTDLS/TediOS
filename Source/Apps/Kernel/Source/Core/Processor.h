@@ -3,6 +3,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -55,11 +56,11 @@ private:
 	CPUINFO Info;
 
 public:
-	bool Initialize(void);
+    bool Initialize(BootStatusMsg bootStatusMsg);
 
 	void EnableFPU(void);
 	void ID(uint32 uCmd, cpu_info_t *pInfo);
-	bool Identify(void);
+	CPUINFO* Identify(void);
 	void EnableWriteCombining(void); //For the pages of Paging_MapDevice(). Each CPU has to call it.
 	bool IsHyperV(void); //Running in a Hyper-V virtual machine.
 };

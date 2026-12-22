@@ -83,7 +83,7 @@ uint PhysicalDisks::List(PHYSICALDISK *pOut, uint uMax)
 void PhysicalDisks::Describe(const PHYSICALDISK *pDisk, char *sOut, int iMaxOut)
 {
 	char sSize[32];
-	FriendlySize(pDisk->Info.uCapacity, sSize, sizeof(sSize), 2);
+	FriendlySize(sSize, sizeof(sSize), pDisk->Info.uCapacity, 2);
 
 	char sLetter[4] = "--";
 	if(pDisk->cLetter)

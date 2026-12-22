@@ -21,6 +21,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -36,7 +37,7 @@ typedef struct _tag_Vmbus_Service {
 } VMBUSSERVICE;
 
 namespace VMBus {
-	bool Initialize(void);		//After the other CPUs have started. Returns false if this is not Hyper-V. The rest goes by itself.
+	bool Initialize(BootStatusMsg bootStatusMsg);		//After the other CPUs have started. Returns false if this is not Hyper-V. The rest goes by itself.
 	void HandleInterrupt(void);	//VMBUS_VECTOR.
 
 	//Puts a packet in the channel. False if there is no space.

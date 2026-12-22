@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "System.h"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -20,7 +21,7 @@ void IRQ_Mask(int irq, bool bMasked);
 ushort IRQ_Pending(void);
 void IRQ_Remap(void);
 void IRQ_SetVectors(byte uMaster, byte uSlave); //Where the controllers put IRQ 0 and 8. All IRQs are unmasked after it.
-bool IRQ_Install(void);
+bool IRQ_Install(BootStatusMsg bootStatusMsg);
 
 extern "C" void IRQ_Handler(struct regs *r);
 

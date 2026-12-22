@@ -31,7 +31,7 @@ extern "C" int ApplicationMain(void)
 			{
 				char sSize[32];
 				printf("\nChannel %u, disk %u: %s, %s", uChannel, uDisk, pDisk->sModel,
-					FriendlySize(pDisk->uCapacity, sSize, sizeof(sSize), 1));
+					FriendlySize(sSize, sizeof(sSize), pDisk->uCapacity, 1));
 			}
 		}
 	}

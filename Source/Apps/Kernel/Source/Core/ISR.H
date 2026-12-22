@@ -7,6 +7,8 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#include "../../Source/Core/Startup.h"
+
 #define INT_DEVICE_NOT_AVAILABLE 7 //An FPU instruction while CR0.TS is set.
 #define INT_PAGE_FAULT 14
 
@@ -20,7 +22,7 @@ extern "C" const uintptr_t InterruptStubs[INTERRUPT_STUBS];
 
 extern "C" void ISR_FaultHandler(struct regs *r);
 
-bool ISR_Install(void);
+void ISR_Install(BootStatusMsg bootStatusMsg);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

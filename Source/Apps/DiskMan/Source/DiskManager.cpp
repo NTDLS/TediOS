@@ -232,7 +232,7 @@ void DiskManager::Erase(ushort uIndex, bool bWipe)
 
 	char sTitle[64];
 	char sSize[32];
-	FriendlySize(pDisk->Info.uCapacity, sSize, sizeof(sSize), 2);
+	FriendlySize(sSize, sizeof(sSize), pDisk->Info.uCapacity, 2);
 	snprintf(sTitle, sizeof(sTitle), "%s %s disk", bWipe ? "Wiping" : "Formatting", sSize);
 
 	Console::HideCursor();

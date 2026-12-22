@@ -66,170 +66,187 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		//Without the information of the boot loader, there are no processes, and the memory is measured.
 		const BOOTINFO *pBoot = (uMagic == BOOTINFO_MAGIC) ? pBootInfo : NULL;
 
-		INITSTATTEXT IST;
-
-		Console->SetColor(BLUE, BLACK);
+		Console->SetColor(LIGHTBLUE, BLACK);
 		printf("%s", OS_NAME);
 		Console->SetColor(GREEN, BLACK);
 		printf(" %s\n", OS_VERSION);
 		Console->SetColor(WHITE, BLACK);
 		Console->DrawHRule();
 
-		BeginInitText(&IST, "CPU");
-		EndInitText(&IST, CPU->Initialize(), true);
+		bool bInitResult = false;
+		char sInitMsg[255];
+		INITSTATTEXT ist;
 
-		BeginInitText(&IST, "Memory");
-		EndInitText(&IST, Mem->Initialize(pBoot), true);
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "CPU");
+		EndInitText(&ist, CPU->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
-		BeginInitText(&IST, "Systems");
-		CriticalInit("GDT", GDT_Install());
-		CriticalInit("IDT", IDT_Install());
-		CriticalInit("ISR", ISR_Install());
-		Acpi::Initialize(); //Before paging, which does not map the ACPI tables.
-		Smp::FindCpus();
-		Smp::DropBiosInterrupts(); //Also before paging, and after the IDT.
-		CriticalInit("Paging", Paging_Install()); //After the ISRs, so that mistakes are reported.
-		CriticalInit("IRQ", IRQ_Install());
-		SysCall_InstallCpu();
-		CriticalInit("Timer", Timer_Install());
-		CriticalInit("Scheduler", Scheduler::Initialize());
-		CriticalInit("Consoles", Consoles::StartSwitching());
-		CriticalInit("Reaper", StartReaper());
-		CriticalInit("Desktops", Desktops::Initialize());
-
-		KBD = (Keyboard *) calloc(sizeof(Keyboard), 1);
-		CriticalInit("Keyboard", PS2->Initialize()); //Also the mouse, but that is optional.
-		Editor = (LineEditor *) calloc(sizeof(LineEditor), 1);
-		EndInitText(&IST, true, true);
-
-		StartInterrupts();
-
-		ATA = (ATADisks *) calloc(sizeof(ATADisks), 1);
-		BeginInitText(&IST, "ATA");
-		EndInitText(&IST, ATA->Initialize(), false);
-
-		BIOSDisks = (BiosDisks *) calloc(sizeof(BiosDisks), 1);
-		BeginInitText(&IST, "BIOS");
-		EndInitText(&IST, BIOSDisks->Initialize(), false);
-
-		CD = (CDDrive *) calloc(sizeof(CDDrive), 1);
-		CDFS = (CDFileSystem *) calloc(sizeof(CDFileSystem), 1);
-		Files = (FileManager *) calloc(sizeof(FileManager), 1);
-		BeginInitText(&IST, "CD");
-		if(CD->Initialize())
-		{
-			printf("         (%c:)\n", CD_DISK_LETTER);
-		}
-		else{
-			printf("         (no drive)\n");
-		}
-		EndInitText(&IST, true, false); //It is optional.
-
-		SFS = (SimpleFileSystem *) calloc(sizeof(SimpleFileSystem), 1);
-		BeginInitText(&IST, "SFS");
-		EndInitText(&IST, SFS->Initialize(), false);
-
-		BeginInitText(&IST, "Boot");
-		EndInitText(&IST, SFS->CreateBootDisk(pBoot), true);
-
-		//After the boot disk: the start code of the CPUs goes where the boot loader left its information.
-		BeginInitText(&IST, "CPUs");
-		const uint uCpus = Smp::Start();
-		printf("         (%u running)\n", uCpus);
-		EndInitText(&IST, true, false);
-		CriticalInit("Power", Power::Initialize());
-		const char *sCacheError = IOCache->Start(); //After the CPUs, so that what they write is cached too.
-		if(*sCacheError)
-		{
-			printf("%s\n", sCacheError);
-		}
-		(void)VMBus::Initialize(); //Only in a virtual machine of Hyper-V.
-		BeginInitText(&IST, "Network");
-		if(Network::Initialize())
-		{
-			SYSNETINFO Info;
-			Network::GetInfo(&Info);
-			printf("         (%s)\n", Info.sCard);
-		}
-		else{
-			printf("         (no card)\n");
-		}
-		EndInitText(&IST, true, false); //It is optional.
-		if(*Network::SettingsError())
-		{
-			printf("%s\n", Network::SettingsError());
-		}
-
-		///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//WARNING: This test OVERWRITES the first ATA disk from sector 64 onward at every boot.
-//	Define ATA_DESTRUCTIVE_TEST to enable it.
-#ifdef ATA_DESTRUCTIVE_TEST
-        int iSectors = 1;
-
-		unsigned char *sWriteText = (unsigned char *) calloc(sizeof(char), (SECTOR_SIZE * iSectors) + 1);
-		unsigned char *sReadText = (unsigned char *) calloc(sizeof(char), (SECTOR_SIZE * iSectors) + 1);
-
-		for(int iSector = 64; iSector < 1024 * 100; iSector += iSectors)
-		{
-    		memset(sWriteText, (char)(iSector & 255), (SECTOR_SIZE * iSectors));
-            sWriteText[(SECTOR_SIZE * iSectors)] = '\0';
-
-            if(!ATA->WriteSectors(0, 0, iSector, iSectors, sWriteText))
-			{
-    			printf("Write failed\n");
-		  	}
-
-    		memset(sReadText, 0, (SECTOR_SIZE * iSectors));
-			if(ATA->ReadSectors(0, 0, iSector, iSectors, sReadText))
-			{
-                sReadText[(SECTOR_SIZE * iSectors)] = '\0';
-                if(strcmp((char *)sReadText, (char *)sWriteText) != 0)
-                {
-                    for(int i = 0; i < (SECTOR_SIZE * iSectors); i++)
-                    {
-                        if(sReadText[i] != sWriteText[i])
-                        {
-                            printf("%d: %d vs %d\n", i, sReadText[i], sWriteText[i]);
-                        }
-                    }
-
-    				printf("Read %d is wrong: [%d] vs [%d]\n",
-                        iSector, strlen((char *)sReadText), strlen((char *)sWriteText));
-
-        			KBD->Pause();
-                }
-			}
-			else {
-				printf("Read failed: [%s]\n", sReadText);
-    			KBD->Pause();
-            }
-
-			//printf("%d: [%s]\n", iSector, sReadText);
-			//KBD->Pause();
-		}
-
-#endif //ATA_DESTRUCTIVE_TEST
-
-
-		///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-		BeginInitText(&IST, "Shell");
-		VisualSpin(2);
-
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "MEMORY");
 		if((uintptr_t)&_end > BASE_MEMORY_ADDRESS)
 		{
 			BSOD("The kernel is too large, it overlaps the memory of MemoryManager.");
 		}
+		EndInitText(&ist, Mem->Initialize(BootStatusMsgCallbak, pBoot) ? BSR_SUCCESS : BSR_HALT);
 
-		const char *sShell = "X:\\APPS\\SHELL" APPLICATION_EXTENSION; //On the boot disk, see Documentation/Kernel/Boot.md.
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Global Descriptor Table (GDT)");
+		GDT_Install();
+		EndInitText(&ist, BSR_SUCCESS);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Interrupt Descriptor Table (IDT)");
+		IDT_Install(BootStatusMsgCallbak);
+		EndInitText(&ist, BSR_SUCCESS);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Interrupt Service Routines (ISR)");
+		ISR_Install(BootStatusMsgCallbak);
+		EndInitText(&ist, BSR_SUCCESS);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Advanced Configuration and Power Interface (ACPI)");
+		EndInitText(&ist, Acpi::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Symmetric Multi-Processing (SMP)");
+		EndInitText(&ist, Smp::FindCpus(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Symmetric Multi-Processing (SMP)");
+		EndInitText(&ist, Smp::FindCpus(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Dropping BIOS interrupts");
+		EndInitText(&ist, Smp::DropBiosInterrupts(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Kernel memory paging");
+		EndInitText(&ist, Paging_Install(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Interrupt Request (IRQ)");
+		EndInitText(&ist, IRQ_Install(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "CPU system calls (syscall/sysret)");
+		EndInitText(&ist, SysCall_InstallCpu() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "System timer (IRQ0)");
+		EndInitText(&ist, Timer_Install() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Threads scheduler");
+		EndInitText(&ist, Scheduler::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Virtual consoles");
+		EndInitText(&ist, Consoles::StartSwitching() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Thread reaper");
+		EndInitText(&ist, StartReaper() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Desktops");
+		EndInitText(&ist, Desktops::Initialize() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "PS2 (keyboard and mouse)");
+		KBD = (Keyboard *) calloc(sizeof(Keyboard), 1);
+		bInitResult = PS2->Initialize(BootStatusMsgCallbak);
+		Editor = (LineEditor *) calloc(sizeof(LineEditor), 1);
+		EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_FAIL);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Starting interrupts");
+		EndInitText(&ist, StartInterrupts() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Advanced Technology Attachment (ATA)");
+		ATA = (ATADisks *) calloc(sizeof(ATADisks), 1);
+		EndInitText(&ist, ATA->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "BIOS disks");
+		BIOSDisks = (BiosDisks *) calloc(sizeof(BiosDisks), 1);
+		EndInitText(&ist, BIOSDisks->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Compact-disk (CD)");
+		CD = (CDDrive *) calloc(sizeof(CDDrive), 1);
+		if(CD == NULL)
+		{
+		    BootStatusMsgCallbak(BMS_FAIL, "Memory allocation failed.");
+			EndInitText(&ist, BSR_HALT);
+		}
+		EndInitText(&ist, CD->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "CD file-system");
+		CDFS = (CDFileSystem *) calloc(sizeof(CDFileSystem), 1);
+		EndInitText(&ist, CDFS != NULL ? BSR_SUCCESS : BSR_FAIL);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "File manager");
+		Files = (FileManager *) calloc(sizeof(FileManager), 1);
+		EndInitText(&ist, Files != NULL ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Simple File System (SFS)");
+		SFS = (SimpleFileSystem *) calloc(sizeof(SimpleFileSystem), 1);
+		EndInitText(&ist, SFS != NULL && SFS->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Boot disk");
+		EndInitText(&ist, SFS->CreateBootDisk(BootStatusMsgCallbak, pBoot) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		//After the boot disk: the start code of the CPUs goes where the boot loader left its information.
+		BeginInitText(&ist, "Start CPU SMP");
+		const uint uCpus = Smp::Start(BootStatusMsgCallbak);
+		EndInitText(&ist, uCpus > 0 ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		//The thread that shuts down for the power button, Hyper-V and when the shell exits. After the scheduler.
+		BeginInitText(&ist, "Power");
+		EndInitText(&ist, Power::Initialize() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		//After the CPUs, so that what they write is cached too.
+		BeginInitText(&ist, "I/O Cache");
+		EndInitText(&ist, IOCache->Start(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		if(CPU->IsHyperV())
+		{
+		    BeginInitText(&ist, "Hyper-V vmBus");
+			EndInitText(&ist, VMBus::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
+		}
+
+		//----------------------------------------------------------------------------------------------
+        BeginInitText(&ist, "Network and TCP/IP");
+		EndInitText(&ist, Network::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
+		///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+		BeginInitText(&ist, "Shell");
+		//VisualSpin(250);
+
+		//On the disk that TediOS started from if it has the shell, otherwise on the memory disk, see Documentation/Kernel/Boot.md.
+		char sShell[] = "X:\\APPS\\SHELL" APPLICATION_EXTENSION;
+		if(SFS->BootDisk() && SFS->BootDisk() != CD_DISK_LETTER)
+		{
+			sShell[0] = SFS->BootDisk();
+		}
 		uint uResult = CheckApplication(sShell);
 		if(uResult == PROCESS_WRONG_VERSION)
 		{
-			printf("\nThe shell was built for another version of the kernel. Rebuild both.\n");
+			printf(" The shell was built for another version of the kernel. Rebuild both ");
 		}
+		EndInitText(&ist, uResult == PROCESS_EXITED ? BSR_SUCCESS : BSR_FAIL);
 
-		if(EndInitText(&IST, uResult == PROCESS_EXITED, true))
+		if(uResult == PROCESS_EXITED)
 		{
 			Console->PutCh('\n');
 			Console->DrawHRule();
@@ -246,21 +263,16 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 				BSOD("Failed to load the shell.");
 			}
 		}
+
+		//The shell is the last process of the first console. The Power thread closes what is left, writes the disk cache and turns the PC
+		//	off, as for the power button. It returns at once, and main() must stay until then.
+		printf("The shell has exited. Shutting down...\n");
+		Power::ShutDown(false);
+		while(true)
+		{
+			(void)Scheduler::Sleep(1000, false);
+		}
 	}
-
-
-	{
-		MutexGuard Guard(&gStorageLock); //What the write cache has goes to the disks first.
-		(void)IOCache->Flush(NULL);
-	}
-	StopInterrupts();
-	Reboot();
-
-	Console->SetColor(WHITE, BLACK);
-	Console->Clear();
-	printf("It is now safe to shutdown your system...\n");
-
-	Hang();
 
 	return 0;
 }

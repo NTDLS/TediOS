@@ -76,7 +76,7 @@ void DiskCache::Initialize(CACHEWRITER Writer)
 
 //When the system starts, after the scheduler can start threads: reads System\IOCache.yaml and starts the cache with it.
 //	The error in the file, for the screen, or "".
-const char *DiskCache::Start(void)
+const bool DiskCache::Start(BootStatusMsg bootStatusMsg)
 {
 	static char sError[160];
 	sError[0] = '\0';
@@ -99,17 +99,19 @@ const char *DiskCache::Start(void)
 			if(!bRead)
 			{
 				File.sError = "the file could not be read";
+				bootStatusMsg(BMS_VERBOSE, "The file could not be read");
 			}
 			else if(!ParseIOCacheSettings(sText, &File))
 			{
-				snprintf(sError, sizeof(sError), "%s, line %u: %s. The defaults are used.", IOCACHE_SETTINGS_FILE,
-					File.uErrorLine, File.sError);
+				snprintf(sError, sizeof(sError), "%s, line %u: %s. The defaults are used.", IOCACHE_SETTINGS_FILE, File.uErrorLine, File.sError);
+				bootStatusMsg(BMS_VERBOSE, sError);
 			}
 			FreeIfAny(sText);
 		}
 		if(File.sError && !sError[0])
 		{
 			snprintf(sError, sizeof(sError), "%s: %s. The defaults are used.", IOCACHE_SETTINGS_FILE, File.sError);
+			bootStatusMsg(BMS_VERBOSE, sError);
 		}
 		(void)this->Configure(&File.Settings);
 	}
@@ -121,7 +123,7 @@ const char *DiskCache::Start(void)
 	{
 		Serial->Log("Disk cache: no thread, what is written waits for a sync or a full cache");
 	}
-	return sError;
+	return sError[0] == '\0';
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

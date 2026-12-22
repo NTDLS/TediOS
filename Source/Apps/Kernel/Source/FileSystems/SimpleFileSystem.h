@@ -10,6 +10,7 @@
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
 #include "../../../../Common/SFSFormat.H"
+#include "../../Source/Core/Startup.h"
 
 #include "../Core/BootInfo.h"
 
@@ -85,9 +86,9 @@ typedef struct _tag_File_Handle {
 class SimpleFileSystem {
 
 public:
-	bool Initialize(void);
-	bool CreateBootDisk(const BOOTINFO *pBoot);
-	uint BootDrive(void) { return this->uBootDrive; }	//BIOS number of the drive that the loader started from, see SYS_SYSTEM_GETBOOTDRIVE.
+	bool Initialize(BootStatusMsg bootStatusMsg);
+	bool CreateBootDisk(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoot);
+	char BootDisk(void) { return this->cBootDisk; }	//The drive letter that TediOS started from, 0 if not known, see SYS_SYSTEM_GETBOOTDISK.
 	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes);
 
 	//Formats a disk in small steps, so the caller can display progress.
@@ -140,7 +141,7 @@ private:
 	bool Fail(uint uError);
 
 	//Disks:
-	void AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sDisks, uint uMaxDisks);
+	void AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sOutDisk, uint uOutDiskSz);
 	void BuildSuperBlock(uint uSectors, SUPERBLOCK *pSB);
 	bool MountDisk(SFSENUMDISK *pDisk);
 	void UnmountDisk(SFSENUMDISK *pDisk);
@@ -207,7 +208,9 @@ private:
 	FILEHANDLE *Files;			//The open files. It grows, see GrowFileTable().
 	uint uFileCount;			//Entries, also those that are not in use.
 	uint uLastError;
-	uint uBootDrive;			//From the boot loader, BOOT_DRIVE_UNKNOWN without one.
+	char cBootDisk;				//The letter of the disk that the boot loader loaded its files from, 0 if not known.
+	bool FindBootDisk(const BOOTINFO *pBoot);
+	bool SameAsBootFiles(const char *sDisk, const BOOTINFO *pBoot);
 
 	byte *pData;				//One block, for partial reads and writes.
 	byte *pMove;				//SFS_MAX_MOVE_BYTES for MoveBlocks(), NULL until it is used.

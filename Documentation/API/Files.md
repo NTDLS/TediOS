@@ -142,7 +142,7 @@ Data.Lock(0, 1, FILE_LOCK_NONE);
 | `MakeTemporary(sPath, sOut)`, `Replace(sTemporary, sPath)` | [Saving safely](#saving-without-losing-the-old-file) |
 | `LastError()`, `LastErrorText()`, `ErrorText(uError)` | Why the last call failed, see [Errors](#errors) |
 | `ListDisks(pOut, uMaxCount)` | All disks with a letter, as `SYSDISKINFO`. Returns how many |
-| `GetBootDrive()`, `GetBootDisk()` | The BIOS number of the drive that TediOS started from, and its drive letter: that of the CD or of the USB stick or hard disk. 0 if it is not known |
+| `GetBootDisk()` | The drive letter of the disk that TediOS started from: the CD, or the disk with the files of the boot loader. 0 if it is not known |
 | `GetFreeSpace(sPath, &uBytes)` | The free space of the disk of a path |
 | `Sync(sPath)` | Returns when what was written to the disk of a path is on it. NULL: all disks |
 | `GetCache(&Info)`, `SetCache(&Settings)` | The [write cache](../Kernel/DiskCache.md): its settings and counters, and new settings until the system restarts |

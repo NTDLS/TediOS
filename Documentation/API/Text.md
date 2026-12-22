@@ -95,7 +95,7 @@ left out.
 | `GetNextToken(sText, iLength, sOut, iMaxSize, &iPosition[, sStops, iStopCount])` | The word at the position, which moves past it |
 | `FormatNumeric(sOut, iMaxSize, iValue)`, `FormatNumeric(sOut, iMaxSize, dValue, iDecimals)` | `1,234,567`. `NULL` if it does not fit |
 | `FormatIString(sOut, iMaxSize, sNumber)`, `FormatDString(...)` | The same for a number that is text already |
-| `FriendlySize(uBytes, sOut, iMaxSize, iDecimals)` | `1.50 KB` |
+| `FriendlySize(sOut, iMaxSize, uBytes, iDecimals)` | `1.50 KB` |
 
 `KILOBYTE`, `MEGABYTE`, `GIGABYTE`, `TERABYTE` and `PETABYTE` are numbers of bytes. The last two are 64 bits.
 

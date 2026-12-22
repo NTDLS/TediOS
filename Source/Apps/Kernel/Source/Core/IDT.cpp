@@ -62,7 +62,7 @@ void IDT_Set_Gate(unsigned char num, uintptr_t base, ushort sel, unsigned char f
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /* Installs the IDT */
-bool IDT_Install(void)
+void IDT_Install(BootStatusMsg bootStatusMsg)
 {
     /* Sets the special IDT pointer up, just like in 'gdt.c' */
     idtp.limit = (sizeof (struct idt_entry) * 256) - 1;
@@ -73,12 +73,8 @@ bool IDT_Install(void)
 
     /* Add any new ISRs to the IDT here using IDT_Set_Gate */
 
-
-
     /* Points the processor's internal register to the new IDT */
     IDT_Load();
-
-    return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

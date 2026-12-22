@@ -65,7 +65,7 @@ uint CheckApplication(const char *sPath);
 uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode = NULL);
 
 //Starts an application in a new process on a free console, and returns. See SYS_PROCESS_START, WAIT, KILL and LIST.
-bool StartReaper(void);					//The thread that frees them, after the scheduler.
+bool StartReaper();					//The thread that frees them, after the scheduler.
 //	With bHosted, the current process displays that console: see Consoles.h.
 //	With pPipe, its text goes there.
 uint StartApplication(const char *sPath, const char *sArguments, uint *pId, bool bHosted, const SYSCONSOLESTART *pOptions = NULL,

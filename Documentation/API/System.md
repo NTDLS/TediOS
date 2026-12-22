@@ -54,7 +54,7 @@ extern "C" int ApplicationMain(void)
 	SYSMEMORYINFO Info;
 	char sFree[32];
 	GetMemoryInfo(&Info);
-	printf("\n%s free", FriendlySize(Info.Status.uBytesFree, sFree, sizeof(sFree), 1));
+	printf("\n%s free", FriendlySize(sFree, sizeof(sFree), Info.Status.uBytesFree, 1));
 	return 0;
 }
 ```

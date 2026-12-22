@@ -12,7 +12,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void TimerHandler(struct regs *r);
-bool Timer_Install(void);
+bool Timer_Install();
 uint GetTickCount(void);			//Milliseconds since the start. Starts over after 49 days, compare differences.
 ui64 GetMicroseconds(void);		//Since the start, 64 bits, with the resolution of the time stamp counter. Only differences mean anything.
 uint MicrosecondsUntil(uint uTick);	//Until GetTickCount() returns this value. 0 if it already did, and never more than a second.

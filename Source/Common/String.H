@@ -1,9 +1,9 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //  Copyright © NetworkDLS 2002, All rights reserved
 //
-// THIS CODE AND INFORMATION IS PROVIDED "AS IS" WITHOUT WARRANTY OF 
-// ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT NOT LIMITED TO 
-// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A 
+// THIS CODE AND INFORMATION IS PROVIDED "AS IS" WITHOUT WARRANTY OF
+// ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A
 // PARTICULAR PURPOSE.
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _NSWFL_STRING_H_
@@ -73,7 +73,7 @@ int GetNextToken(const char *sBuf, int iBufSz, char *sOutToken, int iMaxTokSz, i
 char *ReverseString(char *sBuf, int iBufSz);
 char *FormatIString(char *sOut, int iMaxSz, const char *sIn);
 char *FormatDString(char *sOut, int iMaxSz, const char *sIn);
-char *FriendlySize(ui64 uFileSize, char *sOut, int iMaxOut, int iDecimalPlaces);
+char *FriendlySize(char *sOut, int iMaxOut, ui64 uFileSize, int iDecimalPlaces);
 char *FormatNumeric(char *sOut, int iMaxSz, double dValue, int iDecimalPlaces);
 char *FormatNumeric(char *sOut, int iMaxSz, int iValue);
 char *PadLeft(char *sBuffer, const char cPadWith, int iPadTo);

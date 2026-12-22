@@ -16,13 +16,14 @@
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 struct _tag_Virtual_Console;
 
 namespace Desktops {
-	bool Initialize(void);		//After the scheduler: the thread that reads the input of the desktop in front.
+	bool Initialize();		//After the scheduler: the thread that reads the input of the desktop in front.
 
 	//For the current process, see SysCall.H for the system calls.
 	bool Create(uint uWidth, uint uHeight, uint uColor);

@@ -45,6 +45,7 @@
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H" //WAIT_FOREVER
+#include "../../Source/Core/Startup.h"
 
 #include "Paging.H"
 
@@ -146,7 +147,7 @@ void Spin_Acquire(SPINLOCK *pLock); //Only with interrupts off.
 void Spin_Release(SPINLOCK *pLock);
 
 namespace Scheduler {
-	bool Initialize(void);		//The running code becomes the boot thread.
+	bool Initialize(BootStatusMsg bootStatusMsg);		//The running code becomes the boot thread.
 	bool IsRunning(void);
 
 	//A thread of the kernel, or of a process with the address space pDirectory. It starts in the kernel either way.

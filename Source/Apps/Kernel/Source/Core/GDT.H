@@ -7,6 +7,8 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#include "../../Source/Core/Startup.h"
+
 //Segment selectors. The lower two bits of the user selectors are the privilege level they are used with.
 #define KERNEL_CODE_SELECTOR	0x08
 #define KERNEL_DATA_SELECTOR	0x10
@@ -17,7 +19,7 @@
 #define FIRST_TSS_SELECTOR		0x30 //Each CPU has a TSS, CPU n has FIRST_TSS_SELECTOR + (TSS_SELECTORS * n).
 #define TSS_SELECTORS			0x10 //The descriptor of a TSS takes two entries, the others one.
 
-#define MAX_CPUS				16
+#define MAX_CPUS				32
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -32,7 +34,7 @@ typedef struct _tag_SysCall_Stack {
 extern "C" void TSS_Flush(uint uSelector); //This is in start.asm, and loads the task register.
 extern "C" void GDT_Flush(); //This is in start.asm. We use this to properly reload the new segment registers.
 void GDT_Set_Gate(int num, uint base, uint limit, unsigned char access, unsigned char gran);
-bool GDT_Install(void);
+void GDT_Install(void);
 bool GDT_InstallCpu(uint uCpu);	//Loads the TSS of another CPU, on that CPU.
 void GDT_SetKernelStack(uintptr_t uStackTop); //For the CPU that calls it.
 SYSCALLSTACK *GDT_SysCallStack(void); //Of the CPU that calls it.

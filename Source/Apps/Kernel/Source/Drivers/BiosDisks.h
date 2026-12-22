@@ -18,6 +18,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -44,7 +45,7 @@ typedef struct _tag_Bios_Disk_Line { //What one line of the cache has.
 
 class BiosDisks {
 public:
-	bool Initialize(void);		//After ATADisks. Finds the disks, true even if there are none.
+	bool Initialize(BootStatusMsg bootStatusMsg);		//After ATADisks. Finds the disks, true even if there are none.
 	uint Count(void);
 	const BIOSDISKINFO *Disk(uint uIndex);	//NULL if there is no such disk.
 

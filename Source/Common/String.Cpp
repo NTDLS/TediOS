@@ -3,9 +3,9 @@
 //
 //  Copyright © NetworkDLS 2002, All rights reserved
 //
-// THIS CODE AND INFORMATION IS PROVIDED "AS IS" WITHOUT WARRANTY OF 
-// ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT NOT LIMITED TO 
-// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A 
+// THIS CODE AND INFORMATION IS PROVIDED "AS IS" WITHOUT WARRANTY OF
+// ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A
 // PARTICULAR PURPOSE.
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -16,8 +16,6 @@
 #include "STDLib.H"
 #include "String.H"
 #include "Float.H"
-
-
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -252,8 +250,8 @@ int CleanWhiteSpaces(char *sInOutBuf)
 
 int InStrI(const char *sSearchFor, int sSearchForSz, const char *sInBuf, const int iBufSz, const int iStartPos)
 {
-	int iControlLoop  = 0; 
-	int iLookingLoop  = 0; 
+	int iControlLoop  = 0;
+	int iLookingLoop  = 0;
 	int iStringStart  = -1;
 
 	if(iStartPos > iBufSz)
@@ -270,17 +268,17 @@ int InStrI(const char *sSearchFor, int sSearchForSz, const char *sInBuf, const i
 	{
 		if(ToLower(sInBuf[iControlLoop]) == ToLower(sSearchFor[iLookingLoop]))
 		{
-			while(iLookingLoop <= sSearchForSz) 
+			while(iLookingLoop <= sSearchForSz)
 			{
 				if(ToLower(sSearchFor[iLookingLoop]) == ToLower(sInBuf[iLookingLoop + iControlLoop]))
 				{
 					iLookingLoop++;
 				}
-				else iLookingLoop = sSearchForSz + 1; 
+				else iLookingLoop = sSearchForSz + 1;
 
 				if(iLookingLoop == sSearchForSz)
 				{
-					iStringStart = iControlLoop; 
+					iStringStart = iControlLoop;
 					iControlLoop = (iBufSz - sSearchForSz) + 1;
 				}
 			}
@@ -288,15 +286,15 @@ int InStrI(const char *sSearchFor, int sSearchForSz, const char *sInBuf, const i
 		iLookingLoop = 0;
 	}
 
-	return iStringStart; 
+	return iStringStart;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 int InStr(const char *sSearchFor, int sSearchForSz, const char *sInBuf, const int iBufSz, const int iStartPos)
 {
-	int iControlLoop  = 0; 
-	int iLookingLoop  = 0; 
+	int iControlLoop  = 0;
+	int iLookingLoop  = 0;
 	int iStringStart  = -1;
 
 	if(iStartPos > iBufSz)
@@ -313,17 +311,17 @@ int InStr(const char *sSearchFor, int sSearchForSz, const char *sInBuf, const in
 	{
 		if(sInBuf[iControlLoop] == sSearchFor[iLookingLoop])
 		{
-			while(iLookingLoop <= sSearchForSz) 
+			while(iLookingLoop <= sSearchForSz)
 			{
 				if(sSearchFor[iLookingLoop] == sInBuf[iLookingLoop + iControlLoop])
 				{
 					iLookingLoop++;
 				}
-				else iLookingLoop = sSearchForSz + 1; 
+				else iLookingLoop = sSearchForSz + 1;
 
 				if(iLookingLoop == sSearchForSz)
 				{
-					iStringStart = iControlLoop; 
+					iStringStart = iControlLoop;
 					iControlLoop = (iBufSz - sSearchForSz) + 1;
 				}
 			}
@@ -331,7 +329,7 @@ int InStr(const char *sSearchFor, int sSearchForSz, const char *sInBuf, const in
 		iLookingLoop = 0;
 	}
 
-	return iStringStart; 
+	return iStringStart;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -679,7 +677,7 @@ int GetNextToken(const char *sBuf, int iBufSz, char *sOutToken,
 
 	*iInOutRPos = iRPos;
 
-	return iWPos; 
+	return iWPos;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -707,7 +705,7 @@ int GetNextToken(const char *sBuf, int iBufSz, char *sOutToken,
 
 	*iInOutRPos = iRPos;
 
-	return iWPos; 
+	return iWPos;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -856,7 +854,7 @@ char *FormatDString(char *sOut, int iMaxSz, const char *sIn)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //With whole numbers only: the kernel uses this too, and it must not use the FPU.
-char *FriendlySize(ui64 uFileSize, char *sOut, int iMaxOut, int iDecimalPlaces)
+char *FriendlySize(char *sOut, int iMaxOut, ui64 uFileSize, int iDecimalPlaces)
 {
 	static const char *sUnits[] = { "B", "KB", "MB", "GB", "TB" };
 	uint uUnit = 0;

@@ -725,7 +725,7 @@ uint DiskChecker::CheckLost(void)
 	{
 		const uint uChains = this->uChains;
 		char sSize[32];
-		FriendlySize((ui64)this->Total.uLostBlocks * this->SB.uBlockSize, sSize, sizeof(sSize), 1);
+		FriendlySize(sSize, sizeof(sSize), (ui64)this->Total.uLostBlocks * this->SB.uBlockSize, 1);
 		this->AddProblem(CHECKAREA_LOST, PROBLEM_LOST, 0, 0, 0, 0,
 			"%u lost block(s) in %u chain(s) (%s): they are in use, but no file or directory has them.",
 			this->Total.uLostBlocks, uChains ? uChains : 1, sSize);

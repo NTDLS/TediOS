@@ -26,7 +26,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
-
+#include "../../Source/Core/Startup.h"
 #include "Console.h"
 #include "../Core/Scheduler.h"
 
@@ -67,7 +67,7 @@ typedef struct _tag_Virtual_Console {
 
 namespace Consoles {
 	bool Initialize(void);		//The first console, before anything else.
-	bool StartSwitching(void);	//After the scheduler: the thread that switches.
+	bool StartSwitching();	//After the scheduler: the thread that switches.
 
 	VCONSOLE *Current(void);	//Of the current process.
 	VCONSOLE *Front(void);

@@ -383,12 +383,12 @@ void FileCommands::List(const char *sPath)
 
 	free(pInfo);
 
-	printf("\nFiles: %u (%s)", uFiles, FriendlySize(uBytes, sSize, sizeof(sSize), 2));
+	printf("\nFiles: %u (%s)", uFiles, FriendlySize(sSize, sizeof(sSize), uBytes, 2));
 	printf(", Directories: %u", uDirectories);
 	ui64 uFree;
 	if(FileSystem::GetFreeSpace(sPath, &uFree))
 	{
-		printf(", Free: %s", FriendlySize(uFree, sSize, sizeof(sSize), 2));
+		printf(", Free: %s", FriendlySize(sSize, sizeof(sSize),uFree, 2));
 	}
 }
 

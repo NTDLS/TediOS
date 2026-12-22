@@ -21,6 +21,11 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+typedef struct _tag_Console_XY {
+    ushort iX;
+    ushort iY;
+} CONSOLEXY, *LPCONSOLEXY;
+
 class TextConsole {
 public:
 	bool Initialize(uint uIndex);					//The first one: finds out what the BIOS has set up. It is on the screen.
@@ -35,7 +40,10 @@ public:
 	void SetColor(uchar uForeColor, uchar uBackColor);
 	void SetAttributes(ushort uAttributes); //Both colors in one value.
 
+	void GetXY(CONSOLEXY *xy);
+	uint GetScrollCount(void) { return this->uScrollCount; }	//Lines that scrolled off since the start, to find a position again.
 	void GetXY(ushort *uX, ushort *uY);
+	void GotoXY(CONSOLEXY xy);
 	void GotoXY(ushort uX, ushort uY);
 	void MoveCursorBack(void);
 	void MoveCursorForward(void);
@@ -90,6 +98,7 @@ private:
 	bool bChangeTold;
 	ushort *pHistory;		//The last CONSOLE_HISTORY_LINES that scrolled off, in a circle. NULL without memory.
 	uint uScrolled;			//Number of lines that scrolled off.
+	uint uScrollCount;		//The same, but also counted without history, and never reset.
 	uint uFirstLine;		//The oldest one that is kept.
 
 	ushort Buffer[TEXT_MAX_CELLS];

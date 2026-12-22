@@ -127,7 +127,7 @@ static void FindBusMaster(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void IDE::Initialize(void)
+void IDE::Initialize(BootStatusMsg bootStatusMsg)
 {
 	gChannels[0].uBase = PORT_ATA_PRIBASE;
 	gChannels[1].uBase = PORT_ATA_SECBASE;

@@ -9,6 +9,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -24,7 +25,7 @@ enum CDSTATUS {
 
 class CDDrive {
 public:
-	bool Initialize(void);	//Returns false if there is no drive.
+	bool Initialize(BootStatusMsg bootStatusMsg);	//Returns false if there is no drive.
 	bool IsPresent(void);
 
 	CDSTATUS Check(void);	//Is there a disc? Waits while the drive is still starting.

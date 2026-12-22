@@ -19,6 +19,9 @@
 #define BOOT_MAX_FILES			255				//MAX_FILES - 1 in Loader.asm. BOOTINFO then ends at 0x5300, below the stack of the loader.
 #define BOOT_NAME_SIZE			56				//Including the terminating null.
 #define BOOT_MEMORY_USABLE		1				//The type of memory that can be used, all others are reserved.
+#define BOOT_DRIVE_FIRST_DISK	0x80			//The BIOS numbers its hard disks and USB sticks from here, in its own order.
+#define BOOT_DRIVE_FIRST_CD		0xE0			//And a CD that the PC started from, from here.
+#define BOOT_DRIVE_UNKNOWN		0xFFFFu			//There was no boot loader.
 
 #pragma pack(push, 1)
 typedef struct _tag_Boot_Memory { //A range of memory, from the BIOS (INT 15h, E820h).

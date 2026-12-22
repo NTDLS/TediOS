@@ -447,7 +447,7 @@ void FileManager::DrawList(void)
 		char sText[32];
 		if(!(pItem->Info.uAttributes & FILEATTRIB_DIRECTORY))
 		{
-			FriendlySize(pItem->Info.uSize, sText, sizeof(sText), (pItem->Info.uSize < 1024) ? 0 : 1);
+			FriendlySize(sText, sizeof(sText), pItem->Info.uSize, (pItem->Info.uSize < 1024) ? 0 : 1);
 			this->Screen.DrawText(this->iSizeRight - (int)strlen(sText) * GRAPHICS_FONT_WIDTH, iY + 1, sText, uText, 1);
 		}
 
@@ -486,7 +486,7 @@ void FileManager::DrawStatus(void)
 
 	if(iSelected > 0)
 	{
-		FriendlySize(uSelectedBytes, sSize, sizeof(sSize), 2);
+		FriendlySize(sSize, sizeof(sSize), uSelectedBytes, 2);
 		snprintf(sLeft, sizeof(sLeft), "%d selected (%s)", iSelected, sSize);
 	}
 	else{
@@ -509,8 +509,8 @@ void FileManager::DrawStatus(void)
 	else if(pDisk->uType == DISKTYPE_HARD)
 	{
 		char sCapacity[32];
-		FriendlySize(pDisk->uFree, sSize, sizeof(sSize), 2);
-		FriendlySize(pDisk->uCapacity, sCapacity, sizeof(sCapacity), 2);
+		FriendlySize(sSize, sizeof(sSize),pDisk->uFree, 2);
+		FriendlySize(sCapacity, sizeof(sCapacity), pDisk->uCapacity, 2);
 		snprintf(sRight, sizeof(sRight), "%c: %s free of %s", pDisk->cLetter, sSize, sCapacity);
 	}
 	else{

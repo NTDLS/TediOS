@@ -62,25 +62,40 @@ static void EntryToInfo(const INDEXENTRY *pEntry, SYSFILEINFO *pOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SimpleFileSystem::Initialize(void)
+bool SimpleFileSystem::Initialize(BootStatusMsg bootStatusMsg)
 {
+    char sDisk[6];
+	char sText[96];
+
 	this->uDiskCount = 0;
-	this->uBootDrive = BOOT_DRIVE_UNKNOWN;
+	this->cBootDisk = 0;
 	this->pDirectoryDisk = NULL;
 	this->pMove = NULL;
 	memset(this->Cache, 0, sizeof(this->Cache));
 	this->uCacheUses = 0;
+
 	this->pData = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
-	this->pDirectory = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
-	IOCache = (DiskCache *) calloc(sizeof(DiskCache), 1);
-	if(!this->pData || !this->pDirectory || !IOCache)
+	if(!this->pData)
 	{
+		bootStatusMsg(BMS_FAIL, "Not enough memory for the file system's data buffer.");
 		return false;
 	}
-	IOCache->Initialize(DeviceWrite); //Off until the kernel has read System\IOCache.yaml.
 
-	char sDisks[(SFS_MAX_DISKS * 3) + 1];
-	sDisks[0] = '\0';
+	this->pDirectory = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
+	if(!this->pDirectory)
+	{
+		bootStatusMsg(BMS_FAIL, "Not enough memory for the file system's directory buffer.");
+		return false;
+	}
+
+	IOCache = (DiskCache *) calloc(sizeof(DiskCache), 1);
+	if(!IOCache)
+	{
+		bootStatusMsg(BMS_FAIL, "Not enough memory for the disk cache.");
+		return false;
+	}
+
+	IOCache->Initialize(DeviceWrite); //Off until the kernel has read System\IOCache.yaml.
 
 	//The ATA disks first: they keep their letters when a USB stick is added. BiosDisks only has disks that ATADisks
 	//	does not have.
@@ -91,16 +106,23 @@ bool SimpleFileSystem::Initialize(void)
 			ATADISKINFO *pInfo = ATA->Disk(uChannel, uDisk);
 			if(pInfo)
 			{
-				this->AddDisk(uChannel, uDisk, pInfo->uSectors, sDisks, sizeof(sDisks));
+			    char sCapacity[16];
+
+				this->AddDisk(uChannel, uDisk, pInfo->uSectors, sDisk, sizeof(sDisk));
+                FriendlySize(sCapacity, sizeof(sCapacity), pInfo->uCapacity, 1);
+                snprintf(sText, sizeof(sText), "%s %s %s.", sDisk, sCapacity, pInfo->sModel);
+                bootStatusMsg(BMS_VERBOSE, sText);
 			}
 		}
 	}
+
 	for(uint uDisk = 0; uDisk < BIOSDisks->Count(); uDisk++)
 	{
-		this->AddDisk(SFS_BIOS_CHANNEL, (ushort)uDisk, BIOSDisks->Disk(uDisk)->uSectors, sDisks, sizeof(sDisks));
+	    const BIOSDISKINFO *bdi = BIOSDisks->Disk(uDisk);
+		this->AddDisk(SFS_BIOS_CHANNEL, (ushort)uDisk, bdi->uSectors, sDisk, sizeof(sDisk));
+        snprintf(sText, sizeof(sText), "%s %s (BIOS).", sDisk, bdi->sInterface);
+        bootStatusMsg(BMS_VERBOSE, sText);
 	}
-
-	printf("        (%s)\n", sDisks[0] ? sDisks : "no formatted disks");
 
 	return true;
 }
@@ -108,7 +130,7 @@ bool SimpleFileSystem::Initialize(void)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Adds a disk and mounts it if it is formatted, then adds its letter to sDisks. Nothing if there are SFS_MAX_DISKS.
-void SimpleFileSystem::AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sDisks, uint uMaxDisks)
+void SimpleFileSystem::AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sOutDisk, uint uOutDiskSz)
 {
 	if(this->uDiskCount >= SFS_MAX_DISKS)
 	{
@@ -128,12 +150,7 @@ void SimpleFileSystem::AddDisk(ushort uChannel, ushort uDisk, uint uSectors, cha
 
 	if(this->MountDisk(pDisk))
 	{
-		char sDisk[4];
-		snprintf(sDisk, sizeof(sDisk), "%s%c:", sDisks[0] ? " " : "", pDisk->cIdentifier);
-		if(strlen(sDisks) + strlen(sDisk) < uMaxDisks)
-		{
-			strcat(sDisks, sDisk);
-		}
+		snprintf(sOutDisk, uOutDiskSz, "%c:", pDisk->cIdentifier);
 	}
 }
 
@@ -160,13 +177,28 @@ uint SimpleFileSystem::LastError(void)
 		without a driver for the boot drive, also when there is no formatted disk yet. Each file keeps its directories:
 		"apps/shell.bxe" becomes X:\apps\shell.bxe.
 */
-bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
+bool SimpleFileSystem::CreateBootDisk(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoot)
 {
-	this->uBootDrive = pBoot ? pBoot->uBootDrive : BOOT_DRIVE_UNKNOWN;
+    char sText[96];
+
+	this->cBootDisk = 0;
 	if(!pBoot || pBoot->uFileCount < 1 || pBoot->uFileCount > BOOT_MAX_FILES)
 	{
-		printf("\nThe boot loader has not loaded any applications.\n");
+	    bootStatusMsg(BMS_FAIL, "The boot loader has not loaded any applications.");
 		return false;
+	}
+
+	//Started from the CD, the memory disk stays: the disc can be taken out, and the shell must start again then. Otherwise, a disk
+	//	that has the files of the loader already makes the memory disk unnecessary.
+	if(pBoot->uBootDrive >= BOOT_DRIVE_FIRST_CD && pBoot->uBootDrive != BOOT_DRIVE_UNKNOWN)
+	{
+		this->cBootDisk = CD->IsPresent() ? CD_DISK_LETTER : 0;
+	}
+	else if(this->FindBootDisk(pBoot))
+	{
+        snprintf(sText, sizeof(sText), "Boot disk %c:.", this->cBootDisk);
+        bootStatusMsg(BMS_VERBOSE, sText);
+		return true;
 	}
 
 	uint uSectors = pBoot->uFileCount; //Directory entries, there are several in each sector.
@@ -175,7 +207,8 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 		const BOOTFILE *pFile = &pBoot->Files[uFile];
 		if(pFile->uAddress < ONEMEGABYTE || pFile->uSize > BASE_MEMORY_ADDRESS - pFile->uAddress)
 		{
-			printf("\nThe applications that the boot loader has loaded are too large.\n"); //The memory manager uses that memory.
+		    //The memory manager uses that memory.
+            bootStatusMsg(BMS_FAIL, "The applications that the boot loader has loaded are too large.");
 			return false;
 		}
 		uSectors += (pFile->uSize / SECTOR_SIZE) + 1;
@@ -193,7 +226,7 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 	pDisk->pMap = (uint *) calloc(SFS_MAX_BLOCK_SIZE, 1);
 	if(!pDisk->pMemory || !pDisk->pMap)
 	{
-		printf("\nNot enough memory for the boot disk.\n");
+        bootStatusMsg(BMS_FAIL, "Not enough memory for the boot disk.");
 		return false;
 	}
 	this->uDiskCount++;
@@ -203,6 +236,7 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 	{
 		if(!this->FormatStep(pDisk->uChannel, pDisk->uDisk, uStep, &uTotalSteps))
 		{
+		    bootStatusMsg(BMS_FAIL, "Boot disk format failed.");
 			return false;
 		}
 	}
@@ -211,27 +245,27 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 	{
 		//Each directory in the name, like "apps/shell.bxe", is made first.
 		const BOOTFILE *pFile = &pBoot->Files[uFile];
-		const char *sText = pFile->sName;
+		const char *sNamePtr = pFile->sName;
 		char sPath[4 + BOOT_NAME_SIZE];
 		uint uLength = 3;
 		sPath[0] = BOOT_DISK_LETTER;
 		sPath[1] = ':';
 		sPath[2] = '\\';
-		for(; sText < pFile->sName + BOOT_NAME_SIZE && *sText; sText++)
+		for(; sNamePtr < pFile->sName + BOOT_NAME_SIZE && *sNamePtr; sNamePtr++)
 		{
-			if(*sText == '/')
+			if(*sNamePtr == '/')
 			{
 				SYSFILEINFO Info;
 				sPath[uLength] = '\0';
 				if(!this->GetFileInfo(sPath, &Info) && !this->CreateDirectory(sPath))
 				{
-					printf("\nFailed to create %s on the boot disk.\n", sPath);
+                    bootStatusMsg(BMS_FAIL, "Failed to create %s on the boot disk.");
 					return false;
 				}
 				sPath[uLength++] = '\\';
 			}
 			else{
-				sPath[uLength++] = *sText;
+				sPath[uLength++] = *sNamePtr;
 			}
 		}
 		sPath[uLength] = '\0';
@@ -244,14 +278,85 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 		}
 		if(!bResult)
 		{
-			printf("\nFailed to copy %s to the boot disk.\n", sPath);
+		    snprintf(sText, sizeof(sText), "Failed to copy %s to the boot disk.", sPath);
+			bootStatusMsg(BMS_VERBOSE, sText);
 			return false;
 		}
 	}
 
 	pDisk->bReadOnly = true;
-	printf("       (%c:)\n", BOOT_DISK_LETTER);
+
+	snprintf(sText, sizeof(sText), "Boot disk %c:.", BOOT_DISK_LETTER);
+	bootStatusMsg(BMS_VERBOSE, sText);
 	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+	Does the disk have the files that the boot loader loaded, with the same paths and the same bytes? sDisk is like "C:".
+*/
+bool SimpleFileSystem::SameAsBootFiles(const char *sDisk, const BOOTINFO *pBoot)
+{
+	for(uint uFile = 0; uFile < pBoot->uFileCount; uFile++)
+	{
+		const BOOTFILE *pFile = &pBoot->Files[uFile];
+		char sPath[4 + BOOT_NAME_SIZE];
+		snprintf(sPath, sizeof(sPath), "%s\\%s", sDisk, pFile->sName);
+		for(char *sChar = sPath; *sChar; sChar++)
+		{
+			*sChar = (*sChar == '/') ? '\\' : *sChar;
+		}
+
+		const uint uHandle = this->OpenFile(sPath, FILE_READ);
+		if(!uHandle)
+		{
+			return false;
+		}
+		bool bSame = this->GetFileSize(uHandle) == pFile->uSize;
+		const byte *pMemory = (const byte *)PhysicalToPointer(pFile->uAddress);
+		byte Buffer[512];
+		for(uint uDone = 0; bSame && uDone < pFile->uSize; uDone += sizeof(Buffer))
+		{
+			const uint uBytes = (pFile->uSize - uDone < sizeof(Buffer)) ? pFile->uSize - uDone : sizeof(Buffer);
+			bSame = this->ReadFile(uHandle, Buffer, uBytes) == uBytes && memcmp(Buffer, (void *)(pMemory + uDone), uBytes) == 0;
+		}
+		this->CloseFile(uHandle);
+		if(!bSame)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+	Finds the disk that the boot loader started from: one with all its files, byte for byte. The number that the BIOS gives the drive can
+		not be turned into a letter for certain, because the BIOS and the IDE controllers can order the disks differently. If several
+		disks have them, like a USB stick and a disk that TediOS was installed on from it, the one that is in the place of the BIOS number
+		is taken, otherwise the first. Sets cBootDisk. False if there is none.
+*/
+bool SimpleFileSystem::FindBootDisk(const BOOTINFO *pBoot)
+{
+	const uint uPreferred = pBoot->uBootDrive - BOOT_DRIVE_FIRST_DISK;
+	char cFirst = 0;
+	for(uint uIndex = 0; uIndex < this->uDiskCount; uIndex++)
+	{
+		const SFSENUMDISK *pDisk = &this->Disks[uIndex];
+		char sDisk[4] = { (char)pDisk->cIdentifier, ':', '\0', '\0' };
+		if(!pDisk->cIdentifier || pDisk->pMemory || !this->SameAsBootFiles(sDisk, pBoot))
+		{
+			continue;
+		}
+		if(uIndex == uPreferred)
+		{
+			this->cBootDisk = (char)pDisk->cIdentifier;
+			return true;
+		}
+		cFirst = cFirst ? cFirst : (char)pDisk->cIdentifier;
+	}
+	this->cBootDisk = cFirst;
+	return cFirst != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

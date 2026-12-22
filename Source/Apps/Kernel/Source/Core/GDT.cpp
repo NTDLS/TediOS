@@ -96,7 +96,7 @@ static void SetTss(uint uCpu)
 *  finally call GDT_Flush() in our assembler file in order
 *  to tell the processor where the new GDT is and update the
 *  new segment registers */
-bool GDT_Install()
+void GDT_Install()
 {
     /* Setup the GDT pointer and limit */
     gp.limit = (sizeof(struct gdt_entry) * GDT_ENTRIES) - 1;
@@ -131,8 +131,6 @@ bool GDT_Install()
     /* Flush out the old GDT and install the new changes! */
     GDT_Flush();
     TSS_Flush(FIRST_TSS_SELECTOR);
-
-    return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

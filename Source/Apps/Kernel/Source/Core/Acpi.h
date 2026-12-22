@@ -14,11 +14,12 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 namespace Acpi {
-	void Initialize(void);			//Finds the tables. Before paging, which does not map them.
+	bool Initialize(BootStatusMsg bootStatusMsg);			//Finds the tables. Before paging, which does not map them.
 	const byte *FindTable(const char *sSignature); //Like "APIC". NULL if there is none. Only before paging.
 
 	bool StartPowerButton(void);	//False if the system has none that we can use.

@@ -18,74 +18,84 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void BootStatusMsgCallbak(BootMsgSeverity severity, const char *statusMessage)
+{
+    switch (severity) {
+        case BMS_VERBOSE:
+            Console->SetColor(LIGHTGRAY, BLACK);
+            break;
+        case BMS_SUCCESS:
+            Console->SetColor(GREEN, BLACK);
+            break;
+        case BMS_FAIL:
+            Console->SetColor(RED, BLACK);
+          break;
+    }
+
+    printf("%s\n", statusMessage);
+    Console->SetColor(WHITE, BLACK);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//BeginInitText() and EndInitText() must run on the same console, because the position and the scroll count belong to the one that is
+//	current (Console is CurrentTextConsole()). That is so while the kernel starts: only the console of the shell exists, and every step
+//	runs on it. Called from a process with a console of its own, the count would come from another console and OK would land on the
+//	wrong line.
 void BeginInitText(INITSTATTEXT *pIST, const char *sText)
 {
+    memset(pIST, 0, sizeof(*pIST));
+    Console->SetColor(WHITE, BLACK);
+    printf("%s: ", sText);
+    Console->GetXY(&pIST->xyEndOfInit); //Save the X/Y coords where we will print OK/FAIL/HALT.
+    pIST->uScrollCount = Console->GetScrollCount();
+    printf("\n");
+    Console->SetColor(WHITE, BLACK);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+BootStepResult EndInitText(INITSTATTEXT *pIST, BootStepResult result)
+{
+    CONSOLEXY xyReturn;
+
+    Console->GetXY(&xyReturn); //Save the X/Y so we can move back after writing the result.
+    //Where we will write OK/FAIL/HALT. If the screen scrolled since then, the line is higher now, or gone if it scrolled off.
+    const uint uScrolled = Console->GetScrollCount() - pIST->uScrollCount;
+    const bool bVisible = (uScrolled <= pIST->xyEndOfInit.iY);
+    if(bVisible)
+    {
+        Console->GotoXY(pIST->xyEndOfInit.iX, pIST->xyEndOfInit.iY - uScrolled);
+    }
+
+    switch(result)
+    {
+        case BSR_SUCCESS:
+            Console->SetColor(GREEN, BLACK);
+            if(bVisible)
+            {
+                printf("OK\n");
+            }
+            break;
+        case BSR_FAIL:
+            Console->SetColor(RED, BLACK);
+            if(bVisible)
+            {
+                printf("FAIL\n");
+            }
+            break;
+        case BSR_HALT:
+            Console->SetColor(RED, BLACK);
+            printf("HALT\n"); //Also when the line is gone: this is where the start ends.
+            Hang();
+            break;
+    }
+
+    //Move the cursor back to where it was before EndInitText().
+    Console->GotoXY(xyReturn);
     Console->SetColor(WHITE, BLACK);
 
-    printf("Initializing [%s]: ", sText);
-
-    pIST->ibX = 0;
-    pIST->ibY = 0;
-    pIST->iaX = 0;
-    pIST->iaY = 0;
-
-    Console->GetXY(&pIST->ibX, &pIST->ibY); //Save the X/Y coords before we call the passed in Init() proc.
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-void CriticalInitEx(const char *sFile, const char *sProc, uint ulLine, const char *sText, bool bResult)
-{
-	if(!bResult)
-	{
-		BSODEx(sFile, sProc, ulLine, sText);
-	}
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool EndInitText(INITSTATTEXT *pIST, bool bResult)
-{
-	return EndInitText(pIST, bResult, false);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool EndInitText(INITSTATTEXT *pIST, bool bResult, bool bCritical)
-{
-    Console->GetXY(&pIST->iaX, &pIST->iaY); //Save the X/Y coords after we call the passed in Init() proc.
-
-    //If the coords changed, set them back so we can write the OK/FAIL.
-    if(pIST->ibX != pIST->iaX || pIST->ibY != pIST->iaY)
-    {
-        Console->GotoXY(pIST->ibX, pIST->ibY);
-    }
-
-    if(bResult)
-    {
-        Console->SetColor(GREEN, BLACK);
-        printf("OK\n");
-    }
-    else{
-        Console->SetColor(RED, BLACK);
-        printf("Fail\n");
-    }
-
-    //If the coords changed, set them back to where
-    //  they were after the call to the passed in Init() proc.
-    if(pIST->ibX != pIST->iaX || pIST->ibY != pIST->iaY)
-    {
-        Console->GotoXY(pIST->iaX, pIST->iaY);
-    }
-
-    Console->SetColor(WHITE, BLACK);
-
-	if(bCritical && !bResult)
-	{
-		Hang();
-	}
-
-    return bResult;
+    return result;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

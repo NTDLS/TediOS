@@ -45,7 +45,7 @@ CDDrive *CD = NULL;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool CDDrive::Initialize(void)
+bool CDDrive::Initialize(BootStatusMsg bootStatusMsg)
 {
 	this->bPresent = false;
 	this->bChanged = true;
@@ -57,7 +57,18 @@ bool CDDrive::Initialize(void)
 			this->bPresent = !ATA->Disk(uChannel, uDisk) && this->Identify(uChannel, uDisk);
 		}
 	}
-	return this->bPresent;
+
+	if(this->bPresent)
+	{
+        char sText[96];
+        snprintf(sText, sizeof(sText), "CD-ROM assigned to drive %c:.", CD_DISK_LETTER);
+        bootStatusMsg(BMS_VERBOSE, sText);
+	}
+	else {
+        bootStatusMsg(BMS_VERBOSE, "CR-ROM not present.");
+	}
+
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -21,6 +21,7 @@
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -50,7 +51,7 @@ typedef struct _tag_Cache_Piece {
 class DiskCache {
 public:
 	void Initialize(CACHEWRITER Writer); //Off, until Start().
-	const char *Start(void); //Reads System\IOCache.yaml, see IOCacheSettings.h. The error in it, or "".
+	const bool Start(BootStatusMsg bootStatusMsg); //Reads System\IOCache.yaml, see IOCacheSettings.h. The error in it, or "".
 	bool Configure(const SYSIOCACHESETTINGS *pSettings); //Writes what it has first. False if there is no memory: then it is off.
 	void GetInfo(SYSIOCACHEINFO *pOut);
 	bool HasChanges(void);

@@ -16,6 +16,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -24,7 +25,7 @@
 #define IDE_DMA_SECTORS		(IDE_DMA_BYTES / 512)
 
 namespace IDE {
-	void Initialize(void); //Before the first command to a drive.
+	void Initialize(BootStatusMsg bootStatusMsg); //Before the first command to a drive.
 
 	//Waits until the drive on uBase is no longer busy and any bit of uMask is set in its status, 0 for any status.
 	//	False if that took longer than uTimeout milliseconds.

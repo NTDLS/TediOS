@@ -68,7 +68,7 @@ static MUTEX gNetQuestionLock;
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Tells the processor what "syscall" and "sysret" do. It starts syscall_entry with interrupts off, and without the flags that
 //	a process could disturb the kernel with: single steps, the direction of copies, nested tasks and alignment checks.
-void SysCall_InstallCpu(void)
+bool SysCall_InstallCpu()
 {
 	uint uLow, uHigh;
 	__asm__ __volatile__ ("rdmsr" : "=a" (uLow), "=d" (uHigh) : "c" (MSR_EFER));
@@ -80,6 +80,8 @@ void SysCall_InstallCpu(void)
 	WriteMsr(MSR_LSTAR, (uintptr_t)syscall_entry);
 	WriteMsr(MSR_SYSCALL_MASK, FLAG_TRAP | FLAG_INTERRUPTS | FLAG_DIRECTION | FLAG_IO_LEVEL | FLAG_NESTED | FLAG_ALIGNMENT);
 	WriteMsr(MSR_KERNEL_GS, (uintptr_t)GDT_SysCallStack());
+
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -888,8 +890,8 @@ static uintptr_t Dispatch(struct regs *r)
 			RequireOutput(r, uP1, uP2);
 			GetFailedLibrary((char *)uP1, uP2);
 			break;
-		case SYS_SYSTEM_GETBOOTDRIVE:
-			uResult = SFS->BootDrive();
+		case SYS_SYSTEM_GETBOOTDISK:
+			uResult = (uintptr_t)(byte)SFS->BootDisk();
 			break;
 		case SYS_CONSOLE_GETINFO:
 			RequireOutput(r, uP2, sizeof(SYSCONSOLEINFO));

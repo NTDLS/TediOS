@@ -445,7 +445,7 @@ THREAD *Scheduler::CreateThread(const char *sName, void (*pEntry)(void *pArgumen
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Scheduler::Initialize(void)
+bool Scheduler::Initialize(BootStatusMsg bootStatusMsg)
 {
 	memset(gCpus, 0, sizeof(gCpus));
 	memset(&gBootThread, 0, sizeof(gBootThread));
@@ -461,6 +461,7 @@ bool Scheduler::Initialize(void)
 	gCpus[0].pIdle = CreateThread("Idle", IdleThread, NULL, IDLE_STACK_SIZE);
 	if(!gCpus[0].pIdle)
 	{
+	    bootStatusMsg(BMS_FAIL, "Not enough memory for the idle thread.");
 		return false;
 	}
 	gCpus[0].pIdle->uState = THREAD_READY;

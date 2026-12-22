@@ -81,7 +81,7 @@ The shell runs `System\Startup.sh` of the disk that TediOS started from, so the 
 |---|---|
 | `C:` | The first formatted hard disk or USB stick. The others get the letters after `D:` |
 | `D:` | The CD drive, if there is one. It can only be read, and the disc can be replaced at any time |
-| `X:` | A disk in memory that can only be read, with what the boot loader has loaded: the shell |
+| `X:` | A disk in memory that can only be read, with what the boot loader has loaded: the shell. Only there when TediOS starts from a CD, or from a disk that it can not read: not from a disk that has the shell itself, see [Boot](../Kernel/Boot.md#when-there-is-no-x) |
 
 IDE disks come before the disks that are used through the BIOS.
 

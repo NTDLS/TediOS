@@ -31,6 +31,7 @@
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
+#include "../../Source/Core/Startup.h"
 #include "BSOD.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -54,7 +55,7 @@ inline uint DeviceAddress(const volatile void *pMemory)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Paging_Install(void);
+bool Paging_Install(BootStatusMsg bootStatusMsg);
 PAGEENTRY *Paging_KernelSpace(void);	//For the kernel threads.
 
 //Creates the address space of a new process, with zeroed memory for the application and the stack. The heap starts out empty. Returns

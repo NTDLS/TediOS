@@ -916,40 +916,58 @@ const char *Network::SettingsError(void)
 	return gSettingsError;
 }
 
-bool Network::Initialize(void)
+bool Network::Initialize(BootStatusMsg bootStatusMsg)
 {
+    char sText[255];
+
 	memset(&gDevice, 0, sizeof(gDevice));
 	gHaveDevice = Tulip_Probe(&gDevice) || E1000_Probe(&gDevice) || RTL8139_Probe(&gDevice) || NE2000_Probe(&gDevice);
 	if(!gHaveDevice)
 	{
 		Serial->Log("Network: no network card was found.");
-		return false;
+		return true; //This is NOT an error.
 	}
 
 	const byte *pMac = gDevice.uMac;
-	Serial->Log("Network: %s at port 0x%x, MAC %02x:%02x:%02x:%02x:%02x:%02x", gDevice.sName, gDevice.uIOBase,
-		pMac[0], pMac[1], pMac[2], pMac[3], pMac[4], pMac[5]);
+
+	snprintf(sText, sizeof(sText), "Network: %s at port 0x%x, MAC %02x:%02x:%02x:%02x:%02x:%02x",
+	    gDevice.sName, gDevice.uIOBase, pMac[0], pMac[1], pMac[2], pMac[3], pMac[4], pMac[5]);
+
+    bootStatusMsg(BMS_VERBOSE, sText);
+	Serial->Log("%s", sText);
 
 	InitializeTcp();
 	InitializeUdp();
 	gIpId = (ushort)GetTickCount();
 	SYSNETINFO Settings;
 	ReadSettings(&Settings);
+
+	if(*Network::SettingsError())
+	{
+        bootStatusMsg(BMS_FAIL, Network::SettingsError());
+	}
+
 	SetAddress(&Settings); //The answers of DHCP come while the system starts.
 
 	gPolling = (gDevice.uIrq == NO_IRQ || gDevice.uIrq < 3 || gDevice.uIrq > 15 || IRQ_InUse(gDevice.uIrq));
 	gThread = Scheduler::CreateThread("Network", NetworkThread, NULL, 32768);
 	if(!gThread)
 	{
+	    bootStatusMsg(BMS_FAIL, "Could not start the network thread.");
 		Serial->Log("Network: could not start the network thread.");
 		gHaveDevice = false;
 		return false;
 	}
 	if(gPolling)
 	{
-		Serial->Log("Network: no usable interrupt, polling every %d ms.", NET_WAIT_POLLING);
+	    snprintf(sText, sizeof(sText), "Network: no usable interrupt, polling every %d ms.", NET_WAIT_POLLING);
+        bootStatusMsg(BMS_FAIL, sText);
+        Serial->Log("Network: no usable interrupt, polling every %d ms.", NET_WAIT_POLLING);
 	}
 	else{
+        snprintf(sText, sizeof(sText), "IRQ %d.", gDevice.uIrq);
+        bootStatusMsg(BMS_VERBOSE, sText);
+
 		Serial->Log("Network: IRQ %d.", gDevice.uIrq);
 		IRQ_Mask(gDevice.uIrq, true); //Until the thread runs.
 		IRQ_Install_Handler(gDevice.uIrq, NetworkIrq);

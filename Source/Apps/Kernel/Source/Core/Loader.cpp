@@ -495,7 +495,7 @@ static void ReaperThread(void *pArgument)
 	}
 }
 
-bool StartReaper(void)
+bool StartReaper()
 {
 	return Scheduler::CreateThread("Reaper", ReaperThread, NULL, REAPER_STACK_SIZE) != NULL;
 }
