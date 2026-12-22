@@ -62,25 +62,40 @@ static void EntryToInfo(const INDEXENTRY *pEntry, SYSFILEINFO *pOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SimpleFileSystem::Initialize(void)
+bool SimpleFileSystem::Initialize(BootStatusMsg bootStatusMsg)
 {
+    char sDisk[6];
+	char sText[96];
+
 	this->uDiskCount = 0;
 	this->cBootDisk = 0;
 	this->pDirectoryDisk = NULL;
 	this->pMove = NULL;
 	memset(this->Cache, 0, sizeof(this->Cache));
 	this->uCacheUses = 0;
+
 	this->pData = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
-	this->pDirectory = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
-	IOCache = (DiskCache *) calloc(sizeof(DiskCache), 1);
-	if(!this->pData || !this->pDirectory || !IOCache)
+	if(!this->pData)
 	{
+		bootStatusMsg(BMS_FAIL, "Not enough memory for the file system's data buffer.");
 		return false;
 	}
-	IOCache->Initialize(DeviceWrite); //Off until the kernel has read System\IOCache.yaml.
 
-	char sDisks[(SFS_MAX_DISKS * 3) + 1];
-	sDisks[0] = '\0';
+	this->pDirectory = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
+	if(!this->pDirectory)
+	{
+		bootStatusMsg(BMS_FAIL, "Not enough memory for the file system's directory buffer.");
+		return false;
+	}
+
+	IOCache = (DiskCache *) calloc(sizeof(DiskCache), 1);
+	if(!IOCache)
+	{
+		bootStatusMsg(BMS_FAIL, "Not enough memory for the disk cache.");
+		return false;
+	}
+
+	IOCache->Initialize(DeviceWrite); //Off until the kernel has read System\IOCache.yaml.
 
 	//The ATA disks first: they keep their letters when a USB stick is added. BiosDisks only has disks that ATADisks
 	//	does not have.
@@ -91,16 +106,23 @@ bool SimpleFileSystem::Initialize(void)
 			ATADISKINFO *pInfo = ATA->Disk(uChannel, uDisk);
 			if(pInfo)
 			{
-				this->AddDisk(uChannel, uDisk, pInfo->uSectors, sDisks, sizeof(sDisks));
+			    char sCapacity[16];
+
+				this->AddDisk(uChannel, uDisk, pInfo->uSectors, sDisk, sizeof(sDisk));
+                FriendlySize(sCapacity, sizeof(sCapacity), pInfo->uCapacity, 1);
+                snprintf(sText, sizeof(sText), "%s %s %s.", sDisk, sCapacity, pInfo->sModel);
+                bootStatusMsg(BMS_VERBOSE, sText);
 			}
 		}
 	}
+
 	for(uint uDisk = 0; uDisk < BIOSDisks->Count(); uDisk++)
 	{
-		this->AddDisk(SFS_BIOS_CHANNEL, (ushort)uDisk, BIOSDisks->Disk(uDisk)->uSectors, sDisks, sizeof(sDisks));
+	    const BIOSDISKINFO *bdi = BIOSDisks->Disk(uDisk);
+		this->AddDisk(SFS_BIOS_CHANNEL, (ushort)uDisk, bdi->uSectors, sDisk, sizeof(sDisk));
+        snprintf(sText, sizeof(sText), "%s %s (BIOS).", sDisk, bdi->sInterface);
+        bootStatusMsg(BMS_VERBOSE, sText);
 	}
-
-	printf("        (%s)\n", sDisks[0] ? sDisks : "no formatted disks");
 
 	return true;
 }
@@ -108,7 +130,7 @@ bool SimpleFileSystem::Initialize(void)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Adds a disk and mounts it if it is formatted, then adds its letter to sDisks. Nothing if there are SFS_MAX_DISKS.
-void SimpleFileSystem::AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sDisks, uint uMaxDisks)
+void SimpleFileSystem::AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sOutDisk, uint uOutDiskSz)
 {
 	if(this->uDiskCount >= SFS_MAX_DISKS)
 	{
@@ -128,12 +150,7 @@ void SimpleFileSystem::AddDisk(ushort uChannel, ushort uDisk, uint uSectors, cha
 
 	if(this->MountDisk(pDisk))
 	{
-		char sDisk[4];
-		snprintf(sDisk, sizeof(sDisk), "%s%c:", sDisks[0] ? " " : "", pDisk->cIdentifier);
-		if(strlen(sDisks) + strlen(sDisk) < uMaxDisks)
-		{
-			strcat(sDisks, sDisk);
-		}
+		snprintf(sOutDisk, uOutDiskSz, "%c:", pDisk->cIdentifier);
 	}
 }
 

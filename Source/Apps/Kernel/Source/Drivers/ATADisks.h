@@ -4,7 +4,7 @@
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
-
+#include "../../Source/Core/Startup.h"
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define SECTOR_SIZE 			512
@@ -46,11 +46,16 @@
 #define ATA_WRITEL_NO_RETRY 	0x33
 
 #define ATA_READ_DMA			0xC8
-#define ATA_WRITE_DMA			0xCA
-#define ATA_READ_EXT			0x24 //The same as these four, with 48 bits for the sector.
-#define ATA_WRITE_EXT			0x34
-#define ATA_READ_DMA_EXT		0x25
-#define ATA_WRITE_DMA_EXT		0x35
+#define ATA_WRITE_DMA			0xCA
+
+#define ATA_READ_EXT			0x24 //The same as these four, with 48 bits for the sector.
+
+#define ATA_WRITE_EXT			0x34
+
+#define ATA_READ_DMA_EXT		0x25
+
+#define ATA_WRITE_DMA_EXT		0x35
+
 #define ATA_LBA28_SECTORS		0x10000000u //Sectors that 28 bits reach: 128 GB. LBA48 is only used past them.
 //other:
 #define ATA_FORMAT_TRACK		0x50
@@ -100,7 +105,7 @@ public:
 	bool ReadSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount, void *pOutBuffer);
 	bool WriteSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount, const void *pOutBuffer);
 	bool ZeroSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount);
-	bool Initialize(void);
+	bool Initialize(BootStatusMsg bootStatusMsg);
 
 	void GetADI(ATAATTACHEDINFO *pATAADI);
 	void DestroyADI(ATAATTACHEDINFO *pATAADI);

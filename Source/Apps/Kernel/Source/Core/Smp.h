@@ -35,7 +35,7 @@
 
 namespace Smp {
 	bool FindCpus(BootStatusMsg bootStatusMsg);		//After Acpi::Initialize(), before paging.
-	bool DropBiosInterrupts(void);	//After FindCpus(), also before paging.
+	bool DropBiosInterrupts(BootStatusMsg bootStatusMsg);	//After FindCpus(), also before paging.
 	bool EnableApic(void);		//Turns the local APIC of the first CPU on, if it is not yet. False if there is none.
 	uint Start(void);			//Starts the other CPUs, before the first process. Returns how many CPUs run.
 	uint FoundCpus(void);

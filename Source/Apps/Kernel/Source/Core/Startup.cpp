@@ -42,7 +42,7 @@ void BeginInitText(INITSTATTEXT *pIST, const char *sText)
 {
     memset(pIST, 0, sizeof(*pIST));
     Console->SetColor(WHITE, BLACK);
-    printf("Initializing [%s]: ", sText);
+    printf("%s: ", sText);
     Console->GetXY(&pIST->xyEndOfInit); //Save the X/Y coords where we will print OK/FAIL/HALT.
     printf("\n");
     Console->SetColor(WHITE, BLACK);

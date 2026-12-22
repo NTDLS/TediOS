@@ -10,6 +10,7 @@
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
 #include "../../../../Common/SFSFormat.H"
+#include "../../Source/Core/Startup.h"
 
 #include "../Core/BootInfo.h"
 
@@ -85,7 +86,7 @@ typedef struct _tag_File_Handle {
 class SimpleFileSystem {
 
 public:
-	bool Initialize(void);
+	bool Initialize(BootStatusMsg bootStatusMsg);
 	bool CreateBootDisk(const BOOTINFO *pBoot);
 	char BootDisk(void) { return this->cBootDisk; }	//The drive letter that TediOS started from, 0 if not known, see SYS_SYSTEM_GETBOOTDISK.
 	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes);
@@ -140,7 +141,7 @@ private:
 	bool Fail(uint uError);
 
 	//Disks:
-	void AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sDisks, uint uMaxDisks);
+	void AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sOutDisk, uint uOutDiskSz);
 	void BuildSuperBlock(uint uSectors, SUPERBLOCK *pSB);
 	bool MountDisk(SFSENUMDISK *pDisk);
 	void UnmountDisk(SFSENUMDISK *pDisk);

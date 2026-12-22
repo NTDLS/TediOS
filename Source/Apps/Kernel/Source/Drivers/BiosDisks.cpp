@@ -74,7 +74,7 @@ typedef char DRIVEPARAMS_SIZE_CHECK[sizeof(DRIVEPARAMS) == 0x42 ? 1 : -1];
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool BiosDisks::Initialize(void)
+bool BiosDisks::Initialize(BootStatusMsg bootStatusMsg)
 {
 	this->uCount = 0;
 
@@ -136,6 +136,13 @@ bool BiosDisks::Initialize(void)
 			this->pLines[uLine].uLine = NO_LINE;
 			this->pLines[uLine].uUsed = 0;
 		}
+	}
+
+	if(this->uCount > 0)
+	{
+	    char sText[96];
+	    snprintf(sText, sizeof(sText), "%u bios disk%s found.", this->uCount, this->uCount == 1 ? "" : "s");
+		bootStatusMsg(BMS_VERBOSE, sText);
 	}
 
 	return true;

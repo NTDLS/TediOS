@@ -9,6 +9,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.h"
+#include "../../Source/Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -125,7 +126,7 @@
 class PS2Controller {
 public:
 	//Interrupts must be disabled for all of these.
-	bool Initialize(void);				//Also initializes the keyboard and the mouse.
+	bool Initialize(BootStatusMsg bootStatusMsg);				//Also initializes the keyboard and the mouse.
 	bool SendToKeyboard(byte uByte);	//Returns false if it is not accepted.
 	bool SendToMouse(byte uByte);
 	bool ReadAnswer(byte *pOut);		//The next byte from the mouse. Returns false if it takes too long.

@@ -266,7 +266,7 @@ void PS2Controller::WriteSettings(byte uSettings)
 
 
 //The BIOS and boot loader can leave the controller in any state, so do not assume anything.
-bool PS2Controller::Initialize(void)
+bool PS2Controller::Initialize(BootStatusMsg bootStatusMsg)
 {
 	//Nothing may interfere while changing the settings.
 	this->WriteCommand(KC_CMD_DISABLE);
@@ -291,7 +291,8 @@ bool PS2Controller::Initialize(void)
 	{
 		uSettings = (uSettings | K_CB_AUXIRQ) & ~K_CB_AUXDISBLE;
 	}
-	else{
+	else
+	{
 		uSettings |= K_CB_AUXDISBLE; //Nothing would ever read its data.
 	}
 	this->WriteSettings(uSettings);

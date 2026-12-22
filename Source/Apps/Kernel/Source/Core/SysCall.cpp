@@ -68,7 +68,7 @@ static MUTEX gNetQuestionLock;
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Tells the processor what "syscall" and "sysret" do. It starts syscall_entry with interrupts off, and without the flags that
 //	a process could disturb the kernel with: single steps, the direction of copies, nested tasks and alignment checks.
-bool SysCall_InstallCpu(void)
+bool SysCall_InstallCpu()
 {
 	uint uLow, uHigh;
 	__asm__ __volatile__ ("rdmsr" : "=a" (uLow), "=d" (uHigh) : "c" (MSR_EFER));

@@ -179,27 +179,41 @@ bool Smp::FindCpus(BootStatusMsg bootStatusMsg)
 		}
 	}
 
- bootStatusMsg(BMS_FAIL, "Advanced Programmable Interrupt Controller in unavailable.");
-
-
 	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The kernel uses the old interrupt controller (PIC). Some BIOSes use the I/O APIC instead and leave it on, then the timer
 //	also arrives with a vector of the BIOS, which the kernel has no handler for.
-bool Smp::DropBiosInterrupts(void)
+bool Smp::DropBiosInterrupts(BootStatusMsg bootStatusMsg)
 {
 	uint uEax = 1, uEbx, uEcx, uEdx;
 	__asm__ __volatile__ ("cpuid" : "+a" (uEax), "=b" (uEbx), "=c" (uEcx), "=d" (uEdx));
-	if(!(uEdx & (1 << 9)) || !(uEdx & (1 << 5)))
+	if(!(uEdx & (1 << 9)))
 	{
-		return false; //No local APIC, or no MSRs.
+		bootStatusMsg(BMS_FAIL, "The CPU has no local APIC.");
+		return false;
+	}
+	if(!(uEdx & (1 << 5)))
+	{
+		bootStatusMsg(BMS_FAIL, "The CPU has no model specific registers (MSRs).");
+		return false;
 	}
 	uint uBase, uHigh;
 	__asm__ __volatile__ ("rdmsr" : "=a" (uBase), "=d" (uHigh) : "c" (MSR_APIC_BASE));
-	if(!(uBase & MSR_APIC_ENABLED) || (uBase & MSR_APIC_X2) || uHigh != 0)
+	if(!(uBase & MSR_APIC_ENABLED))
 	{
+		bootStatusMsg(BMS_FAIL, "The local APIC is turned off.");
+		return false;
+	}
+	if(uBase & MSR_APIC_X2)
+	{
+		bootStatusMsg(BMS_FAIL, "The local APIC is in x2APIC mode, which is not supported.");
+		return false;
+	}
+	if(uHigh != 0)
+	{
+		bootStatusMsg(BMS_FAIL, "The local APIC is above 4 GB, which is not supported.");
 		return false;
 	}
 

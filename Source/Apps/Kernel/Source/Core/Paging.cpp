@@ -118,10 +118,11 @@ static bool IsLargeMemory(uintptr_t uAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Paging_Install(void)
+bool Paging_Install(BootStatusMsg bootStatusMsg)
 {
 	if(!(pKernelSpace = (PAGEENTRY *)Mem->AllocPage(0)))
 	{
+	    bootStatusMsg(BMS_FAIL, "Not enough memory for the top page table of the kernel.");
 		return false;
 	}
 
@@ -139,6 +140,7 @@ bool Paging_Install(void)
 		PAGEENTRY *pEntry = GetLevelEntry(pKernelSpace, uAddress, bLarge ? PAGE_SHIFT + LEVEL_BITS : PAGE_SHIFT, true);
 		if(!pEntry)
 		{
+		    bootStatusMsg(BMS_FAIL, "Not enough memory for the page tables of the physical memory.");
 			return false;
 		}
 		*pEntry = uAddress | PAGE_PRESENT | PAGE_WRITABLE | (bLarge ? PAGE_LARGE : 0);
@@ -150,7 +152,10 @@ bool Paging_Install(void)
 	{
 		if(!GetEntry(pKernelSpace, uAddress, true))
 		{
-			return false;
+          char sText[96];
+          snprintf(sText, sizeof(sText), "Not enough memory for the page tables, mapped up to 0x%llX.", (unsigned long long)uAddress);
+          bootStatusMsg(BMS_FAIL, sText);
+          return false;
 		}
 	}
 

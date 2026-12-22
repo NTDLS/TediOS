@@ -90,113 +90,118 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		EndInitText(&ist, Mem->Initialize(BootStatusMsgCallbak, pBoot) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
-		BeginInitText(&ist, "Global Descriptor Table");
+		BeginInitText(&ist, "Global Descriptor Table (GDT)");
 		GDT_Install();
 		EndInitText(&ist, BSR_SUCCESS);
 
 		//----------------------------------------------------------------------------------------------
-		BeginInitText(&ist, "Interrupt Descriptor Table");
+		BeginInitText(&ist, "Interrupt Descriptor Table (IDT)");
 		IDT_Install(BootStatusMsgCallbak);
 		EndInitText(&ist, BSR_SUCCESS);
 
 		//----------------------------------------------------------------------------------------------
-		BeginInitText(&ist, "Interrupt Service Routines");
+		BeginInitText(&ist, "Interrupt Service Routines (ISR)");
 		ISR_Install(BootStatusMsgCallbak);
 		EndInitText(&ist, BSR_SUCCESS);
 
 		//----------------------------------------------------------------------------------------------
-		BeginInitText(&ist, "ACPI");
+		BeginInitText(&ist, "Advanced Configuration and Power Interface (ACPI)");
 		EndInitText(&ist, Acpi::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
-		BeginInitText(&ist, "SMP");
+		BeginInitText(&ist, "Symmetric Multi-Processing (SMP)");
 		EndInitText(&ist, Smp::FindCpus(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Symmetric Multi-Processing (SMP)");
+		EndInitText(&ist, Smp::FindCpus(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
-		StartInit("Dropping BIOS interrupts");
-		EndInit(Smp::DropBiosInterrupts(), true);
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Dropping BIOS interrupts");
+		EndInitText(&ist, Smp::DropBiosInterrupts(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Kernel memory paging");
+		EndInitText(&ist, Paging_Install(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Interrupt Request (IRQ)");
+		EndInitText(&ist, IRQ_Install(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "CPU system calls (syscall/sysret)");
+		EndInitText(&ist, SysCall_InstallCpu() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "System timer (IRQ0)");
+		EndInitText(&ist, Timer_Install() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Threads scheduler");
+		EndInitText(&ist, Scheduler::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Virtual consoles");
+		EndInitText(&ist, Consoles::StartSwitching() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Thread reaper");
+		EndInitText(&ist, StartReaper() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Desktops");
+		EndInitText(&ist, Desktops::Initialize() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "PS2 (keyboard and mouse)");
+		KBD = (Keyboard *) calloc(sizeof(Keyboard), 1);
+		bInitResult = PS2->Initialize(BootStatusMsgCallbak);
+		Editor = (LineEditor *) calloc(sizeof(LineEditor), 1);
+		EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_FAIL);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Starting interrupts");
+		EndInitText(&ist, StartInterrupts() ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Advanced Technology Attachment (ATA)");
+		ATA = (ATADisks *) calloc(sizeof(ATADisks), 1);
+		EndInitText(&ist, ATA->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "BIOS disks");
+		BIOSDisks = (BiosDisks *) calloc(sizeof(BiosDisks), 1);
+		EndInitText(&ist, BIOSDisks->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Compact-disk (CD)");
+		if((CD = (CDDrive *) calloc(sizeof(CDDrive), 1)) == NULL)
+		{
+		    EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_HALT);
+		}
+		EndInitText(&ist, CD->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "CD file-system");
+		CDFS = (CDFileSystem *) calloc(sizeof(CDFileSystem), 1);
+		EndInitText(&ist, CDFS != NULL ? BSR_SUCCESS : BSR_FAIL);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "File manager");
+		Files = (FileManager *) calloc(sizeof(FileManager), 1);
+		EndInitText(&ist, Files != NULL ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Simple File System (SFS)");
+		if((SFS = (SimpleFileSystem *) calloc(sizeof(SimpleFileSystem), 1)) == NULL)
+		{
+		    EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_HALT);
+		}
+		EndInitText(&ist, SFS->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
 		/*
-
-		StartInit("Paging");
-		EndInit(Paging_Install(), true);
-
-		StartInit("IRQ");
-		EndInit(IRQ_Install(), true);
-
-		StartInit("CPU");
-		EndInit(SysCall_InstallCpu(), true);
-
-		StartInit("Timer");
-		EndInit(Timer_Install(), true);
-
-		StartInit("Scheduler");
-		EndInit(Scheduler::Initialize(), true);
-
-		StartInit("Consoles");
-		EndInit(Consoles::StartSwitching(), true);
-
-		StartInit("Reaper");
-		EndInit(StartReaper(), true);
-
-		StartInit("Desktops");
-		EndInit(Desktops::Initialize(), true);
-
-		StartInit("Keyboard");
-		KBD = (Keyboard *) calloc(sizeof(Keyboard), 1);
-		bInitResult = PS2->Initialize();
-		Editor = (LineEditor *) calloc(sizeof(LineEditor), 1);
-		EndInit(bInitResult, true);
-
-		StartInit("Starting interrupts");
-		EndInit(StartInterrupts(), true);
-
-		StartInit("ATA");
-		ATA = (ATADisks *) calloc(sizeof(ATADisks), 1);
-		EndInit(ATA->Initialize(), false);
-
-		StartInit("RAM Disk");
-		BIOSDisks = (BiosDisks *) calloc(sizeof(BiosDisks), 1);
-
-		bInitResult = BIOSDisks->Initialize();
-		if(bInitResult)
-		{
-		    uint count = BIOSDisks->Count();
-		    printf(" (%u disk%s)", count, count == 1 ? "" : "s");
-	    }
-		EndInit(bInitResult, true);
-
-		StartInit("CD");
-		EndInit((CD = (CDDrive *) calloc(sizeof(CDDrive), 1)) != NULL, true);
-
-		StartInit("CDFS");
-		EndInit((CDFS = (CDFileSystem *) calloc(sizeof(CDFileSystem), 1)) != NULL, true);
-
-		StartInit("File manager");
-		EndInit((Files = (FileManager *) calloc(sizeof(FileManager), 1)) != NULL, true);
-
-		StartInit("CDROM");
-		if(CD->Initialize())
-		{
-			printf(" (%c:) ", CD_DISK_LETTER);
-		}
-		else{
-			printf(" (no drive) ");
-		}
-		EndInit(true, false);
-
-		StartInit("SFS");
-		SFS = (SimpleFileSystem *) calloc(sizeof(SimpleFileSystem), 1);
-		EndInit(SFS->Initialize(), true);
-
 		StartInit("Boot");
 		EndInit(SFS->CreateBootDisk(pBoot), true);
-
-		//StartInit("xxxxxxxxxxx");
-		//EndInit(xxxxxxxxxxxx(), true);
-
-		//StartInit("xxxxxxxxxxx");
-		//EndInit(xxxxxxxxxxxx(), true);
 
 		//After the boot disk: the start code of the CPUs goes where the boot loader left its information.
 		StartInit("CPU");

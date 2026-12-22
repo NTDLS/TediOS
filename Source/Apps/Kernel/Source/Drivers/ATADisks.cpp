@@ -463,9 +463,10 @@ const char *ATADisks::WordToText(const word *pwData, int iStart, int iEnd)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool ATADisks::Initialize(void)
+bool ATADisks::Initialize(BootStatusMsg bootStatusMsg)
 {
-	IDE::Initialize(); //Also for CDDrive, which starts after this.
+	IDE::Initialize(bootStatusMsg); //Also for CDDrive, which starts after this.
+
 	memset(&this->ADI, 0, sizeof(ATAATTACHEDINFO));
 	this->ADI.uMaxChannels = 2;
 	this->ADI.Channel = (ATACHANNELINFO *) calloc(sizeof(ATACHANNELINFO), this->ADI.uMaxChannels);
@@ -493,7 +494,7 @@ bool ATADisks::Initialize(void)
         outportb(0x1F6, 0xB0); // use 0xB0 to test the slave drive on the controller
         Sleep(10); //Need to sleep 1/100th of a second.
         if(inportb(0x1F7) &0x40) // read the status port, see if the busy bit is set
-		{			
+		{
 			this->ADI.Channel[0].uMaxDisks++;
 			if(this->GetDiskInfo(0, 1, &this->ADI.Channel[0].Disk[1]))
 			{

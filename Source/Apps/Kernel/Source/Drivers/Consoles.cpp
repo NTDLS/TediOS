@@ -467,7 +467,7 @@ static void SwitchThread(void *pArgument)
 	}
 }
 
-bool Consoles::StartSwitching(void)
+bool Consoles::StartSwitching()
 {
 	return Scheduler::CreateThread("Consoles", SwitchThread, NULL, SWITCH_STACK_SIZE) != NULL;
 }

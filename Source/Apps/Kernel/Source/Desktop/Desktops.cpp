@@ -671,7 +671,7 @@ static void InputThread(void *pArgument)
 	}
 }
 
-bool Desktops::Initialize(void)
+bool Desktops::Initialize()
 {
 	return Scheduler::CreateThread("Desktops", InputThread, NULL, INPUT_STACK_SIZE) != NULL;
 }
