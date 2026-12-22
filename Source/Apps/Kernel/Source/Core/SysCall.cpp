@@ -81,18 +81,22 @@ bool SysCall_InstallCpu()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Through a copy: the memory of a process must not be used with the KLOCK of the memory manager.
 static void GetMemoryInfo(SYSMEMORYINFO *pOut)
 {
 	MEMORYMANAGERPAGES Pages;
+	SYSMEMORYINFO Info;
+	memset(&Info, 0, sizeof(Info));
 
-	Mem->GetPhysicalInfo(&pOut->Physical);
-	Mem->GetStatusInfo(&pOut->Status);
+	Mem->GetPhysicalInfo(&Info.Physical);
+	Mem->GetStatusInfo(&Info.Status);
 	Mem->GetPageInfo(&Pages);
 
-	pOut->uPageCount = Pages.uCount - Pages.uHardware;
-	pOut->uManagerPages = Pages.uManagerPages;
-	pOut->uUsedPages = Pages.uUsed;
-	pOut->uPageSize = Pages.uSize;
+	Info.uPageCount = Pages.uCount - Pages.uHardware;
+	Info.uManagerPages = Pages.uManagerPages;
+	Info.uUsedPages = Pages.uUsed;
+	Info.uPageSize = Pages.uSize;
+	memcpy(pOut, &Info, sizeof(Info));
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -145,6 +149,7 @@ static bool GetSFSDisk(const char *sPath, SYSSFSDISKINFO *pOut)
 
 static bool GetConsoleInfo(uint uId, SYSCONSOLEINFO *pOut)
 {
+	MutexGuard Guard(&gDisplayLock);
 	VCONSOLE *pConsole = Consoles::FindHosted(uId);
 	if(!pConsole)
 	{
@@ -185,6 +190,7 @@ static void RequireOutput(struct regs *r, uintptr_t uAddress, uintptr_t uBytes)
 	}
 }
 
+//With gDisplayLock.
 static bool DrawGraphics(struct regs *r, uintptr_t uAddress)
 {
 	GRAPHICSIMAGE Image;
@@ -255,6 +261,50 @@ static bool MoveDiskBlocks(struct regs *r, const char *sPath, uintptr_t uAddress
 	return bResult;
 }
 
+//The system calls that start a process. The texts are copied first: another thread of the process can change them or free their memory, and it
+//	may only crash for that where nothing is allocated or half done.
+static uint StartProcess(struct regs *r)
+{
+	char sPath[APPLICATION_MAX_PATH];
+	char sArguments[APPLICATION_MAX_ARGUMENTS];
+	RequireText(r, r->rsi);
+	RequireText(r, r->rdx);
+	strncpy(sPath, (const char *)r->rsi, sizeof(sPath) - 1);
+	sPath[sizeof(sPath) - 1] = '\0';
+	strncpy(sArguments, (const char *)r->rdx, sizeof(sArguments) - 1);
+	sArguments[sizeof(sArguments) - 1] = '\0';
+
+	if(r->rax == SYS_PROCESS_RUN)
+	{
+		RequireOutput(r, r->r10, sizeof(int));
+		return RunApplication(sPath, sArguments, (int *)r->r10);
+	}
+	if(r->rax == SYS_PIPE_START)
+	{
+		RequireOutput(r, r->r9, sizeof(uint));
+		if(r->r8 > PIPE_MAX_INPUT)
+		{
+			return PROCESS_NO_MEMORY;
+		}
+		if(r->r8)
+		{
+			RequireInput(r, r->r10, r->r8);
+		}
+		return Pipes::Start(sPath, sArguments, (const void *)r->r10, r->r8, (uint *)r->r9);
+	}
+
+	RequireOutput(r, r->r10, sizeof(uint));
+	SYSCONSOLESTART Options;
+	const bool bHosted = r->rax == SYS_CONSOLE_START;
+	const bool bOptions = bHosted && r->r8;
+	if(bOptions)
+	{
+		RequireInput(r, r->r8, sizeof(SYSCONSOLESTART));
+		memcpy(&Options, (const void *)r->r8, sizeof(SYSCONSOLESTART));
+	}
+	return StartApplication(sPath, sArguments, (uint *)r->r10, bHosted, bOptions ? &Options : NULL);
+}
+
 static uint CreateWindow(struct regs *r, uintptr_t uAddress)
 {
 	WINDOWCREATE Create;
@@ -270,38 +320,46 @@ static uint CreateWindow(struct regs *r, uintptr_t uAddress)
 */
 static uintptr_t Dispatch(struct regs *r);
 
-//The system calls for files and disks. They have gStorageLock and not the kernel lock, see FileManager.h.
+//The system calls for files and disks. They have gStorageLock, see FileManager.h.
 static bool IsStorageCall(uintptr_t uCall)
 {
 	return uCall >= SYS_ATA_GETCHANNELCOUNT && uCall <= SYS_DIR_READ;
 }
 
-//The system calls for the network. They have gNetworkLock and not the kernel lock, see Network.h.
+//The system calls for the network. They have gNetworkLock, see Network.h.
 static bool IsNetworkCall(uintptr_t uCall)
 {
 	return uCall >= SYS_NET_GETINFO && uCall <= SYS_NET_UDP_RECEIVE;
 }
 
-//For the log (Scroll Lock): how often each system call ran, and how long it waited for its lock. Changed with that lock.
-static uint gCalls[256];
+//For the log (Scroll Lock): how often each system call ran, and how long it waited for locks. Several CPUs count at once.
+static volatile uint gCalls[256];
 static ui64 gWaited[256];		//Microseconds.
-static ui64 gWaitedKernel;
-static ui64 gWaitedStorage;
-static ui64 gWaitedNetwork;
 
-//Counts a call that has its lock now, and asked for it at uAsked.
-static void CountCall(uint uCall, ui64 uAsked, ui64 *pTotal)
+static void CountCall(uint uCall, ui64 uWaited)
 {
-	const ui64 uWaited = GetMicroseconds() - uAsked;
-	gCalls[uCall & 255]++;
-	gWaited[uCall & 255] += uWaited;
-	*pTotal += uWaited;
+	(void)AtomicAdd(&gCalls[uCall & 255], 1);
+	if(uWaited)
+	{
+		(void)__atomic_fetch_add(&gWaited[uCall & 255], uWaited, __ATOMIC_RELAXED);
+	}
 }
 
 void SysCall_DumpStats(void)
 {
-	Serial->Log("System calls that waited: %llu us for the kernel lock, %llu us for the storage lock, %llu us for the network lock:", gWaitedKernel, gWaitedStorage,
-		gWaitedNetwork);
+	const struct {
+		const char *sName;
+		const MUTEX *pLock;
+	} Locks[] = {
+		{ "storage", &gStorageLock }, { "network", &gNetworkLock }, { "network question", &gNetQuestionLock }, { "display", &gDisplayLock },
+		{ "pipes", &gPipesLock }
+	};
+	for(uint uLock = 0; uLock < sizeof(Locks) / sizeof(Locks[0]); uLock++)
+	{
+		Serial->Log("Lock \"%s\": threads waited %u times for it, %llu us together.", Locks[uLock].sName, Locks[uLock].pLock->uWaits,
+			Locks[uLock].pLock->uWaited);
+	}
+	Serial->Log("System calls that waited for locks:");
 	bool bShown[256] = { false };
 	for(uint uRank = 0; uRank < 12; uRank++)
 	{
@@ -319,16 +377,15 @@ void SysCall_DumpStats(void)
 		}
 		bShown[iBest] = true;
 		Serial->Log("  call %d (%s): %u times, waited %llu us, %llu us each.", iBest,
-			IsStorageCall(iBest) ? "storage" : IsNetworkCall(iBest) ? "network" : "kernel", gCalls[iBest],
+			IsStorageCall(iBest) ? "storage" : IsNetworkCall(iBest) ? "network" : "other", gCalls[iBest],
 			gWaited[iBest], gWaited[iBest] / gCalls[iBest]);
 	}
 }
 
 extern "C" void SysCall_Handler(struct regs *r)
 {
-	//Calls that only read a value run without a lock, so that a process that asks often, like for CTRL+C in a loop, does not have to
-	//	wait for another CPU in the kernel each time. Those for files and disks have gStorageLock, those for the network gNetworkLock, and all others the kernel lock.
-	bool bKernel = false; //Has the kernel lock, which only the calls below do not need.
+	//No system call has the kernel lock: each takes the locks of what it uses, see Locks.h. The first ones here only read a value.
+	Scheduler::Current()->bInterrupted = false; //CTRL+C from here on also ends a wait that starts after it. What came before is in KillCommand().
 	switch(r->rax)
 	{
 		case SYS_KBD_GETBREAK:
@@ -354,29 +411,23 @@ extern "C" void SysCall_Handler(struct regs *r)
 			r->rax = Files->LastError(); //Of this thread.
 			break;
 		default:
-			if(!IsStorageCall(r->rax) && !IsNetworkCall(r->rax))
-			{
-				const ui64 uAsked = GetMicroseconds();
-				Bkl::Enter();
-				bKernel = true;
-				CountCall((uint)r->rax, uAsked, &gWaitedKernel);
-			}
+		{
+			const uint uCall = (uint)r->rax;
+			const ui64 uBefore = Scheduler::Current()->uMutexWaited;
 			r->rax = Dispatch(r);
+			CountCall(uCall, Scheduler::Current()->uMutexWaited - uBefore);
 			break;
+		}
 	}
 
 	//A thread that was woken meanwhile can run now, on the way back to the process.
 	Scheduler::ReturnToProcess();
 	EndIfKilled();
-	if(bKernel)
-	{
-		Bkl::Leave();
-	}
 	Bkl::AssertFree("a system call");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The system calls that need a lock: SysCall_Handler() took the kernel lock, except for the ones for files and disks.
+//The system calls that can need a lock. This takes the ones of files, disks and the network, for the others the functions that it calls do.
 static uintptr_t Dispatch(struct regs *r)
 {
 	const uintptr_t uP1 = r->rsi;
@@ -397,19 +448,15 @@ static uintptr_t Dispatch(struct regs *r)
 	const bool bQuestion = (r->rax == SYS_NET_CONFIGURE || r->rax == SYS_NET_PING || r->rax == SYS_NET_RESOLVE);
 	if(bStorage)
 	{
-		const ui64 uAsked = GetMicroseconds();
 		Scheduler::Lock(&gStorageLock);
-		CountCall((uint)r->rax, uAsked, &gWaitedStorage);
 	}
 	else if(bNetwork)
 	{
-		const ui64 uAsked = GetMicroseconds();
 		if(bQuestion)
 		{
 			Scheduler::Lock(&gNetQuestionLock); //First: a call that waits for its answer has this one, and not the other.
 		}
 		Scheduler::Lock(&gNetworkLock);
-		CountCall((uint)r->rax, uAsked, &gWaitedNetwork);
 	}
 	else if((r->rax == SYS_WINDOW_DESTROY || r->rax == SYS_WINDOW_SETBOUNDS) && CurrentProcess()->uLiveThreads > 1)
 	{
@@ -483,40 +530,34 @@ static uintptr_t Dispatch(struct regs *r)
 		//Graphics:
 		case SYS_GRAPHICS_GETMODE:
 			RequireOutput(r, uP2, sizeof(GRAPHICSMODE));
+		{
+			MutexGuard Guard(&gDisplayLock);
 			uResult = Graphics->GetMode(uP1, (GRAPHICSMODE *)uP2);
 			break;
+		}
 		case SYS_GRAPHICS_START:
-			if(Consoles::CanUseGraphics() && Consoles::WaitForGraphics())
-			{
-				//Its text continues in memory while it is in graphics mode.
-				Console->Detach();
-				uResult = Graphics->Start(uP1, uP2);
-				GRAPHICSMODE Mode;
-				if(uResult)
-				{
-					Consoles::GraphicsStarted(uP1, uP2);
-				}
-				else if(!Graphics->GetCurrentMode(&Mode))
-				{
-					Consoles::Current()->uGraphicsWidth = 0;
-					Console->Attach();
-					if(Consoles::Current()->bHosted)
-					{
-						Consoles::ShowHome(Consoles::Current());
-					}
-				}
-			}
+			uResult = Consoles::StartGraphics(uP1, uP2);
 			break;
 		case SYS_GRAPHICS_STOP:
+		{
+			MutexGuard Guard(&gDisplayLock);
 			Graphics->Stop();
 			break;
+		}
 		case SYS_GRAPHICS_DRAW:
-			uResult = Consoles::WaitForFront() && DrawGraphics(r, uP1);
+			if(Consoles::LockFront())
+			{
+				uResult = DrawGraphics(r, uP1);
+				Scheduler::Unlock(&gDisplayLock);
+			}
 			break;
 		case SYS_GRAPHICS_GETFONT:
+		{
 			RequireOutput(r, uP1, GRAPHICS_FONT_BYTES);
+			MutexGuard Guard(&gDisplayLock);
 			uResult = Graphics->GetFont((void *)uP1);
 			break;
+		}
 
 		//Desktops and windows:
 		case SYS_DESKTOP_CREATE:
@@ -597,10 +638,11 @@ static uintptr_t Dispatch(struct regs *r)
 
 		//Mouse:
 		case SYS_MOUSE_SHOWPOINTER:
-			uResult = Mouse->IsPresent() && Consoles::WaitForFront();
+			uResult = Mouse->IsPresent() && Consoles::LockFront();
 			if(uResult)
 			{
 				Graphics->ShowPointer(uP1 != 0);
+				Scheduler::Unlock(&gDisplayLock);
 			}
 			break;
 		case SYS_MOUSE_GETEVENT:
@@ -608,8 +650,11 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Mouse->GetEvent((MOUSEEVENT *)uP1);
 			break;
 		case SYS_MOUSE_CAPTURE:
+		{
+			MutexGuard Guard(&gDisplayLock);
 			uResult = Mouse->Capture(uP1 != 0);
 			break;
+		}
 		case SYS_MOUSE_GETMOTION:
 			RequireOutput(r, uP1, sizeof(MOUSEMOTION));
 			uResult = Mouse->GetMotion((MOUSEMOTION *)uP1);
@@ -818,10 +863,10 @@ static uintptr_t Dispatch(struct regs *r)
 
 		//Processes:
 		case SYS_PROCESS_RUN:
-			RequireText(r, uP1);
-			RequireText(r, uP2);
-			RequireOutput(r, uP3, sizeof(int));
-			uResult = RunApplication((const char *)uP1, (const char *)uP2, (int *)uP3);
+		case SYS_PROCESS_START:
+		case SYS_CONSOLE_START:
+		case SYS_PIPE_START:
+			uResult = StartProcess(r);
 			break;
 		case SYS_PROCESS_GETARGUMENTS:
 			RequireOutput(r, uP1, uP2);
@@ -924,33 +969,6 @@ static uintptr_t Dispatch(struct regs *r)
 			RequireText(r, uP1);
 			uResult = SetProcessDirectory((const char *)uP1);
 			break;
-		case SYS_PROCESS_START:
-		case SYS_CONSOLE_START:
-			RequireText(r, uP1);
-			RequireText(r, uP2);
-			RequireOutput(r, uP3, sizeof(uint));
-			if(r->rax == SYS_CONSOLE_START && uP4)
-			{
-				RequireInput(r, uP4, sizeof(SYSCONSOLESTART));
-			}
-			uResult = StartApplication((const char *)uP1, (const char *)uP2, (uint *)uP3, r->rax == SYS_CONSOLE_START,
-				(r->rax == SYS_CONSOLE_START) ? (const SYSCONSOLESTART *)uP4 : NULL);
-			break;
-		case SYS_PIPE_START:
-			RequireText(r, uP1);
-			RequireText(r, uP2);
-			RequireOutput(r, uP5, sizeof(uint));
-			if(uP4 > PIPE_MAX_INPUT)
-			{
-				uResult = PROCESS_NO_MEMORY;
-				break;
-			}
-			if(uP4)
-			{
-				RequireInput(r, uP3, uP4);
-			}
-			uResult = Pipes::Start((const char *)uP1, (const char *)uP2, (const void *)uP3, uP4, (uint *)uP5);
-			break;
 		case SYS_PIPE_READ:
 			RequireOutput(r, uP2, uP3);
 			uResult = Pipes::Read(uP1, (void *)uP2, uP3, uP4);
@@ -972,6 +990,7 @@ static uintptr_t Dispatch(struct regs *r)
 			{
 				RequireOutput(r, uP1, uMaxCount * sizeof(LIBRARYINFO));
 			}
+			MutexGuard Guard(&gStorageLock);
 			uResult = Libraries::List((LIBRARYINFO *)uP1, uMaxCount);
 			break;
 		}
@@ -988,6 +1007,7 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_CONSOLE_READ:
 		{
+			MutexGuard Guard(&gDisplayLock);
 			VCONSOLE *pConsole = Consoles::FindHosted(uP1);
 			SYSSCREENINFO Info;
 			if(pConsole && uP3 <= CONSOLE_HISTORY_LINES + TEXT_MAX_CELLS) //The size can not overflow.
@@ -1001,12 +1021,15 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_CONSOLE_SENDKEY:
 		{
 			RequireInput(r, uP2, sizeof(KEYPRESS));
+			const KEYPRESS Key = *(const KEYPRESS *)uP2; //SendKey() has a KLOCK.
+			MutexGuard Guard(&gDisplayLock);
 			VCONSOLE *pConsole = Consoles::FindHosted(uP1);
-			uResult = pConsole && Consoles::SendKey(pConsole, (const KEYPRESS *)uP2);
+			uResult = pConsole && Consoles::SendKey(pConsole, &Key);
 			break;
 		}
 		case SYS_CONSOLE_BREAK:
 		{
+			MutexGuard Guard(&gDisplayLock);
 			VCONSOLE *pConsole = Consoles::FindHosted(uP1);
 			if(pConsole)
 			{
@@ -1035,7 +1058,14 @@ static uintptr_t Dispatch(struct regs *r)
 			{
 				RequireOutput(r, uP1, uMaxCount * sizeof(PROCESSINFO));
 			}
-			uResult = ListProcesses((PROCESSINFO *)uP1, uMaxCount);
+			//Through a copy, because the list has a KLOCK.
+			PROCESSINFO *pList = uMaxCount ? (PROCESSINFO *)malloc(uMaxCount * sizeof(PROCESSINFO)) : NULL;
+			uResult = ListProcesses(pList, pList ? uMaxCount : 0);
+			if(pList)
+			{
+				memcpy((void *)uP1, pList, ((uResult < uMaxCount) ? uResult : uMaxCount) * sizeof(PROCESSINFO));
+				free(pList);
+			}
 			break;
 		}
 		case SYS_RANDOM_GET:
