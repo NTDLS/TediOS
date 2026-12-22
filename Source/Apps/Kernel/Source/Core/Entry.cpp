@@ -113,8 +113,8 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		EndInitText(&ist, Smp::FindCpus(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
-		BeginInitText(&ist, "Symmetric Multi-Processing (SMP)");
-		EndInitText(&ist, Smp::FindCpus(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+		//Only reads and displays them for now: the PIC still does the work. Also before paging, which does not map the tables.
+		BeginInitText(&ist, "I/O APIC");
 
 		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Dropping BIOS interrupts");
