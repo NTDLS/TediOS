@@ -13,6 +13,7 @@
 #include "Acpi.h"
 #include "GDT.H"
 #include "IDT.H"
+#include "Locks.h"
 #include "Paging.H"
 #include "Scheduler.h"
 #include "Processor.h"
@@ -534,12 +535,15 @@ void Smp::FlushOthers(void)
 	{
 		return;
 	}
+	//One at a time, and not while a CPU is in the BIOS, where it does not answer: CallBIOS() has this lock too. A CPU that waits for it answers.
+	Bkl::Enter();
 	gFlushesLeft = uOthers;
 	SendIpi(0, ICR_OTHERS | ICR_FIXED | ICR_ASSERT | APIC_FLUSH_VECTOR);
 	while(gFlushesLeft > 0)
 	{
 		__asm__ __volatile__ ("pause");
 	}
+	Bkl::Leave();
 }
 
 void Smp::HoldInterrupts(bool bHold)
