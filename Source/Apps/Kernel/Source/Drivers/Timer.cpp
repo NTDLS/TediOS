@@ -188,7 +188,7 @@ bool Timer_Install(void)
 		}
 	}
 
-	IRQ_Install_Handler(0, TimerHandler);
+	IRQ_Install_Handler(0, TimerHandler, false); //The scheduler and the keyboard have their own locks.
 	return true;
 }
 
