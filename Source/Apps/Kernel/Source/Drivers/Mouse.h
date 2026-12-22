@@ -33,13 +33,13 @@ public:
 	//	gets the movement itself.
 	bool Capture(bool bCapture);				//For the current process. Returns false if it is not possible.
 	bool GetMotion(MOUSEMOTION *pOut);			//Since the last time. False if the current process has not captured it.
-	void EndCapture(void);						//Another process gets the mouse.
+	void EndCapture(void);						//Another process gets the mouse. This and Capture() with gDisplayLock.
 	uint Captor(void) { return this->uCaptor; }	//The process that captured it, 0 for none.
 
 	bool HasEvent(void) { return this->uEvents > 0; }
 
-	void HandleByte(byte uByte);				//Called by the interrupt, for every byte from the mouse.
-	//From a mouse that knows where it is, like the one of Hyper-V. With interrupts off.
+	void HandleByte(byte uByte);				//Called by the interrupt, for every byte from the mouse. With gInputLock.
+	//From a mouse that knows where it is, like the one of Hyper-V.
 	void HandlePosition(uint uX, uint uY, byte uButtons, int iWheel);
 
 private:

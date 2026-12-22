@@ -97,16 +97,15 @@ bool Mouse::Initialize(void)
 
 void Mouse::Start(uint uWidth, uint uHeight)
 {
-	this->bActive = false; //The interrupt does not change anything now.
-
+	const uint uFlags = KLock_Acquire(&gInputLock);
 	this->iWidth = uWidth;
 	this->iHeight = uHeight;
 	this->iX = uWidth / 2;
 	this->iY = uHeight / 2;
 	this->uEvents = 0;
 	Graphics->MovePointer(this->iX, this->iY);
-
 	this->bActive = true;
+	KLock_Release(&gInputLock, uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -114,10 +113,12 @@ void Mouse::Start(uint uWidth, uint uHeight)
 
 void Mouse::Stop(void)
 {
+	const uint uFlags = KLock_Acquire(&gInputLock);
 	this->uCaptor = 0;
-	VMBus::SetWanted(&gMouseService, true);
 	this->bActive = false;
 	this->uEvents = 0;
+	KLock_Release(&gInputLock, uFlags);
+	VMBus::SetWanted(&gMouseService, true);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -125,14 +126,20 @@ void Mouse::Stop(void)
 
 bool Mouse::GetEvent(MOUSEEVENT *pOut)
 {
-	return Consoles::IsFront() && this->TakeEvent(pOut);
+	MOUSEEVENT Event; //The memory of a process must not be used with a KLOCK.
+	if(!Consoles::IsFront() || !this->TakeEvent(&Event))
+	{
+		return false;
+	}
+	memcpy(pOut, &Event, sizeof(MOUSEEVENT));
+	return true;
 }
 
 bool Mouse::TakeEvent(MOUSEEVENT *pOut)
 {
 	bool bResult = false;
 
-	StopInterrupts(); //The next event could arrive in the middle of this.
+	const uint uFlags = KLock_Acquire(&gInputLock); //The next event could arrive in the middle of this.
 	if(this->uEvents > 0)
 	{
 		memcpy(pOut, &this->Events[0], sizeof(MOUSEEVENT));
@@ -143,7 +150,7 @@ bool Mouse::TakeEvent(MOUSEEVENT *pOut)
 		}
 		bResult = true;
 	}
-	StartInterrupts();
+	KLock_Release(&gInputLock, uFlags);
 
 	return bResult;
 }
@@ -171,9 +178,11 @@ bool Mouse::Capture(bool bCapture)
 		this->EndCapture();
 		this->bPointerBefore = Graphics->IsPointerShown();
 		Graphics->ShowPointer(false);
+		const uint uFlags = KLock_Acquire(&gInputLock);
 		this->iMotionX = 0;
 		this->iMotionY = 0;
 		this->uCaptor = uProcessId;
+		KLock_Release(&gInputLock, uFlags);
 		VMBus::SetWanted(&gMouseService, false); //It sends positions, the PS/2 mouse movements.
 	}
 	return true;
@@ -191,13 +200,19 @@ void Mouse::EndCapture(void)
 
 bool Mouse::GetMotion(MOUSEMOTION *pOut)
 {
+	MOUSEMOTION Motion;
+	memset(&Motion, 0, sizeof(Motion));
+	const uint uFlags = KLock_Acquire(&gInputLock);
 	const bool bResult = this->uCaptor && this->uCaptor == CurrentProcessId();
-	StopInterrupts();
-	pOut->iX = bResult ? this->iMotionX : 0;
-	pOut->iY = bResult ? this->iMotionY : 0;
-	this->iMotionX = 0;
-	this->iMotionY = 0;
-	StartInterrupts();
+	if(bResult)
+	{
+		Motion.iX = this->iMotionX;
+		Motion.iY = this->iMotionY;
+		this->iMotionX = 0;
+		this->iMotionY = 0;
+	}
+	KLock_Release(&gInputLock, uFlags);
+	memcpy(pOut, &Motion, sizeof(Motion));
 	return bResult;
 }
 
@@ -240,7 +255,7 @@ static int Limit(int iValue, int iMax)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-//Interrupts are off.
+//With gInputLock.
 void Mouse::HandlePacket(void)
 {
 	const byte uFlags = this->uPacket[0];
@@ -264,13 +279,15 @@ void Mouse::HandlePacket(void)
 
 void Mouse::HandlePosition(uint uX, uint uY, byte uButtons, int iWheel)
 {
+	const uint uFlags = KLock_Acquire(&gInputLock);
 	this->bPresent = true;
 	const bool bMove = !this->uCaptor; //While it is captured, the last positions can still arrive.
 	this->Update(bMove ? (int)(uX * (this->iWidth - 1) / MOUSE_MAX_POSITION) : this->iX,
 		bMove ? (int)(uY * (this->iHeight - 1) / MOUSE_MAX_POSITION) : this->iY, uButtons & PACKET_BUTTONS, iWheel);
+	KLock_Release(&gInputLock, uFlags);
 }
 
-//Moves the pointer, and remembers what happened for the process.
+//Moves the pointer, and remembers what happened for the process. With gInputLock.
 void Mouse::Update(int iNewX, int iNewY, ushort uNewButtons, int iWheel)
 {
 	const ushort uChanged = uNewButtons ^ this->uButtons;
