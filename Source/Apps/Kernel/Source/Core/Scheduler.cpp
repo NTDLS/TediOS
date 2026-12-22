@@ -13,6 +13,7 @@
 #include "BSOD.h"
 #include "GDT.H"
 #include "Loader.H"
+#include "Locks.h"
 #include "MemoryManager.h"
 #include "Paging.H"
 #include "Processor.h"
@@ -36,7 +37,7 @@ typedef struct _tag_Ready_Queue {
 static PERCPU gCpus[MAX_CPUS];
 static THREAD gBootThread;
 static THREAD *gAllThreads;
-static SPINLOCK gAllLock;
+static KLOCK gAllLock;
 static bool gRunning;
 static WAITQUEUE gSleepQueue;		//Nobody wakes it, only the timeouts.
 static bool gAlarmSet;				//Smp::SetAlarm() was called for gAlarmTime, and that has not come yet.
@@ -388,12 +389,10 @@ static void IdleThread(void *pArgument)
 
 static void AddToAll(THREAD *pThread)
 {
-	const uint uFlags = Irq_Save();
-	Spin_Acquire(&gAllLock);
+	const uint uFlags = KLock_Acquire(&gAllLock);
 	pThread->pNextOfAll = gAllThreads;
 	gAllThreads = pThread;
-	Spin_Release(&gAllLock);
-	Irq_Restore(uFlags);
+	KLock_Release(&gAllLock, uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -448,6 +447,7 @@ THREAD *Scheduler::CreateThread(const char *sName, void (*pEntry)(void *pArgumen
 bool Scheduler::Initialize(BootStatusMsg bootStatusMsg)
 {
 	memset(gCpus, 0, sizeof(gCpus));
+	KLock_Init(&gAllLock, "threads", LOCK_RANK_THREADS);
 	memset(&gBootThread, 0, sizeof(gBootThread));
 	gBootThread.sName = "Boot";
 	gBootThread.uId = gNextThreadId++;
@@ -717,8 +717,7 @@ void Scheduler::FreeThread(THREAD *pThread)
 		BSOD("A thread was freed while it could still run.");
 	}
 
-	const uint uFlags = Irq_Save();
-	Spin_Acquire(&gAllLock);
+	const uint uFlags = KLock_Acquire(&gAllLock);
 	for(THREAD **ppLink = &gAllThreads; *ppLink; ppLink = &(*ppLink)->pNextOfAll)
 	{
 		if(*ppLink == pThread)
@@ -727,8 +726,7 @@ void Scheduler::FreeThread(THREAD *pThread)
 			break;
 		}
 	}
-	Spin_Release(&gAllLock);
-	Irq_Restore(uFlags);
+	KLock_Release(&gAllLock, uFlags);
 
 	free(pThread->pStack);
 	free(pThread);
@@ -742,6 +740,14 @@ void Scheduler::DumpThreads(void)
 	const uint uFlags = Irq_Save();
 	const uint uNow = GetTickCount();
 	Serial->Log("Threads at %u ms, %u CPUs, current %s:", uNow, CpuCount(), Current()->sName);
+	for(uint uCpu = 0; uCpu < MAX_CPUS; uCpu++)
+	{
+		if(gCpus[uCpu].bOnline)
+		{
+			Serial->Log("  CPU %u (APIC id %u): %u interrupts.", uCpu, gCpus[uCpu].uApicId, gCpus[uCpu].uInterruptTotal);
+		}
+	}
+	KLock_Dump();
 	for(THREAD *pThread = gAllThreads; pThread; pThread = pThread->pNextOfAll)
 	{
 		char sSysCall[16] = "-";

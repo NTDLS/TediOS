@@ -47,6 +47,7 @@
 #include "../../../../Common/SysCall.H" //WAIT_FOREVER
 #include "../../Source/Core/Startup.h"
 
+#include "Locks.h"
 #include "Paging.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -127,6 +128,10 @@ typedef struct _tag_Per_Cpu {
 	volatile bool bSwitchWanted; //A thread waits for this CPU: switch at the next safe point.
 	volatile bool bKicked;		//Another CPU woke it, and it did not look for work yet.
 	volatile uint uInterruptDepth;
+	uint uInterruptTotal;		//How many interrupts this CPU took, and how many of each vector. Only this CPU changes them.
+	uint uVectors[256];
+	uint uLocksHeld;			//The KLOCKs that this CPU holds, the last one taken last, see Locks.h.
+	void *pLocks[8];
 	uint uSliceStart;			//When the current thread started running.
 	char sIdleName[12];
 } PERCPU;

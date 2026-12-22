@@ -9,6 +9,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | [Boot](Boot.md) | From the BIOS to the kernel: CD, hard disk and USB stick |
 | [Libraries](Libraries.md) | The files of applications and libraries, and how processes share libraries |
 | [Scheduler](Scheduler-Design.md) | Threads, processes, waiting, and several CPUs |
+| [Kernel on every CPU](Multi-CPU-Kernel-Design.md) | Design: locks, the big kernel lock, and spreading the interrupts |
 | [Simple File System](SFS-Format.md) | The format of the disks |
 | [Write cache](DiskCache.md) | What is written to the disks waits in memory, `System\IOCache.yaml`, and syncing |
 | [Networking](Networking.md) | The network cards and TCP/IP |
