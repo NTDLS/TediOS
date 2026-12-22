@@ -126,6 +126,16 @@ uint GetCpuInfo(SYSCPUINFO *pOut, uint uMaxCount)
 	return SysCall(SYS_CPU_GETINFO, (uintptr_t)pOut, uMaxCount);
 }
 
+bool GetInterruptInfo(uint uIndex, SYSINTERRUPTINFO *pOut)
+{
+	return SysCall(SYS_INTERRUPT_GETINFO, uIndex, (uintptr_t)pOut) != 0;
+}
+
+bool SetInterruptCpu(uint uIrq, uint uCpu)
+{
+	return SysCall(SYS_INTERRUPT_SETCPU, uIrq, uCpu) != 0;
+}
+
 uint GetCpuFeatures(void)
 {
 	return SysCall(SYS_CPU_GETFEATURES);

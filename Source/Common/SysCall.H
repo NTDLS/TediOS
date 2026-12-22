@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			45
+#define SYSCALL_VERSION			46
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -233,6 +233,9 @@ enum SYSCALLNUMBER {
 	SYS_CPU_GETINFO,			//(SYSCPUINFO *pOut, uint uMaxCount) -> number of CPUs, also those that did not fit. Two calls tell
 								//	how busy each one was in between: what it was not idle.
 	SYS_CPU_GETFEATURES,		//() -> CPUFEATURE_*, what a process may use.
+	SYS_INTERRUPT_GETINFO,		//(uint uIndex, SYSINTERRUPTINFO *pOut) -> bool, false after the last one.
+	SYS_INTERRUPT_SETCPU,		//(uint uIrq, uint uCpu) -> bool. That CPU handles the interrupts of the device from now on. False if
+								//	the system has no such CPU, or can not move the interrupt (bCanMove).
 
 	//Environment variables, like PATH. Each process has its own, and starts with a copy of those of the process that
 	//	started it. Names are not case sensitive.
@@ -432,6 +435,18 @@ typedef struct _tag_Cpu_Info {
 	uint uTime;					//Milliseconds since boot, when this was read.
 	uint uIdleTime;				//Milliseconds of them that the CPU had nothing to run.
 } SYSCPUINFO;
+
+#define SYSINTERRUPT_CPUS		32
+
+typedef struct _tag_Interrupt_Info {
+	uint uVector;				//Its number for the CPU.
+	int iIrq;					//0 to 15, or -1: it does not come from a line of a device.
+	int iCpu;					//The CPU that gets it, or -1 for one that belongs to no single CPU.
+	bool bPic;					//It comes from the old interrupt controller, which only reaches the first CPU.
+	bool bCanMove;				//SYS_INTERRUPT_SETCPU works.
+	char sName[24];				//Of the device.
+	uint uCounts[SYSINTERRUPT_CPUS]; //How often each CPU got it since the start.
+} SYSINTERRUPTINFO;
 
 #define CPUFEATURE_SSE2		1		//SSE and SSE2. The kernel keeps the registers of each thread.
 
