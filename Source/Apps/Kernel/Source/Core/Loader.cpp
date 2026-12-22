@@ -46,6 +46,7 @@
 #define MAX_LOG_PATH		128		//Longer paths are cut off in the log.
 #define KERNEL_STACK_SIZE	32768	//For the system calls and interrupts of a process.
 #define REAPER_STACK_SIZE	16384
+#define REAPERS				2
 #define MAX_DEATH_TIME		5000	//Milliseconds until a thread that said that it ends has to be dead.
 
 static PROCESS gKernelProcess;		//Id 0, no directory, no variables, console 0. Owns the threads of the kernel.
@@ -510,7 +511,8 @@ uint StartApplication(const char *sPath, const char *sArguments, uint *pId, bool
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Frees the started processes that exited, and gives their consoles back.
+//Frees the started processes that exited, and gives their consoles back. There is more than one of these threads: most of the time, they wait for
+//	the locks of what the process used. Unlink() decides which one has the process.
 static void ReaperThread(void *pArgument)
 {
 	(void)Bkl::ReleaseAll();
@@ -518,10 +520,14 @@ static void ReaperThread(void *pArgument)
 	{
 		const uint uSeen = gReapQueue.uGeneration;
 		const uint uFlags = KLock_Acquire(&gProcessLock);
-		PROCESS *pProcess = gProcesses;
-		while(pProcess && !(pProcess->bStarted && pProcess->bExited && pProcess->uWaiters == 0))
+		//The oldest one first, which is the last in the list. Else it would wait for as long as new ones keep coming.
+		PROCESS *pProcess = NULL;
+		for(PROCESS *pNext = gProcesses; pNext; pNext = pNext->pNext)
 		{
-			pProcess = pProcess->pNext;
+			if(pNext->bStarted && pNext->bExited && pNext->uWaiters == 0)
+			{
+				pProcess = pNext;
+			}
 		}
 		if(pProcess)
 		{
@@ -567,7 +573,14 @@ static void ReaperThread(void *pArgument)
 bool StartReaper()
 {
 	KLock_Init(&gProcessLock, "processes", LOCK_RANK_PROCESSES);
-	return Scheduler::CreateThread("Reaper", ReaperThread, NULL, REAPER_STACK_SIZE) != NULL;
+	for(uint uReaper = 0; uReaper < REAPERS; uReaper++)
+	{
+		if(!Scheduler::CreateThread("Reaper", ReaperThread, NULL, REAPER_STACK_SIZE))
+		{
+			return uReaper > 0;
+		}
+	}
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
