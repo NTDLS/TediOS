@@ -265,23 +265,15 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 			}
 		}
 
-		printf("Shell has exited...\n");
+		//The shell is the last process of the first console. The Power thread closes what is left, writes the disk cache and turns the PC
+		//	off, as for the power button. It returns at once, and main() must stay until then.
+		printf("The shell has exited. Shutting down...\n");
+		Power::ShutDown(false);
+		while(true)
+		{
+			(void)Scheduler::Sleep(1000, false);
+		}
 	}
-
-	Console->SetColor(WHITE, BLACK);
-	Console->Clear();
-
-	MutexGuard Guard(&gStorageLock); //What the write cache has goes to the disks first.
-	(void)IOCache->Flush(NULL);
-	printf("Disk cache flushed...\n");
-
-	StopInterrupts();
-	printf("Interrupts stopped...\n");
-
-	printf("It is now safe to shutdown your system...\n");
-	//Reboot();
-
-	//Hang();
 
 	return 0;
 }
