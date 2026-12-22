@@ -16,7 +16,10 @@ ring for each direction. `VMBus::Initialize()` starts the thread `VMBus`, which 
 
 1. It agrees on a version with Hyper-V: 4.0, 3.0 or 2.4.
 2. It asks which devices there are, and opens a channel to those in `gChannels` in `VMBus.cpp`.
-3. It waits for the interrupt `VMBUS_VECTOR`, and gives each packet to `Received()` of its device.
+3. It waits for the interrupt of the bus (`IRQ_AllocateVector()`), and gives each packet to `Received()` of its device.
+
+The registers for the messages and events are of one CPU, so the thread is pinned to the first one, and the interrupt arrives there. Without that it only
+connected in a virtual machine with one CPU, or by luck.
 
 The log on the serial port displays it:
 

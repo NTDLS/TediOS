@@ -217,6 +217,7 @@ there are changes. F1 lists the keys.
 | `sqltest` | Tests SQLite and the C functions under it | [SQLite](../Libraries/SQLite.md#tests) |
 | `iostress [directory] [MB]` | Measures how fast files are written and read in pieces of several sizes, without and with the write cache, and checks what it reads back | [SQLite](../Libraries/SQLite.md#speed) |
 | `procstress [seconds] [threads] [nowindows]` | Starts, kills and crashes processes from many threads at once, with pipes, consoles, Ctrl+C and windows, and checks that nothing is left over. On a desktop, `nowindows` leaves the windows out, which take the keys | [Testing the kernel](../Kernel/Extending.md#testing) |
+| `cpuinfo [/move irq cpu \| /shuffle seconds]` | Displays how busy the CPUs are, and which one gets the interrupts of which device. `/move` gives them to another CPU, and `/shuffle` moves all of them again and again, as a test | [Interrupts](../Kernel/Scheduler-Design.md) |
 | `iocache [/reload \| /on \| /off \| /sync]` | Displays and sets the write cache of the disks | [Write cache](../Kernel/DiskCache.md) |
 | `sqlstress [seconds]` | Uses SQLite from many processes and threads at once, kills them, fuzzes it, and checks that nothing gets lost | [SQLite](../Libraries/SQLite.md#stress-tests) |
 | `datatest [file] [path]` | Tests the JSON, YAML and XML readers, `setjmp()`, and copying and deleting directories, or displays what is in a file | [The Text library](../Libraries/Text.md) |

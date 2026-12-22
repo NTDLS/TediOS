@@ -33,7 +33,8 @@ answers. That a name does not exist is an answer, and an error of the server is 
 ## How it works
 
 The card interrupts when a frame arrives. The handler only turns off that interrupt and wakes the network thread. The thread takes all frames,
-handles them, runs the timers of DHCP and TCP, and wakes the system calls that wait. It also looks every 100 ms without an interrupt. A card
+handles them, runs the timers of DHCP and TCP, and wakes the system calls that wait. It also looks every 100 ms without an interrupt, and the log
+says so if frames keep arriving without one ("does not arrive anymore"). A card
 whose interrupt does not work is polled every 5 ms.
 
 PCI cards use the interrupt that the BIOS gave them. For an ISA NE2000, which is set with jumpers, the driver makes the card interrupt and looks

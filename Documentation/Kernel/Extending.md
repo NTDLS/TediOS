@@ -80,7 +80,8 @@ A driver is one file in `Network`, like `RTL8139.cpp`. It has a function that lo
 | Member | What it has to do |
 |---|---|
 | `sName`, `uMac`, `uIOBase`, `uIrq` | What it found. `NO_IRQ` if it has no interrupt: it is then polled |
-| `EnableInterrupts()` | Lets the card interrupt when a frame arrives |
+| `EnableInterrupts()` | Lets the card interrupt when a frame arrives, at once if one came since `Acknowledge()`. After each round of the network thread |
+| `DisableInterrupts()` | In the interrupt handler, on any CPU: the card lets go of its line. `NULL` if that is not one single write, then the line is masked instead, which does not work in Hyper-V |
 | `Acknowledge()` | Clears the reasons for the interrupt |
 | `Send(pFrame, uLength)` | Sends a frame. Frames are up to `ETH_MAX_FRAME` (1514) bytes, and shorter ones than `ETH_MIN_FRAME` (60) are padded |
 | `Receive(pOut)` | Copies one frame and returns its size, 0 if there is none |
@@ -93,7 +94,8 @@ the driver, never an interrupt handler. `PCI.h` finds cards by their vendor and 
 1. A class or namespace in `Drivers`, with an `Initialize()` that returns `false` when the device is not there.
 2. Start it in `main()` in `Core/Entry.cpp`, with `BeginInitText()` and `EndInitText()`. With `CriticalInit()`, or `true` as the last parameter of
    `EndInitText()`, the kernel stops when it fails.
-3. For an interrupt, install a handler with `IRQ.H`. It clears the interrupt and wakes a queue.
+3. For an interrupt, install a handler with `IRQ.H`: `IRQ_Install_Handler()` for an IRQ, `IRQ_AllocateVector()` for a device that sends its interrupts itself. It clears the interrupt and wakes a
+   queue. It can run on any CPU, and on two at once while `IoApic::SetTarget()` moves it. `cpuinfo` displays it, and `cpuinfo /shuffle 60` tests that.
 4. System calls for it, see above. What a process opens has to be closed when it exits: the end of a process in `Loader.cpp` does that for files,
    ports and connections.
 

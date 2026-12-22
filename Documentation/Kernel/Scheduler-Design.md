@@ -125,12 +125,13 @@ local APIC, every 5 ms (`TIMER_PERIOD`).
 system call takes the locks of what it uses, so two applications only wait for each other when they use the same thing. A big kernel lock (`Bkl` in `Locks.h`) is left for a few parts:
 starting the kernel, BIOS calls and the clock chip. The handlers of the timers, the IDE channels, the network card, the keyboard, the mouse and the serial ports run without it.
 [Kernel on every CPU](Multi-CPU-Kernel-Design.md#layer-3-what-is-built) has all of it, and the order of the locks.
-BIOS calls only work on the first CPU: they pin the thread to it (`PinToFirstCpu()`). Device interrupts still go to the first CPU.
+BIOS calls only work on the first CPU: they pin the thread to it (`PinToFirstCpu()`). The interrupts of the ISA devices come to it
+as well until the BIOS is done (`IoApic::HoldDevices()`): it uses the same disks and keyboard, and a handler on another CPU would take the answers.
 While a CPU waits for the lock it lets interrupts in between the tries, since the CPU that has it may wait for an answer to an interrupt (`FlushOthers()`).
 
-**Device interrupts** come from the I/O APIC when the system has one: the timer (IRQ 0), the keyboard (IRQ 1), the IDE channels (14 and 15) and the network card
-(PCI, level triggered, active low). The mouse and the rest stay with the 8259 PIC. `IoApic::Route()` sets them up after the CPUs have started, as the vectors
-`0x30` + IRQ (`IRQ_IOAPIC_VECTOR`), to the first CPU.
+**Device interrupts** come from the I/O APIC when the system has one, and then the 8259 PIC is off. `IoApic::Route()` sets them up after the CPUs have started, as the vectors
+`0x30` + IRQ (`IRQ_IOAPIC_VECTOR`). `IoApic::Spread()` then gives each one a CPU, one after the other: the PCI devices like the network card first, then the IDE channels, then the rest. The
+timer stays on the first CPU. `cpuinfo` displays where they go. [Spreading the interrupts](Multi-CPU-Kernel-Design.md#spreading-the-interrupts) has the rest.
 The handlers are the same, only the end of the interrupt goes to the local APIC. For that, the task priority of the local APIC is lowered from `0xE0` to
 `0x20` then, and the stubs for the vectors `0x30` to `0xEF` end whatever arrives that nobody asked for. The PIC keeps a routed IRQ masked, also after
 a BIOS call put it back (`IRQ_SetRouted()`). If the timer does not arrive from the I/O APIC within 100 ms, the PIC takes it back. `IRQ_Mask()` masks the input of the I/O APIC for a routed IRQ. A network card whose interrupt never comes from the I/O APIC (it may be wired to another input) goes back to the PIC before the driver falls back to polling.

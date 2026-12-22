@@ -56,6 +56,8 @@ extern "C" int ApplicationMain(void)
 | `YieldThread()` | Lets another thread run, if one is ready |
 | `GetCpuCount()` | How many threads can run at once |
 | `GetCpuInfo(pInfo, uMaxCount)` | Fills a `SYSCPUINFO` for each CPU, and returns how many there are: `uTime` and `uIdleTime`, in milliseconds since the start. The difference between two calls tells how busy it was |
+| `GetInterruptInfo(uIndex, pInfo)` | Fills a `SYSINTERRUPTINFO`: a kind of interrupt, the CPU that gets it, and how often each CPU got it. False after the last |
+| `SetInterruptCpu(uIrq, uCpu)` | That CPU handles the interrupts of a device from now on. False if that is not possible |
 | `GetCpuFeatures()` | What applications can use: `CPUFEATURE_SSE2`, which every 64-bit processor has. The kernel keeps the SSE registers of every thread |
 
 - The process exits when `ApplicationMain()` returns, or when any thread calls `Exit()`. Wait for your threads first.

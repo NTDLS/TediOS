@@ -1,6 +1,6 @@
 # Kernel on every CPU: design
 
-Status: all three layers are built, see "Layer 3: what is built". No system call has the big kernel lock anymore. Spreading the interrupts is design. Before this, the
+Status: all three layers are built, see "Layer 3: what is built". No system call has the big kernel lock anymore. The interrupts of the devices are spread over the CPUs. MSI-X is design. Before this, the
 kernel code ran on the first CPU only. This document describes how to let it run on all of them, and then how to spread the interrupts of the devices, which is
 what the I/O APIC work was preparing. "Why it is hard" is about the kernel as it was then.
 
@@ -75,17 +75,26 @@ get, and it is the same as today's `Irq_Save()`, only now it also keeps the othe
 
 This is the layer the I/O APIC is for. It only makes sense after layer 3 has split the locks the handlers need.
 
-- **Vectors per CPU:** the vector space `0x30` to `0xEF` is shared by all CPUs for the I/O APIC (one vector, one handler). A small allocator hands them out, so
-  the vector says what it is (`IRQ_IOAPIC_VECTOR + IRQ` stays for the ISA ones).
-- **`IoApic::SetTarget(irq, cpu)`:** masks the entry, writes the new destination (the APIC id, bits 56 to 63), and opens it. The EOI is always done on the
-  CPU that took the interrupt, which is already how `Smp::EndOfInterrupt()` works. A level triggered input must be masked while the target moves.
-- **Policy:** nothing clever at first.
-  - the system tick and the BIOS stay on the first CPU;
-  - the keyboard and the mouse go to the CPU that runs the desktop;
-  - each IDE channel and the network card get a CPU round robin by `IoApic::Spread()`, at start;
-  - later: move an IRQ to the CPU that was running the thread waiting for it (the one that is woken is nearly always on the CPU that took the interrupt).
-- **Handlers get shorter:** the network handler already only wakes the thread. IDE and the keyboard follow the same shape: *acknowledge, wake the
-  thread, end*. The work is done by the thread, which can be on any CPU. That is what keeps the locks short.
+Built, except for MSI-X:
+
+- **Every CPU takes device interrupts:** the vectors `0x30` to `0xEF`. Each has one handler, for all CPUs. `IRQ_IOAPIC_VECTOR + IRQ` are the ISA and PCI ones, and `IRQ_AllocateVector()` gives out those
+  from `0x40`, for a device that sends its interrupts itself. The VMBus is the first.
+- **`IoApic::SetTarget(irq, cpu)`** writes the new destination and nothing else. It is alone in the upper half of the entry, so that is one write. The input is not masked for it, as an earlier version of this
+  document wanted: an edge triggered interrupt that comes while it is masked is lost. The end of the interrupt is done on the CPU that took it. One that is on its way still arrives on the old CPU, so for a moment
+  a handler can run on two.
+- **`IoApic::Spread()`** at the end of the start: round robin, starting with the second CPU. The PCI devices come first, then the IDE channels, then the keyboard, the mouse and the rest. The timer stays on the first CPU.
+  An IRQ that is routed later, like that of a serial port, gets the next CPU.
+- **BIOS calls** (`IoApic::HoldDevices()`): the BIOS uses the same disks and keyboard, with interrupts of the first CPU held back. A handler on another CPU would take its answers. So the ISA interrupts all
+  go to the first CPU meanwhile, where they wait. One that was already on its way to another CPU waits there (`EnterHandler()` in `IRQ.cpp`).
+- **`cpuinfo`** displays the interrupts of each CPU. `cpuinfo /shuffle 60` moves all of them every 5 ms, which is how this is tested.
+- Later: move an IRQ to the CPU that was running the thread waiting for it (the one that is woken is nearly always on the CPU that took the interrupt).
+
+Two older faults came out while this was built:
+
+- **The network card interrupted once, and never again.** The handler masked the input of the I/O APIC, and Hyper-V does not see the end of a level triggered interrupt whose input is masked. Every frame waited for
+  the look of the thread each 100 ms. Now the card itself is told to be silent (`DisableInterrupts()`), and a ping takes less than 1 ms instead of up to 100.
+- **The VMBus did not connect with more than one CPU.** Its registers are of one CPU, and its thread ran on any. It is pinned to the first now.
+
 - **MSI-X for the network card (later, and the real prize):** one interrupt per receive queue, each pointed at its own CPU, no I/O APIC and no sharing.
   It needs the PCI capability list (`PCI.cpp`) and a card with queues (`E1000` has one, newer cards many), so it is a follow-up for the card driver.
 - **Counters:** `CPUDATA` counts the interrupts per CPU and per vector, and a command (`cpuinfo`) shows them. It is also how the policy is tested.
@@ -135,7 +144,7 @@ This is the layer the I/O APIC is for. It only makes sense after layer 3 has spl
      (`APIC_ALARM_VECTOR`).
    - **The interrupts that other CPUs wait for do not take the lock:** the flush, the stop, the wake, the timers of the other CPUs.
 3. **Done:** layer 3, one row of the table at a time (below).
-4. `IoApic::SetTarget()`, the vector allocator, the counters, the round robin policy (spreading).
+4. **Done:** `IoApic::SetTarget()`, the vector allocator, the counters, the round robin policy, see "Spreading the interrupts".
 5. MSI-X for the network card.
 
 Steps 1 and 2 are the kernel rewrite proper; both leave the kernel behaving as now, but correct on any CPU. Everything after them is incremental.
@@ -205,7 +214,7 @@ The system calls from `SYS_NET_GETINFO` to `SYS_NET_UDP_RECEIVE` and the network
 threads in `WaitPoll()`, and that is still so: only `WaitPoll()` gives the lock back. It reads the generation of the queue before that, so it can not miss a wake.
 
 - **Ping, DNS and DHCP** also have `gNetQuestionLock`, and take it first. The other way around, a call that waits for its answer and one that waits for its turn would block each other.
-- **The handler of the card** runs without the kernel lock. It masks the line and wakes the thread. For that, the registers of the I/O APIC and the masks of the PIC have a spin lock.
+- **The handler of the card** runs without the kernel lock. It tells the card to be silent and wakes the thread. The registers of the I/O APIC and the masks of the PIC have a spin lock.
 - **After each wait, everything is checked again.** Another thread of the process can have closed the connection, and the socket can belong to another process by then: `uUse` tells them
   apart. And a buffer in the pixels of a window can be gone. Both were possible before, too.
 
