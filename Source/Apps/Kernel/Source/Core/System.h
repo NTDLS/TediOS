@@ -22,8 +22,8 @@ struct regs
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void StartInterrupts(void);
-void StopInterrupts(void);
+bool StartInterrupts(void);
+bool StopInterrupts(void);
 
 void Hang(void); //Does not return.
 void Reboot(void);

@@ -18,74 +18,65 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void BootStatusMsgCallbak(BootMsgSeverity severity, char *statusMessage)
+{
+    switch (severity) {
+        case BMS_VERBOSE:
+            Console->SetColor(LIGHTGRAY, BLACK);
+            break;
+        case BMS_SUCCESS:
+            Console->SetColor(GREEN, BLACK);
+            break;
+        case BMS_FAIL:
+            Console->SetColor(RED, BLACK);
+          break;
+        }
+
+    printf("%s\n", statusMessage);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void BeginInitText(INITSTATTEXT *pIST, const char *sText)
 {
+    memset(pIST, 0, sizeof(*pIST));
     Console->SetColor(WHITE, BLACK);
-
     printf("Initializing [%s]: ", sText);
-
-    pIST->ibX = 0;
-    pIST->ibY = 0;
-    pIST->iaX = 0;
-    pIST->iaY = 0;
-
-    Console->GetXY(&pIST->ibX, &pIST->ibY); //Save the X/Y coords before we call the passed in Init() proc.
+    Console->GetXY(&pIST->xyEndOfInit); //Save the X/Y coords where we will print OK/FAIL/HALT.
+    printf("\n");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void CriticalInitEx(const char *sFile, const char *sProc, uint ulLine, const char *sText, bool bResult)
+BootStepResult EndInitText(INITSTATTEXT *pIST, BootStepResult result)
 {
-	if(!bResult)
-	{
-		BSODEx(sFile, sProc, ulLine, sText);
-	}
-}
+    CONSOLEXY xyReturn;
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    Console->GetXY(&xyReturn); //Save the X/Y so we can move back after writing the result.
+    Console->GotoXY(pIST->xyEndOfInit); //Where we will write OK/FAIL/HALT.
 
-bool EndInitText(INITSTATTEXT *pIST, bool bResult)
-{
-	return EndInitText(pIST, bResult, false);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool EndInitText(INITSTATTEXT *pIST, bool bResult, bool bCritical)
-{
-    Console->GetXY(&pIST->iaX, &pIST->iaY); //Save the X/Y coords after we call the passed in Init() proc.
-
-    //If the coords changed, set them back so we can write the OK/FAIL.
-    if(pIST->ibX != pIST->iaX || pIST->ibY != pIST->iaY)
+    switch(result)
     {
-        Console->GotoXY(pIST->ibX, pIST->ibY);
+        case BSR_SUCCESS:
+            Console->SetColor(GREEN, BLACK);
+            printf("OK\n");
+            break;
+        case BSR_FAIL:
+            Console->SetColor(RED, BLACK);
+            printf("FAIL\n");
+            break;
+        case BSR_HALT:
+            Console->SetColor(RED, BLACK);
+            printf("HALT\n");
+            Hang();
+            break;
     }
 
-    if(bResult)
-    {
-        Console->SetColor(GREEN, BLACK);
-        printf("OK\n");
-    }
-    else{
-        Console->SetColor(RED, BLACK);
-        printf("Fail\n");
-    }
-
-    //If the coords changed, set them back to where
-    //  they were after the call to the passed in Init() proc.
-    if(pIST->ibX != pIST->iaX || pIST->ibY != pIST->iaY)
-    {
-        Console->GotoXY(pIST->iaX, pIST->iaY);
-    }
-
+    //Move the cursor back to where it was before EndInitText().
+    Console->GotoXY(xyReturn);
     Console->SetColor(WHITE, BLACK);
 
-	if(bCritical && !bResult)
-	{
-		Hang();
-	}
-
-    return bResult;
+    return result;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

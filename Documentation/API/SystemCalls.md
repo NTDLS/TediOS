@@ -232,7 +232,7 @@ A process whose text goes to the process that started it, instead of to the scre
 |---|---|---|
 | 138 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
 | 139 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
-| 140 | `SYS_SYSTEM_GETBOOTDRIVE` | `()` -> the number that the BIOS gave the drive that the boot loader started from: `0x80` and up for hard disks and USB sticks, `0xE0` and up for a CD, `BOOT_DRIVE_UNKNOWN` if it is not known. `FileSystem::GetBootDisk()` turns it into a drive letter. |
+| 140 | `SYS_SYSTEM_GETBOOTDISK` | `()` -> the drive letter of the disk that TediOS started from, 0 if it is not known. It is the CD, or the disk that has the files that the boot loader loaded, byte for byte. `FileSystem::GetBootDisk()`. |
 
 ### Threads of a process
 

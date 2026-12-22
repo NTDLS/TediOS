@@ -143,7 +143,7 @@ static void SendIpi(uint uApicId, uint uCommand)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void Smp::FindCpus(void)
+bool Smp::FindCpus(void)
 {
 	gFound = 0;
 
@@ -151,13 +151,13 @@ void Smp::FindCpus(void)
 	__asm__ __volatile__ ("cpuid" : "+a" (uEax), "=b" (uEbx), "=c" (uEcx), "=d" (uEdx));
 	if(!(uEdx & (1 << 9)))
 	{
-		return; //No local APIC.
+		return false; //No local APIC.
 	}
 
 	const byte *pMadt = Acpi::FindTable("APIC");
 	if(!pMadt)
 	{
-		return;
+		return false;
 	}
 	const uint uLength = *(const uint *)(pMadt + 4);
 	gApicPhysical = *(const uint *)(pMadt + 36);
@@ -176,24 +176,26 @@ void Smp::FindCpus(void)
 			gApicPhysical = *(const uint *)(pEntry + 4); //The APIC is at another address, below 4 GB.
 		}
 	}
+
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The kernel uses the old interrupt controller (PIC). Some BIOSes use the I/O APIC instead and leave it on, then the timer
 //	also arrives with a vector of the BIOS, which the kernel has no handler for.
-void Smp::DropBiosInterrupts(void)
+bool Smp::DropBiosInterrupts(void)
 {
 	uint uEax = 1, uEbx, uEcx, uEdx;
 	__asm__ __volatile__ ("cpuid" : "+a" (uEax), "=b" (uEbx), "=c" (uEcx), "=d" (uEdx));
 	if(!(uEdx & (1 << 9)) || !(uEdx & (1 << 5)))
 	{
-		return; //No local APIC, or no MSRs.
+		return false; //No local APIC, or no MSRs.
 	}
 	uint uBase, uHigh;
 	__asm__ __volatile__ ("rdmsr" : "=a" (uBase), "=d" (uHigh) : "c" (MSR_APIC_BASE));
 	if(!(uBase & MSR_APIC_ENABLED) || (uBase & MSR_APIC_X2) || uHigh != 0)
 	{
-		return;
+		return false;
 	}
 
 	if(gIoApicCount == 0)
@@ -228,6 +230,8 @@ void Smp::DropBiosInterrupts(void)
 	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uintptr_t)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E);
 	pApic[APIC_SVR / 4] = (pApic[APIC_SVR / 4] & ~0xFFu) | APIC_SPURIOUS_VECTOR;
 	pApic[APIC_TPR / 4] = TPR_NORMAL;
+
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

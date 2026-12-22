@@ -112,7 +112,7 @@ static ui64 UsableTo(const BOOTINFO *pBoot, ui64 uAddress)
 		PCs with more than 3 GB have a hole in their memory, for the devices below 4 GB: the rest of the memory is above that.
 		The pages in such a hole are marked, and never given out.
 */
-bool MemoryManager::Initialize(const BOOTINFO *pBoot)
+bool MemoryManager::Initialize(BootStatusMsg bsm, const BOOTINFO *pBoot)
 {
 	char sText[64];
 
@@ -128,17 +128,22 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 	ui64 uEnd = 0;
 	if(bHaveMap)
 	{
-		MPI.uBase = pBoot->uLowMemory;
-		uFirstEnd = UsableTo(pBoot, BASE_MEMORY_ADDRESS);
-		for(uint uRange = 0; uRange < pBoot->uMemoryCount; uRange++)
+	    bsm(BMS_FAIL, "Memory map is unavailable.");
+        return false;
+	}
+
+	MPI.uBase = pBoot->uLowMemory;
+	uFirstEnd = UsableTo(pBoot, BASE_MEMORY_ADDRESS);
+	for(uint uRange = 0; uRange < pBoot->uMemoryCount; uRange++)
+	{
+		const BOOTMEMORY *pRange = &pBoot->Memory[uRange];
+		if(pRange->uType == BOOT_MEMORY_USABLE && RangeEnd(pRange) > uEnd)
 		{
-			const BOOTMEMORY *pRange = &pBoot->Memory[uRange];
-			if(pRange->uType == BOOT_MEMORY_USABLE && RangeEnd(pRange) > uEnd)
-			{
-				uEnd = RangeEnd(pRange);
-			}
+			uEnd = RangeEnd(pRange);
 		}
 	}
+
+	/*
 	else{
 		MPI.uBase = (this->PortByteExch(BASELO) + (this->PortByteExch(BASEHI) << 8)) * 1024u; //the memory up to 640 kB
 		MPI.uExtended = (this->PortByteExch(EXTLO) + (this->PortByteExch(EXTHI) << 8)) * 1024u;
@@ -163,10 +168,12 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 		}
 		uFirstEnd = uEnd = MPI.uTotal;
 	}
+	*/
 
 	uFirstEnd = (uFirstEnd < BOOT_MAPPED_MEMORY) ? uFirstEnd : BOOT_MAPPED_MEMORY;
 	if(uFirstEnd < BASE_MEMORY_ADDRESS + ONEMEGABYTE)
 	{
+        bsm(BMS_FAIL, "Critically insufficient memory.");
 		return false;
 	}
 
@@ -213,7 +220,6 @@ bool MemoryManager::Initialize(const BOOTINFO *pBoot)
 	MPI.uUnreserved = (Pages.uCount - Pages.uHardware) * Pages.uSize;
 	MPI.uExtended = (BASE_MEMORY_ADDRESS - ONEMEGABYTE) + MPI.uUnreserved;
 	MPI.uTotal = (MPI.uBase + MPI.uExtended + MPI.uShadow);
-	printf("     (%s)\n", FriendlySize(MPI.uTotal, sText, sizeof(sText), 0));
 
 	//Reserve memory for internal use by the manager.
 	for(uint uPage = 0; uPage < Pages.uManagerPages; uPage++)
@@ -658,6 +664,9 @@ void *MemoryManager::AllocPages(uint uPages, uint uAttributes)
 */
 uint MemoryManager::SearchForUpperLimit(void)
 {
+    BSOD("SearchForUpperLimit is not implemented.");
+    return 0;
+    /*
 	char sText[64];
     const char sStatChars[5] = {'/', '-', '\\', '|', '\0'};
 
@@ -699,6 +708,7 @@ uint MemoryManager::SearchForUpperLimit(void)
     EndInitText(&IST, true);
 
     return iAddr;
+    */
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -708,6 +718,9 @@ uint MemoryManager::SearchForUpperLimit(void)
 */
 bool MemoryManager::TestPhysical(void)
 {
+    BSOD("TestPhysical is not implemented.");
+
+    /*
     const char sStatChars[5] = {'/', '-', '\\', '|', '\0'};
 
     ushort iStatChar = 0;
@@ -766,7 +779,7 @@ bool MemoryManager::TestPhysical(void)
 			//After debugging, we will want to init ram to zero - but for bebugging purposes,
 			//	Lets make it easy to see overflow and set to to the AT sign.
             (*(pBaseMemAddress + iAddr)) = (unsigned char)'@'; //Initialize RAM.
-    
+
             if(uStatCount++ == uStatTick)
             {
                 if(!sStatChars[iStatChar])
@@ -778,11 +791,13 @@ bool MemoryManager::TestPhysical(void)
                 uStatCount = 0;
             }
         }
-    
+
         EndInitText(&IST, bResut);
     }
 
     return bResut;
+    */
+    return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

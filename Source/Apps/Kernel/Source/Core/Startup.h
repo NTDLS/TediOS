@@ -7,26 +7,33 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/Types.H"
+#include "../../Source/Drivers/Console.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+enum BootMsgSeverity {
+    BMS_VERBOSE,
+    BMS_SUCCESS,
+    BMS_FAIL
+};
+
+enum BootStepResult {
+    BSR_SUCCESS,
+    BSR_FAIL,
+    BSR_HALT
+};
+
+typedef void (*BootStatusMsg)(BootMsgSeverity, char *statusMessage);
+
 typedef struct _tag_Initialize_Status_Text {
-    ushort ibX;
-    ushort ibY;
-    ushort iaX;
-    ushort iaY;
+    CONSOLEXY xyEndOfInit;
 } INITSTATTEXT, *LPINITSTATTEXT;
 
+void BootStatusMsgCallbak(BootMsgSeverity severity, char *statusMessage);
 void BeginInitText(INITSTATTEXT *pIST, const char *sText);
-bool EndInitText(INITSTATTEXT *pIST, bool bResult);
-bool EndInitText(INITSTATTEXT *pIST, bool bResult, bool bCritical); //Stops if it is critical and failed.
+BootStepResult EndInitText(INITSTATTEXT *pIST, BootStepResult result);
 
-//Displays the Blue Screen of Death if a part that can not be missed has failed.
-#define CriticalInit(sText, bResult) CriticalInitEx(__FILE__, __FUNCTION__, __LINE__, sText, bResult)
-void CriticalInitEx(const char *sFile, const char *sProc, uint ulLine, const char *sText, bool bResult);
-
-bool VisualSpin(int iCount); //A short animation.
+bool VisualSpin(int iCount); //A short "animation".
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

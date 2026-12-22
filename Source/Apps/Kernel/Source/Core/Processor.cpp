@@ -20,17 +20,18 @@ Processor *CPU = (Processor *)&gCPU;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Processor::Initialize(void)
+bool Processor::Initialize(BootStatusMsg bsm)
 {
-	if(this->Identify())
-	{
-		printf("        (%s, (F/M/S:%u/%u/%u)\n",
-			this->Info.sVendor, this->Info.uFamily,
-			this->Info.uModel, this->Info.uStepping);
-	}
+    char sText[255];
 
+    //bsm(BMS_VERBOSE, "Nothing to see here...");
 	this->EnableFPU();
 	this->EnableWriteCombining();
+
+	CPUINFO *cpuInfo = this->Identify();
+    snprintf(sText, sizeof(sText), "%s, family: %d, model: %d, stepping: %d", cpuInfo->sVendor, cpuInfo->uFamily, cpuInfo->uModel, cpuInfo->uStepping);
+    bsm(BMS_VERBOSE, sText);
+
 	return true;
 }
 
@@ -83,7 +84,7 @@ void Processor::ID(uint32 uCmd, cpu_info_t *pInfo)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Processor::Identify(void)
+CPUINFO* Processor::Identify(void)
 {
 	cpu_info_t info;
 
@@ -112,7 +113,7 @@ bool Processor::Identify(void)
 	this->Info.uModel = (info.cpuid_eax >> 4) & 0x0f;
 	this->Info.uStepping = (info.cpuid_eax >> 0) & 0x0f;
 
-	return true;
+	return &this->Info;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

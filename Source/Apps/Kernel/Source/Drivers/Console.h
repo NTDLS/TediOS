@@ -21,6 +21,11 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+typedef struct _tag_Console_XY {
+    ushort iX;
+    ushort iY;
+} CONSOLEXY, *LPCONSOLEXY;
+
 class TextConsole {
 public:
 	bool Initialize(uint uIndex);					//The first one: finds out what the BIOS has set up. It is on the screen.
@@ -35,7 +40,9 @@ public:
 	void SetColor(uchar uForeColor, uchar uBackColor);
 	void SetAttributes(ushort uAttributes); //Both colors in one value.
 
+	void GetXY(CONSOLEXY *xy);
 	void GetXY(ushort *uX, ushort *uY);
+	void GotoXY(CONSOLEXY xy);
 	void GotoXY(ushort uX, ushort uY);
 	void MoveCursorBack(void);
 	void MoveCursorForward(void);

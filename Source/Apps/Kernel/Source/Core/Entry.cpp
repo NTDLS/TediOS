@@ -66,8 +66,6 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		//Without the information of the boot loader, there are no processes, and the memory is measured.
 		const BOOTINFO *pBoot = (uMagic == BOOTINFO_MAGIC) ? pBootInfo : NULL;
 
-		INITSTATTEXT IST;
-
 		Console->SetColor(BLUE, BLACK);
 		printf("%s", OS_NAME);
 		Console->SetColor(GREEN, BLACK);
@@ -75,161 +73,179 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		Console->SetColor(WHITE, BLACK);
 		Console->DrawHRule();
 
-		BeginInitText(&IST, "CPU");
-		EndInitText(&IST, CPU->Initialize(), true);
+		bool bInitResult = false;
+		char sInitMsg[255];
+		INITSTATTEXT ist;
 
-		BeginInitText(&IST, "Memory");
-		EndInitText(&IST, Mem->Initialize(pBoot), true);
+		BeginInitText(&ist, "CPU");
+		bInitResult = CPU->Initialize(BootStatusMsgCallbak);
+		EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_HALT);
 
-		BeginInitText(&IST, "Systems");
-		CriticalInit("GDT", GDT_Install());
-		CriticalInit("IDT", IDT_Install());
-		CriticalInit("ISR", ISR_Install());
-		Acpi::Initialize(); //Before paging, which does not map the ACPI tables.
-		Smp::FindCpus();
-		Smp::DropBiosInterrupts(); //Also before paging, and after the IDT.
-		CriticalInit("Paging", Paging_Install()); //After the ISRs, so that mistakes are reported.
-		CriticalInit("IRQ", IRQ_Install());
-		SysCall_InstallCpu();
-		CriticalInit("Timer", Timer_Install());
-		CriticalInit("Scheduler", Scheduler::Initialize());
-		CriticalInit("Consoles", Consoles::StartSwitching());
-		CriticalInit("Reaper", StartReaper());
-		CriticalInit("Desktops", Desktops::Initialize());
+		/*
+		StartInit("RAM");
+		if((uintptr_t)&_end > BASE_MEMORY_ADDRESS)
+		{
+			BSOD("The kernel is too large, it overlaps the memory of MemoryManager.");
+		}
+		bInitResult = Mem->Initialize(pBoot);
+		if(bInitResult)
+		{
+		    printf(" (%s)", FriendlySize(Mem->MPI.uTotal, sInitMsg, sizeof(sInitMsg), 0));
+		}
+		EndInit(bInitResult, true);
 
+		StartInit("GDT");
+		EndInit(GDT_Install(), true);
+
+		StartInit("IDT");
+		EndInit(IDT_Install(), true);
+
+		StartInit("ISR");
+		EndInit(ISR_Install(), true);
+
+		StartInit("ACPI");
+		EndInit(Acpi::Initialize(), true);
+
+		StartInit("SMP");
+		EndInit(Smp::FindCpus(), true);
+
+		StartInit("Dropping BIOS interrupts");
+		EndInit(Smp::DropBiosInterrupts(), true);
+
+		StartInit("Paging");
+		EndInit(Paging_Install(), true);
+
+		StartInit("IRQ");
+		EndInit(IRQ_Install(), true);
+
+		StartInit("CPU");
+		EndInit(SysCall_InstallCpu(), true);
+
+		StartInit("Timer");
+		EndInit(Timer_Install(), true);
+
+		StartInit("Scheduler");
+		EndInit(Scheduler::Initialize(), true);
+
+		StartInit("Consoles");
+		EndInit(Consoles::StartSwitching(), true);
+
+		StartInit("Reaper");
+		EndInit(StartReaper(), true);
+
+		StartInit("Desktops");
+		EndInit(Desktops::Initialize(), true);
+
+		StartInit("Keyboard");
 		KBD = (Keyboard *) calloc(sizeof(Keyboard), 1);
-		CriticalInit("Keyboard", PS2->Initialize()); //Also the mouse, but that is optional.
+		bInitResult = PS2->Initialize();
 		Editor = (LineEditor *) calloc(sizeof(LineEditor), 1);
-		EndInitText(&IST, true, true);
+		EndInit(bInitResult, true);
 
-		StartInterrupts();
+		StartInit("Starting interrupts");
+		EndInit(StartInterrupts(), true);
 
+		StartInit("ATA");
 		ATA = (ATADisks *) calloc(sizeof(ATADisks), 1);
-		BeginInitText(&IST, "ATA");
-		EndInitText(&IST, ATA->Initialize(), false);
+		EndInit(ATA->Initialize(), false);
 
+		StartInit("RAM Disk");
 		BIOSDisks = (BiosDisks *) calloc(sizeof(BiosDisks), 1);
-		BeginInitText(&IST, "BIOS");
-		EndInitText(&IST, BIOSDisks->Initialize(), false);
 
-		CD = (CDDrive *) calloc(sizeof(CDDrive), 1);
-		CDFS = (CDFileSystem *) calloc(sizeof(CDFileSystem), 1);
-		Files = (FileManager *) calloc(sizeof(FileManager), 1);
-		BeginInitText(&IST, "CD");
+		bInitResult = BIOSDisks->Initialize();
+		if(bInitResult)
+		{
+		    uint count = BIOSDisks->Count();
+		    printf(" (%u disk%s)", count, count == 1 ? "" : "s");
+	    }
+		EndInit(bInitResult, true);
+
+		StartInit("CD");
+		EndInit((CD = (CDDrive *) calloc(sizeof(CDDrive), 1)) != NULL, true);
+
+		StartInit("CDFS");
+		EndInit((CDFS = (CDFileSystem *) calloc(sizeof(CDFileSystem), 1)) != NULL, true);
+
+		StartInit("File manager");
+		EndInit((Files = (FileManager *) calloc(sizeof(FileManager), 1)) != NULL, true);
+
+		StartInit("CDROM");
 		if(CD->Initialize())
 		{
-			printf("         (%c:)\n", CD_DISK_LETTER);
+			printf(" (%c:) ", CD_DISK_LETTER);
 		}
 		else{
-			printf("         (no drive)\n");
+			printf(" (no drive) ");
 		}
-		EndInitText(&IST, true, false); //It is optional.
+		EndInit(true, false);
 
+		StartInit("SFS");
 		SFS = (SimpleFileSystem *) calloc(sizeof(SimpleFileSystem), 1);
-		BeginInitText(&IST, "SFS");
-		EndInitText(&IST, SFS->Initialize(), false);
+		EndInit(SFS->Initialize(), true);
 
-		BeginInitText(&IST, "Boot");
-		EndInitText(&IST, SFS->CreateBootDisk(pBoot), true);
+		StartInit("Boot");
+		EndInit(SFS->CreateBootDisk(pBoot), true);
+
+		//StartInit("xxxxxxxxxxx");
+		//EndInit(xxxxxxxxxxxx(), true);
+
+		//StartInit("xxxxxxxxxxx");
+		//EndInit(xxxxxxxxxxxx(), true);
 
 		//After the boot disk: the start code of the CPUs goes where the boot loader left its information.
-		BeginInitText(&IST, "CPUs");
+		StartInit("CPU");
 		const uint uCpus = Smp::Start();
-		printf("         (%u running)\n", uCpus);
-		EndInitText(&IST, true, false);
-		CriticalInit("Power", Power::Initialize());
+		printf(" (%u) ", uCpus);
+		EndInit(uCpus > 0, true);
+
+		StartInit("Power");
 		const char *sCacheError = IOCache->Start(); //After the CPUs, so that what they write is cached too.
 		if(*sCacheError)
 		{
 			printf("%s\n", sCacheError);
 		}
-		(void)VMBus::Initialize(); //Only in a virtual machine of Hyper-V.
-		BeginInitText(&IST, "Network");
+		EndInit(sCacheError != NULL, true);
+
+		StartInit("VMBus");
+		VMBus::Initialize();
+		EndInit(true, false);
+
+		StartInit("Network");
 		if(Network::Initialize())
 		{
 			SYSNETINFO Info;
 			Network::GetInfo(&Info);
-			printf("         (%s)\n", Info.sCard);
+			printf(" (%s) ", Info.sCard);
 		}
 		else{
-			printf("         (no card)\n");
+			printf(" n/a");
 		}
-		EndInitText(&IST, true, false); //It is optional.
+
 		if(*Network::SettingsError())
 		{
-			printf("%s\n", Network::SettingsError());
+			printf(" %s ", Network::SettingsError());
 		}
-
+		EndInit(true, false);
 		///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+		VisualSpin(250);
 
-//WARNING: This test OVERWRITES the first ATA disk from sector 64 onward at every boot.
-//	Define ATA_DESTRUCTIVE_TEST to enable it.
-#ifdef ATA_DESTRUCTIVE_TEST
-        int iSectors = 1;
+		//StartInit("Shell");
+		//VisualSpin(2);
 
-		unsigned char *sWriteText = (unsigned char *) calloc(sizeof(char), (SECTOR_SIZE * iSectors) + 1);
-		unsigned char *sReadText = (unsigned char *) calloc(sizeof(char), (SECTOR_SIZE * iSectors) + 1);
-
-		for(int iSector = 64; iSector < 1024 * 100; iSector += iSectors)
+		//On the disk that TediOS started from if it has the shell, otherwise on the memory disk, see Documentation/Kernel/Boot.md.
+		char sShell[] = "X:\\APPS\\SHELL" APPLICATION_EXTENSION;
+		if(SFS->BootDisk() && SFS->BootDisk() != CD_DISK_LETTER)
 		{
-    		memset(sWriteText, (char)(iSector & 255), (SECTOR_SIZE * iSectors));
-            sWriteText[(SECTOR_SIZE * iSectors)] = '\0';
-
-            if(!ATA->WriteSectors(0, 0, iSector, iSectors, sWriteText))
-			{
-    			printf("Write failed\n");
-		  	}
-
-    		memset(sReadText, 0, (SECTOR_SIZE * iSectors));
-			if(ATA->ReadSectors(0, 0, iSector, iSectors, sReadText))
-			{
-                sReadText[(SECTOR_SIZE * iSectors)] = '\0';
-                if(strcmp((char *)sReadText, (char *)sWriteText) != 0)
-                {
-                    for(int i = 0; i < (SECTOR_SIZE * iSectors); i++)
-                    {
-                        if(sReadText[i] != sWriteText[i])
-                        {
-                            printf("%d: %d vs %d\n", i, sReadText[i], sWriteText[i]);
-                        }
-                    }
-
-    				printf("Read %d is wrong: [%d] vs [%d]\n",
-                        iSector, strlen((char *)sReadText), strlen((char *)sWriteText));
-
-        			KBD->Pause();
-                }
-			}
-			else {
-				printf("Read failed: [%s]\n", sReadText);
-    			KBD->Pause();
-            }
-
-			//printf("%d: [%s]\n", iSector, sReadText);
-			//KBD->Pause();
+			sShell[0] = SFS->BootDisk();
 		}
-
-#endif //ATA_DESTRUCTIVE_TEST
-
-
-		///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-		BeginInitText(&IST, "Shell");
-		VisualSpin(2);
-
-		if((uintptr_t)&_end > BASE_MEMORY_ADDRESS)
-		{
-			BSOD("The kernel is too large, it overlaps the memory of MemoryManager.");
-		}
-
-		const char *sShell = "X:\\APPS\\SHELL" APPLICATION_EXTENSION; //On the boot disk, see Documentation/Kernel/Boot.md.
 		uint uResult = CheckApplication(sShell);
 		if(uResult == PROCESS_WRONG_VERSION)
 		{
-			printf("\nThe shell was built for another version of the kernel. Rebuild both.\n");
+			printf(" The shell was built for another version of the kernel. Rebuild both ");
 		}
+		EndInit(uResult == PROCESS_EXITED, false);
 
-		if(EndInitText(&IST, uResult == PROCESS_EXITED, true))
+		if(uResult == PROCESS_EXITED)
 		{
 			Console->PutCh('\n');
 			Console->DrawHRule();
@@ -246,8 +262,11 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 				BSOD("Failed to load the shell.");
 			}
 		}
-	}
 
+		*/
+
+		Hang();
+	}
 
 	{
 		MutexGuard Guard(&gStorageLock); //What the write cache has goes to the disks first.

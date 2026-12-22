@@ -136,11 +136,8 @@ bool BiosDisks::Initialize(void)
 			this->pLines[uLine].uLine = NO_LINE;
 			this->pLines[uLine].uUsed = 0;
 		}
-		printf("       (%u disk%s)\n", this->uCount, this->uCount == 1 ? "" : "s");
 	}
-	else{
-		printf("       (no other disks)\n");
-	}
+
 	return true;
 }
 

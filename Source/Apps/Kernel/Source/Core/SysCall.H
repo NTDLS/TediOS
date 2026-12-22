@@ -14,7 +14,7 @@
 
 extern "C" void syscall_entry(void); //Exists in "Start.asm".
 
-void SysCall_InstallCpu(void); //Each CPU has to call it, after it has its TSS.
+bool SysCall_InstallCpu(void); //Each CPU has to call it, after it has its TSS.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

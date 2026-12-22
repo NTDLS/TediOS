@@ -9,6 +9,7 @@
 
 #include "../../../../Common/Types.h"
 #include "../../../../Common/SysCall.H"
+#include "../../Source/Core/Startup.h"
 #include "BootInfo.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -84,7 +85,7 @@ public:
 	void *ReAlloc(void *pAddress, size_t uTotalBytes);
 	bool Free(void *pAddress);
 
-	bool Initialize(const BOOTINFO *pBoot);
+	bool Initialize(BootStatusMsg bsm, const BOOTINFO *pBoot);
 	bool TestPhysical(void);
 	uint SearchForUpperLimit(void);
 

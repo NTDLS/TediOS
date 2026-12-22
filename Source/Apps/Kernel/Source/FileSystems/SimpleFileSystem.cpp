@@ -65,7 +65,7 @@ static void EntryToInfo(const INDEXENTRY *pEntry, SYSFILEINFO *pOut)
 bool SimpleFileSystem::Initialize(void)
 {
 	this->uDiskCount = 0;
-	this->uBootDrive = BOOT_DRIVE_UNKNOWN;
+	this->cBootDisk = 0;
 	this->pDirectoryDisk = NULL;
 	this->pMove = NULL;
 	memset(this->Cache, 0, sizeof(this->Cache));
@@ -162,11 +162,23 @@ uint SimpleFileSystem::LastError(void)
 */
 bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 {
-	this->uBootDrive = pBoot ? pBoot->uBootDrive : BOOT_DRIVE_UNKNOWN;
+	this->cBootDisk = 0;
 	if(!pBoot || pBoot->uFileCount < 1 || pBoot->uFileCount > BOOT_MAX_FILES)
 	{
 		printf("\nThe boot loader has not loaded any applications.\n");
 		return false;
+	}
+
+	//Started from the CD, the memory disk stays: the disc can be taken out, and the shell must start again then. Otherwise, a disk
+	//	that has the files of the loader already makes the memory disk unnecessary.
+	if(pBoot->uBootDrive >= BOOT_DRIVE_FIRST_CD && pBoot->uBootDrive != BOOT_DRIVE_UNKNOWN)
+	{
+		this->cBootDisk = CD->IsPresent() ? CD_DISK_LETTER : 0;
+	}
+	else if(this->FindBootDisk(pBoot))
+	{
+		printf("       (%c:)\n", this->cBootDisk);
+		return true;
 	}
 
 	uint uSectors = pBoot->uFileCount; //Directory entries, there are several in each sector.
@@ -252,6 +264,74 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 	pDisk->bReadOnly = true;
 	printf("       (%c:)\n", BOOT_DISK_LETTER);
 	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+	Does the disk have the files that the boot loader loaded, with the same paths and the same bytes? sDisk is like "C:".
+*/
+bool SimpleFileSystem::SameAsBootFiles(const char *sDisk, const BOOTINFO *pBoot)
+{
+	for(uint uFile = 0; uFile < pBoot->uFileCount; uFile++)
+	{
+		const BOOTFILE *pFile = &pBoot->Files[uFile];
+		char sPath[4 + BOOT_NAME_SIZE];
+		snprintf(sPath, sizeof(sPath), "%s\\%s", sDisk, pFile->sName);
+		for(char *sChar = sPath; *sChar; sChar++)
+		{
+			*sChar = (*sChar == '/') ? '\\' : *sChar;
+		}
+
+		const uint uHandle = this->OpenFile(sPath, FILE_READ);
+		if(!uHandle)
+		{
+			return false;
+		}
+		bool bSame = this->GetFileSize(uHandle) == pFile->uSize;
+		const byte *pMemory = (const byte *)PhysicalToPointer(pFile->uAddress);
+		byte Buffer[512];
+		for(uint uDone = 0; bSame && uDone < pFile->uSize; uDone += sizeof(Buffer))
+		{
+			const uint uBytes = (pFile->uSize - uDone < sizeof(Buffer)) ? pFile->uSize - uDone : sizeof(Buffer);
+			bSame = this->ReadFile(uHandle, Buffer, uBytes) == uBytes && memcmp(Buffer, (void *)(pMemory + uDone), uBytes) == 0;
+		}
+		this->CloseFile(uHandle);
+		if(!bSame)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+	Finds the disk that the boot loader started from: one with all its files, byte for byte. The number that the BIOS gives the drive can
+		not be turned into a letter for certain, because the BIOS and the IDE controllers can order the disks differently. If several
+		disks have them, like a USB stick and a disk that TediOS was installed on from it, the one that is in the place of the BIOS number
+		is taken, otherwise the first. Sets cBootDisk. False if there is none.
+*/
+bool SimpleFileSystem::FindBootDisk(const BOOTINFO *pBoot)
+{
+	const uint uPreferred = pBoot->uBootDrive - BOOT_DRIVE_FIRST_DISK;
+	char cFirst = 0;
+	for(uint uIndex = 0; uIndex < this->uDiskCount; uIndex++)
+	{
+		const SFSENUMDISK *pDisk = &this->Disks[uIndex];
+		char sDisk[4] = { (char)pDisk->cIdentifier, ':', '\0', '\0' };
+		if(!pDisk->cIdentifier || pDisk->pMemory || !this->SameAsBootFiles(sDisk, pBoot))
+		{
+			continue;
+		}
+		if(uIndex == uPreferred)
+		{
+			this->cBootDisk = (char)pDisk->cIdentifier;
+			return true;
+		}
+		cFirst = cFirst ? cFirst : (char)pDisk->cIdentifier;
+	}
+	this->cBootDisk = cFirst;
+	return cFirst != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

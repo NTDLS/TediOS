@@ -75,11 +75,21 @@ int CommandShell::Run(void)
 	char sLine[CONSOLE_CMD_SIZE + 1];
 	int iLength = 0;
 
-	//Where Install puts the applications, then those on the CD and the boot disk, until Startup.sh says otherwise.
+	//Where Install puts the applications, then those on the CD and the boot disk, until Startup.sh says otherwise. First those of the
+	//	disk that TediOS started from, when that is not one of these.
 	char sPath[8];
 	if(!GetEnv("PATH", sPath, sizeof(sPath)))
 	{
-		SetEnv("PATH", DEFAULT_PATH);
+		char sDefault[sizeof(DEFAULT_PATH) + 16];
+		const char cBoot = FileSystem::GetBootDisk();
+		if(cBoot && cBoot != 'C' && cBoot != CD_DISK_LETTER && cBoot != BOOT_DISK_LETTER)
+		{
+			snprintf(sDefault, sizeof(sDefault), "%c:\\Apps;%s", cBoot, DEFAULT_PATH);
+		}
+		else{
+			strcpy(sDefault, DEFAULT_PATH);
+		}
+		SetEnv("PATH", sDefault);
 	}
 
 	if(strnicmp(GetArguments(), ONE_COMMAND, strlen(ONE_COMMAND)) == 0)

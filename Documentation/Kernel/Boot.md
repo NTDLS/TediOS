@@ -25,7 +25,21 @@ The shell is `apps\shell.bxe` with the library that it uses, `system\libraries\t
    `BOOTINFO` (`Source/Apps/Kernel/Source/Core/BootInfo.h`, at `0x1000`).
 6. `Start.asm` clears the zeroed data of the kernel, and looks whether the processor is 64-bit. If not, it says so in red and stops. It makes
    page tables for the first 4 GB of addresses, switches to 64-bit mode and calls `main()`, which makes better ones later. The kernel copies the files to the read-only disk
-   `X:` (`CreateBootDisk()` in `SimpleFileSystem.cpp`), and starts `X:\apps\shell.bxe`.
+   `X:` (`CreateBootDisk()` in `SimpleFileSystem.cpp`), and starts `X:\apps\shell.bxe`. That is not always needed: see below.
+
+## When there is no X:
+
+The memory disk is for a PC where the kernel can not read the disk that it started from. So when it starts from a USB stick or a hard
+disk, the kernel first looks for a disk of the file system that has the files of the loader, with the same paths and the same bytes. The BIOS
+number of the boot drive can not tell which disk that is: the BIOS and the IDE controllers can order the disks differently. If a disk has them,
+that is the boot disk: there is no `X:`, and the shell starts from `Apps\shell.bxe` of that disk. With several, like a USB stick and a disk that TediOS
+was installed on from it, the one in the place of the BIOS number is taken, otherwise the first. The init line says it:
+`Initializing [Boot]: (C:, no X: needed)`.
+
+From a CD, `X:` stays, because the disc can be taken out, and the shell must be able to start again. Without a disk that has the files, it stays too.
+
+`FileSystem::GetBootDisk()` (`SYS_SYSTEM_GETBOOTDISK`) gives the letter, which the shell uses to find `System\Startup.sh` and to put the disk first in
+the `PATH`.
 
 What the kernel does after that is in [Kernel](README.md#the-start).
 
