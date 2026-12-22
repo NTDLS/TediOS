@@ -20,6 +20,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static PIPE *gPipes;
+MUTEX gPipesLock;	//For all of them. Code that has it does not kill processes, which can take gDisplayLock.
 
 static PIPE *Find(uint uId)
 {
@@ -79,17 +80,26 @@ uint Pipes::Start(const char *sPath, const char *sArguments, const void *pInput,
 		pPipe->uInputBytes = uInputBytes;
 	}
 	pPipe->uReaderId = CurrentProcessId();
-	pPipe->pNext = gPipes;
-	gPipes = pPipe;
+	pPipe->uWaiters = 1; //This thread: the other process can end before this is done.
+	{
+		MutexGuard Guard(&gPipesLock);
+		pPipe->pNext = gPipes;
+		gPipes = pPipe;
+	}
 
 	uint uId = 0;
 	const uint uResult = StartApplication(sPath, sArguments, &uId, false, NULL, pPipe);
-	if(uResult != PROCESS_EXITED)
 	{
-		Free(pPipe);
-		return uResult;
+		MutexGuard Guard(&gPipesLock);
+		pPipe->uWaiters--;
+		if(uResult != PROCESS_EXITED)
+		{
+			Free(pPipe);
+			return uResult;
+		}
+		pPipe->uWriterId = uId;
+		FreeIfUnused(pPipe);
 	}
-	pPipe->uWriterId = uId;
 	*pId = uId;
 	return PROCESS_EXITED;
 }
@@ -98,6 +108,7 @@ uint Pipes::Start(const char *sPath, const char *sArguments, const void *pInput,
 
 uint Pipes::Read(uint uId, void *pOut, uint uBytes, uint uTimeout)
 {
+	MutexGuard Guard(&gPipesLock);
 	PIPE *pPipe = Find(uId);
 	if(!pPipe || uBytes == 0)
 	{
@@ -111,8 +122,10 @@ uint Pipes::Read(uint uId, void *pOut, uint uBytes, uint uTimeout)
 	while(!pPipe->uCount && !pPipe->bEnded && pPipe->uReaderId && !bStopped)
 	{
 		const uint uPassed = GetTickCount() - uStart;
+		Scheduler::Unlock(&gPipesLock);
 		bStopped = (uTimeout != WAIT_FOREVER && uPassed >= uTimeout)
 			|| Scheduler::Wait(&pPipe->Changed, uSeen, (uTimeout == WAIT_FOREVER) ? WAIT_FOREVER : uTimeout - uPassed, true) == WAKE_KILLED;
+		Scheduler::Lock(&gPipesLock);
 		uSeen = pPipe->Changed.uGeneration;
 	}
 	pPipe->uWaiters--;
@@ -143,38 +156,55 @@ uint Pipes::Read(uint uId, void *pOut, uint uBytes, uint uTimeout)
 
 uint Pipes::Close(uint uId, int *pExitCode)
 {
-	PIPE *pPipe = Find(uId);
-	if(!pPipe)
+	uint uResult;
 	{
-		return PROCESS_NOT_FOUND;
+		MutexGuard Guard(&gPipesLock);
+		PIPE *pPipe = Find(uId);
+		if(!pPipe)
+		{
+			return PROCESS_NOT_FOUND;
+		}
+		uResult = pPipe->bEnded ? pPipe->uResult : (uint)PROCESS_RUNNING;
+		*pExitCode = pPipe->iExitCode;
+		pPipe->uReaderId = 0;
+		Scheduler::WakeAll(&pPipe->Changed);
+		FreeIfUnused(pPipe);
 	}
-	const uint uResult = pPipe->bEnded ? pPipe->uResult : (uint)PROCESS_RUNNING;
-	*pExitCode = pPipe->iExitCode;
-	if(!pPipe->bEnded)
+	if(uResult == PROCESS_RUNNING)
 	{
 		(void)KillProcess(uId);
 	}
+	return uResult;
+}
+
+//Closes one pipe that the process reads from. Returns false if there is none left. *pWriterId is the process to kill then, or 0.
+static bool CloseOneReader(uint uProcessId, uint *pWriterId)
+{
+	MutexGuard Guard(&gPipesLock);
+	PIPE *pPipe = gPipes;
+	while(pPipe && pPipe->uReaderId != uProcessId)
+	{
+		pPipe = pPipe->pNext;
+	}
+	if(!pPipe)
+	{
+		return false;
+	}
+	*pWriterId = pPipe->bEnded ? 0 : pPipe->uWriterId;
 	pPipe->uReaderId = 0;
 	Scheduler::WakeAll(&pPipe->Changed);
 	FreeIfUnused(pPipe);
-	return uResult;
+	return true;
 }
 
 void Pipes::CloseReader(uint uProcessId)
 {
-	PIPE *pNext;
-	for(PIPE *pPipe = gPipes; pPipe; pPipe = pNext)
+	uint uWriterId;
+	while(uProcessId && CloseOneReader(uProcessId, &uWriterId))
 	{
-		pNext = pPipe->pNext;
-		if(pPipe->uReaderId == uProcessId && uProcessId)
+		if(uWriterId)
 		{
-			if(!pPipe->bEnded)
-			{
-				(void)KillProcess(pPipe->uWriterId);
-			}
-			pPipe->uReaderId = 0;
-			Scheduler::WakeAll(&pPipe->Changed);
-			FreeIfUnused(pPipe);
+			(void)KillProcess(uWriterId);
 		}
 	}
 }
@@ -189,12 +219,16 @@ PIPE *Pipes::Current(void)
 //The pipe stays meanwhile: the console only lets go of it when the process has exited.
 void Pipes::Write(PIPE *pPipe, const char *pText, uint uBytes)
 {
+	MutexGuard Guard(&gPipesLock);
 	while(uBytes && pPipe->uReaderId)
 	{
 		const uint uSeen = pPipe->Changed.uGeneration;
 		if(pPipe->uCount == PIPE_SIZE)
 		{
-			if(Scheduler::Wait(&pPipe->Changed, uSeen, WAIT_FOREVER, true) == WAKE_KILLED)
+			Scheduler::Unlock(&gPipesLock);
+			const bool bKilled = Scheduler::Wait(&pPipe->Changed, uSeen, WAIT_FOREVER, true) == WAKE_KILLED;
+			Scheduler::Lock(&gPipesLock);
+			if(bKilled)
 			{
 				return;
 			}
@@ -218,6 +252,7 @@ uint Pipes::GetInput(void *pOut, uint uBytes)
 	{
 		return 0;
 	}
+	MutexGuard Guard(&gPipesLock);
 	const uint uLeft = pPipe->uInputBytes - pPipe->uInputRead;
 	uBytes = (uBytes > uLeft) ? uLeft : uBytes;
 	if(uBytes)
@@ -230,6 +265,7 @@ uint Pipes::GetInput(void *pOut, uint uBytes)
 
 void Pipes::WriterEnded(PIPE *pPipe, uint uResult, int iExitCode)
 {
+	MutexGuard Guard(&gPipesLock);
 	pPipe->bEnded = true;
 	pPipe->uResult = uResult;
 	pPipe->iExitCode = iExitCode;
