@@ -94,7 +94,9 @@ bool Keyboard::GetNextKey(KEYPRESS *pKeyPress)
 
 void Keyboard::ClearKeys(void)
 {
+    const uint uFlags = KLock_Acquire(&gInputLock);
     this->iCurrentChars = 0;
+    KLock_Release(&gInputLock, uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -117,11 +119,14 @@ void Keyboard::Pause(void)
 
 bool Keyboard::GetLastKey(KEYPRESS *pKeyPress)
 {
-    if(Consoles::IsFront())
+    //Through a copy: the memory of a process must not be used with a KLOCK, it can cause a page fault.
+    KEYPRESS Key;
+    if(!(Consoles::IsFront() ? this->TakeKey(&Key) : Consoles::TakeHostedKey(Consoles::Current(), &Key)))
     {
-        return this->TakeKey(pKeyPress);
+        return false;
     }
-    return Consoles::TakeHostedKey(Consoles::Current(), pKeyPress);
+    memcpy(pKeyPress, &Key, sizeof(KEYPRESS));
+    return true;
 }
 
 bool Keyboard::CanGetKey(void)
@@ -132,7 +137,7 @@ bool Keyboard::CanGetKey(void)
 bool Keyboard::TakeKey(KEYPRESS *pKeyPress)
 {
     bool bResult = false;
-    StopInterrupts(); //The next key could arrive in the middle of this.
+    const uint uFlags = KLock_Acquire(&gInputLock); //The next key could arrive in the middle of this.
     if(this->iCurrentChars > 0)
     {
         this->iCurrentChars--;
@@ -144,7 +149,7 @@ bool Keyboard::TakeKey(KEYPRESS *pKeyPress)
         }
         bResult = true;
     }
-    StartInterrupts();
+    KLock_Release(&gInputLock, uFlags);
 
     return bResult;
 }
@@ -153,7 +158,7 @@ bool Keyboard::TakeKey(KEYPRESS *pKeyPress)
 
 bool Keyboard::IsMine(void)
 {
-    return Consoles::IsFront() || Desktops::ActiveProcess(Consoles::Front()) == CurrentProcessId();
+    return Consoles::IsFront() || Desktops::FrontProcess() == CurrentProcessId();
 }
 
 bool Keyboard::GetState(KEYSTATE *pOut)
@@ -163,7 +168,11 @@ bool Keyboard::GetState(KEYSTATE *pOut)
         memset(pOut, 0, sizeof(KEYSTATE));
         return false;
     }
-    memcpy(pOut, &this->State, sizeof(KEYSTATE));
+    KEYSTATE Now;
+    const uint uFlags = KLock_Acquire(&gInputLock);
+    memcpy(&Now, &this->State, sizeof(KEYSTATE));
+    KLock_Release(&gInputLock, uFlags);
+    memcpy(pOut, &Now, sizeof(KEYSTATE));
     return true;
 }
 
@@ -194,6 +203,7 @@ bool Keyboard::UpdateLEDs(void)
 /*
     Most keys send one byte, with SCAN_RELEASED added when the key is released. The keys that the first PC did not have
         send SCAN_EXTENDED before it. For example, the arrow up is SCAN_EXTENDED and then the 8 of the numeric keypad.
+    With gInputLock, like everything that it calls.
 */
 void Keyboard::HandleScanCode(byte uScanCode)
 {
@@ -344,7 +354,7 @@ void Keyboard::HandleKey(ushort uKey)
         }
         else{
             this->bScrollLock = !this->bScrollLock;
-            Scheduler::DumpThreads(); //For debugging, see the serial log.
+            this->bDump = true; //HandleInterrupt() does it.
         }
 
         this->UpdateLEDs();
@@ -391,6 +401,15 @@ void Keyboard::HandleKey(ushort uKey)
         this->iCurrentChars--;
     }
     memcpy(&this->KeyPress[this->iCurrentChars++], &NewKey, sizeof(KEYPRESS));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Keyboard::TakeDump(void)
+{
+    const bool bResult = this->bDump;
+    this->bDump = false;
+    return bResult;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

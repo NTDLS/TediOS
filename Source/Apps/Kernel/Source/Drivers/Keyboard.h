@@ -63,7 +63,8 @@ public:
 	void Pause(void);
 	void Pause(const char *sText);
 
-	void HandleScanCode(byte uScanCode); //Called by the interrupt, for every byte from the keyboard.
+	void HandleScanCode(byte uScanCode); //Called by the interrupt, for every byte from the keyboard. With gInputLock.
+	bool TakeDump(void);				//Was Scroll Lock pressed since the last time? With gInputLock.
 
 private:
 	void HandleKey(ushort uKey);
@@ -74,6 +75,7 @@ private:
 
 	KEYPRESS KeyPress[SOFT_BUFFER_SIZE]; //Keys that have not been read yet.
 	volatile ushort iCurrentChars;
+	bool bDump;
 
 	ushort uModifiers;		//KEYMOD_* that are down.
 	ushort uRightModifiers;	//The same for the keys on the right, both can be down at the same time.
