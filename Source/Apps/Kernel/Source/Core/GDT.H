@@ -19,7 +19,7 @@
 #define FIRST_TSS_SELECTOR		0x30 //Each CPU has a TSS, CPU n has FIRST_TSS_SELECTOR + (TSS_SELECTORS * n).
 #define TSS_SELECTORS			0x10 //The descriptor of a TSS takes two entries, the others one.
 
-#define MAX_CPUS				16
+#define MAX_CPUS				32
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
