@@ -20,14 +20,11 @@
     A process that does not wait gets TIME_SLICE milliseconds, then the next ready thread runs. That happens when the
         timer interrupt returns to the process, so it never interrupts the kernel either.
 
-    With more CPUs (see Smp.h), all threads run on all of them, kernel code too, but mostly only one CPU at a time is in the kernel:
-        it has the big kernel lock (see Locks.h, Bkl). Interrupts, system calls and faults take it, a thread that waits or is
-        switched gives it back and takes it again when it runs, and a process runs its own code without it. So the kernel works
-        as with one CPU: turning interrupts off keeps interrupt handlers out of this CPU, the lock keeps the other CPUs out.
-
-        The system calls for files and disks do not take the kernel lock, see SysCall_Handler(). They have gStorageLock, a MUTEX. So the
-        functions here work without the kernel lock: the scheduler has a lock of its own for all of its data, also the wait
-        queues and mutexes. Only CreateThread() and FreeThread() need the kernel lock.
+    With more CPUs (see Smp.h), all threads run on all of them, kernel code too, and several CPUs can be in the kernel at once. Each
+        part of the kernel has a lock, see Locks.h for the list and their order. The scheduler has one lock of its own for all of its
+        data, also the wait queues and mutexes. The functions here need no other lock.
+        What is left of the big kernel lock (Bkl in Locks.h) is only for a few parts. A thread that waits or is switched gives it back,
+        and takes it again when it runs.
 
         All ready threads wait in the process queue, which every CPU takes threads from. Only a thread that is pinned to the
         first CPU (PinToFirstCpu(): a BIOS call) waits in the kernel queue, which only the first CPU takes. A woken thread goes to
@@ -60,6 +57,7 @@
 #define TIME_SLICE			10	//Milliseconds that a process can run while others are ready.
 
 #define NO_SYSCALL			0xFFFFFFFFu
+#define MAX_THREAD_MUTEXES	12	//That one thread can have at once.
 
 #define WAKE_EVENT			1	//The queue was woken.
 #define WAKE_TIMEOUT		2
@@ -77,11 +75,6 @@ typedef struct _tag_Spinlock {
 struct _tag_Thread;
 struct _tag_Process;
 
-typedef struct _tag_Wait_Queue {
-	volatile uint uGeneration;	//Counts the wakes.
-	struct _tag_Thread *pFirst;	//The threads that wait.
-} WAITQUEUE;
-
 typedef struct _tag_Thread {
 	uintptr_t uStack;				//Saved while it does not run. Must be first, SwitchTo() in "Start.asm" uses it.
 	uint uId;					//Unique, counts up from 1.
@@ -92,6 +85,7 @@ typedef struct _tag_Thread {
 	uintptr_t uStartArgument;
 	uintptr_t uStartStack;
 	int iExitCode;
+	bool bEnded;				//It is on its way out, and dead in a moment. With the lock of the processes.
 	uintptr_t uCr3;					//Its address space, the page directory of its process.
 	uintptr_t uStackTop;				//For the TSS when it runs a process, 0 if it never does.
 	byte *pStack;				//NULL for the boot thread, which uses the stack of the kernel.
@@ -114,7 +108,11 @@ typedef struct _tag_Thread {
 	bool bPinned;				//It may only run on the first CPU: a BIOS call, see PinToFirstCpu().
 	uint uCpu;					//The CPU that runs it, or ran it last.
 
-	uint uSysCall;				//The system call it is in, NO_SYSCALL if none. For DumpThreads().
+	uint uSysCall;				//The system call it is in, NO_SYSCALL if none.
+	volatile bool bInterrupted;	//Interrupt() came while it did not wait. The next wait of the same system call ends at once.
+	struct _tag_Mutex *pMutexes[MAX_THREAD_MUTEXES]; //That it has now, see AbandonAll().
+	uint uMutexCount;
+	ui64 uMutexWaited;			//Microseconds that it waited for mutexes, ever.
 	uint uFileError;			//SFSERROR_* of its last call for a file, see FileManager::LastError().
 	ui64 uCpuMicroseconds;		//Microseconds it has run: slices are shorter than a millisecond, so whole milliseconds would lose most of it.
 	ui64 uRunStartMicroseconds;	//GetMicroseconds() when it started running this time.
@@ -141,16 +139,6 @@ typedef struct _tag_Per_Cpu {
 	char sIdleName[12];
 } PERCPU;
 
-//For code that waits while it uses something that other threads must not use meanwhile. The thread that has it can
-//	take it again, it is free once it gave it back as often.
-typedef struct _tag_Mutex {
-	struct _tag_Thread * volatile pOwner;
-	struct _tag_Thread *pNextOwner;	//Gets it from the next Unlock(): it has waited for too long.
-	volatile bool bWaking;			//A thread was woken for it, and did not try to take it yet.
-	uint uDepth;
-	WAITQUEUE Queue;
-} MUTEX;
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 uint Irq_Save(void);			//Turns interrupts off, returns the flags to give to Irq_Restore().
@@ -163,8 +151,10 @@ namespace Scheduler {
 	bool IsRunning(void);
 
 	//A thread of the kernel, or of a process with the address space pDirectory. It starts in the kernel either way.
+	//	Without bStart, it does not run until StartThread(): it can run on another CPU at once, before this returns.
 	THREAD *CreateThread(const char *sName, void (*pEntry)(void *pArgument), void *pArgument, uint uStackSize,
-		struct _tag_Process *pProcess = NULL, PAGEENTRY *pDirectory = NULL);
+		struct _tag_Process *pProcess = NULL, PAGEENTRY *pDirectory = NULL, bool bStart = true);
+	void StartThread(THREAD *pThread);
 	void ExitThread(void);		//Ends the current thread. Does not return. Someone else frees it with FreeThread().
 	void FreeThread(THREAD *pThread); //Only after it ended.
 	THREAD *Current(void);
@@ -195,11 +185,12 @@ namespace Scheduler {
 	//Ends a wait of the thread that allows it, with WAKE_KILLED. For CTRL+C and to terminate a process. Also from interrupts.
 	void Interrupt(THREAD *pThread);
 	void Yield(void);			//Switches at the next safe point, if another thread is ready.
+	void GiveWay(void);			//For a kernel thread with a lot to do, which nothing else interrupts: lets the threads run that are ready.
 
 	//Waits until no other thread has the mutex. Does nothing where threads can not wait, like on the blue screen.
 	void Lock(MUTEX *pMutex);
 	void Unlock(MUTEX *pMutex);
-	void Abandon(MUTEX *pMutex);	//Gives it back, however often it was taken, if this thread has it. When a process exits.
+	void AbandonAll(void);		//Gives back every mutex that this thread has, however often it was taken. For a process that crashes in a system call.
 
 	void HandleFpuTrap(void);	//The "device not available" exception: an FPU or SSE instruction after a switch.
 

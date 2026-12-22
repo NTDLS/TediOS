@@ -382,9 +382,9 @@ static void ThreadStart(void)
 {
 	Spin_Release(&gSchedulerLock);
 	THREAD *pThread = Scheduler::Current();
-	if(!pThread->bIdle)
+	if(!pThread->bIdle && !pThread->pProcess)
 	{
-		Bkl::Reacquire(1); //A thread starts in the kernel.
+		Bkl::Reacquire(1); //A thread of the kernel gives it back itself, if it works without it.
 	}
 	__asm__ __volatile__ ("sti");
 	pThread->pEntry(pThread->pArgument);
@@ -414,15 +414,14 @@ static void IdleThread(void *pArgument)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Adds a thread to the list of all threads, and to the ready ones if it is not an idle thread. Threads are only made and freed with the
-//	kernel lock, so code that has that lock can read the list without the scheduler's.
-static void Add(THREAD *pThread)
+//Adds a thread to the list of all threads, and with bReady to the ready ones.
+static void Add(THREAD *pThread, bool bReady)
 {
 	const uint uFlags = Irq_Save();
 	Spin_Acquire(&gSchedulerLock);
 	pThread->pNextOfAll = gAllThreads;
 	gAllThreads = pThread;
-	if(!pThread->bIdle)
+	if(bReady)
 	{
 		Enqueue(pThread, false);
 	}
@@ -433,7 +432,7 @@ static void Add(THREAD *pThread)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 THREAD *Scheduler::CreateThread(const char *sName, void (*pEntry)(void *pArgument), void *pArgument, uint uStackSize,
-	struct _tag_Process *pProcess, PAGEENTRY *pDirectory)
+	struct _tag_Process *pProcess, PAGEENTRY *pDirectory, bool bStart)
 {
 	THREAD *pThread = (THREAD *)calloc(1, sizeof(THREAD));
 	byte *pStack = (byte *)malloc(uStackSize);
@@ -467,8 +466,17 @@ THREAD *Scheduler::CreateThread(const char *sName, void (*pEntry)(void *pArgumen
 	*--pTop = 0x002;				//The flags, with interrupts off.
 	pThread->uStack = (uintptr_t)pTop;
 
-	Add(pThread);
+	Add(pThread, bStart && !pThread->bIdle);
 	return pThread;
+}
+
+void Scheduler::StartThread(THREAD *pThread)
+{
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gSchedulerLock);
+	Enqueue(pThread, false);
+	Spin_Release(&gSchedulerLock);
+	Irq_Restore(uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -529,7 +537,7 @@ uintptr_t Scheduler::PrepareCpu(uint uIndex, uint uApicId)
 		pThread->bIdle = true;
 		pThread->uCpu = uIndex;
 		*(uint *)pStack = STACK_GUARD;
-		Add(pThread);
+		Add(pThread, false);
 		pCpu->pIdle = pThread;
 	}
 	pCpu->uIndex = uIndex;
@@ -616,15 +624,17 @@ uint Scheduler::Wait(WAITQUEUE *pQueue, uint uSeen, uint uTimeout, bool bInterru
 	}
 
 	const uint uFlags = BeginSwitch();
-	const THREAD *pThread = Current();
+	THREAD *pThread = Current();
 	uint uReason = 0;
 	if(pQueue->uGeneration != uSeen)
 	{
 		uReason = WAKE_EVENT;
 	}
-	else if(bInterruptible && pThread->pProcess && pThread->pProcess->bKilled)
+	else if(bInterruptible && pThread->pProcess && (pThread->pProcess->bKilled || pThread->bInterrupted))
 	{
-		//Kill() marks the process, and then interrupts the threads that wait. This one did not wait yet.
+		//Kill() marks the process, and then interrupts the threads that wait. This one did not wait yet. The same for CTRL+C: it came after the
+		//	system call looked for it.
+		pThread->bInterrupted = false;
 		uReason = WAKE_KILLED;
 	}
 	else if(uTimeout == 0)
@@ -714,6 +724,9 @@ void Scheduler::Interrupt(THREAD *pThread)
 		Unwait(pThread);
 		EndWait(pThread, WAKE_KILLED);
 	}
+	else{
+		pThread->bInterrupted = true; //SysCall_Handler() clears it at the start of the next system call.
+	}
 	Spin_Release(&gSchedulerLock);
 	Irq_Restore(uFlags);
 }
@@ -723,6 +736,14 @@ void Scheduler::Interrupt(THREAD *pThread)
 void Scheduler::Yield(void)
 {
 	Cpu()->bSwitchWanted = true;
+}
+
+void Scheduler::GiveWay(void)
+{
+	if(CanWait() && (Cpu()->bSwitchWanted || gProcessQueue.pFirst))
+	{
+		Schedule();
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -761,10 +782,61 @@ void Scheduler::FreeThread(THREAD *pThread)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//A copy of what the log needs of a thread. The list can only be read with the scheduler's lock, and writing to the log takes others.
+typedef struct _tag_Thread_Text {
+	uint uId;
+	const char *sName;
+	uint uProcessId;
+	uint uState;
+	uint uCpu;
+	uint uCpuTime;
+	uint uSysCall;
+	const WAITQUEUE *pQueue;
+	uint uGeneration;
+	bool bInterruptible;
+	bool bTimed;
+	uint uWakeTime;
+	uint uMutexCount;
+} THREADTEXT;
+
+#define MAX_DUMPED_THREADS	128
+
+static uint CopyThreads(THREADTEXT *pOut)
+{
+	uint uCount = 0;
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gSchedulerLock);
+	for(const THREAD *pThread = gAllThreads; pThread && uCount < MAX_DUMPED_THREADS; pThread = pThread->pNextOfAll)
+	{
+		THREADTEXT *pText = &pOut[uCount++];
+		pText->uId = pThread->uId;
+		pText->sName = pThread->sName;
+		pText->uProcessId = pThread->pProcess ? pThread->pProcess->uId : 0;
+		pText->uState = pThread->uState;
+		pText->uCpu = pThread->uCpu;
+		pText->uCpuTime = (uint)(pThread->uCpuMicroseconds / 1000);
+		pText->uSysCall = pThread->uSysCall;
+		pText->pQueue = (pThread->uState == THREAD_BLOCKED) ? pThread->pWaitingOn : NULL;
+		pText->uGeneration = pText->pQueue ? pText->pQueue->uGeneration : 0;
+		pText->bInterruptible = pThread->bInterruptible;
+		pText->bTimed = pThread->bTimed;
+		pText->uWakeTime = pThread->uWakeTime;
+		pText->uMutexCount = pThread->uMutexCount;
+	}
+	Spin_Release(&gSchedulerLock);
+	Irq_Restore(uFlags);
+	return uCount;
+}
+
 void Scheduler::DumpThreads(void)
 {
 	static const char *sStates[] = { "?", "ready", "running", "blocked", "dead" };
-	const uint uFlags = Irq_Save();
+	static THREADTEXT Threads[MAX_DUMPED_THREADS];
+	static volatile uint uBusy;
+	if(AtomicExchange(&uBusy, 1))
+	{
+		return; //Another CPU is at it.
+	}
 	const uint uNow = GetTickCount();
 	Serial->Log("Threads at %u ms, %u CPUs, current %s:", uNow, CpuCount(), Current()->sName);
 	for(uint uCpu = 0; uCpu < MAX_CPUS; uCpu++)
@@ -787,31 +859,30 @@ void Scheduler::DumpThreads(void)
 	}
 	KLock_Dump();
 	SysCall_DumpStats();
-	for(THREAD *pThread = gAllThreads; pThread; pThread = pThread->pNextOfAll)
+	const uint uCount = CopyThreads(Threads);
+	for(uint uThread = 0; uThread < uCount; uThread++)
 	{
+		const THREADTEXT *pText = &Threads[uThread];
 		char sSysCall[16] = "-";
-		if(pThread->uSysCall != NO_SYSCALL)
+		if(pText->uSysCall != NO_SYSCALL)
 		{
-			snprintf(sSysCall, sizeof(sSysCall), "%u", pThread->uSysCall);
+			snprintf(sSysCall, sizeof(sSysCall), "%u", pText->uSysCall);
 		}
-		char sWait[64] = "";
-		if(pThread->uState == THREAD_BLOCKED)
+		char sWait[96] = "";
+		if(pText->pQueue)
 		{
-			const WAITQUEUE *pQueue = pThread->pWaitingOn; //Another CPU can wake it now.
-			snprintf(sWait, sizeof(sWait), ", on %p (generation %u)%s", pQueue, pQueue ? pQueue->uGeneration : 0,
-				pThread->bInterruptible ? ", CTRL+C ends it" : "");
-			if(pThread->bTimed)
+			snprintf(sWait, sizeof(sWait), ", on %p (generation %u)%s", pText->pQueue, pText->uGeneration, pText->bInterruptible ? ", CTRL+C ends it" : "");
+			if(pText->bTimed)
 			{
 				char sTime[24];
-				snprintf(sTime, sizeof(sTime), ", %d ms left", (int)(pThread->uWakeTime - uNow));
+				snprintf(sTime, sizeof(sTime), ", %d ms left", (int)(pText->uWakeTime - uNow));
 				strcat(sWait, sTime);
 			}
 		}
-		Serial->Log("  %u %s, process %u, %s on CPU %u, %u ms CPU, system call %s%s", pThread->uId, pThread->sName,
-			pThread->pProcess ? pThread->pProcess->uId : 0, sStates[pThread->uState <= THREAD_DEAD ? pThread->uState : 0],
-			pThread->uCpu, (uint)(pThread->uCpuMicroseconds / 1000), sSysCall, sWait);
+		Serial->Log("  %u %s, process %u, %s on CPU %u, %u ms CPU, system call %s, %u mutexes%s", pText->uId, pText->sName, pText->uProcessId,
+			sStates[pText->uState <= THREAD_DEAD ? pText->uState : 0], pText->uCpu, pText->uCpuTime, sSysCall, pText->uMutexCount, sWait);
 	}
-	Irq_Restore(uFlags);
+	AtomicStore(&uBusy, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -946,6 +1017,20 @@ static bool Take(MUTEX *pMutex, THREAD *pThread)
 	return true;
 }
 
+static bool TryTake(MUTEX *pMutex, THREAD *pThread)
+{
+	if(pMutex->pOwner)
+	{
+		return false;
+	}
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gSchedulerLock);
+	const bool bTaken = Take(pMutex, pThread);
+	Spin_Release(&gSchedulerLock);
+	Irq_Restore(uFlags);
+	return bTaken;
+}
+
 //Most of the time, the thread that has the mutex runs on another CPU and is done in a few microseconds, less than a switch takes. Tries to get
 //	it while that is so, but not for long. Not with the kernel lock: the other thread may need that to go on.
 static bool SpinForMutex(MUTEX *pMutex, THREAD *pThread)
@@ -956,12 +1041,7 @@ static bool SpinForMutex(MUTEX *pMutex, THREAD *pThread)
 		const THREAD *pOwner = pMutex->pOwner; //It can end and be freed meanwhile. Then this reads something else, which does no harm.
 		if(!pOwner)
 		{
-			const uint uFlags = Irq_Save();
-			Spin_Acquire(&gSchedulerLock);
-			const bool bTaken = Take(pMutex, pThread);
-			Spin_Release(&gSchedulerLock);
-			Irq_Restore(uFlags);
-			if(bTaken)
+			if(TryTake(pMutex, pThread))
 			{
 				return true;
 			}
@@ -977,19 +1057,8 @@ static bool SpinForMutex(MUTEX *pMutex, THREAD *pThread)
 
 //A free mutex goes to whoever asks first, also before the threads that wait: a switch for each change of owner would take longer than what the
 //	mutex is for. But a thread that has waited for MUTEX_HAND_TIME gets it from the next Unlock(), so nobody waits for ever.
-void Scheduler::Lock(MUTEX *pMutex)
+static void WaitForMutex(MUTEX *pMutex, THREAD *pThread)
 {
-	if(!CanWait())
-	{
-		return;
-	}
-	THREAD *pThread = Current();
-	if(pMutex->pOwner == pThread) //Only this thread itself can change that.
-	{
-		pMutex->uDepth++;
-		return;
-	}
-
 	const ui64 uStart = GetMicroseconds();
 	bool bWoken = false; //By Unlock(), which wakes no other thread until this one has the mutex or waits again.
 	while(!SpinForMutex(pMutex, pThread))
@@ -1025,10 +1094,40 @@ void Scheduler::Lock(MUTEX *pMutex)
 	}
 }
 
-void Scheduler::Abandon(MUTEX *pMutex)
+void Scheduler::Lock(MUTEX *pMutex)
 {
-	if(pMutex->pOwner == Current())
+	if(!CanWait())
 	{
+		return;
+	}
+	THREAD *pThread = Current();
+	if(pMutex->pOwner == pThread) //Only this thread itself can change that.
+	{
+		pMutex->uDepth++;
+		return;
+	}
+	if(!TryTake(pMutex, pThread))
+	{
+		const ui64 uStart = GetMicroseconds();
+		WaitForMutex(pMutex, pThread);
+		const ui64 uWaited = GetMicroseconds() - uStart;
+		pMutex->uWaits++; //With the mutex, so nobody else changes it.
+		pMutex->uWaited += uWaited;
+		pThread->uMutexWaited += uWaited;
+	}
+	if(pThread->uMutexCount == MAX_THREAD_MUTEXES)
+	{
+		BSOD("A thread has too many mutexes.");
+	}
+	pThread->pMutexes[pThread->uMutexCount++] = pMutex;
+}
+
+void Scheduler::AbandonAll(void)
+{
+	THREAD *pThread = Current();
+	while(pThread->uMutexCount > 0)
+	{
+		MUTEX *pMutex = pThread->pMutexes[pThread->uMutexCount - 1];
 		pMutex->uDepth = 1;
 		Unlock(pMutex);
 	}
@@ -1036,9 +1135,20 @@ void Scheduler::Abandon(MUTEX *pMutex)
 
 void Scheduler::Unlock(MUTEX *pMutex)
 {
-	if(pMutex->pOwner != Current() || --pMutex->uDepth > 0)
+	if(!gRunning || pMutex->pOwner != Current() || --pMutex->uDepth > 0)
 	{
 		return;
+	}
+	THREAD *pThread = Current();
+	uint uMutex = pThread->uMutexCount - 1;
+	while(uMutex > 0 && pThread->pMutexes[uMutex] != pMutex)
+	{
+		uMutex--;
+	}
+	pThread->uMutexCount--;
+	for(; uMutex < pThread->uMutexCount; uMutex++)
+	{
+		pThread->pMutexes[uMutex] = pThread->pMutexes[uMutex + 1];
 	}
 
 	const uint uFlags = Irq_Save();
@@ -1075,9 +1185,9 @@ void Scheduler::ReturnToProcess(void)
 
 void Scheduler::PinToFirstCpu(void)
 {
-	if(!gRunning)
+	if(!gRunning || Locks_InPanic())
 	{
-		return; //Only the first CPU runs.
+		return; //Only this CPU runs.
 	}
 	Current()->bPinned = true;
 	if(GDT_CpuIndex() != 0)
