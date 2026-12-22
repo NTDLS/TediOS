@@ -179,7 +179,7 @@ bool IoApic::Initialize(BootStatusMsg bootStatusMsg)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool IoApic::Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify)
+bool IoApic::Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bPci)
 {
 	char sText[96];
 	uint uFlags;
@@ -205,8 +205,10 @@ bool IoApic::Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify)
 	const uint uApicId = Smp::CurrentApicId();
 	const uint uRegister = IOAPIC_ENTRIES + (uGsi - gChips[uChip].uGsiBase) * 2;
 	uint uLow = uVector;
-	uLow |= ((uFlags & IOAPIC_TRIGGER_MASK) == 12) ? ENTRY_LEVEL : 0;
-	uLow |= ((uFlags & IOAPIC_POLARITY_MASK) == 3) ? ENTRY_ACTIVE_LOW : 0;
+	const bool bLevel = ((uFlags & IOAPIC_TRIGGER_MASK) == 12) || (bPci && !(uFlags & IOAPIC_TRIGGER_MASK));
+	const bool bLow = ((uFlags & IOAPIC_POLARITY_MASK) == 3) || (bPci && !(uFlags & IOAPIC_POLARITY_MASK));
+	uLow |= bLevel ? ENTRY_LEVEL : 0;
+	uLow |= bLow ? ENTRY_ACTIVE_LOW : 0;
 
 	//No interrupt may arrive from both controllers at the same time: the entry is made while it is masked, the PIC is masked and
 	//	only then is the entry opened.
@@ -261,6 +263,31 @@ void IoApic::Unroute(uint uIrq)
 		}
 	}
 }
+
+//Masks or opens the input of a routed IRQ. A masked request is lost by an edge triggered input, and kept by a level triggered one,
+//	which is how the PIC does it too.
+void IoApic::Mask(uint uIrq, bool bMasked)
+{
+	uint uFlags;
+	if(!IoApic::IsRouted(uIrq))
+	{
+		return;
+	}
+	const uint uGsi = ToGsi(uIrq, &uFlags);
+	for(uint uChip = 0; uChip < gChipCount; uChip++)
+	{
+		if(gChips[uChip].uInputs && gRegisters[uChip] && uGsi >= gChips[uChip].uGsiBase && uGsi < gChips[uChip].uGsiBase + gChips[uChip].uInputs)
+		{
+			const uint uRegister = IOAPIC_ENTRIES + (uGsi - gChips[uChip].uGsiBase) * 2;
+			const uint uSaved = Irq_Save();
+			const uint uLow = ReadMapped(uChip, uRegister);
+			WriteMapped(uChip, uRegister, bMasked ? (uLow | ENTRY_MASKED) : (uLow & ~ENTRY_MASKED));
+			Irq_Restore(uSaved);
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool IoApic::IsRouted(uint uIrq)
 {

@@ -19,6 +19,7 @@
 #include "Random.h"
 #include "Scheduler.h"
 #include "Smp.h"
+#include "IoApic.h"
 #include "System.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -53,12 +54,21 @@ uint IRQ_IoApicCount(int irq)
     return gIoApicCounts[irq & 15];
 }
 
+//Masks or unmasks one line in the PIC, whatever delivers it.
+static void MaskPic(int irq, bool bMasked)
+{
+    const ushort uPort = (irq < 8) ? 0x21 : 0xA1;
+    const byte uBit = 1 << (irq & 7);
+    const byte uMask = inportb(uPort);
+    outportb(uPort, bMasked ? (uMask | uBit) : (uMask & ~uBit));
+}
+
 //The PIC masks an IRQ that the I/O APIC delivers, and IRQ_SetVectors() keeps it so.
 void IRQ_SetRouted(int irq, bool bRouted)
 {
     const uint uFlags = Irq_Save();
     gRoutedMask = bRouted ? (gRoutedMask | (1 << irq)) : (gRoutedMask & ~(1 << irq));
-    IRQ_Mask(irq, bRouted);
+    MaskPic(irq, bRouted);
     Irq_Restore(uFlags);
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -66,11 +76,13 @@ void IRQ_SetRouted(int irq, bool bRouted)
 //	is unmasked.
 void IRQ_Mask(int irq, bool bMasked)
 {
+    if(IoApic::IsRouted(irq))
+    {
+        IoApic::Mask(irq, bMasked); //The input of the I/O APIC, the PIC keeps it masked.
+        return;
+    }
     const uint uFlags = Irq_Save();
-    const ushort uPort = (irq < 8) ? 0x21 : 0xA1;
-    const byte uBit = 1 << (irq & 7);
-    const byte uMask = inportb(uPort);
-    outportb(uPort, bMasked ? (uMask | uBit) : (uMask & ~uBit));
+    MaskPic(irq, bMasked);
     Irq_Restore(uFlags);
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

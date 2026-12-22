@@ -18,6 +18,7 @@
 #include "../../../../Common/NetworkSettings.h"
 
 #include "../Core/IRQ.H"
+#include "../Core/IoApic.h"
 #include "../Core/Loader.H"
 #include "../Core/MemoryManager.h"
 #include "../Core/Scheduler.h"
@@ -843,9 +844,19 @@ static void NetworkThread(void *pArgument)
 
 		if(!gPolling && uFrames > 0 && gInterrupts == 0 && ++uMissed >= 3)
 		{
-			Serial->Log("Network: IRQ %d never came, polling instead.", gDevice.uIrq);
-			IRQ_Mask(gDevice.uIrq, true);
-			gPolling = true;
+			if(IoApic::IsRouted(gDevice.uIrq))
+			{
+				//Not from the I/O APIC: it may be wired to another input than the IRQ says. The PIC gets its turn.
+				Serial->Log("Network: IRQ %d never came from the I/O APIC, the PIC takes it.", gDevice.uIrq);
+				IoApic::Unroute(gDevice.uIrq);
+				uMissed = 0;
+			}
+			else
+			{
+				Serial->Log("Network: IRQ %d never came, polling instead.", gDevice.uIrq);
+				IRQ_Mask(gDevice.uIrq, true);
+				gPolling = true;
+			}
 		}
 
 		(void)Scheduler::Wait(&gWake, uSeen, gPolling ? NET_WAIT_POLLING : NET_WAIT_INTERRUPT, false);
@@ -971,6 +982,7 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 		Serial->Log("Network: IRQ %d.", gDevice.uIrq);
 		IRQ_Mask(gDevice.uIrq, true); //Until the thread runs.
 		IRQ_Install_Handler(gDevice.uIrq, NetworkIrq);
+		(void)IoApic::Route(bootStatusMsg, gDevice.uIrq, false, true); //PCI: level, active low. The PIC if that fails.
 		if(gDevice.EnableInterrupts)
 		{
 			gDevice.EnableInterrupts();

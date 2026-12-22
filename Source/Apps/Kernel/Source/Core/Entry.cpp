@@ -217,7 +217,15 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 			BeginInitText(&ist, "I/O APIC routing");
 			const bool bTimer = IoApic::Route(BootStatusMsgCallbak, 0, true);
 			const bool bKeyboard = bTimer && IoApic::Route(BootStatusMsgCallbak, 1, false);
-			EndInitText(&ist, (bTimer && bKeyboard) ? BSR_SUCCESS : BSR_FAIL);
+			bool bDisks = true;
+			for(uint uIrq = 14; uIrq <= 15; uIrq++)
+			{
+				if(IRQ_InUse(uIrq) && !IoApic::Route(BootStatusMsgCallbak, uIrq, false)) //IDE polls when its interrupts do not come.
+				{
+					bDisks = false;
+				}
+			}
+			EndInitText(&ist, (bTimer && bKeyboard && bDisks) ? BSR_SUCCESS : BSR_FAIL);
 		}
 
 		//----------------------------------------------------------------------------------------------

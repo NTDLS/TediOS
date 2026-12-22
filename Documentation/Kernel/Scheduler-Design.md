@@ -125,12 +125,12 @@ to the first one (`MoveToFirstCpu()`). Interrupts of devices also only go to the
 turning interrupts off keeps everything else out, and no driver needs locks against other CPUs. Processes that calculate hardly use the kernel,
 and get nearly all of every CPU.
 
-**Device interrupts** come from the 8259 PIC, except for the timer (IRQ 0) and the keyboard (IRQ 1) when the system has an I/O APIC: those
-arrive from it (`IoApic::Route()`, called after the CPUs have started), as the vectors `0x30` and `0x31` (`IRQ_IOAPIC_VECTOR` + IRQ), on the first CPU.
+**Device interrupts** come from the I/O APIC when the system has one: the timer (IRQ 0), the keyboard (IRQ 1), the IDE channels (14 and 15) and the network card
+(PCI, level triggered, active low). The mouse and the rest stay with the 8259 PIC. `IoApic::Route()` sets them up after the CPUs have started, as the vectors
+`0x30` + IRQ (`IRQ_IOAPIC_VECTOR`), to the first CPU.
 The handlers are the same, only the end of the interrupt goes to the local APIC. For that, the task priority of the local APIC is lowered from `0xE0` to
 `0x20` then, and the stubs for the vectors `0x30` to `0xEF` end whatever arrives that nobody asked for. The PIC keeps a routed IRQ masked, also after
-a BIOS call put it back (`IRQ_SetRouted()`). If the timer does not arrive from the I/O APIC within 100 ms, the PIC takes it back. The other IRQs
-can follow one by one: the mouse, the disks and the network card still come from the PIC.
+a BIOS call put it back (`IRQ_SetRouted()`). If the timer does not arrive from the I/O APIC within 100 ms, the PIC takes it back. `IRQ_Mask()` masks the input of the I/O APIC for a routed IRQ. A network card whose interrupt never comes from the I/O APIC (it may be wired to another input) goes back to the PIC before the driver falls back to polling.
 
 Three calls that only read a value run where the process is: `SYS_KBD_GETBREAK`, `SYS_TIME_GETTICKS` and `SYS_PROCESS_GETID`. Processes ask for
 Ctrl+C in their inner loops, and that would crowd the first CPU.

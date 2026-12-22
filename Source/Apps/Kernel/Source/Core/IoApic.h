@@ -54,7 +54,9 @@ namespace IoApic {
 	//Makes the I/O APIC deliver the ISA IRQ, after Smp::Start() has turned the local APIC on and the interrupts are on. With bVerify
 	//	it waits a moment and checks that the IRQ arrives, and if not it goes back to the PIC: use it for the IRQ of the timer, which
 	//	always comes. False if it is not routed.
-	bool Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify);
+	//With bPci the line is a PCI interrupt: level triggered and active low, unless an override says otherwise.
+	bool Route(BootStatusMsg bootStatusMsg, uint uIrq, bool bVerify, bool bPci = false);
+	void Mask(uint uIrq, bool bMasked);	//The input of a routed IRQ, like IRQ_Mask() does in the PIC.
 	void Unroute(uint uIrq);			//Back to the PIC.
 	bool IsRouted(uint uIrq);
 
