@@ -38,6 +38,10 @@ void BootStatusMsgCallbak(BootMsgSeverity severity, char *statusMessage)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//BeginInitText() and EndInitText() must run on the same console, because the position and the scroll count belong to the one that is
+//	current (Console is CurrentTextConsole()). That is so while the kernel starts: only the console of the shell exists, and every step
+//	runs on it. Called from a process with a console of its own, the count would come from another console and OK would land on the
+//	wrong line.
 void BeginInitText(INITSTATTEXT *pIST, const char *sText)
 {
     memset(pIST, 0, sizeof(*pIST));
