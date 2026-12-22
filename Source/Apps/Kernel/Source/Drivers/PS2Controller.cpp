@@ -18,12 +18,14 @@
 #include "../Core/Loader.H"
 #include "../Core/Ports.h"
 #include "../Core/Scheduler.h"
+#include "../Desktop/Desktops.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
 static PS2Controller gPS2;
 PS2Controller *PS2 = &gPS2;
+KLOCK gInputLock;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -163,7 +165,7 @@ bool PS2Controller::SendToMouse(byte uByte)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /*
-    Handles everything that the controller has for us. Interrupts must be disabled.
+    Handles everything that the controller has for us. On any CPU, also on two at once: the lock lets one after the other do it.
 
     An interrupt can get lost, and there is no other one until the waiting byte has been read. That would block the
         keyboard and the mouse for good, so this reads all of them, and the timer calls it too.
@@ -172,15 +174,13 @@ static WAITQUEUE gInputQueue; //Woken by every byte from the keyboard or mouse.
 
 void PS2Controller::HandleInterrupt(void)
 {
-	for(uint uByte = 0; uByte < 256; uByte++)
+	const uint uFlags = KLock_Acquire(&gInputLock);
+	uint uByte = 0;
+	for(; uByte < 256; uByte++)
 	{
 		const byte uStatus = inportb(K_STATUS);
 		if(!(uStatus & K_OBUF_FUL))
 		{
-			if(uByte > 0)
-			{
-				Scheduler::WakeAll(&gInputQueue);
-			}
 			break;
 		}
 
@@ -192,6 +192,17 @@ void PS2Controller::HandleInterrupt(void)
 		else{
 			KBD->HandleScanCode(uData);
 		}
+	}
+	const bool bDump = KBD->TakeDump();
+	KLock_Release(&gInputLock, uFlags);
+
+	if(uByte > 0)
+	{
+		Scheduler::WakeAll(&gInputQueue);
+	}
+	if(bDump)
+	{
+		Scheduler::DumpThreads(); //For debugging, see the serial log. Without the lock, it takes a while.
 	}
 }
 
@@ -222,7 +233,7 @@ bool PS2Controller::WaitForInput(bool bMouse, bool bBreak)
 void PS2Controller::WaitForDesktopInput(void)
 {
 	uint uSeen = gInputQueue.uGeneration;
-	while(!(Consoles::Front()->pDesktop && (KBD->HasKey() || Mouse->HasEvent())))
+	while(!(Desktops::IsFront() && (KBD->HasKey() || Mouse->HasEvent())))
 	{
 		(void)Scheduler::Wait(&gInputQueue, uSeen, WAIT_FOREVER, false);
 		uSeen = gInputQueue.uGeneration;
@@ -297,8 +308,8 @@ bool PS2Controller::Initialize(BootStatusMsg bootStatusMsg)
 	}
 	this->WriteSettings(uSettings);
 
-	IRQ_Install_Handler(1, PS2_Handler);
-	IRQ_Install_Handler(12, PS2_Handler);
+	IRQ_Install_Handler(1, PS2_Handler, false);
+	IRQ_Install_Handler(12, PS2_Handler, false);
 	this->FlushData();
 
 	return bKeyboard;
