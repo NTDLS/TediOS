@@ -706,18 +706,15 @@ static void BusThread(void *pArgument)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool VMBus::Initialize(void)
+bool VMBus::Initialize(BootStatusMsg bootStatusMsg)
 {
-	if(!CPU->IsHyperV())
-	{
-		return false;
-	}
 	cpu_info_t Features;
 	CPU->ID(CPUID_FEATURES, &Features);
 	const uint uRegisters = FEATURE_SYNIC | FEATURE_HYPERCALL;
 	const uint uCalls = FEATURE_POST | FEATURE_SIGNAL;
 	if((Features.cpuid_eax & uRegisters) != uRegisters || (Features.cpuid_ebx & uCalls) != uCalls || !Smp::EnableApic())
 	{
+	    bootStatusMsg(BMS_FAIL, "VMBus is not available");
 		Serial->Log("VMBus: not available");
 		return false;
 	}
@@ -725,6 +722,7 @@ bool VMBus::Initialize(void)
 	byte *pPages = (byte *)Mem->AllocPages(4, 0);
 	if(!pPages)
 	{
+        bootStatusMsg(BMS_FAIL, "Failed to allocate memory for VMBus.");
 		return false;
 	}
 	gCallPage = pPages;
@@ -736,6 +734,7 @@ bool VMBus::Initialize(void)
 	WriteMsr(MSR_HYPERCALL, PointerToPhysical(gCallPage) | MSR_ENABLE);
 	if(!(ReadMsr(MSR_HYPERCALL) & MSR_ENABLE))
 	{
+	    bootStatusMsg(BMS_FAIL, "VMBus calls are not available");
 		Serial->Log("VMBus: calls are not available");
 		return false;
 	}

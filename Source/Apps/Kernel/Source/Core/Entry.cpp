@@ -199,27 +199,34 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		}
 		EndInitText(&ist, SFS->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
-		/*
-		StartInit("Boot");
-		EndInit(SFS->CreateBootDisk(pBoot), true);
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Boot");
+		Files = (FileManager *) calloc(sizeof(FileManager), 1);
+		EndInitText(&ist, Files != NULL ? BSR_SUCCESS : BSR_HALT);
 
+		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "Disk free boot");
+		EndInitText(&ist, SFS->CreateBootDisk(BootStatusMsgCallbak, pBoot) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
 		//After the boot disk: the start code of the CPUs goes where the boot loader left its information.
-		StartInit("CPU");
-		const uint uCpus = Smp::Start();
+		BeginInitText(&ist, "Start CPU SMP");
+		const uint uCpus = Smp::Start(BootStatusMsgCallbak);
 		printf(" (%u) ", uCpus);
-		EndInit(uCpus > 0, true);
+		EndInitText(&ist, uCpus > 0 ? BSR_SUCCESS : BSR_HALT);
 
-		StartInit("Power");
-		const char *sCacheError = IOCache->Start(); //After the CPUs, so that what they write is cached too.
-		if(*sCacheError)
+		//----------------------------------------------------------------------------------------------
+		//After the CPUs, so that what they write is cached too.
+		BeginInitText(&ist, "I/O Cache");
+		EndInitText(&ist, IOCache->Start(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
+
+		if(CPU->IsHyperV())
 		{
-			printf("%s\n", sCacheError);
+		    BeginInitText(&ist, "Hyper-V vmBus");
+			EndInitText(&ist, VMBus::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
 		}
-		EndInit(sCacheError != NULL, true);
-
-		StartInit("VMBus");
-		VMBus::Initialize();
-		EndInit(true, false);
 
 		StartInit("Network");
 		if(Network::Initialize())

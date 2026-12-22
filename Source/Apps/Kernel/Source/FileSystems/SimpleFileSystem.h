@@ -87,7 +87,7 @@ class SimpleFileSystem {
 
 public:
 	bool Initialize(BootStatusMsg bootStatusMsg);
-	bool CreateBootDisk(const BOOTINFO *pBoot);
+	bool CreateBootDisk(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoot);
 	char BootDisk(void) { return this->cBootDisk; }	//The drive letter that TediOS started from, 0 if not known, see SYS_SYSTEM_GETBOOTDISK.
 	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes);
 

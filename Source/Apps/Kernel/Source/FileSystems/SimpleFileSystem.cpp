@@ -177,12 +177,14 @@ uint SimpleFileSystem::LastError(void)
 		without a driver for the boot drive, also when there is no formatted disk yet. Each file keeps its directories:
 		"apps/shell.bxe" becomes X:\apps\shell.bxe.
 */
-bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
+bool SimpleFileSystem::CreateBootDisk(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoot)
 {
+    char sText[96];
+
 	this->cBootDisk = 0;
 	if(!pBoot || pBoot->uFileCount < 1 || pBoot->uFileCount > BOOT_MAX_FILES)
 	{
-		printf("\nThe boot loader has not loaded any applications.\n");
+	    bootStatusMsg(BMS_FAIL, "The boot loader has not loaded any applications.");
 		return false;
 	}
 
@@ -194,7 +196,8 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 	}
 	else if(this->FindBootDisk(pBoot))
 	{
-		printf("       (%c:)\n", this->cBootDisk);
+        snprintf(sText, sizeof(sText), "Boot disk %c:.", this->cBootDisk);
+        bootStatusMsg(BMS_VERBOSE, sText);
 		return true;
 	}
 
@@ -204,7 +207,8 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 		const BOOTFILE *pFile = &pBoot->Files[uFile];
 		if(pFile->uAddress < ONEMEGABYTE || pFile->uSize > BASE_MEMORY_ADDRESS - pFile->uAddress)
 		{
-			printf("\nThe applications that the boot loader has loaded are too large.\n"); //The memory manager uses that memory.
+		    //The memory manager uses that memory.
+            bootStatusMsg(BMS_FAIL, "The applications that the boot loader has loaded are too large.");
 			return false;
 		}
 		uSectors += (pFile->uSize / SECTOR_SIZE) + 1;
@@ -222,7 +226,7 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 	pDisk->pMap = (uint *) calloc(SFS_MAX_BLOCK_SIZE, 1);
 	if(!pDisk->pMemory || !pDisk->pMap)
 	{
-		printf("\nNot enough memory for the boot disk.\n");
+        bootStatusMsg(BMS_FAIL, "Not enough memory for the boot disk.");
 		return false;
 	}
 	this->uDiskCount++;
@@ -232,6 +236,7 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 	{
 		if(!this->FormatStep(pDisk->uChannel, pDisk->uDisk, uStep, &uTotalSteps))
 		{
+		    bootStatusMsg(BMS_FAIL, "Boot disk format failed.");
 			return false;
 		}
 	}
@@ -240,27 +245,27 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 	{
 		//Each directory in the name, like "apps/shell.bxe", is made first.
 		const BOOTFILE *pFile = &pBoot->Files[uFile];
-		const char *sText = pFile->sName;
+		const char *sNamePtr = pFile->sName;
 		char sPath[4 + BOOT_NAME_SIZE];
 		uint uLength = 3;
 		sPath[0] = BOOT_DISK_LETTER;
 		sPath[1] = ':';
 		sPath[2] = '\\';
-		for(; sText < pFile->sName + BOOT_NAME_SIZE && *sText; sText++)
+		for(; sNamePtr < pFile->sName + BOOT_NAME_SIZE && *sNamePtr; sNamePtr++)
 		{
-			if(*sText == '/')
+			if(*sNamePtr == '/')
 			{
 				SYSFILEINFO Info;
 				sPath[uLength] = '\0';
 				if(!this->GetFileInfo(sPath, &Info) && !this->CreateDirectory(sPath))
 				{
-					printf("\nFailed to create %s on the boot disk.\n", sPath);
+                    bootStatusMsg(BMS_FAIL, "Failed to create %s on the boot disk.");
 					return false;
 				}
 				sPath[uLength++] = '\\';
 			}
 			else{
-				sPath[uLength++] = *sText;
+				sPath[uLength++] = *sNamePtr;
 			}
 		}
 		sPath[uLength] = '\0';
@@ -273,13 +278,16 @@ bool SimpleFileSystem::CreateBootDisk(const BOOTINFO *pBoot)
 		}
 		if(!bResult)
 		{
-			printf("\nFailed to copy %s to the boot disk.\n", sPath);
+		    snprintf(sText, sizeof(sText), "Failed to copy %s to the boot disk.", sPath);
+			bootStatusMsg(BMS_VERBOSE, sText);
 			return false;
 		}
 	}
 
 	pDisk->bReadOnly = true;
-	printf("       (%c:)\n", BOOT_DISK_LETTER);
+
+	snprintf(sText, sizeof(sText), "Boot disk %c:.", BOOT_DISK_LETTER);
+	bootStatusMsg(BMS_VERBOSE, sText);
 	return true;
 }
 

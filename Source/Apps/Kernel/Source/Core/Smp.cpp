@@ -350,10 +350,13 @@ bool Smp::EnableApic(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Smp::Start(void)
+uint Smp::Start(BootStatusMsg bootStatusMsg)
 {
+    char sText[96];
+
 	if(!EnableApic() || gFound < 2)
 	{
+        bootStatusMsg(BMS_VERBOSE, "1 CPU (non SMP).");
 		return 1;
 	}
 	const uint uFirstId = ReadApic(APIC_ID) >> 24;
@@ -404,14 +407,19 @@ uint Smp::Start(void)
 		}
 		if(!pCpu->bOnline)
 		{
-			Serial->Log("The CPU with APIC id %u did not start.", uApicId);
+            snprintf(sText, sizeof(sText), "The CPU with APIC id %u did not start.", uApicId);
+            bootStatusMsg(BMS_FAIL, sText);
+			Serial->Log("%s", sText);
 			break; //It could still start later, on the stack of the next one.
 		}
 		uIndex++;
 	}
 
 	const uint uRunning = Scheduler::CpuCount();
-	Serial->Log("CPUs: %u found, %u running.", gFound, uRunning);
+
+	snprintf(sText, sizeof(sText), "%u found CPUs, %u running.", gFound, uRunning);
+	bootStatusMsg(BMS_VERBOSE, sText);
+	Serial->Log("%s", sText);
 	return uRunning;
 }
 
