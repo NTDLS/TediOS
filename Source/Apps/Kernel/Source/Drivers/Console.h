@@ -12,6 +12,7 @@
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
+#include "../Core/Locks.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -26,6 +27,10 @@ typedef struct _tag_Console_XY {
     ushort iY;
 } CONSOLEXY, *LPCONSOLEXY;
 
+struct _tag_Virtual_Console;
+
+//Threads of several processes can use the same console, and others on other CPUs their own. Each has a mutex (Lock), which every function takes that
+//	changes or copies the text. For the order of the locks, see Locks.h: code with this one must not take gDisplayLock.
 class TextConsole {
 public:
 	bool Initialize(uint uIndex);					//The first one: finds out what the BIOS has set up. It is on the screen.
@@ -64,7 +69,7 @@ public:
 	bool IsAttached(void) { return this->bAttached; }
 
 	//For a hosted console, see Consoles.h: keeps the lines that scroll off the screen, and tells its host about changes.
-	void StartHosting(void);
+	void StartHosting(struct _tag_Virtual_Console *pConsole);	//The console that this is the text of.
 	void EndHosting(void);
 	void GetHostInfo(SYSCONSOLEINFO *pOut);	//Only the fields about the text. The next change is told again.
 	bool ReadLines(uint uLine, uint uCount, ushort *pOut);
@@ -75,7 +80,11 @@ public:
 private:
 	void Scroll(void);
 	void UpdateCursor(void);
-	void Log(uchar c);		//To the serial log, which says first which console it is if that changed.
+	void Log(uchar c);		//To the serial log.
+	void Draw(uchar c, bool bScroll);
+
+	MUTEX Lock;
+	struct _tag_Virtual_Console *pHosted;	//While it is hosted, else NULL.
 
 	ushort *pText;			//The video memory while attached, otherwise Buffer.
 	bool bAttached;
@@ -94,8 +103,7 @@ private:
 	int iX;
 	int iY;
 
-	bool bHosted;
-	bool bChangeTold;
+	volatile bool bChangeTold;
 	ushort *pHistory;		//The last CONSOLE_HISTORY_LINES that scrolled off, in a circle. NULL without memory.
 	uint uScrolled;			//Number of lines that scrolled off.
 	uint uScrollCount;		//The same, but also counted without history, and never reset.

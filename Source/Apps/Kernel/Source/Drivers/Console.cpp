@@ -22,23 +22,16 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint gLoggedConsole = 0; //The console that wrote to the log last.
-
 void TextConsole::Log(uchar c)
 {
-	if(this->uIndex != gLoggedConsole)
-	{
-		gLoggedConsole = this->uIndex;
-		Serial->EndLine();
-		Serial->Log("[Console %u]", this->uIndex);
-	}
-	Serial->PutCh(c);
+	Serial->WriteConsole(this->uIndex, (const char *)&c, 1);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void TextConsole::DrawHRule(void)
 {
+	MutexGuard Guard(&this->Lock);
 	for(ushort uPos = 0; uPos < this->uWidth; uPos++)
 	{
 		this->PutCh((unsigned char)196, false);
@@ -95,6 +88,7 @@ void TextConsole::Scroll(void)
 
 void TextConsole::GetXY(CONSOLEXY *xy)
 {
+    MutexGuard Guard(&this->Lock);
     xy->iX = this->iX;
     xy->iY = this->iY;
 }
@@ -118,20 +112,22 @@ void TextConsole::GotoXY(CONSOLEXY xy)
 
 void TextConsole::GotoXY(ushort uX, ushort uY)
 {
+    MutexGuard Guard(&this->Lock);
     if(uY != this->iY)
     {
         Serial->EndLine();
     }
 
-    this->iX = uX;
-    this->iY = uY;
+    //The next character is written there, so it must be on the screen.
+    this->iX = (uX < this->uWidth) ? uX : this->uWidth - 1;
+    this->iY = (uY < this->uHeight) ? uY : this->uHeight - 1;
     this->UpdateCursor();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Updates the hardware cursor: the little blinking line
-        on the screen under the last character pressed.
+        on the screen under the last character pressed. The lock must be held.
 */
 void TextConsole::UpdateCursor(void)
 {
@@ -167,6 +163,7 @@ void TextConsole::UpdateCursor(void)
 */
 void TextConsole::Clear(void)
 {
+    MutexGuard Guard(&this->Lock);
     //Again, we need the 'short' that will be used to represent a space with color.
     ushort uBlank = 0x20 | (this->uAttributes << 8);
 
@@ -191,6 +188,7 @@ void TextConsole::Clear(void)
 */
 void TextConsole::MoveCursorForward(void)
 {
+    MutexGuard Guard(&this->Lock);
     this->Log((uchar)this->pText[this->iY * this->uWidth + this->iX]);
 
     this->iX++;
@@ -212,6 +210,7 @@ void TextConsole::MoveCursorForward(void)
 */
 void TextConsole::MoveCursorBack(void)
 {
+    MutexGuard Guard(&this->Lock);
     if(this->iX == 0 && this->iY == 0)
     {
         return;
@@ -236,10 +235,16 @@ void TextConsole::MoveCursorBack(void)
 */
 void TextConsole::PutCh(uchar c, bool bScroll)
 {
+    MutexGuard Guard(&this->Lock);
+    this->Log(c);
+    this->Draw(c, bScroll);
+}
+
+//The same without the log. The lock must be held.
+void TextConsole::Draw(uchar c, bool bScroll)
+{
     ushort *where;
     unsigned att = this->uAttributes << 8;
-
-    this->Log(c);
 
     /* Handle a backspace, by moving the cursor back one space */
     if(c == '\b')
@@ -297,9 +302,21 @@ void TextConsole::PutCh(uchar c, bool bScroll)
 
 void TextConsole::PutS(const char *sText)
 {
+    MutexGuard Guard(&this->Lock);
     while(*sText)
     {
-        this->PutCh(*sText++);
+        //In parts: the log has a spin lock, so it can not read the memory of a process.
+        char sPart[256];
+        uint uLength = 0;
+        while(uLength < sizeof(sPart) && *sText)
+        {
+            sPart[uLength++] = *sText++;
+        }
+        Serial->WriteConsole(this->uIndex, sPart, uLength);
+        for(uint uChar = 0; uChar < uLength; uChar++)
+        {
+            this->Draw(sPart[uChar], true);
+        }
     }
 }
 
@@ -328,6 +345,7 @@ bool TextConsole::ReadPage(void *pOut, uint uBytes)
 	{
 		return false;
 	}
+	MutexGuard Guard(&this->Lock);
 	memcpy(pOut, this->pText, uBytes);
 	return true;
 }
@@ -340,6 +358,7 @@ bool TextConsole::WritePage(const void *pIn, uint uBytes)
 	{
 		return false;
 	}
+	MutexGuard Guard(&this->Lock);
 	memcpy(this->pText, pIn, uBytes);
 	this->Changed();
 	return true;
@@ -349,6 +368,7 @@ bool TextConsole::WritePage(const void *pIn, uint uBytes)
 
 void TextConsole::GetInfo(SYSSCREENINFO *pOut)
 {
+	MutexGuard Guard(&this->Lock);
 	pOut->uWidth = this->uWidth;
 	pOut->uHeight = this->uHeight;
 	pOut->uX = this->iX;
@@ -359,15 +379,17 @@ void TextConsole::GetInfo(SYSSCREENINFO *pOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void TextConsole::StartHosting(void)
+void TextConsole::StartHosting(struct _tag_Virtual_Console *pConsole)
 {
-	this->bHosted = true;
+	MutexGuard Guard(&this->Lock);
 	this->pHistory = (ushort *)malloc(CONSOLE_HISTORY_LINES * this->uWidth * sizeof(ushort));
+	this->pHosted = pConsole;
 }
 
 void TextConsole::EndHosting(void)
 {
-	this->bHosted = false;
+	MutexGuard Guard(&this->Lock);
+	this->pHosted = NULL;
 	if(this->pHistory)
 	{
 		free(this->pHistory);
@@ -378,6 +400,7 @@ void TextConsole::EndHosting(void)
 
 void TextConsole::GetHostInfo(SYSCONSOLEINFO *pOut)
 {
+	MutexGuard Guard(&this->Lock);
 	pOut->uWidth = this->uWidth;
 	pOut->uHeight = this->uHeight;
 	pOut->uX = this->iX;
@@ -390,6 +413,7 @@ void TextConsole::GetHostInfo(SYSCONSOLEINFO *pOut)
 
 bool TextConsole::ReadLines(uint uLine, uint uCount, ushort *pOut)
 {
+	MutexGuard Guard(&this->Lock);
 	if(uLine < this->uFirstLine || uCount > (uint)(CONSOLE_HISTORY_LINES + this->uHeight)
 		|| uLine > this->uScrolled + this->uHeight || uCount > this->uScrolled + this->uHeight - uLine)
 	{
@@ -406,10 +430,11 @@ bool TextConsole::ReadLines(uint uLine, uint uCount, ushort *pOut)
 
 void TextConsole::Changed(void)
 {
-	if(this->bHosted && !this->bChangeTold)
+	MutexGuard Guard(&this->Lock);
+	if(this->pHosted && !this->bChangeTold)
 	{
 		this->bChangeTold = true;
-		Consoles::TellHost(this->uIndex);
+		Consoles::TellHost(this->pHosted);
 	}
 }
 
@@ -417,6 +442,7 @@ void TextConsole::Changed(void)
 
 void TextConsole::Detach(void)
 {
+	MutexGuard Guard(&this->Lock);
 	if(this->bAttached)
 	{
 		memcpy(this->Buffer, this->pText, this->uPageBytes);
@@ -429,6 +455,7 @@ void TextConsole::Detach(void)
 
 void TextConsole::Attach(void)
 {
+	MutexGuard Guard(&this->Lock);
 	if(!this->bAttached)
 	{
 		this->pText = (ushort *)VGA_COLOR_TEXT;
@@ -443,6 +470,7 @@ void TextConsole::Attach(void)
 
 void TextConsole::SetCursorSize(ushort uTop, ushort uBottom)
 {
+	MutexGuard Guard(&this->Lock);
 	this->uCursorTop = uTop;
 	this->uCursorBottom = uBottom;
 	this->Changed();
@@ -535,6 +563,7 @@ void TextConsole::InitializeLike(uint uIndex, const TextConsole *pFirst)
 
 bool TextConsole::SetSize(uint uWidth, uint uHeight)
 {
+	MutexGuard Guard(&this->Lock);
 	if(this->bAttached || this->pHistory || uWidth == 0 || uHeight == 0 || uWidth > TEXT_MAX_CELLS
 		|| uHeight > TEXT_MAX_CELLS / uWidth)
 	{
@@ -551,7 +580,7 @@ bool TextConsole::SetSize(uint uWidth, uint uHeight)
 
 static void WriteToConsole(const char *sText, void *pContext)
 {
-	Console->PutS(sText);
+	((TextConsole *)pContext)->PutS(sText);
 }
 
 //Declared in "Common/sprintf.H", the application API has its own.
@@ -559,7 +588,7 @@ void printf(const char *fmt, ...)
 {
 	va_list args;
 	va_start(args, fmt);
-	(void)FormatText(WriteToConsole, NULL, fmt, args);
+	(void)FormatText(WriteToConsole, Console, fmt, args);
 	va_end(args);
 }
 

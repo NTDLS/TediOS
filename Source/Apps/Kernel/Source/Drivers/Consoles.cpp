@@ -9,7 +9,7 @@
         their own copy. A switch takes the old one off the screen (a graphics console copies the screen first) and puts
         the new one on it. It runs in the "Consoles" thread, which RequestSwitch() wakes.
     gConsoles is a table that grows. A console is made when a process is started, and freed when its process
-        ends, see Consoles.h. Only threads of the first CPU change the table, and nothing in between waits.
+        ends, see Consoles.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -31,21 +31,26 @@
 
 #define SWITCH_STACK_SIZE	16384
 #define FIRST_TABLE_SIZE	4
+#define NO_REQUEST			0xFFFFFFFFu
+
+MUTEX gDisplayLock;
 
 static VCONSOLE gShellConsole;
 static VCONSOLE *gFirstTable[FIRST_TABLE_SIZE]; //Initialize() runs before there is a heap. Later tables come from it.
 static VCONSOLE **gConsoles;		//By index, NULL where there is none. The first one is gShellConsole.
 static uint gTableSize;
-static VCONSOLE *gFront = &gShellConsole;
+static VCONSOLE * volatile gFront = &gShellConsole;
 static WAITQUEUE gFrontQueue;		//Woken after every switch.
 static WAITQUEUE gHostQueue;		//Woken when a hosted console changed, whichever it is.
 static WAITQUEUE gSwitchQueue;		//Wakes the thread that switches.
-static volatile int gRequested = -1; //The console that RequestSwitch() asked for.
+static volatile uint gRequested = NO_REQUEST; //The console that RequestSwitch() asked for.
+static volatile uint gBreakAsked;	//CTRL+C
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool Consoles::Initialize(void)
 {
+	KLock_Init(&gInputLock, "input", LOCK_RANK_INPUT);
 	memset(&gShellConsole, 0, sizeof(gShellConsole));
 	if(!gShellConsole.Text.Initialize(0))
 	{
@@ -62,7 +67,7 @@ bool Consoles::Initialize(void)
 
 VCONSOLE *Consoles::Current(void)
 {
-	VCONSOLE *pConsole = Get(CurrentProcess()->uConsole);
+	VCONSOLE *pConsole = CurrentProcess()->pConsole;
 	return pConsole ? pConsole : &gShellConsole;
 }
 
@@ -86,13 +91,14 @@ TextConsole *CurrentTextConsole(void)
 //On a desktop, its processes never own the keyboard, mouse or screen: they wait as if they were in the background.
 bool Consoles::IsFront(void)
 {
-	return !Scheduler::CanWait() || (Current() == gFront && !gFront->pDesktop);
+	const VCONSOLE *pCurrent = Current(); //Nobody frees this one, so also not the one in front if it is the same.
+	return !Scheduler::CanWait() || (pCurrent == gFront && !pCurrent->pDesktop);
 }
 
-bool Consoles::WaitForFront(void)
+static bool WaitForFront(void)
 {
 	uint uSeen = gFrontQueue.uGeneration;
-	while(!IsFront())
+	while(!Consoles::IsFront())
 	{
 		if(CurrentProcess()->bKilled || Scheduler::Wait(&gFrontQueue, uSeen, WAIT_FOREVER, true) == WAKE_KILLED)
 		{
@@ -103,10 +109,25 @@ bool Consoles::WaitForFront(void)
 	return true;
 }
 
+bool Consoles::LockFront(void)
+{
+	while(WaitForFront())
+	{
+		Scheduler::Lock(&gDisplayLock);
+		if(IsFront())
+		{
+			return true;
+		}
+		Scheduler::Unlock(&gDisplayLock); //Another one came to the front in between.
+	}
+	return false;
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 VCONSOLE *Consoles::Allocate(void)
 {
+	MutexGuard Guard(&gDisplayLock);
 	uint uIndex = 1;
 	while(uIndex < gTableSize && gConsoles[uIndex])
 	{
@@ -143,7 +164,7 @@ VCONSOLE *Consoles::Allocate(void)
 	return pConsole;
 }
 
-//Only for a console that is not in front, and whose process exited.
+//Only for a console that is not in front, and whose process exited. With gDisplayLock.
 static void FreeConsole(VCONSOLE *pConsole)
 {
 	Consoles::StopGraphics(pConsole);
@@ -154,10 +175,10 @@ static void FreeConsole(VCONSOLE *pConsole)
 
 void Consoles::Release(VCONSOLE *pConsole, bool bKeep)
 {
+	MutexGuard Guard(&gDisplayLock);
 	if(pConsole != &gShellConsole)
 	{
 		pConsole->bInUse = false;
-		pConsole->pForeground = NULL;
 		if(!bKeep)
 		{
 			Dismiss(pConsole);
@@ -167,18 +188,12 @@ void Consoles::Release(VCONSOLE *pConsole, bool bKeep)
 
 void Consoles::Dismiss(VCONSOLE *pConsole)
 {
+	MutexGuard Guard(&gDisplayLock);
 	if(pConsole != &gShellConsole && !pConsole->bInUse && pConsole != gFront)
 	{
 		FreeConsole(pConsole); //In front, it goes when it leaves the front.
 	}
 }
-
-uint Consoles::TableSize(void)
-{
-	return gTableSize;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Consoles::RequestSwitch(uint uIndex)
 {
@@ -188,25 +203,15 @@ void Consoles::RequestSwitch(uint uIndex)
 
 void Consoles::Break(void)
 {
-	//On a desktop, the process that is looked at: the one of the active window, which may have a console of its own.
-	VCONSOLE *pConsole = gFront;
-	PROCESS *pProcess = gFront->pForeground;
-	const uint uActive = Desktops::ActiveProcess(gFront);
-	PROCESS *pActive = uActive ? FindProcess(uActive) : NULL;
-	VCONSOLE *pActiveConsole = pActive ? Get(pActive->uConsole) : NULL;
-	if(pActiveConsole)
-	{
-		pConsole = pActiveConsole;
-		pProcess = pActive;
-	}
-	pConsole->bBreak = true;
-	InterruptProcess(pProcess); //Ends the waits of its threads for the network, a key or a timeout.
+	gBreakAsked = 1;
+	Scheduler::WakeAll(&gSwitchQueue);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Consoles::StopGraphics(VCONSOLE *pConsole)
 {
+	MutexGuard Guard(&gDisplayLock);
 	if(pConsole->uGraphicsWidth == 0)
 	{
 		return;
@@ -235,13 +240,42 @@ void Consoles::StopGraphics(VCONSOLE *pConsole)
 }
 
 //Always asks for it: the switch back of the last graphics may still have to come.
-bool Consoles::WaitForGraphics(void)
+bool Consoles::LockForGraphics(void)
 {
 	if(Current()->bHosted)
 	{
 		RequestSwitch(Current()->uIndex);
 	}
-	return WaitForFront();
+	return LockFront();
+}
+
+bool Consoles::StartGraphics(uint uWidth, uint uHeight)
+{
+	if(!CanUseGraphics() || !LockForGraphics())
+	{
+		return false;
+	}
+
+	//Its text continues in memory while it is in graphics mode.
+	VCONSOLE *pConsole = Current();
+	pConsole->Text.Detach();
+	const bool bStarted = Graphics->Start(uWidth, uHeight);
+	GRAPHICSMODE Mode;
+	if(bStarted)
+	{
+		GraphicsStarted(uWidth, uHeight);
+	}
+	else if(!Graphics->GetCurrentMode(&Mode))
+	{
+		pConsole->uGraphicsWidth = 0;
+		pConsole->Text.Attach();
+		if(pConsole->bHosted)
+		{
+			ShowHome(pConsole);
+		}
+	}
+	Scheduler::Unlock(&gDisplayLock);
+	return bStarted;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -258,6 +292,7 @@ void Consoles::GraphicsStarted(uint uWidth, uint uHeight)
 
 void Consoles::StartHosting(VCONSOLE *pConsole, const SYSCONSOLESTART *pOptions)
 {
+	MutexGuard Guard(&gDisplayLock);
 	if(pOptions)
 	{
 		pConsole->bTextOnly = pOptions->bTextOnly;
@@ -266,11 +301,15 @@ void Consoles::StartHosting(VCONSOLE *pConsole, const SYSCONSOLESTART *pOptions)
 			(void)pConsole->Text.SetSize(pOptions->uWidth, pOptions->uHeight);
 		}
 	}
+	if(!pConsole->bTextOnly)
+	{
+		Desktops::NeedEvents(); //It is told about every change.
+	}
 	pConsole->bHosted = true;
 	pConsole->uHostId = CurrentProcessId();
 	pConsole->uHome = Desktops::CurrentConsole();
 	pConsole->uResult = PROCESS_RUNNING;
-	pConsole->Text.StartHosting();
+	pConsole->Text.StartHosting(pConsole);
 }
 
 VCONSOLE *Consoles::FindHosted(uint uProcessId)
@@ -289,42 +328,50 @@ VCONSOLE *Consoles::FindHosted(uint uProcessId)
 
 bool Consoles::SendKey(VCONSOLE *pConsole, const KEYPRESS *pKey)
 {
-	if(!pConsole->bInUse || pConsole->uKeyCount == HOSTED_KEYS)
+	const uint uFlags = KLock_Acquire(&gInputLock);
+	const bool bRoom = pConsole->bInUse && pConsole->uKeyCount < HOSTED_KEYS;
+	if(bRoom)
 	{
-		return false;
+		memcpy(&pConsole->Keys[pConsole->uKeyCount++], pKey, sizeof(KEYPRESS));
 	}
-	memcpy(&pConsole->Keys[pConsole->uKeyCount++], pKey, sizeof(KEYPRESS));
-	PS2Controller::WakeWaiters();
-	return true;
+	KLock_Release(&gInputLock, uFlags);
+	if(bRoom)
+	{
+		PS2Controller::WakeWaiters();
+	}
+	return bRoom;
 }
 
 bool Consoles::TakeHostedKey(VCONSOLE *pConsole, KEYPRESS *pKey)
 {
-	if(pConsole->uKeyCount == 0)
+	const uint uFlags = KLock_Acquire(&gInputLock);
+	const bool bKey = pConsole->uKeyCount > 0;
+	if(bKey)
 	{
-		return false;
+		memcpy(pKey, &pConsole->Keys[0], sizeof(KEYPRESS));
+		pConsole->uKeyCount--;
+		memmove(&pConsole->Keys[0], &pConsole->Keys[1], pConsole->uKeyCount * sizeof(KEYPRESS));
 	}
-	memcpy(pKey, &pConsole->Keys[0], sizeof(KEYPRESS));
-	pConsole->uKeyCount--;
-	memmove(&pConsole->Keys[0], &pConsole->Keys[1], pConsole->uKeyCount * sizeof(KEYPRESS));
-	return true;
+	KLock_Release(&gInputLock, uFlags);
+	return bKey;
 }
 
 void Consoles::BreakHosted(VCONSOLE *pConsole)
 {
-	pConsole->bBreak = true;
+	const uint uFlags = KLock_Acquire(&gInputLock);
 	pConsole->uKeyCount = 0; //What was typed before it is not wanted any more.
-	InterruptProcess(pConsole->pForeground);
+	KLock_Release(&gInputLock, uFlags);
+	BreakConsole(pConsole, 0);
 }
 
-void Consoles::TellHost(uint uIndex)
+void Consoles::TellHost(VCONSOLE *pConsole)
 {
-	VCONSOLE *pConsole = Get(uIndex);
-	if(pConsole && pConsole->uHostId)
+	const uint uHostId = pConsole->uHostId; //The host can end meanwhile. Then nobody gets the event.
+	if(uHostId)
 	{
 		if(!pConsole->bTextOnly)
 		{
-			Desktops::ConsoleChanged(pConsole->uHostId, pConsole->uProcessId);
+			Desktops::ConsoleChanged(uHostId, pConsole->uProcessId);
 		}
 		Scheduler::WakeAll(&gHostQueue);
 	}
@@ -337,14 +384,17 @@ bool Consoles::WaitForChange(uint uProcessId, uint uTimeout)
 	for(;;)
 	{
 		const uint uSeen = gHostQueue.uGeneration;
-		VCONSOLE *pConsole = FindHosted(uProcessId);
-		if(!pConsole)
 		{
-			return false;
-		}
-		if(pConsole->Text.HasChanged() || pConsole->uResult != PROCESS_RUNNING)
-		{
-			return true;
+			MutexGuard Guard(&gDisplayLock);
+			VCONSOLE *pConsole = FindHosted(uProcessId);
+			if(!pConsole)
+			{
+				return false;
+			}
+			if(pConsole->Text.HasChanged() || pConsole->uResult != PROCESS_RUNNING)
+			{
+				return true;
+			}
 		}
 		const uint uPassed = GetTickCount() - uStart;
 		if(uTimeout != WAIT_FOREVER && uPassed >= uTimeout)
@@ -365,6 +415,7 @@ bool Consoles::CanUseGraphics(void)
 
 void Consoles::CloseHost(uint uProcessId)
 {
+	MutexGuard Guard(&gDisplayLock);
 	for(uint uIndex = 1; uIndex < gTableSize; uIndex++)
 	{
 		VCONSOLE *pConsole = gConsoles[uIndex];
@@ -384,12 +435,13 @@ void Consoles::CloseHost(uint uProcessId)
 
 void Consoles::ShowHome(VCONSOLE *pConsole)
 {
+	MutexGuard Guard(&gDisplayLock);
 	RequestSwitch(Get(pConsole->uHome) ? pConsole->uHome : 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Takes the console in front off the screen, and puts another one on it. The keys and mouse events that were not read
-//	yet belong to the old one, so they are dropped.
+//	yet belong to the old one, so they are dropped. With gDisplayLock.
 static void Switch(VCONSOLE *pNew)
 {
 	VCONSOLE *pOld = gFront;
@@ -416,6 +468,7 @@ static void Switch(VCONSOLE *pNew)
 	}
 
 	gFront = pNew;
+	Desktops::FrontChanged();
 	KBD->ClearKeys();
 
 	if(pNew->uGraphicsWidth && Graphics->Start(pNew->uGraphicsWidth, pNew->uGraphicsHeight))
@@ -450,16 +503,23 @@ static void Switch(VCONSOLE *pNew)
 
 static void SwitchThread(void *pArgument)
 {
+	(void)Bkl::ReleaseAll(); //gDisplayLock is enough.
 	for(;;)
 	{
 		uint uSeen = gSwitchQueue.uGeneration;
-		while(gRequested < 0)
+		while(gRequested == NO_REQUEST && !gBreakAsked)
 		{
 			(void)Scheduler::Wait(&gSwitchQueue, uSeen, WAIT_FOREVER, false);
 			uSeen = gSwitchQueue.uGeneration;
 		}
-		VCONSOLE *pConsole = Consoles::Get((uint)gRequested);
-		gRequested = -1;
+
+		MutexGuard Guard(&gDisplayLock);
+		if(AtomicExchange(&gBreakAsked, 0))
+		{
+			//On a desktop, the process that is looked at: the one of the active window, which may have a console of its own.
+			BreakConsole(gFront, Desktops::ActiveProcess(gFront));
+		}
+		VCONSOLE *pConsole = Consoles::Get(AtomicExchange(&gRequested, NO_REQUEST));
 		if(pConsole)
 		{
 			Switch(pConsole);
@@ -473,7 +533,7 @@ bool Consoles::StartSwitching()
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Interrupts are off. Whatever the console in front was doing is lost, nothing will run after this anyway.
+//Interrupts are off, and the locks do nothing. Whatever the console in front was doing is lost, nothing will run after this anyway.
 void Consoles::Panic(void)
 {
 	VCONSOLE *pConsole = Current();
