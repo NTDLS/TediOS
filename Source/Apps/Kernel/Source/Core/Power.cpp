@@ -76,6 +76,7 @@ static void ShutDownNow(void)
 		Delay(1000);
 	}
 	else{
+		Serial->Flush();
 		Acpi::PowerOff();
 	}
 
@@ -90,6 +91,7 @@ static void ShutDownNow(void)
 
 static void PowerThread(void *pArgument)
 {
+	//It keeps the kernel lock, which the registers of ACPI need. It only runs for a moment, and gives it back while it waits.
 	const bool bButton = Acpi::StartPowerButton();
 	uint uSeen = gPowerQueue.uGeneration;
 	while(!gRequested)
