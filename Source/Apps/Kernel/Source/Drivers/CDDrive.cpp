@@ -32,6 +32,9 @@
 #define PACKET_TEST_READY		0x00
 #define PACKET_REQUEST_SENSE	0x03
 #define PACKET_READ				0x28
+#define PACKET_GET_EVENT		0x4A
+#define EVENT_MEDIA				0x10	//For PACKET_GET_EVENT: what happened to the disc.
+#define EVENT_SIZE				8
 
 #define SENSE_SIZE				18
 #define SENSE_NOT_READY			0x02
@@ -248,6 +251,22 @@ bool CDDrive::SendPacket(const byte *pPacket, void *pOut, uint uBytes)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Did something happen to the disc? When the disc of a virtual machine is replaced, Hyper-V takes the old one out, and only puts the new one in after
+//	the system has asked for this.
+bool CDDrive::TakeEvent(void)
+{
+	byte Packet[PACKET_SIZE];
+	byte Event[EVENT_SIZE];
+	memset(Packet, 0, sizeof(Packet));
+	memset(Event, 0, sizeof(Event));
+	Packet[0] = PACKET_GET_EVENT;
+	Packet[1] = 1; //Answers at once, also if nothing happened.
+	Packet[4] = EVENT_MEDIA;
+	Packet[8] = EVENT_SIZE;
+	return this->SendPacket(Packet, Event, EVENT_SIZE) && (Event[4] & 0x0F);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Sends a command, and repeats it if the drive was not ready for it yet.
 CDSTATUS CDDrive::Execute(const byte *pPacket, void *pOut, uint uBytes)
 {
@@ -258,6 +277,7 @@ CDSTATUS CDDrive::Execute(const byte *pPacket, void *pOut, uint uBytes)
 
 	const uint uStartTicks = GetTickCount();
 	uint uTry = 0;
+	uint uEvents = 0;
 
 	while(uTry < CD_MAX_TRIES)
 	{
@@ -295,6 +315,11 @@ CDSTATUS CDDrive::Execute(const byte *pPacket, void *pOut, uint uBytes)
 		else if(uReason == SENSE_NOT_READY && uDetails == SENSE_NO_DISC)
 		{
 			this->bChanged = true;
+			if(this->bSynthetic && uEvents++ < CD_MAX_TRIES && this->TakeEvent())
+			{
+				Sleep(100);
+				continue;
+			}
 			return CD_NO_DISC;
 		}
 		uTry++;

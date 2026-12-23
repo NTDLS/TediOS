@@ -40,6 +40,7 @@ private:
 	bool Select(void);
 	bool Wait(uchar uMask);
 	bool SendPacket(const byte *pPacket, void *pOut, uint uBytes);
+	bool TakeEvent(void);
 	CDSTATUS Execute(const byte *pPacket, void *pOut, uint uBytes);
 
 	bool bPresent;
