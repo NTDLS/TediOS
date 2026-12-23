@@ -11,6 +11,8 @@
 
 #include "VMBus.h"
 
+#include "../Core/Efi.h"
+
 #include "../Core/GDT.H"
 #include "../Core/IRQ.H"
 #include "../Core/MemoryManager.h"
@@ -229,7 +231,7 @@ typedef struct _tag_Vmbus_Channel {
 
 //First the primary channel of each service. The rest is for more channels, and gets its service when one is offered.
 //	A service that is in here more than once can have as many devices. The thread opens them in this order: the start of the kernel waits for the disks.
-#define PRIMARY_CHANNELS		9
+#define PRIMARY_CHANNELS		10
 #define MORE_CHANNELS			15
 #define CHANNELS				(PRIMARY_CHANNELS + MORE_CHANNELS)
 static VMBUSCHANNEL gChannels[CHANNELS] = {
@@ -241,7 +243,8 @@ static VMBUSCHANNEL gChannels[CHANNELS] = {
 	{ &gHeartbeatService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
 	{ &gShutdownService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
 	{ &gMouseService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
-	{ &gNetworkService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL }
+	{ &gNetworkService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gVideoService, false, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL } //Only in a generation 2 machine, see VMBus::Initialize().
 };
 
 #define VMBUS_STACK_SIZE		8192
@@ -1075,6 +1078,10 @@ bool VMBus::Initialize(BootStatusMsg bootStatusMsg)
 	SetUpCpu();
 	Scheduler::UnpinFromFirstCpu();
 
+	if(Efi::Info())
+	{
+		SetWanted(&gVideoService, true);
+	}
 	gStarted = Scheduler::CreateThread("VMBus", BusThread, NULL, VMBUS_STACK_SIZE) != NULL;
 	return gStarted;
 }

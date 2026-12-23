@@ -97,6 +97,7 @@ namespace VMBus {
 extern const VMBUSSERVICE gHeartbeatService;	//Integration.cpp
 extern const VMBUSSERVICE gShutdownService;
 extern const VMBUSSERVICE gMouseService;		//SyntheticMouse.cpp
+extern const VMBUSSERVICE gVideoService;		//SyntheticVideo.cpp
 extern const VMBUSSERVICE gKeyboardService;		//SyntheticKeyboard.cpp
 extern const VMBUSSERVICE gDisksService;		//SyntheticDisks.cpp
 extern const VMBUSSERVICE gNetworkService;		//SyntheticNetwork.cpp
