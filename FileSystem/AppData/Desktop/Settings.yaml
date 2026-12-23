@@ -4,6 +4,6 @@
 # Desktop sees a change within two seconds.
 color: "#306080"
 
-# The width and height of the desktop in pixels, the next time that Desktop starts. When the screen does not have this size, it is the
+# The width and height of the desktop in pixels, when Desktop starts. Its Display window writes it here. When the screen does not have this size, it is the
 # largest one that fits in it. "vidtest modes" lists the sizes of the screen.
 resolution: 1024x768

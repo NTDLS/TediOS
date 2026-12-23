@@ -65,6 +65,7 @@ extern "C" int ApplicationMain(void)
 | `List(pOut, uMaxCount)` | All windows, from the top down, as `SYSWINDOWINFO`. Returns how many, also those that did not fit |
 | `WaitEvent(&Event, uTimeout = WAIT_FOREVER)` | The next event for any window of this application. `false` if the time was up, or after Ctrl+C |
 | `SetWorkArea(iX, iY, uWidth, uHeight)` | What maximized windows get. Only for the owner of the desktop, the application that created it |
+| `SetSize(uWidth, uHeight)` | Another size of `Graphics::GetMode()`, only for the owner of the desktop. The windows stay, and get `WINDOWEVENT_SCREENSIZE`. The work area leaves out as much as before. `false` if it could not be set, then the desktop keeps the size that it had |
 | `Activate(uWindow)`, `SetState(uWindow, uState)` | Any window, for the owner of the desktop, like a taskbar |
 
 | Member of `SYSDESKTOPINFO` | Meaning |
@@ -119,6 +120,7 @@ extern "C" int ApplicationMain(void)
 | `WINDOWEVENT_CONSOLE` | 8 | The console of the process `uData`, which this one hosts, changed |
 | `WINDOWEVENT_MENUKEY` | 9 | Only for the owner of the desktop: the Windows key was pressed, in any window |
 | `WINDOWEVENT_CLOSE` | 10 | The system [shuts down](../Kernel/HyperV.md#shutting-down): close the window. If it is still open after 15 seconds, the process is terminated |
+| `WINDOWEVENT_SCREENSIZE` | 11 | The desktop has another size, see `GetInfo()`. The window is where it was, which can be off the screen. [Forms](../Forms/Form.md) move themselves |
 
 There is no event to draw: the kernel has the pixels of every window.
 

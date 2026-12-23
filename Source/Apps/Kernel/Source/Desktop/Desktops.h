@@ -31,6 +31,7 @@ namespace Desktops {
 	bool GetInfo(SYSDESKTOPINFO *pOut);
 	bool Join(bool bJoin);		//See SYS_DESKTOP_JOIN.
 	bool SetWorkArea(int iX, int iY, uint uWidth, uint uHeight);	//Only for the owner.
+	bool SetSize(uint uWidth, uint uHeight);	//Only for the owner, see SYS_DESKTOP_SETSIZE.
 	uint List(SYSWINDOWINFO *pOut, uint uMaxCount);
 	uint CreateWindow(const WINDOWCREATE *pIn);
 	bool DestroyWindow(uint uWindow);

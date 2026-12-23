@@ -509,6 +509,40 @@ void Form::OnDesktopChanged(uint uWindow)
 {
 }
 
+//Moves the bounds so that they are in the work area. One that can be resized becomes smaller when it is too large.
+Rect Form::FitIn(const Rect &rWork, const Rect &rBounds)
+{
+	Rect rFit = rBounds;
+	if(this->uBorder == FORMBORDER_SIZABLE)
+	{
+		rFit.iWidth = (rFit.iWidth > rWork.iWidth) ? rWork.iWidth : rFit.iWidth;
+		rFit.iHeight = (rFit.iHeight > rWork.iHeight) ? rWork.iHeight : rFit.iHeight;
+		rFit.iWidth = (rFit.iWidth < this->iMinWidth) ? this->iMinWidth : rFit.iWidth;
+		rFit.iHeight = (rFit.iHeight < this->iMinHeight) ? this->iMinHeight : rFit.iHeight;
+	}
+	const int iRight = rWork.iX + rWork.iWidth - rFit.iWidth;
+	const int iBottom = rWork.iY + rWork.iHeight - rFit.iHeight;
+	rFit.iX = (rFit.iX > iRight) ? iRight : rFit.iX;
+	rFit.iY = (rFit.iY > iBottom) ? iBottom : rFit.iY;
+	rFit.iX = (rFit.iX < rWork.iX) ? rWork.iX : rFit.iX;
+	rFit.iY = (rFit.iY < rWork.iY) ? rWork.iY : rFit.iY; //The title bar has to be there, more than the rest.
+	return rFit;
+}
+
+void Form::OnScreenSize(void)
+{
+	const Rect rWork = Application::WorkArea();
+	const uint uShown = (this->uState == WINDOWSTATE_MINIMIZED) ? this->uStateBeforeMinimize : this->uState;
+	if(uShown == WINDOWSTATE_MAXIMIZED)
+	{
+		this->rRestore = this->FitIn(rWork, this->rRestore);
+		this->SetBounds(rWork.iX, rWork.iY, rWork.iWidth, rWork.iHeight);
+		return;
+	}
+	const Rect rFit = this->FitIn(rWork, this->Bounds());
+	this->SetBounds(rFit.iX, rFit.iY, rFit.iWidth, rFit.iHeight);
+}
+
 void Form::OnConsoleChanged(uint uProcessId)
 {
 }
@@ -796,6 +830,9 @@ void Form::HandleEvent(const WINDOWEVENT *pEvent)
 			break;
 		case WINDOWEVENT_DEACTIVATED:
 			this->SetActive(false);
+			break;
+		case WINDOWEVENT_SCREENSIZE:
+			this->OnScreenSize();
 			break;
 		case WINDOWEVENT_STATE:
 			this->HandleState(pEvent->uData);

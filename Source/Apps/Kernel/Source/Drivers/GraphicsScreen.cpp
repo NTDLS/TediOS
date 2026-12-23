@@ -341,6 +341,7 @@ bool GraphicsScreen::SetEfiSize(const VIDEOMODE *pMode)
 		return false;
 	}
 	memset(pMemory, 0, uBytes);
+	SyntheticVideo::Changed(0, 0, pMode->Size.uWidth, pMode->Size.uHeight);
 	return true;
 }
 
@@ -414,6 +415,17 @@ uint GraphicsScreen::ScreenBytes(void)
 	return this->pCurrent ? this->pCurrent->Size.uWidth * ((this->pCurrent->Size.uBitsPerPixel + 7) / 8) * this->pCurrent->Size.uHeight : 0;
 }
 
+//A mode can be a part of the screen of UEFI: then it does not start at the first pixel.
+void GraphicsScreen::Changed(uint uX, uint uY, uint uWidth, uint uHeight)
+{
+	if(Efi::Info())
+	{
+		const uint uOffset = (uint)(this->pVideoMemory - Efi::ScreenMemory());
+		const uint uLine = this->pCurrent->uBytesPerLine;
+		SyntheticVideo::Changed(uX + uOffset % uLine / sizeof(uint), uY + uOffset / uLine, uWidth, uHeight);
+	}
+}
+
 //The pointer must be hidden.
 void GraphicsScreen::SaveScreen(byte *pOut)
 {
@@ -431,6 +443,7 @@ void GraphicsScreen::RestoreScreen(const byte *pIn)
 	{
 		memcpy(this->pVideoMemory + uLine * this->pCurrent->uBytesPerLine, pIn + uLine * uBytes, uBytes);
 	}
+	this->Changed(0, 0, this->pCurrent->Size.uWidth, this->pCurrent->Size.uHeight);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -488,6 +501,7 @@ void GraphicsScreen::ErasePointer(void)
 		byte *pOut = this->pVideoMemory + ((this->uDrawnY + uLine) * this->pCurrent->uBytesPerLine) + (this->uDrawnX * uPixelBytes);
 		memcpy(pOut, this->uSavedPixels + (uLine * POINTER_WIDTH * uPixelBytes), this->uDrawnWidth * uPixelBytes);
 	}
+	this->Changed(this->uDrawnX, this->uDrawnY, this->uDrawnWidth, this->uDrawnHeight);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -526,6 +540,7 @@ void GraphicsScreen::DrawPointer(void)
 		}
 	}
 	this->bPointerDrawn = true;
+	this->Changed(this->uDrawnX, this->uDrawnY, this->uDrawnWidth, this->uDrawnHeight);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -613,6 +628,8 @@ void GraphicsScreen::Draw(const GRAPHICSIMAGE *pImage)
 			}
 		}
 	}
+
+	this->Changed(pImage->uX, pImage->uY, pImage->uWidth, pImage->uHeight);
 
 	uFlags = KLock_Acquire(&gInputLock);
 	this->bDrawing = false;

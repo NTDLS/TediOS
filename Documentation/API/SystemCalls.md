@@ -88,6 +88,7 @@ See [Desktop and windows](Desktop.md). A process belongs to the desktop of the p
 | 27 | `SYS_WINDOW_GETPIXELS` | `(uint uWindow)` -> address of the pixels of the window, `uWidth * uHeight` of 0x00RRGGBB. The kernel uses the same memory. It moves when the window gets a new size. |
 | 28 | `SYS_WINDOW_DRAW` | `(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)` -> bool. Displays a part of the window, after the process has changed its pixels. |
 | 29 | `SYS_WINDOW_WAITEVENT` | `(WINDOWEVENT *pOut, uint uTimeout)` -> bool, false if the time was up or CTRL+C came. For all windows of this process. |
+| 144 | `SYS_DESKTOP_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. For the owner of the desktop: another size of `SYS_GRAPHICS_GETMODE`. The windows stay, and get a `WINDOWEVENT_SCREENSIZE`. False if it could not be set: it keeps the size that it had. |
 | 135 | `SYS_DESKTOP_JOIN` | `(bool bJoin)` -> bool, false if no desktop runs. With `bJoin`, a process that is on no desktop gets on the one that runs, else it only looks. |
 
 ### Keyboard

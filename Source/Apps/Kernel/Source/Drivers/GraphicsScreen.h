@@ -53,6 +53,7 @@ public:
 	uint ScreenBytes(void);
 	void SaveScreen(byte *pOut);
 	void RestoreScreen(const byte *pIn);
+	void Changed(uint uX, uint uY, uint uWidth, uint uHeight);	//Something was drawn there, for Hyper-V.
 	bool IsPointerShown(void) { return this->bPointerVisible; }
 
 	bool GetCurrentMode(GRAPHICSMODE *pOut);		//Returns false in text mode.

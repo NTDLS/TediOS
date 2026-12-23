@@ -21,6 +21,12 @@ namespace SyntheticVideo {
 
 	//The screen is this part of the memory at BOOTEFI.uScreen from now on. Does not wait, also works in a blue screen.
 	bool SetSize(uint uWidth, uint uHeight, uint uBytesPerLine);
+
+	//Something was drawn there: Hyper-V only displays what it is told about. A thread sends it, so this is quick, also with gInputLock. Does
+	//	nothing when Hyper-V does not want to know it.
+	void Changed(uint uX, uint uY, uint uWidth, uint uHeight);
+	//The whole screen, at once and without the thread: before the system halts.
+	void ShowAll(void);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

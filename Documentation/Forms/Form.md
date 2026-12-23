@@ -147,6 +147,7 @@ There is no event for the first `Show()`. Do it in the constructor, or in a publ
 | `OnTextChanged()` | Also changes the title of the window |
 | `OnDesktopChanged(uWindow)` | Only for the owner of the desktop, like a taskbar: a window was created, closed, activated, or changed its title or state |
 | `OnMenuKey()` | Only for the owner of the desktop: the Windows key was pressed, in any window |
+| `OnScreenSize()` | The desktop has another size. `Form::OnScreenSize()` moves the form back onto the screen, makes it smaller if it has to, and gives a maximized one the new work area |
 | `OnConsoleChanged(uProcessId)` | A console that the application hosts changed. Give it to [ConsoleView::ConsoleChanged()](../Controls/ConsoleView.md) |
 
 `DoDragDrop()`, `DragSource()`, `DragButton()`, `DragX()`, `DragY()`, `DragModifiers()`, `SetDragEffect()` and `DragEffect()` are in

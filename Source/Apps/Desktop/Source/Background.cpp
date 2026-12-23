@@ -64,6 +64,8 @@ IconView::IconView(Taskbar *pTaskbar)
 	this->OpenWith.AddTo(&this->Menu);
 	this->OpenWith.Chosen.Add(this, &IconView::OnOpenWith);
 
+	this->EmptyMenu.Add("&Display...", this, &IconView::OnDisplay);
+
 	this->Checker.SetInterval(CHECK_INTERVAL);
 	this->Checker.Tick.Add(this, &IconView::OnCheck);
 	this->Checker.Start();
@@ -246,7 +248,7 @@ bool IconView::SaveLayout(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void IconView::Reload(void)
+void IconView::Reload(bool bSave)
 {
 	//The selection stays on the same file.
 	char sSelected[FILE_MAX_NAME];
@@ -274,7 +276,7 @@ void IconView::Reload(void)
 		}
 	}
 	this->Place();
-	if(bNew)
+	if(bNew && bSave)
 	{
 		this->SaveLayout(); //So they stay where they are when others come or go.
 	}
@@ -282,6 +284,11 @@ void IconView::Reload(void)
 	this->bDragging = false;
 	this->iPressedEntry = -1;
 	this->Invalidate();
+}
+
+void IconView::OnDisplay(Component *pSender)
+{
+	this->pTaskbar->OpenDisplay();
 }
 
 void IconView::OnCheck(Component *pSender)
@@ -486,6 +493,11 @@ void IconView::OnMouseUp(const MOUSEEVENT *pMouse)
 		this->Menu.Show(this, pMouse->iX, pMouse->iY);
 		return;
 	}
+	if((pMouse->uChanged & MOUSEBUTTON_RIGHT) && !this->bPressed && this->iSelected < 0 && this->EntryAt(pMouse->iX, pMouse->iY) < 0)
+	{
+		this->EmptyMenu.Show(this, pMouse->iX, pMouse->iY);
+		return;
+	}
 	if(!(pMouse->uChanged & MOUSEBUTTON_LEFT))
 	{
 		return;
@@ -594,6 +606,14 @@ void Background::OnResize(void)
 	Form::OnResize();
 	const Rect rClient = this->ClientRect();
 	this->View.SetBounds(0, 0, rClient.iWidth, rClient.iHeight);
+}
+
+//The icons that are off the screen now get another place. Layout.yaml keeps the old one, for when the larger size comes back.
+void Background::OnScreenSize(void)
+{
+	const Rect rWork = Application::WorkArea();
+	this->SetBounds(rWork.iX, rWork.iY, rWork.iWidth, rWork.iHeight);
+	this->View.Reload(false);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

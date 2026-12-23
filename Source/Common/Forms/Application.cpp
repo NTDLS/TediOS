@@ -278,6 +278,13 @@ bool ApplicationLoop::HandleOne(void)
 		}
 		return true;
 	}
+	SYSDESKTOPINFO Info;
+	if(Event.uType == WINDOWEVENT_SCREENSIZE && Desktop::GetInfo(&Info))
+	{
+		gDesktopWidth = Info.uWidth;
+		gDesktopHeight = Info.uHeight;
+		ContextMenu::CloseAll(); //It was placed for the old size.
+	}
 	for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
 	{
 		if(pForm->IsOpen() && pForm->Win.Handle() == Event.uWindow)

@@ -27,6 +27,8 @@ There are three layers:
   the console were in the background. Alt+F1 still goes to the shell.
 - **Ctrl+C goes to the application of the active window**, or to the owner if no window is active. So it terminates the process that the user looks at.
 - **The work area** is what a maximized window gets. Its owner sets it with `SYS_DESKTOP_SETWORKAREA`: Desktop leaves out its taskbar.
+- **The owner can change the size** with `SYS_DESKTOP_SETSIZE`, while the applications run. The kernel leaves the windows where they are, and tells each one with
+  `WINDOWEVENT_SCREENSIZE`. Its form moves back onto the screen itself.
 
 ## Windows
 

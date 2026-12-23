@@ -249,6 +249,7 @@ was full. [How fast the network card is](HyperV.md#how-fast-it-is).
 | `gDisplayLock` | The screen, which console is in front, the table of consoles, the desktops and windows |
 | `TextConsole::Lock`, one for each console | Its text and cursor. An application that prints does not wait for one that draws |
 | `gInputLock`, a `KLOCK` | What the interrupts of the keyboard and the mouse share with the threads |
+| `gChangedLock`, a `KLOCK` | The parts of the screen that Hyper-V still has to be told about, see `SyntheticVideo.cpp` |
 | `gEventLock`, a `KLOCK` | The queues of window events. A console tells its host about new text, with only the lock of the text |
 
 - **A console that is in front stays there while its text is written:** the switch takes the lock of the text too, before it moves the text out of the video memory.

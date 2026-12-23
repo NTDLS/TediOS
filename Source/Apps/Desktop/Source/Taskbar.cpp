@@ -166,6 +166,14 @@ void Taskbar::OnPaint(Painter *pPainter)
 	pPainter->FillRect(0, 0, this->iWidth, 1, COLOR_TASKBAR_LINE);
 }
 
+//It is outside of the work area.
+void Taskbar::OnScreenSize(void)
+{
+	this->SetBounds(0, Application::DesktopHeight() - TASKBAR_HEIGHT, Application::DesktopWidth(), TASKBAR_HEIGHT);
+	this->PlaceRight();
+	this->Refresh();
+}
+
 void Taskbar::OnDesktopChanged(uint uWindow)
 {
 	this->Refresh();
@@ -384,7 +392,7 @@ void Taskbar::FreeMenuEntries(void)
 	}
 }
 
-//The shortcuts and the other files of AppData\Desktop\Menu, its directories as submenus, then Run..., About and Exit.
+//The shortcuts and the other files of AppData\Desktop\Menu, its directories as submenus, then Run..., Display... and Exit.
 void Taskbar::BuildMenu(void)
 {
 	this->Menu.Clear();
@@ -398,6 +406,7 @@ void Taskbar::BuildMenu(void)
 		this->Menu.AddSeparator();
 	}
 	this->Menu.Add("Run...", this, &Taskbar::OnRun);
+	this->Menu.Add("Display...", this, &Taskbar::OnDisplay);
 	this->Menu.AddSeparator();
 	//this->Menu.Add("About " TOS_APP_NAME, this, &Taskbar::OnAbout);
 	this->Menu.Add("Exit", this, &Taskbar::OnExit);
@@ -471,6 +480,16 @@ void Taskbar::OnMenuEntry(Component *pSender)
 void Taskbar::OnRun(Component *pSender)
 {
 	this->Run.Open();
+}
+
+void Taskbar::OpenDisplay(void)
+{
+	this->Display.Open();
+}
+
+void Taskbar::OnDisplay(Component *pSender)
+{
+	this->OpenDisplay();
 }
 
 void Taskbar::OnAbout(Component *pSender)

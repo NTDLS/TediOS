@@ -10,6 +10,7 @@
 #include "../../../../Common/STDLib.H"
 
 #include "BSOD.h"
+#include "../HyperV/SyntheticVideo.h"
 #include "Smp.h"
 #include "System.h"
 
@@ -37,6 +38,7 @@ void BSODEx(const char *sFile, const char *sProc, uint ulLine, const char *sText
 
 	printf("\n\tFile: %s\n\tProc: %s\n\tLine: %u -> %s\n",
 		sFile, sProc, ulLine, sText);
+	SyntheticVideo::ShowAll();
 
 	Hang();
 }

@@ -21,6 +21,8 @@ namespace Desktop {
 	uint List(SYSWINDOWINFO *pOut, uint uMaxCount);		//All windows, from the top down, also those that did not fit.
 	bool SetWorkArea(int iX, int iY, uint uWidth, uint uHeight); //For the owner: what maximized windows get.
 
+	bool SetSize(uint uWidth, uint uHeight);			//For the owner: another size of Graphics::GetMode(). The windows stay.
+
 	//The next event for any window of this application. False if the time was up or CTRL+C came.
 	bool WaitEvent(WINDOWEVENT *pOut, uint uTimeout = WAIT_FOREVER);
 
