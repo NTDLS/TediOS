@@ -26,6 +26,11 @@ Windows.
 "Shut Down" in Hyper-V Manager and `Stop-VM` close the windows first, so that you can save your work. They wait 15 seconds for that. See
 [Shutting down](../Kernel/HyperV.md#shutting-down).
 
+### Generation 2
+
+These commands make a generation 1 machine, which starts with a BIOS. To start with UEFI, make a machine yourself in Hyper-V Manager: generation 2, with `Images\TediOS.iso` as its CD and an empty disk. In its
+settings, under "Security", turn off Secure Boot. It then starts Setup from the CD.
+
 ## Bochs
 
 `BuildAndRunBOCHS.bat` builds everything and starts it in Bochs. Bochs is slower, but has a debugger. It makes two empty disks in
