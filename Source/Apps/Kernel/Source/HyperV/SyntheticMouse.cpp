@@ -8,6 +8,7 @@
 
     A game that captures the mouse needs movements, and those have no end at the edge of a window. So the channel is closed
         then (see Mouse::Capture()), and Hyper-V goes back to the PS/2 mouse until it is open again.
+        A generation 2 machine has no PS/2 mouse. There the game gets the difference between the positions, which ends at the edge.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -79,7 +80,7 @@ static void MouseReceived(struct _tag_Vmbus_Channel *pChannel, byte *pData, uint
 	if(pMessage->uType == MOUSE_REPORT && uBytes >= sizeof(MOUSEREPORT))
 	{
 		const MOUSEREPORT *pReport = (const MOUSEREPORT *)pData;
-		Mouse->HandlePosition(pReport->uX, pReport->uY, pReport->uButtons, -pReport->iWheel);
+		Mouse->HandlePosition(pReport->uX, pReport->uY, pReport->uButtons, -pReport->iWheel, !Mouse->HasPS2());
 		PS2->WakeWaiters();
 	}
 	else if(pMessage->uType == MOUSE_DEVICE_INFO)

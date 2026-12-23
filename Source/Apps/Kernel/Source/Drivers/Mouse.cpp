@@ -183,7 +183,10 @@ bool Mouse::Capture(bool bCapture)
 		this->iMotionY = 0;
 		this->uCaptor = uProcessId;
 		KLock_Release(&gInputLock, uFlags);
-		VMBus::SetWanted(&gMouseService, false); //It sends positions, the PS/2 mouse movements.
+		if(this->HasPS2())
+		{
+			VMBus::SetWanted(&gMouseService, false); //It sends positions, the PS/2 mouse movements.
+		}
 	}
 	return true;
 }
