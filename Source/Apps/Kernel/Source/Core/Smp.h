@@ -14,7 +14,9 @@
         inter-processor interrupt when there is work.
 
     The timer of the local APIC of the first CPU is an alarm: it interrupts once, when the next thread must wake up. Also
-        with one CPU.
+        with one CPU. On a PC without a timer chip, StartTicking() makes it interrupt every millisecond instead.
+
+    With UEFI, the firmware can have put the local APICs in x2APIC mode, where the registers are not in memory. Both ways work.
 
     Without the table none of this is used, and the local APIC only passes on the PIC.
 
@@ -38,6 +40,7 @@ namespace Smp {
 	bool FindCpus(BootStatusMsg bootStatusMsg);		//After Acpi::Initialize(), before paging.
 	bool DropBiosInterrupts(BootStatusMsg bootStatusMsg);	//After FindCpus(), also before paging.
 	bool EnableApic(void);		//Turns the local APIC of the first CPU on, if it is not yet. False if there is none.
+	bool StartTicking(void);	//Calls Timer_Tick() every millisecond on the first CPU, for a PC without the timer chip. After paging and the timer.
 	uint Start(BootStatusMsg bootStatusMsg);			//Starts the other CPUs, before the first process. Returns how many CPUs run.
 	uint FoundCpus(void);
 

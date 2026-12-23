@@ -26,6 +26,7 @@ namespace Acpi {
 	bool PowerButtonPressed(void);	//Since the last time.
 
 	void PowerOff(void);			//Only returns when it is not possible.
+	void Restart(void);				//The same.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

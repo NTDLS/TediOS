@@ -3,10 +3,11 @@
 #define _BOOTINFO_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    What the boot loader passes to the kernel: the memory map of the BIOS, and the files it has loaded for disk X:.
+    What the boot loader passes to the kernel: the memory map of the BIOS or UEFI, and the files it has loaded for disk X:.
         Start.asm passes it to main(), together with BOOTINFO_MAGIC.
 
-    The loader is "Images/Source/Loader.asm", and the layout must stay the same as there.
+    The loader for a BIOS is "Images/Source/Loader.asm", and the layout must stay the same as there. The one for UEFI is EfiLoader.cpp, which
+        includes this file. It adds a BOOTEFI: there is no BIOS to ask then.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -39,13 +40,38 @@ typedef struct _tag_Boot_File { //Each file starts at the start of a page, after
 	char sName[BOOT_NAME_SIZE];	//Like "apps/shell.bxe".
 } BOOTFILE;
 
+typedef struct _tag_Boot_Color { //Where one of the three colors is in the value of a pixel.
+	byte uBits;
+	byte uPosition;
+} BOOTCOLOR;
+
+typedef struct _tag_Boot_Efi { //What UEFI has told the loader.
+	ui64 uScreen;			//The address of the first pixel, 0 if there is no screen. It can be above 4 GB.
+	uint uScreenWidth;
+	uint uScreenHeight;
+	uint uScreenLine;		//Bytes from one line to the next. Each pixel has 4.
+	BOOTCOLOR Red;
+	BOOTCOLOR Green;
+	BOOTCOLOR Blue;
+	ushort uReserved;
+	uint uCountsPerMs;		//Of the time stamp counter.
+	uint uDiskUid;			//SUPERBLOCK.uUID of the disk that it started from. Only with BOOTEFI_DISK.
+	uint uFlags;			//BOOTEFI_*.
+	ui64 uAcpi;				//The address of the first table of ACPI, 0 if there is none.
+	ui64 uRuntime;			//The address of the functions of UEFI that still work.
+} BOOTEFI;
+
+#define BOOTEFI_DISK	1	//The files are from a disk with the Simple File System. Otherwise from the partition of the loader, like on a CD.
+#define BOOTEFI_USB		2	//That disk is on USB.
+
 typedef struct _tag_Boot_Info {
 	uint uMagic;			//BOOTINFO_MAGIC.
 	uint uBootDrive;		//The number that the BIOS gives the drive, like 0x80 for the first hard disk.
 	uint uLowMemory;		//Bytes below 640 KB.
 	uint uMemoryCount;		//Entries in Memory, 0 if the BIOS does not have a memory map.
 	uint uFileCount;
-	uint uReserved[3];
+	uint uEfi;				//The address of the BOOTEFI, 0 with a BIOS.
+	uint uReserved[2];
 	BOOTMEMORY Memory[BOOT_MAX_MEMORY];
 	BOOTFILE Files[BOOT_MAX_FILES];
 } BOOTINFO;

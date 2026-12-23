@@ -11,6 +11,7 @@
 #include "../../../../Common/String.H"
 
 #include "Acpi.h"
+#include "Efi.h"
 #include "GDT.H"
 #include "IDT.H"
 #include "Locks.h"
@@ -33,7 +34,7 @@
 #define APIC_TPR			0x080	//Task priority: interrupts at or below it wait.
 #define APIC_EOI			0x0B0
 #define APIC_SVR			0x0F0	//Spurious vector, and the bit that enables the APIC.
-#define APIC_ICR_LOW		0x300	//Sends an interrupt to another CPU.
+#define APIC_ICR_LOW		0x300	//Sends an interrupt to another CPU. One register of 64 bits in x2APIC mode.
 #define APIC_ICR_HIGH		0x310
 #define APIC_LVT_TIMER		0x320
 #define APIC_LVT_LINT0		0x350
@@ -45,6 +46,7 @@
 #define APIC_ENABLED		0x100
 #define APIC_MASKED			0x10000
 #define APIC_PERIODIC		0x20000
+#define APIC_FROM_PIC		0x700	//LINT0: the PIC says which vector it is.
 #define ICR_PENDING			0x1000
 #define ICR_ASSERT			0x4000
 #define ICR_FIXED			0x000
@@ -69,11 +71,13 @@
 #define MSR_APIC_BASE		0x1B
 #define MSR_EFER			0xC0000080	//Turns on 64-bit mode, and more.
 #define EFER_LONG_ACTIVE	0x400		//Set by the processor.
-#define MSR_APIC_X2			0x400	//Its registers are not in memory.
+#define MSR_APIC_X2			0x400	//x2APIC mode: its registers are MSRs from MSR_X2APIC on, and not in memory.
+#define MSR_X2APIC			0x800
 #define MSR_APIC_ENABLED	0x800
 
 #define TIMER_PERIOD		5		//Milliseconds between the timer interrupts of the other CPUs.
 #define CALIBRATE_TIME		20		//Milliseconds to measure the speed of the timer.
+#define TICK_TIME			1000	//Microseconds, see StartTicking().
 
 typedef struct _tag_Ap_Start_Data {	//ApStartData in "ApStart.asm".
 	ushort uGdtLimit;
@@ -110,7 +114,9 @@ extern struct table_ptr idtp;
 
 static uint gApicPhysical;
 static volatile uint *gApic;		//NULL until EnableApic().
-static byte gApicIds[MAX_CPUS];
+static bool gX2Apic;				//The firmware of some new PCs leaves it on, and it can be impossible to turn off.
+static bool gTicking;				//See StartTicking().
+static uint gApicIds[MAX_CPUS];
 static uint gFound;
 static uint gIoApics[IOAPIC_MAX];
 static uint gIoApicCount;
@@ -122,18 +128,49 @@ static void (* volatile gForOthers)(void);	//Of RunOnOthers(), NULL for a flush.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static uint ReadMsr(uint uNumber, uint *pHigh)
+{
+	uint uLow;
+	__asm__ __volatile__ ("rdmsr" : "=a" (uLow), "=d" (*pHigh) : "c" (uNumber));
+	return uLow;
+}
+
+static void WriteMsr(uint uNumber, uint uLow, uint uHigh)
+{
+	__asm__ __volatile__ ("wrmsr" : : "a" (uLow), "d" (uHigh), "c" (uNumber) : "memory");
+}
+
 static uint ReadApic(uint uRegister)
 {
-	return gApic[uRegister / 4];
+	uint uHigh;
+	return gX2Apic ? ReadMsr(MSR_X2APIC + uRegister / 16, &uHigh) : gApic[uRegister / 4];
 }
 
 static void WriteApic(uint uRegister, uint uValue)
 {
-	gApic[uRegister / 4] = uValue;
+	if(gX2Apic)
+	{
+		WriteMsr(MSR_X2APIC + uRegister / 16, uValue, 0);
+	}
+	else{
+		gApic[uRegister / 4] = uValue;
+	}
+}
+
+static uint OwnApicId(void)
+{
+	return gX2Apic ? ReadApic(APIC_ID) : ReadApic(APIC_ID) >> 24;
 }
 
 static void SendIpi(uint uApicId, uint uCommand)
 {
+	if(gX2Apic)
+	{
+		//Writing an MSR does not wait until the other CPUs can see what was written to memory before it.
+		__asm__ __volatile__ ("mfence; lfence" : : : "memory");
+		WriteMsr(MSR_X2APIC + APIC_ICR_LOW / 16, uCommand, uApicId);
+		return;
+	}
 	const uint uFlags = Irq_Save();
 	while(ReadApic(APIC_ICR_LOW) & ICR_PENDING)
 	{
@@ -172,6 +209,20 @@ bool Smp::FindCpus(BootStatusMsg bootStatusMsg)
 		{
 			gApicIds[gFound++] = pEntry[3]; //A CPU that can be used.
 		}
+		else if(pEntry[0] == 9 && pEntry[1] >= 16 && (*(const uint *)(pEntry + 8) & 1) && gFound < MAX_CPUS)
+		{
+			//The same for x2APIC mode. Most tables only have CPUs like this with an id that does not fit in the other entry.
+			const uint uId = *(const uint *)(pEntry + 4);
+			uint uKnown = 0;
+			while(uKnown < gFound && gApicIds[uKnown] != uId)
+			{
+				uKnown++;
+			}
+			if(uKnown == gFound)
+			{
+				gApicIds[gFound++] = uId;
+			}
+		}
 		else if(pEntry[0] == 1 && pEntry[1] >= 12 && gIoApicCount < IOAPIC_MAX)
 		{
 			gIoApics[gIoApicCount++] = *(const uint *)(pEntry + 4);
@@ -202,19 +253,19 @@ bool Smp::DropBiosInterrupts(BootStatusMsg bootStatusMsg)
 		bootStatusMsg(BMS_FAIL, "The CPU has no model specific registers (MSRs).");
 		return false;
 	}
-	uint uBase, uHigh;
-	__asm__ __volatile__ ("rdmsr" : "=a" (uBase), "=d" (uHigh) : "c" (MSR_APIC_BASE));
+	uint uHigh;
+	const uint uBase = ReadMsr(MSR_APIC_BASE, &uHigh);
 	if(!(uBase & MSR_APIC_ENABLED))
 	{
 		bootStatusMsg(BMS_FAIL, "The local APIC is turned off.");
 		return false;
 	}
-	if(uBase & MSR_APIC_X2)
+	gX2Apic = (uBase & MSR_APIC_X2) != 0;
+	if(gX2Apic)
 	{
-		bootStatusMsg(BMS_FAIL, "The local APIC is in x2APIC mode, which is not supported.");
-		return false;
+		bootStatusMsg(BMS_VERBOSE, "The local APIC is in x2APIC mode.");
 	}
-	if(uHigh != 0)
+	if(uHigh != 0 && !gX2Apic)
 	{
 		bootStatusMsg(BMS_FAIL, "The local APIC is above 4 GB, which is not supported.");
 		return false;
@@ -248,10 +299,19 @@ bool Smp::DropBiosInterrupts(BootStatusMsg bootStatusMsg)
 
 	//One that came before this still waits in the local APIC, and there it stays. If it was already on its way to the CPU,
 	//	the spurious vector comes in its place.
-	volatile uint *pApic = (volatile uint *)PhysicalToPointer(uBase & 0xFFFFF000);
+	gApic = (volatile uint *)PhysicalToPointer(uBase & 0xFFFFF000); //Only here: the page tables of the kernel do not have it yet.
 	IDT_Set_Gate(APIC_SPURIOUS_VECTOR, (uintptr_t)apic_spurious, KERNEL_CODE_SELECTOR, 0x8E);
-	pApic[APIC_SVR / 4] = (pApic[APIC_SVR / 4] & ~0xFFu) | APIC_SPURIOUS_VECTOR;
-	pApic[APIC_TPR / 4] = gTaskPriority;
+	WriteApic(APIC_SVR, (ReadApic(APIC_SVR) & ~0xFFu) | APIC_SPURIOUS_VECTOR);
+	WriteApic(APIC_TPR, gTaskPriority);
+	if(Efi::Info())
+	{
+		//UEFI does not use the PIC, but its own timer in the local APIC.
+		WriteApic(APIC_LVT_TIMER, APIC_MASKED | APIC_TIMER_VECTOR);
+		WriteApic(APIC_TIMER_INITIAL, 0);
+		WriteApic(APIC_SVR, APIC_ENABLED | APIC_SPURIOUS_VECTOR);
+		WriteApic(APIC_LVT_LINT0, APIC_FROM_PIC);
+	}
+	gApic = NULL;
 
 	return true;
 }
@@ -302,6 +362,16 @@ void Smp::SetAlarm(uint uMicroseconds)
 		}
 		return;
 	}
+	if(gTicking)
+	{
+		//Every millisecond in any case. What comes sooner than that stays.
+		uMicroseconds = (uMicroseconds < TICK_TIME) ? uMicroseconds : TICK_TIME;
+		const uint uLeft = ReadApic(APIC_TIMER_CURRENT);
+		if(uLeft && uLeft <= (ui64)uMicroseconds * gCountsPerMs / 1000)
+		{
+			return;
+		}
+	}
 	if(gCountsPerMs)
 	{
 		WriteApic(APIC_TIMER_INITIAL, (uint)((ui64)uMicroseconds * gCountsPerMs / 1000) + 1); //Writing 0 would stop it.
@@ -312,6 +382,12 @@ void Smp::SetAlarm(uint uMicroseconds)
 //Where another CPU continues after "ApStart.asm", on the stack of its idle thread. Interrupts are off.
 static void ApEntry(void)
 {
+	if(gX2Apic)
+	{
+		uint uHigh;
+		const uint uBase = ReadMsr(MSR_APIC_BASE, &uHigh);
+		WriteMsr(MSR_APIC_BASE, uBase | MSR_APIC_ENABLED | MSR_APIC_X2, uHigh);
+	}
 	GDT_InstallCpu(gStartingCpu); //From now on, Scheduler::Cpu() knows this CPU.
 	SysCall_InstallCpu();
 	CPU->EnableWriteCombining(); //All CPUs must agree on what the flags of a page mean.
@@ -355,9 +431,24 @@ bool Smp::EnableApic(void)
 	//The first CPU keeps getting the interrupts of the PIC through LINT0, as the BIOS set it up.
 	WriteApic(APIC_SVR, APIC_ENABLED | APIC_SPURIOUS_VECTOR);
 	WriteApic(APIC_TPR, gTaskPriority);
-	Scheduler::SetFirstApicId(ReadApic(APIC_ID) >> 24);
+	Scheduler::SetFirstApicId(OwnApicId());
 	CalibrateTimer();
 	WriteApic(APIC_LVT_TIMER, APIC_TIMER_VECTOR); //Once each time, see SetAlarm().
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Smp::StartTicking(void)
+{
+	if(!EnableApic())
+	{
+		return false;
+	}
+	const uint uFlags = Irq_Save();
+	gTicking = true;
+	SetAlarm(TICK_TIME);
+	Irq_Restore(uFlags);
 	return true;
 }
 
@@ -372,7 +463,7 @@ uint Smp::Start(BootStatusMsg bootStatusMsg)
         bootStatusMsg(BMS_VERBOSE, "1 CPU (non SMP).");
 		return 1;
 	}
-	const uint uFirstId = ReadApic(APIC_ID) >> 24;
+	const uint uFirstId = OwnApicId();
 
 	//Paging and the tables of the kernel, as this CPU has them. Only the stack differs per CPU.
 	memcpy(PhysicalToPointer(AP_START_ADDRESS), (const void *)ApStartCode, (uintptr_t)ApStartCodeEnd - (uintptr_t)ApStartCode);
@@ -446,6 +537,11 @@ void Smp::HandleInterrupt(uint uVector)
 			if(Scheduler::Cpu()->uIndex == 0)
 			{
 				Scheduler::AlarmRang();
+				if(gTicking)
+				{
+					Timer_Tick();
+					SetAlarm(TICK_TIME);
+				}
 			}
 			else{
 				Scheduler::TickCpu();
@@ -485,7 +581,7 @@ bool Smp::IsApicEnabled(void)
 
 uint Smp::CurrentApicId(void)
 {
-	return gApic ? (ReadApic(APIC_ID) >> 24) : 0;
+	return gApic ? OwnApicId() : 0;
 }
 
 void Smp::EndOfInterrupt(void)

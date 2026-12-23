@@ -10,6 +10,7 @@
 #include "../../../../Common/STDLib.H"
 #include "../../../../Common/String.H"
 
+#include "Efi.h"
 #include "Paging.H"
 #include "MemoryManager.h"
 #include "Smp.h"
@@ -36,9 +37,6 @@
 
 //Memory that a process can not use up, so that the kernel can keep working.
 #define KERNEL_RESERVE		ONEMEGABYTE
-
-//Devices can be at any physical address, also where processes have their heap. So they get an address of their own.
-#define DEVICE_ADDRESS		PROCESS_WINDOWS_LIMIT
 
 #define PROCESS_ENTRY		(PROCESS_IMAGE_ADDRESS >> FIRST_LEVEL_SHIFT) //In the first table. Has everything of the process.
 #define PROCESS_TABLES		16u		//At most, for a process that starts. Only for the check if there is enough memory.
@@ -158,7 +156,7 @@ bool Paging_Install(BootStatusMsg bootStatusMsg)
 	}
 
 	//The tables of the devices exist from the start, so that every address space shares them.
-	for(uintptr_t uAddress = DEVICE_ADDRESS; uAddress < DEVICE_ADDRESS + DEVICE_MAX_BYTES; uAddress += TABLE_SPAN)
+	for(uintptr_t uAddress = DEVICE_ADDRESS; uAddress < DEVICE_ADDRESS + DEVICE_MAX_BYTES + TABLE_SPAN; uAddress += TABLE_SPAN)
 	{
 		if(!GetEntry(pKernelSpace, uAddress, true))
 		{
@@ -169,7 +167,13 @@ bool Paging_Install(BootStatusMsg bootStatusMsg)
 		}
 	}
 
-	//Until now, the tables of "Start.asm" were in use.
+	//The screen of UEFI stays there. It has the same address in the tables of "Start.asm", which were in use until now.
+	const BOOTEFI *pEfi = Efi::Info();
+	if(pEfi && pEfi->uScreen && !Paging_MapDevice(pEfi->uScreen, pEfi->uScreenLine * pEfi->uScreenHeight))
+	{
+		bootStatusMsg(BMS_FAIL, "The memory of the screen can not be mapped.");
+		return false;
+	}
 	__asm__ __volatile__ ("movq %0, %%cr3" : : "r" (PointerToPhysical(pKernelSpace)) : "memory");
 	return true;
 }
@@ -444,17 +448,18 @@ void Paging_UnmapShared(PAGEENTRY *pSpace, uintptr_t uProcessAddress, uint uByte
 
 void *Paging_MapDevice(uintptr_t uPhysicalAddress, uint uBytes)
 {
-	const uint uOffset = uPhysicalAddress % MEMORY_PAGE_SIZE;
-	const uint uPages = (uOffset + uBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
+	//The offset in 2 MB is the same as without paging, see Efi::ScreenMemory().
+	const uint uOffset = uPhysicalAddress % TABLE_SPAN;
+	const uint uEndPage = (uOffset + uBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
 
-	if(uBytes < 1 || uBytes > DEVICE_MAX_BYTES - uOffset || uPhysicalAddress + (uBytes - 1) < uPhysicalAddress)
+	if(uBytes < 1 || uBytes > DEVICE_MAX_BYTES || uPhysicalAddress + (uBytes - 1) < uPhysicalAddress)
 	{
 		return NULL;
 	}
 
 	//The tables exist and are shared, see Paging_Install().
 	bool bOther = false; //Something else was there, which other CPUs can remember.
-	for(uint uPage = 0; uPage < uPages; uPage++)
+	for(uint uPage = uOffset / MEMORY_PAGE_SIZE; uPage < uEndPage; uPage++)
 	{
 		PAGEENTRY *pEntry = GetEntry(pKernelSpace, DEVICE_ADDRESS + (uPage * MEMORY_PAGE_SIZE), false);
 		const PAGEENTRY uNew = (uPhysicalAddress - uOffset + (uPage * MEMORY_PAGE_SIZE)) | PAGE_PRESENT | PAGE_WRITABLE | PAGE_WRITE_COMBINING;
@@ -475,18 +480,18 @@ void *Paging_MapDevice(uintptr_t uPhysicalAddress, uint uBytes)
 void *Paging_MapRegisters(uintptr_t uPhysicalAddress)
 {
 	const uintptr_t uPage = uPhysicalAddress & PAGE_ADDRESS_MASK;
-	if(uPage >= PROCESS_IMAGE_ADDRESS || Mem->IsMemory(uPage))
+	if(uPage >= REGISTERS_OFFSET || Mem->IsMemory(uPage))
 	{
-		return NULL; //Memory is there, or the processes and the other devices.
+		return NULL; //Memory is there, or the address is too high.
 	}
-	PAGEENTRY *pEntry = GetEntry(pKernelSpace, uPage, true);
+	PAGEENTRY *pEntry = GetEntry(pKernelSpace, (uintptr_t)RegistersToPointer(uPage), true);
 	if(!pEntry)
 	{
 		return NULL;
 	}
 	*pEntry = uPage | PAGE_PRESENT | PAGE_WRITABLE | PAGE_WRITE_THROUGH | PAGE_NO_CACHE;
 	FlushTLB();
-	return PhysicalToPointer(uPhysicalAddress);
+	return RegistersToPointer(uPhysicalAddress);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

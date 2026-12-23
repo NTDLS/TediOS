@@ -22,8 +22,10 @@
 #include "Scheduler.h"
 #include "Smp.h"
 #include "IoApic.h"
+#include "../Drivers/Timer.H"
 #include "Locks.h"
 #include "System.h"
+#include "../Drivers/SerialPort.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -69,6 +71,69 @@ void IRQ_Install_Handler(int irq, const char *sName, IRQHANDLER handler, bool bK
         MaskPic(irq, false);
         Irq_Restore(uFlags);
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define IRQ_SHARERS	4
+#define IRQ_UNWANTED	20000	//Interrupts in a row that no handler wanted, after which the line is given up.
+
+static PCIHANDLER gSharers[16][IRQ_SHARERS];	//The first ones are used.
+static char gSharerNames[16][48];
+static volatile uint gUnwanted[16];			//In a row.
+static volatile uint gGivenUp;				//As bits.
+
+//The handler of an IRQ that IRQ_InstallPci() was called for.
+static void SharedHandler(struct regs *r)
+{
+    bool bWanted = false;
+    const uint uIrq = (r->int_no - IRQ_MASTER_VECTOR) & 15; //From the PIC or the I/O APIC, their vectors are 16 apart.
+    for(uint uIndex = 0; uIndex < IRQ_SHARERS && gSharers[uIrq][uIndex]; uIndex++)
+    {
+        bWanted = gSharers[uIrq][uIndex]() || bWanted;
+    }
+    if(bWanted)
+    {
+        gUnwanted[uIrq] = 0;
+    }
+    else if(AtomicAdd(&gUnwanted[uIrq], 1) == IRQ_UNWANTED)
+    {
+        gRoutedMask |= 1 << uIrq; //Also after IRQ_SetVectors(), if the PIC delivers it.
+        IRQ_Mask(uIrq, true);
+        (void)AtomicAdd(&gGivenUp, 1u << uIrq);
+        Serial->Log("IRQ %u: a device without a driver does not let go of it. It is off now, and polled: %s.", uIrq, gSharerNames[uIrq]);
+    }
+}
+
+bool IRQ_HasGivenUp(int irq)
+{
+    return irq >= 0 && irq < 16 && (gGivenUp & (1u << irq));
+}
+
+bool IRQ_InstallPci(BootStatusMsg bootStatusMsg, int irq, const char *sName, PCIHANDLER handler)
+{
+    if(irq < 0 || irq > 15 || (IRQ_Routines[irq] && IRQ_Routines[irq] != SharedHandler))
+    {
+        return false;
+    }
+    uint uIndex = 0;
+    while(uIndex < IRQ_SHARERS && gSharers[irq][uIndex])
+    {
+        uIndex++;
+    }
+    if(uIndex == IRQ_SHARERS)
+    {
+        return false;
+    }
+    const uint uLength = strlen(gSharerNames[irq]);
+    snprintf(gSharerNames[irq] + uLength, sizeof(gSharerNames[irq]) - uLength, "%s%s", uIndex ? ", " : "", sName);
+    gSharers[irq][uIndex] = handler;
+    if(!uIndex)
+    {
+        IRQ_Install_Handler(irq, gSharerNames[irq], SharedHandler, false);
+        (void)IoApic::Route(bootStatusMsg, irq, false, true); //PCI: level, active low. The PIC if that fails.
+    }
+    return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -214,7 +279,7 @@ bool IRQ_RetirePic(void)
 {
     for(int irq = 0; irq < 16; irq++)
     {
-        if(irq != 2 && IRQ_InUse(irq) && !IoApic::IsRouted(irq))
+        if(irq != 2 && IRQ_InUse(irq) && !IoApic::IsRouted(irq) && !(irq == 0 && Timer_IsApic()))
         {
             return false;
         }

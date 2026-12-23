@@ -42,6 +42,17 @@ typedef uintptr_t PAGEENTRY; //Of a table of any level.
 //	is mapped at its own address, so both are the same number. Use these anyway, only they need to know that.
 inline void *PhysicalToPointer(uintptr_t uPhysicalAddress) { return (void *)uPhysicalAddress; }
 inline uintptr_t PointerToPhysical(const volatile void *pMemory) { return (uintptr_t)pMemory; }
+
+//Devices can be at any physical address, also where processes have their memory. The one of Paging_MapDevice() gets the address after that. Registers are
+//	at their own address when that is below the processes, as with nearly all PCs, otherwise that far above it. A processor that has more than 64 TB of addresses
+//	does not put devices up there.
+#define DEVICE_ADDRESS		PROCESS_WINDOWS_LIMIT
+#define REGISTERS_OFFSET	0x400000000000ull	//64 TB.
+inline void *RegistersToPointer(uintptr_t uPhysicalAddress)
+{
+	return (void *)(uPhysicalAddress < PROCESS_IMAGE_ADDRESS ? uPhysicalAddress : uPhysicalAddress + REGISTERS_OFFSET);
+}
+
 //For a device that reads and writes memory by itself. Those that we have only take 32 bits, so their memory must be below 4 GB.
 //	malloc() gives out the lowest memory first: what a driver takes while the kernel starts always is.
 inline uint DeviceAddress(const volatile void *pMemory)
@@ -86,10 +97,10 @@ void Paging_UnmapShared(PAGEENTRY *pSpace, uintptr_t uProcessAddress, uint uByte
 //Makes the memory of a device available to the kernel. Returns its address, or NULL if that is not possible. There is only
 //	room for one device, so this replaces the previous one. Writing to it is fast, if the processor can combine the writes, but
 //	reading is slow: it is meant for the memory of the screen.
-#define DEVICE_MAX_BYTES	(32u * 1024u * 1024u)
+#define DEVICE_MAX_BYTES	(64u * 1024u * 1024u)	//A 5K screen. The loader for UEFI (EfiLoader.cpp) has the same limit.
 void *Paging_MapDevice(uintptr_t uPhysicalAddress, uint uBytes);
 
-//Makes one page of device registers available to the kernel at its own address, uncached, like the local APIC. Only
+//Makes one page of device registers available to the kernel at RegistersToPointer(), uncached, like the local APIC. Only
 //	before the first process: an address space gets the tables that the kernel has when it is created.
 void *Paging_MapRegisters(uintptr_t uPhysicalAddress);
 

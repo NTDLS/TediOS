@@ -11,6 +11,8 @@
 #include "../../../../Common/String.H"
 
 #include "Acpi.h"
+#include "Efi.h"
+#include "MemoryManager.h"
 #include "Paging.H"
 #include "Ports.h"
 
@@ -35,9 +37,26 @@
 #define FACP_GPE0_SIZE			92
 #define FACP_GPE1_SIZE			93
 #define FACP_FLAGS				112
+#define FACP_RESET				116		//Where to write FACP_RESET_VALUE to restart the system.
+#define FACP_RESET_VALUE		128
 #define FACP_MIN_SIZE			116
+//From ACPI 2.0 on, the same with addresses of 64 bits.
+#define FACP_X_DSDT				140
+#define FACP_X_PM1A_EVENT		148		//An address of ADDRESS_SIZE bytes, like those that follow.
+#define FACP_X_PM1B_EVENT		160
+#define FACP_X_PM1A_CONTROL		172
+#define FACP_X_PM1B_CONTROL		184
+#define FACP_X_SIZE				244
+
+#define ADDRESS_SIZE			12		//First the space that it is in, last the address.
+#define ADDRESS_NUMBER			4
+#define SPACE_PORTS				1
+
+#define RSDP_REVISION			15		//2 or more: there is an XSDT.
+#define RSDP_XSDT				24
 
 #define FLAG_CONTROL_BUTTON		(1u << 4)	//The power button is not a fixed one.
+#define FLAG_RESET				(1u << 10)	//FACP_RESET is there.
 #define FLAG_NO_REGISTERS		(1u << 20)	//"Hardware-reduced": there are no PM1 registers.
 
 #define PM1_STATUS_BUTTON		(1u << 8)	//Writing a 1 clears it.
@@ -48,7 +67,8 @@
 
 #define ENABLE_TIME				1000	//Milliseconds that the BIOS gets to turn ACPI on.
 
-static const byte *gRsdt;
+static const byte *gRsdt;				//Or the XSDT, which has the same list with addresses of 64 bits.
+static uint gAddressBytes;
 
 static bool gHaveRegisters;
 static uint gSmiCommand;
@@ -61,12 +81,19 @@ static uint gGpeSizes[2];
 static bool gFixedButton;
 static bool gCanPowerOff;
 static byte gOffTypes[2];				//For each control port.
+static uint gResetPort;					//0 if there is none.
+static byte gResetValue;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static uint Read32(const byte *pData)
 {
 	return *(const uint *)pData;
+}
+
+static ui64 Read64(const byte *pData)
+{
+	return *(const ui64 *)pData;
 }
 
 static bool Checksum(const byte *pData, uint uBytes)
@@ -84,9 +111,16 @@ static bool IsSignature(const byte *pData, const char *sSignature)
 	return strncmp((const char *)pData, sSignature, strlen(sSignature)) == 0;
 }
 
-//The Root System Description Pointer, in the first KB of the extended BIOS data area or in the BIOS.
+//The Root System Description Pointer, in the first KB of the extended BIOS data area or in the BIOS. UEFI has told the loader where it is.
 static const byte *FindRsdp(void)
 {
+	const BOOTEFI *pEfi = Efi::Info();
+	if(pEfi)
+	{
+		const byte *pRsdp = (const byte *)PhysicalToPointer(pEfi->uAcpi);
+		return (pEfi->uAcpi && pEfi->uAcpi < BOOT_MAPPED_MEMORY && IsSignature(pRsdp, "RSD PTR ") && Checksum(pRsdp, 20)) ? pRsdp : NULL;
+	}
+
 	const uint uEbda = ((uint)*(const ushort *)PhysicalToPointer(0x40E)) << 4;
 	const uint uRanges[2][2] = { { uEbda, uEbda + 1024 }, { 0xE0000, 0x100000 } };
 	for(uint uRange = (uEbda >= 0x80000 && uEbda < 0xA0000) ? 0 : 1; uRange < 2; uRange++)
@@ -105,10 +139,16 @@ static const byte *FindRsdp(void)
 
 const byte *Acpi::FindTable(const char *sSignature)
 {
-	const uint uTables = gRsdt ? (Read32(gRsdt + 4) - TABLE_HEADER) / 4 : 0;
+	const uint uTables = gRsdt ? (Read32(gRsdt + 4) - TABLE_HEADER) / gAddressBytes : 0;
 	for(uint uTable = 0; uTable < uTables; uTable++)
 	{
-		const byte *pTable = (const byte *)PhysicalToPointer(Read32(gRsdt + TABLE_HEADER + uTable * 4));
+		const byte *pAddress = gRsdt + TABLE_HEADER + uTable * gAddressBytes;
+		const ui64 uAddress = (gAddressBytes == 8) ? Read64(pAddress) : Read32(pAddress);
+		if(!uAddress || uAddress >= BOOT_MAPPED_MEMORY)
+		{
+			continue;
+		}
+		const byte *pTable = (const byte *)PhysicalToPointer(uAddress);
 		if(IsSignature(pTable, sSignature) && Checksum(pTable, Read32(pTable + 4)))
 		{
 			return pTable;
@@ -161,6 +201,17 @@ static bool FindOffTypes(const byte *pTable)
 	return false;
 }
 
+//A port in the table "FACP". Tables of newer systems can have it only in the second place.
+static uint ReadPort(const byte *pFacp, uint uField, uint uNewField)
+{
+	const uint uPort = Read32(pFacp + uField);
+	if(uPort || Read32(pFacp + 4) < FACP_X_SIZE || pFacp[uNewField] != SPACE_PORTS)
+	{
+		return uPort;
+	}
+	return Read32(pFacp + uNewField + ADDRESS_NUMBER);
+}
+
 bool Acpi::Initialize(BootStatusMsg bootStatusMsg)
 {
 	const byte *pRsdp = FindRsdp();
@@ -169,26 +220,47 @@ bool Acpi::Initialize(BootStatusMsg bootStatusMsg)
 	    bootStatusMsg(BMS_FAIL, "Root System Description Pointer not found.");
 		return false;
 	}
+	//The XSDT is the newer one, and the RSDT can be missing then.
+	const ui64 uXsdt = (pRsdp[RSDP_REVISION] >= 2) ? Read64(pRsdp + RSDP_XSDT) : 0;
+	const byte *pXsdt = (const byte *)PhysicalToPointer(uXsdt);
 	const byte *pRsdt = (const byte *)PhysicalToPointer(Read32(pRsdp + 16));
-	if(!IsSignature(pRsdt, "RSDT") || !Checksum(pRsdt, Read32(pRsdt + 4)))
+	if(uXsdt && uXsdt < BOOT_MAPPED_MEMORY && IsSignature(pXsdt, "XSDT") && Checksum(pXsdt, Read32(pXsdt + 4)))
 	{
+		gRsdt = pXsdt;
+		gAddressBytes = 8;
+	}
+	else if(Read32(pRsdp + 16) && IsSignature(pRsdt, "RSDT") && Checksum(pRsdt, Read32(pRsdt + 4)))
+	{
+		gRsdt = pRsdt;
+		gAddressBytes = 4;
+	}
+	else{
         bootStatusMsg(BMS_FAIL, "Root System Description Pointer signature is invalid.");
 		return false;
 	}
-	gRsdt = pRsdt;
 
 	const byte *pFacp = FindTable("FACP");
-	if(!pFacp || Read32(pFacp + 4) < FACP_MIN_SIZE || (Read32(pFacp + FACP_FLAGS) & FLAG_NO_REGISTERS))
+	if(!pFacp || Read32(pFacp + 4) < FACP_MIN_SIZE)
 	{
         bootStatusMsg(BMS_FAIL, "Fixed ACPI Description Table not found.");
 	    return false;
 	}
+	if((Read32(pFacp + FACP_FLAGS) & FLAG_RESET) && Read32(pFacp + 4) > FACP_RESET_VALUE && pFacp[FACP_RESET] == SPACE_PORTS)
+	{
+		gResetPort = Read32(pFacp + FACP_RESET + ADDRESS_NUMBER);
+		gResetValue = pFacp[FACP_RESET_VALUE];
+	}
+	if(Read32(pFacp + FACP_FLAGS) & FLAG_NO_REGISTERS)
+	{
+		bootStatusMsg(BMS_VERBOSE, "Hardware-reduced ACPI: no power button and no turning off.");
+		return true;
+	}
 	gSmiCommand = Read32(pFacp + FACP_SMI_COMMAND);
 	gAcpiEnable = pFacp[FACP_ACPI_ENABLE];
-	gEventPorts[0] = Read32(pFacp + FACP_PM1A_EVENT);
-	gEventPorts[1] = Read32(pFacp + FACP_PM1B_EVENT);
-	gControlPorts[0] = Read32(pFacp + FACP_PM1A_CONTROL);
-	gControlPorts[1] = Read32(pFacp + FACP_PM1B_CONTROL);
+	gEventPorts[0] = ReadPort(pFacp, FACP_PM1A_EVENT, FACP_X_PM1A_EVENT);
+	gEventPorts[1] = ReadPort(pFacp, FACP_PM1B_EVENT, FACP_X_PM1B_EVENT);
+	gControlPorts[0] = ReadPort(pFacp, FACP_PM1A_CONTROL, FACP_X_PM1A_CONTROL);
+	gControlPorts[1] = ReadPort(pFacp, FACP_PM1B_CONTROL, FACP_X_PM1B_CONTROL);
 	gEventSize = pFacp[FACP_PM1_EVENT_SIZE];
 	gGpePorts[0] = Read32(pFacp + FACP_GPE0);
 	gGpePorts[1] = Read32(pFacp + FACP_GPE1);
@@ -197,8 +269,13 @@ bool Acpi::Initialize(BootStatusMsg bootStatusMsg)
 	gFixedButton = !(Read32(pFacp + FACP_FLAGS) & FLAG_CONTROL_BUTTON);
 	gHaveRegisters = gEventPorts[0] && gControlPorts[0] && gEventSize >= 4;
 
-	const byte *pDsdt = (const byte *)PhysicalToPointer(Read32(pFacp + FACP_DSDT));
-	gCanPowerOff = gHaveRegisters && pDsdt && IsSignature(pDsdt, "DSDT") && FindOffTypes(pDsdt);
+	ui64 uDsdt = Read32(pFacp + FACP_DSDT);
+	if(!uDsdt && Read32(pFacp + 4) >= FACP_X_SIZE)
+	{
+		uDsdt = Read64(pFacp + FACP_X_DSDT);
+	}
+	const byte *pDsdt = (const byte *)PhysicalToPointer(uDsdt);
+	gCanPowerOff = gHaveRegisters && uDsdt && uDsdt < BOOT_MAPPED_MEMORY && IsSignature(pDsdt, "DSDT") && FindOffTypes(pDsdt);
 	return true;
 }
 
@@ -291,6 +368,15 @@ void Acpi::PowerOff(void)
 		}
 	}
 	Delay(1000); //It can take a moment.
+}
+
+void Acpi::Restart(void)
+{
+	if(gResetPort)
+	{
+		outportb(gResetPort, gResetValue);
+		Delay(100);
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

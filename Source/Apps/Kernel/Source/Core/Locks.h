@@ -59,13 +59,16 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 //The order of the locks, outer first: a CPU that holds one can only take those below it in this list. Add the new ones here, at the place
 //	where they belong. The gaps are for locks that come between.
 #define LOCK_RANK_PROCESSES		20	//The list of processes, their threads and how they end, see Loader.cpp.
+#define LOCK_RANK_USB			30	//The transfers of a USB controller, see UsbHost.h. Never two.
 #define LOCK_RANK_INPUT			40	//The keyboard, the mouse and its pointer: what their interrupts share with the threads.
 #define LOCK_RANK_EVENTS		50	//The queues of WINDOWEVENTs, see Desktops.cpp.
 #define LOCK_RANK_NETWORK		60	//The addresses in the local network (ARP), and the listening handles of TCP. Never both.
 #define LOCK_RANK_MEMORY		70	//The pages of MemoryManager.
+#define LOCK_RANK_PCI			80	//The two ports of PCI.cpp.
 //Outside of these are the MUTEXes, which threads sleep for. They are taken in this order, before the kernel lock below and any KLOCK:
 //		gNetQuestionLock	Ping, DNS and DHCP: one question at a time.
 //		gStorageLock		Files, disks and libraries.
+//		BULKDEVICE::Lock	One USB disk, then USBDEVICE::Lock for a request to a device, and HOST::CommandLock for a command to its controller.
 //		gNetworkLock		The network, except the connections of TCP.
 //		NETLANE::Lock		The connections of one lane, see NetStack.h. More than one only in the order of the lanes.
 //		gDeviceLock			The registers of a network card, if its driver can not work on several CPUs.

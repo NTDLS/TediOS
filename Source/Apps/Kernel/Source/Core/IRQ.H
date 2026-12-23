@@ -24,6 +24,16 @@ typedef void (*IRQHANDLER)(struct regs *r);
 //	have to wait for the other CPUs then. It can run on any CPU, and for a moment on two, see IoApic.h. sName is for IRQ_GetInfo(), it is not copied.
 void IRQ_Install_Handler(int irq, const char *sName, IRQHANDLER handler, bool bKernelLock = true);
 
+//For PCI devices, which can have the same line: up to 4 of them. Each handler runs for the interrupts of all, on any CPU and without the kernel lock,
+//	and has to make its own device let go of the line. It returns whether that was why it was called. Also routes the IRQ to the I/O APIC, if there is one.
+//	False if a driver has it that does not share.
+typedef bool (*PCIHANDLER)(void);
+bool IRQ_InstallPci(BootStatusMsg bootStatusMsg, int irq, const char *sName, PCIHANDLER handler);
+
+//A device without a driver can hold the line of others, and would interrupt forever. After many interrupts that no handler wanted, the line is off, and this is true:
+//	the drivers have to look at their devices from time to time then.
+bool IRQ_HasGivenUp(int irq);
+
 //A vector for a device that sends its interrupts to a CPU itself, without an IRQ. The handler does not end the interrupt, that is done after it. 0 if none is left.
 uint IRQ_AllocateVector(const char *sName, IRQHANDLER handler, bool bKernelLock = true);
 void IRQ_FreeVector(uint uVector);		//The device must be silent.

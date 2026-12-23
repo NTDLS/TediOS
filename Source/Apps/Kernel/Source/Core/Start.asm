@@ -121,6 +121,7 @@ no_long_mode_text:
     db " TediOS needs a 64-bit processor, and this PC does not have one. ", 0
 
 ALIGN 8
+global boot_level4                     ; For Efi.cpp.
 boot_gdt:
     dq 0
     dq 0x00AF9A000000FFFF              ; KERNEL_CODE

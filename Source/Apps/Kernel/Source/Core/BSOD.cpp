@@ -16,6 +16,7 @@
 #include "../Drivers/Consoles.h"
 #include "../Drivers/GraphicsScreen.h"
 #include "../Drivers/SerialPort.h"
+#include "../Drivers/TextScreen.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -23,6 +24,7 @@ void BSODEx(const char *sFile, const char *sProc, uint ulLine, const char *sText
 {
     StopInterrupts();
 	Smp::StopOthers();
+	TextScreen::StopDrawing();
 	Consoles::Panic(); //Its console comes to the front, in text mode.
 	SerialPort::CloseAll(ALL_PROCESSES); //For the log.
 

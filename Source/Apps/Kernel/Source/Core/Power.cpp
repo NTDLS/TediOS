@@ -11,18 +11,22 @@
 #include "../../../../Common/sprintf.H"
 
 #include "Acpi.h"
+#include "Efi.h"
 #include "Loader.H"
 #include "Power.h"
 #include "Scheduler.h"
+#include "Smp.h"
 #include "System.h"
 
 #include "../Desktop/Desktops.h"
 #include "../Drivers/ATADisks.h"
 #include "../Drivers/Consoles.h"
 #include "../Drivers/SerialPort.h"
+#include "../Drivers/TextScreen.h"
 #include "../Drivers/Timer.H"
 #include "../FileSystems/DiskCache.h"
 #include "../FileSystems/FileManager.h"
+#include "../USB/USB.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -71,20 +75,29 @@ static void ShutDownNow(void)
 		Serial->Log("Some of what the write cache had could not be written to the disks");
 	}
 	ATA->Finish(!gRestart);
+	USB::Stop();
 	Serial->Log("%s", gRestart ? "Restarting" : "Turning off");
 	if(gRestart)
 	{
 		Reboot();
-		Delay(1000);
 	}
 	else{
 		Serial->Flush();
 		Acpi::PowerOff();
+		if(Efi::Info())
+		{
+			Serial->Log("ACPI can not turn this system off, the firmware may");
+			Serial->Flush();
+			StopInterrupts();
+			Smp::StopOthers();
+			Efi::Reset(true);
+		}
 	}
 
 	Serial->Log("That is not possible on this system");
 	Consoles::RequestSwitch(0);
 	(void)Scheduler::Sleep(500, false);
+	TextScreen::StopDrawing(); //Its thread does not run anymore after this.
 	Console->Clear();
 	printf("It is now safe to turn off your system.\n");
 	StopInterrupts();

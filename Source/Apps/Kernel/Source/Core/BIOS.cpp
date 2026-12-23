@@ -13,6 +13,7 @@
 #include "../../../../Common/STDLib.H"
 
 #include "BIOS.H"
+#include "Efi.h"
 #include "IRQ.H"
 #include "Locks.h"
 #include "Paging.H"
@@ -57,8 +58,23 @@ static void RunBIOSCode(byte uInterrupt, BIOSREGS *pRegs)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//There is none on a PC that has started with UEFI: the call fails.
+static bool HasNoBios(BIOSREGS *pRegs)
+{
+	if(!Efi::Info())
+	{
+		return false;
+	}
+	pRegs->uFlags |= BIOS_FLAG_CARRY;
+	return true;
+}
+
 void CallBIOS(byte uInterrupt, BIOSREGS *pRegs)
 {
+	if(HasNoBios(pRegs))
+	{
+		return;
+	}
 	Scheduler::PinToFirstCpu(); //Real mode, only on the first CPU.
 	Bkl::Enter(); //One at a time, also for the disk calls, which come without it. And FlushOthers() must not wait for this CPU meanwhile.
 	//The BIOS can enable interrupts, but the numbers that IRQ_Remap() gave them mean something else in real mode.
@@ -83,6 +99,10 @@ void CallBIOS(byte uInterrupt, BIOSREGS *pRegs)
 
 void CallBIOSWithTimer(byte uInterrupt, BIOSREGS *pRegs, ushort uIrqs)
 {
+	if(HasNoBios(pRegs))
+	{
+		return;
+	}
 	Scheduler::PinToFirstCpu();
 	Bkl::Enter(); //See CallBIOS().
 	const uint uFlags = Irq_Save(); //Nothing may come in while the controller has the numbers of the BIOS.

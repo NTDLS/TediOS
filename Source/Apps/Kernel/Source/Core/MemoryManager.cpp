@@ -185,8 +185,26 @@ bool MemoryManager::Initialize(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoo
 		return false;
 	}
 
-	//The attributes are at the base. They may take half of the memory there, which is enough for 100 times as much.
-	const ui64 uMost = BASE_MEMORY_ADDRESS + ((uFirstEnd - BASE_MEMORY_ADDRESS) / 2) * MEMORY_MANAGER_PAGE_SIZE;
+	//The attributes are at the base. They may take half of the memory there, which is enough for 100 times as much. With UEFI, the memory
+	//	there can end after a few megabytes: then they go to the start of the largest range.
+	ui64 uAttributes = BASE_MEMORY_ADDRESS;
+	ui64 uRoom = uFirstEnd - BASE_MEMORY_ADDRESS;
+	for(uint uRange = 0; uRange < pBoot->uMemoryCount && uRoom / 2 * MEMORY_MANAGER_PAGE_SIZE < uEnd; uRange++)
+	{
+		const ui64 uStart = (RangeStart(&pBoot->Memory[uRange]) + MEMORY_PAGE_SIZE - 1) & ~(ui64)(MEMORY_PAGE_SIZE - 1);
+		if(pBoot->Memory[uRange].uType != BOOT_MEMORY_USABLE || uStart < BASE_MEMORY_ADDRESS)
+		{
+			continue;
+		}
+		ui64 uRangeEnd = UsableTo(pBoot, uStart);
+		uRangeEnd = (uRangeEnd < BOOT_MAPPED_MEMORY) ? uRangeEnd : BOOT_MAPPED_MEMORY;
+		if(uRangeEnd > uStart && uRangeEnd - uStart > uRoom)
+		{
+			uAttributes = uStart;
+			uRoom = uRangeEnd - uStart;
+		}
+	}
+	const ui64 uMost = BASE_MEMORY_ADDRESS + (uRoom / 2) * MEMORY_MANAGER_PAGE_SIZE;
 	uEnd = (uEnd < uMost) ? uEnd : uMost;
 	uEnd = (uEnd < MAX_MEMORY) ? uEnd : MAX_MEMORY;
 	uEnd -= uEnd % MEMORY_PAGE_SIZE;
@@ -196,7 +214,7 @@ bool MemoryManager::Initialize(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoo
 	Pages.uSize = MEMORY_MANAGER_PAGE_SIZE;
 	Pages.uCount = (uEnd - BASE_MEMORY_ADDRESS) / Pages.uSize;
 	Pages.uBaseAddress = (uintptr_t)pBaseMemAddress;
-	Pages.uAttribs = (byte *)Pages.uBaseAddress;
+	Pages.uAttribs = (byte *)(uintptr_t)uAttributes;
 	Pages.uManagerPages = ((sizeof(byte) * Pages.uCount) / Pages.uSize);
 	if(((sizeof(byte) * Pages.uCount) % Pages.uSize) > 0)
 	{
@@ -230,18 +248,19 @@ bool MemoryManager::Initialize(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoo
 	MPI.uTotal = (MPI.uBase + MPI.uExtended + MPI.uShadow);
 
 	//Reserve memory for internal use by the manager.
-	for(uint uPage = 0; uPage < Pages.uManagerPages; uPage++)
+	const uint uFirstPage = (uAttributes - BASE_MEMORY_ADDRESS) / Pages.uSize;
+	for(uint uPage = uFirstPage; uPage < uFirstPage + Pages.uManagerPages; uPage++)
 	{
 		Pages.uAttribs[uPage] = MEMORY_PAGE_ATTRIB_USED | MEMORY_PAGE_ATTRIB_MANAGER;
 		Pages.uUsed++;
 	}
 	for(uint uSize = 0; uSize < MEMORY_SEARCH_SIZES; uSize++)
 	{
-		this->uSearchFrom[uSize] = Pages.uManagerPages;
+		this->uSearchFrom[uSize] = 0;
 	}
 
 	//Mark the last block in a chain of pages as the "End of Chain".
-	Pages.uAttribs[Pages.uManagerPages - 1] |= MEMORY_PAGE_ATTRIB_ENDOFCHAIN;
+	Pages.uAttribs[uFirstPage + Pages.uManagerPages - 1] |= MEMORY_PAGE_ATTRIB_ENDOFCHAIN;
 
 	strcpy(sText, FriendlySize(sBuf, sizeof(sBuf), Mem->MPI.uTotal, 0));
 	strcat(sText, " available memory in ");
@@ -349,7 +368,7 @@ const char *MemoryManager::FreeLocked(void *pAddress)
 	//2^n free pages in a row that did not exist before have one of these pages in them, so they start less than 2^n below.
 	for(uint uSize = 0; uSize < MEMORY_SEARCH_SIZES; uSize++)
 	{
-		const uint uLowest = (uPage - Pages.uManagerPages > (1u << uSize)) ? uPage - (1u << uSize) : Pages.uManagerPages;
+		const uint uLowest = (uPage > (1u << uSize)) ? uPage - (1u << uSize) : 0;
 		if(this->uSearchFrom[uSize] > uLowest)
 		{
 			this->uSearchFrom[uSize] = uLowest;
@@ -642,15 +661,14 @@ void *MemoryManager::AllocPage(uint uAttributes)
 {
 	const uint uStep = MEMORY_PAGE_SIZE / Pages.uSize; //The base address is aligned, so every uStep pages are too.
 
-	const uint uFirstStep = (Pages.uManagerPages + uStep - 1) / uStep;
-	const uint uSteps = (Pages.uCount / uStep) - uFirstStep;
+	const uint uSteps = Pages.uCount / uStep;
 
 	static uint uNextStep = 0; //Continue after the last page, searching from the start every time is very slow.
 
 	const uint uFlags = KLock_Acquire(&gMemoryLock);
 	for(uint uSearched = 0; uSearched < uSteps; uSearched++)
 	{
-		uint uFirst = (uFirstStep + uNextStep) * uStep;
+		uint uFirst = uNextStep * uStep;
 		uNextStep = (uNextStep + 1) % uSteps;
 
 		uint uOffset = 0;

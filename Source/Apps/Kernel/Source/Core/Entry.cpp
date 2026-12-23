@@ -15,6 +15,7 @@
 #include "Acpi.h"
 #include "BootInfo.h"
 #include "BSOD.h"
+#include "Efi.h"
 #include "GDT.H"
 #include "IDT.H"
 #include "IRQ.H"
@@ -38,8 +39,10 @@
 #include "../Drivers/CDDrive.h"
 #include "../Drivers/Consoles.h"
 #include "../Drivers/Keyboard.h"
+#include "../Drivers/PCI.h"
 #include "../Drivers/PS2Controller.h"
 #include "../Drivers/SerialPort.h"
+#include "../Drivers/TextScreen.h"
 #include "../Drivers/Timer.H"
 
 #include "../FileSystems/CDFileSystem.h"
@@ -50,12 +53,14 @@
 #include "../HyperV/VMBus.h"
 #include "../Network/Network.h"
 #include "../Desktop/Desktops.h"
+#include "../USB/USB.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 int main(const BOOTINFO *pBootInfo, uint uMagic)
 {
 	StopInterrupts();
+	Efi::Initialize((uMagic == BOOTINFO_MAGIC) ? pBootInfo : NULL);
 
 	(void)SerialPorts[1].Initialize(1);
 	if(Serial->Initialize(0))
@@ -164,10 +169,11 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 
 		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Starting interrupts");
-		EndInitText(&ist, StartInterrupts() ? BSR_SUCCESS : BSR_HALT);
+		EndInitText(&ist, Timer_Start() ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Advanced Technology Attachment (ATA)");
+		PCI::Initialize(); //The first of the drivers that need it.
 		ATA = (ATADisks *) calloc(sizeof(ATADisks), 1);
 		EndInitText(&ist, ATA->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
@@ -183,6 +189,25 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		{
 			AHCI::Initialize(BootStatusMsgCallbak);
 			ATA->AddSata(BootStatusMsgCallbak);
+		}
+		EndInitText(&ist, BSR_SUCCESS);
+
+		//----------------------------------------------------------------------------------------------
+		//The same for the disks on USB. The devices are found by a thread, only the disks that the BIOS has seen are waited for: TediOS may have started from one.
+		BeginInitText(&ist, "Universal Serial Bus (USB)");
+		if(!BIOSDISK_INSTEAD_OF_ATA)
+		{
+			USB::Initialize(BootStatusMsgCallbak);
+			const BOOTEFI *pEfi = Efi::Info();
+			const uint uUsbDisks = BIOSDisks->CountUsb();
+			if(pEfi && (pEfi->uFlags & BOOTEFI_USB))
+			{
+				USB::WaitForBootDisk(pEfi->uDiskUid);
+			}
+			if(uUsbDisks > 0)
+			{
+				USB::WaitForDisks(uUsbDisks);
+			}
 		}
 		EndInitText(&ist, BIOSDisks->Choose(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
@@ -208,12 +233,18 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 
 		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Simple File System (SFS)");
+		Scheduler::Lock(&gStorageLock); //From here on, a USB disk can come or go.
 		SFS = (SimpleFileSystem *) calloc(sizeof(SimpleFileSystem), 1);
-		EndInitText(&ist, SFS != NULL && SFS->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+		bInitResult = SFS != NULL && SFS->Initialize(BootStatusMsgCallbak);
+		Scheduler::Unlock(&gStorageLock);
+		EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Boot disk");
-		EndInitText(&ist, SFS->CreateBootDisk(BootStatusMsgCallbak, pBoot) ? BSR_SUCCESS : BSR_HALT);
+		Scheduler::Lock(&gStorageLock);
+		bInitResult = SFS->CreateBootDisk(BootStatusMsgCallbak, pBoot);
+		Scheduler::Unlock(&gStorageLock);
+		EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
 		//After the boot disk: the start code of the CPUs goes where the boot loader left its information.
@@ -226,7 +257,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		if(IoApic::ChipCount() > 0)
 		{
 			BeginInitText(&ist, "I/O APIC routing");
-			const bool bTimer = IoApic::Route(BootStatusMsgCallbak, 0, true);
+			const bool bTimer = Timer_IsApic() || IoApic::Route(BootStatusMsgCallbak, 0, true);
 			const bool bKeyboard = bTimer && IoApic::Route(BootStatusMsgCallbak, 1, false);
 			//Everything else that has a handler: the mouse, the disks, the serial ports. The network card did it when it started.
 			bool bAll = bTimer && bKeyboard;
@@ -270,6 +301,13 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 			EndInitText(&ist, BSR_SUCCESS);
 		}
 
+		if(USB::ControllerCount() > 0)
+		{
+			BeginInitText(&ist, "USB interrupts");
+			USB::StartInterrupts(BootStatusMsgCallbak);
+			EndInitText(&ist, BSR_SUCCESS);
+		}
+
 		//All of the drivers that use an IRQ have started now. The 8259 PIC has nothing left to do.
 		if(IoApic::ChipCount() > 0)
 		{
@@ -281,6 +319,9 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 			EndInitText(&ist, BSR_SUCCESS);
 		}
 		///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+		BeginInitText(&ist, "Text screen");
+		EndInitText(&ist, TextScreen::StartDrawing() ? BSR_SUCCESS : BSR_FAIL);
 
 		BeginInitText(&ist, "Shell");
 		//VisualSpin(250);

@@ -9,6 +9,7 @@
 
 #include "../../../../Common/STDLib.H"
 
+#include "Efi.h"
 #include "SysCall.H"
 #include "GDT.H"
 #include "IoApic.h"
@@ -755,8 +756,11 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_SFS_WRITEBOOT:
 			RequireText(r, uP1);
-			RequireInput(r, uP2, uP3);
-			uResult = Files->WriteBootCode((const char *)uP1, (const byte *)uP2, uP3);
+			if(uP3)
+			{
+				RequireInput(r, uP2, uP3);
+			}
+			uResult = Files->WriteBootCode((const char *)uP1, (const byte *)uP2, uP3, uP4 != 0);
 			break;
 
 		case SYS_SFS_READBLOCKS:
@@ -1008,6 +1012,10 @@ static uintptr_t Dispatch(struct regs *r)
 			RequireOutput(r, uP1, uP2);
 			GetFailedLibrary((char *)uP1, uP2);
 			break;
+		case SYS_SYSTEM_ISUEFI:
+			uResult = Efi::Info() != NULL;
+			break;
+
 		case SYS_SYSTEM_GETBOOTDISK:
 			uResult = (uintptr_t)(byte)SFS->BootDisk();
 			break;
