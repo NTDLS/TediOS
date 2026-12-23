@@ -110,6 +110,7 @@ One connection stays in one lane, so it gains little. Three to seven runs on 4 C
    another one in the same place counts as new.
 
 The first CD drive is the drive `D:`, if there is none on IDE or SATA. Hyper-V says only once why a command failed, together with the answer. `CDDrive` asks for that later, so `Packet()` keeps it.
+When the disc is replaced, Hyper-V takes the old one out, and only puts the new one in after the system has asked what happened (`CDDrive::TakeEvent()`).
 
 - One command at a time for each controller, of up to 128 KB, through one buffer.
 - Up to 4 controllers, and 16 disks over all. The file system uses 8 of them.
