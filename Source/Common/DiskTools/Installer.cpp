@@ -16,7 +16,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define BOOT_BUFFER_SIZE	32768	//The largest boot loader, the space that a disk reserves for it.
+#define BOOT_BUFFER_SIZE	(512 * 1024)	//More than any of the two boot loaders has.
 
 //The files of INSTALL_SYSTEM_DIRECTORY that are the user's.
 static const char * const gKeep[] = { "Startup.sh", "Associations.yaml", "Network.yaml", "Preferences.yaml" };
@@ -274,6 +274,47 @@ static uint ReadSmallFile(const char *sPath, byte *pBuffer)
 	return uSize;
 }
 
+//Can this PC start from the disk? A PC with UEFI needs room on it that formatting leaves, but older versions of TediOS did not.
+static bool HasBootRoom(INSTALLRUN *pRun, const char *sDisk)
+{
+	if(!IsUefi() || FileSystem::WriteBootCode(sDisk, NULL, 0, true) || FileSystem::LastError() != SFSERROR_DISK_FULL)
+	{
+		return true;
+	}
+	SetError(pRun, "This PC has UEFI, and the disk has no room for its boot loader. Format it first (at least 16 MB)", "");
+	return false;
+}
+
+//Writes one of the boot loaders. A disk without the room for UEFI still starts with a BIOS, see HasBootRoom().
+static bool InstallBoot(INSTALLRUN *pRun, char cSource, const char *sDisk, bool bUefi)
+{
+	char sSource[APPLICATION_MAX_PATH];
+	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, bUefi ? INSTALL_UEFI_FILE : INSTALL_BOOT_FILE);
+	byte *pBuffer = (byte *)malloc(BOOT_BUFFER_SIZE);
+	if(!pBuffer)
+	{
+		SetError(pRun, "There is not enough memory", "");
+		return false;
+	}
+	const uint uSize = ReadSmallFile(sSource, pBuffer);
+	if(!uSize)
+	{
+		free(pBuffer);
+		char sText[APPLICATION_MAX_PATH + 32];
+		snprintf(sText, sizeof(sText), "%s could not be read", sSource);
+		SetError(pRun, sText, FileSystem::LastErrorText());
+		return false;
+	}
+	const bool bWritten = FileSystem::WriteBootCode(sDisk, pBuffer, uSize, bUefi);
+	free(pBuffer);
+	if(bWritten || (bUefi && FileSystem::LastError() == SFSERROR_DISK_FULL))
+	{
+		return true;
+	}
+	SetError(pRun, "The boot loader could not be written", FileSystem::LastErrorText());
+	return false;
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool Installer::IsInstalled(char cDisk)
@@ -319,6 +360,11 @@ bool Installer::HasTediOS(char cDisk)
 		return false;
 	}
 	snprintf(sPath, sizeof(sPath), "%c:\\%s", cDisk, INSTALL_BOOT_FILE);
+	if(!FileSystem::GetFileInfo(sPath, &Info))
+	{
+		return false;
+	}
+	snprintf(sPath, sizeof(sPath), "%c:\\%s", cDisk, INSTALL_UEFI_FILE);
 	return FileSystem::GetFileInfo(sPath, &Info);
 }
 
@@ -387,6 +433,11 @@ bool Installer::Install(char cSource, char cTarget, INSTALLPROGRESS pProgress, v
 		Run.uTotal += Info.uSize;
 	}
 
+	if(!HasBootRoom(&Run, sDisk))
+	{
+		return false;
+	}
+
 	//The applications.
 	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, INSTALL_APPS_DIRECTORY);
 	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, INSTALL_APPS_DIRECTORY);
@@ -419,28 +470,10 @@ bool Installer::Install(char cSource, char cTarget, INSTALLPROGRESS pProgress, v
 		return false;
 	}
 
-	//The boot loader.
-	byte *pBuffer = (byte *)malloc(BOOT_BUFFER_SIZE);
-	if(!pBuffer)
-	{
-		SetError(&Run, "There is not enough memory", "");
-		return false;
-	}
+	//The boot loaders for a BIOS and for UEFI, so that the disk starts in any PC.
 	Report(&Run, "Boot loader");
-	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, INSTALL_BOOT_FILE);
-	const uint uSize = ReadSmallFile(sSource, pBuffer);
-	if(!uSize)
+	if(!InstallBoot(&Run, cSource, sDisk, false) || !InstallBoot(&Run, cSource, sDisk, true))
 	{
-		free(pBuffer);
-		snprintf(sTarget, sizeof(sTarget), "%s could not be read", sSource);
-		SetError(&Run, sTarget, FileSystem::LastErrorText());
-		return false;
-	}
-	const bool bBoot = FileSystem::WriteBootCode(sDisk, pBuffer, uSize);
-	free(pBuffer);
-	if(!bBoot)
-	{
-		SetError(&Run, "The boot loader could not be written", FileSystem::LastErrorText());
 		return false;
 	}
 

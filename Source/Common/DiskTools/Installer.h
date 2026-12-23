@@ -32,6 +32,7 @@
 #define INSTALL_APPDATA_DIRECTORY	"AppData"
 #define INSTALL_KERNEL_FILE			"KERNEL.BIN"
 #define INSTALL_BOOT_FILE			"boot\\DISKBOOT.BIN"
+#define INSTALL_UEFI_FILE			"boot\\EFIBOOT.BIN"		//The same for a PC with UEFI.
 #define INSTALL_MARKER_DIRECTORY	"AppData\\Install"
 #define INSTALL_MARKER_FILE			"AppData\\Install\\Install.yaml"
 
