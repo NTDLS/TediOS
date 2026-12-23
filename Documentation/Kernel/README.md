@@ -40,7 +40,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | | `PS2Controller`, `Keyboard`, `Mouse` | Input |
 | | `Timer`, `Clock` | Milliseconds, and the date |
 | | `SerialPort` | COM1 and COM2, and the log |
-| | `IDE`, `ATADisks`, `CDDrive`, `BiosDisks`, `PCI` | Disks |
+| | `IDE`, `AHCI`, `ATADisks`, `CDDrive`, `BiosDisks`, `PCI` | Disks |
 | `FileSystems` | `SimpleFileSystem`, `CDFileSystem`, `FileManager` | Disks of TediOS, CDs, and the one that picks between them by the letter |
 | | `DiskCache` | The [write cache](DiskCache.md) under the file system |
 | `HyperV` | `VMBus`, `Integration`, `SyntheticMouse` | See [Hyper-V](HyperV.md) |
@@ -143,6 +143,8 @@ memory is used again.
 | `HOSTED_KEYS` | `Drivers/Consoles.h` | 32 | Keys that wait for a process in a hosted console |
 | `MAX_GRAPHICS_MODES` | `Drivers/GraphicsScreen.h` | 48 | Screen sizes that are listed |
 | `ATA_TIMEOUT`, `CD_TIMEOUT` | `Drivers` | 2000, 10000 | Milliseconds to wait for a disk or a CD |
+| `COMMAND_TIMEOUT`, `COMMAND_TRIES` | `Drivers/AHCI.cpp` | 10000, 3 | The same for one command of a SATA drive in milliseconds, and how often a disk command is tried |
+| `AHCI_CONTROLLERS`, `AHCI_PORTS` | `Drivers/AHCI.cpp` | 4, 32 | SATA controllers, and the drives on all of them |
 | `SFS_CACHE_BLOCKS` | `FileSystems/SimpleFileSystem.h` | 32 | Blocks of directories and of the map that stay in memory |
 | `IOCACHE_DIRECT_BYTES`, `IOCACHE_RUN_SECTORS` | `FileSystems/DiskCache.h` | 256 KB, 256 | Writes that skip the [write cache](DiskCache.md), and the most it writes at once |
 | `BIOSDISK_MAX_DISKS` | `Drivers/BiosDisks.h` | 8 | Disks that are used through the BIOS |
@@ -156,6 +158,21 @@ IDE disks, and SATA disks in IDE mode, have a driver of their own (`IDE.cpp`, `A
 in pieces of 128 sectors through one buffer of 64 KB, and waits for the interrupt of the controller. Without DMA the
 processor copies the data. It also does that when a DMA command fails. If that works, the channel does not use DMA any more. If it fails
 too, it is a bad sector, and DMA stays on.
+
+SATA drives on a controller in AHCI mode are used by `AHCI.cpp`. Each SATA disk is a channel of its own in `ATADisks`: 0 and 1 are the IDE channels, also on
+a PC without IDE, and the SATA disks come after them. So the file system, `diskman`, `format` and the installer use them like any other disk. `CDDrive` uses the first
+SATA CD or DVD drive if there is none on IDE.
+
+- One command at a time, of up to 128 KB, through one buffer. The controller sends its interrupts as messages (MSI) to the first CPU. If it can not do
+  that it uses its interrupt line, but only if no other driver has it. Without either, or if no interrupt ever arrives, the driver polls.
+- A command that fails is tried again, up to 3 times. The driver restarts the port before that, and resets the drive if it does not answer.
+- The BIOS uses the same controller, and can not anymore once the driver has it. A call to the BIOS for one of these disks could hang or write to
+  memory. So `BiosDisks::Initialize()` reads what it needs before `AHCI::Initialize()`, and `BiosDisks::Choose()` then leaves out the disks of these controllers. Keep that
+  order in `Core/Entry.cpp`.
+- Not used: controllers in RAID mode (the BIOS still uses those), disks with sectors of 4096 bytes that do not emulate 512, several
+  disks on one port, and disks that are connected after the start.
+
+Before a restart or before the power is turned off, `ATADisks::Finish()` tells every IDE and SATA disk to write what is in its own cache.
 
 Other disks that the BIOS knows are used through the BIOS (`BiosDisks.cpp`). The kernel goes back to real mode for each call, so it keeps what it
 read last. `BIOSDISK_INSTEAD_OF_ATA` in `BiosDisks.h` uses the BIOS for every disk, to test this without a USB stick.

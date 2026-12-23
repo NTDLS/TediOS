@@ -19,6 +19,11 @@
 #define PCI_CLASS_BRIDGE	0x0604	//To another PCI bus.
 #define PCI_COMMAND_NO_IRQ	0x0400u	//Not the interrupt line, a BIOS can leave it like that.
 #define PCI_STATUS_CAPABILITIES	0x00100000u
+#define PCI_MSI_ENABLE		0x00010000u
+#define PCI_MSI_COUNT		0x00700000u	//How many messages it can use: one, if these are 0.
+#define PCI_MSI_64_BITS		0x00800000u	//The address has 64 bits, so the data is one register later.
+#define PCI_MSI_MASKS		0x01000000u
+#define PCI_MSI_ADDRESS		0xFEE00000u	//Of the local APICs.
 #define PCI_BUSES		8	//These are always searched, and more if a bridge leads there. Scanning all 256 is slow on old systems.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -67,8 +72,8 @@ static void Describe(uint uBus, uint uDevice, uint uFunction, PCIDEVICE *pOut)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Calls bMatch for each device until it returns true. Returns false if none matched.
-static bool FindDevice(bool (*pMatch)(uint uId, uint uClass, const void *pContext), const void *pContext, PCIDEVICE *pOut)
+//Calls pMatch for each device until it has returned true for uSkip devices and one more. Returns false if there are not as many.
+static bool FindDevice(bool (*pMatch)(uint uId, uint uClass, const void *pContext), const void *pContext, PCIDEVICE *pOut, uint uSkip)
 {
 	uint uBuses = PCI_BUSES;
 	for(uint uBus = 0; uBus < uBuses; uBus++)
@@ -92,7 +97,7 @@ static bool FindDevice(bool (*pMatch)(uint uId, uint uClass, const void *pContex
 					const uint uBehind = (ReadAt(uBus, uDevice, uFunction, 0x18) >> 8) & 0xFF; //Always a higher number than its own bus.
 					uBuses = (uBehind >= uBuses) ? uBehind + 1 : uBuses;
 				}
-				if(pMatch(uId, uClass, pContext))
+				if(pMatch(uId, uClass, pContext) && uSkip-- == 0)
 				{
 					Describe(uBus, uDevice, uFunction, pOut);
 					return true;
@@ -136,7 +141,7 @@ static bool MatchId(uint uId, uint uClass, const void *pContext)
 bool PCI::Find(ushort uVendor, const ushort *pDeviceIds, PCIDEVICE *pOut)
 {
 	IDMATCH Find = {uVendor, pDeviceIds};
-	return FindDevice(MatchId, &Find, pOut);
+	return FindDevice(MatchId, &Find, pOut, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -146,10 +151,10 @@ static bool MatchClass(uint uId, uint uClass, const void *pContext)
 	return (uClass >> 16) == *(const uint *)pContext;
 }
 
-bool PCI::FindClass(byte uClass, byte uSubClass, PCIDEVICE *pOut)
+bool PCI::FindClass(byte uClass, byte uSubClass, PCIDEVICE *pOut, uint uSkip)
 {
 	const uint uWanted = ((uint)uClass << 8) | uSubClass;
-	return FindDevice(MatchClass, &uWanted, pOut);
+	return FindDevice(MatchClass, &uWanted, pOut, uSkip);
 }
 
 byte PCI::Interface(const PCIDEVICE *pDevice)
@@ -248,6 +253,33 @@ void PCI::PowerOn(const PCIDEVICE *pDevice)
 	{
 		PCI::Write(pDevice, uExpress + 0x10, PCI::Read(pDevice, uExpress + 0x10) & 0xFFFF & ~3u); //Link control: no L0s and L1.
 	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool PCI::EnableMsi(const PCIDEVICE *pDevice, uint uApicId, uint uVector)
+{
+	const byte uMsi = PCI::Capability(pDevice, PCI_CAP_MSI);
+	if(!uMsi || uApicId > 0xFF)
+	{
+		return false;
+	}
+	uint uControl = PCI::Read(pDevice, uMsi) & ~(PCI_MSI_ENABLE | PCI_MSI_COUNT);
+	PCI::Write(pDevice, uMsi, uControl); //Off while it is changed.
+	const bool b64Bits = (uControl & PCI_MSI_64_BITS) != 0;
+	const byte uData = uMsi + (b64Bits ? 12 : 8);
+	PCI::Write(pDevice, uMsi + 4, PCI_MSI_ADDRESS | (uApicId << 12));
+	if(b64Bits)
+	{
+		PCI::Write(pDevice, uMsi + 8, 0);
+	}
+	PCI::Write(pDevice, uData, (PCI::Read(pDevice, uData) & 0xFFFF0000u) | uVector); //Fixed, on the edge.
+	if(uControl & PCI_MSI_MASKS)
+	{
+		PCI::Write(pDevice, uData + 4, PCI::Read(pDevice, uData + 4) & ~1u);
+	}
+	PCI::Write(pDevice, uMsi, uControl | PCI_MSI_ENABLE);
+	return (PCI::Read(pDevice, uMsi) & PCI_MSI_ENABLE) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

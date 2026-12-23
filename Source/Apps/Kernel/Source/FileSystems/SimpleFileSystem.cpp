@@ -64,7 +64,7 @@ static void EntryToInfo(const INDEXENTRY *pEntry, SYSFILEINFO *pOut)
 
 bool SimpleFileSystem::Initialize(BootStatusMsg bootStatusMsg)
 {
-    char sDisk[6];
+    char sDisk[16];
 	char sText[96];
 
 	this->uDiskCount = 0;
@@ -129,9 +129,10 @@ bool SimpleFileSystem::Initialize(BootStatusMsg bootStatusMsg)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Adds a disk and mounts it if it is formatted, then adds its letter to sDisks. Nothing if there are SFS_MAX_DISKS.
+//Adds a disk and mounts it if it is formatted, then puts its letter in sOutDisk. Nothing if there are SFS_MAX_DISKS.
 void SimpleFileSystem::AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sOutDisk, uint uOutDiskSz)
 {
+	snprintf(sOutDisk, uOutDiskSz, "Unformatted:");
 	if(this->uDiskCount >= SFS_MAX_DISKS)
 	{
 		return;

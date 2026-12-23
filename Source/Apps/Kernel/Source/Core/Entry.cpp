@@ -32,6 +32,7 @@
 #include "SysCall.H"
 #include "System.h"
 
+#include "../Drivers/AHCI.h"
 #include "../Drivers/ATADisks.h"
 #include "../Drivers/BiosDisks.h"
 #include "../Drivers/CDDrive.h"
@@ -176,6 +177,16 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		EndInitText(&ist, BIOSDisks->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
+		//The BIOS can not use the disks on these controllers anymore after this, so it comes after "BIOS disks".
+		BeginInitText(&ist, "Serial ATA (SATA)");
+		if(!BIOSDISK_INSTEAD_OF_ATA)
+		{
+			AHCI::Initialize(BootStatusMsgCallbak);
+			ATA->AddSata(BootStatusMsgCallbak);
+		}
+		EndInitText(&ist, BIOSDisks->Choose(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
+
+		//----------------------------------------------------------------------------------------------
 		BeginInitText(&ist, "Compact-disk (CD)");
 		CD = (CDDrive *) calloc(sizeof(CDDrive), 1);
 		if(CD == NULL)
@@ -249,6 +260,15 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		//----------------------------------------------------------------------------------------------
         BeginInitText(&ist, "Network and TCP/IP");
 		EndInitText(&ist, Network::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
+
+		//----------------------------------------------------------------------------------------------
+		//After the drivers that need an IRQ line: this one only takes one that is left.
+		if(AHCI::PortCount() > 0)
+		{
+			BeginInitText(&ist, "Serial ATA interrupts");
+			AHCI::StartInterrupts(BootStatusMsgCallbak);
+			EndInitText(&ist, BSR_SUCCESS);
+		}
 
 		//All of the drivers that use an IRQ have started now. The 8259 PIC has nothing left to do.
 		if(IoApic::ChipCount() > 0)

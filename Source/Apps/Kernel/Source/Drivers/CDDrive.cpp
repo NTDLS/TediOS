@@ -13,6 +13,7 @@
 
 #include "../../../../Common/STDLib.H"
 
+#include "AHCI.h"
 #include "ATADisks.h"
 #include "CDDrive.h"
 #include "IDE.h"
@@ -38,6 +39,7 @@
 
 #define CD_TIMEOUT			10000	//Milliseconds, a disc needs time to start spinning.
 #define CD_MAX_TRIES			4
+#define CD_READ_SECTORS			(AHCI_BUFFER_BYTES / CD_SECTOR_SIZE) //The most in one command.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -58,6 +60,16 @@ bool CDDrive::Initialize(BootStatusMsg bootStatusMsg)
 		}
 	}
 
+	for(uint uPort = 0; uPort < AHCI::PortCount() && !this->bPresent; uPort++)
+	{
+		if(AHCI::IsCDDrive(uPort))
+		{
+			this->bPresent = true;
+			this->bSata = true;
+			this->uPort = uPort;
+		}
+	}
+
 	if(this->bPresent)
 	{
         char sText[96];
@@ -65,7 +77,7 @@ bool CDDrive::Initialize(BootStatusMsg bootStatusMsg)
         bootStatusMsg(BMS_VERBOSE, sText);
 	}
 	else {
-        bootStatusMsg(BMS_VERBOSE, "CR-ROM not present.");
+        bootStatusMsg(BMS_VERBOSE, "CD-ROM not present.");
 	}
 
 	return true;
@@ -156,6 +168,10 @@ bool CDDrive::Identify(ushort uChannel, ushort uDisk)
 //Sends one command, and reads exactly uBytes of its result.
 bool CDDrive::SendPacket(const byte *pPacket, void *pOut, uint uBytes)
 {
+	if(this->bSata)
+	{
+		return AHCI::Packet(this->uPort, pPacket, pOut, uBytes);
+	}
 	if(!this->Select())
 	{
 		return false;
@@ -288,16 +304,29 @@ CDSTATUS CDDrive::Check(void)
 
 CDSTATUS CDDrive::Read(uint uSector, uint uCount, void *pOut)
 {
-	byte Packet[PACKET_SIZE];
-	memset(Packet, 0, sizeof(Packet));
-	Packet[0] = PACKET_READ;
-	Packet[2] = uSector >> 24;
-	Packet[3] = uSector >> 16;
-	Packet[4] = uSector >> 8;
-	Packet[5] = uSector;
-	Packet[7] = uCount >> 8;
-	Packet[8] = uCount;
-	return this->Execute(Packet, pOut, uCount * CD_SECTOR_SIZE);
+	byte *pBytes = (byte *)pOut;
+	while(uCount > 0)
+	{
+		const uint uPart = (uCount < CD_READ_SECTORS) ? uCount : CD_READ_SECTORS;
+		byte Packet[PACKET_SIZE];
+		memset(Packet, 0, sizeof(Packet));
+		Packet[0] = PACKET_READ;
+		Packet[2] = uSector >> 24;
+		Packet[3] = uSector >> 16;
+		Packet[4] = uSector >> 8;
+		Packet[5] = uSector;
+		Packet[7] = uPart >> 8;
+		Packet[8] = uPart;
+		const CDSTATUS Status = this->Execute(Packet, pBytes, uPart * CD_SECTOR_SIZE);
+		if(Status != CD_READY)
+		{
+			return Status;
+		}
+		pBytes += uPart * CD_SECTOR_SIZE;
+		uSector += uPart;
+		uCount -= uPart;
+	}
+	return CD_READY;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

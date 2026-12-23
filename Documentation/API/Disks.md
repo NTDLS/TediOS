@@ -1,6 +1,6 @@
 # Disks
 
-`API/ATADisks.h`: the physical IDE disks, for applications like `diskman`. To use files on them, see [Files](Files.md).
+`API/ATADisks.h`: the physical IDE and SATA disks, for applications like `diskman`. Channels 0 and 1 are IDE with up to two disks each, and each SATA disk in AHCI mode is disk 0 of a further channel. To use files on them, see [Files](Files.md).
 
 **`ZeroDisk()` and `FormatDisk()` erase a disk. Ask the user first.**
 

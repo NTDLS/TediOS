@@ -335,8 +335,9 @@ static void RunAll(const char *sDirectory, ui64 uSize)
 		uRound++;
 	}
 	//A whole file of the last round, for the random writes.
+	const uint uRows = gRows;
 	const ui64 uFull = WritePass(sPath, IO_MAX_PIECE, uSize, true, uRound);
-	gRows--; //Not a measurement of its own.
+	gRows = uRows; //Not a measurement of its own.
 	RandomPass(sPath, uFull, uRound + 1);
 	SyncPass(sPath, uRound + 2);
 	SmallFiles(sDirectory);

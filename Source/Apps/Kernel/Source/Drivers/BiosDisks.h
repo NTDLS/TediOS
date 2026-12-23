@@ -9,7 +9,9 @@
         Small reads go through a cache in memory. Writes always go to the disk at once, so it can be taken out.
 
     Disks that ATADisks also has are left to it: two drivers must never write the same disk. A BIOS disk is the same
-        as an ATA disk if it has about the same number of sectors and the same first sectors. Set
+        as an ATA disk if it has about the same number of sectors and the same first sectors. The BIOS can also say which
+        controller a disk is on. Once AHCI.cpp uses that, the BIOS must not be asked for the disk anymore: that would hang,
+        or write to memory. So Initialize() reads all that is needed before AHCI starts, and Choose() decides after it. Set
         BIOSDISK_INSTEAD_OF_ATA to 1 to test this driver: it then takes all BIOS disks, and SFS leaves the ATA disks
         alone.
 
@@ -33,6 +35,10 @@ typedef struct _tag_Bios_Disk_Info {
 	byte uDrive;							//The number of the BIOS, like 0x80.
 	uint uSectors;							//At most 0xFFFFFFFF, even if the disk is larger.
 	char sInterface[BIOSDISK_MAX_INTERFACE];	//What the BIOS says it is connected to, empty if it does not say.
+	bool bHasPath;							//The BIOS says which PCI device its controller is.
+	byte uBus;
+	byte uDevice;
+	byte uFunction;
 } BIOSDISKINFO, *LPBIOSDISKINFO;
 
 typedef struct _tag_Bios_Disk_Line { //What one line of the cache has.
@@ -45,7 +51,8 @@ typedef struct _tag_Bios_Disk_Line { //What one line of the cache has.
 
 class BiosDisks {
 public:
-	bool Initialize(BootStatusMsg bootStatusMsg);		//After ATADisks. Finds the disks, true even if there are none.
+	bool Initialize(BootStatusMsg bootStatusMsg);		//After ATADisks, and before AHCI. Finds the disks, true even if there are none.
+	bool Choose(BootStatusMsg bootStatusMsg);			//After AHCI and ATADisks::AddSata(). Only keeps the disks that no other driver has.
 	uint Count(void);
 	const BIOSDISKINFO *Disk(uint uIndex);	//NULL if there is no such disk.
 
@@ -55,7 +62,8 @@ public:
 
 private:
 	bool Probe(byte uDrive, BIOSDISKINFO *pOut);
-	bool IsAtaDisk(const BIOSDISKINFO *pDisk);
+	bool IsAtaDisk(const BIOSDISKINFO *pDisk, const byte *pFirst);
+	bool IsReachable(const BIOSDISKINFO *pDisk);
 	bool Transfer(byte uDrive, uint uSector, uint uCount, bool bWrite);
 	bool ReadCached(uint uIndex, uint uSector, uint uCount, byte *pOut);
 	void UpdateCache(uint uIndex, uint uSector, uint uCount, bool bWritten);
@@ -63,6 +71,7 @@ private:
 
 	BIOSDISKINFO Disks[BIOSDISK_MAX_DISKS];
 	uint uCount;
+	byte *pFirst;				//The first sectors of each disk, from Initialize() to Choose().
 	byte *pCache;				//NULL without disks, or without memory for it.
 	BIOSDISKLINE *pLines;
 	uint uReads;				//Reads from the cache. Starting over at 0 only makes it choose badly for a moment.

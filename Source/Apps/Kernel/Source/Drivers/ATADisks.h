@@ -11,6 +11,9 @@
 
 #define ATA_MAGIC_NUMBER		0x88
 #define ATA_TIMEOUT			2000 //Milliseconds to wait for a disk.
+#define ATA_FLUSH_TIMEOUT	30000	//A disk can have a lot in its own cache.
+#define ATA_SATA_DISKS		32
+#define ATA_IDE_CHANNELS	2	//The first channels. Each SATA disk on AHCI is a channel of its own after them, with disk 0.
 #define ATA_DMA_FAILURES	3	//In a row, after which a channel only uses programmed I/O.
 
 /* ports */
@@ -58,6 +61,11 @@
 #define ATA_WRITE_DMA_EXT		0x35
 
 #define ATA_LBA28_SECTORS		0x10000000u //Sectors that 28 bits reach: 128 GB. LBA48 is only used past them.
+#define ATA_FLUSH				0xE7 //Write what the disk has in its own cache.
+
+#define ATA_FLUSH_EXT			0xEA
+
+#define ATA_STANDBY				0xE0 //Stop turning.
 //other:
 #define ATA_FORMAT_TRACK		0x50
 
@@ -106,10 +114,10 @@ public:
 	bool ReadSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount, void *pOutBuffer);
 	bool WriteSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount, const void *pOutBuffer);
 	bool ZeroSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount);
-	bool Initialize(BootStatusMsg bootStatusMsg);
-
-	void GetADI(ATAATTACHEDINFO *pATAADI);
-	void DestroyADI(ATAATTACHEDINFO *pATAADI);
+	bool Initialize(BootStatusMsg bootStatusMsg);		//The disks on IDE.
+	void AddSata(BootStatusMsg bootStatusMsg);			//And those that AHCI::Initialize() has found.
+	//Before the PC restarts or is turned off: all disks write what is in their own cache, and with bStop they stop turning.
+	void Finish(bool bStop);
 
 	ushort ChannelCount(void);
 	bool GetChannelInfo(ushort uChannel, SYSCHANNELINFO *pOut);
@@ -119,6 +127,10 @@ public:
 
 private:
 	bool GetDiskInfo(word uChannel, uchar uDisk, ATADISKINFO *pHDDI);
+	void SetDiskInfo(const word *pwData, ATADISKINFO *pATADI);
+	void FindDisks(word uChannel);
+	bool SimpleCommand(word uChannel, uchar uDisk, uchar uCommand);
+	int SataPort(word uChannel);
 	bool WaitOnChannel(word uChannel);
 	bool StatusWait(word uChannel, word Mask);
 	void ShortDelay(word uChannel);
@@ -137,6 +149,7 @@ private:
 	bool bDma[2][2];		//The disk can do DMA, by channel and disk.
 	uint uDmaFailures[2];	//In a row, of each channel. DMA is not used there anymore after ATA_DMA_FAILURES.
 	bool bLba48[2][2];		//The disk knows the commands with 48 bits for the sector.
+	byte uSataPorts[ATA_SATA_DISKS];	//The number that AHCI has for each channel after ATA_IDE_CHANNELS.
 };
 
 extern ATADisks *ATA;

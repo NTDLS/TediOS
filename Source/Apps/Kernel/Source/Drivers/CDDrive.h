@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     CD and DVD drive driver (ATAPI). Finds the first drive on the two IDE controllers, and reads its sectors with
-        programmed I/O like ATADisks.
+        programmed I/O like ATADisks. If there is none, it uses the first SATA drive, see AHCI.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -44,6 +44,8 @@ private:
 
 	bool bPresent;
 	bool bChanged;
+	bool bSata;		//It is on uPort of AHCI. Otherwise it has the next two.
+	uint uPort;
 	ushort uBase;	//First port of the controller.
 	uchar uDevice;	//The first or second drive of the controller.
 };

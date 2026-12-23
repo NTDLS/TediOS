@@ -17,6 +17,7 @@
 #include "System.h"
 
 #include "../Desktop/Desktops.h"
+#include "../Drivers/ATADisks.h"
 #include "../Drivers/Consoles.h"
 #include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
@@ -69,6 +70,7 @@ static void ShutDownNow(void)
 	{
 		Serial->Log("Some of what the write cache had could not be written to the disks");
 	}
+	ATA->Finish(!gRestart);
 	Serial->Log("%s", gRestart ? "Restarting" : "Turning off");
 	if(gRestart)
 	{

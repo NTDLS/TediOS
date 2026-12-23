@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ATA (IDE) hard disk driver. Detects the disks on the primary and secondary controller, and reads, writes
+    ATA hard disk driver: this has the IDE disks, and passes on what is for SATA disks to AHCI.cpp. Detects the disks on the primary and secondary controller, and reads, writes
         and zeroes their sectors. With bus master DMA if the controller and the disk can, see IDE.h, else with
         programmed I/O (the processor copies the data). A DMA command that fails is done again with programmed I/O. If
         that works, the channel does not use DMA anymore. If it fails too, it is the disk: a bad sector, for example.
@@ -11,6 +11,7 @@
 #include "../../../../Common/String.H"
 #include "../../../../Common/Float.H"
 
+#include "AHCI.h"
 #include "ATADisks.h"
 #include "IDE.h"
 #include "SerialPort.h"
@@ -65,6 +66,11 @@ static ushort gZeroSector[SECTOR_SIZE / 2]; //Written by ZeroSectors(). Start.as
 
 bool ATADisks::Transfer(word uChannel, uchar uDisk, uint uiLBAAddress, uint uSectorCount, uchar uCommand, ushort *pOut, const ushort *pIn)
 {
+	if(uChannel >= ATA_IDE_CHANNELS)
+	{
+		const int iPort = this->SataPort(uChannel);
+		return iPort >= 0 && uDisk == 0 && AHCI::Transfer(iPort, uiLBAAddress, uSectorCount, (byte *)pOut, (const byte *)pIn);
+	}
 	while(uSectorCount > 0)
 	{
 		const uchar uCount = (uSectorCount > IDE_DMA_SECTORS) ? IDE_DMA_SECTORS : uSectorCount;
@@ -293,8 +299,19 @@ bool ATADisks::GetDiskInfo(word uChannel, uchar uDisk, ATADISKINFO *pATADI)
 		pwData[iByte] = inportw(Base);
 	}
 
-	pATADI->bPresent = true;
 	this->bDma[uChannel & 1][uDisk & 1] = (pwData[49] & 0x0100) != 0; //It can do DMA.
+	this->bLba48[uChannel & 1][uDisk & 1] = (pwData[83] & 0x0400) != 0;
+	this->SetDiskInfo(pwData, pATADI);
+	Mem->Free(pwData);
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Fills in what the disk says about itself, which are 256 words.
+void ATADisks::SetDiskInfo(const word *pwData, ATADISKINFO *pATADI)
+{
+	pATADI->bPresent = true;
 	pATADI->uHeads = pwData[3];
 	pATADI->uSectorsPerTrack = pwData[6];
 	pATADI->uCylinders = pwData[1];
@@ -305,8 +322,7 @@ bool ATADisks::GetDiskInfo(word uChannel, uchar uDisk, ATADISKINFO *pATADI)
 	{
 		uSectors = (uint)pwData[60] | ((uint)pwData[61] << 16);
 	}
-	this->bLba48[uChannel & 1][uDisk & 1] = (pwData[83] & 0x0400) != 0;
-	if(this->bLba48[uChannel & 1][uDisk & 1])
+	if(pwData[83] & 0x0400)
 	{
 		const ui64 uLba48 = (ui64)pwData[100] | ((ui64)pwData[101] << 16) | ((ui64)pwData[102] << 32) | ((ui64)pwData[103] << 48);
 		uSectors = (uLba48 > 0xFFFFFFFFull) ? 0xFFFFFFFFu : (uint)uLba48; //Sectors have 32 bits: the first 2 TB.
@@ -314,7 +330,7 @@ bool ATADisks::GetDiskInfo(word uChannel, uchar uDisk, ATADISKINFO *pATADI)
 	pATADI->uSectors = uSectors;
 	pATADI->uCapacity = (ui64)uSectors * SECTOR_SIZE;
 
-	strcpy(pATADI->sModel, this->WordToText(pwData, 27, 46));
+	strncpy(pATADI->sModel, this->WordToText(pwData, 27, 46), sizeof(pATADI->sModel) - 1); //40 characters, and no room for the null.
 	CleanWhiteSpaces(pATADI->sModel);
 
 	strcpy(pATADI->sSerialNumber, this->WordToText(pwData, 10, 19));
@@ -322,8 +338,6 @@ bool ATADisks::GetDiskInfo(word uChannel, uchar uDisk, ATADISKINFO *pATADI)
 
 	strcpy(pATADI->sFirmwareRev, this->WordToText(pwData,23,26));
 	CleanWhiteSpaces(pATADI->sFirmwareRev);
-
-	Mem->Free(pwData);
 
 	/*
     printf("  Bytes/Index Gap: ");
@@ -446,8 +460,6 @@ bool ATADisks::GetDiskInfo(word uChannel, uchar uDisk, ATADISKINFO *pATADI)
 	case 0x8000:    printf("Non-Magnetic\n"); break;
     }
 	*/
-
-	return true;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -470,81 +482,140 @@ const char *ATADisks::WordToText(const word *pwData, int iStart, int iEnd)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Finds the two disks that an IDE channel can have.
+void ATADisks::FindDisks(word uChannel)
+{
+	const word Base = uChannel ? PORT_ATA_SECBASE : PORT_ATA_PRIBASE;
+	ATACHANNELINFO *pChannel = &this->ADI.Channel[uChannel];
+
+	outportb(Base + PORT_ATA_SECSTART, ATA_MAGIC_NUMBER);
+	if(inportb(Base + PORT_ATA_SECSTART) != ATA_MAGIC_NUMBER)
+	{
+		return; //There is no controller.
+	}
+	for(uint uDisk = 0; uDisk < ATA_DISKS_PER_CHANNEL; uDisk++)
+	{
+		outportb(Base + PORT_ATA_DRIVE, uDisk ? 0xB0 : 0xA0);
+		Sleep(10);
+		if(!(inportb(Base + PORT_ATA_STATUS) & ATA_STATUS_DRDY))
+		{
+			continue;
+		}
+		pChannel->uMaxDisks = uDisk + 1; //Disk() only looks below this, also if the first one is not there.
+		if(this->GetDiskInfo(uChannel, uDisk, &pChannel->Disk[uDisk]))
+		{
+			this->ADI.uDisks++;
+			pChannel->uDisks++;
+			pChannel->bPresent = true;
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool ATADisks::Initialize(BootStatusMsg bootStatusMsg)
 {
 	IDE::Initialize(bootStatusMsg); //Also for CDDrive, which starts after this.
 
+	//The IDE channels are always counted, with or without a controller, so that the others have the same numbers on every PC.
 	memset(&this->ADI, 0, sizeof(ATAATTACHEDINFO));
-	this->ADI.uMaxChannels = 2;
+	this->ADI.uMaxChannels = ATA_IDE_CHANNELS + ATA_SATA_DISKS;
+	this->ADI.uChannels = ATA_IDE_CHANNELS;
 	this->ADI.Channel = (ATACHANNELINFO *) calloc(sizeof(ATACHANNELINFO), this->ADI.uMaxChannels);
-	this->ADI.Channel[0].Disk = (ATADISKINFO *) calloc(sizeof(ATADISKINFO), ATA_DISKS_PER_CHANNEL);
-	this->ADI.Channel[1].Disk = (ATADISKINFO *) calloc(sizeof(ATADISKINFO), ATA_DISKS_PER_CHANNEL);
-
-	outportb(0x1F3, ATA_MAGIC_NUMBER); //Primary Controller.
-    if(inportb(0x1F3) == ATA_MAGIC_NUMBER)
-    {
-		this->ADI.uChannels++;
-
-		outportb(0x1F6, 0xA0); // use 0xA0 to test the master drive on the controller
-        Sleep(10); //Need to sleep 1/100th of a second.
-		if(inportb(0x1F7) &0x40) // read the status port, see if the busy bit is set
+	if(!this->ADI.Channel)
+	{
+		this->ADI.uChannels = 0;
+		return false;
+	}
+	for(word uChannel = 0; uChannel < ATA_IDE_CHANNELS; uChannel++)
+	{
+		this->ADI.Channel[uChannel].Disk = (ATADISKINFO *) calloc(sizeof(ATADISKINFO), ATA_DISKS_PER_CHANNEL);
+		if(!this->ADI.Channel[uChannel].Disk)
 		{
-			this->ADI.Channel[0].uMaxDisks++;
-			if(this->GetDiskInfo(0, 0, &this->ADI.Channel[0].Disk[0]))
-			{
-				this->ADI.uDisks++;
-				this->ADI.Channel[0].uDisks++;
-				this->ADI.Channel[0].bPresent = true;
-			}
+			return false;
 		}
+		this->FindDisks(uChannel);
+	}
+	return true;
+}
 
-        outportb(0x1F6, 0xB0); // use 0xB0 to test the slave drive on the controller
-        Sleep(10); //Need to sleep 1/100th of a second.
-        if(inportb(0x1F7) &0x40) // read the status port, see if the busy bit is set
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void ATADisks::AddSata(BootStatusMsg bootStatusMsg)
+{
+	for(uint uPort = 0; uPort < AHCI::PortCount() && this->ADI.uChannels < this->ADI.uMaxChannels; uPort++)
+	{
+		if(AHCI::IsCDDrive(uPort))
 		{
-			this->ADI.Channel[0].uMaxDisks++;
-			if(this->GetDiskInfo(0, 1, &this->ADI.Channel[0].Disk[1]))
-			{
-				this->ADI.uDisks++;
-				this->ADI.Channel[0].uDisks++;
-				this->ADI.Channel[0].bPresent = true;
-			}
+			continue; //For CDDrive.
 		}
-    }
-
-    outportb(0x173, ATA_MAGIC_NUMBER); //Secondary Controller.
-    if(inportb(0x173) == ATA_MAGIC_NUMBER)
-    {
-		outportb(0x176, 0xA0); // use 0xA0 to test the master drive on the controller
-        Sleep(10); //Need to sleep 1/100th of a second.
-		if(inportb(0x177) &0x40) // read the status port, see if the busy bit is set
+		ATACHANNELINFO *pChannel = &this->ADI.Channel[this->ADI.uChannels];
+		if(!(pChannel->Disk = (ATADISKINFO *) calloc(sizeof(ATADISKINFO), ATA_DISKS_PER_CHANNEL)))
 		{
-			this->ADI.Channel[1].uMaxDisks++;
-			if(this->GetDiskInfo(1, 0, &this->ADI.Channel[1].Disk[0]))
-			{
-				this->ADI.uDisks++;
-				this->ADI.Channel[1].uDisks++;
-				this->ADI.Channel[1].bPresent = true;
-			}
+			bootStatusMsg(BMS_FAIL, "Not enough memory for a SATA disk.");
+			return;
 		}
-
-        outportb(0x176, 0xB0); // use 0xB0 to test the slave drive on the controller
-        Sleep(10); //Need to sleep 1/100th of a second.
-		if(inportb(0x177) &0x40) // read the status port, see if the busy bit is set
-		{
-			this->ADI.Channel[1].uMaxDisks++;
-			if(this->GetDiskInfo(1, 1, &this->ADI.Channel[1].Disk[1]))
-			{
-				this->ADI.uDisks++;
-				this->ADI.Channel[1].uDisks++;
-				this->ADI.Channel[1].bPresent = true;
-			}
-		}
-
+		this->SetDiskInfo(AHCI::Identity(uPort), &pChannel->Disk[0]);
+		pChannel->uDisks = 1;
+		pChannel->uMaxDisks = 1;
+		pChannel->bPresent = true;
+		this->uSataPorts[this->ADI.uChannels - ATA_IDE_CHANNELS] = uPort;
+		this->ADI.uDisks++;
 		this->ADI.uChannels++;
 	}
+}
 
-    return true;
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The number that AHCI has for this channel, or -1.
+int ATADisks::SataPort(word uChannel)
+{
+	return (uChannel >= ATA_IDE_CHANNELS && uChannel < this->ADI.uChannels) ? this->uSataPorts[uChannel - ATA_IDE_CHANNELS] : -1;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Runs a command that moves no data, and waits until it is done.
+bool ATADisks::SimpleCommand(word uChannel, uchar uDisk, uchar uCommand)
+{
+	if(uChannel >= ATA_IDE_CHANNELS)
+	{
+		const int iPort = this->SataPort(uChannel);
+		return iPort >= 0 && AHCI::Command(iPort, uCommand, ATA_FLUSH_TIMEOUT);
+	}
+	const word Base = uChannel ? PORT_ATA_SECBASE : PORT_ATA_PRIBASE;
+	if(!this->WaitOnChannel(Base) || !this->SelectSectors(Base, uDisk, 0, 0, false))
+	{
+		return false;
+	}
+	outportb(Base + PORT_ATA_COMMAND, uCommand);
+	this->ShortDelay(Base);
+	return IDE::Wait(Base, 0, ATA_FLUSH_TIMEOUT) && !(inportb(Base + PORT_ATA_STATUS) & (ATA_STATUS_ERROR | ATA_STATUS_DF));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void ATADisks::Finish(bool bStop)
+{
+	for(ushort uChannel = 0; uChannel < this->ADI.uChannels; uChannel++)
+	{
+		for(ushort uDisk = 0; uDisk < ATA_DISKS_PER_CHANNEL; uDisk++)
+		{
+			const ATADISKINFO *pDisk = this->Disk(uChannel, uDisk);
+			if(!pDisk)
+			{
+				continue;
+			}
+			if(!this->SimpleCommand(uChannel, uDisk, (pDisk->uSectors > ATA_LBA28_SECTORS) ? ATA_FLUSH_EXT : ATA_FLUSH))
+			{
+				Serial->Log("ATA: disk %u on channel %u did not confirm that it has written everything.", (uint)uDisk, (uint)uChannel);
+			}
+			if(bStop)
+			{
+				(void)this->SimpleCommand(uChannel, uDisk, ATA_STANDBY); //Else it has to stop in an emergency, when it loses its power. VirtualBox answers with a wrong status.
+			}
+		}
+	}
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -558,7 +629,7 @@ ushort ATADisks::ChannelCount(void)
 
 bool ATADisks::GetChannelInfo(ushort uChannel, SYSCHANNELINFO *pOut)
 {
-	if(uChannel >= this->ADI.uMaxChannels)
+	if(uChannel >= this->ADI.uChannels)
 	{
 		return false;
 	}
@@ -586,46 +657,6 @@ ATADISKINFO *ATADisks::Disk(ushort uChannel, ushort uDisk)
 		}
 	}
 	return NULL;
-}
-
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-/*
-	A call to this proc must be freed with DestroyAttachedATADeviceInfo(...);
-*/
-void ATADisks::GetADI(ATAATTACHEDINFO *pATAADI)
-{
-	memcpy(pATAADI, &this->ADI, sizeof(ATAATTACHEDINFO));
-
-	pATAADI->Channel = (ATACHANNELINFO *) calloc(sizeof(ATACHANNELINFO), this->ADI.uMaxChannels);
-
-	for(ushort uChannel = 0; uChannel < this->ADI.uMaxChannels; uChannel++)
-	{
-		memcpy(&pATAADI->Channel[uChannel],
-			&this->ADI.Channel[uChannel],
-			sizeof(ATACHANNELINFO));
-
-		pATAADI->Channel[uChannel].Disk
-			= (ATADISKINFO *) calloc(sizeof(ATADISKINFO), ATA_DISKS_PER_CHANNEL);
-
-		for(ushort uDisk = 0; uDisk < ATA_DISKS_PER_CHANNEL; uDisk++)
-		{
-			memcpy(&pATAADI->Channel[uChannel].Disk[uDisk],
-				&this->ADI.Channel[uChannel].Disk[uDisk],
-				sizeof(ATADISKINFO));
-		}
-	}
-}
-
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-void ATADisks::DestroyADI(ATAATTACHEDINFO *pATAADI)
-{
-	for(ushort uChannel = 0; uChannel < pATAADI->uMaxChannels; uChannel++)
-	{
-		Mem->Free(pATAADI->Channel[uChannel].Disk);
-	}
-
-	Mem->Free(pATAADI->Channel);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////

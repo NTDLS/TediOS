@@ -10,7 +10,9 @@
 #include "../../../../Common/STDLib.H"
 
 #include "BiosDisks.h"
+#include "AHCI.h"
 #include "ATADisks.h"
+#include "SerialPort.h"
 #include "../Core/BIOS.H"
 #include "../Core/MemoryManager.h"
 #include "../Core/Paging.H"
@@ -26,6 +28,7 @@ BiosDisks *BIOSDisks = NULL;
 #define BUFFER_SECTORS		127			//The most that some BIOSes move in one call.
 
 #define DISK_TRIES			3			//A USB stick can fail once while it wakes up.
+#define COMPARE_BYTES		(COMPARE_SECTORS * BIOSDISK_SECTOR_SIZE)
 #define COMPARE_SECTORS		2			//The superblock and the start of the boot loader, on an SFS disk.
 #define PATH_SIGNATURE		0xBEDD		//EDD 3.0: the information about the interface is there.
 
@@ -103,13 +106,72 @@ bool BiosDisks::Initialize(BootStatusMsg bootStatusMsg)
 		uDrives = BIOSDISK_MAX_DISKS;
 	}
 
+	if(!uDrives)
+	{
+		return true;
+	}
+	if(!(this->pFirst = (byte *)malloc(BIOSDISK_MAX_DISKS * COMPARE_BYTES)))
+	{
+		bootStatusMsg(BMS_FAIL, "Not enough memory for the disks of the BIOS.");
+		return true;
+	}
 	for(uint uDrive = 0; uDrive < uDrives; uDrive++)
 	{
+		//A disk that can not be read is no use.
 		BIOSDISKINFO *pDisk = &this->Disks[this->uCount];
-		if(this->Probe((byte)(BIOSDISK_FIRST_DRIVE + uDrive), pDisk) && (BIOSDISK_INSTEAD_OF_ATA || !this->IsAtaDisk(pDisk)))
+		if(this->Probe((byte)(BIOSDISK_FIRST_DRIVE + uDrive), pDisk) && this->Transfer(pDisk->uDrive, 0, COMPARE_SECTORS, false))
 		{
+			memcpy(this->pFirst + this->uCount * COMPARE_BYTES, PhysicalToPointer(BUFFER_ADDRESS), COMPARE_BYTES);
 			this->uCount++;
 		}
+	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Can the BIOS still use the disk? Not if AHCI has its controller. If the BIOS does not say where the disk is, it is on one of the others, unless there
+//	is one that AHCI could not start.
+bool BiosDisks::IsReachable(const BIOSDISKINFO *pDisk)
+{
+	if(pDisk->bHasPath)
+	{
+		return !AHCI::HasController(pDisk->uBus, pDisk->uDevice, pDisk->uFunction);
+	}
+	return !AHCI::HasBrokenPort() || strcmp(pDisk->sInterface, "USB") == 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool BiosDisks::Choose(BootStatusMsg bootStatusMsg)
+{
+	uint uKept = 0;
+	for(uint uIndex = 0; uIndex < this->uCount; uIndex++)
+	{
+		const BIOSDISKINFO *pDisk = &this->Disks[uIndex];
+		if(!BIOSDISK_INSTEAD_OF_ATA)
+		{
+			if(this->IsAtaDisk(pDisk, this->pFirst + uIndex * COMPARE_BYTES))
+			{
+				continue;
+			}
+			if(!this->IsReachable(pDisk))
+			{
+				Serial->Log("BIOS disks: drive 0x%x is on a SATA controller, but the driver for that can not use it.", (uint)pDisk->uDrive);
+				continue;
+			}
+		}
+		if(uKept != uIndex)
+		{
+			this->Disks[uKept] = *pDisk;
+		}
+		uKept++;
+	}
+	this->uCount = uKept;
+	if(this->pFirst)
+	{
+		free(this->pFirst);
+		this->pFirst = NULL;
 	}
 
 	if(this->uCount)
@@ -194,6 +256,13 @@ bool BiosDisks::Probe(byte uDrive, BIOSDISKINFO *pOut)
 			uLength++;
 		}
 		pOut->sInterface[uLength] = '\0';
+		if(strncmp(pParams->sHostBus, "PCI", 3) == 0)
+		{
+			pOut->bHasPath = true;
+			pOut->uBus = pParams->uInterfacePath[0];
+			pOut->uDevice = pParams->uInterfacePath[1];
+			pOut->uFunction = pParams->uInterfacePath[2];
+		}
 	}
 	return true;
 }
@@ -202,20 +271,13 @@ bool BiosDisks::Probe(byte uDrive, BIOSDISKINFO *pOut)
 
 //Is it a disk that ATADisks has too? Then it has about as many sectors, and the same first sectors. Two empty disks
 //	of the same size look the same: then the BIOS disk is left out, which is safe.
-bool BiosDisks::IsAtaDisk(const BIOSDISKINFO *pDisk)
+bool BiosDisks::IsAtaDisk(const BIOSDISKINFO *pDisk, const byte *pFirst)
 {
-	if(!this->Transfer(pDisk->uDrive, 0, COMPARE_SECTORS, false))
-	{
-		return true; //A disk that can not be read is no use here either.
-	}
-
-	byte *pBios = (byte *)malloc(COMPARE_SECTORS * BIOSDISK_SECTOR_SIZE * 2);
-	if(!pBios)
+	byte *pAta = (byte *)malloc(COMPARE_BYTES);
+	if(!pAta)
 	{
 		return true;
 	}
-	byte *pAta = pBios + (COMPARE_SECTORS * BIOSDISK_SECTOR_SIZE);
-	memcpy(pBios, PhysicalToPointer(BUFFER_ADDRESS), COMPARE_SECTORS * BIOSDISK_SECTOR_SIZE);
 
 	bool bFound = false;
 	for(ushort uChannel = 0; uChannel < ATA->ChannelCount() && !bFound; uChannel++)
@@ -233,11 +295,11 @@ bool BiosDisks::IsAtaDisk(const BIOSDISKINFO *pDisk)
 				? pInfo->uSectors - pDisk->uSectors : pDisk->uSectors - pInfo->uSectors;
 			bFound = uDifference <= pInfo->uSectors / 64
 				&& ATA->ReadSectors(uChannel, (uchar)uAtaDisk, 0, COMPARE_SECTORS, pAta)
-				&& memcmp(pBios, pAta, COMPARE_SECTORS * BIOSDISK_SECTOR_SIZE) == 0;
+				&& memcmp((void *)pFirst, pAta, COMPARE_BYTES) == 0;
 		}
 	}
 
-	free(pBios);
+	free(pAta);
 	return bFound;
 }
 

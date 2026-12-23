@@ -28,9 +28,8 @@ The PC needs:
 
 - A BIOS, or UEFI with "Legacy" or "CSM" mode, and Secure Boot turned off.
 - A PS/2 keyboard and mouse, or a BIOS that makes USB ones look like them ("USB Legacy Support").
-- For files, a disk. An IDE disk, or a SATA disk in IDE mode, is the fastest: TediOS uses DMA when the controller and the disk can.
-  Other disks that the BIOS knows, like a SATA disk in AHCI mode or a USB stick, are used through the BIOS. That is slower, and
-  `diskman` can not format them yet.
+- For files, a disk. SATA disks (in AHCI or IDE mode) and IDE disks are the fastest: TediOS has drivers for them. Other disks that the BIOS knows, like
+  a USB stick, or a SATA disk in RAID mode, are used through the BIOS. That is slower, and `diskman` can not format them yet.
 - A serial port, only to send it applications from another system that way. A USB serial adapter works on the other side.
 
 From the stick, TediOS runs like from a hard disk: the stick has the next free letter, `C:` if there is no formatted hard disk.
@@ -93,7 +92,7 @@ The shell runs `System\Startup.sh` of the disk that TediOS started from, so the 
 | `D:` | The CD drive, if there is one. It can only be read, and the disc can be replaced at any time |
 | `X:` | A disk in memory that can only be read, with what the boot loader has loaded: the shell. Only there when TediOS starts from a CD, or from a disk that it can not read: not from a disk that has the shell itself, see [Boot](../Kernel/Boot.md#when-there-is-no-x) |
 
-IDE disks come before the disks that are used through the BIOS.
+IDE disks come first, then SATA disks in AHCI mode, then the disks that are used through the BIOS.
 
 Applications are in a directory `Apps` on each disk. The `PATH` starts as `C:\Apps;D:\Apps;X:\Apps`, so an application starts by its name.
 
