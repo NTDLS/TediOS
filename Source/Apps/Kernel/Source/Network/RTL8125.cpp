@@ -648,7 +648,7 @@ static bool MapRegisters(const PCIDEVICE *pPci)
 			return false;
 		}
 	}
-	gRegisters = (volatile byte *)PhysicalToPointer(uAddress);
+	gRegisters = (volatile byte *)RegistersToPointer(uAddress);
 	return uAddress != 0;
 }
 

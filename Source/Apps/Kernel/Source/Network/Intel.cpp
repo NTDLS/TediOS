@@ -65,7 +65,7 @@ bool IntelCard::Map(const PCIDEVICE *pPci, const ushort *pPages)
 			return false;
 		}
 	}
-	pRegisters = (volatile byte *)PhysicalToPointer(uAddress);
+	pRegisters = (volatile byte *)RegistersToPointer(uAddress);
 	return true;
 }
 

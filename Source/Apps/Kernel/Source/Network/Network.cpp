@@ -1012,6 +1012,17 @@ static void NetworkIrq(struct regs *r)
 	Network::Interrupt(0);
 }
 
+//On a line that others may use. Only the driver of a card could say if that has interrupted, but there were frames after the last time if it was.
+static bool NetworkShared(void)
+{
+	static uint uLastFrames;
+	const uint uFrames = gFramesIn;
+	const bool bFrames = (uFrames != uLastFrames);
+	uLastFrames = uFrames;
+	Network::Interrupt(0);
+	return bFrames;
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define NET_WAIT_INTERRUPT	100		//Milliseconds between looks without an interrupt, for the timers and lost interrupts.
@@ -1048,11 +1059,15 @@ static void CheckInterrupts(NETLANE *pLane, uint uFrames)
 	}
 	else{
 		Serial->Log("Network: the interrupt never came, polling instead.");
-		if(!gDevice.bOwnInterrupts)
+		gPolling = true;
+		if(!gDevice.bOwnInterrupts && gDevice.DisableInterrupts)
+		{
+			gDevice.DisableInterrupts(0); //Not the line, others may use it.
+		}
+		else if(!gDevice.bOwnInterrupts)
 		{
 			IRQ_Mask(gDevice.uIrq, true);
 		}
-		gPolling = true;
 	}
 }
 
@@ -1289,8 +1304,12 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 		Serial->Log("Network: IRQ %d.", gDevice.uIrq);
 		gLineMasked = true; //Until the thread runs.
 		IRQ_Mask(gDevice.uIrq, true);
-		IRQ_Install_Handler(gDevice.uIrq, "Network", NetworkIrq, false);
-		(void)IoApic::Route(bootStatusMsg, gDevice.uIrq, false, true); //PCI: level, active low. The PIC if that fails.
+		if(!gDevice.DisableInterrupts || !IRQ_InstallPci(bootStatusMsg, gDevice.uIrq, "Network", NetworkShared))
+		{
+			//This card can only be silent when its whole line is, so nothing else can use that.
+			IRQ_Install_Handler(gDevice.uIrq, "Network", NetworkIrq, false);
+			(void)IoApic::Route(bootStatusMsg, gDevice.uIrq, false, true); //PCI: level, active low. The PIC if that fails.
+		}
 		if(gDevice.EnableInterrupts)
 		{
 			if(gDevice.Acknowledge)

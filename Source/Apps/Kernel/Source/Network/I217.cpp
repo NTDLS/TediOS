@@ -405,7 +405,7 @@ static void FindFlash(void)
 	uint uBytes;
 	if(gVersion->uFamily >= FAMILY_SPT)
 	{
-		gFlash = (volatile byte *)PhysicalToPointer(PCI::MemoryBase(&gPci) + REG_FLASH);
+		gFlash = (volatile byte *)RegistersToPointer(PCI::MemoryBase(&gPci) + REG_FLASH);
 		gFlashBase = 0;
 		uBytes = (((gCard.Read(REG_STRAP) >> 1) & 31) + 1) * 4096;
 	}
@@ -415,7 +415,7 @@ static void FindFlash(void)
 		{
 			return; //Not a memory range of 32 bits.
 		}
-		gFlash = (volatile byte *)PhysicalToPointer(uBar & ~15u);
+		gFlash = (volatile byte *)RegistersToPointer(uBar & ~15u);
 		const uint uRegion = *(volatile uint *)(gFlash + FLASH_REGION); //The first and the last sector of 4 KB.
 		gFlashBase = (uRegion & 0x1FFF) * 4096;
 		uBytes = (((uRegion >> 16) & 0x1FFF) + 1) * 4096 - gFlashBase;
