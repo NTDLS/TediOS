@@ -14,7 +14,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | [Write cache](DiskCache.md) | What is written to the disks waits in memory, `System\IOCache.yaml`, and syncing |
 | [Networking](Networking.md) | The network cards and TCP/IP |
 | [USB](USB.md) | Keyboards, mice, hubs and disks on USB |
-| [Hyper-V and shutting down](HyperV.md) | The mouse, heartbeat and shutdown of Hyper-V, and the power button |
+| [Hyper-V and shutting down](HyperV.md) | The disks, keyboard, mouse, network adapter, heartbeat and shutdown of Hyper-V, and the power button |
 | [Forms: how it works](../Forms/Design.md) | Desktops and windows |
 
 ## The directories
@@ -47,7 +47,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | `FileSystems` | `SimpleFileSystem`, `CDFileSystem`, `FileManager` | Disks of TediOS, CDs, and the one that picks between them by the letter |
 | | `DiskCache` | The [write cache](DiskCache.md) under the file system |
 | `USB` | `USB`, `Hub`, `UsbInput`, `UsbDisks`, and a file for each kind of controller | See [USB](USB.md) |
-| `HyperV` | `VMBus`, `Integration`, `SyntheticMouse` | See [Hyper-V](HyperV.md) |
+| `HyperV` | `VMBus`, `Integration`, `SyntheticDisks`, `SyntheticKeyboard`, `SyntheticMouse`, `SyntheticNetwork` | See [Hyper-V](HyperV.md) |
 | `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
 | `Desktop` | `Desktops` | Windows of several processes on one screen |
 
@@ -60,9 +60,9 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 3. GDT, IDT and ISR: from here, mistakes are reported. Then looking for other CPUs, paging, interrupts, system calls, the timer, the
    scheduler, the threads for consoles and ended processes, and the desktops.
 4. The keyboard and the mouse. Interrupts are turned on.
-5. ATA disks, USB, other disks through the BIOS, the CD drive, and the file system.
+5. ATA disks, the devices of Hyper-V, USB, other disks through the BIOS, the CD drive, and the file system.
 6. The boot disk `X:`, from the files that the [boot loader](Boot.md) left in memory.
-7. The other CPUs, the thread that shuts down, the devices of Hyper-V, then the network.
+7. The other CPUs, the thread that shuts down, then the network.
 8. The shell, `X:\APPS\SHELL.BXE`. After a crash it is started again. When it ends normally, the PC restarts.
 
 A part that can not be missed ends in the blue screen when it fails. Disks, the CD drive, the mouse and the network are optional.
@@ -176,9 +176,9 @@ SATA CD or DVD drive if there is none on IDE.
 - Not used: controllers in RAID mode (the BIOS still uses those), disks with sectors of 4096 bytes that do not emulate 512, several
   disks on one port, and disks that are connected after the start.
 
-USB disks are channels too, after those of SATA, see [USB](USB.md#devices).
+USB disks are channels too, see [USB](USB.md#devices), and so are the disks on a SCSI controller of [Hyper-V](HyperV.md#the-disks). They get the next free channel when they are found.
 
-Before a restart or before the power is turned off, `ATADisks::Finish()` tells every IDE, SATA and USB disk to write what is in its own cache.
+Before a restart or before the power is turned off, `ATADisks::Finish()` tells every disk to write what is in its own cache.
 
 Other disks that the BIOS knows are used through the BIOS (`BiosDisks.cpp`). The kernel goes back to real mode for each call, so it keeps what it
 read last. `BIOSDISK_INSTEAD_OF_ATA` in `BiosDisks.h` uses the BIOS for every disk, to test this without a USB stick.

@@ -9,11 +9,16 @@ In a virtual machine of Hyper-V, the kernel talks to Hyper-V itself. Anywhere el
 | `Integration.cpp` | The heartbeat, and the request to shut down or restart |
 | `SyntheticNetwork.cpp` | The network adapter, the one that is not "legacy" |
 | `SyntheticMouse.cpp` | The mouse, which enters and leaves the window by itself |
+| `SyntheticKeyboard.cpp` | The keyboard |
+| `SyntheticDisks` | The disks and CD drives on SCSI controllers |
+
+A generation 1 machine also has the devices of an old PC: a PS/2 keyboard and mouse, and IDE disks. A generation 2 machine starts with UEFI and has none of those, only what is on the VMBus.
 
 ## The VMBus
 
 It belongs to Hyper-V: other virtual machines have their own ways. A device has a channel, which is memory that both sides can see, with a
-ring for each direction. `VMBus::Initialize()` starts the thread `VMBus`, which does the rest:
+ring for each direction. `VMBus::Initialize()` starts the thread `VMBus`, which does the rest. It runs before the file system, which needs the disks. The other CPUs start later, and `VMBus::StartOnOthers()`
+gives them their part then.
 
 1. It agrees on a version with Hyper-V: 4.0, 3.0 or 2.4.
 2. It asks which devices there are, and opens a channel to those in `gChannels` in `VMBus.cpp`.
@@ -26,6 +31,8 @@ The log on the serial port displays it:
 
 ```
 [Kernel] VMBus: version 4.0
+[Kernel] VMBus: SCSI controller connected
+[Kernel] VMBus: Keyboard connected
 [Kernel] VMBus: Heartbeat connected
 [Kernel] VMBus: Shutdown connected
 [Kernel] VMBus: Mouse connected
@@ -35,7 +42,7 @@ The log on the serial port displays it:
 ### Another device
 
 1. Make a `VMBUSSERVICE` with the GUID of the device, and a function `Received()`. Declare it in `VMBus.h`.
-2. Add it to `gChannels`.
+2. Add it to `gChannels`, as often as there can be devices of that kind, and change `PRIMARY_CHANNELS`.
 3. `VMBus::Send()` answers. Use the `uId` of the packet that it answers.
 
 With `bInInterrupt`, `Received()` runs in the interrupt: it must be short and can not wait. Without it, the thread calls it. A ring holds 12 KB.
@@ -45,6 +52,7 @@ A device with many packets needs more than this:
 - `uRingPages` makes its rings larger.
 - `Arrived()` instead of `Received()`: the interrupt only calls that, and the driver takes the packets itself with `VMBus::Receive()`, in its own thread and on any CPU.
 - `VMBus::Share()` lets Hyper-V use more memory, for the data. The packets then only say where it is.
+- `VMBus::SendWithMemory()` sends a packet with the address of memory that is only for this one. Hyper-V reads or writes it before it answers.
 - `VMBus::AllowInterrupts()` turns the interrupts off while the driver is reading anyway.
 - `uMoreChannels` is how many more channels the device can have. Hyper-V only offers them after the driver asked for them, in the protocol of the device. `VMBus::Number()` says which one
   a channel is, and that number also chooses its CPU. Closing the first one closes the others before it.
@@ -91,12 +99,38 @@ There the disk is the limit, so more channels change nothing. `netstress /server
 
 One connection stays in one lane, so it gains little. Three to seven runs on 4 CPUs and one or two on 8.
 
+## The disks
+
+`SyntheticDisks.cpp` speaks SCSI: a packet has a command, and where the memory for the data is. Hyper-V copies the data itself, and answers with the status.
+
+1. `Core/Entry.cpp` waits in `SyntheticDisks::WaitForDisks()` until the disks are known, because TediOS may have started from one.
+2. The thread `SCSI` asks four questions at the start of a controller: begin, the version, its properties, end. Then it asks each of the 64 places what is in it.
+3. A disk becomes a channel of `ATADisks`, like a SATA or USB disk. So the file system, `diskman`, `format` and the installer use it like any other.
+4. When a disk is added or taken out while the machine runs, Hyper-V says that something has changed, and the thread looks at all places again. A disk is recognized by its number, so
+   another one in the same place counts as new.
+
+The first CD drive is the drive `D:`, if there is none on IDE or SATA. Hyper-V says only once why a command failed, together with the answer. `CDDrive` asks for that later, so `Packet()` keeps it.
+
+- One command at a time for each controller, of up to 128 KB, through one buffer.
+- Up to 4 controllers, and 16 disks over all. The file system uses 8 of them.
+- If a command gets no answer within two minutes, the controller is not used anymore: Hyper-V could still write to the buffer.
+- Not used: disks with sectors of 4096 bytes that do not emulate 512, what is past 2 TB, and a new size of a disk before the next start.
+
+Take a disk out only when nothing is being written to it. The write cache does not know that it can go.
+
+## The keyboard
+
+It sends the same codes as a PS/2 keyboard, and the interrupt gives them to `Keyboard`. "Type clipboard text" sends characters instead: `Keyboard::HandleCharacter()` finds the key that types one, as on a US
+keyboard. Others are left out. The channel is also used in a generation 1 machine, where the PS/2 keyboard is silent then.
+
 ## The mouse
 
 The mouse of Hyper-V sends positions, not movements. `Mouse::HandlePosition()` puts the pointer there.
 
 A game that [captures the mouse](../API/Mouse.md#looking-around) needs movements, which have no end at the edge of a window. So
 `Mouse::Capture()` closes the channel, and Hyper-V goes back to the PS/2 mouse. After the game the channel is opened again.
+
+A generation 2 machine has no PS/2 mouse. The channel stays open there, and the game gets the difference between two positions. That ends at the edge of the window.
 
 ## Shutting down
 
