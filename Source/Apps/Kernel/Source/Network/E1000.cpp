@@ -117,13 +117,15 @@ static void WriteReg(uint uRegister, uint uValue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static ushort ReadEeprom(uint uWord)
+//The 82541 and 82547 have the address and the done bit at other places than the rest.
+static ushort ReadEeprom(uint uWord, bool b82541)
 {
-	WriteReg(REG_EERD, (uWord << 8) | 1);
+	const uint uDone = b82541 ? 0x02 : 0x10;
+	WriteReg(REG_EERD, (uWord << (b82541 ? 2 : 8)) | 1);
 	for(uint uTry = 0; uTry < 100000; uTry++)
 	{
 		const uint uValue = ReadReg(REG_EERD);
-		if(uValue & 0x10)
+		if(uValue & uDone)
 		{
 			return uValue >> 16;
 		}
@@ -219,7 +221,7 @@ bool E1000_Probe(NETDEVICE *pDevice)
 
 	WriteReg(REG_IMC, 0xFFFFFFFFu);
 	WriteReg(REG_CTRL, ReadReg(REG_CTRL) | CTRL_RESET);
-	Sleep(10);
+	Sleep(20); //A real 82541 needs this long to read its EEPROM.
 	WriteReg(REG_IMC, 0xFFFFFFFFu);	//No interrupts until EnableInterrupts().
 	WriteReg(REG_CTRL, (ReadReg(REG_CTRL) | CTRL_SLU | CTRL_ASDE) & ~CTRL_RESET);
 
@@ -236,9 +238,10 @@ bool E1000_Probe(NETDEVICE *pDevice)
 		pDevice->uMac[5] = (uHigh >> 8) & 0xFF;
 	}
 	else{
+		const bool b82541 = (Pci.uDeviceId == 0x1019 || Pci.uDeviceId == 0x1076 || Pci.uDeviceId == 0x107C);
 		for(uint uWord = 0; uWord < 3; uWord++)
 		{
-			const ushort uValue = ReadEeprom(uWord);
+			const ushort uValue = ReadEeprom(uWord, b82541);
 			pDevice->uMac[uWord * 2] = uValue & 0xFF;
 			pDevice->uMac[uWord * 2 + 1] = uValue >> 8;
 		}

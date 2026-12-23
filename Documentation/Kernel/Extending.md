@@ -80,15 +80,16 @@ A driver is one file in `Network`, like `RTL8139.cpp`. It has a function that lo
 | Member | What it has to do |
 |---|---|
 | `sName`, `uMac`, `uIOBase`, `uIrq` | What it found. `NO_IRQ` if it has no interrupt: it is then polled |
-| `EnableInterrupts()` | Lets the card interrupt when a frame arrives, at once if one came since `Acknowledge()`. After each round of the network thread |
-| `bOwnInterrupts` | It has no IRQ, the driver calls `Network::Interrupt()` itself |
-| `DisableInterrupts()` | In the interrupt handler, on any CPU: the card lets go of its line. `NULL` if that is not one single write, then the line is masked instead, which does not work in Hyper-V |
+| `uQueues`, `bParallel` | For a card that sorts the received frames into queues, one for each [lane](Networking.md#lanes). `bParallel`: several CPUs can call the driver at once, each for another queue. Leave both at 0 otherwise |
+| `EnableInterrupts(uQueue)` | Lets the card interrupt when a frame arrives, at once if one came since `Acknowledge()`. After each round of a network thread |
+| `bOwnInterrupts` | It has no IRQ, the driver calls `Network::Interrupt(uQueue)` itself |
+| `DisableInterrupts(uQueue)` | In the interrupt handler, on any CPU: the card lets go of its line. `NULL` if that is not one single write, then the line is masked instead, which does not work in Hyper-V |
 | `Acknowledge()` | Clears the reasons for the interrupt |
-| `Send(pFrame, uLength)` | Sends a frame. Frames are up to `ETH_MAX_FRAME` (1514) bytes, and shorter ones than `ETH_MIN_FRAME` (60) are padded |
-| `Receive(pOut)` | Copies one frame and returns its size, 0 if there is none |
+| `Send(pFrame, uLength, uQueue)` | Sends a frame. `uQueue` is the lane that sends, also with `uQueues` 0. Frames are up to `ETH_MAX_FRAME` (1514) bytes, and shorter ones than `ETH_MIN_FRAME` (60) are padded |
+| `Receive(pOut, uQueue)` | Copies one frame and returns its size, 0 if there is none |
 
-Add its `_Probe()` to `NetDevice.h`, and to the others in `Network::Initialize()`. The first card that is found is used. The network thread calls
-the driver, never an interrupt handler. `PCI.h` finds cards by their vendor and device numbers.
+Add its `_Probe()` to `NetDevice.h`, and to the others in `Network::Initialize()`. The first card that is found is used. The network threads and system calls
+call the driver, never an interrupt handler. `PCI.h` finds cards by their vendor and device numbers.
 
 ## Another driver
 
@@ -107,7 +108,7 @@ Commands are in `Source/Apps/Shell`, see [The shell](../Guide/Shell.md#in-the-so
 ## Testing
 
 - `Serial->Log()` writes to the [log](../Guide/Running.md#the-log), also where nothing can be displayed.
-- `procstress` starts, kills and crashes processes from many threads, and `iostress` and `sqlstress` use the files. Run them after every change of the kernel.
+- `procstress` starts, kills and crashes processes from many threads, and `iostress` and `sqlstress` use the files, and `netstress` the network. Run them after every change of the kernel.
 - Test with one and with several CPUs: `Emulators\HyperV\Run.bat --cpus 1`, and without.
 - `ps` before and after displays threads and memory that were not freed. `memory` does too.
 - `wintest`, `vidtest` and `formtest` test the desktop, graphics and forms. `hashcol` keeps every CPU busy.

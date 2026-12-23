@@ -223,8 +223,11 @@ each other, but nothing else waits for them. The thread of the disk cache runs w
 
 ### Network
 
-The system calls from `SYS_NET_GETINFO` to `SYS_NET_UDP_RECEIVE` and the network thread have `gNetworkLock` and not the kernel lock. The stack was written for a kernel that only switches
-threads in `WaitPoll()`, and that is still so: only `WaitPoll()` gives the lock back. It reads the generation of the queue before that, so it can not miss a wake.
+No system call of the network has the kernel lock. At first all of them and the network thread had `gNetworkLock`. Now that is only for what is not TCP, and TCP has a
+[lane for each CPU](Networking.md#lanes), each with a lock of its own. `WaitPoll()` and `WaitSocket()` give the lock back while they wait. They read the generation of the queue before that, so
+they can not miss a wake.
+
+- **Only `Network::LockAll()` has the locks of several lanes**, in their order. The memory of a window can only go away with all of them, because a system call of any lane could be using it.
 
 - **Ping, DNS and DHCP** also have `gNetQuestionLock`, and take it first. The other way around, a call that waits for its answer and one that waits for its turn would block each other.
 - **The handler of the card** runs without the kernel lock. It tells the card to be silent and wakes the thread. The registers of the I/O APIC and the masks of the PIC have a spin lock.
@@ -234,6 +237,10 @@ threads in `WaitPoll()`, and that is still so: only `WaitPoll()` gives the lock 
 Tested on 1, 2, 4 and 8 CPUs: 12 connections at once to `webserv` for a minute, some of them cut off, with `iostress`, `ping` and `fetch` over the loopback at the same time. Every answer that arrived was
 complete and right. About one in ten connections timed out, with the old kernel as well. The cause was the driver of the Tulip card: it had room for 16 received frames, and the ones that found it full were
 lost, among them all requests for the connections that failed. With room for 256, none failed, and in a minute the server answered 440 requests instead of 190.
+
+With the lanes, `netstress` makes connections of the system to itself. In 20 seconds it moved 1.8 GB on one CPU, 4.0 GB on 4 and 6.6 GB on 8, and made 20,000, 48,000 and 71,000 connections, all of them
+right. It found what the tests before it did not: lost segments made a connection wait for seconds, a window that opened again could go unnoticed, and closed connections kept their buffers until the memory
+was full. [How fast the network card is](HyperV.md#how-fast-it-is).
 
 ### Console, graphics, desktop and input
 
@@ -275,16 +282,18 @@ Outer first. A thread that has one can only take those below it:
 1. `gNetQuestionLock`
 2. `gStorageLock`
 3. `gNetworkLock`
-4. `gDisplayLock`
-5. `TextConsole::Lock`
-6. `gPipesLock`
-7. `PROCESS::Lock`
-8. The kernel lock
-9. The `KLOCK`s, by their rank: processes, input, events, memory
-10. The lock of the serial ports
-11. The scheduler's lock
+4. `NETLANE::Lock`, several only in the order of the lanes
+5. `gDeviceLock`, for the driver of a network card
+6. `gDisplayLock`
+7. `TextConsole::Lock`
+8. `gPipesLock`
+9. `PROCESS::Lock`
+10. The kernel lock
+11. The `KLOCK`s, by their rank: processes, input, events, network, memory
+12. The lock of the serial ports
+13. The scheduler's lock
 
-A thread that has the kernel lock may still ask for a `MUTEX` (1 to 7), because it gives the kernel lock back while it waits. Taking the kernel lock with a `KLOCK` held stops the kernel with a message.
+A thread that has the kernel lock may still ask for a `MUTEX` (1 to 9), because it gives the kernel lock back while it waits. Taking the kernel lock with a `KLOCK` held stops the kernel with a message.
 
 ### What is left of the kernel lock
 

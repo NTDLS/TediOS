@@ -5,9 +5,9 @@
 /*
     What the network stack needs from a network card: send a frame, and take the next received one.
 
-    The card interrupts when a frame arrives. The interrupt handler of the stack only masks the line and wakes the network
-        thread, so drivers never run in an interrupt. The thread calls Acknowledge(), takes all received frames, and
-        unmasks the line again. A card without an interrupt (uIrq is NO_IRQ) is polled by the thread instead.
+    The card interrupts when a frame arrives. The interrupt handler of the stack only tells the card to be silent and wakes the
+        network thread of that queue, so the rest of a driver never runs in an interrupt. The thread calls Acknowledge(), takes all
+        received frames, and allows the interrupt again. A card without an interrupt (uIrq is NO_IRQ) is polled by the thread instead.
 
     Each driver has a Probe function that finds its card and starts it. The first card that is found is used.
 */

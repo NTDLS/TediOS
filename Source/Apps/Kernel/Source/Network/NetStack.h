@@ -126,7 +126,7 @@ inline uint Swap32(uint uValue)
 
 //Packets of this system to itself do not go to the card: they wait in their lane until its thread takes them. More than
 //	fit are lost, like on any network.
-#define LOOP_FRAMES		64
+#define LOOP_FRAMES		256
 
 struct _tag_TCP_Socket;
 

@@ -6,8 +6,8 @@
     TCP connections, see Network.h.
 
     Simplifications: segments that arrive out of order are dropped (the other side sends them again), a lost segment
-        makes everything after it be sent again ("go back N"), and there is no congestion control: it sends as much as
-        the window of the other side allows. That is fine in a local network.
+        makes everything after it be sent again ("go back N"), at once when three ACKs say that it is missing, and there is no
+        congestion control: it sends as much as the window of the other side allows. That is fine in a local network.
 
     Every connection belongs to a lane, and everything here is done with the lock of that lane, see NetStack.h. A listening handle has no lane, because
         its connections come in all of them: it is a LISTENER, with gListenLock. That one is only held for moments, with or without the lock of a lane.
@@ -37,6 +37,7 @@
 #define TCP_FIRST_RTO		1000
 #define TCP_MAX_RTO			8000
 #define TCP_MAX_RETRIES		8
+#define TCP_DUPLICATES		3		//So many ACKs for the same byte mean that the segment there got lost.
 #define TCP_TIME_WAIT		2000	//Much shorter than the standard, there is not much to wait for here.
 #define TCP_ORPHAN_LIMIT	30000	//A closed connection that the other side does not finish is reset after this.
 #define TCP_MAX_PENDING		16		//Connections that wait for Accept(), per listening handle.
@@ -85,7 +86,9 @@ typedef struct _tag_TCP_Socket {
 	uint uRemotePort;
 
 	uint uSendUnacked;		//The first byte that the other side has not confirmed.
-	uint uSendNext;			//The next byte to send.
+	uint uSendNext;			//The next byte to send. Goes back when something was lost.
+	uint uSendMax;			//After the last byte that was ever sent.
+	uint uDuplicates;		//ACKs in a row that did not confirm anything new.
 	uint uSendWindow;		//How many bytes after uSendUnacked the other side can take.
 	uint uRecvNext;			//The next byte that we expect.
 	uint uMss;
@@ -159,11 +162,30 @@ void NetStack::WakeTouched(NETLANE *pLane)
 	}
 }
 
+//Also when it has none anymore.
+static void FreeBuffers(TCPSOCKET *pSocket)
+{
+	if(pSocket->pRx) //The kernel's free() does not take NULL.
+	{
+		free(pSocket->pRx);
+	}
+	if(pSocket->pTx)
+	{
+		free(pSocket->pTx);
+	}
+	pSocket->pRx = NULL;
+	pSocket->pTx = NULL;
+}
+
 static void SetState(TCPSOCKET *pSocket, uint uState)
 {
 	Touch(pSocket);
 	pSocket->uState = uState;
 	pSocket->uStateTime = Now();
+	if(uState == TCP_TIME_WAIT_STATE && !pSocket->bOpen)
+	{
+		FreeBuffers(pSocket); //Everything was sent and nobody reads. With many short connections, most of them are in this state.
+	}
 }
 
 static void StartTimer(TCPSOCKET *pSocket)
@@ -238,16 +260,7 @@ static void Release(TCPSOCKET *pSocket)
 	pSocket->uState = TCP_FREE;
 	pSocket->bOpen = false;
 	pSocket->bTimer = false;
-	if(pSocket->pRx) //The kernel's free() does not take NULL.
-	{
-		free(pSocket->pRx);
-	}
-	if(pSocket->pTx)
-	{
-		free(pSocket->pTx);
-	}
-	pSocket->pRx = NULL;
-	pSocket->pTx = NULL;
+	FreeBuffers(pSocket);
 }
 
 //What the process calls it. LaneOf() and FromHandle() turn it around.
@@ -397,7 +410,17 @@ static void SendSegment(TCPSOCKET *pSocket, byte uFlags, uint uSequence, const b
 
 static void SendAck(TCPSOCKET *pSocket)
 {
-	SendSegment(pSocket, TCP_ACK, pSocket->uSendNext, NULL, 0);
+	SendSegment(pSocket, TCP_ACK, pSocket->uSendMax, NULL, 0); //The other side takes no older sequence number.
+}
+
+//Everything before uNext was sent now. After going back, it can be less than what was sent before.
+static void SentUpTo(TCPSOCKET *pSocket, uint uNext)
+{
+	pSocket->uSendNext = uNext;
+	if(Before(pSocket->uSendMax, uNext))
+	{
+		pSocket->uSendMax = uNext;
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -405,7 +428,7 @@ static void SendAck(TCPSOCKET *pSocket)
 static void Output(TCPSOCKET *pSocket)
 {
 	if(pSocket->uState != TCP_ESTABLISHED && pSocket->uState != TCP_CLOSE_WAIT
-		&& pSocket->uState != TCP_FIN_WAIT_1 && pSocket->uState != TCP_LAST_ACK)
+		&& pSocket->uState != TCP_FIN_WAIT_1 && pSocket->uState != TCP_CLOSING && pSocket->uState != TCP_LAST_ACK)
 	{
 		return;
 	}
@@ -421,7 +444,7 @@ static void Output(TCPSOCKET *pSocket)
 		uBytes = (uBytes > pSocket->uMss) ? pSocket->uMss : uBytes;
 		uBytes = (uBytes > pSocket->uSendWindow - uOffset) ? pSocket->uSendWindow - uOffset : uBytes;
 		SendSegment(pSocket, TCP_ACK | TCP_PSH, pSocket->uSendNext, pSocket->pTx + uOffset, uBytes);
-		pSocket->uSendNext += uBytes;
+		SentUpTo(pSocket, pSocket->uSendNext + uBytes);
 		uOffset += uBytes;
 		if(!pSocket->bTimer)
 		{
@@ -429,10 +452,16 @@ static void Output(TCPSOCKET *pSocket)
 		}
 	}
 
+	//The window is closed and nothing is on the way. The ACK that opens it could get lost, so Retransmit() asks.
+	if(uOffset == 0 && pSocket->uTxCount && !pSocket->bTimer)
+	{
+		StartTimer(pSocket);
+	}
+
 	if(pSocket->bFinQueued && uOffset == pSocket->uTxCount)
 	{
 		SendSegment(pSocket, TCP_ACK | TCP_FIN, pSocket->uSendNext, NULL, 0);
-		pSocket->uSendNext++;
+		SentUpTo(pSocket, pSocket->uSendNext + 1);
 		pSocket->bFinSent = true;
 		if(pSocket->uState == TCP_ESTABLISHED)
 		{
@@ -455,7 +484,7 @@ static void Reset(TCPSOCKET *pSocket, bool bSendReset)
 {
 	if(bSendReset)
 	{
-		SendSegment(pSocket, TCP_RST | TCP_ACK, pSocket->uSendNext, NULL, 0);
+		SendSegment(pSocket, TCP_RST | TCP_ACK, pSocket->uSendMax, NULL, 0);
 	}
 	if(pSocket->bOpen)
 	{
@@ -492,10 +521,13 @@ static void Retransmit(TCPSOCKET *pSocket)
 
 	if(pSocket->uTxCount)
 	{
-		//Go back: send the first unconfirmed segment again, the rest follows when it is confirmed.
+		//Go back: send the first unconfirmed segment again, the rest follows when it is confirmed. One byte if the window is closed: the answer
+		//	says if it still is.
 		uint uBytes = (pSocket->uTxCount > pSocket->uMss) ? pSocket->uMss : pSocket->uTxCount;
+		uBytes = (uBytes > pSocket->uSendWindow) ? pSocket->uSendWindow : uBytes;
+		uBytes = uBytes ? uBytes : 1;
 		SendSegment(pSocket, TCP_ACK | TCP_PSH, pSocket->uSendUnacked, pSocket->pTx, uBytes);
-		pSocket->uSendNext = pSocket->uSendUnacked + uBytes;
+		SentUpTo(pSocket, pSocket->uSendUnacked + uBytes);
 		pSocket->bFinSent = false; //Output() sends it again after the data.
 	}
 	else if(pSocket->bFinSent)
@@ -614,6 +646,7 @@ static bool AnswerSyn(NETLANE *pLane, const IPHEADER *pIp, const TCPHEADER *pTcp
 	pSocket->uRecvNext = Swap32(pTcp->uSequence) + 1;
 	pSocket->uSendUnacked = NewIss();
 	pSocket->uSendNext = pSocket->uSendUnacked + 1;
+	pSocket->uSendMax = pSocket->uSendNext;
 	pSocket->uSendWindow = Swap16(pTcp->uWindow);
 	pSocket->uMss = ParseMss(pTcp, uHeader);
 	SetState(pSocket, TCP_SYN_RECEIVED);
@@ -772,10 +805,10 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 	}
 
 	//What the other side confirms.
-	if(Before(pSocket->uSendUnacked, uAck) && !Before(pSocket->uSendNext, uAck))
+	if(Before(pSocket->uSendUnacked, uAck) && !Before(pSocket->uSendMax, uAck))
 	{
 		uint uAcked = uAck - pSocket->uSendUnacked;
-		const bool bFinAcked = pSocket->bFinSent && uAck == pSocket->uSendNext;
+		const bool bFinAcked = pSocket->bFinQueued && uAcked == pSocket->uTxCount + 1;
 		if(bFinAcked)
 		{
 			uAcked--;
@@ -784,6 +817,12 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 		memmove(pSocket->pTx, pSocket->pTx + uAcked, pSocket->uTxCount - uAcked);
 		pSocket->uTxCount -= uAcked;
 		pSocket->uSendUnacked = uAck;
+		if(Before(pSocket->uSendNext, uAck)) //It had more than we thought.
+		{
+			pSocket->uSendNext = uAck;
+		}
+		pSocket->bFinSent = pSocket->bFinSent || bFinAcked;
+		pSocket->uDuplicates = 0;
 		pSocket->uRetries = 0;
 		pSocket->uRto = TCP_FIRST_RTO;
 		if(pSocket->uSendUnacked == pSocket->uSendNext)
@@ -812,6 +851,20 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 			}
 		}
 	}
+	else if(uAck == pSocket->uSendUnacked && pSocket->uTxCount)
+	{
+		if(uWindow == 0)
+		{
+			pSocket->uRetries = 0; //It is there, only its process does not read.
+		}
+		else if(uPayload == 0 && !(uFlags & TCP_FIN) && uWindow == pSocket->uSendWindow && pSocket->uSendNext != uAck
+			&& ++pSocket->uDuplicates == TCP_DUPLICATES)
+		{
+			pSocket->uSendNext = uAck; //Output() sends all of it again.
+			pSocket->bFinSent = false;
+			StartTimer(pSocket);
+		}
+	}
 	if(!Before(uAck, pSocket->uSendUnacked))
 	{
 		pSocket->uSendWindow = uWindow;
@@ -830,6 +883,11 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 
 		const bool bTakesData = pSocket->uState == TCP_ESTABLISHED || pSocket->uState == TCP_FIN_WAIT_1
 			|| pSocket->uState == TCP_FIN_WAIT_2;
+		if(uPayload && pSocket->uState == TCP_FIN_WAIT_2 && !pSocket->bOpen)
+		{
+			Reset(pSocket, true); //Nobody will read it, so the other side can stop. It has everything from us.
+			return;
+		}
 		if(uSequence == pSocket->uRecvNext && bTakesData)
 		{
 			const bool bAll = StoreData(pSocket, pPayload, uPayload);
@@ -840,9 +898,7 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 				switch(pSocket->uState)
 				{
 					case TCP_ESTABLISHED: SetState(pSocket, TCP_CLOSE_WAIT); break;
-					case TCP_FIN_WAIT_1:
-						SetState(pSocket, (pSocket->uSendUnacked == pSocket->uSendNext) ? TCP_TIME_WAIT_STATE : TCP_CLOSING);
-						break;
+					case TCP_FIN_WAIT_1: SetState(pSocket, TCP_CLOSING); break; //Our FIN is not confirmed, or it would be TCP_FIN_WAIT_2.
 					case TCP_FIN_WAIT_2: SetState(pSocket, TCP_TIME_WAIT_STATE); break;
 				}
 			}
@@ -919,6 +975,7 @@ static uint ConnectFrom(uint uLocalPort, uint uAddress, uint uPort, uint uStart,
 	pSocket->uRemotePort = uPort;
 	pSocket->uSendUnacked = NewIss();
 	pSocket->uSendNext = pSocket->uSendUnacked + 1;
+	pSocket->uSendMax = pSocket->uSendNext;
 	SetState(pSocket, TCP_SYN_SENT);
 	SendSegment(pSocket, TCP_SYN, pSocket->uSendUnacked, NULL, 0);
 	StartTimer(pSocket);

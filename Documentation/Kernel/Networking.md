@@ -18,9 +18,20 @@ The first card that is found is used.
 |---|---|---|
 | `../HyperV/SyntheticNetwork.cpp` | None, a device of the [VMBus](HyperV.md#the-network-adapter) | The network adapter of Hyper-V |
 | `Tulip.cpp` | DEC 21140 | The legacy network adapter of Hyper-V |
-| `NE2000.cpp` | NE2000 | Bochs, old PCs |
-| `E1000.cpp` | Intel PRO/1000 | Many PCs, other virtual machines |
-| `RTL8139.cpp` | Realtek RTL8139 | Many PCs |
+| `NE2000.cpp` | NE2000, ISA or PCI (Realtek 8029) | Bochs, PCs of the 1990s |
+| `E1000.cpp` | Intel PRO/1000 for PCI: 82540, 82541, 82543, 82545, 82547 | Bochs, other virtual machines, PCs from about 2001 to 2006 |
+| `RTL8139.cpp` | Realtek RTL8139, 100 Mbit/s | PCs from about 1998 to 2008 |
+
+Newer PCs have other cards, often a Realtek 8111 or an Intel I217 to I226, and there is no driver for those yet, nor for Wi-Fi. The start screen and the log then display which card it
+is, like `Network: no driver for the card 8086:100e.`
+
+| Driver | Tested with |
+|---|---|
+| `SyntheticNetwork.cpp`, `Tulip.cpp` | Hyper-V |
+| `E1000.cpp`, `NE2000.cpp` | Bochs: DHCP, ping, and connections in both directions with every byte checked |
+| `RTL8139.cpp` | Only a model of the card on Windows: 880,000 received frames, with damaged ones between them |
+
+No driver has run on a real card yet. [A real PC](../Guide/Installing.md#the-network-of-a-real-pc) says what to look at.
 
 [Changing the kernel](Extending.md#a-new-network-card) says how to
 add a card.
@@ -31,9 +42,12 @@ add a card.
 `Common/NetworkSettings.cpp` understands the file, also for `ipconfig /reload`. A name is asked of each DNS server in turn, for 2 seconds each, until one
 answers. That a name does not exist is an answer, and an error of the server is not.
 
+DHCP was tested with the server of Windows on the "Default Switch", and with one that ignores the first question, gives an address for 16 seconds, and refuses it later: TediOS asks again after 3 seconds, renews the address after half of its time,
+and asks for a new one at once when it is refused. A server that starts with TediOS uses `Network::WaitForAddress()`, which only waits. It must not ask by itself, that would throw away an address that has just come.
+
 ## How it works
 
-The card interrupts when a frame arrives. The handler only turns off that interrupt and wakes the network thread. The thread takes all frames,
+The card interrupts when a frame arrives. The handler only turns off that interrupt and wakes a network thread. The thread takes all frames,
 handles them, runs the timers of DHCP and TCP, and wakes the system calls that wait. It also looks every 100 ms without an interrupt, and the log
 says so if frames keep arriving without one ("does not arrive anymore"). A card
 whose interrupt does not work is polled every 5 ms.
@@ -41,19 +55,41 @@ whose interrupt does not work is polled every 5 ms.
 PCI cards use the interrupt that the BIOS gave them. For an ISA NE2000, which is set with jumpers, the driver makes the card interrupt and looks
 which one came.
 
-All of the network code has one lock, `gNetworkLock`, which is only given back where it waits. Ping, DNS and DHCP also have `gNetQuestionLock`: each
-remembers one question at a time. The drivers are only called with the lock, except for their interrupt handlers.
+ARP, ping, UDP, DNS and DHCP have one lock, `gNetworkLock`, which is only given back where they wait. Ping, DNS and DHCP also have `gNetQuestionLock`: each
+remembers one question at a time. TCP has its own locks, see [Lanes](#lanes). A driver is only called with `gDeviceLock`, except for its interrupt handler, or if it says that it can work on
+several CPUs at once (`bParallel`).
 
 The network works while processes do other things: the PC answers pings, and connections go on. Connections belong to the process that made them, and
 are closed when it ends.
 
-Packets to its own address or to `127.x.x.x` never go to the card: `SendIp()` puts them in a queue that the network thread reads first. So a process
+Packets to its own address or to `127.x.x.x` never go to the card: `SendIp()` puts them in the queue of a lane, which its thread reads first. So a process
 can talk to a server on the same system. It still needs a network card and an address.
+
+## Lanes
+
+TCP works on all CPUs at once. There is a lane (`NETLANE`) for each CPU, 16 at most, with its own thread, lock, sockets and buffers. Every connection belongs to one lane for as long as it
+exists, so connections of different lanes never wait for each other.
+
+`FlowLane()` chooses the lane from the addresses and ports, with the "Toeplitz" hash that network cards use too. A card that can sort the frames itself gets the same key, and puts each
+frame in the queue of the right lane. Only [the adapter of Hyper-V](HyperV.md#a-channel-for-each-cpu) does that so far. With all other cards, the thread of the first lane takes every frame
+and does the work of the other lanes with their locks. That is also what happens to a frame in the wrong queue, so nothing depends on the card doing it right.
+
+A handle says which lane it belongs to: 1 + index * 16 + lane. A port that listens has no lane, because its connections come in all of them. It is a `LISTENER`, with a queue of the connections
+that are ready.
+
+A system call waits for its own socket (`WaitSocket()`), and is only woken when something happens to that one.
+
+Scroll Lock writes to the log how many frames and interrupts each lane had, and how long threads waited for its lock.
 
 ## TCP
 
 Sockets are made when they are first needed, up to 16,384 for the whole system, and used again. Each one in use has a receive and a send buffer of
-16 KB, which are freed when it closes. Without memory for them, a connection is refused. Up to 16 connections can wait for `Accept()` on a port.
+16 KB. They are freed as soon as the connection is closed on both sides, before the time that it is remembered. Without memory for them, a connection is refused. Up to 16 connections can wait for `Accept()` on a port.
+
+A segment that is not confirmed in time is sent again, and at once after three ACKs that ask for it. When the other side has no room, one byte is sent from time to time: the answer says if there
+is room again, in case the message about that got lost.
+
+[`netstress`](../Guide/Running.md#applications-that-test-tedios) tests all of this. Run it after every change.
 
 ## What is left out
 
@@ -72,12 +108,16 @@ Sockets are made when they are first needed, up to 16,384 for the whole system, 
 | `TCP_MAX_PENDING` | `TCP.cpp` | 16 | Connections that wait for `Accept()` |
 | `TCP_MSS` | `TCP.cpp` | 1460 | The most data in one packet |
 | `TCP_FIRST_RTO`, `TCP_MAX_RTO`, `TCP_MAX_RETRIES` | `TCP.cpp` | 1000, 8000, 8 | Milliseconds before something is sent again, at first and at most, and how often |
+| `TCP_DUPLICATES` | `TCP.cpp` | 3 | ACKs for the same byte until it is sent again at once |
 | `TCP_TIME_WAIT` | `TCP.cpp` | 2000 | Milliseconds that a closed connection is remembered. Much shorter than the standard |
 | `TCP_ORPHAN_LIMIT` | `TCP.cpp` | 30000 | Milliseconds until a closed connection that the other side does not finish is reset |
+| `NET_MAX_LANES` | `NetStack.h` | 16 | The most lanes |
+| `NET_FLOWS` | `NetStack.h` | 128 | Values of the hash, which are dealt out to the lanes in turn |
+| `LOOP_FRAMES` | `NetStack.h` | 256 | Packets of the system to itself that can wait in a lane. More are lost, and sent again |
 | `UDP_SOCKETS`, `UDP_BUFFER_SIZE` | `UDP.cpp` | 8, 8192 | UDP ports of all processes, and the buffer of each |
 | `ARP_ENTRIES`, `ARP_LIFETIME` | `Network.cpp` | 16, 600000 | Addresses that are remembered, and for how many milliseconds |
 | `NET_DNS_SERVERS` | `SysCall.H` | 3 | The most DNS servers |
 | `DHCP_RETRY` | `Network.cpp` | 3000 | Milliseconds between questions for an address |
-| `NET_WAIT_INTERRUPT`, `NET_WAIT_POLLING` | `Network.cpp` | 100, 5 | Milliseconds that the network thread waits, with and without interrupts |
+| `NET_WAIT_INTERRUPT`, `NET_WAIT_POLLING` | `Network.cpp` | 100, 5 | Milliseconds that a network thread waits, with and without interrupts |
 
 A UDP port of 0 picks a free one from 40000 to 49151.

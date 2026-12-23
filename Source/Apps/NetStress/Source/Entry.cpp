@@ -36,6 +36,8 @@ struct WORKER {
 	char cKind;				//'S', 'R' or 'E', see above.
 	ui64 uBytes;
 	uint uConnections;
+	const char *sStep;		//What the connection is doing, for the message if it fails.
+	uint uStart;
 };
 
 //A connection of the server.
@@ -46,7 +48,8 @@ struct SERVED {
 };
 
 static byte *gPattern;		//PATTERN_BYTES + NET_PIECE, so that a piece can start anywhere in it.
-static volatile bool gStop;
+static volatile bool gStop;			//The time is up: no new connections.
+static volatile bool gStopServer;	//After that, when the last connection was served.
 static volatile uint gFailed;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -146,12 +149,12 @@ static void FreeServed(SERVED **pServed, bool bAll)
 	}
 }
 
-//Accepts connections until gStop or CTRL+C. Each one gets a thread. Others wait while there are MAX_SERVED.
+//Accepts connections until gStopServer or CTRL+C. Each one gets a thread. Others wait while there are MAX_SERVED.
 static int AcceptThread(void *pArgument)
 {
 	TcpListener *pListener = (TcpListener *)pArgument;
 	static SERVED *pServed[MAX_SERVED];
-	while(!gStop && !Keyboard::KillCommand())
+	while(!gStopServer && !Keyboard::KillCommand())
 	{
 		FreeServed(pServed, false);
 		uint uIndex = 0;
@@ -195,11 +198,14 @@ static int AcceptThread(void *pArgument)
 static bool RunConnection(WORKER *pWorker)
 {
 	TcpConnection Connection;
+	pWorker->sStep = "connect";
+	pWorker->uStart = GetTickCount();
 	if(!Connection.Connect(0x0100007F, NET_PORT, NET_TIMEOUT_MS)) //127.0.0.1
 	{
 		return false;
 	}
 	pWorker->uConnections++;
+	pWorker->sStep = "send";
 	if(Connection.Send(&pWorker->cKind, 1) != 1)
 	{
 		return false;
@@ -207,6 +213,7 @@ static bool RunConnection(WORKER *pWorker)
 	if(pWorker->cKind == 'S')
 	{
 		bool bWrong = false;
+		pWorker->sStep = "receive";
 		const ui64 uGot = ReceivePattern(&Connection, ROUND_BYTES, true, &bWrong);
 		pWorker->uBytes += uGot;
 		return !bWrong && (uGot >= ROUND_BYTES || gStop);
@@ -222,11 +229,17 @@ static bool RunConnection(WORKER *pWorker)
 			uSent += NET_PIECE;
 		}
 		pWorker->uBytes += uSent;
+		pWorker->sStep = bGood ? "answer" : pWorker->sStep;
 		return bGood && Connection.ReceiveExact(&uRight, sizeof(uRight), NET_TIMEOUT_MS) && uRight == uTotal;
 	}
 	const byte uByte = (byte)pWorker->uConnections;
 	byte uAnswer = 0;
-	return Connection.Send(&uByte, 1) == 1 && Connection.ReceiveExact(&uAnswer, 1, NET_TIMEOUT_MS) && uAnswer == uByte;
+	if(Connection.Send(&uByte, 1) != 1)
+	{
+		return false;
+	}
+	pWorker->sStep = "answer";
+	return Connection.ReceiveExact(&uAnswer, 1, NET_TIMEOUT_MS) && uAnswer == uByte;
 }
 
 static int WorkerThread(void *pArgument)
@@ -236,7 +249,9 @@ static int WorkerThread(void *pArgument)
 	{
 		if(!RunConnection(pWorker) && !Keyboard::KillCommand())
 		{
-			Fail(pWorker->cKind == 'S' ? "Receiving did not work." : pWorker->cKind == 'R' ? "Sending did not work." : "A short connection did not work.");
+			char sText[96];
+			snprintf(sText, sizeof(sText), "Connection of kind %c, in the step \"%s\" after %u ms.", pWorker->cKind, pWorker->sStep, GetTickCount() - pWorker->uStart);
+			Fail(sText);
 		}
 	}
 	return 0;
@@ -320,6 +335,7 @@ extern "C" int ApplicationMain(void)
 		if(CreateThread(AcceptThread, &Listener, &uThread))
 		{
 			RunTest(uSeconds, uConnections);
+			gStopServer = true;
 			(void)WaitThread(uThread, WAIT_FOREVER, &iExitCode);
 		}
 	}

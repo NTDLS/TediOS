@@ -24,6 +24,7 @@
 #include "../Core/MemoryManager.h"
 #include "../Core/Scheduler.h"
 #include "../Drivers/Keyboard.h"
+#include "../Drivers/PCI.h"
 #include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
 #include "../FileSystems/FileManager.h"
@@ -1224,6 +1225,14 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 	gHaveDevice = Synthetic_Probe(&gDevice) || Tulip_Probe(&gDevice) || E1000_Probe(&gDevice) || RTL8139_Probe(&gDevice) || NE2000_Probe(&gDevice);
 	if(!gHaveDevice)
 	{
+		PCIDEVICE Card;
+		if(PCI::FindClass(0x02, 0x00, &Card) || PCI::FindClass(0x02, 0x80, &Card)) //Ethernet, others like Wi-Fi.
+		{
+			snprintf(sText, sizeof(sText), "Network: no driver for the card %04x:%04x.", Card.uVendor, Card.uDeviceId);
+			bootStatusMsg(BMS_VERBOSE, sText);
+			Serial->Log("%s", sText);
+			return true;
+		}
 		Serial->Log("Network: no network card was found.");
 		return true; //This is NOT an error.
 	}

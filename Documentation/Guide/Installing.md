@@ -40,6 +40,16 @@ PC.
 
 **`diskman` can erase the disks of the PC.** Only use a PC without important data, or disconnect its disks first.
 
+### The network of a real PC
+
+TediOS has drivers for [a few cards](../Kernel/Networking.md#cards), and they have not been tested on real ones yet. With a cable to the router, look at these in turn:
+
+1. The start screen displays the card with its MAC address, or `no driver for the card` with its numbers.
+2. `ipconfig` displays the address from DHCP. `ipconfig /renew` asks again.
+3. `ping` with the address of the gateway.
+4. `cpuinfo` displays which CPU gets the interrupt of the card.
+5. `start webserv`, and open `http://` with the address of TediOS in a browser on another PC.
+
 ## On a hard disk
 
 1. Start TediOS from the CD or the USB stick. The installer starts at once, white on blue: it is a line of `System\Startup.sh`, see below.

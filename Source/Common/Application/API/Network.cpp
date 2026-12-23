@@ -17,7 +17,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define NETWORK_RETRY	5000	//Milliseconds before it asks DHCP again.
+#define ADDRESS_WAIT	50	//Milliseconds before it looks for an address again.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -64,11 +64,9 @@ bool Network::WaitForAddress(SYSNETINFO *pInfo)
 			printf("Waiting for an address from DHCP...\n");
 			bTold = true;
 		}
-		if(!Network::UseDhcp())
-		{
-			Sleep(NETWORK_RETRY);
-		}
-		if(Keyboard::KillCommand() || !Network::GetInfo(pInfo))
+		//The kernel goes on asking by itself. UseDhcp() would start again, and lose an answer that is on its way or the address that another
+		//	server has just waited for.
+		if(!Sleep(ADDRESS_WAIT) || Keyboard::KillCommand() || !Network::GetInfo(pInfo))
 		{
 			return false;
 		}

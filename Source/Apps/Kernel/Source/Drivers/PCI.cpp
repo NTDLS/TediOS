@@ -15,7 +15,8 @@
 
 #define PCI_ADDRESS		0xCF8
 #define PCI_DATA		0xCFC
-#define PCI_MAX_BUSES	8	//More than any machine that TediOS runs on, and scanning all 256 is slow on old systems.
+#define PCI_CLASS_BRIDGE	0x0604	//To another PCI bus.
+#define PCI_BUSES		8	//These are always searched, and more if a bridge leads there. Scanning all 256 is slow on old systems.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -66,7 +67,8 @@ static void Describe(uint uBus, uint uDevice, uint uFunction, PCIDEVICE *pOut)
 //Calls bMatch for each device until it returns true. Returns false if none matched.
 static bool FindDevice(bool (*pMatch)(uint uId, uint uClass, const void *pContext), const void *pContext, PCIDEVICE *pOut)
 {
-	for(uint uBus = 0; uBus < PCI_MAX_BUSES; uBus++)
+	uint uBuses = PCI_BUSES;
+	for(uint uBus = 0; uBus < uBuses; uBus++)
 	{
 		for(uint uDevice = 0; uDevice < 32; uDevice++)
 		{
@@ -81,7 +83,13 @@ static bool FindDevice(bool (*pMatch)(uint uId, uint uClass, const void *pContex
 					}
 					continue;
 				}
-				if(pMatch(uId, ReadAt(uBus, uDevice, uFunction, 0x08), pContext))
+				const uint uClass = ReadAt(uBus, uDevice, uFunction, 0x08);
+				if((uClass >> 16) == PCI_CLASS_BRIDGE)
+				{
+					const uint uBehind = (ReadAt(uBus, uDevice, uFunction, 0x18) >> 8) & 0xFF; //Always a higher number than its own bus.
+					uBuses = (uBehind >= uBuses) ? uBehind + 1 : uBuses;
+				}
+				if(pMatch(uId, uClass, pContext))
 				{
 					Describe(uBus, uDevice, uFunction, pOut);
 					return true;

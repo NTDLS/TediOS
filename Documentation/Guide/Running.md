@@ -16,7 +16,8 @@
 The machine is made the first time, and restarted if it is running. Options can be combined. Windows asks for permission, unless you are
 a member of the group "Hyper-V Administrators".
 
-It gets a network adapter on the "Default Switch", which also reaches the internet. A machine that has the legacy adapter gets the normal one in its
+It gets a network adapter on the "Default Switch", which also reaches the internet. If `ipconfig` displays no address, the DHCP server of Windows may have stopped answering. Restarting
+Windows starts it again. A machine that has the legacy adapter gets the normal one in its
 place, on the same switch.
 
 The mouse enters and leaves the window by itself. Only a game that captures it needs a click in the window, and Ctrl+Alt+Left Arrow gives it back to
@@ -128,6 +129,7 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 | `iostress` | The speed of files, without and with the write cache |
 | `sqlstress` | SQLite under load: many processes and threads, killed processes, random statements, and leaks |
 | `procstress` | Processes, pipes, consoles and windows under load, on every CPU |
+| `netstress` | TCP connections of the system to itself, many at once, on every CPU. `netstress /server` waits for another system, to test the network card |
 | `hashcol abc` | Threads on every CPU |
 
 `@Crash` and `@Crash2` in the shell crash it on purpose, the second one on another CPU. The kernel displays why and starts the shell again.

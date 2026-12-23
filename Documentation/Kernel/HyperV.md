@@ -19,8 +19,8 @@ ring for each direction. `VMBus::Initialize()` starts the thread `VMBus`, which 
 2. It asks which devices there are, and opens a channel to those in `gChannels` in `VMBus.cpp`.
 3. It waits for the interrupt of the bus (`IRQ_AllocateVector()`), and gives each packet to `Received()` of its device.
 
-The registers for the messages and events are of one CPU, so the thread is pinned to the first one, and the interrupt arrives there. Without that it only
-connected in a virtual machine with one CPU, or by luck.
+The messages of the bus arrive on one CPU, so the thread is pinned to the first one. Without that it only connected in a virtual machine with one CPU, or by luck.
+The events, which say that a channel has something to read, arrive on the CPU that was named when the channel was opened. Each CPU has its own page for them (`SetUpCpu()`).
 
 The log on the serial port displays it:
 
@@ -46,18 +46,30 @@ A device with many packets needs more than this:
 - `Arrived()` instead of `Received()`: the interrupt only calls that, and the driver takes the packets itself with `VMBus::Receive()`, in its own thread and on any CPU.
 - `VMBus::Share()` lets Hyper-V use more memory, for the data. The packets then only say where it is.
 - `VMBus::AllowInterrupts()` turns the interrupts off while the driver is reading anyway.
+- `uMoreChannels` is how many more channels the device can have. Hyper-V only offers them after the driver asked for them, in the protocol of the device. `VMBus::Number()` says which one
+  a channel is, and that number also chooses its CPU. Closing the first one closes the others before it.
 
 ## The network adapter
 
 `SyntheticNetwork.cpp` is a driver like those in [`Network`](Networking.md#cards), but there is no card. Two protocols are on top of each other: NVS, whose messages are the packets of the channel, and
 RNDIS, the messages in the shared memory, with the frames in them.
 
-1. The thread of the VMBus opens the channel, and shares 2 MB for received frames and 1 MB for sent ones.
+1. The thread of the VMBus opens the channel, and shares 4 MB for received frames and 2 MB for sent ones.
 2. `SetUp()` asks one question after the other: the version, where the memory is, the address of the adapter, and which frames it wants. `Network::Initialize()` waits for that, about 8 ms.
 3. A frame that is sent is copied to a free section of the memory. The section is free again when Hyper-V answers.
 4. A packet that arrives lists where the frames are. They are read, and then the packet is answered, which gives the places back.
 
 If the channel is closed and opened again, all of it starts over (`gOpenings`).
+
+### A channel for each CPU
+
+After `SetUp()`, `AskChannels()` asks for one channel for each CPU, 16 at most. The log says how many there are: `Network: 4 channels`. Each has its own rings, its own part of the memory for
+sent frames and its own interrupt, so the CPUs do not wait for each other in the driver.
+
+Hyper-V puts all frames of a connection in the same channel. It makes a number of the addresses and ports of the frame, and looks in a table which channel that is. The driver gives it the key
+for that number and the table, the same ones that [the network code](Networking.md#lanes) uses. So a frame arrives on the CPU where its connection is handled.
+
+### How fast it is
 
 With 4 CPUs, `webserv` sends a file of 1.5 MB to the PC this fast:
 
@@ -66,7 +78,18 @@ With 4 CPUs, `webserv` sends a file of 1.5 MB to the PC this fast:
 | One connection | 10 MB/s | 36 MB/s |
 | Eight connections | 11 MB/s | 72 MB/s |
 
-It has one channel, so all its interrupts go to the first CPU. Hyper-V can give it more, each with a CPU of its own. That is not built yet.
+There the disk is the limit, so more channels change nothing. `netstress /server` uses no files. The PC talks to it, with one channel and with one for each CPU:
+
+| | 4 CPUs, 1 channel | 4 CPUs, 4 channels | 8 CPUs, 1 channel | 8 CPUs, 8 channels |
+|---|---|---|---|---|
+| TediOS sends, one connection | 164 to 167 MB/s | 192 to 196 MB/s | 155 to 159 MB/s | 183 MB/s |
+| TediOS sends, 8 connections | 170 to 252 MB/s | 399 to 642 MB/s | 134 to 142 MB/s | 510 to 585 MB/s |
+| TediOS sends, 16 connections | 213 to 257 MB/s | 536 to 624 MB/s | 154 to 233 MB/s | 675 to 691 MB/s |
+| TediOS receives, one connection | 78 to 84 MB/s | 75 to 81 MB/s | 78 to 79 MB/s | 78 MB/s |
+| TediOS receives, 8 connections | 184 to 192 MB/s | 377 to 410 MB/s | 167 to 169 MB/s | 391 to 392 MB/s |
+| Short connections, 12 at once | 955 to 1,025 per second | 1,019 to 1,077 per second | 966 to 1,001 per second | 1,089 to 1,098 per second |
+
+One connection stays in one lane, so it gains little. Three to seven runs on 4 CPUs and one or two on 8.
 
 ## The mouse
 

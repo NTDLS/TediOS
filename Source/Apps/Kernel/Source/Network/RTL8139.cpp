@@ -40,6 +40,10 @@
 #define CR_RX_ENABLE	0x08
 #define CR_RESET		0x10
 #define TSD_OWN			0x2000u					//Set when the card has copied the frame.
+#define TSD_THRESHOLD	(8u << 16)				//Sending starts with 256 bytes in the card. With 0 it is 8, and a slow bus does not keep up.
+
+#define RCR_SETTINGS	(0x0A | 0x80 | (7 << 8))	//Our address and broadcasts, no wrapping, unlimited DMA bursts.
+#define RX_WRITING		0xFFF0					//The length while the card still writes the frame.
 
 #define RX_SIZE			8192						//The ring, and 16 + 1536 more because frames do not wrap.
 #define TX_BUFFERS		4
@@ -80,7 +84,7 @@ static bool RTL8139Send(const byte *pFrame, uint uLength, uint uQueue)
 		uLength = ETH_MIN_FRAME;
 	}
 	outportl(RTL_TSAD(gTxNext), DeviceAddress(pBuffer));
-	outportl(RTL_TSD(gTxNext), uLength); //Clearing the OWN bit starts sending.
+	outportl(RTL_TSD(gTxNext), TSD_THRESHOLD | uLength); //Clearing the OWN bit starts sending.
 	gTxUsed[gTxNext] = true;
 	gTxNext = (gTxNext + 1) % TX_BUFFERS;
 	return true;
@@ -88,31 +92,42 @@ static bool RTL8139Send(const byte *pFrame, uint uLength, uint uQueue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Starts receiving again with an empty ring. After a damaged header nobody knows where the next frame is.
+static void RestartReceiver(void)
+{
+	outportb(RTL_CR, CR_TX_ENABLE);
+	outportb(RTL_CR, CR_RX_ENABLE | CR_TX_ENABLE);
+	outportl(RTL_RCR, RCR_SETTINGS);
+	gRxOffset = 0;
+	outportw(RTL_CAPR, (ushort)(0 - 16));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 static uint RTL8139Receive(byte *pOut, uint uQueue)
 {
-	while(!(inportb(RTL_CR) & CR_BUFFER_EMPTY))
+	if(!(inportb(RTL_CR) & CR_BUFFER_EMPTY))
 	{
 		const byte *pHeader = gRxBuffer + gRxOffset;
 		const uint uStatus = pHeader[0] | ((uint)pHeader[1] << 8);
 		const uint uLength = pHeader[2] | ((uint)pHeader[3] << 8); //With the CRC.
-		const bool bGood = (uStatus & 0x01) && uLength >= 4 + 14 && uLength - 4 <= ETH_MAX_FRAME;
 
-		if(uLength == 0xFFF0 || uLength > ETH_MAX_FRAME + 4)
+		if(uLength == RX_WRITING)
 		{
-			return 0; //Still being written.
+			return 0;
 		}
-		if(bGood)
+		if(!(uStatus & 0x01) || uLength < 4 + 14 || uLength > ETH_MAX_FRAME + 4)
 		{
-			memcpy(pOut, pHeader + 4, uLength - 4);
+			Serial->Log("Network: a damaged frame (status %x, length %u), receiving starts again.", uStatus, uLength);
+			RestartReceiver();
+			return 0;
 		}
+		memcpy(pOut, pHeader + 4, uLength - 4);
 
 		gRxOffset = (gRxOffset + uLength + 4 + 3) & ~3u;
 		gRxOffset %= RX_SIZE;
 		outportw(RTL_CAPR, (ushort)(gRxOffset - 16));
-		if(bGood)
-		{
-			return uLength - 4;
-		}
+		return uLength - 4;
 	}
 	return 0;
 }
@@ -168,7 +183,7 @@ bool RTL8139_Probe(NETDEVICE *pDevice)
 	outportw(RTL_IMR, 0);		//No interrupts until EnableInterrupts().
 	outportw(RTL_ISR, 0xFFFF);
 	outportb(RTL_CR, CR_RX_ENABLE | CR_TX_ENABLE);
-	outportl(RTL_RCR, 0x0A | 0x80 | (7 << 8)); //Our address and broadcasts, no wrapping, unlimited DMA bursts.
+	outportl(RTL_RCR, RCR_SETTINGS);
 	outportl(RTL_TCR, 6 << 8);	//DMA bursts of 1024 bytes.
 	outportw(RTL_CAPR, (ushort)(0 - 16));
 
