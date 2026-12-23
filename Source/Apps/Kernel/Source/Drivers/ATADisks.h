@@ -13,8 +13,8 @@
 #define ATA_TIMEOUT			2000 //Milliseconds to wait for a disk.
 #define ATA_FLUSH_TIMEOUT	30000	//A disk can have a lot in its own cache.
 #define ATA_SATA_DISKS		32
-#define ATA_IDE_CHANNELS	2	//The first channels. Each SATA disk on AHCI is a channel of its own after them, with disk 0. Then come the USB disks.
-#define ATA_OTHER_CHANNELS	(ATA_SATA_DISKS + 16)
+#define ATA_IDE_CHANNELS	2	//The first channels. Each SATA disk on AHCI is a channel of its own after them, with disk 0. Then come the disks of Hyper-V and those on USB, as they are found.
+#define ATA_OTHER_CHANNELS	(ATA_SATA_DISKS + 16 + 16)
 #define ATA_DMA_FAILURES	3	//In a row, after which a channel only uses programmed I/O.
 
 /* ports */
@@ -92,6 +92,14 @@
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Which driver has the disk of a channel.
+enum ATAKIND {
+	ATA_KIND_IDE = 0,
+	ATA_KIND_SATA,		//AHCI
+	ATA_KIND_USB,		//UsbDisks
+	ATA_KIND_SYNTHETIC	//SyntheticDisks, of Hyper-V.
+};
+
 typedef struct _tag_ATA_Channel_Info {
 	ATADISKINFO *Disk;
 	ushort uDisks;
@@ -117,11 +125,12 @@ public:
 	bool ZeroSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount);
 	bool Initialize(BootStatusMsg bootStatusMsg);		//The disks on IDE.
 	void AddSata(BootStatusMsg bootStatusMsg);			//And those that AHCI::Initialize() has found.
-	//USB disks come and go, with the number that UsbDisks has for them. The next one takes the channel of one that has gone. With gStorageLock.
-	ushort AddUsb(uint uUsbDisk, const ATADISKINFO *pInfo);	//Returns the channel, or 0 if there is no room.
-	void RemoveUsb(uint uUsbDisk);
-	ushort UsbChannel(uint uUsbDisk);					//0 if it has none.
-	bool IsUsb(ushort uChannel);
+	//The disks of UsbDisks and SyntheticDisks come and go, with the number that their driver has for them. The next one takes the channel of one that has
+	//	gone. With gStorageLock.
+	ushort AddOther(ATAKIND Kind, uint uNumber, const ATADISKINFO *pInfo);	//Returns the channel, or 0 if there is no room.
+	void RemoveOther(ATAKIND Kind, uint uNumber);
+	ushort OtherChannel(ATAKIND Kind, uint uNumber);	//0 if it has none.
+	ATAKIND Kind(ushort uChannel);
 	//Before the PC restarts or is turned off: all disks write what is in their own cache, and with bStop they stop turning.
 	void Finish(bool bStop);
 
@@ -136,7 +145,6 @@ private:
 	void SetDiskInfo(const word *pwData, ATADISKINFO *pATADI);
 	void FindDisks(word uChannel);
 	bool SimpleCommand(word uChannel, uchar uDisk, uchar uCommand);
-	ushort AddChannel(const ATADISKINFO *pInfo, bool bUsb, uint uNumber);
 	bool OtherTransfer(word uChannel, uint uStartSector, uint uSectorCount, byte *pOut, const byte *pIn);
 	bool WaitOnChannel(word uChannel);
 	bool StatusWait(word uChannel, word Mask);
@@ -157,8 +165,8 @@ private:
 	uint uDmaFailures[2];	//In a row, of each channel. DMA is not used there anymore after ATA_DMA_FAILURES.
 	bool bLba48[2][2];		//The disk knows the commands with 48 bits for the sector.
 	struct {
-		bool bUsb;
-		byte uNumber;		//That AHCI or UsbDisks has for it.
+		ATAKIND Kind;
+		byte uNumber;		//That its driver has for it.
 	} Others[ATA_OTHER_CHANNELS];	//The channels after ATA_IDE_CHANNELS.
 };
 

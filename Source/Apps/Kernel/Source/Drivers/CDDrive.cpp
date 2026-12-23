@@ -20,6 +20,8 @@
 #include "Timer.H"
 
 #include "../Core/Ports.h"
+#include "../FileSystems/SimpleFileSystem.h"
+#include "../HyperV/SyntheticDisks.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -70,7 +72,7 @@ bool CDDrive::Initialize(BootStatusMsg bootStatusMsg)
 		}
 	}
 
-	if(this->bPresent)
+	if(this->IsPresent())
 	{
         char sText[96];
         snprintf(sText, sizeof(sText), "CD-ROM assigned to drive %c:.", CD_DISK_LETTER);
@@ -85,8 +87,15 @@ bool CDDrive::Initialize(BootStatusMsg bootStatusMsg)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//A machine of Hyper-V can get a drive while it runs. Not if a hard disk already has its letter.
 bool CDDrive::IsPresent(void)
 {
+	const char sLetter[] = { CD_DISK_LETTER, ':', '\0' };
+	if(!this->bPresent && SyntheticDisks::HasCDDrive() && !(SFS && SFS->GetDisk(sLetter)))
+	{
+		this->bSynthetic = true;
+		this->bPresent = true;
+	}
 	return this->bPresent;
 }
 
@@ -172,6 +181,10 @@ bool CDDrive::SendPacket(const byte *pPacket, void *pOut, uint uBytes)
 	{
 		return AHCI::Packet(this->uPort, pPacket, pOut, uBytes);
 	}
+	if(this->bSynthetic)
+	{
+		return SyntheticDisks::Packet(pPacket, pOut, uBytes);
+	}
 	if(!this->Select())
 	{
 		return false;
@@ -238,7 +251,7 @@ bool CDDrive::SendPacket(const byte *pPacket, void *pOut, uint uBytes)
 //Sends a command, and repeats it if the drive was not ready for it yet.
 CDSTATUS CDDrive::Execute(const byte *pPacket, void *pOut, uint uBytes)
 {
-	if(!this->bPresent)
+	if(!this->IsPresent())
 	{
 		return CD_FAILED;
 	}

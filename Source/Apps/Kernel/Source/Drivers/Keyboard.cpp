@@ -414,6 +414,33 @@ void Keyboard::HandleKey(ushort uKey)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Finds the key that types this character, and whether it needs Shift. What is really held down, and Caps Lock, do not matter for it.
+void Keyboard::HandleCharacter(uchar cCharacter)
+{
+    const char cWanted = (cCharacter == '\n') ? '\r' : (char)cCharacter;
+    for(ushort uKey = 1; uKey < KEY_CAPSLOCK && cWanted; uKey++)
+    {
+        const bool bShift = ucUSA_KB[uKey][0] != cWanted;
+        if(bShift && ucUSA_KB[uKey][1] != cWanted)
+        {
+            continue;
+        }
+        const ushort uOldModifiers = this->uModifiers;
+        const ushort uOldRightModifiers = this->uRightModifiers;
+        const bool bOldCapsLock = this->bCapsLock;
+        this->uModifiers = bShift ? KEYMOD_SHIFT : 0;
+        this->uRightModifiers = 0;
+        this->bCapsLock = false;
+        this->HandleKey(uKey);
+        this->uModifiers = uOldModifiers;
+        this->uRightModifiers = uOldRightModifiers;
+        this->bCapsLock = bOldCapsLock;
+        return;
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool Keyboard::TakeDump(void)
 {
     const bool bResult = this->bDump;

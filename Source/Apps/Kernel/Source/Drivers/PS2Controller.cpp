@@ -19,6 +19,7 @@
 #include "../Core/Ports.h"
 #include "../Core/Scheduler.h"
 #include "../Desktop/Desktops.h"
+#include "../HyperV/VMBus.h"
 #include "../USB/USB.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -240,6 +241,7 @@ bool PS2Controller::WaitForInput(bool bMouse, bool bBreak)
 		else{
 			PS2->HandleInterrupt(); //Interrupts are off, like on the blue screen.
 			USB::Poll();
+			VMBus::Poll();
 		}
 	}
 	return true;
