@@ -108,7 +108,7 @@ public:
 	bool SyncFile(uint uHandle);
 	bool SetCache(const SYSIOCACHESETTINGS *pSettings);
 
-	//While TediOS runs, for USB disks. With gStorageLock.
+	//While TediOS runs, for USB disks and those of Hyper-V. With gStorageLock.
 	void AttachDisk(ushort uChannel, ushort uDisk, uint uSectors);
 	void DetachDisk(ushort uChannel, ushort uDisk);
 
