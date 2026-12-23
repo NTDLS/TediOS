@@ -47,7 +47,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | `FileSystems` | `SimpleFileSystem`, `CDFileSystem`, `FileManager` | Disks of TediOS, CDs, and the one that picks between them by the letter |
 | | `DiskCache` | The [write cache](DiskCache.md) under the file system |
 | `USB` | `USB`, `Hub`, `UsbInput`, `UsbDisks`, and a file for each kind of controller | See [USB](USB.md) |
-| `HyperV` | `VMBus`, `Integration`, `SyntheticDisks`, `SyntheticKeyboard`, `SyntheticMouse`, `SyntheticNetwork` | See [Hyper-V](HyperV.md) |
+| `HyperV` | `VMBus`, `Integration`, `SyntheticDisks`, `SyntheticKeyboard`, `SyntheticMouse`, `SyntheticNetwork`, `SyntheticVideo` | See [Hyper-V](HyperV.md) |
 | `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
 | `Desktop` | `Desktops` | Windows of several processes on one screen |
 

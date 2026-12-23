@@ -9,6 +9,7 @@ In a virtual machine of Hyper-V, the kernel talks to Hyper-V itself. Anywhere el
 | `Integration.cpp` | The heartbeat, and the request to shut down or restart |
 | `SyntheticNetwork.cpp` | The network adapter, the one that is not "legacy" |
 | `SyntheticMouse.cpp` | The mouse, which enters and leaves the window by itself |
+| `SyntheticVideo.cpp` | Hides the pointer that Hyper-V draws |
 | `SyntheticKeyboard.cpp` | The keyboard |
 | `SyntheticDisks` | The disks and CD drives on SCSI controllers |
 
