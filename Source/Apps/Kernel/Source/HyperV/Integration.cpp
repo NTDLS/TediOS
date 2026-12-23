@@ -162,12 +162,12 @@ static void ShutdownReceived(struct _tag_Vmbus_Channel *pChannel, byte *pData, u
 //57164f39-9115-4e78-ab55-382f3bd5422d
 const VMBUSSERVICE gHeartbeatService = { "Heartbeat",
 	{ 0x39, 0x4F, 0x16, 0x57, 0x15, 0x91, 0x78, 0x4E, 0xAB, 0x55, 0x38, 0x2F, 0x3B, 0xD5, 0x42, 0x2D },
-	false, NULL, HeartbeatReceived };
+	false, NULL, HeartbeatReceived, NULL, 0 };
 
 //0e0b6031-5213-4934-818b-38d90ced39db
 const VMBUSSERVICE gShutdownService = { "Shutdown",
 	{ 0x31, 0x60, 0x0B, 0x0E, 0x13, 0x52, 0x34, 0x49, 0x81, 0x8B, 0x38, 0xD9, 0x0C, 0xED, 0x39, 0xDB },
-	false, NULL, ShutdownReceived };
+	false, NULL, ShutdownReceived, NULL, 0 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

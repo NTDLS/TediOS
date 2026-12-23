@@ -83,6 +83,7 @@ typedef struct _tag_Message_Slot {	//One for each source in the message page.
 #define MSG_OPENED				6
 #define MSG_CLOSE				7
 #define MSG_SHARE				8				//Tells which memory belongs to a channel.
+#define MSG_SHARE_MORE			9				//More pages, when they do not fit in MSG_SHARE.
 #define MSG_SHARED				10
 #define MSG_UNSHARE				11
 #define MSG_UNSHARED			12
@@ -122,8 +123,10 @@ typedef struct _tag_Msg_Connected {
 	byte bSupported;
 } MSGCONNECTED;
 
-#define RING_PAGES				4				//For each direction. The first one is the start of RING.
-#define RING_DATA				((RING_PAGES - 1) * MEMORY_PAGE_SIZE)
+#define RING_PAGES				4				//For each direction, if the service does not say it. The first one is the start of RING.
+
+#define SHARE_PAGES				26				//As many as fit in a message.
+#define SHARE_MORE_PAGES		28
 
 typedef struct _tag_Msg_Share {
 	uint uType;
@@ -134,8 +137,16 @@ typedef struct _tag_Msg_Share {
 	ushort uRanges;
 	uint uBytes;
 	uint uOffset;
-	ui64 uPages[RING_PAGES * 2];
+	ui64 uPages[SHARE_PAGES];
 } __attribute__((packed)) MSGSHARE;
+
+typedef struct _tag_Msg_Share_More {
+	uint uType;
+	uint uReserved;
+	uint uNumber;
+	uint uHandle;
+	ui64 uPages[SHARE_MORE_PAGES];
+} __attribute__((packed)) MSGSHAREMORE;
 
 typedef struct _tag_Msg_Shared {
 	uint uType;
@@ -180,10 +191,9 @@ typedef struct _tag_Ring {
 	volatile uint uNoInterrupts;
 	volatile uint uWantedSpace;		//The writer waits for this much space, and wants to hear about it.
 	byte uReserved[MEMORY_PAGE_SIZE - 16];
-	byte Data[RING_DATA];
+	byte Data[0];					//VMBUSCHANNEL.uRingData.
 } RING;
 
-#define PACKET_DATA				6
 #define PACKET_WANT_ANSWER		1
 
 typedef struct _tag_Packet {
@@ -208,12 +218,15 @@ typedef struct _tag_Vmbus_Channel {
 	RING *pSend;					//Both are in one piece of memory.
 	RING *pReceive;
 	byte *pPacket;					//The one that Received() gets.
+	uint uRingData;					//Bytes of data in each ring.
+	SPINLOCK Lock;					//For the rings and bOpen, with interrupts off. Any CPU can send.
 } VMBUSCHANNEL;
 
 static VMBUSCHANNEL gChannels[] = {
 	{ &gHeartbeatService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL },
 	{ &gShutdownService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL },
-	{ &gMouseService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL }
+	{ &gMouseService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL },
+	{ &gNetworkService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL }
 };
 #define CHANNELS				(sizeof(gChannels) / sizeof(gChannels[0]))
 
@@ -230,6 +243,8 @@ static byte *gEventPage;
 static uint gVector;				//Of the interrupt.
 static WAITQUEUE gBusQueue;
 static uint gNextHandle = 0xE1E10;
+static bool gStarted;				//The thread runs.
+static volatile bool gSettled;		//All devices were offered, or there will be none.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -299,13 +314,26 @@ static VMBUSCHANNEL *FindChannel(uint uChannel)
 	return NULL;
 }
 
+static uint LockChannel(VMBUSCHANNEL *pChannel)
+{
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&pChannel->Lock);
+	return uFlags;
+}
+
+static void UnlockChannel(VMBUSCHANNEL *pChannel, uint uFlags)
+{
+	Spin_Release(&pChannel->Lock);
+	Irq_Restore(uFlags);
+}
+
 //From now on, nothing is read or sent.
 static void StopChannel(VMBUSCHANNEL *pChannel)
 {
-	const uint uFlags = Irq_Save();
+	const uint uFlags = LockChannel(pChannel);
 	pChannel->bOpen = false;
 	pChannel->bPending = false;
-	Irq_Restore(uFlags);
+	UnlockChannel(pChannel, uFlags);
 }
 
 //The messages that nobody waits for.
@@ -394,130 +422,207 @@ static void Signal(const VMBUSCHANNEL *pChannel)
 }
 
 //Copies to or from a ring, where the end continues at the start. CopyIn() returns the position after it.
-static uint CopyIn(RING *pRing, uint uPosition, const void *pData, uint uBytes)
+static uint CopyIn(VMBUSCHANNEL *pChannel, uint uPosition, const void *pData, uint uBytes)
 {
-	const uint uFirst = (uBytes < RING_DATA - uPosition) ? uBytes : RING_DATA - uPosition;
-	memcpy(&pRing->Data[uPosition], pData, uFirst);
-	memcpy(&pRing->Data[0], (const byte *)pData + uFirst, uBytes - uFirst);
-	return (uPosition + uBytes) % RING_DATA;
+	const uint uSize = pChannel->uRingData;
+	const uint uFirst = (uBytes < uSize - uPosition) ? uBytes : uSize - uPosition;
+	memcpy(&pChannel->pSend->Data[uPosition], pData, uFirst);
+	memcpy(&pChannel->pSend->Data[0], (const byte *)pData + uFirst, uBytes - uFirst);
+	return (uPosition + uBytes) % uSize;
 }
 
-static void CopyOut(const RING *pRing, uint uPosition, void *pData, uint uBytes)
+static void CopyOut(const VMBUSCHANNEL *pChannel, uint uPosition, void *pData, uint uBytes)
 {
-	const uint uFirst = (uBytes < RING_DATA - uPosition) ? uBytes : RING_DATA - uPosition;
-	memcpy(pData, &pRing->Data[uPosition], uFirst);
-	memcpy((byte *)pData + uFirst, &pRing->Data[0], uBytes - uFirst);
+	const uint uSize = pChannel->uRingData;
+	const uint uFirst = (uBytes < uSize - uPosition) ? uBytes : uSize - uPosition;
+	memcpy(pData, &pChannel->pReceive->Data[uPosition], uFirst);
+	memcpy((byte *)pData + uFirst, &pChannel->pReceive->Data[0], uBytes - uFirst);
 }
 
-bool VMBus::Send(VMBUSCHANNEL *pChannel, const void *pData, uint uBytes, ui64 uId, bool bWantAnswer)
+bool VMBus::Send(VMBUSCHANNEL *pChannel, const void *pData, uint uBytes, ui64 uId, bool bWantAnswer, uint uType)
 {
 	static const byte uPadding[8] = { 0 };
 	const uint uPadded = (uBytes + 7) & ~7u;
 	const uint uTotal = sizeof(PACKET) + uPadded + PACKET_END;
 
-	const uint uFlags = Irq_Save();
-	RING *pRing = pChannel->pSend;
-	const uint uStart = pRing->uWrite;
-	const uint uUsed = (uStart + RING_DATA - pRing->uRead) % RING_DATA;
-	const bool bResult = pChannel->bOpen && uTotal < RING_DATA - uUsed; //When it is full, it would look empty.
-	if(bResult)
+	const uint uFlags = LockChannel(pChannel);
+	bool bResult = false;
+	if(pChannel->bOpen)
 	{
-		PACKET Header;
-		Header.uType = PACKET_DATA;
-		Header.uOffset = sizeof(PACKET) / 8;
-		Header.uLength = (sizeof(PACKET) + uPadded) / 8;
-		Header.uFlags = bWantAnswer ? PACKET_WANT_ANSWER : 0;
-		Header.uId = uId;
-		const ui64 uEnd = (ui64)uStart << 32;
-		uint uPosition = CopyIn(pRing, uStart, &Header, sizeof(Header));
-		uPosition = CopyIn(pRing, uPosition, pData, uBytes);
-		uPosition = CopyIn(pRing, uPosition, uPadding, uPadded - uBytes);
-		uPosition = CopyIn(pRing, uPosition, &uEnd, sizeof(uEnd));
-		MemoryFence();
-		pRing->uWrite = uPosition;
-		MemoryFence();
-		Signal(pChannel);
+		RING *pRing = pChannel->pSend;
+		const uint uSize = pChannel->uRingData;
+		const uint uStart = pRing->uWrite;
+		const uint uUsed = (uStart + uSize - pRing->uRead) % uSize;
+		bResult = uTotal < uSize - uUsed; //When it is full, it would look empty.
+		if(bResult)
+		{
+			PACKET Header;
+			Header.uType = uType;
+			Header.uOffset = sizeof(PACKET) / 8;
+			Header.uLength = (sizeof(PACKET) + uPadded) / 8;
+			Header.uFlags = bWantAnswer ? PACKET_WANT_ANSWER : 0;
+			Header.uId = uId;
+			const ui64 uEnd = (ui64)uStart << 32;
+			uint uPosition = CopyIn(pChannel, uStart, &Header, sizeof(Header));
+			uPosition = CopyIn(pChannel, uPosition, pData, uBytes);
+			uPosition = CopyIn(pChannel, uPosition, uPadding, uPadded - uBytes);
+			uPosition = CopyIn(pChannel, uPosition, &uEnd, sizeof(uEnd));
+			MemoryFence();
+			pRing->uWrite = uPosition;
+			MemoryFence();
+			//When there was something in the ring before, Hyper-V has not read all of it yet, and finds this too.
+			if(!pRing->uNoInterrupts && pRing->uRead == uStart)
+			{
+				Signal(pChannel);
+			}
+		}
 	}
-	Irq_Restore(uFlags);
+	UnlockChannel(pChannel, uFlags);
+	return bResult;
+}
+
+//Takes the next packet from the ring. With bWhole, what is before the data is copied too. False if there is none.
+static bool TakePacket(VMBUSCHANNEL *pChannel, byte *pOut, uint uMaxBytes, bool bWhole, VMBUSPACKET *pPacket)
+{
+	const uint uFlags = LockChannel(pChannel);
+	bool bResult = false, bWrong = false;
+	RING *pRing = pChannel->pReceive;
+	const uint uSize = pChannel->uRingData;
+	const uint uRead = pChannel->bOpen ? pRing->uRead : 0;
+	const uint uAvailable = pChannel->bOpen ? (pRing->uWrite + uSize - uRead) % uSize : 0;
+	if(uAvailable)
+	{
+		MemoryFence();
+		PACKET Header;
+		memset(&Header, 0, sizeof(Header));
+		if(uAvailable >= sizeof(PACKET) + PACKET_END)
+		{
+			CopyOut(pChannel, uRead, &Header, sizeof(Header));
+		}
+		const uint uLength = Header.uLength * 8;
+		const uint uOffset = Header.uOffset * 8;
+		const uint uSkip = bWhole ? 0 : uOffset;
+		bWrong = uOffset < sizeof(PACKET) || uLength < uOffset || uLength + PACKET_END > uAvailable || uLength - uSkip > uMaxBytes;
+		if(bWrong)
+		{
+			pChannel->bOpen = false;
+			pChannel->bFailed = true;
+		}
+		else{
+			CopyOut(pChannel, (uRead + uSkip) % uSize, pOut, uLength - uSkip);
+			MemoryFence();
+			pRing->uRead = (uRead + uLength + PACKET_END) % uSize;
+			MemoryFence();
+			if(pRing->uWantedSpace)
+			{
+				Signal(pChannel);
+			}
+			pPacket->uType = Header.uType;
+			pPacket->uId = Header.uId;
+			pPacket->uOffset = uOffset - uSkip;
+			pPacket->uBytes = uLength - uSkip;
+			bResult = true;
+		}
+	}
+	UnlockChannel(pChannel, uFlags);
+	if(bWrong)
+	{
+		Serial->Log("VMBus: %s sent something wrong", pChannel->pService->sName);
+	}
+	return bResult;
+}
+
+bool VMBus::Receive(VMBUSCHANNEL *pChannel, byte *pOut, uint uMaxBytes, VMBUSPACKET *pPacket)
+{
+	return TakePacket(pChannel, pOut, uMaxBytes, true, pPacket);
+}
+
+bool VMBus::AllowInterrupts(VMBUSCHANNEL *pChannel, bool bAllow)
+{
+	const uint uFlags = LockChannel(pChannel);
+	bool bResult = false;
+	if(pChannel->bOpen)
+	{
+		pChannel->pReceive->uNoInterrupts = !bAllow;
+		MemoryFence(); //Hyper-V writes first and then looks at that, so either it interrupts or we see the packet.
+		bResult = pChannel->pReceive->uWrite != pChannel->pReceive->uRead;
+	}
+	UnlockChannel(pChannel, uFlags);
 	return bResult;
 }
 
 //Gives everything that arrived to the device.
 static void ReadChannel(VMBUSCHANNEL *pChannel)
 {
-	RING *pRing = pChannel->pReceive;
-	while(pChannel->bOpen)
+	VMBUSPACKET Packet;
+	while(TakePacket(pChannel, pChannel->pPacket, pChannel->uRingData, false, &Packet))
 	{
-		const uint uRead = pRing->uRead;
-		const uint uAvailable = (pRing->uWrite + RING_DATA - uRead) % RING_DATA;
-		if(uAvailable == 0)
+		if(Packet.uType == VMBUS_PACKET_DATA)
 		{
-			break;
-		}
-		MemoryFence();
-		PACKET Header;
-		memset(&Header, 0, sizeof(Header));
-		if(uAvailable >= sizeof(PACKET) + PACKET_END)
-		{
-			CopyOut(pRing, uRead, &Header, sizeof(Header));
-		}
-		const uint uLength = Header.uLength * 8;
-		const uint uOffset = Header.uOffset * 8;
-		if(uOffset < sizeof(PACKET) || uLength < uOffset || uLength + PACKET_END > uAvailable)
-		{
-			Serial->Log("VMBus: %s sent something wrong", pChannel->pService->sName);
-			pChannel->bOpen = false;
-			pChannel->bFailed = true;
-			return;
-		}
-		CopyOut(pRing, (uRead + uOffset) % RING_DATA, pChannel->pPacket, uLength - uOffset);
-		MemoryFence();
-		pRing->uRead = (uRead + uLength + PACKET_END) % RING_DATA;
-		MemoryFence();
-		if(pRing->uWantedSpace)
-		{
-			Signal(pChannel);
-		}
-		if(Header.uType == PACKET_DATA)
-		{
-			pChannel->pService->Received(pChannel, pChannel->pPacket, uLength - uOffset, Header.uId);
+			pChannel->pService->Received(pChannel, pChannel->pPacket, Packet.uBytes, Packet.uId);
 		}
 	}
+}
+
+uint VMBus::Share(VMBUSCHANNEL *pChannel, const void *pMemory, uint uPages)
+{
+	const ui64 uFirstPage = PointerToPhysical(pMemory) / MEMORY_PAGE_SIZE;
+	const uint uHandle = gNextHandle++;
+	MSGSHARE Share;
+	memset(&Share, 0, sizeof(Share));
+	Share.uType = MSG_SHARE;
+	Share.uChannel = pChannel->uChannel;
+	Share.uHandle = uHandle;
+	Share.uRangeBytes = 8 + uPages * sizeof(ui64);
+	Share.uRanges = 1;
+	Share.uBytes = uPages * MEMORY_PAGE_SIZE;
+	uint uSent = 0;
+	for(; uSent < uPages && uSent < SHARE_PAGES; uSent++)
+	{
+		Share.uPages[uSent] = uFirstPage + uSent;
+	}
+	bool bGood = PostMessage(&Share, sizeof(Share) - (SHARE_PAGES - uSent) * sizeof(ui64));
+
+	MSGSHAREMORE More;
+	memset(&More, 0, sizeof(More));
+	More.uType = MSG_SHARE_MORE;
+	More.uHandle = uHandle;
+	while(bGood && uSent < uPages)
+	{
+		uint uCount = 0;
+		for(; uCount < SHARE_MORE_PAGES && uSent < uPages; uCount++, uSent++)
+		{
+			More.uPages[uCount] = uFirstPage + uSent;
+		}
+		bGood = PostMessage(&More, sizeof(More) - (SHARE_MORE_PAGES - uCount) * sizeof(ui64));
+	}
+	ui64 Answer[MESSAGE_MAX_BYTES / 8];
+	bGood = bGood && WaitForAnswer(MSG_SHARED, pChannel->uChannel, (byte *)Answer) && ((const MSGSHARED *)Answer)->uStatus == 0;
+	return bGood ? uHandle : 0;
 }
 
 //The memory stays for the next time, only Hyper-V forgets it.
 static bool ShareMemory(VMBUSCHANNEL *pChannel)
 {
+	const uint uRingPages = pChannel->pService->uRingPages ? pChannel->pService->uRingPages : RING_PAGES;
+	const uint uRingData = (uRingPages - 1) * MEMORY_PAGE_SIZE;
 	if(!pChannel->pSend)
 	{
-		byte *pMemory = (byte *)Mem->AllocPages(RING_PAGES * 2, 0);
-		byte *pPacket = (byte *)malloc(RING_DATA);
+		byte *pMemory = (byte *)Mem->AllocPages(uRingPages * 2, 0);
+		byte *pPacket = (byte *)malloc(uRingData);
 		if(!pMemory || !pPacket)
 		{
 			return false;
 		}
-		pChannel->pReceive = (RING *)(pMemory + RING_PAGES * MEMORY_PAGE_SIZE);
+		pChannel->pReceive = (RING *)(pMemory + uRingPages * MEMORY_PAGE_SIZE);
 		pChannel->pPacket = pPacket;
+		pChannel->uRingData = uRingData;
 		pChannel->pSend = (RING *)pMemory;
 	}
 	memset(pChannel->pSend, 0, sizeof(RING));
 	memset(pChannel->pReceive, 0, sizeof(RING));
-
-	MSGSHARE Share;
-	memset(&Share, 0, sizeof(Share));
-	Share.uType = MSG_SHARE;
-	Share.uChannel = pChannel->uChannel;
-	Share.uHandle = pChannel->uHandle = gNextHandle++;
-	Share.uRangeBytes = 8 + sizeof(Share.uPages);
-	Share.uRanges = 1;
-	Share.uBytes = RING_PAGES * 2 * MEMORY_PAGE_SIZE;
-	for(uint uPage = 0; uPage < RING_PAGES * 2; uPage++)
-	{
-		Share.uPages[uPage] = PointerToPhysical(pChannel->pSend) / MEMORY_PAGE_SIZE + uPage;
-	}
-	ui64 Answer[MESSAGE_MAX_BYTES / 8];
-	return PostMessage(&Share, sizeof(Share)) && WaitForAnswer(MSG_SHARED, pChannel->uChannel, (byte *)Answer)
-		&& ((const MSGSHARED *)Answer)->uStatus == 0;
+	pChannel->uHandle = VMBus::Share(pChannel, pChannel->pSend, uRingPages * 2);
+	return pChannel->uHandle != 0;
 }
 
 static void UnshareMemory(VMBUSCHANNEL *pChannel)
@@ -542,7 +647,7 @@ static void OpenChannel(VMBUSCHANNEL *pChannel)
 		Open.uOpenId = pChannel->uChannel;
 		Open.uHandle = pChannel->uHandle;
 		Open.uCpu = (uint)ReadMsr(MSR_VP_INDEX);
-		Open.uReceivePage = RING_PAGES;
+		Open.uReceivePage = (uint)((byte *)pChannel->pReceive - (byte *)pChannel->pSend) / MEMORY_PAGE_SIZE;
 		ui64 Answer[MESSAGE_MAX_BYTES / 8];
 		bGood = PostMessage(&Open, sizeof(Open)) && WaitForAnswer(MSG_OPENED, pChannel->uChannel, (byte *)Answer)
 			&& ((const MSGOPENED *)Answer)->uStatus == 0;
@@ -553,7 +658,7 @@ static void OpenChannel(VMBUSCHANNEL *pChannel)
 	}
 	Serial->Log("VMBus: %s %s", pChannel->pService->sName, bGood ? "connected" : "could not be connected");
 	pChannel->bFailed = !bGood;
-	pChannel->bPending = bGood;		//What came before we knew that it is open.
+	pChannel->bPending = bGood && !pChannel->pService->Arrived; //What came before we knew that it is open.
 	pChannel->bOpen = bGood;
 	if(bGood && pChannel->pService->Opened)
 	{
@@ -600,11 +705,15 @@ static void BusInterrupt(struct regs *r)
 		for(uint uBit = 0; uBit < 32; uBit++)
 		{
 			VMBUSCHANNEL *pChannel = (uBits & (1u << uBit)) ? FindChannel(uWord * 32 + uBit) : NULL;
-			if(pChannel && pChannel->bOpen && pChannel->pService->bInInterrupt)
+			if(pChannel && pChannel->bOpen && pChannel->pService->Arrived)
+			{
+				pChannel->pService->Arrived(pChannel);
+			}
+			else if(pChannel && pChannel->bOpen && pChannel->pService->bInInterrupt)
 			{
 				ReadChannel(pChannel);
 			}
-			else if(pChannel)
+			else if(pChannel && !pChannel->pService->Arrived)
 			{
 				pChannel->bPending = true;
 				bWake = true;
@@ -688,7 +797,10 @@ static void BusThread(void *pArgument)
 	//The registers for messages and events are of one CPU, and Initialize() set up those of the first one. There the interrupt arrives too, so
 	//	turning interrupts off keeps it out.
 	Scheduler::PinToFirstCpu();
-	if(!Connect())
+	const bool bConnected = Connect();
+	gSettled = true;
+	Scheduler::WakeAll(&gBusQueue);
+	if(!bConnected)
 	{
 		Serial->Log("VMBus: not connected");
 		Scheduler::ExitThread();
@@ -707,6 +819,29 @@ static void BusThread(void *pArgument)
 		}
 		(void)Scheduler::Wait(&gBusQueue, uSeen, WAIT_FOREVER, false);
 	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool VMBus::WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout)
+{
+	const uint uStart = GetTickCount();
+	while(gStarted && !gSettled && GetTickCount() - uStart < uTimeout)
+	{
+		const uint uSeen = gBusQueue.uGeneration;
+		if(!gSettled)
+		{
+			(void)Scheduler::Wait(&gBusQueue, uSeen, 10, false);
+		}
+	}
+	for(uint uIndex = 0; gStarted && uIndex < CHANNELS; uIndex++)
+	{
+		if(gChannels[uIndex].pService == pService)
+		{
+			return gChannels[uIndex].bOffered;
+		}
+	}
+	return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -735,7 +870,7 @@ bool VMBus::Initialize(BootStatusMsg bootStatusMsg)
 	gMessagePage = pPages + 2 * MEMORY_PAGE_SIZE;
 	gEventPage = pPages + 3 * MEMORY_PAGE_SIZE;
 
-	gVector = IRQ_AllocateVector("VMBus", BusInterrupt, true);
+	gVector = IRQ_AllocateVector("VMBus", BusInterrupt, false);
 	if(!gVector)
 	{
 		bootStatusMsg(BMS_FAIL, "There is no interrupt vector left for the VMBus.");
@@ -758,7 +893,8 @@ bool VMBus::Initialize(BootStatusMsg bootStatusMsg)
 	WriteMsr(MSR_SYNIC_CONTROL, ReadMsr(MSR_SYNIC_CONTROL) | MSR_ENABLE);
 	Scheduler::UnpinFromFirstCpu();
 
-	return Scheduler::CreateThread("VMBus", BusThread, NULL, VMBUS_STACK_SIZE) != NULL;
+	gStarted = Scheduler::CreateThread("VMBus", BusThread, NULL, VMBUS_STACK_SIZE) != NULL;
+	return gStarted;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

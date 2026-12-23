@@ -99,7 +99,7 @@ static void MouseReceived(struct _tag_Vmbus_Channel *pChannel, byte *pData, uint
 //cfa8b69e-5b4a-4cc0-b98b-8ba1a1f3f95a
 const VMBUSSERVICE gMouseService = { "Mouse",
 	{ 0x9E, 0xB6, 0xA8, 0xCF, 0x4A, 0x5B, 0xC0, 0x4C, 0xB9, 0x8B, 0x8B, 0xA1, 0xA1, 0xF3, 0xF9, 0x5A },
-	true, MouseOpened, MouseReceived };
+	true, MouseOpened, MouseReceived, NULL, 0 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

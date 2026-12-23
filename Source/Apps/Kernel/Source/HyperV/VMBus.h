@@ -34,13 +34,40 @@ typedef struct _tag_Vmbus_Service {
 	void (*Opened)(struct _tag_Vmbus_Channel *pChannel); //By the thread. Can be NULL.
 	//A packet arrived. The data can be changed, for an answer. uId goes back in that answer.
 	void (*Received)(struct _tag_Vmbus_Channel *pChannel, byte *pData, uint uBytes, ui64 uId);
+	//For a device with many packets, instead of Received(): the interrupt only calls this, and the driver takes them with VMBus::Receive().
+	void (*Arrived)(struct _tag_Vmbus_Channel *pChannel);
+	uint uRingPages;			//The memory of the ring for each direction. 0 is enough for a few packets at a time.
 } VMBUSSERVICE;
+
+#define VMBUS_PACKET_DATA		6
+#define VMBUS_PACKET_SHARED		7		//The data is in memory that was shared, the packet says where.
+#define VMBUS_PACKET_ANSWER		11
+
+typedef struct _tag_Vmbus_Packet {	//What VMBus::Receive() found.
+	uint uType;					//VMBUS_PACKET_*
+	ui64 uId;
+	uint uOffset;				//Where the data starts. What is before it depends on the type.
+	uint uBytes;				//With what is before it.
+} VMBUSPACKET;
 
 namespace VMBus {
 	bool Initialize(BootStatusMsg bootStatusMsg);		//After the other CPUs have started. Returns false if this is not Hyper-V. The rest goes by itself.
 
 	//Puts a packet in the channel. False if there is no space.
-	bool Send(struct _tag_Vmbus_Channel *pChannel, const void *pData, uint uBytes, ui64 uId, bool bWantAnswer);
+	bool Send(struct _tag_Vmbus_Channel *pChannel, const void *pData, uint uBytes, ui64 uId, bool bWantAnswer, uint uType = VMBUS_PACKET_DATA);
+
+	//Copies the next whole packet, for a service with Arrived(). False if there is none. On any CPU, but one at a time.
+	bool Receive(struct _tag_Vmbus_Channel *pChannel, byte *pOut, uint uMaxBytes, VMBUSPACKET *pPacket);
+
+	//Whether Hyper-V interrupts for new packets. Returns true if there are some already, it does not interrupt for those.
+	bool AllowInterrupts(struct _tag_Vmbus_Channel *pChannel, bool bAllow);
+
+	//Lets Hyper-V use memory of whole pages, until the channel is closed. Returns the number that the device knows it by, 0 if it failed.
+	//	Only in Opened().
+	uint Share(struct _tag_Vmbus_Channel *pChannel, const void *pMemory, uint uPages);
+
+	//Waits until it is known which devices there are. True if this is one of them.
+	bool WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout);
 
 	//Closes the channel to a device, or opens it again. Returns at once, the thread does it. Also from interrupt handlers.
 	void SetWanted(const VMBUSSERVICE *pService, bool bWanted);
@@ -50,6 +77,7 @@ namespace VMBus {
 extern const VMBUSSERVICE gHeartbeatService;	//Integration.cpp
 extern const VMBUSSERVICE gShutdownService;
 extern const VMBUSSERVICE gMouseService;		//SyntheticMouse.cpp
+extern const VMBUSSERVICE gNetworkService;		//SyntheticNetwork.cpp
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

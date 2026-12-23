@@ -95,6 +95,19 @@ Two older faults came out while this was built:
   the look of the thread each 100 ms. Now the card itself is told to be silent (`DisableInterrupts()`), and a ping takes less than 1 ms instead of up to 100.
 - **The VMBus did not connect with more than one CPU.** Its registers are of one CPU, and its thread ran on any. It is pinned to the first now.
 
+Tested in Hyper-V with 1, 2, 4 and 8 CPUs, with `cpuinfo /shuffle` moving everything up to 60,000 times meanwhile: `procstress`, `sqlstress`, `iostress`, `demo3d`, typing, changes of the video mode (BIOS calls),
+connections to `webserv`, a blue screen, and the CD. With 4 CPUs, before and after:
+
+| | Before | After |
+|---|---|---|
+| Ping to the host | up to 100 ms | less than 1 ms |
+| Requests that `webserv` answered in a minute, under load | 440 | 565 |
+| Transactions of `sqlstress bank 50 2 2`, with `iostress` and `demo3d` | 297 to 389 | 424 to 451 |
+| Writing over a cached file in pieces of 4 KB, in the same runs | 17.6 MB/s | 12.3 MB/s |
+| The same with nothing else running | 18.1 MB/s | 18.0 MB/s |
+
+Random reads vary too much between runs to say anything (3,400 to 38,000 per second with the same kernel).
+
 - **MSI-X for the network card (later, and the real prize):** one interrupt per receive queue, each pointed at its own CPU, no I/O APIC and no sharing.
   It needs the PCI capability list (`PCI.cpp`) and a card with queues (`E1000` has one, newer cards many), so it is a follow-up for the card driver.
 - **Counters:** `CPUDATA` counts the interrupts per CPU and per vector, and a command (`cpuinfo`) shows them. It is also how the policy is tested.
