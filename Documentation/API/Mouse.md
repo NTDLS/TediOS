@@ -72,6 +72,9 @@ For games where the mouse turns the player: it can move on and on, without an ed
 | `Mouse::GetMotion(&Motion)` | How far it moved since the last time, as `iX` and `iY` of a `MOUSEMOTION`. `false` when it is not captured any more |
 | `Mouse::Release()` | Displays the pointer again |
 
+A mouse that only sends positions, like in a generation 2 machine of Hyper-V, stops at the edge of the screen. There the movement goes on by itself,
+until the mouse moves back.
+
 It also ends when another window or console gets the keyboard, and with the application. Clicks still come, to the active window. In a form,
 [GameView](../Libraries/Game.md#gameview) does all of this. Another control calls `Form::SetMouseOwner(this)` too, to get the clicks wherever
 the hidden pointer is.

@@ -8,7 +8,8 @@
 
     A game that captures the mouse needs movements, and those have no end at the edge of a window. So the channel is closed
         then (see Mouse::Capture()), and Hyper-V goes back to the PS/2 mouse until it is open again.
-        A generation 2 machine has no PS/2 mouse. There the game gets the difference between the positions, which ends at the edge.
+        A generation 2 machine has no PS/2 mouse. There the game gets the difference between the positions,
+        and at the edge it goes on by itself, see Mouse::Push().
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

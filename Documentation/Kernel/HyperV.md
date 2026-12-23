@@ -131,7 +131,18 @@ The mouse of Hyper-V sends positions, not movements. `Mouse::HandlePosition()` p
 A game that [captures the mouse](../API/Mouse.md#looking-around) needs movements, which have no end at the edge of a window. So
 `Mouse::Capture()` closes the channel, and Hyper-V goes back to the PS/2 mouse. After the game the channel is opened again.
 
-A generation 2 machine has no PS/2 mouse. The channel stays open there, and the game gets the difference between two positions. That ends at the edge of the window.
+A generation 2 machine has no PS/2 mouse. The channel stays open there, and the game gets the difference between two positions. Outside the
+window there are no positions. So when the mouse goes over an edge, `Mouse::Push()` lets the movement go on at a fixed speed, until the mouse
+comes back. The same goes for a USB mouse that sends positions.
+
+## The pointer of Hyper-V
+
+Hyper-V always draws a pointer where the mouse of Windows is. It is a small dot, until the system says what else. In a generation 2 machine
+`SyntheticVideo.cpp` gives it one pixel that can almost not be seen, because TediOS draws its own pointer. It does that again when a window
+to the machine is opened.
+
+That is all it uses the video device for. Hyper-V keeps displaying the memory that UEFI has set up. It also asks for the parts of the picture that
+changed, but it displays them without that too, just as often.
 
 ## Shutting down
 
