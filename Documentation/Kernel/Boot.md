@@ -1,7 +1,7 @@
 # Boot
 
 TediOS has its own boot loader, in `Images/Source`. It starts from a CD, a USB stick, or a hard disk that `install` has
-prepared. All three use the same second stage, `Loader.asm`.
+prepared, on a PC with a BIOS and on one with [UEFI](#uefi). With a BIOS, all three use the same second stage, `Loader.asm`:
 
 | Starts from | First stage | The loader finds the files | Disk `X:` has |
 |---|---|---|---|
@@ -12,7 +12,7 @@ prepared. All three use the same second stage, `Loader.asm`.
 The shell is `apps\shell.bxe` with the library that it uses, `system\libraries\tedios.bxl`. Both lists are in `SfsFiles` in `Loader.asm` and
 `BootFilePaths` in `ImageFiles.cs` of `ImageBuilder`.
 
-## Steps
+## Steps with a BIOS
 
 1. The BIOS loads the first stage to `0x7C00`: the first sector of a disk, or the first 2048 bytes of the boot file of a
    CD. It loads the loader to `0x8000`, with the extended disk functions of the BIOS (`INT 13h`, `42h`).
@@ -30,7 +30,8 @@ The shell is `apps\shell.bxe` with the library that it uses, `system\libraries\t
 ## When there is no X:
 
 The memory disk is for a PC where the kernel can not read the disk that it started from. So when it starts from a USB stick or a hard
-disk, the kernel first looks for a disk of the file system that has the files of the loader, with the same paths and the same bytes. The BIOS
+disk, the kernel first looks for a disk of the file system that has the files of the loader, with the same paths and the same bytes. With UEFI,
+the loader says which disk it was, by its UID. The BIOS
 number of the boot drive can not tell which disk that is: the BIOS and the IDE controllers can order the disks differently. If a disk has them,
 that is the boot disk: there is no `X:`, and the shell starts from `Apps\shell.bxe` of that disk. With several, like a USB stick and a disk that TediOS
 was installed on from it, the one in the place of the BIOS number is taken, otherwise the first. The init line says it:
@@ -45,6 +46,48 @@ What the kernel does after that is in [Kernel](README.md#the-start).
 
 The loader reads sectors to a buffer below 1 MB, and copies them up with segments that have a limit of 4 GB ("unreal
 mode"). Messages like "The boot disk could not be read." come from the first stage or the loader, before the kernel runs.
+
+## UEFI
+
+UEFI does not run the boot sector. It starts the file `\EFI\BOOT\BOOTX64.EFI` from a partition with a FAT file system. That is `EfiLoader.cpp`, with
+`EfiStart.asm`, and it does the same as the BIOS loader. The PC must not have Secure Boot turned on: the loader is not signed.
+
+| Starts from | The partition is | The loader finds the files |
+|---|---|---|
+| CD | A second entry in the boot catalog (El Torito, platform `0xEF`) | in `\TEDIOS` of the same partition, as UEFI does not have to know the file system of a CD |
+| USB stick | At the end of the image, by `ImageBuilder` | with the Simple File System, on the disk that has the partition |
+| Hard disk | At the end of the disk, `boot\efiboot.bin` written by `install` | the same way |
+
+1. The loader finds the disk that it came from, and reads the kernel and the files for `X:`.
+2. It chooses a screen mode: that of the firmware, if it has 32 bits per pixel. There are no text modes with UEFI.
+3. It measures the clock of the processor (TSC), for a PC that has no timer chip.
+4. It gets the memory map, and ends the services of the firmware (`ExitBootServices`). There is no way back after that.
+5. A piece of code below 4 GB leaves 64-bit mode, copies the kernel to 1 MB and the `BOOTINFO` to `0x1000`, and jumps to the kernel exactly like
+   `Loader.asm` does, with `EAX = 'BOOT'`. `BOOTINFO.uEfi` then points at a `BOOTEFI`, with the screen, the clock, the disk and the ACPI tables.
+
+The kernel is the same for both. This is different when it was started with UEFI, `Efi::Info()` is not `NULL` then:
+
+| | |
+|---|---|
+| Text | `TextScreen` draws the characters in the picture, with the font in `Font8x16.h`. It draws them larger on a screen with many pixels. During the start it draws at once, later in a thread |
+| Graphics modes | The screen keeps the size that it has. `GraphicsScreen` gives that size and the usual smaller ones, which it puts in the middle |
+| BIOS calls | Fail. So only disks with a driver can be used, there is no `BiosDisks` |
+| ACPI tables | Their address comes from the firmware, there is nothing to search for in low memory |
+| Timer | `Timer_Start()` looks whether the timer chip really interrupts, as many newer PCs do not have it anymore. Otherwise the local APIC of the first CPU gives the milliseconds |
+| Local APIC | Can already be in x2APIC mode, where its registers are not in memory. `Smp.cpp` uses both |
+| Restarting and turning off | With ACPI as always. If that does not work, with the firmware (`Efi::Reset()`) |
+
+The partition is FAT16 and 4 MB (`SFS_EFI_SECTORS`), and `efiboot.bin` only has its beginning: the rest is empty. `Format` leaves the last 4 MB of a disk
+of at least 16 MB free for it, and the file system does not know about it. A disk that an older version of TediOS formatted does not have
+that space: it only starts with a BIOS, until it is formatted again.
+
+Tested in VirtualBox (SATA disk, CD, USB stick; 1 to 4 CPUs; up to 2560 x 1440) and in Hyper-V generation 2, not yet on a real PC. In Hyper-V generation 2 there is
+no driver for the disk and the keyboard yet: TediOS starts, with the shell on `X:`, but nothing can be typed. VirtualBox on Windows with Hyper-V turned
+on needs this once for each machine, otherwise its own firmware crashes:
+
+```bat
+VBoxManage setextradata "<machine>" VBoxInternal/CPUM/MtrrVarCountIsVirtual 0
+```
 
 ## The header of the loader
 
@@ -71,6 +114,9 @@ The [Simple File System](SFS-Format.md) reserves the first 64 sectors (32 KB). `
 offset 404. The kernel keeps the rest of the superblock, adds the boot signature and updates the checksum. Formatting
 removes the boot loader again.
 
+For [UEFI](#uefi) it writes `boot\efiboot.bin` to the end of the disk, and a partition table like that of the USB stick below. So a disk starts in both kinds
+of PC, whichever one it was installed on.
+
 The kernel and the shell come from the same CD as the loader, so the three always match. Run `install` again after
 rebuilding.
 
@@ -78,16 +124,15 @@ rebuilding.
 
 `ImageBuilder` writes a disk with the Simple File System, set up like a hard disk after `install`: `boot\diskboot.bin`
 in the superblock and the 63 sectors after it, then the files. The loader starts it the same way. Once the kernel runs,
-it reads and writes the stick through the BIOS (`Drivers/BiosDisks.cpp`), and it gets the next free letter like any
+it reads and writes the stick with its own [USB driver](USB.md), and it gets the next free letter like any
 other disk. Windows can not read it.
 
-- The superblock has one partition in the place of the partition table (offset 446): active, of type `0xDA` ("not a
-  file system"), from sector 1 to the end. Some BIOSes only start a USB stick as a hard disk when it has one. TediOS
-  does not use it, and the type keeps Windows from offering to format the stick.
+- The superblock has two partitions in the place of the partition table (offset 446). The first is active, of type `0xDA` ("not a
+  file system"), from sector 1 to the second one. Some BIOSes only start a USB stick as a hard disk when it has one. TediOS
+  does not use it, and the type keeps Windows from offering to format the stick. The second is the one for [UEFI](#uefi), of type `0xEF`, in the last 4 MB.
 - The image is 32 MB, `USB_SIZE` (in MB) before `Images\Build.bat` makes it larger, up to 4 GB. A larger stick works,
   TediOS only uses the size of the image; on a smaller one the file system does not fit, and it gets no letter.
-- The kernel keeps what it read last from such a disk in a cache of 512 KB, because a call of the BIOS is slow. Writes go
-  to the stick at once.
+- Writes go to the stick at once, without the [write cache](DiskCache.md).
 - To test it without a PC: Bochs starts from an emulated stick with its other BIOS, `romimage: file="i440fx.bin"`,
   `boot: usb`, `pci: enabled=1, chipset=i440fx, slot1=usb_ehci` and
   `usb_ehci: enabled=1, port1=disk, options1="speed:high, path:TediOS.img, proto:bbb"`. That BIOS uses the I/O APIC, see

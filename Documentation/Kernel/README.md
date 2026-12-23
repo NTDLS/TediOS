@@ -6,13 +6,14 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | Page | What is in it |
 |---|---|
 | [Changing the kernel](Extending.md) | A new system call, network card or message, and the rules for kernel code |
-| [Boot](Boot.md) | From the BIOS to the kernel: CD, hard disk and USB stick |
+| [Boot](Boot.md) | From the BIOS or UEFI to the kernel: CD, hard disk and USB stick |
 | [Libraries](Libraries.md) | The files of applications and libraries, and how processes share libraries |
 | [Scheduler](Scheduler-Design.md) | Threads, processes, waiting, and several CPUs |
 | [Kernel on every CPU](Multi-CPU-Kernel-Design.md) | Design: locks, the big kernel lock, and spreading the interrupts |
 | [Simple File System](SFS-Format.md) | The format of the disks |
 | [Write cache](DiskCache.md) | What is written to the disks waits in memory, `System\IOCache.yaml`, and syncing |
 | [Networking](Networking.md) | The network cards and TCP/IP |
+| [USB](USB.md) | Keyboards, mice, hubs and disks on USB |
 | [Hyper-V and shutting down](HyperV.md) | The mouse, heartbeat and shutdown of Hyper-V, and the power button |
 | [Forms: how it works](../Forms/Design.md) | Desktops and windows |
 
@@ -32,17 +33,20 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | | `GDT`, `IDT`, `ISR`, `IRQ` | Tables of the processor, errors of processes, interrupts |
 | | `Acpi`, `Power` | The tables of the BIOS, the power button, and shutting down |
 | | `BIOS` | Calls of the BIOS, for the screen and some disks |
+| | `Efi` | What the loader for [UEFI](Boot.md#uefi) passed on, and restarting with the firmware |
 | | `BSOD` | The blue screen |
 | | `LineEditor` | Typing a line, with the last 10 lines |
 | | `Processor`, `System`, `Startup`, `BootInfo.h`, `Ports.h` | Smaller things |
 | `Drivers` | `Console`, `Consoles` | A text screen, and one for each process |
-| | `GraphicsScreen` | Graphics modes, through VESA |
+| | `GraphicsScreen` | Graphics modes, through VESA or on the screen of UEFI |
+| | `TextScreen`, `Font8x16.h` | Text on the screen of UEFI, which has no text mode |
 | | `PS2Controller`, `Keyboard`, `Mouse` | Input |
 | | `Timer`, `Clock` | Milliseconds, and the date |
 | | `SerialPort` | COM1 and COM2, and the log |
 | | `IDE`, `AHCI`, `ATADisks`, `CDDrive`, `BiosDisks`, `PCI` | Disks |
 | `FileSystems` | `SimpleFileSystem`, `CDFileSystem`, `FileManager` | Disks of TediOS, CDs, and the one that picks between them by the letter |
 | | `DiskCache` | The [write cache](DiskCache.md) under the file system |
+| `USB` | `USB`, `Hub`, `UsbInput`, `UsbDisks`, and a file for each kind of controller | See [USB](USB.md) |
 | `HyperV` | `VMBus`, `Integration`, `SyntheticMouse` | See [Hyper-V](HyperV.md) |
 | `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
 | `Desktop` | `Desktops` | Windows of several processes on one screen |
@@ -56,7 +60,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 3. GDT, IDT and ISR: from here, mistakes are reported. Then looking for other CPUs, paging, interrupts, system calls, the timer, the
    scheduler, the threads for consoles and ended processes, and the desktops.
 4. The keyboard and the mouse. Interrupts are turned on.
-5. ATA disks, other disks through the BIOS, the CD drive, and the file system.
+5. ATA disks, USB, other disks through the BIOS, the CD drive, and the file system.
 6. The boot disk `X:`, from the files that the [boot loader](Boot.md) left in memory.
 7. The other CPUs, the thread that shuts down, the devices of Hyper-V, then the network.
 8. The shell, `X:\APPS\SHELL.BXE`. After a crash it is started again. When it ends normally, the PC restarts.
@@ -164,7 +168,7 @@ a PC without IDE, and the SATA disks come after them. So the file system, `diskm
 SATA CD or DVD drive if there is none on IDE.
 
 - One command at a time, of up to 128 KB, through one buffer. The controller sends its interrupts as messages (MSI) to the first CPU. If it can not do
-  that it uses its interrupt line, but only if no other driver has it. Without either, or if no interrupt ever arrives, the driver polls.
+  that it uses its interrupt line, which it can share with USB and network cards (`IRQ_InstallPci()`). Without either, or if no interrupt ever arrives, the driver polls.
 - A command that fails is tried again, up to 3 times. The driver restarts the port before that, and resets the drive if it does not answer.
 - The BIOS uses the same controller, and can not anymore once the driver has it. A call to the BIOS for one of these disks could hang or write to
   memory. So `BiosDisks::Initialize()` reads what it needs before `AHCI::Initialize()`, and `BiosDisks::Choose()` then leaves out the disks of these controllers. Keep that
@@ -172,7 +176,9 @@ SATA CD or DVD drive if there is none on IDE.
 - Not used: controllers in RAID mode (the BIOS still uses those), disks with sectors of 4096 bytes that do not emulate 512, several
   disks on one port, and disks that are connected after the start.
 
-Before a restart or before the power is turned off, `ATADisks::Finish()` tells every IDE and SATA disk to write what is in its own cache.
+USB disks are channels too, after those of SATA, see [USB](USB.md#devices).
+
+Before a restart or before the power is turned off, `ATADisks::Finish()` tells every IDE, SATA and USB disk to write what is in its own cache.
 
 Other disks that the BIOS knows are used through the BIOS (`BiosDisks.cpp`). The kernel goes back to real mode for each call, so it keeps what it
 read last. `BIOSDISK_INSTEAD_OF_ATA` in `BiosDisks.h` uses the BIOS for every disk, to test this without a USB stick.

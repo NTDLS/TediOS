@@ -14,7 +14,8 @@ A disk is divided into blocks, numbered from 0. The block size is chosen by the 
 |---|---|---|
 | Superblock, then space for a boot loader | 0 | 32 KB (64 sectors), see [Boot.md](Boot.md) |
 | Block map | `uStartingBlock` | `uMapBlocks` |
-| Files and directories | `uStartingBlock + uMapBlocks` | the rest of the disk |
+| Files and directories | `uStartingBlock + uMapBlocks` | the rest of the disk, without the next one |
+| Space for the partition that [UEFI](Boot.md#uefi) starts from | after the last block | 4 MB, on a disk of at least 16 MB. Not part of the file system |
 
 The root directory starts in the first block after the map, and can grow like any other file.
 
@@ -39,7 +40,7 @@ The magic number, version and block sizes stay where they are, so both versions 
 | 408 | 4 | `uRootBlock` | First block of the root directory. Was `uIndexBlocks` |
 | 412 | 2 | `uMagicNumber` | 128 |
 | 414 | 2 | `uVersion` | 2 |
-| 416 | 4 | `uTotalBlocks` | All blocks on the disk, including block 0 |
+| 416 | 4 | `uTotalBlocks` | All blocks of the file system, including block 0 |
 | 420 | 4 | `uStartingBlock` | First block of the map |
 | 424 | 2 | `uBlockSize` | In bytes |
 | 426 | 2 | `uSectorsPerBlock` | |
@@ -47,8 +48,8 @@ The magic number, version and block sizes stay where they are, so both versions 
 | 430 | 4 | `uUID` | |
 | 434 | 4 | Reserved | 0. Was `uUsableCapacity` |
 | 438 | 8 | `sSignature` | `"TediSFS"` and a null |
-| 446 | 64 | Reserved | Partition table |
-| 510 | 2 | `uBootSignature` | `0xAA55` if the disk starts TediOS, the BIOS needs it |
+| 446 | 64 | Reserved | Partition table, see [Boot.md](Boot.md#a-usb-stick) |
+| 510 | 2 | `uBootSignature` | `0xAA55` if the disk starts TediOS, the BIOS and UEFI need it |
 
 A disk is only used if the magic number, signature, version and checksum are all correct, and the layout fits on
 the disk.

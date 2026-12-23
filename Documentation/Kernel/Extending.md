@@ -98,7 +98,7 @@ and `Paging_MapRegisters()` makes a page of them available.
 1. A class or namespace in `Drivers`, with an `Initialize()` that returns `false` when the device is not there.
 2. Start it in `main()` in `Core/Entry.cpp`, with `BeginInitText()` and `EndInitText()`. With `CriticalInit()`, or `true` as the last parameter of
    `EndInitText()`, the kernel stops when it fails.
-3. For an interrupt, install a handler with `IRQ.H`: `IRQ_Install_Handler()` for an IRQ, `IRQ_AllocateVector()` for a device that sends its interrupts itself, like a PCI device after `PCI::EnableMsi()`. It clears the interrupt and wakes a
+3. For an interrupt, install a handler with `IRQ.H`: `IRQ_Install_Handler()` for an IRQ, `IRQ_InstallPci()` for the line of a PCI device, which others can share, `IRQ_AllocateVector()` for a device that sends its interrupts itself, like a PCI device after `PCI::EnableMsi()`. It clears the interrupt and wakes a
    queue. It can run on any CPU, and on two at once while `IoApic::SetTarget()` moves it. `cpuinfo` displays it, and `cpuinfo /shuffle 60` tests that.
 4. System calls for it, see above. What a process opens has to be closed when it exits: the end of a process in `Loader.cpp` does that for files,
    ports and connections.
