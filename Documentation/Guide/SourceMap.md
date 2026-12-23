@@ -86,6 +86,7 @@ Each library is compiled in a directory of its own, so the names of its files ne
 | `ApplicationBuilder` | Compiles the kernel and the applications |
 | `ImageBuilder` | Makes the CD and USB images, and the disks for Bochs |
 | `RunHyperV` | Starts TediOS in Hyper-V |
+| `RunVirtualBox` | Starts TediOS in VirtualBox |
 | `SendFile` | Sends a file over a serial port |
 | `FileTransfer` | The client of `fileserv`: `App` with windows, `Cli` for the command line (`tft`), `Protocol` for both |
 | `Bin` | All of them, built |

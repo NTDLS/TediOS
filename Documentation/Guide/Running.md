@@ -31,6 +31,27 @@ Windows.
 These commands make a generation 1 machine, which starts with a BIOS. To start with UEFI, make a machine yourself in Hyper-V Manager: generation 2, with `Images\TediOS.iso` as its CD and an empty disk. In its
 settings, under "Security", turn off Secure Boot. It then starts Setup from the CD.
 
+## VirtualBox
+
+| Command | What it does |
+|---|---|
+| `BuildAndRunVirtualBox.bat` | Builds everything, and starts the machine `TediOS` from the CD |
+| `Emulators\VirtualBox\Run.bat` | Starts it without building |
+| `Emulators\VirtualBox\Run.bat --from-disk` | Starts it from its hard disk, after `install` |
+| `Emulators\VirtualBox\Run.bat --usb` | Starts it from the USB image, as a USB stick. With UEFI: the BIOS of VirtualBox can not start from USB |
+| `Emulators\VirtualBox\Run.bat --uefi` | With UEFI instead of a BIOS |
+| `Emulators\VirtualBox\Run.bat --cpus 1` | With one processor. 4 if not given |
+| `Emulators\VirtualBox\Run.bat --no-window` | Does not open its screen |
+| `Emulators\VirtualBox\Run.bat --name <name>` | Another machine, next to `TediOS` |
+
+The machine is made the first time, and restarted if it is running. Options can be combined. It does not need the rights of an administrator.
+
+It has what Hyper-V does not: a SATA disk and CD drive in AHCI mode, and USB. The mouse is a USB tablet, which enters and leaves the window by itself. The USB stick is made
+from the image again at each start, so what was written to it is lost.
+
+- TediOS gets the address 10.0.2.15. Port 12424 of Windows leads to its port 2424, like in Bochs, so `tft -s 127.0.0.1:12424 ls C:\` reaches `fileserv`.
+- UEFI does not follow the boot order of the machine. So the variables that it remembers are erased at each start, and the CD drive is empty with `--uefi --from-disk`.
+
 ## Bochs
 
 `BuildAndRunBOCHS.bat` builds everything and starts it in Bochs. Bochs is slower, but has a debugger. It makes two empty disks in
@@ -49,6 +70,7 @@ desktop and while an application uses graphics, and lines that start with `[Kern
 | Where | File |
 |---|---|
 | Hyper-V | `Emulators\HyperV\TediOS.log`. `BuildAndRunHyperV.bat` also displays it until the machine is turned off |
+| VirtualBox | `Emulators\VirtualBox\TediOS.log`. `BuildAndRunVirtualBox.bat` also displays it until the machine is turned off |
 | Bochs | `Emulators\BOCHS\TediOS.log` |
 
 **`printf()` is how to debug an application, also one with forms.** The text goes to the log, although an application on the desktop has no screen

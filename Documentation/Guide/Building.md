@@ -52,11 +52,13 @@ The first time, it also builds the tools for Windows. These get a library from n
 | `BuildTools.bat` | Builds the [tools for Windows](#the-tools) into `Tools\Bin`. The others only do this when a tool is missing: run it again after changing one |
 | `BuildAndRunHyperV.bat` | Builds everything and starts it in Hyper-V |
 | `BuildAndChangeCD.bat` | Builds everything and puts the new CD in the running Hyper-V machine |
+| `BuildAndRunVirtualBox.bat` | Builds everything and starts it in VirtualBox |
 | `BuildAndRunBOCHS.bat` | Builds everything and starts it in Bochs |
 | `SendFile.bat <file> [port]` | Sends a file to TediOS over a serial port |
 | `Source\Apps\<Name>\Build.bat` | Builds only that application, or the kernel. Not the images |
 | `Images\Build.bat` | Makes only the images, from the directory `FileSystem` |
 | `Emulators\HyperV\Run.bat` | Starts Hyper-V without building |
+| `Emulators\VirtualBox\Run.bat` | Starts VirtualBox without building |
 
 ## The directory FileSystem
 
@@ -162,6 +164,7 @@ In C#, in `Tools\TOSTools.slnx`:
 | `ImageBuilder usb <img> <MB> <directory>...` | Makes the USB image, with the [Simple File System](../Kernel/SFS-Format.md) |
 | `ImageBuilder bochs <img> <cylinders> <heads> <sectors>` | Makes an empty disk for Bochs |
 | `RunHyperV <directory> [options]` | Starts the virtual machine, see [Running](Running.md#hyper-v) |
+| `RunVirtualBox <directory> [options]` | The same in VirtualBox, see [Running](Running.md#virtualbox) |
 | `SendFile <file> [port]` | Sends a file over a serial port |
 | `tft [options] <command>` | Files over the network, from the command line |
 | `FileTransfer` | The same, with windows |

@@ -4,7 +4,7 @@
 
 | You want to | Do this |
 |---|---|
-| Try it | `BuildAndRunHyperV.bat`, see [Running](Running.md#hyper-v) |
+| Try it | `BuildAndRunHyperV.bat` or `BuildAndRunVirtualBox.bat`, see [Running](Running.md#hyper-v) |
 | Start a PC from a USB stick | [Write the image to the stick](#a-real-pc-from-usb) |
 | Put it on a hard disk | [Format the disk and run `install`](#on-a-hard-disk) |
 
@@ -13,7 +13,7 @@
 `BuildAndRunHyperV.bat` makes the machine and starts it from the CD. It has an empty hard disk.
 
 From the CD, TediOS starts with Setup. Exit it to use TediOS from the CD, which is `D:`: leave the disc in the drive then. [Install it on the hard disk](#on-a-hard-disk), and start the
-machine from that disk: `Emulators\HyperV\Run.bat --from-disk`. It then starts with the desktop.
+machine from that disk: `Emulators\HyperV\Run.bat --from-disk`. It then starts with the desktop. In VirtualBox this is the same, with `BuildAndRunVirtualBox.bat` and `Emulators\VirtualBox\Run.bat`.
 
 The USB image is a complete disk. Any virtual machine with an IDE disk can start from it, without a CD and without installing:
 `C:` is then the image, and TediOS starts with the desktop.
