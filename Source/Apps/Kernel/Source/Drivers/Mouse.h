@@ -43,6 +43,7 @@ public:
 	//	bOnly: it never sends movements, so they are made of its positions while it is captured.
 	void HandlePosition(uint uX, uint uY, byte uButtons, int iWheel, bool bOnly = false);
 	void HandleMovement(int iMoveX, int iMoveY, byte uButtons, int iWheel);	//From a mouse that does not. Down is positive.
+	bool HasPS2(void) { return this->uPacketSize != 0; }
 	bool Arrived(void);							//One was plugged in. Returns true if there was none before.
 
 private:
