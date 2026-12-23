@@ -60,9 +60,8 @@
 #define RCTL_STRIP_CRC		(1u << 26)
 #define TCTL_ENABLE			(1u << 1)
 #define TCTL_PAD			(1u << 3)
-#define TCTL_COLLISIONS		(0xFFu << 4)	//How often a frame is tried again.
-#define TCTL_15_COLLISIONS	(15u << 4)
-#define TCTL_RETRY_LATE		(1u << 24)
+#define TCTL_COLLISIONS		(0x3FFFFu << 4)	//For a cable that only one side can use at once: how often to try, and how long a collision can take.
+#define TCTL_SETTINGS		(TCTL_ENABLE | TCTL_PAD | (15u << 4) | (63u << 12) | (1u << 24))
 #define RAH_VALID			(1u << 31)
 #define TIPG_GAP			0x3FFu			//Between two frames, in bytes and without some that the card adds.
 
@@ -141,7 +140,7 @@ private:
 	byte *pTxBuffers;
 	uint uRxNext;
 	uint uTxNext;
-	uint uTxOldest;					//The first one that IsStuck() has not seen as sent.
+	uint uTxOldest;					//The first one that was not sent yet when IsStuck() looked. uTxNext if all were.
 	ui64 uTxProgress;				//When that changed.
 };
 

@@ -221,7 +221,7 @@ static bool TakePhy(void)
 	{
 		return false;
 	}
-	gCard.Set(REG_PHY_FLAG, PHY_FLAG_OURS); //It only stays if the ME does not have the PHY.
+	gCard.Set(REG_PHY_FLAG, PHY_FLAG_OURS); //Reads as set when the ME does not use the PHY anymore.
 	if(!gCard.WaitBits(REG_PHY_FLAG, PHY_FLAG_OURS, true, 1000))
 	{
 		gCard.Clear(REG_PHY_FLAG, PHY_FLAG_OURS);
@@ -614,12 +614,12 @@ static void EndPhySleep(void)
 	}
 	CyclePhy();
 	ushort uValue;
-	bool bFound = ReadPhy(PHY_SMB_CONTROL, &uValue);
+	bool bFound = (ReadPhy(PHY_SMB_CONTROL, &uValue) && uValue != 0xFFFF);
 	if(!bFound) //It can still use the slow connection.
 	{
 		gCard.Set(REG_CTRL_EXT, CTRL_EXT_FORCE_SMBUS);
 		Delay(50);
-		bFound = ReadPhy(PHY_SMB_CONTROL, &uValue);
+		bFound = (ReadPhy(PHY_SMB_CONTROL, &uValue) && uValue != 0xFFFF);
 	}
 	if(bFound)
 	{
@@ -725,16 +725,18 @@ static bool Reset(void)
 	gCard.Stop();
 	const bool bResetPhy = !IsPhyBlocked();
 	const bool bTaken = TakePhy(); //The reset also gives it back.
-	(void)PCI::Read(&gPci, 0x00); //The access to the flag has to end before the reset, or the PC can stop.
+	//The access to the flag has to end before the reset, or the PC can stop. Reading the PCI configuration takes long enough, and to use
+	//	the value makes the processor wait for it. This register can not be changed.
+	gCard.Write(REG_STRAP, PCI::Read(&gPci, 0x00));
 	gCard.Set(REG_CTRL, CTRL_RESET | (bResetPhy ? CTRL_PHY_RESET : 0));
 	Delay(20); //Any access to the card in this time can stop the PC.
-	(void)PCI::Read(&gPci, 0x00);
+	gCard.Write(REG_STRAP, PCI::Read(&gPci, 0x00));
 	if(bResetPhy)
 	{
 		SetPhy();
 	}
 	gCard.Write(REG_IMC, 0xFFFFFFFFu);
-	(void)gCard.Read(REG_ICR);
+	gCard.Write(REG_ICR, gCard.Read(REG_ICR)); //Nothing from before, reading does not always clear it.
 	gCard.Set(REG_BANDGAP, 5u << 16);
 	if(gVersion->uFamily >= FAMILY_PTP)
 	{
@@ -799,7 +801,7 @@ static bool Configure(void)
 	gCard.Write(REG_CHECKSUMS, 0);
 
 	gCard.StartRings();
-	gCard.Change(REG_TCTL, TCTL_COLLISIONS, TCTL_ENABLE | TCTL_PAD | TCTL_RETRY_LATE | TCTL_15_COLLISIONS);
+	gCard.Change(REG_TCTL, TCTL_COLLISIONS, TCTL_SETTINGS);
 	gCard.Write(REG_RCTL, RCTL_ENABLE | RCTL_BROADCAST | RCTL_STRIP_CRC);
 	gCard.StartRx();
 	gLink = 0xFFFFFFFFu; //Not known.
@@ -980,6 +982,7 @@ bool I217_Probe(NETDEVICE *pDevice)
 	gCard.Write(REG_IMC, 0xFFFFFFFFu);
 	gCard.Set(REG_CTRL_EXT, CTRL_EXT_DRIVER);
 	FindFlash();
+	ReleasePhy(); //What ran before us can have forgotten that.
 	if(!WakePhy())
 	{
 		Serial->Log("Network: the PHY of the Intel card does not answer.");

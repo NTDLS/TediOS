@@ -339,12 +339,16 @@ uint IntelCard::Receive(byte *pOut)
 
 bool IntelCard::IsStuck(void)
 {
-	const uint uOld = uTxOldest;
-	while(uTxOldest != uTxNext && (pTx[uTxOldest].uWords[3] & TX_DONE))
+	//Backwards from the newest one. Going on from the last answer would be wrong when a whole ring of frames was sent since then.
+	uint uOldest = uTxNext;
+	for(uint uDesc = (uTxNext + TX_COUNT - 1) % TX_COUNT; !(pTx[uDesc].uWords[3] & TX_DONE) && uDesc != uTxNext;)
 	{
-		uTxOldest = (uTxOldest + 1) % TX_COUNT;
+		uOldest = uDesc;
+		uDesc = (uDesc + TX_COUNT - 1) % TX_COUNT;
 	}
-	if(uTxOldest != uOld || uTxOldest == uTxNext || !(this->Read(REG_STATUS) & STATUS_LINK))
+	const bool bMoved = (uOldest != uTxOldest);
+	uTxOldest = uOldest;
+	if(bMoved || uOldest == uTxNext || !(this->Read(REG_STATUS) & STATUS_LINK))
 	{
 		uTxProgress = GetMicroseconds();
 		return false;

@@ -204,7 +204,7 @@ static void Reset(void)
 	Delay(2);
 	(void)gCard.WaitBits(REG_EECD, EECD_LOADED, true, 100);
 	gCard.Write(REG_IMC, 0xFFFFFFFFu);
-	(void)gCard.Read(REG_ICR);
+	gCard.Write(REG_ICR, gCard.Read(REG_ICR)); //Nothing from before, reading does not always clear it.
 }
 
 //Sets everything after Reset(), with empty rings. Interrupts stay off until EnableInterrupts().
@@ -231,7 +231,7 @@ static void Configure(void)
 	gCard.StartRings();
 	gCard.Write(REG_SRRCTL, SRRCTL_SETTINGS);
 	gCard.Write(REG_TXDCTL, TXDCTL_SETTINGS | DCTL_ENABLE);
-	gCard.Change(REG_TCTL, TCTL_COLLISIONS, TCTL_ENABLE | TCTL_PAD | TCTL_RETRY_LATE | TCTL_15_COLLISIONS);
+	gCard.Change(REG_TCTL, TCTL_COLLISIONS, TCTL_SETTINGS);
 	gCard.Write(REG_RCTL, RCTL_ENABLE | RCTL_BROADCAST | RCTL_STRIP_CRC);
 	gCard.Write(REG_RXDCTL, RXDCTL_SETTINGS | DCTL_ENABLE);
 	(void)gCard.WaitBits(REG_RXDCTL, DCTL_ENABLE, true, 10);
