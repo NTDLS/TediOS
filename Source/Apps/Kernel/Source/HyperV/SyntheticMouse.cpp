@@ -16,6 +16,7 @@
 
 #include "VMBus.h"
 
+#include "../Desktop/Desktops.h"
 #include "../Drivers/Mouse.h"
 #include "../Drivers/PS2Controller.h"
 #include "../Drivers/SerialPort.h"
@@ -64,10 +65,15 @@ typedef struct _tag_Mouse_Report {	//As the descriptor says it, which is always 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Without a PS/2 mouse this is the first one, and a desktop can be there already: without this, its pointer stays hidden.
 static void MouseOpened(struct _tag_Vmbus_Channel *pChannel)
 {
 	const MOUSEREQUEST Request = { { PIPE_DATA, 3 * sizeof(uint), MOUSE_REQUEST, sizeof(uint) }, MOUSE_VERSION };
 	(void)VMBus::Send(pChannel, &Request, sizeof(Request), 1, true);
+	if(Mouse->Arrived())
+	{
+		Desktops::MouseArrived();
+	}
 }
 
 static void MouseReceived(struct _tag_Vmbus_Channel *pChannel, byte *pData, uint uBytes, ui64 uId)
