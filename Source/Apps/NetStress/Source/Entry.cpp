@@ -286,7 +286,7 @@ extern "C" int ApplicationMain(void)
 	char sWord[32];
 	printf("\n"); //The shell leaves the cursor after the command.
 	const bool bWord = NextArgument(&sArguments, sWord, sizeof(sWord));
-	const bool bServer = bWord && stricmp(sWord, "/server") == 0;
+	const bool bServer = bWord && strnicmp(sWord, "/server", 8) == 0;
 	uint uSeconds = (bWord && !bServer) ? (uint)atoi(sWord) : DEFAULT_SECONDS;
 	uint uConnections = NextArgument(&sArguments, sWord, sizeof(sWord)) ? (uint)atoi(sWord) : DEFAULT_CONNECTIONS;
 	uSeconds = uSeconds ? uSeconds : DEFAULT_SECONDS;
