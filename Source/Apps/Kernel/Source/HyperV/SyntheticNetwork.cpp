@@ -12,7 +12,9 @@
     Sending: the memory is divided into sections. A frame is copied to a free one, and the section is free again when Hyper-V answers.
     Receiving: a packet lists places in the other memory, with a frame at each. They belong to us until the packet is answered.
 
-    The functions of the NETDEVICE are all called with gNetworkLock, so nothing here needs a lock. Only Opened() and Arrived() are not.
+    Queues: Hyper-V offers more channels when it is asked for them, up to one for each CPU. It puts the frames of a connection always in the same
+        one, by its hash, see NetStack.h. An answer comes in the channel of the packet. So each channel has its own part of the send memory, and
+        the CPUs only share a QUEUE when they send for the same lane. The receive memory is for all.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -26,6 +28,7 @@
 #include "../Drivers/Timer.H"
 #include "../Network/NetDevice.h"
 #include "../Network/Network.h"
+#include "../Network/NetStack.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //NVS. Each message starts with its type and has NVS_BYTES.
@@ -40,6 +43,8 @@
 #define NVS_RNDIS				107		//There is an RNDIS message in the send memory.
 #define NVS_RNDIS_DONE			108
 #define NVS_NDIS_CONFIG			125
+#define NVS_MORE_CHANNELS		133		//Also the type of the answer.
+#define NVS_FIRST_WITH_MORE		0x50000	//The version that has it.
 
 #define NVS_BYTES				32
 #define NVS_GOOD				1
@@ -68,6 +73,8 @@ typedef struct _tag_Nvs_Message {
 
 #define OID_CURRENT_ADDRESS		0x01010102
 #define OID_PACKET_FILTER		0x0001010E
+#define OID_HASH_ABILITIES		0x00010203	//What it can do with several queues.
+#define OID_HASH_SETTINGS		0x00010204
 #define FILTER_DIRECTED			0x1
 #define FILTER_BROADCAST		0x8
 
@@ -99,6 +106,31 @@ typedef struct _tag_Rndis_Question {	//RNDIS_QUERY and RNDIS_SET.
 	uint uValue;
 } RNDISQUESTION;
 
+typedef struct _tag_Hash_Abilities {
+	uint uHeader;
+	uint uFlags;
+	uint uInterrupts;
+	uint uQueues;
+	uint uFlows;
+} HASHABILITIES;
+#define HASH_ABILITIES_HEADER	(0x88u | (2u << 8) | (sizeof(HASHABILITIES) << 16)) //Type, version and size.
+
+typedef struct _tag_Hash_Settings {
+	uint uHeader;
+	uint uFlags;
+	uint uKind;
+	uint uTableBytes;
+	uint uTableOffset;			//From the start.
+	uint uKeyBytes;
+	uint uKeyOffset;
+	uint uUnused[3];			//Which CPUs, that is for real cards.
+	uint uQueues[NET_FLOWS];	//The queue for each result of the hash.
+	byte Key[NET_KEY_BYTES];
+} HASHSETTINGS;
+#define HASH_SETTINGS_BYTES		40		//Up to uQueues.
+#define HASH_SETTINGS_HEADER	(0x89u | (2u << 8) | (HASH_SETTINGS_BYTES << 16))
+#define HASH_KIND				0x301	//"Toeplitz", of the addresses of IPv4, and with the ports for TCP.
+
 typedef struct _tag_Rndis_Answer {
 	uint uType;
 	uint uBytes;
@@ -112,8 +144,8 @@ typedef struct _tag_Rndis_Answer {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define RING_PAGES				16
-#define RECEIVE_PAGES			512		//2 MB, for about 1200 frames.
-#define SEND_PAGES				256		//1 MB, for about 170 frames.
+#define RECEIVE_PAGES			1024	//4 MB, for about 2400 frames.
+#define SEND_PAGES				512		//2 MB, for about 340 frames.
 #define RECEIVE_BYTES			(RECEIVE_PAGES * MEMORY_PAGE_SIZE)
 #define SEND_BYTES				(SEND_PAGES * MEMORY_PAGE_SIZE)
 #define MAX_SECTIONS			1024
@@ -122,6 +154,7 @@ typedef struct _tag_Rndis_Answer {
 #define QUESTION_ID				0x10000	//The id of an NVS message that has an answer of its own. A frame has the number of its section.
 #define ANSWER_TIME				3000	//Milliseconds
 #define SEND_TIME				20
+#define CHANNELS_TIME			500		//For all channels to open.
 
 #define FRAMES					4096	//Has to be a power of 2, and more than there are places in the receive memory.
 #define MAX_PLACES				1024	//In one packet.
@@ -144,26 +177,34 @@ typedef struct _tag_Received {
 	bool bLast;					//The packet is answered after this one.
 } RECEIVED;
 
-static struct _tag_Vmbus_Channel * volatile gChannel;
-static volatile uint gOpenings;			//How often the channel was opened, which starts everything again.
-static uint gSetUp;						//The value of gOpenings that the rest is for.
-static volatile bool gReady;			//The network thread wants to hear about frames.
-static WAITQUEUE gQueue;				//For the questions while it starts.
+typedef struct _tag_Queue {		//One for each channel.
+	struct _tag_Vmbus_Channel * volatile pChannel; //Stays when it is closed: another CPU can still use it, which does nothing then.
+	volatile uint uOpening;		//The value of gOpenings that the channel was opened for.
+	SPINLOCK Lock;				//For everything below, with interrupts off.
+	byte *pPacket;				//One packet of the ring.
+	RECEIVED *pFrames;			//FRAMES of them, they wait for Receive(). Only its thread takes them out.
+	uint uFirstFrame;
+	uint uFrameCount;
+	uint uFirstSection;			//Its part of the send memory.
+	uint uSections;
+	uint uNextSection;
+} QUEUE;
+
+static QUEUE gQueues[NET_MAX_LANES];
+static volatile uint gUsed;				//How many work. 0 while it starts.
+static volatile uint gOpenings;			//How often the primary channel was opened, which starts everything again.
+static volatile uint gSetUp;			//The value of gOpenings that the rest is for.
+static volatile bool gReady;			//The threads of the network want to hear about frames.
+static volatile bool gAsking;			//Somebody waits in WaitForAnswer().
+static WAITQUEUE gAnswers;				//For the questions while it starts.
 
 static byte *gReceiveMemory;
 static byte *gSendMemory;
 static uint gReceiveHandle;
 static uint gSendHandle;
-static byte *gPacket;					//One packet of the ring.
-
-static RECEIVED gFrames[FRAMES];		//They wait for Receive().
-static uint gFirstFrame;
-static uint gFrameCount;
-
-static bool gBusy[MAX_SECTIONS];
-static uint gSections;
 static uint gSectionBytes;
-static uint gNextSection;
+static uint gSections;
+static volatile bool gBusy[MAX_SECTIONS];
 
 static NVSMESSAGE gNvsAnswer;
 static bool gNvsAnswered;
@@ -174,11 +215,25 @@ static uint gRequest;
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The channel.
 
-//Takes everything from the ring: the answers free their sections, the frames wait in gFrames.
-static void TakePackets(void)
+static uint LockQueue(QUEUE *pQueue)
+{
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&pQueue->Lock);
+	return uFlags;
+}
+
+static void UnlockQueue(QUEUE *pQueue, uint uFlags)
+{
+	Spin_Release(&pQueue->Lock);
+	Irq_Restore(uFlags);
+}
+
+//Takes everything from the ring: the answers free their sections, the frames wait in pFrames. With the lock of the queue.
+static void TakePackets(QUEUE *pQueue)
 {
 	VMBUSPACKET Packet;
-	while(gFrameCount <= FRAMES - MAX_PLACES && VMBus::Receive(gChannel, gPacket, RING_PAGES * MEMORY_PAGE_SIZE, &Packet))
+	while(pQueue->uFrameCount <= FRAMES - MAX_PLACES
+		&& VMBus::Receive(pQueue->pChannel, pQueue->pPacket, RING_PAGES * MEMORY_PAGE_SIZE, &Packet))
 	{
 		if(Packet.uType == VMBUS_PACKET_ANSWER)
 		{
@@ -190,18 +245,18 @@ static void TakePackets(void)
 			{
 				const uint uBytes = Packet.uBytes - Packet.uOffset;
 				memset(&gNvsAnswer, 0, sizeof(gNvsAnswer));
-				memcpy(&gNvsAnswer, gPacket + Packet.uOffset, uBytes < sizeof(gNvsAnswer) ? uBytes : sizeof(gNvsAnswer));
+				memcpy(&gNvsAnswer, pQueue->pPacket + Packet.uOffset, uBytes < sizeof(gNvsAnswer) ? uBytes : sizeof(gNvsAnswer));
 				gNvsAnswered = true;
 			}
 		}
 		else if(Packet.uType == VMBUS_PACKET_SHARED)
 		{
-			const SHAREDPACKET *pShared = (const SHAREDPACKET *)gPacket;
+			const SHAREDPACKET *pShared = (const SHAREDPACKET *)pQueue->pPacket;
 			const uint uRoom = (Packet.uOffset > 24) ? (Packet.uOffset - 24) / sizeof(pShared->Places[0]) : 0;
 			const uint uCount = (pShared->uCount < uRoom) ? pShared->uCount : uRoom;
 			for(uint uPlace = 0; uPlace < uCount && uPlace < MAX_PLACES; uPlace++)
 			{
-				RECEIVED *pFrame = &gFrames[(gFirstFrame + gFrameCount++) & (FRAMES - 1)];
+				RECEIVED *pFrame = &pQueue->pFrames[(pQueue->uFirstFrame + pQueue->uFrameCount++) & (FRAMES - 1)];
 				pFrame->uOffset = pShared->Places[uPlace].uOffset;
 				pFrame->uBytes = pShared->Places[uPlace].uBytes;
 				pFrame->uId = Packet.uId;
@@ -239,32 +294,54 @@ static uint ReadMessage(const byte *pMessage, uint uBytes, byte *pOut)
 	return 0;
 }
 
-//The next frame, 0 if there is none.
-static uint ReceiveFrame(byte *pOut)
+//The next frame, 0 if there is none. Only the thread of the queue.
+static uint ReceiveFrame(QUEUE *pQueue, byte *pOut)
 {
 	uint uLength = 0;
-	TakePackets();
-	while(gFrameCount && !uLength)
+	while(!uLength)
 	{
-		const RECEIVED *pFrame = &gFrames[gFirstFrame];
-		//Read before the answer: after that, the place can be used again. Without space for the answer, this frame is read again later.
-		if(pFrame->uOffset < RECEIVE_BYTES && pFrame->uBytes <= RECEIVE_BYTES - pFrame->uOffset)
+		uint uFlags = LockQueue(pQueue);
+		const uint uSetUp = gSetUp;
+		if(!pQueue->uFrameCount)
 		{
-			uLength = ReadMessage(gReceiveMemory + pFrame->uOffset, pFrame->uBytes, pOut);
+			TakePackets(pQueue);
 		}
-		if(pFrame->bLast)
+		const bool bThere = (pQueue->uFrameCount > 0);
+		const RECEIVED Frame = pQueue->pFrames[pQueue->uFirstFrame];
+		UnlockQueue(pQueue, uFlags);
+		if(!bThere)
+		{
+			return 0;
+		}
+
+		//Read before the answer: after that, the place can be used again. Without space for the answer, this frame is read again later.
+		if(Frame.uOffset < RECEIVE_BYTES && Frame.uBytes <= RECEIVE_BYTES - Frame.uOffset)
+		{
+			uLength = ReadMessage(gReceiveMemory + Frame.uOffset, Frame.uBytes, pOut);
+		}
+		if(Frame.bLast)
 		{
 			NVSMESSAGE Done;
 			memset(&Done, 0, sizeof(Done));
 			Done.uType = NVS_RNDIS_DONE;
 			Done.uValues[0] = NVS_GOOD;
-			if(!VMBus::Send(gChannel, &Done, sizeof(Done), pFrame->uId, false, VMBUS_PACKET_ANSWER))
+			if(!VMBus::Send(pQueue->pChannel, &Done, sizeof(Done), Frame.uId, false, VMBUS_PACKET_ANSWER))
 			{
 				return 0;
 			}
 		}
-		gFirstFrame = (gFirstFrame + 1) & (FRAMES - 1);
-		gFrameCount--;
+		uFlags = LockQueue(pQueue);
+		const bool bSame = (gSetUp == uSetUp); //Else SetUp() has emptied the queue, or waits for this lock to do it.
+		if(bSame)
+		{
+			pQueue->uFirstFrame = (pQueue->uFirstFrame + 1) & (FRAMES - 1);
+			pQueue->uFrameCount--;
+		}
+		UnlockQueue(pQueue, uFlags);
+		if(!bSame)
+		{
+			return 0;
+		}
 	}
 	return uLength;
 }
@@ -272,29 +349,43 @@ static uint ReceiveFrame(byte *pOut)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Sending.
 
-//Waits a little if all are in use.
-static uint FindSection(void)
+//A free section, which is busy from now on. Waits a little if all are.
+static uint TakeSection(QUEUE *pQueue)
 {
 	const uint uStart = GetTickCount();
 	do
 	{
-		for(uint uTry = 0; uTry < gSections; uTry++)
+		uint uFound = NO_SECTION;
+		const uint uFlags = LockQueue(pQueue);
+		for(uint uRound = 0; uRound < 2 && uFound == NO_SECTION; uRound++)
 		{
-			const uint uSection = gNextSection;
-			gNextSection = (gNextSection + 1) % gSections;
-			if(!gBusy[uSection])
+			for(uint uTry = 0; uTry < pQueue->uSections && uFound == NO_SECTION; uTry++)
 			{
-				return uSection;
+				const uint uSection = pQueue->uFirstSection + pQueue->uNextSection;
+				pQueue->uNextSection = (pQueue->uNextSection + 1) % pQueue->uSections;
+				if(!gBusy[uSection])
+				{
+					gBusy[uSection] = true;
+					uFound = uSection;
+				}
+			}
+			if(uFound == NO_SECTION)
+			{
+				TakePackets(pQueue);
 			}
 		}
-		TakePackets();
+		UnlockQueue(pQueue, uFlags);
+		if(uFound != NO_SECTION)
+		{
+			return uFound;
+		}
 		__asm__ __volatile__ ("pause");
 	} while(GetTickCount() - uStart < SEND_TIME);
 	return NO_SECTION;
 }
 
 //Sends what is in a section.
-static bool SendSection(uint uSection, uint uKind, uint uBytes)
+static bool SendSection(QUEUE *pQueue, uint uSection, uint uKind, uint uBytes)
 {
 	NVSMESSAGE Message;
 	memset(&Message, 0, sizeof(Message));
@@ -302,8 +393,7 @@ static bool SendSection(uint uSection, uint uKind, uint uBytes)
 	Message.uValues[0] = uKind;
 	Message.uValues[1] = uSection;
 	Message.uValues[2] = uBytes;
-	gBusy[uSection] = true;
-	if(!VMBus::Send(gChannel, &Message, sizeof(Message), uSection, true))
+	if(!VMBus::Send(pQueue->pChannel, &Message, sizeof(Message), uSection, true))
 	{
 		gBusy[uSection] = false;
 		return false;
@@ -311,10 +401,16 @@ static bool SendSection(uint uSection, uint uKind, uint uBytes)
 	return true;
 }
 
-static bool SyntheticSend(const byte *pFrame, uint uLength)
+static bool SyntheticSend(const byte *pFrame, uint uLength, uint uQueue)
 {
-	const uint uSection = (gSetUp == gOpenings && gSections) ? FindSection() : NO_SECTION;
-	if(uSection == NO_SECTION || uLength > ETH_MAX_FRAME)
+	const uint uUsed = gUsed;
+	if(!uUsed || gSetUp != gOpenings || uLength > ETH_MAX_FRAME)
+	{
+		return false;
+	}
+	QUEUE *pQueue = &gQueues[uQueue % uUsed];
+	const uint uSection = TakeSection(pQueue);
+	if(uSection == NO_SECTION)
 	{
 		return false;
 	}
@@ -328,24 +424,22 @@ static bool SyntheticSend(const byte *pFrame, uint uLength)
 	pHeader->uDataBytes = uPadded;
 	memcpy(pSection + sizeof(RNDISFRAME), pFrame, uLength);
 	memset(pSection + sizeof(RNDISFRAME) + uLength, 0, uPadded - uLength);
-	return SendSection(uSection, NVS_RNDIS_FRAME, pHeader->uBytes);
+	return SendSection(pQueue, uSection, NVS_RNDIS_FRAME, pHeader->uBytes);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The start: questions, each one after the answer to the one before.
 
-//Reads what arrives until *pAnswered. Frames that come so early are lost.
+//Reads what arrives in the primary channel until *pAnswered. Frames that come so early are lost.
 static bool WaitForAnswer(const bool *pAnswered)
 {
+	QUEUE *pQueue = &gQueues[0];
 	const uint uStart = GetTickCount();
 	for(;;)
 	{
-		const uint uSeen = gQueue.uGeneration;
-		(void)VMBus::AllowInterrupts(gChannel, true);
-		while(TakePackets(), gFrameCount)
-		{
-			(void)ReceiveFrame(NULL);
-		}
+		const uint uSeen = gAnswers.uGeneration;
+		(void)VMBus::AllowInterrupts(pQueue->pChannel, true);
+		(void)ReceiveFrame(pQueue, NULL); //All of them, without a place to put them.
 		if(*pAnswered)
 		{
 			return true;
@@ -354,7 +448,7 @@ static bool WaitForAnswer(const bool *pAnswered)
 		{
 			return false;
 		}
-		(void)Scheduler::Wait(&gQueue, uSeen, 100, false);
+		(void)Scheduler::Wait(&gAnswers, uSeen, 100, false);
 	}
 }
 
@@ -362,21 +456,50 @@ static bool WaitForAnswer(const bool *pAnswered)
 static bool AskNvs(const NVSMESSAGE *pMessage, uint uAnswer)
 {
 	gNvsAnswered = false;
-	return VMBus::Send(gChannel, pMessage, sizeof(NVSMESSAGE), QUESTION_ID, true) && WaitForAnswer(&gNvsAnswered)
+	return VMBus::Send(gQueues[0].pChannel, pMessage, sizeof(NVSMESSAGE), QUESTION_ID, true) && WaitForAnswer(&gNvsAnswered)
 		&& gNvsAnswer.uType == uAnswer;
 }
 
 static bool AskRndis(const void *pMessage, uint uBytes)
 {
-	const uint uSection = FindSection();
+	const uint uSection = TakeSection(&gQueues[0]);
 	if(uSection == NO_SECTION)
 	{
 		return false;
 	}
 	memcpy(gSendMemory + uSection * gSectionBytes, pMessage, uBytes);
 	gRndisAnswered = false;
-	return SendSection(uSection, NVS_RNDIS_CONTROL, uBytes) && WaitForAnswer(&gRndisAnswered)
+	return SendSection(&gQueues[0], uSection, NVS_RNDIS_CONTROL, uBytes) && WaitForAnswer(&gRndisAnswered)
 		&& gRndisAnswer.uType == (*(const uint *)pMessage | RNDIS_ANSWER) && gRndisAnswer.uStatus == 0;
+}
+
+//Reads or sets a value of the adapter, uType is RNDIS_QUERY or RNDIS_SET. The answer is in gRndisAnswer.
+static bool AskValue(uint uType, uint uOid, const void *pValue, uint uBytes)
+{
+	const uint uQuestionBytes = sizeof(RNDISQUESTION) - sizeof(uint);
+	byte Message[sizeof(RNDISQUESTION) + sizeof(HASHSETTINGS)];
+	if(uBytes > sizeof(HASHSETTINGS))
+	{
+		return false;
+	}
+	RNDISQUESTION *pQuestion = (RNDISQUESTION *)Message;
+	pQuestion->uType = uType;
+	pQuestion->uBytes = uQuestionBytes + uBytes;
+	pQuestion->uRequest = ++gRequest;
+	pQuestion->uOid = uOid;
+	pQuestion->uValueBytes = uBytes;
+	pQuestion->uValueOffset = uQuestionBytes - RNDIS_OFFSET_BASE;
+	pQuestion->uHandle = 0;
+	memcpy(Message + uQuestionBytes, pValue, uBytes);
+	return AskRndis(Message, uQuestionBytes + uBytes);
+}
+
+//The value that RNDIS_QUERY got, NULL if it is shorter than this.
+static const byte *AnsweredValue(uint uBytes)
+{
+	const uint uOffset = gRndisAnswer.uValueOffset;
+	const bool bThere = gRndisAnswer.uValueBytes >= uBytes && uOffset <= sizeof(gRndisAnswer) - RNDIS_OFFSET_BASE - uBytes;
+	return bThere ? (const byte *)&gRndisAnswer + RNDIS_OFFSET_BASE + uOffset : NULL;
 }
 
 //Agrees on a version. Returns it, 0 if there is none.
@@ -395,6 +518,17 @@ static uint AskVersion(void)
 		}
 	}
 	return 0;
+}
+
+//Gives each queue a part of the send memory. Only while none of it is busy.
+static void ShareSections(uint uQueues)
+{
+	for(uint uQueue = 0; uQueue < uQueues; uQueue++)
+	{
+		gQueues[uQueue].uSections = gSections / uQueues;
+		gQueues[uQueue].uFirstSection = uQueue * gQueues[uQueue].uSections;
+		gQueues[uQueue].uNextSection = 0;
+	}
 }
 
 //Says where the memory is that Opened() has shared.
@@ -423,17 +557,92 @@ static bool AskMemory(void)
 	}
 	gSections = SEND_BYTES / gSectionBytes;
 	gSections = (gSections > MAX_SECTIONS) ? MAX_SECTIONS : gSections;
+	ShareSections(1);
 	return true;
+}
+
+//How many channels have opened, without a gap.
+static uint CountChannels(uint uWanted)
+{
+	uint uCount = 1;
+	while(uCount < uWanted && gQueues[uCount].uOpening == gOpenings)
+	{
+		uCount++;
+	}
+	return uCount;
+}
+
+//Asks for one channel for each lane, and says which frames go to which. Returns how many there are, 1 if it did not work.
+static uint AskChannels(void)
+{
+	HASHABILITIES Abilities;
+	memset(&Abilities, 0, sizeof(Abilities));
+	Abilities.uHeader = HASH_ABILITIES_HEADER;
+	uint uWanted = NetStack::uLanes;
+	if(uWanted < 2 || !AskValue(RNDIS_QUERY, OID_HASH_ABILITIES, &Abilities, sizeof(Abilities)))
+	{
+		return 1;
+	}
+	const HASHABILITIES *pAnswer = (const HASHABILITIES *)AnsweredValue(sizeof(uint) * 4);
+	if(!pAnswer || pAnswer->uQueues < 2)
+	{
+		return 1;
+	}
+	uWanted = (pAnswer->uQueues < uWanted) ? pAnswer->uQueues : uWanted;
+
+	NVSMESSAGE More;
+	memset(&More, 0, sizeof(More));
+	More.uType = NVS_MORE_CHANNELS;
+	More.uValues[0] = 1; //Make them.
+	More.uValues[1] = uWanted - 1;
+	if(!AskNvs(&More, NVS_MORE_CHANNELS) || gNvsAnswer.uValues[0] != NVS_GOOD)
+	{
+		return 1;
+	}
+	uWanted = (gNvsAnswer.uValues[1] + 1 < uWanted) ? gNvsAnswer.uValues[1] + 1 : uWanted;
+	const uint uStart = GetTickCount();
+	for(;;)
+	{
+		const uint uSeen = gAnswers.uGeneration;
+		if(CountChannels(uWanted) == uWanted || GetTickCount() - uStart >= CHANNELS_TIME)
+		{
+			break;
+		}
+		(void)Scheduler::Wait(&gAnswers, uSeen, 100, false);
+	}
+
+	const uint uQueues = CountChannels(uWanted);
+	static HASHSETTINGS Settings;
+	memset(&Settings, 0, sizeof(Settings));
+	Settings.uHeader = HASH_SETTINGS_HEADER;
+	Settings.uKind = HASH_KIND;
+	Settings.uTableBytes = sizeof(Settings.uQueues);
+	Settings.uTableOffset = HASH_SETTINGS_BYTES;
+	Settings.uKeyBytes = NET_KEY_BYTES;
+	Settings.uKeyOffset = HASH_SETTINGS_BYTES + sizeof(Settings.uQueues);
+	for(uint uFlow = 0; uFlow < NET_FLOWS; uFlow++)
+	{
+		Settings.uQueues[uFlow] = (uFlow % NetStack::uLanes) % uQueues; //See FlowLane().
+	}
+	memcpy(Settings.Key, gFlowKey, NET_KEY_BYTES);
+	return AskValue(RNDIS_SET, OID_HASH_SETTINGS, &Settings, sizeof(Settings)) ? uQueues : 1;
 }
 
 //All questions, in the order that Hyper-V wants. Returns what went wrong, NULL if nothing did.
 static const char *SetUp(byte *pMac)
 {
+	gUsed = 0;
 	gSetUp = gOpenings;
-	gFrameCount = 0;
 	gSections = 0;
-	gNextSection = 0;
-	memset(gBusy, 0, sizeof(gBusy));
+	memset((void *)gBusy, 0, sizeof(gBusy));
+	for(uint uQueue = 0; uQueue < NET_MAX_LANES; uQueue++)
+	{
+		QUEUE *pQueue = &gQueues[uQueue];
+		const uint uFlags = LockQueue(pQueue);
+		pQueue->uFirstFrame = 0;
+		pQueue->uFrameCount = 0;
+		UnlockQueue(pQueue, uFlags);
+	}
 
 	const uint uVersion = AskVersion();
 	if(!uVersion)
@@ -444,12 +653,12 @@ static const char *SetUp(byte *pMac)
 	memset(&Message, 0, sizeof(Message));
 	Message.uType = NVS_NDIS_CONFIG;
 	Message.uValues[0] = ETH_MAX_FRAME;
-	(void)VMBus::Send(gChannel, &Message, sizeof(Message), 0, false);
+	(void)VMBus::Send(gQueues[0].pChannel, &Message, sizeof(Message), 0, false);
 	memset(&Message, 0, sizeof(Message));
 	Message.uType = NVS_NDIS_VERSION;
 	Message.uValues[0] = 6;
 	Message.uValues[1] = (uVersion > 0x40000) ? 30 : 1;
-	(void)VMBus::Send(gChannel, &Message, sizeof(Message), 0, false);
+	(void)VMBus::Send(gQueues[0].pChannel, &Message, sizeof(Message), 0, false);
 	if(!AskMemory())
 	{
 		return "the memory";
@@ -460,46 +669,60 @@ static const char *SetUp(byte *pMac)
 	{
 		return "RNDIS";
 	}
-	const uint uQuestionBytes = sizeof(RNDISQUESTION) - sizeof(uint);
-	const RNDISQUESTION Address = { RNDIS_QUERY, uQuestionBytes, ++gRequest, OID_CURRENT_ADDRESS, 0, uQuestionBytes - RNDIS_OFFSET_BASE, 0, 0 };
-	if(!AskRndis(&Address, uQuestionBytes) || gRndisAnswer.uValueBytes < 6
-		|| gRndisAnswer.uValueOffset + RNDIS_OFFSET_BASE > sizeof(gRndisAnswer) - 6)
+	const byte uNoValue[6] = { 0 };
+	if(!AskValue(RNDIS_QUERY, OID_CURRENT_ADDRESS, uNoValue, 0) || !AnsweredValue(6))
 	{
 		return "its address";
 	}
-	memcpy(pMac, (const byte *)&gRndisAnswer + RNDIS_OFFSET_BASE + gRndisAnswer.uValueOffset, 6);
+	memcpy(pMac, AnsweredValue(6), 6);
 
-	const RNDISQUESTION Filter = { RNDIS_SET, sizeof(RNDISQUESTION), ++gRequest, OID_PACKET_FILTER, sizeof(uint),
-		uQuestionBytes - RNDIS_OFFSET_BASE, 0, FILTER_DIRECTED | FILTER_BROADCAST };
-	return AskRndis(&Filter, sizeof(Filter)) ? NULL : "the filter";
+	const uint uQueues = (uVersion >= NVS_FIRST_WITH_MORE) ? AskChannels() : 1;
+	const uint uFilter = FILTER_DIRECTED | FILTER_BROADCAST;
+	if(!AskValue(RNDIS_SET, OID_PACKET_FILTER, &uFilter, sizeof(uFilter)))
+	{
+		return "the filter";
+	}
+	ShareSections(uQueues);
+	gUsed = uQueues;
+	Serial->Log("Network: %u channel%s", uQueues, (uQueues == 1) ? "" : "s");
+	return NULL;
+}
+
+//The same, while others know that somebody waits for the answers.
+static const char *Start(byte *pMac)
+{
+	gAsking = true;
+	const char *sWrong = SetUp(pMac);
+	gAsking = false;
+	return sWrong;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //For Network.cpp.
 
-static uint SyntheticReceive(byte *pOut)
+static uint SyntheticReceive(byte *pOut, uint uQueue)
 {
-	if(gSetUp != gOpenings)
+	if(gSetUp != gOpenings && uQueue == 0)
 	{
 		//The adapter was taken away and is back.
 		byte uMac[6];
-		const char *sWrong = SetUp(uMac);
+		const char *sWrong = Start(uMac);
 		Serial->Log("Network: the adapter is back%s%s", sWrong ? ", but it did not answer about " : "", sWrong ? sWrong : "");
 	}
-	return ReceiveFrame(pOut);
+	return (uQueue < gUsed) ? ReceiveFrame(&gQueues[uQueue], pOut) : 0;
 }
 
-static void SyntheticEnableInterrupts(void)
+static void SyntheticEnableInterrupts(uint uQueue)
 {
-	if(VMBus::AllowInterrupts(gChannel, true) || gFrameCount)
+	if(uQueue < gUsed && (VMBus::AllowInterrupts(gQueues[uQueue].pChannel, true) || gQueues[uQueue].uFrameCount))
 	{
-		Network::Interrupt();
+		Network::Interrupt(uQueue);
 	}
 }
 
-static void SyntheticDisableInterrupts(void)
+static void SyntheticDisableInterrupts(uint uQueue)
 {
-	(void)VMBus::AllowInterrupts(gChannel, false);
+	(void)VMBus::AllowInterrupts(gQueues[uQueue].pChannel, false);
 }
 
 bool Synthetic_Probe(NETDEVICE *pDevice)
@@ -511,10 +734,10 @@ bool Synthetic_Probe(NETDEVICE *pDevice)
 	const uint uStart = GetTickCount();
 	while(!gOpenings && GetTickCount() - uStart < ANSWER_TIME)
 	{
-		const uint uSeen = gQueue.uGeneration;
+		const uint uSeen = gAnswers.uGeneration;
 		if(!gOpenings)
 		{
-			(void)Scheduler::Wait(&gQueue, uSeen, 100, false);
+			(void)Scheduler::Wait(&gAnswers, uSeen, 100, false);
 		}
 	}
 	if(!gOpenings)
@@ -522,7 +745,7 @@ bool Synthetic_Probe(NETDEVICE *pDevice)
 		Serial->Log("Network: the adapter of Hyper-V could not be opened");
 		return false;
 	}
-	const char *sWrong = SetUp(pDevice->uMac);
+	const char *sWrong = Start(pDevice->uMac);
 	if(sWrong)
 	{
 		Serial->Log("Network: the adapter of Hyper-V did not answer about %s", sWrong);
@@ -531,6 +754,8 @@ bool Synthetic_Probe(NETDEVICE *pDevice)
 	pDevice->sName = "Hyper-V Network Adapter";
 	pDevice->uIrq = NO_IRQ;
 	pDevice->bOwnInterrupts = true;
+	pDevice->bParallel = true;
+	pDevice->uQueues = NetStack::uLanes; //Those without a channel have no frames.
 	pDevice->EnableInterrupts = SyntheticEnableInterrupts;
 	pDevice->DisableInterrupts = SyntheticDisableInterrupts;
 	pDevice->Send = SyntheticSend;
@@ -544,44 +769,70 @@ bool Synthetic_Probe(NETDEVICE *pDevice)
 
 static void Arrived(struct _tag_Vmbus_Channel *pChannel);
 
+//Memory for what waits in a queue, once. False if there is none.
+static bool PrepareQueue(QUEUE *pQueue)
+{
+	pQueue->pPacket = pQueue->pPacket ? pQueue->pPacket : (byte *)malloc(RING_PAGES * MEMORY_PAGE_SIZE);
+	pQueue->pFrames = pQueue->pFrames ? pQueue->pFrames : (RECEIVED *)calloc(FRAMES, sizeof(RECEIVED));
+	return pQueue->pPacket && pQueue->pFrames;
+}
+
 //By the thread of the VMBus. The questions come later, by whoever uses the adapter.
 static void Opened(struct _tag_Vmbus_Channel *pChannel)
 {
+	const uint uNumber = VMBus::Number(pChannel);
+	QUEUE *pQueue = &gQueues[uNumber];
+	const bool bMemory = PrepareQueue(pQueue);
+	if(uNumber > 0)
+	{
+		if(bMemory)
+		{
+			pQueue->pChannel = pChannel;
+			pQueue->uOpening = gOpenings;
+		}
+		Scheduler::WakeAll(&gAnswers);
+		return;
+	}
+
 	if(!gReceiveMemory)
 	{
-		gPacket = (byte *)malloc(RING_PAGES * MEMORY_PAGE_SIZE);
-		gSendMemory = (byte *)Mem->AllocPages(SEND_PAGES, 0);
-		gReceiveMemory = (gPacket && gSendMemory) ? (byte *)Mem->AllocPages(RECEIVE_PAGES, 0) : NULL;
+		gSendMemory = gSendMemory ? gSendMemory : (byte *)Mem->AllocPages(SEND_PAGES, 0);
+		gReceiveMemory = gSendMemory ? (byte *)Mem->AllocPages(RECEIVE_PAGES, 0) : NULL;
 	}
-	if(gReceiveMemory)
+	if(gReceiveMemory && bMemory)
 	{
 		gReceiveHandle = VMBus::Share(pChannel, gReceiveMemory, RECEIVE_PAGES);
 		gSendHandle = gReceiveHandle ? VMBus::Share(pChannel, gSendMemory, SEND_PAGES) : 0;
 	}
-	if(!gReceiveMemory || !gSendHandle)
+	if(!gReceiveMemory || !bMemory || !gSendHandle)
 	{
 		Serial->Log("Network: no memory for the adapter of Hyper-V");
 		return;
 	}
-	gChannel = pChannel;
-	gOpenings++;
+	gUsed = 0;
+	pQueue->pChannel = pChannel;
+	gOpenings++; //The other channels are asked for again.
 	Arrived(pChannel);
 }
 
-//In the interrupt.
+//In the interrupt, on the CPU of the channel.
 static void Arrived(struct _tag_Vmbus_Channel *pChannel)
 {
-	Scheduler::WakeAll(&gQueue);
-	if(gReady)
+	if(gAsking || !gReady)
 	{
-		Network::Interrupt();
+		Scheduler::WakeAll(&gAnswers);
+	}
+	const uint uNumber = VMBus::Number(pChannel);
+	if(gReady && gQueues[uNumber].pChannel)
+	{
+		Network::Interrupt(uNumber);
 	}
 }
 
 //f8615163-df3e-46c5-913f-f2d2f965ed0e
 const VMBUSSERVICE gNetworkService = { "Network",
 	{ 0x63, 0x51, 0x61, 0xF8, 0x3E, 0xDF, 0xC5, 0x46, 0x91, 0x3F, 0xF2, 0xD2, 0xF9, 0x65, 0xED, 0x0E },
-	false, Opened, NULL, Arrived, RING_PAGES };
+	false, Opened, NULL, Arrived, RING_PAGES, NET_MAX_LANES - 1 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

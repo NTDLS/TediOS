@@ -11,6 +11,7 @@
 
 #include "VMBus.h"
 
+#include "../Core/GDT.H"
 #include "../Core/IRQ.H"
 #include "../Core/MemoryManager.h"
 #include "../Core/Paging.H"
@@ -102,7 +103,9 @@ typedef struct _tag_Msg_Offer {
 	uint uReserved;
 	byte uKind[16];					//VMBUSSERVICE.uType
 	byte uInstance[16];
-	byte uSkipped[144];
+	byte uSkipped[140];
+	ushort uNumber;					//0 for the primary channel of the device.
+	ushort uReserved2;
 	uint uChannel;
 	byte uMonitor[4];
 	uint uConnection;				//For CALL_SIGNAL_EVENT.
@@ -212,6 +215,7 @@ typedef struct _tag_Vmbus_Channel {
 	volatile bool bOpen;
 	volatile bool bPending;			//Something arrived, for the thread.
 	bool bFailed;					//It is not tried again.
+	uint uNumber;					//0 for the primary channel, see VMBus::Number().
 	uint uChannel;
 	uint uConnection;
 	uint uHandle;
@@ -222,13 +226,16 @@ typedef struct _tag_Vmbus_Channel {
 	SPINLOCK Lock;					//For the rings and bOpen, with interrupts off. Any CPU can send.
 } VMBUSCHANNEL;
 
-static VMBUSCHANNEL gChannels[] = {
-	{ &gHeartbeatService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL },
-	{ &gShutdownService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL },
-	{ &gMouseService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL },
-	{ &gNetworkService, true, false, false, false, false, 0, 0, 0, NULL, NULL, NULL }
+//First the primary channel of each service. The rest is for more channels, and gets its service when one is offered.
+#define PRIMARY_CHANNELS		4
+#define MORE_CHANNELS			15
+#define CHANNELS				(PRIMARY_CHANNELS + MORE_CHANNELS)
+static VMBUSCHANNEL gChannels[CHANNELS] = {
+	{ &gHeartbeatService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gShutdownService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gMouseService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gNetworkService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL }
 };
-#define CHANNELS				(sizeof(gChannels) / sizeof(gChannels[0]))
 
 #define VMBUS_STACK_SIZE		8192
 #define ANSWER_TIME				5000	//Milliseconds
@@ -238,8 +245,8 @@ static const uint gVersions[] = { 0x40000, 0x30000, 0x20004 };
 
 static byte *gCallPage;
 static POSTINPUT *gPostInput;
-static byte *gMessagePage;
-static byte *gEventPage;
+static byte *gCpuPages;				//For each CPU one for messages and one for events, see MessagePage().
+static uint gCpuNumbers[MAX_CPUS];	//What Hyper-V calls them.
 static uint gVector;				//Of the interrupt.
 static WAITQUEUE gBusQueue;
 static uint gNextHandle = 0xE1E10;
@@ -258,6 +265,17 @@ static ui64 ReadMsr(uint uRegister)
 static void WriteMsr(uint uRegister, ui64 uValue)
 {
 	__asm__ __volatile__ ("wrmsr" : : "a" ((uint)uValue), "d" ((uint)(uValue >> 32)), "c" (uRegister) : "memory");
+}
+
+//The memory where messages and events of a CPU arrive.
+static byte *MessagePage(uint uCpu)
+{
+	return gCpuPages + uCpu * 2 * MEMORY_PAGE_SIZE;
+}
+
+static byte *EventPage(uint uCpu)
+{
+	return MessagePage(uCpu) + MEMORY_PAGE_SIZE;
 }
 
 static void MemoryFence(void)
@@ -336,24 +354,50 @@ static void StopChannel(VMBUSCHANNEL *pChannel)
 	UnlockChannel(pChannel, uFlags);
 }
 
+//Keeps an offer in the channel that is for it, if there is one.
+static void TakeOffer(const MSGOFFER *pOffer)
+{
+	for(uint uIndex = 0; uIndex < PRIMARY_CHANNELS; uIndex++)
+	{
+		VMBUSCHANNEL *pChannel = &gChannels[uIndex];
+		const VMBUSSERVICE *pService = pChannel->pService;
+		if(memcmp((void *)pService->uType, (void *)pOffer->uKind, sizeof(pOffer->uKind)) != 0)
+		{
+			continue;
+		}
+		if(pOffer->uNumber > 0)
+		{
+			pChannel = NULL;
+			for(uint uMore = PRIMARY_CHANNELS; uMore < CHANNELS && !pChannel && pOffer->uNumber <= pService->uMoreChannels; uMore++)
+			{
+				pChannel = gChannels[uMore].bOffered ? NULL : &gChannels[uMore];
+			}
+			if(!pChannel)
+			{
+				return;
+			}
+			pChannel->pService = pService;
+			pChannel->uNumber = pOffer->uNumber;
+			pChannel->bWanted = true;
+		}
+		if(!pChannel->bOffered)
+		{
+			pChannel->uChannel = pOffer->uChannel;
+			pChannel->uConnection = pOffer->uConnection;
+			pChannel->bFailed = false;
+			pChannel->bOffered = true;
+		}
+		return;
+	}
+}
+
 //The messages that nobody waits for.
 static void HandleMessage(const byte *pMessage)
 {
 	const uint uType = *(const uint *)pMessage;
 	if(uType == MSG_OFFER)
 	{
-		const MSGOFFER *pOffer = (const MSGOFFER *)pMessage;
-		for(uint uIndex = 0; uIndex < CHANNELS; uIndex++)
-		{
-			VMBUSCHANNEL *pChannel = &gChannels[uIndex];
-			if(!pChannel->bOffered && memcmp((void *)pChannel->pService->uType, (void *)pOffer->uKind, sizeof(pOffer->uKind)) == 0)
-			{
-				pChannel->uChannel = pOffer->uChannel;
-				pChannel->uConnection = pOffer->uConnection;
-				pChannel->bFailed = false;
-				pChannel->bOffered = true;
-			}
-		}
+		TakeOffer((const MSGOFFER *)pMessage);
 	}
 	else if(uType == MSG_RESCIND)
 	{
@@ -361,7 +405,10 @@ static void HandleMessage(const byte *pMessage)
 		VMBUSCHANNEL *pChannel = FindChannel(Released.uChannel);
 		if(pChannel)
 		{
-			Serial->Log("VMBus: %s is gone", pChannel->pService->sName);
+			if(pChannel->uNumber == 0)
+			{
+				Serial->Log("VMBus: %s is gone", pChannel->pService->sName);
+			}
 			StopChannel(pChannel);
 			pChannel->bOffered = false;
 		}
@@ -372,7 +419,7 @@ static void HandleMessage(const byte *pMessage)
 //Takes the message that waits. Returns false if there is none.
 static bool TakeMessage(byte *pOut)
 {
-	MESSAGESLOT *pSlot = (MESSAGESLOT *)gMessagePage + VMBUS_SOURCE;
+	MESSAGESLOT *pSlot = (MESSAGESLOT *)MessagePage(0) + VMBUS_SOURCE;
 	if(pSlot->uType == 0)
 	{
 		return false;
@@ -646,7 +693,7 @@ static void OpenChannel(VMBUSCHANNEL *pChannel)
 		Open.uChannel = pChannel->uChannel;
 		Open.uOpenId = pChannel->uChannel;
 		Open.uHandle = pChannel->uHandle;
-		Open.uCpu = (uint)ReadMsr(MSR_VP_INDEX);
+		Open.uCpu = gCpuNumbers[pChannel->uNumber % Scheduler::CpuCount()];
 		Open.uReceivePage = (uint)((byte *)pChannel->pReceive - (byte *)pChannel->pSend) / MEMORY_PAGE_SIZE;
 		ui64 Answer[MESSAGE_MAX_BYTES / 8];
 		bGood = PostMessage(&Open, sizeof(Open)) && WaitForAnswer(MSG_OPENED, pChannel->uChannel, (byte *)Answer)
@@ -656,7 +703,10 @@ static void OpenChannel(VMBUSCHANNEL *pChannel)
 			UnshareMemory(pChannel);
 		}
 	}
-	Serial->Log("VMBus: %s %s", pChannel->pService->sName, bGood ? "connected" : "could not be connected");
+	if(pChannel->uNumber == 0 || !bGood)
+	{
+		Serial->Log("VMBus: %s %s", pChannel->pService->sName, bGood ? "connected" : "could not be connected");
+	}
 	pChannel->bFailed = !bGood;
 	pChannel->bPending = bGood && !pChannel->pService->Arrived; //What came before we knew that it is open.
 	pChannel->bOpen = bGood;
@@ -666,18 +716,34 @@ static void OpenChannel(VMBUSCHANNEL *pChannel)
 	}
 }
 
+//With a primary channel, the others of the device are closed first. Hyper-V takes their offers back then, and makes new ones when the driver
+//	asks again, so these are not opened again.
 static void CloseChannel(VMBUSCHANNEL *pChannel)
 {
+	for(uint uMore = PRIMARY_CHANNELS; uMore < CHANNELS && pChannel->uNumber == 0; uMore++)
+	{
+		if(gChannels[uMore].bOffered && gChannels[uMore].pService == pChannel->pService)
+		{
+			gChannels[uMore].bFailed = true;
+			if(gChannels[uMore].bOpen)
+			{
+				CloseChannel(&gChannels[uMore]);
+			}
+		}
+	}
 	StopChannel(pChannel);
 	const MSGSIMPLE Close = { MSG_CLOSE, 0, pChannel->uChannel };
 	(void)PostMessage(&Close, sizeof(Close));
 	UnshareMemory(pChannel);
-	Serial->Log("VMBus: %s disconnected", pChannel->pService->sName);
+	if(pChannel->uNumber == 0)
+	{
+		Serial->Log("VMBus: %s disconnected", pChannel->pService->sName);
+	}
 }
 
 void VMBus::SetWanted(const VMBUSSERVICE *pService, bool bWanted)
 {
-	for(uint uIndex = 0; uIndex < CHANNELS; uIndex++)
+	for(uint uIndex = 0; uIndex < PRIMARY_CHANNELS; uIndex++)
 	{
 		if(gChannels[uIndex].pService == pService && gChannels[uIndex].bWanted != bWanted)
 		{
@@ -691,9 +757,10 @@ void VMBus::SetWanted(const VMBUSSERVICE *pService, bool bWanted)
 
 static void BusInterrupt(struct regs *r)
 {
-	bool bWake = ((MESSAGESLOT *)gMessagePage + VMBUS_SOURCE)->uType != 0;
+	const uint uCpu = Scheduler::Cpu()->uIndex;
+	bool bWake = ((MESSAGESLOT *)MessagePage(uCpu) + VMBUS_SOURCE)->uType != 0;
 
-	volatile uint *pEvents = (volatile uint *)gEventPage + VMBUS_SOURCE * EVENT_WORDS;
+	volatile uint *pEvents = (volatile uint *)EventPage(uCpu) + VMBUS_SOURCE * EVENT_WORDS;
 	for(uint uWord = 0; uWord < EVENT_WORDS; uWord++)
 	{
 		if(!pEvents[uWord])
@@ -742,7 +809,7 @@ static bool Connect(void)
 		memset(&Message, 0, sizeof(Message));
 		Message.uType = MSG_CONNECT;
 		Message.uVersion = gVersions[uIndex];
-		Message.uCpu = (uint)ReadMsr(MSR_VP_INDEX);
+		Message.uCpu = gCpuNumbers[0];
 		Message.uInterruptPage = PointerToPhysical(pPages);
 		Message.uMonitorPages[0] = PointerToPhysical(pPages + MEMORY_PAGE_SIZE);
 		Message.uMonitorPages[1] = PointerToPhysical(pPages + 2 * MEMORY_PAGE_SIZE);
@@ -794,8 +861,8 @@ static void ServeChannel(VMBUSCHANNEL *pChannel)
 
 static void BusThread(void *pArgument)
 {
-	//The registers for messages and events are of one CPU, and Initialize() set up those of the first one. There the interrupt arrives too, so
-	//	turning interrupts off keeps it out.
+	//The messages come to the first CPU, and the register that asks for the next one is of that CPU. The channels with bInInterrupt interrupt
+	//	there too, so turning interrupts off keeps them out.
 	Scheduler::PinToFirstCpu();
 	const bool bConnected = Connect();
 	gSettled = true;
@@ -834,7 +901,7 @@ bool VMBus::WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout)
 			(void)Scheduler::Wait(&gBusQueue, uSeen, 10, false);
 		}
 	}
-	for(uint uIndex = 0; gStarted && uIndex < CHANNELS; uIndex++)
+	for(uint uIndex = 0; gStarted && uIndex < PRIMARY_CHANNELS; uIndex++)
 	{
 		if(gChannels[uIndex].pService == pService)
 		{
@@ -845,6 +912,22 @@ bool VMBus::WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint VMBus::Number(const VMBUSCHANNEL *pChannel)
+{
+	return pChannel->uNumber;
+}
+
+//The registers of the CPU that runs this: where messages and events arrive, and with which interrupt.
+static void SetUpCpu(void)
+{
+	const uint uCpu = Scheduler::Cpu()->uIndex;
+	gCpuNumbers[uCpu] = (uint)ReadMsr(MSR_VP_INDEX);
+	WriteMsr(MSR_MESSAGE_PAGE, PointerToPhysical(MessagePage(uCpu)) | MSR_ENABLE);
+	WriteMsr(MSR_EVENT_PAGE, PointerToPhysical(EventPage(uCpu)) | MSR_ENABLE);
+	WriteMsr(MSR_INTERRUPT_0 + VMBUS_SOURCE, gVector); //The other bits would mask it, or end the interrupt by itself.
+	WriteMsr(MSR_SYNIC_CONTROL, ReadMsr(MSR_SYNIC_CONTROL) | MSR_ENABLE);
+}
 
 bool VMBus::Initialize(BootStatusMsg bootStatusMsg)
 {
@@ -859,16 +942,16 @@ bool VMBus::Initialize(BootStatusMsg bootStatusMsg)
 		return false;
 	}
 
-	byte *pPages = (byte *)Mem->AllocPages(4, 0);
+	byte *pPages = (byte *)Mem->AllocPages(2 + 2 * Scheduler::CpuCount(), 0);
 	if(!pPages)
 	{
         bootStatusMsg(BMS_FAIL, "Failed to allocate memory for VMBus.");
 		return false;
 	}
+	memset(pPages, 0, (2 + 2 * Scheduler::CpuCount()) * MEMORY_PAGE_SIZE);
 	gCallPage = pPages;
 	gPostInput = (POSTINPUT *)(pPages + MEMORY_PAGE_SIZE);
-	gMessagePage = pPages + 2 * MEMORY_PAGE_SIZE;
-	gEventPage = pPages + 3 * MEMORY_PAGE_SIZE;
+	gCpuPages = pPages + 2 * MEMORY_PAGE_SIZE;
 
 	gVector = IRQ_AllocateVector("VMBus", BusInterrupt, false);
 	if(!gVector)
@@ -887,10 +970,8 @@ bool VMBus::Initialize(BootStatusMsg bootStatusMsg)
 		Scheduler::UnpinFromFirstCpu();
 		return false;
 	}
-	WriteMsr(MSR_MESSAGE_PAGE, PointerToPhysical(gMessagePage) | MSR_ENABLE);
-	WriteMsr(MSR_EVENT_PAGE, PointerToPhysical(gEventPage) | MSR_ENABLE);
-	WriteMsr(MSR_INTERRUPT_0 + VMBUS_SOURCE, gVector); //The other bits would mask it, or end the interrupt by itself.
-	WriteMsr(MSR_SYNIC_CONTROL, ReadMsr(MSR_SYNIC_CONTROL) | MSR_ENABLE);
+	SetUpCpu();
+	Smp::RunOnOthers(SetUpCpu);
 	Scheduler::UnpinFromFirstCpu();
 
 	gStarted = Scheduler::CreateThread("VMBus", BusThread, NULL, VMBUS_STACK_SIZE) != NULL;

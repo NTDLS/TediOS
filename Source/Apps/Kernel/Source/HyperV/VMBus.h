@@ -9,8 +9,12 @@
         in gChannels in VMBus.cpp. A channel is memory that both sides can see, with a ring for each direction. Packets go
         through the rings, and an interrupt says that there is something in one.
 
+    A device with a lot to do can have more channels, which it offers when its driver asks for them. Each one interrupts another CPU. The
+        first one is the "primary" channel, the others have a number from 1 on.
+
     Two things go around the channels. "Messages" find the devices and open the channels. "Events" say which channels have
-        something to read. Both arrive in memory that Hyper-V was told about, with an interrupt of the first CPU.
+        something to read. Both arrive in memory that Hyper-V was told about, with an interrupt. Each CPU has such memory. The messages come
+        to the first CPU, and the events of a channel to the CPU that it was opened for.
 
     The thread "VMBus" does the messages and reads most channels. A channel with bInInterrupt is read by the interrupt itself,
         for what must not wait, like the mouse.
@@ -37,6 +41,7 @@ typedef struct _tag_Vmbus_Service {
 	//For a device with many packets, instead of Received(): the interrupt only calls this, and the driver takes them with VMBus::Receive().
 	void (*Arrived)(struct _tag_Vmbus_Channel *pChannel);
 	uint uRingPages;			//The memory of the ring for each direction. 0 is enough for a few packets at a time.
+	uint uMoreChannels;			//How many it can have besides the primary one. Opened() and Arrived() are called for each.
 } VMBUSSERVICE;
 
 #define VMBUS_PACKET_DATA		6
@@ -65,6 +70,9 @@ namespace VMBus {
 	//Lets Hyper-V use memory of whole pages, until the channel is closed. Returns the number that the device knows it by, 0 if it failed.
 	//	Only in Opened().
 	uint Share(struct _tag_Vmbus_Channel *pChannel, const void *pMemory, uint uPages);
+
+	//0 for the primary channel of a device, and the number of the others.
+	uint Number(const struct _tag_Vmbus_Channel *pChannel);
 
 	//Waits until it is known which devices there are. True if this is one of them.
 	bool WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout);
