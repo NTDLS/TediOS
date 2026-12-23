@@ -72,6 +72,7 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 | `Packets` | Messages over TCP | [Packets](../Libraries/Packets.md) |
 | `SHA1` | SHA1 hashes | [Hashes](../Libraries/Hashes.md) |
 | `TweetNaCl` | Keys, signatures and passwords. [TweetNaCl](https://tweetnacl.cr.yp.to/) is from others, unchanged | [Crypto](../Libraries/Crypto.md) |
+| `Tls` | Encrypted connections. `Original` is [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) from others, unchanged | [TLS](../Libraries/Tls.md) |
 | `Crypto` | SHA-256 and ChaCha20, also in the kernel | [Crypto](../Libraries/Crypto.md) |
 | `ServiceLog` | The log of an application in the background | [ServiceLog](../Libraries/README.md#the-log-of-a-service) |
 | `Associations` | Which application opens a file | [Associations](../Libraries/Associations.md) |

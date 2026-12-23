@@ -6,6 +6,10 @@
 
 #include <stddef.h>
 
+#ifdef __cplusplus //A header from others in the C++ code of TediOS, which has functions of its own with these names.
+#include "../STDLib.H"
+#else
+
 void *memcpy(void *pTo, const void *pFrom, size_t uBytes);
 void *memmove(void *pTo, const void *pFrom, size_t uBytes);
 void *memset(void *pTo, int iByte, size_t uBytes);
@@ -23,5 +27,7 @@ char *strrchr(const char *s, int c);
 char *strstr(const char *s, const char *sFind);
 size_t strspn(const char *s, const char *sAccept);
 size_t strcspn(const char *s, const char *sReject);
+
+#endif
 
 #endif

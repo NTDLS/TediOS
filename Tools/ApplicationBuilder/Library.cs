@@ -18,6 +18,9 @@ namespace ApplicationBuilder
         /// <summary>What applications include from it.</summary>
         public required string[] HeaderDirectories { get; init; }
 
+        /// <summary>More options for the compiler, from Library.txt.</summary>
+        public string CompilerOptions { get; init; } = "";
+
         public List<string> Objects { get; } = [];
 
         /// <summary>The libraries that it uses itself.</summary>

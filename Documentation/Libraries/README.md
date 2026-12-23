@@ -25,6 +25,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Text
 | [UI](UI.md) | The whole screen, without forms | `UI` | `UI/Canvas.h`, `UI/Dialogs.h` |
 | [SHA1](Hashes.md) | SHA1 hashes | `SHA1` | `SHA1/SHA1.h` |
 | [Crypto](Crypto.md) | Keys, signatures, encryption, SHA-256 and SHA-512 | `TweetNaCl Crypto` | `TweetNaCl/NaCl.h`, `Crypto/ChaCha20.h`, `Crypto/Sha256.h` |
+| [Tls](Tls.md) | Encrypted connections, like for HTTPS | `Tls` | `Tls/TlsConnection.h` |
 | [ServiceLog](#the-log-of-a-service) | The log of an application in the background | `ServiceLog` | `ServiceLog/ServiceLog.h` |
 | [Base64](Crypto.md#base64) | Bytes as text | Nothing | `Base64.h` |
 | [CRC-32](Hashes.md#crc-32) | Checksums | Nothing | `Crc32.h` |
@@ -58,3 +59,23 @@ extension.
 - Each process has its own copy of the global variables of a library.
 - An application with another version of its headers can not use it. After a change in a `.cpp` file only, the new `.BXL` works with the
   applications that are there.
+
+## Sources in several directories
+
+Only the files in the directory itself are compiled. Code from others often has directories of its own, like [Mbed TLS](Tls.md). `Library.txt` in the
+directory of the library says where the rest is:
+
+```
+# Paths are from the directory of the library.
+sources Original\library
+include Original\include
+define MBEDTLS_CONFIG_FILE="TlsConfig.h"
+```
+
+| Line | What it does |
+|---|---|
+| `sources <directory>` | Compiles the sources in it too, but not those in its directories |
+| `include <directory>` | Where `#include` looks, in this order |
+| `define <name>=<value>` | A macro |
+
+They are only for the files of this library, `.cpp` files too.

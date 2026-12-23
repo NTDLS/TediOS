@@ -20,6 +20,9 @@ struct tm {
 	int tm_isdst;
 };
 
+#ifdef __cplusplus
+extern "C"
+#endif
 time_t time(time_t *pOut);	//Seconds since 1970, in UTC.
 
 #endif

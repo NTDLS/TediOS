@@ -26,5 +26,7 @@ SET KERNEL_CFLAGS=%CFLAGS% -mno-red-zone -mgeneral-regs-only -DKERNEL
 REM The code of applications and libraries works at any address: the kernel decides where a library goes.
 SET CFLAGS=%CFLAGS% -fpie
 
-REM C files are from others: zlib and SQLite. Z_SOLO is for zlib without a C library. The headers of the C library are in CRuntime.
-SET C_FLAGS=-m64 -O2 -fpie -ffreestanding -nostdlib -fno-builtin -I"%~dp0CRuntime" -DZ_SOLO -DNO_GZIP
+REM C files are from others: zlib, SQLite and mbedTLS. Z_SOLO is for zlib without a C library. The headers of the C library are in CRuntime.
+REM -maccumulate-outgoing-args: without it, GCC pushes the address of a function from a table, which the linker can not change into a push of
+REM the address itself, because the applications are above 4 GB.
+SET C_FLAGS=-m64 -O2 -fpie -maccumulate-outgoing-args -ffreestanding -nostdlib -fno-builtin -I"%~dp0CRuntime" -DZ_SOLO -DNO_GZIP

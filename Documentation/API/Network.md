@@ -148,4 +148,4 @@ There are 8 UDP ports in all applications together. A datagram can get lost, als
 | `NET_DNS_SERVERS` | 3 | The most DNS servers |
 | `IP_TEXT_SIZE` | 16 | Room for an address as text |
 
-There is no TLS, so no HTTPS, and no IPv6.
+For HTTPS and other encrypted connections, use [TlsConnection](../Libraries/Tls.md). There is no IPv6.

@@ -25,7 +25,7 @@ wheelLines: 3
 | `doubleClickTime` | `500` | The longest time between the clicks of a double click, in milliseconds. From 100 to 5000 |
 | `wheelLines` | `3` | How many lines one step of the wheel scrolls. From 1 to 100 |
 
-The time zone does not change the clock of the PC, which already has the time of the user. It is for times that come in UTC, like in `ntptime`.
+The time zone does not change the clock of the PC, which already has the time of the user. It is for times that come in UTC, like in `ntptime`, and in the certificates of [HTTPS](../Libraries/Tls.md#who-the-server-is).
 
 Dates and times are written as in C#:
 

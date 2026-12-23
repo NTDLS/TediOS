@@ -1,0 +1,23 @@
+# mbedTLS is in several directories. See Tools/ApplicationBuilder/LibraryFile.cs for what can be here.
+sources Original\library
+sources Original\tf-psa-crypto\core
+sources Original\tf-psa-crypto\drivers\builtin\src
+sources Original\tf-psa-crypto\extras
+sources Original\tf-psa-crypto\platform
+sources Original\tf-psa-crypto\utilities
+
+include .
+include ..\CRuntime
+include Original\include
+include Original\library
+include Original\tf-psa-crypto\include
+include Original\tf-psa-crypto\core
+include Original\tf-psa-crypto\dispatch
+include Original\tf-psa-crypto\drivers\builtin\include
+include Original\tf-psa-crypto\drivers\builtin\src
+include Original\tf-psa-crypto\extras
+include Original\tf-psa-crypto\platform
+include Original\tf-psa-crypto\utilities
+
+define MBEDTLS_CONFIG_FILE="TlsConfig.h"
+define TF_PSA_CRYPTO_CONFIG_FILE="CryptoConfig.h"
