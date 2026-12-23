@@ -21,6 +21,7 @@
 #include "../Core/Efi.h"
 #include "../Core/Paging.H"
 #include "../Core/System.h"
+#include "../HyperV/SyntheticVideo.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -151,6 +152,7 @@ static bool IsValidColor(const VBECOLOR *pColor, uint uBitsPerPixel)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //The size that UEFI has set, and the usual sizes that fit in it. Each is a part of the same memory, in the middle of the screen.
+//	Hyper-V can make the screen itself as large as each of them, and larger.
 void GraphicsScreen::AddEfiModes(void)
 {
 	static const ushort uSizes[][2] = { { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1280, 720 }, { 1280, 800 }, { 1280, 1024 },
@@ -164,7 +166,6 @@ void GraphicsScreen::AddEfiModes(void)
 	VIDEOMODE Mode;
 	memset(&Mode, 0, sizeof(Mode));
 	Mode.Size.uBitsPerPixel = 32;
-	Mode.uBytesPerLine = pEfi->uScreenLine;
 	Mode.Red = pEfi->Red;
 	Mode.Green = pEfi->Green;
 	Mode.Blue = pEfi->Blue;
@@ -173,7 +174,14 @@ void GraphicsScreen::AddEfiModes(void)
 		const bool bAll = (uSize == sizeof(uSizes) / sizeof(uSizes[0]));
 		Mode.Size.uWidth = bAll ? pEfi->uScreenWidth : uSizes[uSize][0];
 		Mode.Size.uHeight = bAll ? pEfi->uScreenHeight : uSizes[uSize][1];
-		if(Mode.Size.uWidth <= pEfi->uScreenWidth && Mode.Size.uHeight <= pEfi->uScreenHeight)
+		Mode.bSetSize = SyntheticVideo::HasSize(Mode.Size.uWidth, Mode.Size.uHeight);
+		Mode.uBytesPerLine = Mode.bSetSize ? Mode.Size.uWidth * sizeof(uint) : pEfi->uScreenLine;
+		if(Mode.bSetSize)
+		{
+			Mode.uMemoryAddress = pEfi->uScreen;
+			this->AddMode(&Mode);
+		}
+		else if(Mode.Size.uWidth <= pEfi->uScreenWidth && Mode.Size.uHeight <= pEfi->uScreenHeight)
 		{
 			Mode.uMemoryAddress = pEfi->uScreen + (ui64)((pEfi->uScreenHeight - Mode.Size.uHeight) / 2) * pEfi->uScreenLine
 				+ (pEfi->uScreenWidth - Mode.Size.uWidth) / 2 * sizeof(uint);
@@ -295,6 +303,11 @@ void GraphicsScreen::SetTextMode(void)
 	this->bDrawing = false; //A process can have crashed in Draw().
 	KLock_Release(&gInputLock, uFlags);
 
+	const BOOTEFI *pEfi = Efi::Info();
+	if(pEfi && this->pCurrent && this->pCurrent->bSetSize)
+	{
+		(void)SyntheticVideo::SetSize(pEfi->uScreenWidth, pEfi->uScreenHeight, pEfi->uScreenLine);
+	}
 	this->pCurrent = NULL;
 	if(TextScreen::IsUsed())
 	{
@@ -312,6 +325,25 @@ void GraphicsScreen::SetTextMode(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Gives the screen the size of the mode, or the one of UEFI if the mode is a part of that. False if it still has the size that it had.
+bool GraphicsScreen::SetEfiSize(const VIDEOMODE *pMode)
+{
+	const BOOTEFI *pEfi = Efi::Info();
+	if(!pMode->bSetSize)
+	{
+		return !this->pCurrent || !this->pCurrent->bSetSize
+			|| SyntheticVideo::SetSize(pEfi->uScreenWidth, pEfi->uScreenHeight, pEfi->uScreenLine);
+	}
+	const uint uBytes = pMode->uBytesPerLine * pMode->Size.uHeight;
+	byte *pMemory = (byte *)Paging_MapDevice(pMode->uMemoryAddress, uBytes);
+	if(!pMemory || !SyntheticVideo::SetSize(pMode->Size.uWidth, pMode->Size.uHeight, pMode->uBytesPerLine))
+	{
+		return false;
+	}
+	memset(pMemory, 0, uBytes);
+	return true;
+}
+
 bool GraphicsScreen::Start(uint uWidth, uint uHeight)
 {
 	this->FindModes();
@@ -328,8 +360,12 @@ bool GraphicsScreen::Start(uint uWidth, uint uHeight)
 
 		if(Efi::Info())
 		{
-			//Its memory is always there.
+			//Its memory is always there, only a larger screen needs more of it.
 			TextScreen::Clear();
+			if(!this->SetEfiSize(pMode))
+			{
+				return false;
+			}
 			this->pCurrent = pMode;
 			this->pVideoMemory = Efi::ScreenMemory() + (pMode->uMemoryAddress - Efi::Info()->uScreen);
 			Mouse->Start(uWidth, uHeight);

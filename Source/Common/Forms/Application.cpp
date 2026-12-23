@@ -17,8 +17,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define MAX_DESKTOP_WIDTH	1024
-#define MAX_DESKTOP_HEIGHT	768
 #define MAX_TIMER_TICKS		64		//Ticks in one go, so that timers can not keep the events away.
 #define MAX_EVENTS_FIRST	16		//Events in a row before the timers get a turn, so that events can not keep them away either.
 
@@ -40,33 +38,44 @@ static Preferences *gPreferences;	//NULL until Prefs().
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Application::CreateDesktop(uint uColor)
+//The largest mode that fits in this size, and has fewer pixels than uBelow. False if there is none.
+static bool FindMode(uint uWidth, uint uHeight, uint uBelow, GRAPHICSMODE *pOut)
+{
+	GRAPHICSMODE Mode;
+	uint uPixels = 0;
+	for(uint uIndex = 0; Graphics::GetMode(uIndex, &Mode); uIndex++)
+	{
+		const uint uModePixels = Mode.uWidth * Mode.uHeight;
+		if(Mode.uWidth <= uWidth && Mode.uHeight <= uHeight && uModePixels > uPixels && uModePixels < uBelow)
+		{
+			uPixels = uModePixels;
+			memcpy(pOut, &Mode, sizeof(Mode));
+		}
+	}
+	return uPixels != 0;
+}
+
+bool Application::CreateDesktop(uint uColor, uint uWidth, uint uHeight)
 {
 	SYSDESKTOPINFO Info;
 	if(Desktop::GetInfo(&Info))
 	{
 		return false; //On one already.
 	}
+
+	//When there is not enough memory for one, a smaller one can still work.
+	GRAPHICSMODE Mode;
+	uint uBelow = 0xFFFFFFFF;
+	while(FindMode(uWidth, uHeight, uBelow, &Mode))
 	{
-		//The largest mode up to 1024 x 768.
-		GRAPHICSMODE Mode;
-		uint uWidth = 0;
-		uint uHeight = 0;
-		for(uint uIndex = 0; Graphics::GetMode(uIndex, &Mode); uIndex++)
+		if(Desktop::Create(Mode.uWidth, Mode.uHeight, uColor))
 		{
-			if(Mode.uWidth <= MAX_DESKTOP_WIDTH && Mode.uHeight <= MAX_DESKTOP_HEIGHT && Mode.uWidth * Mode.uHeight > uWidth * uHeight)
-			{
-				uWidth = Mode.uWidth;
-				uHeight = Mode.uHeight;
-			}
+			return Initialize();
 		}
-		if(!uWidth || !Desktop::Create(uWidth, uHeight, uColor))
-		{
-			printf("There is no graphics mode for a desktop.\n");
-			return false;
-		}
+		uBelow = Mode.uWidth * Mode.uHeight;
 	}
-	return Initialize();
+	printf("There is no graphics mode for a desktop.\n");
+	return false;
 }
 
 bool Application::Initialize(void)

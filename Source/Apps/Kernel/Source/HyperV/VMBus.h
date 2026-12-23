@@ -81,6 +81,9 @@ namespace VMBus {
 	//0 for the primary channel of a device, and the number of the others.
 	uint Number(const struct _tag_Vmbus_Channel *pChannel);
 
+	//The addresses that Hyper-V keeps free for the memory of a device, in MB.
+	uint DeviceMemory(const struct _tag_Vmbus_Channel *pChannel);
+
 	//Waits until it is known which devices there are. True if this is one of them.
 	bool WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout);
 	//And until Opened() was called for all devices of this kind, except those that can not be opened. True if there is one.

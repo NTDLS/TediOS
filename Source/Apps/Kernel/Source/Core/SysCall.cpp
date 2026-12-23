@@ -40,6 +40,7 @@
 
 #include "../Network/Network.h"
 #include "../Desktop/Desktops.h"
+#include "../HyperV/SyntheticVideo.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -541,12 +542,14 @@ static uintptr_t Dispatch(struct regs *r)
 		//Graphics:
 		case SYS_GRAPHICS_GETMODE:
 			RequireOutput(r, uP2, sizeof(GRAPHICSMODE));
+			SyntheticVideo::WaitUntilReady();
 		{
 			MutexGuard Guard(&gDisplayLock);
 			uResult = Graphics->GetMode(uP1, (GRAPHICSMODE *)uP2);
 			break;
 		}
 		case SYS_GRAPHICS_START:
+			SyntheticVideo::WaitUntilReady();
 			uResult = Consoles::StartGraphics(uP1, uP2);
 			break;
 		case SYS_GRAPHICS_STOP:
@@ -572,6 +575,7 @@ static uintptr_t Dispatch(struct regs *r)
 
 		//Desktops and windows:
 		case SYS_DESKTOP_CREATE:
+			SyntheticVideo::WaitUntilReady();
 			uResult = Desktops::Create(uP1, uP2, uP3);
 			break;
 		case SYS_DESKTOP_GETINFO:

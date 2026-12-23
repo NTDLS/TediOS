@@ -28,7 +28,7 @@ until the form is closed or Ctrl+C is pressed.
 | `Prefs()` | The [Preferences](../API/Preferences.md) of the user. They are read again when a window of the application is activated |
 | `WorkArea()` | The desktop without the taskbar, as a [Rect](Painter.md#rect): what a maximized form gets |
 | `Initialize()` | Gets the desktop and the font. `Form::Show()` does this. Call it before using `DesktopWidth()` earlier than that. `false`, with a message, if the application is on no desktop |
-| `CreateDesktop(uColor)` | Only for the Desktop application: makes a desktop of this color, the largest size up to 1024 x 768. `false` if the application is on one already |
+| `CreateDesktop(uColor, uWidth, uHeight)` | Only for the Desktop application: makes a desktop of this color, with the largest size of the screen that fits in this one. `false` if the application is on one already |
 
 ## Several forms
 
@@ -125,7 +125,7 @@ Private, in `Application.cpp`:
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `MAX_DESKTOP_WIDTH`, `MAX_DESKTOP_HEIGHT` | 1024, 768 | The largest desktop that `CreateDesktop()` makes. A desktop needs a few copies of the screen in memory |
+| `DESKTOP_WIDTH`, `DESKTOP_HEIGHT` | 1024, 768 | The size that `CreateDesktop()` makes when nothing else is asked for. A desktop needs a few copies of the screen in memory |
 | `MAX_TIMER_TICKS` | 64 | Timer ticks handled in one go |
 | `MAX_EVENTS_FIRST` | 16 | Events handled in a row before the timers get a turn |
 

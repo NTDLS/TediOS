@@ -79,6 +79,8 @@ namespace DesktopFiles {
 
 	//The color of the desktop in Settings.yaml, COLOR_DESKTOP if there is none.
 	uint Color(void);
+	//Its size in Settings.yaml. DESKTOP_WIDTH and DESKTOP_HEIGHT if there is none, or if it can not be read.
+	void Resolution(uint *pWidth, uint *pHeight);
 
 	//False with the reason in sError when it can not be read or names no application.
 	bool LoadShortcut(const char *sPath, Shortcut *pOut, char *sError, uint uErrorSize);

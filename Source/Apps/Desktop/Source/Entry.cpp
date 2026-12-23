@@ -121,7 +121,9 @@ extern "C" int ApplicationMain(void)
 		printf("Desktop is running already: start applications with Task, Run...\n");
 		return 1;
 	}
-	if(!Application::CreateDesktop(DesktopFiles::Color()))
+	uint uWidth, uHeight;
+	DesktopFiles::Resolution(&uWidth, &uHeight);
+	if(!Application::CreateDesktop(DesktopFiles::Color(), uWidth, uHeight))
 	{
 		return 1;
 	}
@@ -129,6 +131,10 @@ extern "C" int ApplicationMain(void)
 
 	const int iWidth = Application::DesktopWidth();
 	const int iHeight = Application::DesktopHeight();
+	if(iWidth != (int)uWidth || iHeight != (int)uHeight)
+	{
+		printf("The desktop is %d x %d: this screen has no %u x %u. \"VidTest Modes\" lists the sizes that it has.\n", iWidth, iHeight, uWidth, uHeight);
+	}
 	Desktop::SetWorkArea(0, 0, iWidth, iHeight - TASKBAR_HEIGHT);
 
 	Taskbar Bar;

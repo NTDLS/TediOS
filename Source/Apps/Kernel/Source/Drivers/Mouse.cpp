@@ -15,6 +15,7 @@
 #include "Keyboard.h"
 #include "PS2Controller.h"
 #include "SerialPort.h"
+#include "../Core/BSOD.h"
 #include "Timer.H"
 
 #include "../Core/Loader.H"
@@ -369,6 +370,7 @@ void Mouse::Push(void)
 
 void Mouse::HandlePosition(uint uX, uint uY, byte uButtons, int iWheel, bool bOnly)
 {
+	if(!uX && !uY) BSOD("DBG test");
 	const uint uFlags = KLock_Acquire(&gInputLock);
 	this->bPresent = true;
 	const int iNewX = uX * (this->iWidth - 1) / MOUSE_MAX_POSITION;

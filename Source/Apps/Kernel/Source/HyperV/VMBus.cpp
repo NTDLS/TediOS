@@ -105,7 +105,9 @@ typedef struct _tag_Msg_Offer {
 	uint uReserved;
 	byte uKind[16];					//VMBUSSERVICE.uType
 	byte uInstance[16];
-	byte uSkipped[140];
+	byte uSkipped[18];
+	ushort uMegabytes;				//See VMBus::DeviceMemory().
+	byte uSkipped2[120];
 	ushort uNumber;					//0 for the primary channel of the device.
 	ushort uReserved2;
 	uint uChannel;
@@ -220,6 +222,7 @@ typedef struct _tag_Vmbus_Channel {
 	uint uNumber;					//0 for the primary channel, see VMBus::Number().
 	uint uChannel;
 	uint uConnection;
+	uint uMegabytes;
 	uint uHandle;
 	RING *pSend;					//Both are in one piece of memory.
 	RING *pReceive;
@@ -235,16 +238,16 @@ typedef struct _tag_Vmbus_Channel {
 #define MORE_CHANNELS			15
 #define CHANNELS				(PRIMARY_CHANNELS + MORE_CHANNELS)
 static VMBUSCHANNEL gChannels[CHANNELS] = {
-	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL }, //As many controllers as a machine can have.
-	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
-	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
-	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
-	{ &gKeyboardService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
-	{ &gHeartbeatService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
-	{ &gShutdownService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
-	{ &gMouseService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
-	{ &gNetworkService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
-	{ &gVideoService, false, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL } //Only in a generation 2 machine, see VMBus::Initialize().
+	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL }, //As many controllers as a machine can have.
+	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gKeyboardService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gHeartbeatService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gShutdownService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gMouseService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gNetworkService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gVideoService, false, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL } //Only in a generation 2 machine, see VMBus::Initialize().
 };
 
 #define VMBUS_STACK_SIZE		8192
@@ -399,6 +402,7 @@ static void TakeOffer(const MSGOFFER *pOffer)
 		{
 			pChannel->uChannel = pOffer->uChannel;
 			pChannel->uConnection = pOffer->uConnection;
+			pChannel->uMegabytes = pOffer->uMegabytes;
 			pChannel->bFailed = false;
 			pChannel->bOffered = true;
 		}
@@ -962,6 +966,11 @@ static void BusThread(void *pArgument)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint VMBus::DeviceMemory(const VMBUSCHANNEL *pChannel)
+{
+	return pChannel->uMegabytes;
+}
 
 bool VMBus::WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout)
 {

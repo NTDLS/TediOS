@@ -11,13 +11,23 @@ for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The directory `AppData` of the so
 | `AppData\Desktop\Menu` | Everything in it is an item of the Task menu, a directory is a submenu, also in directories (8 deep). |
 | `AppData\Desktop\Taskbar` | Everything in it is an icon on the taskbar, beside the clock. |
 | `AppData\Desktop\Layout.yaml` | Where each icon is. Desktop writes it. |
-| `AppData\Desktop\Settings.yaml` | The color of the desktop. |
+| `AppData\Desktop\Settings.yaml` | The color and the size of the desktop. |
 
 The color is red, green and blue, each from `00` to `FF`, in quotes because `#` starts a comment. Desktop sees a change within two seconds:
 
 ```yaml
 color: "#306080"
 ```
+
+The size is the width and the height in pixels. It counts the next time that Desktop starts: *Exit* in the Task menu, then `desktop`.
+
+```yaml
+resolution: 1600x1200
+```
+
+When the screen does not have this size, the desktop gets the largest one that fits in it, and says so in the console. `vidtest modes` lists the sizes
+that the screen has. Without the setting, or when it can not be read, it is 1024 x 768. A size with 16 bits per pixel is a lot slower than one with 32.
+An installed system keeps its own `Settings.yaml`, so add the line there.
 
 ## Shortcuts
 

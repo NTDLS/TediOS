@@ -23,6 +23,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define FILES_PER_READ	16	//Much faster than one at a time.
+#define MIN_DESKTOP_WIDTH	640
+#define MIN_DESKTOP_HEIGHT	480
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -69,6 +71,58 @@ static uint ParseColor(const char *sText, uint uDefault)
 		}
 	}
 	return sText[6] ? uDefault : uColor;
+}
+
+//Reads a number of up to 4 digits, and moves behind it and the spaces after it.
+static uint TakeNumber(const char **psText)
+{
+	const char *sText = *psText;
+	uint uNumber = 0;
+	for(uint uDigit = 0; uDigit < 4 && *sText >= '0' && *sText <= '9'; uDigit++)
+	{
+		uNumber = uNumber * 10 + (*sText++ - '0');
+	}
+	while(*sText == ' ')
+	{
+		sText++;
+	}
+	*psText = sText;
+	return uNumber;
+}
+
+//"1920x1080", also with spaces. False if it is something else, or smaller than any screen.
+static bool ParseResolution(const char *sText, uint *pWidth, uint *pHeight)
+{
+	const uint uWidth = TakeNumber(&sText);
+	if((*sText | 0x20) != 'x')
+	{
+		return false;
+	}
+	sText++;
+	while(*sText == ' ')
+	{
+		sText++;
+	}
+	const uint uHeight = TakeNumber(&sText);
+	if(*sText || uWidth < MIN_DESKTOP_WIDTH || uHeight < MIN_DESKTOP_HEIGHT)
+	{
+		return false;
+	}
+	*pWidth = uWidth;
+	*pHeight = uHeight;
+	return true;
+}
+
+void DesktopFiles::Resolution(uint *pWidth, uint *pHeight)
+{
+	char sPath[APPLICATION_MAX_PATH];
+	DesktopFiles::Directory(DESKTOP_SETTINGS, sPath);
+	DataDocument Settings;
+	if(!Settings.Load(sPath) || !ParseResolution(Settings.GetText("resolution", ""), pWidth, pHeight))
+	{
+		*pWidth = DESKTOP_WIDTH;
+		*pHeight = DESKTOP_HEIGHT;
+	}
 }
 
 uint DesktopFiles::Color(void)
