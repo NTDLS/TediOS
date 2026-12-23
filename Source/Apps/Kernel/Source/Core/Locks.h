@@ -69,6 +69,7 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 //		gNetQuestionLock	Ping, DNS and DHCP: one question at a time.
 //		gStorageLock		Files, disks and libraries.
 //		BULKDEVICE::Lock	One USB disk, then USBDEVICE::Lock for a request to a device, and HOST::CommandLock for a command to its controller.
+//		CONTROLLER::Lock	One SCSI controller of Hyper-V, see SyntheticDisks.cpp.
 //		gNetworkLock		The network, except the connections of TCP.
 //		NETLANE::Lock		The connections of one lane, see NetStack.h. More than one only in the order of the lanes.
 //		gDeviceLock			The registers of a network card, if its driver can not work on several CPUs.

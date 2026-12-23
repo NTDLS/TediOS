@@ -50,6 +50,7 @@
 #include "../FileSystems/FileManager.h"
 #include "../FileSystems/SimpleFileSystem.h"
 
+#include "../HyperV/SyntheticDisks.h"
 #include "../HyperV/VMBus.h"
 #include "../Network/Network.h"
 #include "../Desktop/Desktops.h"
@@ -183,6 +184,21 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		EndInitText(&ist, BIOSDisks->Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
+		//Before the file system: the disks of a generation 2 machine are on it. The rest of its devices come by themselves.
+		if(CPU->IsHyperV())
+		{
+			BeginInitText(&ist, "Hyper-V vmBus");
+			bInitResult = VMBus::Initialize(BootStatusMsgCallbak);
+			const uint uSyntheticDisks = bInitResult ? SyntheticDisks::WaitForDisks() : 0;
+			if(uSyntheticDisks > 0)
+			{
+				snprintf(sInitMsg, sizeof(sInitMsg), "%u SCSI disk%s found.", uSyntheticDisks, uSyntheticDisks == 1 ? "" : "s");
+				BootStatusMsgCallbak(BMS_VERBOSE, sInitMsg);
+			}
+			EndInitText(&ist, bInitResult ? BSR_SUCCESS : BSR_FAIL);
+		}
+
+		//----------------------------------------------------------------------------------------------
 		//The BIOS can not use the disks on these controllers anymore after this, so it comes after "BIOS disks".
 		BeginInitText(&ist, "Serial ATA (SATA)");
 		if(!BIOSDISK_INSTEAD_OF_ATA)
@@ -250,6 +266,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		//After the boot disk: the start code of the CPUs goes where the boot loader left its information.
 		BeginInitText(&ist, "Start CPU SMP");
 		const uint uCpus = Smp::Start(BootStatusMsgCallbak);
+		VMBus::StartOnOthers();
 		EndInitText(&ist, uCpus > 0 ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
@@ -280,13 +297,6 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		//After the CPUs, so that what they write is cached too.
 		BeginInitText(&ist, "I/O Cache");
 		EndInitText(&ist, IOCache->Start(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
-
-		//----------------------------------------------------------------------------------------------
-		if(CPU->IsHyperV())
-		{
-		    BeginInitText(&ist, "Hyper-V vmBus");
-			EndInitText(&ist, VMBus::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
-		}
 
 		//----------------------------------------------------------------------------------------------
         BeginInitText(&ist, "Network and TCP/IP");
