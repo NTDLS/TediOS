@@ -49,7 +49,7 @@ public:
 	bool Sync(const char *sPath);			//The write cache, see DiskCache.h.
 	bool SyncFile(uint uHandle);
 	bool SetCache(const SYSIOCACHESETTINGS *pSettings);
-	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes);
+	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes, bool bUefi);
 	bool Rename(const char *sFrom, const char *sTo);
 	bool SetFileTime(const char *sPath, const SYSFILETIME *pModified);
 	uint ListDisks(SYSDISKINFO *pOut, uint uMaxCount);

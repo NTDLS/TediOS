@@ -510,9 +510,9 @@ bool SimpleFileSystem::IsLayout(SFSENUMDISK *pDisk, SUPERBLOCK *pSB)
 	{
 		return uGood > uDamaged;
 	}
-	//An empty root directory says nothing, zeros are everywhere. But then the layout must at least be that of the whole disk.
+	//An empty root directory says nothing, zeros are everywhere. But then the layout must at least be that of the whole disk, with or without the room for UEFI.
 	const uint uUsable = (pDisk->uSectors > SFS_MAX_SECTORS) ? SFS_MAX_SECTORS : pDisk->uSectors;
-	return pSB->uTotalBlocks == uUsable / uSectorsPerBlock;
+	return pSB->uTotalBlocks == uUsable / uSectorsPerBlock || pSB->uTotalBlocks == SfsSectors(uUsable) / uSectorsPerBlock;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

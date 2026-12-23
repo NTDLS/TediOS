@@ -270,9 +270,9 @@ bool FileManager::SetCache(const SYSIOCACHESETTINGS *pSettings)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool FileManager::WriteBootCode(const char *sPath, const byte *pCode, uint uBytes)
+bool FileManager::WriteBootCode(const char *sPath, const byte *pCode, uint uBytes, bool bUefi)
 {
-	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(SFS->WriteBootCode(sPath, pCode, uBytes), false);
+	return this->IsCD(sPath) ? this->ReadOnly() : this->Result(bUefi ? SFS->WriteEfiPartition(sPath, pCode, uBytes) : SFS->WriteBootCode(sPath, pCode, uBytes), false);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

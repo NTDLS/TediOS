@@ -23,6 +23,8 @@
 #define SFS_MAX_DISKS			8				//Not including the boot disk.
 #define SFS_BOOT_CHANNEL		0xFFFF			//The boot disk is not connected to a controller.
 
+#define SFS_NO_CHANNEL			0xFFFD			//SFSENUMDISK.uChannel of a disk that was taken out. The next one takes its place.
+
 #define SFS_NO_BLOCK			0xFFFFFFFFu	//Nothing is cached.
 #define SFS_CACHE_BLOCKS		32			//Blocks of directories and of the map that stay in memory, at most 256 KB.
 
@@ -35,6 +37,7 @@ typedef struct _tag_Enum_Disk {
 	uint uSectors;
 	byte *pMemory;				//The contents of the boot disk, NULL for real disks.
 	bool bReadOnly;
+	bool bRemovable;			//It can be pulled out at any time, so the write cache has nothing of it.
 	SUPERBLOCK SB;
 
 	uint *pMap;					//One block of the block map.
@@ -90,6 +93,7 @@ public:
 	bool CreateBootDisk(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoot);
 	char BootDisk(void) { return this->cBootDisk; }	//The drive letter that TediOS started from, 0 if not known, see SYS_SYSTEM_GETBOOTDISK.
 	bool WriteBootCode(const char *sPath, const byte *pCode, uint uBytes);
+	bool WriteEfiPartition(const char *sPath, const byte *pPartition, uint uBytes);
 
 	//Formats a disk in small steps, so the caller can display progress.
 	//	Call with uStep from 0 to (*uTotalSteps - 1).
@@ -103,6 +107,10 @@ public:
 	bool Sync(const char *sPath);
 	bool SyncFile(uint uHandle);
 	bool SetCache(const SYSIOCACHESETTINGS *pSettings);
+
+	//While TediOS runs, for USB disks. With gStorageLock.
+	void AttachDisk(ushort uChannel, ushort uDisk, uint uSectors);
+	void DetachDisk(ushort uChannel, ushort uDisk);
 
 	SFSENUMDISK *GetDisk(ushort uChannel, ushort uDisk);
 	SFSENUMDISK *GetDisk(const char *sPath); //Returns NULL if the disk is not formatted.

@@ -12,6 +12,7 @@
 #include "FileManager.h"
 #include "SimpleFileSystem.h"
 
+#include "../Core/Efi.h"
 #include "../Core/Loader.H"
 #include "../Core/MemoryManager.h"
 #include "../Core/Paging.H"
@@ -133,25 +134,54 @@ bool SimpleFileSystem::Initialize(BootStatusMsg bootStatusMsg)
 void SimpleFileSystem::AddDisk(ushort uChannel, ushort uDisk, uint uSectors, char *sOutDisk, uint uOutDiskSz)
 {
 	snprintf(sOutDisk, uOutDiskSz, "Unformatted:");
-	if(this->uDiskCount >= SFS_MAX_DISKS)
+	SFSENUMDISK *pDisk = this->GetDisk(SFS_NO_CHANNEL, 0); //The place of one that was taken out.
+	if(!pDisk && this->uDiskCount < SFS_MAX_DISKS)
+	{
+		pDisk = &this->Disks[this->uDiskCount];
+	}
+	uint *pMap = pDisk ? (uint *) calloc(SFS_MAX_BLOCK_SIZE, 1) : NULL;
+	if(!pMap)
 	{
 		return;
 	}
-
-	SFSENUMDISK *pDisk = &this->Disks[this->uDiskCount];
 	memset(pDisk, 0, sizeof(SFSENUMDISK));
 	pDisk->uChannel = uChannel;
 	pDisk->uDisk = uDisk;
 	pDisk->uSectors = uSectors;
-	if(!(pDisk->pMap = (uint *) calloc(SFS_MAX_BLOCK_SIZE, 1)))
+	pDisk->pMap = pMap;
+	pDisk->bRemovable = (uChannel != SFS_BIOS_CHANNEL) && ATA->IsUsb(uChannel);
+	if(pDisk == &this->Disks[this->uDiskCount])
 	{
-		return;
+		this->uDiskCount++;
 	}
-	this->uDiskCount++;
 
 	if(this->MountDisk(pDisk))
 	{
 		snprintf(sOutDisk, uOutDiskSz, "%c:", pDisk->cIdentifier);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void SimpleFileSystem::AttachDisk(ushort uChannel, ushort uDisk, uint uSectors)
+{
+	char sDisk[16];
+	const uint uError = this->uLastError; //Of the process that did something last.
+	this->AddDisk(uChannel, uDisk, uSectors, sDisk, sizeof(sDisk));
+	this->uLastError = uError;
+	Serial->Log("SFS: channel %u, disk %u is %s", (uint)uChannel, (uint)uDisk, this->GetDisk(uChannel, uDisk) ? sDisk : "one too many.");
+}
+
+//The disk is gone already, or will be used by nobody.
+void SimpleFileSystem::DetachDisk(ushort uChannel, ushort uDisk)
+{
+	SFSENUMDISK *pDisk = this->GetDisk(uChannel, uDisk);
+	if(pDisk)
+	{
+		this->UnmountDisk(pDisk);
+		free(pDisk->pMap);
+		memset(pDisk, 0, sizeof(SFSENUMDISK));
+		pDisk->uChannel = SFS_NO_CHANNEL;
 	}
 }
 
@@ -335,10 +365,11 @@ bool SimpleFileSystem::SameAsBootFiles(const char *sDisk, const BOOTINFO *pBoot)
 	Finds the disk that the boot loader started from: one with all its files, byte for byte. The number that the BIOS gives the drive can
 		not be turned into a letter for certain, because the BIOS and the IDE controllers can order the disks differently. If several
 		disks have them, like a USB stick and a disk that TediOS was installed on from it, the one that is in the place of the BIOS number
-		is taken, otherwise the first. Sets cBootDisk. False if there is none.
+		is taken, otherwise the first. With UEFI, the loader knows the number of the disk itself. Sets cBootDisk. False if there is none.
 */
 bool SimpleFileSystem::FindBootDisk(const BOOTINFO *pBoot)
 {
+	const BOOTEFI *pEfi = Efi::Info();
 	const uint uPreferred = pBoot->uBootDrive - BOOT_DRIVE_FIRST_DISK;
 	char cFirst = 0;
 	for(uint uIndex = 0; uIndex < this->uDiskCount; uIndex++)
@@ -349,7 +380,7 @@ bool SimpleFileSystem::FindBootDisk(const BOOTINFO *pBoot)
 		{
 			continue;
 		}
-		if(uIndex == uPreferred)
+		if(pEfi ? (pEfi->uFlags & BOOTEFI_DISK) && pDisk->SB.uUID == pEfi->uDiskUid : uIndex == uPreferred)
 		{
 			this->cBootDisk = (char)pDisk->cIdentifier;
 			return true;
@@ -401,6 +432,75 @@ bool SimpleFileSystem::WriteBootCode(const char *sPath, const byte *pCode, uint 
 		return this->Fail(SFSERROR_DISK_ERROR);
 	}
 
+	memcpy(&pDisk->SB, &SB, sizeof(SB));
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Head, sector and cylinder, as the partition table still has them. Past 1023 cylinders, only the sector number counts.
+static void SetOldAddress(byte *pOut, uint uSector)
+{
+	const uint uCylinder = uSector / (255 * 63);
+	pOut[0] = (uCylinder > 1023) ? 254 : uSector / 63 % 255;
+	pOut[1] = (uCylinder > 1023) ? 0xFF : (uSector % 63 + 1) | (uCylinder >> 8 << 6);
+	pOut[2] = (uCylinder > 1023) ? 0xFF : uCylinder & 0xFF;
+}
+
+//An entry of the partition table, like WritePartition() in Tools/ImageBuilder/UsbImage.cs.
+static void SetPartition(byte *pEntry, bool bActive, byte uType, uint uStart, uint uCount)
+{
+	pEntry[0] = bActive ? 0x80 : 0;
+	SetOldAddress(pEntry + 1, uStart);
+	pEntry[4] = uType;
+	SetOldAddress(pEntry + 5, uStart + uCount - 1);
+	memcpy(pEntry + 8, &uStart, sizeof(uStart));
+	memcpy(pEntry + 12, &uCount, sizeof(uCount));
+}
+
+/*
+	Writes the partition that UEFI starts TediOS from, in the room that formatting has left for it at the end of the disk. It is "boot\efiboot.bin" on
+		the CD, whole sectors, see FatImage.cs of Tools/ImageBuilder. The partition table gets it, and the file system as the other partition: UEFI
+		does not accept partitions that overlap. Without bytes, it only looks whether there is room.
+*/
+bool SimpleFileSystem::WriteEfiPartition(const char *sPath, const byte *pPartition, uint uBytes)
+{
+	this->uLastError = SFSERROR_NONE;
+
+	SFSENUMDISK *pDisk = this->GetDisk(sPath);
+	if(!pDisk)
+	{
+		return this->Fail(SFSERROR_NO_DISK);
+	}
+	if(!this->IsWritable(pDisk))
+	{
+		return false;
+	}
+	const uint uStart = SfsSectors(pDisk->uSectors);
+	if(uStart == pDisk->uSectors || (ui64)pDisk->SB.uTotalBlocks * pDisk->SB.uSectorsPerBlock > uStart)
+	{
+		return this->Fail(SFSERROR_DISK_FULL);
+	}
+	if(!uBytes)
+	{
+		return true;
+	}
+	if(uBytes % SECTOR_SIZE || uBytes > SFS_EFI_SECTORS * SECTOR_SIZE || pPartition[510] != 0x55 || pPartition[511] != 0xAA)
+	{
+		return this->Fail(SFSERROR_INVALID_PARAMETER);
+	}
+
+	SUPERBLOCK SB;
+	memcpy(&SB, &pDisk->SB, sizeof(SB));
+	memset(SB.uPartitionTable, 0, sizeof(SB.uPartitionTable));
+	SetPartition(SB.uPartitionTable, true, 0xDA, 1, uStart - 1);
+	SetPartition(SB.uPartitionTable + 16, false, 0xEF, uStart, SFS_EFI_SECTORS);
+	SB.uBootSignature = SFS_BOOT_SIGNATURE; //There is no partition table without it.
+	SB.uChecksum = SuperBlockChecksum(&SB);
+	if(!this->WriteSectors(pDisk, uStart, uBytes / SECTOR_SIZE, pPartition) || !this->WriteSectors(pDisk, 0, 1, &SB))
+	{
+		return this->Fail(SFSERROR_DISK_ERROR);
+	}
 	memcpy(&pDisk->SB, &SB, sizeof(SB));
 	return true;
 }
@@ -559,7 +659,7 @@ bool SimpleFileSystem::FormatStep(ushort uChannel, ushort uDisk, uint uStep, uin
 	}
 
 	SUPERBLOCK SB;
-	this->BuildSuperBlock(pDisk->uSectors, &SB);
+	this->BuildSuperBlock(pDisk->pMemory ? pDisk->uSectors : SfsSectors(pDisk->uSectors), &SB);
 
 	*uTotalSteps = SB.uMapBlocks + 2;
 	if(uStep >= *uTotalSteps || SB.uRootBlock >= SB.uTotalBlocks)

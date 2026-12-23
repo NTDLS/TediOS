@@ -222,7 +222,7 @@ bool DiskCache::HasChanges(void)
 //The boot disk is in memory already, and a disk without a letter is being formatted or repaired: that goes to the disk at once.
 bool DiskCache::IsCached(SFSENUMDISK *pDisk)
 {
-	if(!this->pPieces || pDisk->pMemory || !pDisk->cIdentifier || pDisk->bReadOnly)
+	if(!this->pPieces || pDisk->pMemory || !pDisk->cIdentifier || pDisk->bReadOnly || pDisk->bRemovable)
 	{
 		return false;
 	}
