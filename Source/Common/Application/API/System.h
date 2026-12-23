@@ -13,6 +13,7 @@
 
 void GetMemoryInfo(SYSMEMORYINFO *pOut); //The memory of the PC, from the kernel.
 void GetRandomBytes(void *pOut, uint uBytes); //That nobody can guess, like for keys. For a game, rand() is enough.
+bool IsUefi(void); //Has the PC started TediOS with UEFI? Otherwise with a BIOS.
 void Reboot(void); //Does not return.
 void Abort(const char *sReason); //Terminates the process as crashed, does not return.
 extern "C" void Exit(int iExitCode); //Terminates the process, does not return.

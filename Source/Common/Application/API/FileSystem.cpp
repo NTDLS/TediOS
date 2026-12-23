@@ -57,9 +57,9 @@ bool FileSystem::GetFreeSpace(const char *sPath, ui64 *uBytes)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool FileSystem::WriteBootCode(const char *sPath, const void *pCode, uint uBytes)
+bool FileSystem::WriteBootCode(const char *sPath, const void *pCode, uint uBytes, bool bUefi)
 {
-	return SysCall(SYS_SFS_WRITEBOOT, (uintptr_t)sPath, (uintptr_t)pCode, uBytes) != 0;
+	return SysCall(SYS_SFS_WRITEBOOT, (uintptr_t)sPath, (uintptr_t)pCode, uBytes, bUefi) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

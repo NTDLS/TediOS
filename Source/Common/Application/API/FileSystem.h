@@ -34,7 +34,7 @@ namespace FileSystem {
 	bool GetDisk(const char *sPath, SYSSFSDISKINFO *pOut);
 	bool FormatDisk(ushort uChannel, ushort uDisk, DISKPROGRESSCALLBACK pCallback, void *pUserData);
 	bool GetFreeSpace(const char *sPath, ui64 *uBytes);
-	bool WriteBootCode(const char *sPath, const void *pCode, uint uBytes); //Makes the disk of the path start TediOS.
+	bool WriteBootCode(const char *sPath, const void *pCode, uint uBytes, bool bUefi); //Makes the disk of the path start TediOS, with a BIOS or with UEFI.
 	uint LastError(void);			//SFSERROR_*, of this thread.
 	const char *LastErrorText(void);
 	const char *ErrorText(uint uError);	//For FILEOPERATION.uError.
