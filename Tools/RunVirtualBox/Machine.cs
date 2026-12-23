@@ -38,6 +38,11 @@ namespace RunVirtualBox
             string[] order = _options.FromDisk ? ["disk", "dvd"] : ["dvd", "disk"];
             Retry(() => _virtualBox.Run("modifyvm", _options.Name, "--cpus", _options.Cpus.ToString(),
                 "--firmware", _options.Uefi ? "efi" : "bios", "--boot1", order[0], "--boot2", order[1], "--boot3", "none", "--boot4", "none"));
+            if (_options.Uefi)
+            {
+                //It remembers what it has started from, and tries that first. Without that, the CD and the USB stick come before the disk.
+                _virtualBox.Run("modifynvram", _options.Name, "inituefivarstore");
+            }
             InsertDisk();
             InsertUsb();
             InsertCD();
@@ -128,7 +133,7 @@ namespace RunVirtualBox
             }
         }
 
-        /// <summary>The new CD. UEFI ignores the order of the drives, so the drive is empty when it has to start from something else.</summary>
+        /// <summary>The new CD. UEFI ignores the boot order of the machine, so the drive is empty when it has to start from something else.</summary>
         private void InsertCD()
         {
             if (_options.FromUsb || (_options.FromDisk && _options.Uefi))
