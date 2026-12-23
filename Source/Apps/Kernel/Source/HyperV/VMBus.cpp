@@ -224,13 +224,20 @@ typedef struct _tag_Vmbus_Channel {
 	byte *pPacket;					//The one that Received() gets.
 	uint uRingData;					//Bytes of data in each ring.
 	SPINLOCK Lock;					//For the rings and bOpen, with interrupts off. Any CPU can send.
+	volatile bool bOpened;			//Opened() has returned.
 } VMBUSCHANNEL;
 
 //First the primary channel of each service. The rest is for more channels, and gets its service when one is offered.
-#define PRIMARY_CHANNELS		4
+//	A service that is in here more than once can have as many devices. The thread opens them in this order: the start of the kernel waits for the disks.
+#define PRIMARY_CHANNELS		9
 #define MORE_CHANNELS			15
 #define CHANNELS				(PRIMARY_CHANNELS + MORE_CHANNELS)
 static VMBUSCHANNEL gChannels[CHANNELS] = {
+	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL }, //As many controllers as a machine can have.
+	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gDisksService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
+	{ &gKeyboardService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
 	{ &gHeartbeatService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
 	{ &gShutdownService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
 	{ &gMouseService, true, false, false, false, false, 0, 0, 0, 0, NULL, NULL, NULL },
@@ -350,6 +357,7 @@ static void StopChannel(VMBUSCHANNEL *pChannel)
 {
 	const uint uFlags = LockChannel(pChannel);
 	pChannel->bOpen = false;
+	pChannel->bOpened = false;
 	pChannel->bPending = false;
 	UnlockChannel(pChannel, uFlags);
 }
@@ -364,6 +372,10 @@ static void TakeOffer(const MSGOFFER *pOffer)
 		if(memcmp((void *)pService->uType, (void *)pOffer->uKind, sizeof(pOffer->uKind)) != 0)
 		{
 			continue;
+		}
+		if(pOffer->uNumber == 0 && pChannel->bOffered)
+		{
+			continue; //That is another device of the same kind.
 		}
 		if(pOffer->uNumber > 0)
 		{
@@ -486,11 +498,21 @@ static void CopyOut(const VMBUSCHANNEL *pChannel, uint uPosition, void *pData, u
 	memcpy((byte *)pData + uFirst, &pChannel->pReceive->Data[0], uBytes - uFirst);
 }
 
-bool VMBus::Send(VMBUSCHANNEL *pChannel, const void *pData, uint uBytes, ui64 uId, bool bWantAnswer, uint uType)
+//What comes between PACKET and the data of VMBUS_PACKET_MEMORY.
+typedef struct _tag_Memory_List {
+	uint uReserved;
+	uint uCount;					//Of what follows, always 1 here.
+	uint uBytes;
+	uint uOffset;					//In the first page.
+	ui64 uPages[VMBUS_MAX_MEMORY / MEMORY_PAGE_SIZE];
+} MEMORYLIST;
+
+//Puts a packet in the ring. pList can be NULL, and has a multiple of 8 bytes. False if there is no space.
+static bool PutPacket(VMBUSCHANNEL *pChannel, const void *pList, uint uListBytes, const void *pData, uint uBytes, ui64 uId, bool bWantAnswer, uint uType)
 {
 	static const byte uPadding[8] = { 0 };
 	const uint uPadded = (uBytes + 7) & ~7u;
-	const uint uTotal = sizeof(PACKET) + uPadded + PACKET_END;
+	const uint uTotal = sizeof(PACKET) + uListBytes + uPadded + PACKET_END;
 
 	const uint uFlags = LockChannel(pChannel);
 	bool bResult = false;
@@ -505,12 +527,16 @@ bool VMBus::Send(VMBUSCHANNEL *pChannel, const void *pData, uint uBytes, ui64 uI
 		{
 			PACKET Header;
 			Header.uType = uType;
-			Header.uOffset = sizeof(PACKET) / 8;
-			Header.uLength = (sizeof(PACKET) + uPadded) / 8;
+			Header.uOffset = (sizeof(PACKET) + uListBytes) / 8;
+			Header.uLength = (sizeof(PACKET) + uListBytes + uPadded) / 8;
 			Header.uFlags = bWantAnswer ? PACKET_WANT_ANSWER : 0;
 			Header.uId = uId;
 			const ui64 uEnd = (ui64)uStart << 32;
 			uint uPosition = CopyIn(pChannel, uStart, &Header, sizeof(Header));
+			if(pList)
+			{
+				uPosition = CopyIn(pChannel, uPosition, pList, uListBytes);
+			}
 			uPosition = CopyIn(pChannel, uPosition, pData, uBytes);
 			uPosition = CopyIn(pChannel, uPosition, uPadding, uPadded - uBytes);
 			uPosition = CopyIn(pChannel, uPosition, &uEnd, sizeof(uEnd));
@@ -526,6 +552,31 @@ bool VMBus::Send(VMBUSCHANNEL *pChannel, const void *pData, uint uBytes, ui64 uI
 	}
 	UnlockChannel(pChannel, uFlags);
 	return bResult;
+}
+
+bool VMBus::Send(VMBUSCHANNEL *pChannel, const void *pData, uint uBytes, ui64 uId, bool bWantAnswer, uint uType)
+{
+	return PutPacket(pChannel, NULL, 0, pData, uBytes, uId, bWantAnswer, uType);
+}
+
+bool VMBus::SendWithMemory(VMBUSCHANNEL *pChannel, const void *pData, uint uBytes, ui64 uId, const void *pMemory, uint uMemoryBytes)
+{
+	const uint uPages = (uMemoryBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
+	if(!uPages || uMemoryBytes > VMBUS_MAX_MEMORY)
+	{
+		return false;
+	}
+	MEMORYLIST List;
+	List.uReserved = 0;
+	List.uCount = 1;
+	List.uBytes = uMemoryBytes;
+	List.uOffset = 0;
+	const ui64 uFirstPage = PointerToPhysical(pMemory) / MEMORY_PAGE_SIZE;
+	for(uint uPage = 0; uPage < uPages; uPage++)
+	{
+		List.uPages[uPage] = uFirstPage + uPage;
+	}
+	return PutPacket(pChannel, &List, 16 + uPages * sizeof(ui64), pData, uBytes, uId, true, VMBUS_PACKET_MEMORY);
 }
 
 //Takes the next packet from the ring. With bWhole, what is before the data is copied too. False if there is none.
@@ -714,6 +765,8 @@ static void OpenChannel(VMBUSCHANNEL *pChannel)
 	{
 		pChannel->pService->Opened(pChannel);
 	}
+	pChannel->bOpened = bGood;
+	Scheduler::WakeAll(&gBusQueue); //See VMBus::WaitForOpen().
 }
 
 //With a primary channel, the others of the device are closed first. Hyper-V takes their offers back then, and makes new ones when the driver
@@ -754,6 +807,23 @@ void VMBus::SetWanted(const VMBUSSERVICE *pService, bool bWanted)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void VMBus::Poll(void)
+{
+	if(!Scheduler::IsFirstCpu())
+	{
+		return;
+	}
+	const uint uFlags = Irq_Save(); //See ServeChannel().
+	for(uint uIndex = 0; uIndex < PRIMARY_CHANNELS; uIndex++)
+	{
+		if(gChannels[uIndex].bOpen && gChannels[uIndex].pService->bInInterrupt)
+		{
+			ReadChannel(&gChannels[uIndex]);
+		}
+	}
+	Irq_Restore(uFlags);
+}
 
 static void BusInterrupt(struct regs *r)
 {
@@ -913,6 +983,36 @@ bool VMBus::WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool VMBus::WaitForOpen(const VMBUSSERVICE *pService, uint uTimeout)
+{
+	const uint uStart = GetTickCount();
+	if(!WaitForOffer(pService, uTimeout))
+	{
+		return false;
+	}
+	for(;;)
+	{
+		const uint uSeen = gBusQueue.uGeneration;
+		bool bAny = false, bWaiting = false;
+		for(uint uIndex = 0; uIndex < PRIMARY_CHANNELS; uIndex++)
+		{
+			const VMBUSCHANNEL *pChannel = &gChannels[uIndex];
+			if(pChannel->pService == pService && pChannel->bOffered && !pChannel->bFailed)
+			{
+				bAny = bAny || pChannel->bOpened;
+				bWaiting = bWaiting || !pChannel->bOpened;
+			}
+		}
+		if(!bWaiting || GetTickCount() - uStart >= uTimeout)
+		{
+			return bAny;
+		}
+		(void)Scheduler::Wait(&gBusQueue, uSeen, 10, false);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 uint VMBus::Number(const VMBUSCHANNEL *pChannel)
 {
 	return pChannel->uNumber;
@@ -942,13 +1042,15 @@ bool VMBus::Initialize(BootStatusMsg bootStatusMsg)
 		return false;
 	}
 
-	byte *pPages = (byte *)Mem->AllocPages(2 + 2 * Scheduler::CpuCount(), 0);
+	//For all CPUs that there could be, the others start later.
+	const uint uPages = 2 + 2 * MAX_CPUS;
+	byte *pPages = (byte *)Mem->AllocPages(uPages, 0);
 	if(!pPages)
 	{
         bootStatusMsg(BMS_FAIL, "Failed to allocate memory for VMBus.");
 		return false;
 	}
-	memset(pPages, 0, (2 + 2 * Scheduler::CpuCount()) * MEMORY_PAGE_SIZE);
+	memset(pPages, 0, uPages * MEMORY_PAGE_SIZE);
 	gCallPage = pPages;
 	gPostInput = (POSTINPUT *)(pPages + MEMORY_PAGE_SIZE);
 	gCpuPages = pPages + 2 * MEMORY_PAGE_SIZE;
@@ -971,11 +1073,18 @@ bool VMBus::Initialize(BootStatusMsg bootStatusMsg)
 		return false;
 	}
 	SetUpCpu();
-	Smp::RunOnOthers(SetUpCpu);
 	Scheduler::UnpinFromFirstCpu();
 
 	gStarted = Scheduler::CreateThread("VMBus", BusThread, NULL, VMBUS_STACK_SIZE) != NULL;
 	return gStarted;
+}
+
+void VMBus::StartOnOthers(void)
+{
+	if(gStarted)
+	{
+		Smp::RunOnOthers(SetUpCpu);
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

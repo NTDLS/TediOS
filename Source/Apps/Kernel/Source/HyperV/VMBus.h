@@ -46,7 +46,9 @@ typedef struct _tag_Vmbus_Service {
 
 #define VMBUS_PACKET_DATA		6
 #define VMBUS_PACKET_SHARED		7		//The data is in memory that was shared, the packet says where.
+#define VMBUS_PACKET_MEMORY		9		//The packet says where the memory for the data is, see VMBus::SendWithMemory().
 #define VMBUS_PACKET_ANSWER		11
+#define VMBUS_MAX_MEMORY		131072u
 
 typedef struct _tag_Vmbus_Packet {	//What VMBus::Receive() found.
 	uint uType;					//VMBUS_PACKET_*
@@ -56,10 +58,15 @@ typedef struct _tag_Vmbus_Packet {	//What VMBus::Receive() found.
 } VMBUSPACKET;
 
 namespace VMBus {
-	bool Initialize(BootStatusMsg bootStatusMsg);		//After the other CPUs have started. Returns false if this is not Hyper-V. The rest goes by itself.
+	bool Initialize(BootStatusMsg bootStatusMsg);		//Before the file system, which needs the disks. Returns false if this is not Hyper-V. The rest goes by itself.
+	void StartOnOthers(void);							//After Smp::Start(): the other CPUs can get events too. Before a channel with a number is opened.
 
 	//Puts a packet in the channel. False if there is no space.
 	bool Send(struct _tag_Vmbus_Channel *pChannel, const void *pData, uint uBytes, ui64 uId, bool bWantAnswer, uint uType = VMBUS_PACKET_DATA);
+
+	//The same with memory that Hyper-V reads or writes until it answers, like the sectors of a disk. pMemory is the start of a page, in one piece, and at most
+	//	VMBUS_MAX_MEMORY. Always wants an answer.
+	bool SendWithMemory(struct _tag_Vmbus_Channel *pChannel, const void *pData, uint uBytes, ui64 uId, const void *pMemory, uint uMemoryBytes);
 
 	//Copies the next whole packet, for a service with Arrived(). False if there is none. On any CPU, but one at a time.
 	bool Receive(struct _tag_Vmbus_Channel *pChannel, byte *pOut, uint uMaxBytes, VMBUSPACKET *pPacket);
@@ -76,15 +83,22 @@ namespace VMBus {
 
 	//Waits until it is known which devices there are. True if this is one of them.
 	bool WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout);
+	//And until Opened() was called for all devices of this kind, except those that can not be opened. True if there is one.
+	bool WaitForOpen(const VMBUSSERVICE *pService, uint uTimeout);
 
 	//Closes the channel to a device, or opens it again. Returns at once, the thread does it. Also from interrupt handlers.
 	void SetWanted(const VMBUSSERVICE *pService, bool bWanted);
+
+	//Reads the channels with bInInterrupt, while interrupts are off. Only does something on the first CPU, which has their interrupts.
+	void Poll(void);
 }
 
 //The devices that we know.
 extern const VMBUSSERVICE gHeartbeatService;	//Integration.cpp
 extern const VMBUSSERVICE gShutdownService;
 extern const VMBUSSERVICE gMouseService;		//SyntheticMouse.cpp
+extern const VMBUSSERVICE gKeyboardService;		//SyntheticKeyboard.cpp
+extern const VMBUSSERVICE gDisksService;		//SyntheticDisks.cpp
 extern const VMBUSSERVICE gNetworkService;		//SyntheticNetwork.cpp
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
