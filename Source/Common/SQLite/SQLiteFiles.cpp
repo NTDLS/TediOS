@@ -49,7 +49,8 @@ typedef struct _tag_Tedios_File {
 typedef struct _tag_Busy_Slot {
 	void *pDb;
 	uint uStart;		//When its busy handler started.
-	uint uGaveUp;		//When Lock() waited until the end of the busy timeout, 0 if it did not.
+	bool bGaveUp;		//Lock() waited until the end of the busy timeout.
+	uint uGaveUp;		//When that was.
 } BUSYSLOT;
 
 static BUSYSLOT gBusy[BUSY_SLOTS];
@@ -88,16 +89,16 @@ extern "C" int TediosBusyWait(void *pDb, int iTimeout, int iCount)
 {
 	BUSYSLOT *pSlot = SlotOf(pDb);
 	const uint uNow = GetTickCount();
-	if(pSlot->pDb == pDb && pSlot->uGaveUp && uNow - pSlot->uGaveUp < BUSY_GAVE_UP)
+	if(pSlot->pDb == pDb && pSlot->bGaveUp && uNow - pSlot->uGaveUp < BUSY_GAVE_UP)
 	{
-		pSlot->uGaveUp = 0;
+		pSlot->bGaveUp = false;
 		return 0;
 	}
 	if(iCount == 0 || pSlot->pDb != pDb)
 	{
 		pSlot->pDb = pDb;
 		pSlot->uStart = uNow;
-		pSlot->uGaveUp = 0;
+		pSlot->bGaveUp = false;
 	}
 	const uint uWaited = uNow - pSlot->uStart;
 	if(iTimeout <= 0 || uWaited >= (uint)iTimeout)
@@ -124,7 +125,8 @@ static int TimedOut(void *pDb, uint uTimeout)
 	{
 		BUSYSLOT *pSlot = SlotOf(pDb);
 		pSlot->pDb = pDb;
-		pSlot->uGaveUp = GetTickCount() | 1; //Never 0.
+		pSlot->uGaveUp = GetTickCount();
+		pSlot->bGaveUp = true;
 	}
 	return ErrorOf(SQLITE_IOERR_LOCK);
 }

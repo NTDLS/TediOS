@@ -29,7 +29,12 @@ Windows.
 ### Generation 2
 
 These commands make a generation 1 machine, which starts with a BIOS. To start with UEFI, make a machine yourself in Hyper-V Manager: generation 2, with `Images\TediOS.iso` as its CD and an empty disk. In its
-settings, under "Security", turn off Secure Boot. It then starts Setup from the CD.
+settings:
+
+- Under "Security", turn off Secure Boot.
+- Under "Firmware", move the hard disk to the top, then the CD, and the network adapter last. With the network first, it displays "Start PXE over IPv4" and waits a minute before it tries the CD.
+
+It then starts Setup from the CD while the disk is empty, and from the disk after that.
 
 ## VirtualBox
 
