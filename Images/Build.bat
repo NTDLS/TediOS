@@ -6,7 +6,8 @@ REM   Apps           The applications, from the Build.bat of each.
 REM   System         The icons, where applications find them (Source\Common\Imaging\Icons.h), Startup.sh, and in Libraries the
 REM                  libraries that applications share, which are built together with the applications.
 REM   AppData        What applications start with, like the shortcuts of Desktop.
-REM   boot           The boot loader for hard disks, which install writes to a disk. It is made here.
+REM   boot           The boot loaders for hard disks, which install writes to a disk: diskboot.bin for a BIOS and efiboot.bin for UEFI.
+REM                  They are made here.
 REM Tools\ImageBuilder writes the CD: ISO 9660, with names in lower case, and the USB stick: the Simple File System of TediOS,
 REM like a hard disk after install. Set USB_SIZE to make the USB image larger, in MB.
 SETLOCAL
@@ -16,6 +17,7 @@ CALL "%~dp0..\Source\Common\Toolchain.bat"
 CD /D "%~dp0" || EXIT /B 1
 SET FILES=..\FileSystem
 IF "%USB_SIZE%"=="" SET USB_SIZE=32
+SET EFI_FLAGS=-m64 -std=gnu++98 -O2 -Wall -ffreestanding -nostdlib -fno-builtin -fno-rtti -fno-exceptions -fno-stack-protector -fpie -fvisibility=hidden -mno-red-zone -mgeneral-regs-only
 SET IMAGEBUILDER=..\Tools\Bin\ImageBuilder.exe
 IF NOT EXIST "%IMAGEBUILDER%" CALL ..\BuildTools.bat || GOTO Failed
 
@@ -31,7 +33,7 @@ FOR /D %%A IN (..\Source\Apps\*) DO (
 	)
 )
 
-REM Temp\CD has the file that only the CD needs: its boot loader.
+REM Temp\CD has the files that only the CD needs: its boot loaders.
 IF EXIST Temp RD /S /Q Temp
 MD Temp\CD\boot || GOTO Failed
 IF NOT EXIST "%FILES%\boot" MD "%FILES%\boot" || GOTO Failed
@@ -40,6 +42,13 @@ Echo Assembling the boot loaders...
 "%NASM_EXE%" -f bin -o Temp\Loader.bin Source\Loader.asm || GOTO Failed
 "%NASM_EXE%" -f bin -iTemp/ -o Temp\CD\boot\cdboot.bin Source\CDBoot.asm || GOTO Failed
 "%NASM_EXE%" -f bin -iTemp/ -o "%FILES%\boot\diskboot.bin" Source\DiskBoot.asm || GOTO Failed
+
+Echo Compiling the boot loader for UEFI...
+"%NASM_EXE%" -f elf64 -o Temp\EfiStart.o Source\EfiStart.asm || GOTO Failed
+%GXX% %EFI_FLAGS% -c -o Temp\EfiLoader.o Source\EfiLoader.cpp || GOTO Failed
+%LD% -T Source\EfiLoader.ld -o Temp\EfiLoader.elf Temp\EfiStart.o Temp\EfiLoader.o || GOTO Failed
+x86_64-elf-objcopy.exe -O binary Temp\EfiLoader.elf Temp\CD\boot\bootx64.efi || GOTO Failed
+"%IMAGEBUILDER%" efi "%FILES%\boot\efiboot.bin" Temp\CD\boot\bootx64.efi || GOTO Failed
 
 Echo Creating the CD image...
 "%IMAGEBUILDER%" cd TediOS.iso Temp\CD "%FILES%" || GOTO Failed
