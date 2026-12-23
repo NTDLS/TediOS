@@ -41,6 +41,12 @@
 #define PACKET_Y_NEGATIVE			0x20
 #define PACKET_OVERFLOW				0xC0
 
+//For a mouse that only sends positions, see Push().
+#define PUSH_EDGE					20	//One part of so many of the screen is the edge.
+#define PUSH_SPEED					600	//Steps for each second.
+#define PUSH_MAX_TIME				100	//Milliseconds, so that a game that was busy does not turn far at once.
+#define PUSH_OUTSIDE_TIME			100	//Milliseconds without a position.
+
 #define PACKET_MAX_TIME				100 //Milliseconds. The bytes of a packet follow each other much faster than this.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -181,6 +187,8 @@ bool Mouse::Capture(bool bCapture)
 		const uint uFlags = KLock_Acquire(&gInputLock);
 		this->iMotionX = 0;
 		this->iMotionY = 0;
+		this->iPushX = 0;
+		this->iPushY = 0;
 		this->uCaptor = uProcessId;
 		KLock_Release(&gInputLock, uFlags);
 		if(this->HasPS2())
@@ -209,6 +217,7 @@ bool Mouse::GetMotion(MOUSEMOTION *pOut)
 	const bool bResult = this->uCaptor && this->uCaptor == CurrentProcessId();
 	if(bResult)
 	{
+		this->Push();
 		Motion.iX = this->iMotionX;
 		Motion.iY = this->iMotionY;
 		this->iMotionX = 0;
@@ -293,6 +302,71 @@ void Mouse::HandleMovement(int iMoveX, int iMoveY, byte uButtons, int iWheel)
 	KLock_Release(&gInputLock, uFlags);
 }
 
+static int Distance(int iFrom, int iTo)
+{
+	return (iFrom < iTo) ? iTo - iFrom : iFrom - iTo;
+}
+
+//Whether a mouse that only sends positions goes over an edge: it is close to it, or fast enough to be over it by now. It stays that way
+//	until it moves back.
+static int PushOf(int iOld, int iNew, int iSize, int iBefore)
+{
+	const int iMove = iNew - iOld;
+	const int iNext = iNew + iMove;
+	const int iEdge = iSize / PUSH_EDGE;
+	if(iMove > 0 && iNext >= iSize - iEdge)
+	{
+		return 1;
+	}
+	if(iMove < 0 && iNext < iEdge)
+	{
+		return -1;
+	}
+	const bool bKeep = iMove == 0 && ((iBefore > 0 && iNew >= iSize - iEdge) || (iBefore < 0 && iNew < iEdge));
+	return bKeep ? iBefore : 0;
+}
+
+//The movement for a process that has captured the mouse, from the difference between two positions. With gInputLock.
+void Mouse::MoveByPosition(int iNewX, int iNewY)
+{
+	const int iMoveX = iNewX - this->iLastX;
+	const int iMoveY = iNewY - this->iLastY;
+	const bool bWasOutside = (this->iPushX || this->iPushY) && GetTickCount() - this->uLastPosition > PUSH_OUTSIDE_TIME;
+	const bool bFar = Distance(iNewX, this->iLastX) > this->iWidth / PUSH_EDGE || Distance(iNewY, this->iLastY) > this->iHeight / PUSH_EDGE;
+	if(bWasOutside && bFar)
+	{
+		//It left the window of the virtual machine, and came back in another place.
+		this->iPushX = 0;
+		this->iPushY = 0;
+		return;
+	}
+	this->iMotionX += iMoveX;
+	this->iMotionY += iMoveY;
+	if(!this->iPushX && !this->iPushY)
+	{
+		this->uLastPush = GetTickCount();
+		this->uPushRest = 0;
+	}
+	this->iPushX = PushOf(this->iLastX, iNewX, this->iWidth, this->iPushX);
+	this->iPushY = PushOf(this->iLastY, iNewY, this->iHeight, this->iPushY);
+}
+
+//Over the edge there are no positions any more, so the movement goes on by itself, at the same speed. With gInputLock.
+void Mouse::Push(void)
+{
+	if(!this->iPushX && !this->iPushY)
+	{
+		return;
+	}
+	const uint uNow = GetTickCount();
+	const uint uTime = uNow - this->uLastPush;
+	const uint uSteps = ((uTime < PUSH_MAX_TIME) ? uTime : PUSH_MAX_TIME) * PUSH_SPEED + this->uPushRest;
+	this->uLastPush = uNow;
+	this->uPushRest = uSteps % 1000;
+	this->iMotionX += this->iPushX * (int)(uSteps / 1000);
+	this->iMotionY += this->iPushY * (int)(uSteps / 1000);
+}
+
 void Mouse::HandlePosition(uint uX, uint uY, byte uButtons, int iWheel, bool bOnly)
 {
 	const uint uFlags = KLock_Acquire(&gInputLock);
@@ -302,13 +376,13 @@ void Mouse::HandlePosition(uint uX, uint uY, byte uButtons, int iWheel, bool bOn
 	const bool bMove = !this->uCaptor; //While it is captured, the last positions can still arrive.
 	if(!bMove && bOnly)
 	{
-		this->iMotionX += iNewX - this->iLastX;
-		this->iMotionY += iNewY - this->iLastY;
+		this->MoveByPosition(iNewX, iNewY);
 	}
 	if(bOnly)
 	{
 		this->iLastX = iNewX;
 		this->iLastY = iNewY;
+		this->uLastPosition = GetTickCount();
 	}
 	this->Update(bMove ? iNewX : this->iX, bMove ? iNewY : this->iY, uButtons & PACKET_BUTTONS, iWheel);
 	KLock_Release(&gInputLock, uFlags);

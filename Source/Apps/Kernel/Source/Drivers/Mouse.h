@@ -52,6 +52,8 @@ private:
 	void Move(int iMoveX, int iMoveY, byte uButtons, int iWheel);
 	void Update(int iNewX, int iNewY, ushort uNewButtons, int iWheel);
 	void AddEvent(int iWheel, ushort uChanged);
+	void MoveByPosition(int iNewX, int iNewY);
+	void Push(void);
 
 	bool bPresent;
 	byte uPacketSize;		//In bytes. 4 if the mouse has a wheel, otherwise 3.
@@ -72,6 +74,11 @@ private:
 	int iMotionY;
 	int iLastX;				//The last position of a mouse that only sends those.
 	int iLastY;
+	uint uLastPosition;		//When that came.
+	int iPushX;				//-1 or 1 while it went over the edge of the screen in that direction, else 0. See Push().
+	int iPushY;
+	uint uLastPush;
+	uint uPushRest;			//What was too little for one step.
 	bool bPointerBefore;	//It was visible before Capture().
 
 	MOUSEEVENT Events[MOUSE_MAX_EVENTS]; //Those that have not been read yet, the oldest one first.
