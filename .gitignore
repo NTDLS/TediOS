@@ -19,6 +19,9 @@ Emulators/HyperV/*.iso
 Emulators/HyperV/*.vhdx
 Emulators/HyperV/*.avhdx
 
+Emulators/VirtualBox/*
+!Emulators/VirtualBox/Run.bat
+
 *.iso
 
 *.img

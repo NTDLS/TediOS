@@ -2,6 +2,7 @@
   <Project Path="ImageBuilder/ImageBuilder.csproj" />
   <Project Path="ApplicationBuilder/ApplicationBuilder.csproj" />
   <Project Path="RunHyperV/RunHyperV.csproj" />
+  <Project Path="RunVirtualBox/RunVirtualBox.csproj" />
   <Project Path="SendFile/SendFile.csproj" />
   <Project Path="FileTransfer/Protocol/FileTransfer.Protocol.csproj" />
   <Project Path="FileTransfer/App/FileTransfer.csproj" />
