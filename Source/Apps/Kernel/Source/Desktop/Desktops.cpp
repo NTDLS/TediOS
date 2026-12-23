@@ -774,6 +774,19 @@ static bool CreateDesktop(PROCESS *pProcess, uint uWidth, uint uHeight, uint uCo
 	return true;
 }
 
+void Desktops::MouseArrived(void)
+{
+	MutexGuard Guard(&gDisplayLock);
+	for(DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
+	{
+		pDesktop->pConsole->bPointer = true;
+		if(pDesktop->pConsole == Consoles::Front())
+		{
+			Graphics->ShowPointer(true);
+		}
+	}
+}
+
 bool Desktops::Create(uint uWidth, uint uHeight, uint uColor)
 {
 	PROCESS *pProcess = CurrentProcess();

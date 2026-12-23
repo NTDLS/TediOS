@@ -61,6 +61,9 @@ namespace Desktops {
 	//The console of a desktop came to the front: draws all of it.
 	void ConsoleShown(struct _tag_Virtual_Console *pConsole);
 
+	//There was no mouse until now: the desktops get a pointer.
+	void MouseArrived(void);
+
 	//Another console is in front. With gDisplayLock.
 	void FrontChanged(void);
 	//Without a lock, for the keyboard: is a desktop in front, and whose window is the active one on it? 0 for none.
