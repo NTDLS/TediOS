@@ -26,10 +26,11 @@ image is 32 MB: set `USB_SIZE` (in MB) before `Images\Build.bat` for a larger on
 
 The PC needs:
 
-- A BIOS, or UEFI with "Legacy" or "CSM" mode, and Secure Boot turned off.
-- A PS/2 keyboard and mouse, or a BIOS that makes USB ones look like them ("USB Legacy Support").
-- For files, a disk. SATA disks (in AHCI or IDE mode) and IDE disks are the fastest: TediOS has drivers for them. Other disks that the BIOS knows, like
-  a USB stick, or a SATA disk in RAID mode, are used through the BIOS. That is slower, and `diskman` can not format them yet.
+- A BIOS or UEFI, with or without "Legacy" or "CSM" mode. Secure Boot must be turned off.
+- A keyboard and a mouse, on USB or PS/2.
+- For files, a disk. TediOS has drivers for SATA disks (in AHCI or IDE mode), IDE disks, and USB disks and sticks. Other disks that the BIOS knows, like
+  a SATA disk in RAID mode, are used through the BIOS. That is slower, and `diskman` can not format them yet. When the PC starts with UEFI, there is no BIOS
+  for that. NVMe disks have no driver yet.
 - A serial port, only to send it applications from another system that way. A USB serial adapter works on the other side.
 
 From the stick, TediOS runs like from a hard disk: the stick has the next free letter, `C:` if there is no formatted hard disk.
@@ -75,10 +76,12 @@ Without the screen, `install E:` copies TediOS to a disk that is formatted alrea
 | `Startup.sh`, `Associations.yaml`, `Network.yaml` and `Preferences.yaml` | `\System` | Kept: they are yours |
 | `AppData` | `\AppData` | Each file that is there is kept: they are yours |
 | The kernel | `\KERNEL.BIN` | Replaced |
-| The boot loader | The space that the disk reserves for it | Replaced. After the files, so the disk only starts TediOS when everything is there |
+| The boot loaders, for a BIOS and for UEFI | The space that the disk reserves for them | Replaced. After the files, so the disk only starts TediOS when everything is there |
 | `AppData\Install\Install.yaml` | `\AppData\Install` | The marker that `install /StartIfNotInstalled` looks for. Last of all |
 
 Run `install E:` again after rebuilding, to update the disk. Formatting the disk removes the boot loader.
+
+A disk that was formatted before TediOS could start with UEFI has no space for that boot loader. `install E:` says so on a PC with UEFI: format it again.
 
 With TediOS on another disk than `C:`, add its directory to the `PATH`: `path E:\Apps;%PATH%`.
 
@@ -92,7 +95,8 @@ The shell runs `System\Startup.sh` of the disk that TediOS started from, so the 
 | `D:` | The CD drive, if there is one. It can only be read, and the disc can be replaced at any time |
 | `X:` | A disk in memory that can only be read, with what the boot loader has loaded: the shell. Only there when TediOS starts from a CD, or from a disk that it can not read: not from a disk that has the shell itself, see [Boot](../Kernel/Boot.md#when-there-is-no-x) |
 
-IDE disks come first, then SATA disks in AHCI mode, then the disks that are used through the BIOS.
+IDE disks come first, then SATA disks in AHCI mode, then USB disks, then the disks that are used through the BIOS. A USB disk that is plugged in later gets the next free
+letter. It is gone when the disk is unplugged.
 
 Applications are in a directory `Apps` on each disk. The `PATH` starts as `C:\Apps;D:\Apps;X:\Apps`, so an application starts by its name.
 

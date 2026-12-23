@@ -28,6 +28,7 @@ Tools                            The tools for Windows, in C#
 | `FileSystems` | The [Simple File System](../Kernel/SFS-Format.md), the one of CDs, and open files |
 | `HyperV` | The mouse, heartbeat and shutdown of [Hyper-V](../Kernel/HyperV.md) |
 | `Network` | Network cards and TCP/IP |
+| `USB` | [USB](../Kernel/USB.md): controllers, hubs, keyboards, mice and disks |
 | `Desktop` | Desktops: the windows of several applications on one screen |
 
 See [Kernel](../Kernel/README.md).

@@ -35,7 +35,7 @@ That compiles the kernel and every application, and makes the images:
 |---|---|
 | `FileSystem\KERNEL.BIN` | The kernel |
 | `FileSystem\Apps\*.BXE` | The applications |
-| `FileSystem\boot\diskboot.bin` | The boot loader for hard disks, for `install` |
+| `FileSystem\boot\diskboot.bin`, `efiboot.bin` | The [boot loaders](../Kernel/Boot.md) for hard disks, for `install`: with a BIOS, and with UEFI |
 | `Images\TediOS.iso` | The boot CD |
 | `Images\TediOS.img` | The image for a USB stick, also a hard disk for a virtual machine |
 
@@ -68,7 +68,7 @@ the next build.
 | `KERNEL.BIN` | `\KERNEL.BIN` | The kernel. Built, not in git |
 | `Apps` | `\Apps` | The applications. Built, not in git. `Build.bat` deletes applications that have no source any more |
 | `System\Libraries` | `\System\Libraries` | The [libraries](../Kernel/Libraries.md) that applications share. Built, not in git |
-| `boot` | `\boot` | The boot loader for hard disks. Built, not in git |
+| `boot` | `\boot` | The boot loaders for hard disks. Built, not in git |
 | `System\Icons` | `\System\Icons` | [Icons](../Libraries/Imaging.md#icons) |
 | `System\Associations.yaml` | `\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
 | `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all applications share](../API/Preferences.md) |
