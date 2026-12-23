@@ -192,7 +192,7 @@ The kernel closes all files of a process when it exits or crashes.
 
 ## Notes about the driver
 
-- Disk `X:` has the same format, but is in memory. The kernel creates it at startup from the files that the boot loader has loaded, and
+- Disk `X:` has the same format, but is in memory. The kernel creates it at startup, only when it can not read the disk that it started from, from the files that the boot loader has loaded, and
   then makes it read-only.
 - The map of a large disk is large (a disk of 300 GB has a map of 150 MB), so the driver does not keep all of it in memory. It keeps the last 32 blocks of directories and of the map that it
   used. Without them, an application that looks every second if a file changed would read the disk every second. Writes go to the disk at once, in

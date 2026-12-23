@@ -204,8 +204,8 @@ uint SimpleFileSystem::LastError(void)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /*
-	Copies the files that the boot loader has loaded to a read-only disk in memory. This makes the shell available
-		without a driver for the boot drive, also when there is no formatted disk yet. Each file keeps its directories:
+	Finds the disk or CD that TediOS started from. If the kernel can not read it, this copies the files that the boot loader has loaded to a
+		read-only disk in memory. This makes the shell available without a driver for the boot drive. Each file keeps its directories:
 		"apps/shell.bxe" becomes X:\apps\shell.bxe.
 */
 bool SimpleFileSystem::CreateBootDisk(BootStatusMsg bootStatusMsg, const BOOTINFO *pBoot)
@@ -219,13 +219,9 @@ bool SimpleFileSystem::CreateBootDisk(BootStatusMsg bootStatusMsg, const BOOTINF
 		return false;
 	}
 
-	//Started from the CD, the memory disk stays: the disc can be taken out, and the shell must start again then. Otherwise, a disk
-	//	that has the files of the loader already makes the memory disk unnecessary.
-	if(pBoot->uBootDrive >= BOOT_DRIVE_FIRST_CD && pBoot->uBootDrive != BOOT_DRIVE_UNKNOWN)
-	{
-		this->cBootDisk = CD->IsPresent() ? CD_DISK_LETTER : 0;
-	}
-	else if(this->FindBootDisk(pBoot))
+	//A disk or CD that has the files of the loader makes the memory disk unnecessary.
+	const bool bFromCD = pBoot->uBootDrive >= BOOT_DRIVE_FIRST_CD && pBoot->uBootDrive != BOOT_DRIVE_UNKNOWN;
+	if(bFromCD ? this->FindBootCD(pBoot) : this->FindBootDisk(pBoot))
 	{
         snprintf(sText, sizeof(sText), "Boot disk %c:.", this->cBootDisk);
         bootStatusMsg(BMS_VERBOSE, sText);
@@ -338,25 +334,38 @@ bool SimpleFileSystem::SameAsBootFiles(const char *sDisk, const BOOTINFO *pBoot)
 			*sChar = (*sChar == '/') ? '\\' : *sChar;
 		}
 
-		const uint uHandle = this->OpenFile(sPath, FILE_READ);
+		const uint uHandle = ::Files->OpenFile(sPath, FILE_READ); //The FileManager: also from a CD.
 		if(!uHandle)
 		{
 			return false;
 		}
-		bool bSame = this->GetFileSize(uHandle) == pFile->uSize;
+		bool bSame = ::Files->GetFileSize(uHandle) == pFile->uSize;
 		const byte *pMemory = (const byte *)PhysicalToPointer(pFile->uAddress);
 		byte Buffer[512];
 		for(uint uDone = 0; bSame && uDone < pFile->uSize; uDone += sizeof(Buffer))
 		{
 			const uint uBytes = (pFile->uSize - uDone < sizeof(Buffer)) ? pFile->uSize - uDone : sizeof(Buffer);
-			bSame = this->ReadFile(uHandle, Buffer, uBytes) == uBytes && memcmp(Buffer, (void *)(pMemory + uDone), uBytes) == 0;
+			bSame = ::Files->ReadFile(uHandle, Buffer, uBytes) == uBytes && memcmp(Buffer, (void *)(pMemory + uDone), uBytes) == 0;
 		}
-		this->CloseFile(uHandle);
+		::Files->CloseFile(uHandle);
 		if(!bSame)
 		{
 			return false;
 		}
 	}
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Is the disc in the CD drive the one that the boot loader started from? The PC can have a second drive, or one without a driver. Sets cBootDisk.
+bool SimpleFileSystem::FindBootCD(const BOOTINFO *pBoot)
+{
+	const char sDisk[] = { CD_DISK_LETTER, ':', '\0' };
+	if(!CD->IsPresent() || !this->SameAsBootFiles(sDisk, pBoot))
+	{
+		return false;
+	}
+	this->cBootDisk = CD_DISK_LETTER;
 	return true;
 }
 

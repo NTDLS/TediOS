@@ -338,7 +338,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 
 		//On the disk that TediOS started from if it has the shell, otherwise on the memory disk, see Documentation/Kernel/Boot.md.
 		char sShell[] = "X:\\APPS\\SHELL" APPLICATION_EXTENSION;
-		if(SFS->BootDisk() && SFS->BootDisk() != CD_DISK_LETTER)
+		if(SFS->BootDisk())
 		{
 			sShell[0] = SFS->BootDisk();
 		}
@@ -355,15 +355,21 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 			Console->DrawHRule();
 			Console->PutCh('\n');
 
-			while((uResult = RunApplication(sShell, "")) == PROCESS_CRASHED || uResult == PROCESS_KILLED)
+			while((uResult = RunApplication(sShell, "")) != PROCESS_EXITED)
 			{
-				KBD->Pause("Press any key to restart the shell...\n");
+				if(uResult == PROCESS_CRASHED || uResult == PROCESS_KILLED)
+				{
+					KBD->Pause("Press any key to restart the shell...\n");
+				}
+				else if(SFS->BootDisk() == CD_DISK_LETTER)
+				{
+					//The disc can be taken out while TediOS runs.
+					KBD->Pause("The shell can not be loaded. Put the TediOS CD in the drive, and press any key...\n");
+				}
+				else{
+					BSOD("Failed to load the shell.");
+				}
 				Console->PutCh('\n');
-			}
-
-			if(uResult != PROCESS_EXITED)
-			{
-				BSOD("Failed to load the shell.");
 			}
 		}
 

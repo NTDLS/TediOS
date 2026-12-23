@@ -28,7 +28,8 @@ FileCommands::FileCommands(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Makes sure that the current directory still exists, the disk could have been formatted. It is empty if there are no disks.
+//Makes sure that the current directory still exists, the disk could have been formatted. Otherwise it is the first hard disk, or without one the
+//	disk or CD that TediOS started from, also while the disc is out. It is empty if there is nothing.
 void FileCommands::CheckDirectory(void)
 {
 	SYSFILEINFO Info;
@@ -42,6 +43,11 @@ void FileCommands::CheckDirectory(void)
 	{
 		snprintf(this->sDirectory, sizeof(this->sDirectory), "%c:\\", Disk.cIdentifier);
 		SetCurrentDirectory(this->sDirectory); //Applications start in it.
+	}
+	else if(FileSystem::GetBootDisk())
+	{
+		snprintf(this->sDirectory, sizeof(this->sDirectory), "%c:\\", FileSystem::GetBootDisk());
+		SetCurrentDirectory(this->sDirectory);
 	}
 	else{
 		this->sDirectory[0] = '\0';

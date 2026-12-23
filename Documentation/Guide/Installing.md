@@ -12,7 +12,7 @@
 
 `BuildAndRunHyperV.bat` makes the machine and starts it from the CD. It has an empty hard disk.
 
-When there is no formatted disk, TediOS starts with the shell at `X:\`. [Install it on the hard disk](#on-a-hard-disk), and start the
+From the CD, TediOS starts with Setup. Exit it to use TediOS from the CD, which is `D:`: leave the disc in the drive then. [Install it on the hard disk](#on-a-hard-disk), and start the
 machine from that disk: `Emulators\HyperV\Run.bat --from-disk`. It then starts with the desktop.
 
 The USB image is a complete disk. Any virtual machine with an IDE disk can start from it, without a CD and without installing:
@@ -93,7 +93,7 @@ The shell runs `System\Startup.sh` of the disk that TediOS started from, so the 
 |---|---|
 | `C:` | The first formatted hard disk or USB stick. The others get the letters after `D:` |
 | `D:` | The CD drive, if there is one. It can only be read, and the disc can be replaced at any time |
-| `X:` | A disk in memory that can only be read, with what the boot loader has loaded: the shell. Only there when TediOS starts from a CD, or from a disk that it can not read: not from a disk that has the shell itself, see [Boot](../Kernel/Boot.md#when-there-is-no-x) |
+| `X:` | A disk in memory that can only be read, with what the boot loader has loaded: the shell. Only there when TediOS can not read the disk or CD that it started from, see [Boot](../Kernel/Boot.md#when-there-is-an-x) |
 
 IDE disks come first, then SATA disks in AHCI mode, then USB disks, then the disks that are used through the BIOS. A USB disk that is plugged in later gets the next free
 letter. It is gone when the disk is unplugged.

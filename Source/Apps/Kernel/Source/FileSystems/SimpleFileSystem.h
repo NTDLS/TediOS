@@ -218,6 +218,7 @@ private:
 	uint uLastError;
 	char cBootDisk;				//The letter of the disk that the boot loader loaded its files from, 0 if not known.
 	bool FindBootDisk(const BOOTINFO *pBoot);
+	bool FindBootCD(const BOOTINFO *pBoot);
 	bool SameAsBootFiles(const char *sDisk, const BOOTINFO *pBoot);
 
 	byte *pData;				//One block, for partial reads and writes.

@@ -24,20 +24,24 @@ The shell is `apps\shell.bxe` with the library that it uses, `system\libraries\t
 5. It switches to 32-bit protected mode and jumps to the kernel, with `EAX = 'BOOT'` and `EBX` = the address of the
    `BOOTINFO` (`Source/Apps/Kernel/Source/Core/BootInfo.h`, at `0x1000`).
 6. `Start.asm` clears the zeroed data of the kernel, and looks whether the processor is 64-bit. If not, it says so in red and stops. It makes
-   page tables for the first 4 GB of addresses, switches to 64-bit mode and calls `main()`, which makes better ones later. The kernel copies the files to the read-only disk
-   `X:` (`CreateBootDisk()` in `SimpleFileSystem.cpp`), and starts `X:\apps\shell.bxe`. That is not always needed: see below.
+   page tables for the first 4 GB of addresses, switches to 64-bit mode and calls `main()`, which makes better ones later.
+7. The kernel looks for the disk or CD that it started from (`CreateBootDisk()` in `SimpleFileSystem.cpp`), and starts `Apps\shell.bxe` of it. Only when
+   it can not read that, it copies the files to the read-only disk `X:`, and starts the shell from there.
 
-## When there is no X:
+## When there is an X:
 
-The memory disk is for a PC where the kernel can not read the disk that it started from. So when it starts from a USB stick or a hard
-disk, the kernel first looks for a disk of the file system that has the files of the loader, with the same paths and the same bytes. With UEFI,
-the loader says which disk it was, by its UID. The BIOS
-number of the boot drive can not tell which disk that is: the BIOS and the IDE controllers can order the disks differently. If a disk has them,
-that is the boot disk: there is no `X:`, and the shell starts from `Apps\shell.bxe` of that disk. With several, like a USB stick and a disk that TediOS
-was installed on from it, the one in the place of the BIOS number is taken, otherwise the first. The init line says it:
-`Initializing [Boot]: (C:, no X: needed)`.
+The memory disk is for a PC where the kernel can not read the disk or CD that it started from, because it has no driver for it. To find out, the kernel looks for
+the files of the loader, with the same paths and the same bytes:
 
-From a CD, `X:` stays, because the disc can be taken out, and the shell must be able to start again. Without a disk that has the files, it stays too.
+- **From a CD**, on the disc in `D:`. The PC can have a second CD drive, so it may be another disc.
+- **From a USB stick or a hard disk**, on each disk of the file system. With UEFI, the loader says which disk it was, by its UID. The BIOS
+  number of the boot drive can not tell which disk that is: the BIOS and the IDE controllers can order the disks differently. With several, like a USB stick and a disk
+  that TediOS was installed on from it, the one in the place of the BIOS number is taken, otherwise the first.
+
+If it finds them, there is no `X:`. The init line says which disk it is, like `Boot disk C:.`
+
+The CD must stay in the drive while TediOS runs from it. Applications that run go on without it, but no others can be started. If the shell crashes while the disc is out,
+the kernel asks for the disc and starts the shell when it is back.
 
 `FileSystem::GetBootDisk()` (`SYS_SYSTEM_GETBOOTDISK`) gives the letter, which the shell uses to find `System\Startup.sh` and to put the disk first in
 the `PATH`.

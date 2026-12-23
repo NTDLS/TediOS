@@ -61,9 +61,9 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
    scheduler, the threads for consoles and ended processes, and the desktops.
 4. The keyboard and the mouse. Interrupts are turned on.
 5. ATA disks, the devices of Hyper-V, USB, other disks through the BIOS, the CD drive, and the file system.
-6. The boot disk `X:`, from the files that the [boot loader](Boot.md) left in memory.
+6. The boot disk: the disk or CD that TediOS started from. If the kernel can not read it, `X:`, from the files that the [boot loader](Boot.md#when-there-is-an-x) left in memory.
 7. The other CPUs, the thread that shuts down, then the network.
-8. The shell, `X:\APPS\SHELL.BXE`. After a crash it is started again. When it ends normally, the PC restarts.
+8. The shell, `Apps\shell.bxe` of the boot disk. After a crash it is started again. When it ends normally, the PC restarts.
 
 A part that can not be missed ends in the blue screen when it fails. Disks, the CD drive, the mouse and the network are optional.
 
