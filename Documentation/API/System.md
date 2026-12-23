@@ -59,6 +59,10 @@ extern "C" int ApplicationMain(void)
 }
 ```
 
+## BIOS or UEFI
+
+`IsUefi()` is `true` when the PC started TediOS with [UEFI](../Kernel/Boot.md#uefi).
+
 ## The version
 
 `Common/OS.h` has `OS_NAME` and `OS_VERSION`, which `ver` displays.

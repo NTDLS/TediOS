@@ -1,6 +1,6 @@
 # Disks
 
-`API/ATADisks.h`: the physical IDE and SATA disks, for applications like `diskman`. Channels 0 and 1 are IDE with up to two disks each, and each SATA disk in AHCI mode is disk 0 of a further channel. To use files on them, see [Files](Files.md).
+`API/ATADisks.h`: the physical IDE, SATA and USB disks, and those on a SCSI controller of Hyper-V, for applications like `diskman`. Channels 0 and 1 are IDE with up to two disks each, and each other disk is disk 0 of a further channel. A disk on USB or of Hyper-V can be taken out: its channel is empty then. To use files on them, see [Files](Files.md).
 
 **`ZeroDisk()` and `FormatDisk()` erase a disk. Ask the user first.**
 
@@ -59,7 +59,7 @@ extern "C" int ApplicationMain(void)
 | `Repair(sPath, &Change)` | One change to the map, a directory entry or a block, as an `SFSREPAIR`. For `scandisk`, see [Repairing a disk](../Kernel/SFS-Format.md#repairing-a-disk) |
 | `MoveBlocks(sPath, &Move)` | Moves blocks of a file or directory to free ones, as an `SFSMOVE`. For `defrag`, see [Moving files](../Kernel/SFS-Format.md#moving-files) |
 | `Recover(uChannel, uDisk, bWrite)` | Makes a damaged [superblock](../Kernel/SFS-Format.md#the-superblock) again. With `bWrite` `false` it only says if a disk without a letter can be recovered |
-| `WriteBootCode(sPath, pCode, uBytes)` | Writes the boot loader `boot\diskboot.bin` to the disk. `install` does this last |
+| `WriteBootCode(sPath, pCode, uBytes, bUefi)` | Writes the boot loader `boot\diskboot.bin` to the disk, or with `bUefi` `boot\efiboot.bin`. `install` does this last. The one for [UEFI](../Kernel/Boot.md#uefi) needs space at the end of the disk, that disks of an older version do not have: `SFSERROR_DISK_FULL`. With 0 bytes it only looks for that space |
 
 ## DISKPROGRESSCALLBACK
 

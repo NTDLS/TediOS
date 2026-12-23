@@ -152,7 +152,7 @@ Only in graphics mode.
 | 56 | `SYS_SFS_GETFREE` | `(const char *sPath, ui64 *uBytes)` -> bool, free space on the disk |
 | 57 | `SYS_SFS_GETERROR` | `()` -> `SFSERROR_*`, the reason that the last of the calls below failed |
 | 58 | `SYS_SFS_LISTDISKS` | `(SYSDISKINFO *pOut, uint uMaxCount)` -> count, all disks with a letter, by letter |
-| 59 | `SYS_SFS_WRITEBOOT` | `(const char *sPath, const void *pCode, uint uBytes)` -> bool, writes the boot loader "boot\diskboot.bin" to the disk of the path, so that the BIOS can start TediOS from it |
+| 59 | `SYS_SFS_WRITEBOOT` | `(const char *sPath, const void *pCode, uint uBytes, bool bUefi)` -> bool, writes the boot loader "boot\diskboot.bin" to the disk of the path, so that the BIOS can start TediOS from it. With `bUefi`, it is "boot\efiboot.bin" for UEFI. `SFSERROR_DISK_FULL` if formatting has not left room for that, which 0 bytes only ask |
 | 60 | `SYS_SFS_READBLOCKS` | `(const char *sPath, uint uBlock, uint uCount, void *pOut)` -> bool, blocks of the disk [as they are](../Kernel/SFS-Format.md). At most `SFS_MAX_READ_BLOCKS` (64). Block 0 has the size of a block |
 | 61 | `SYS_SFS_GETCHANGES` | `(const char *sPath)` -> a number that changes when anything is written to the disk |
 | 62 | `SYS_SFS_REPAIR` | `(const char *sPath, SFSREPAIR *pInOut)` -> bool, changes the map, a directory entry or a block of a disk directly, see [Repairing](../Kernel/SFS-Format.md#repairing-a-disk). Refused while a file on the disk is open |
@@ -233,6 +233,7 @@ A process whose text goes to the process that started it, instead of to the scre
 | 140 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
 | 141 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
 | 142 | `SYS_SYSTEM_GETBOOTDISK` | `()` -> the drive letter of the disk that TediOS started from, 0 if it is not known. It is the CD, or the disk that has the files that the boot loader loaded, byte for byte. `FileSystem::GetBootDisk()`. |
+| 143 | `SYS_SYSTEM_ISUEFI` | `()` -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS. `IsUefi()`. |
 
 ### Threads of a process
 
