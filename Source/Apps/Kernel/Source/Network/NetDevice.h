@@ -41,6 +41,8 @@ bool Synthetic_Probe(NETDEVICE *pDevice); //../HyperV/SyntheticNetwork.cpp
 bool Tulip_Probe(NETDEVICE *pDevice);
 bool NE2000_Probe(NETDEVICE *pDevice);
 bool E1000_Probe(NETDEVICE *pDevice);
+bool RTL8111_Probe(NETDEVICE *pDevice);
+bool RTL8125_Probe(NETDEVICE *pDevice);
 bool RTL8139_Probe(NETDEVICE *pDevice);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

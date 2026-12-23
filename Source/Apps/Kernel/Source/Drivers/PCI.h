@@ -15,6 +15,9 @@
 #define PCI_COMMAND_MEMORY		0x0002
 #define PCI_COMMAND_BUSMASTER	0x0004
 
+#define PCI_CAP_POWER			0x01
+#define PCI_CAP_EXPRESS			0x10
+
 typedef struct _tag_PCI_Device {
 	byte uBus;
 	byte uDevice;
@@ -39,8 +42,12 @@ namespace PCI {
 	byte Interface(const PCIDEVICE *pDevice); //The "programming interface", which says more about the kind.
 
 	uint IOBase(const PCIDEVICE *pDevice);	//The first I/O port range, or 0.
+	uintptr_t MemoryBase(const PCIDEVICE *pDevice);	//The physical address of the first memory range, or 0.
 	byte Irq(const PCIDEVICE *pDevice);		//The interrupt line that the BIOS assigned, or 0xFF.
 	void Enable(const PCIDEVICE *pDevice, ushort uCommandBits);
+	byte Capability(const PCIDEVICE *pDevice, byte uId);	//Where the registers of a capability are, like PCI_CAP_POWER. 0 if the device does not have it.
+	//For PCI Express, before Enable(): wakes the device, and forbids it to turn off its connection when it is idle, which some devices do not survive.
+	void PowerOn(const PCIDEVICE *pDevice);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

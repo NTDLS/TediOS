@@ -89,7 +89,9 @@ A driver is one file in `Network`, like `RTL8139.cpp`. It has a function that lo
 | `Receive(pOut, uQueue)` | Copies one frame and returns its size, 0 if there is none |
 
 Add its `_Probe()` to `NetDevice.h`, and to the others in `Network::Initialize()`. The first card that is found is used. The network threads and system calls
-call the driver, never an interrupt handler. `PCI.h` finds cards by their vendor and device numbers.
+call the driver, never an interrupt handler. `PCI.h` finds cards by their vendor and device numbers,
+and `PCI::PowerOn()` wakes one with PCI Express. A card whose registers are memory has them at `PCI::MemoryBase()`,
+and `Paging_MapRegisters()` makes a page of them available.
 
 ## Another driver
 

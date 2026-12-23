@@ -20,9 +20,11 @@ The first card that is found is used.
 | `Tulip.cpp` | DEC 21140 | The legacy network adapter of Hyper-V |
 | `NE2000.cpp` | NE2000, ISA or PCI (Realtek 8029) | Bochs, PCs of the 1990s |
 | `E1000.cpp` | Intel PRO/1000 for PCI: 82540, 82541, 82543, 82545, 82547 | Bochs, other virtual machines, PCs from about 2001 to 2006 |
+| `RTL8111.cpp` | Realtek 8111 and 8168, 1 Gbit/s, also the 8411 | On the mainboards of many PCs since about 2006 |
+| `RTL8125.cpp` | Realtek 8125, 2.5 Gbit/s, also the 8125K, the 9151A and the Killer E3000 | On the mainboards of many PCs since about 2019 |
 | `RTL8139.cpp` | Realtek RTL8139, 100 Mbit/s | PCs from about 1998 to 2008 |
 
-Newer PCs have other cards, often a Realtek 8111 or an Intel I217 to I226, and there is no driver for those yet, nor for Wi-Fi. The start screen and the log then display which card it
+Many other newer PCs have an Intel I217 to I226 or a Realtek 8126 (5 Gbit/s), and there is no driver for those yet, nor for Wi-Fi. The start screen and the log then display which card it
 is, like `Network: no driver for the card 8086:100e.`
 
 | Driver | Tested with |
@@ -30,6 +32,8 @@ is, like `Network: no driver for the card 8086:100e.`
 | `SyntheticNetwork.cpp`, `Tulip.cpp` | Hyper-V |
 | `E1000.cpp`, `NE2000.cpp` | Bochs: DHCP, ping, and connections in both directions with every byte checked |
 | `RTL8139.cpp` | Only a model of the card on Windows: 880,000 received frames, with damaged ones between them |
+| `RTL8111.cpp` | Only a model of the card on Windows, for each of its 17 versions: 5 million received and 8 million sent frames, with damaged frames, full rings and errors of the bus |
+| `RTL8125.cpp` | Only a model of the card on Windows, for each of its 8 versions, cold and warm: 2.4 million received and 4 million sent frames, with the same trouble. Its settings are compared with the source of Linux |
 
 No driver has run on a real card yet. [A real PC](../Guide/Installing.md#the-network-of-a-real-pc) says what to look at.
 
@@ -44,6 +48,29 @@ answers. That a name does not exist is an answer, and an error of the server is 
 
 DHCP was tested with the server of Windows on the "Default Switch", and with one that ignores the first question, gives an address for 16 seconds, and refuses it later: TediOS asks again after 3 seconds, renews the address after half of its time,
 and asks for a new one at once when it is refused. A server that starts with TediOS uses `Network::WaitForAddress()`, which only waits. It must not ask by itself, that would throw away an address that has just come.
+
+## The Realtek 8111
+
+All versions of the chip have the same numbers on the PCI bus. The driver reads which one it is, and displays it: `Network: Realtek 8111H at port 0xe000`. A version that it does not know is not used, the
+log says which. `gVersions` in `RTL8111.cpp` has them all, in families that are set up in the same way.
+
+- The driver uses the I/O ports of the card, like those of the other cards. Interrupts come over the interrupt line, not as messages (MSI).
+- `PCI::PowerOn()` wakes the card, because Windows can leave it asleep, and forbids it to turn off its PCI Express connection when it is idle.
+- From the 8111G on, the chip can still work for the BIOS. `TakeFromBios()` ends that.
+- If there is a link already, it stays. Otherwise the card and the switch agree on a speed, which takes about 3 seconds. DHCP asks again until then.
+- After an error of the bus the card does nothing anymore. The driver starts it again, and the log says `the card stopped`.
+
+## The Realtek 8125
+
+It is the successor of the 8111 and sends and receives in the same way. `Realtek.cpp` has that part, the rings of descriptors, for both drivers. The log displays the version too, for example
+`Network: Realtek 8125B`.
+
+- Its registers are memory and not I/O ports. `PCI::MemoryBase()` says where, and `Paging_MapRegisters()` makes the pages available that the driver uses. That must be below 512 GB.
+- It needs many settings that Realtek does not explain. They are tables in `RTL8125.cpp`, one for each version and part of the chip, with the values that the drivers of Linux and OpenBSD use.
+- The PHY is the part of the chip that drives the cable. Realtek has newer software for it, in files that other systems load into the chip at each start. TediOS does not: the chip works with the software that it came with.
+  If a link is slower than with Windows, or gets lost, that is the first suspect.
+- The PHY always starts again with its new settings, so there is no link in the first few seconds. DHCP asks again until then.
+- It does not save power: no Energy Efficient Ethernet, and the PCI Express connection stays on.
 
 ## How it works
 

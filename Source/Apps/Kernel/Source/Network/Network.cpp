@@ -1222,7 +1222,8 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 	}
 	KLock_Init(&gArpLock, "network addresses", LOCK_RANK_NETWORK);
 	MakeFlowTable();
-	gHaveDevice = Synthetic_Probe(&gDevice) || Tulip_Probe(&gDevice) || E1000_Probe(&gDevice) || RTL8139_Probe(&gDevice) || NE2000_Probe(&gDevice);
+	gHaveDevice = Synthetic_Probe(&gDevice) || Tulip_Probe(&gDevice) || E1000_Probe(&gDevice) || RTL8111_Probe(&gDevice) || RTL8125_Probe(&gDevice)
+		|| RTL8139_Probe(&gDevice) || NE2000_Probe(&gDevice);
 	if(!gHaveDevice)
 	{
 		PCIDEVICE Card;

@@ -10,12 +10,15 @@
 #include "../Core/Ports.h"
 
 #include "PCI.h"
+#include "Timer.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define PCI_ADDRESS		0xCF8
 #define PCI_DATA		0xCFC
 #define PCI_CLASS_BRIDGE	0x0604	//To another PCI bus.
+#define PCI_COMMAND_NO_IRQ	0x0400u	//Not the interrupt line, a BIOS can leave it like that.
+#define PCI_STATUS_CAPABILITIES	0x00100000u
 #define PCI_BUSES		8	//These are always searched, and more if a bridge leads there. Scanning all 256 is slow on old systems.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -170,6 +173,23 @@ uint PCI::IOBase(const PCIDEVICE *pDevice)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+uintptr_t PCI::MemoryBase(const PCIDEVICE *pDevice)
+{
+	for(uint uBar = 0; uBar < 6; uBar++)
+	{
+		const uint uLow = pDevice->uBars[uBar];
+		if((uLow & 1) || !uLow)
+		{
+			continue; //I/O ports, or nothing.
+		}
+		const bool b64Bits = ((uLow & 6) == 4 && uBar < 5); //The next one has the upper half.
+		return (uLow & ~0xFu) | (b64Bits ? (uintptr_t)pDevice->uBars[uBar + 1] << 32 : 0);
+	}
+	return 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 byte PCI::Irq(const PCIDEVICE *pDevice)
 {
 	return (pDevice->uInterrupt >= 1 && pDevice->uInterrupt <= 15 && pDevice->uInterrupt != 2) ? pDevice->uInterrupt : 0xFF;
@@ -180,7 +200,54 @@ byte PCI::Irq(const PCIDEVICE *pDevice)
 void PCI::Enable(const PCIDEVICE *pDevice, ushort uCommandBits)
 {
 	const uint uValue = PCI::Read(pDevice, 0x04);
-	PCI::Write(pDevice, 0x04, (uValue & 0xFFFF) | uCommandBits); //The upper half is the status, writing 0 there keeps it.
+	PCI::Write(pDevice, 0x04, (uValue & 0xFFFF & ~PCI_COMMAND_NO_IRQ) | uCommandBits); //The upper half is the status, writing 0 there keeps it.
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+byte PCI::Capability(const PCIDEVICE *pDevice, byte uId)
+{
+	if(!(PCI::Read(pDevice, 0x04) & PCI_STATUS_CAPABILITIES))
+	{
+		return 0;
+	}
+	byte uOffset = PCI::Read(pDevice, 0x34) & 0xFC;
+	for(uint uTry = 0; uOffset >= 0x40 && uTry < 48; uTry++) //They are a list, and there is no room for more.
+	{
+		const uint uValue = PCI::Read(pDevice, uOffset);
+		if((uValue & 0xFF) == uId)
+		{
+			return uOffset;
+		}
+		uOffset = (uValue >> 8) & 0xFC;
+	}
+	return 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void PCI::PowerOn(const PCIDEVICE *pDevice)
+{
+	const byte uPower = PCI::Capability(pDevice, PCI_CAP_POWER);
+	if(uPower)
+	{
+		const uint uValue = PCI::Read(pDevice, uPower + 4);
+		if(uValue & 3) //Not D0. It can forget its addresses when it wakes.
+		{
+			PCI::Write(pDevice, uPower + 4, uValue & ~3u);
+			Sleep(20);
+			for(uint uBar = 0; uBar < 6; uBar++)
+			{
+				PCI::Write(pDevice, 0x10 + uBar * 4, pDevice->uBars[uBar]);
+			}
+			PCI::Write(pDevice, 0x3C, (PCI::Read(pDevice, 0x3C) & ~0xFFu) | pDevice->uInterrupt);
+		}
+	}
+	const byte uExpress = PCI::Capability(pDevice, PCI_CAP_EXPRESS);
+	if(uExpress)
+	{
+		PCI::Write(pDevice, uExpress + 0x10, PCI::Read(pDevice, uExpress + 0x10) & 0xFFFF & ~3u); //Link control: no L0s and L1.
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
