@@ -21,6 +21,8 @@
 
 #define SFS_RESERVED_SECTORS	64u			//The superblock and space for a boot loader.
 #define SFS_MAX_BLOCK_SIZE		8192u
+#define SFS_EFI_SECTORS			8192u			//The room at the end of a disk for the partition that UEFI starts TediOS from, see WriteEfiPartition().
+#define SFS_EFI_MIN_DISK		32768u			//Sectors. A smaller disk does not have that room.
 #define SFS_BIOS_CHANNEL		0xFFFE			//Disks that are used through the BIOS, the disk is their index there.
 
 //Values in the block map, anything else is the number of the next block of the file.
@@ -96,6 +98,12 @@ typedef struct _tag_SFS_Move {
 	uint uEntryBlock;
 	uint uEntryIndex;
 } SFSMOVE;
+
+//How much of a disk the file system gets when it is formatted, in sectors. After that is the room for UEFI, if there is any.
+inline uint SfsSectors(uint uDiskSectors)
+{
+	return (uDiskSectors >= SFS_EFI_MIN_DISK) ? uDiskSectors - SFS_EFI_SECTORS : uDiskSectors;
+}
 
 //The value that uChecksum must have.
 inline ushort SuperBlockChecksum(const SUPERBLOCK *pSB)

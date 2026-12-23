@@ -129,8 +129,10 @@ enum SYSCALLNUMBER {
 	SYS_SFS_GETFREE,			//(const char *sPath, ui64 *uBytes) -> bool, free space on the disk
 	SYS_SFS_GETERROR,			//() -> SFSERROR_*, the reason that the last of the calls below failed
 	SYS_SFS_LISTDISKS,			//(SYSDISKINFO *pOut, uint uMaxCount) -> count, all disks with a letter, by letter
-	SYS_SFS_WRITEBOOT,			//(const char *sPath, const void *pCode, uint uBytes) -> bool, writes the boot loader
-								//	"boot\diskboot.bin" to the disk of the path, so that the BIOS can start TediOS from it
+	SYS_SFS_WRITEBOOT,			//(const char *sPath, const void *pCode, uint uBytes, bool bUefi) -> bool, writes the boot loader
+								//	"boot\diskboot.bin" to the disk of the path, so that the BIOS can start TediOS from it. With bUefi, it is
+								//	"boot\efiboot.bin" for a PC with UEFI. SFSERROR_DISK_FULL if formatting has not left room for that,
+								//	which 0 bytes only ask.
 
 	SYS_SFS_READBLOCKS,			//(const char *sPath, uint uBlock, uint uCount, void *pOut) -> bool, blocks of the disk as they are,
 								//	see "Common/SFSFormat.H". At most SFS_MAX_READ_BLOCKS. Block 0 has the size of a block.
@@ -294,8 +296,9 @@ enum SYSCALLNUMBER {
 								//	PROCESS_NO_LIBRARY or PROCESS_WRONG_LIBRARY, like "FORMS".
 
 	//The start:
-	SYS_SYSTEM_GETBOOTDISK		//() -> the drive letter of the disk that TediOS started from, 0 if the kernel does not know. The disk is known when the
+	SYS_SYSTEM_GETBOOTDISK,		//() -> the drive letter of the disk that TediOS started from, 0 if the kernel does not know. The disk is known when the
 								//	files that the boot loader loaded are on it, byte for byte, or when it started from the CD.
+	SYS_SYSTEM_ISUEFI			//() -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
