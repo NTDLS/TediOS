@@ -102,6 +102,8 @@ protected:
 	virtual void OnDesktopChanged(uint uWindow);
 	//Only for the owner of the desktop: the Windows key was pressed, in any window.
 	virtual void OnMenuKey(void);
+	//The desktop has another size. This one keeps the form on the screen, and a maximized one in the work area.
+	virtual void OnScreenSize(void);
 	//A console that the application hosts changed, uProcessId runs on it. Give it to ConsoleView::ConsoleChanged().
 	virtual void OnConsoleChanged(uint uProcessId);
 
@@ -126,6 +128,7 @@ private:
 	void HandleMouse(const WINDOWEVENT *pEvent);
 	void HandleKey(const KEYPRESS *pKey);
 	void HandleState(uint uState);
+	Rect FitIn(const Rect &rWork, const Rect &rBounds);
 	void SetActive(bool bActive);
 
 	void Paint(void);								//What was invalidated.

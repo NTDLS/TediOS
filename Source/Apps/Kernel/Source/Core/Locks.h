@@ -61,6 +61,7 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 #define LOCK_RANK_PROCESSES		20	//The list of processes, their threads and how they end, see Loader.cpp.
 #define LOCK_RANK_USB			30	//The transfers of a USB controller, see UsbHost.h. Never two.
 #define LOCK_RANK_INPUT			40	//The keyboard, the mouse and its pointer: what their interrupts share with the threads.
+#define LOCK_RANK_VIDEO			45	//The parts of the screen that changed, see SyntheticVideo.cpp. The pointer is drawn with the one above.
 #define LOCK_RANK_EVENTS		50	//The queues of WINDOWEVENTs, see Desktops.cpp.
 #define LOCK_RANK_NETWORK		60	//The addresses in the local network (ARP), and the listening handles of TCP. Never both.
 #define LOCK_RANK_MEMORY		70	//The pages of MemoryManager.

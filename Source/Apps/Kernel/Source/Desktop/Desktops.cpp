@@ -851,6 +851,95 @@ bool Desktops::SetWorkArea(int iX, int iY, uint uWidth, uint uHeight)
 	return true;
 }
 
+//Does the screen have this size?
+static bool HasMode(uint uWidth, uint uHeight)
+{
+	GRAPHICSMODE Mode;
+	for(uint uIndex = 0; Graphics->GetMode(uIndex, &Mode); uIndex++)
+	{
+		if(Mode.uWidth == uWidth && Mode.uHeight == uHeight)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+//Gives the screen the size, for a desktop in front. When that fails it gets the one of the desktop back, and if that fails too, text mode.
+static bool SetScreenSize(DESKTOP *pDesktop, uint uWidth, uint uHeight)
+{
+	const bool bPointer = Graphics->IsPointerShown();
+	Mouse->EndCapture();
+	const bool bStarted = Graphics->Start(uWidth, uHeight);
+	if(!bStarted && !Graphics->Start(pDesktop->uWidth, pDesktop->uHeight))
+	{
+		pDesktop->pConsole->uGraphicsWidth = 0;
+		pDesktop->pConsole->Text.Attach();
+		return false;
+	}
+	if(!bStarted)
+	{
+		Compose(pDesktop, 0, 0, pDesktop->uWidth, pDesktop->uHeight);
+	}
+	Graphics->ShowPointer(bPointer);
+	return bStarted;
+}
+
+bool Desktops::SetSize(uint uWidth, uint uHeight)
+{
+	MutexGuard Guard(&gDisplayLock);
+	DESKTOP *pDesktop = CurrentDesktop();
+	if(!pDesktop || pDesktop->uOwnerId != CurrentProcessId() || uWidth > MAX_WINDOW_SIZE || uHeight > MAX_WINDOW_SIZE
+		|| !HasMode(uWidth, uHeight))
+	{
+		return false;
+	}
+	if(uWidth == pDesktop->uWidth && uHeight == pDesktop->uHeight)
+	{
+		return true;
+	}
+	uint *pScreen = (uint *)malloc(uWidth * uHeight * sizeof(uint));
+	if(!pScreen)
+	{
+		return false;
+	}
+	//In the background, the screen gets the size when the desktop comes to the front.
+	if(pDesktop->pConsole == Consoles::Front() && !SetScreenSize(pDesktop, uWidth, uHeight))
+	{
+		free(pScreen);
+		return false;
+	}
+	pDesktop->pConsole->uGraphicsWidth = uWidth;
+	pDesktop->pConsole->uGraphicsHeight = uHeight;
+
+	//What the work area leaves out, like a taskbar, stays as wide and as high.
+	const uint uOutsideX = pDesktop->uWidth - pDesktop->uWorkWidth;
+	const uint uOutsideY = pDesktop->uHeight - pDesktop->uWorkHeight;
+	if(uOutsideX < uWidth && uOutsideY < uHeight)
+	{
+		pDesktop->uWorkWidth = uWidth - uOutsideX;
+		pDesktop->uWorkHeight = uHeight - uOutsideY;
+	}
+	else{
+		pDesktop->iWorkX = 0;
+		pDesktop->iWorkY = 0;
+		pDesktop->uWorkWidth = uWidth;
+		pDesktop->uWorkHeight = uHeight;
+	}
+
+	free(pDesktop->pScreen);
+	pDesktop->pScreen = pScreen;
+	pDesktop->uWidth = uWidth;
+	pDesktop->uHeight = uHeight;
+	Compose(pDesktop, 0, 0, uWidth, uHeight);
+	for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+	{
+		PostSimple(pWindow, WINDOWEVENT_SCREENSIZE, 0);
+	}
+	Serial->Log("Desktop %u: %u x %u", pDesktop->uId, uWidth, uHeight);
+	return true;
+}
+
 uint Desktops::List(SYSWINDOWINFO *pOut, uint uMaxCount)
 {
 	MutexGuard Guard(&gDisplayLock);

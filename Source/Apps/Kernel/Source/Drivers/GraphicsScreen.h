@@ -27,6 +27,7 @@ typedef struct _tag_Video_Mode {
 	ushort uNumber;
 	uintptr_t uMemoryAddress; //Physical, of the first pixel.
 	uint uBytesPerLine;
+	bool bSetSize;			//With SyntheticVideo::SetSize(), otherwise it is a part of the screen that UEFI has set.
 	VBECOLOR Red;
 	VBECOLOR Green;
 	VBECOLOR Blue;
@@ -52,6 +53,7 @@ public:
 	uint ScreenBytes(void);
 	void SaveScreen(byte *pOut);
 	void RestoreScreen(const byte *pIn);
+	void Changed(uint uX, uint uY, uint uWidth, uint uHeight);	//Something was drawn there, for Hyper-V.
 	bool IsPointerShown(void) { return this->bPointerVisible; }
 
 	bool GetCurrentMode(GRAPHICSMODE *pOut);		//Returns false in text mode.
@@ -70,6 +72,7 @@ private:
 	void FindModes(void);
 	void AddEfiModes(void);
 	void AddMode(const VIDEOMODE *pMode);
+	bool SetEfiSize(const VIDEOMODE *pMode);
 
 	VIDEOMODE Modes[MAX_GRAPHICS_MODES];
 	uint uModeCount;

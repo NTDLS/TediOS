@@ -298,7 +298,11 @@ enum SYSCALLNUMBER {
 	//The start:
 	SYS_SYSTEM_GETBOOTDISK,		//() -> the drive letter of the disk that TediOS started from, 0 if the kernel does not know. The disk is known when the
 								//	files that the boot loader loaded are on it, byte for byte, or when it started from the CD.
-	SYS_SYSTEM_ISUEFI			//() -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS.
+	SYS_SYSTEM_ISUEFI,			//() -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS.
+
+	//Desktop:
+	SYS_DESKTOP_SETSIZE			//(uint uWidth, uint uHeight) -> bool. For the owner of the desktop: another size of SYS_GRAPHICS_GETMODE. The windows
+								//	stay, and get a WINDOWEVENT_SCREENSIZE. False if it could not be set: it keeps the size that it had.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -731,6 +735,7 @@ typedef struct _tag_Window_Info {
 #define WINDOWEVENT_CONSOLE		8	//A console that this process hosts changed, uData is the id of its process.
 #define WINDOWEVENT_MENUKEY		9	//Only for the owner of the desktop: the Windows key was pressed, in any window.
 #define WINDOWEVENT_CLOSE		10	//The system shuts down. If the window does not close soon, its process is terminated.
+#define WINDOWEVENT_SCREENSIZE	11	//The desktop has another size, see SYS_DESKTOP_GETINFO. The window is where it was, which can be off the screen.
 
 typedef struct _tag_Window_Event {
 	uint uType;			//WINDOWEVENT_*

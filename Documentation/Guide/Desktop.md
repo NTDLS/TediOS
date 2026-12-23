@@ -11,13 +11,29 @@ for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The directory `AppData` of the so
 | `AppData\Desktop\Menu` | Everything in it is an item of the Task menu, a directory is a submenu, also in directories (8 deep). |
 | `AppData\Desktop\Taskbar` | Everything in it is an icon on the taskbar, beside the clock. |
 | `AppData\Desktop\Layout.yaml` | Where each icon is. Desktop writes it. |
-| `AppData\Desktop\Settings.yaml` | The color of the desktop. |
+| `AppData\Desktop\Settings.yaml` | The color and the size of the desktop. |
 
 The color is red, green and blue, each from `00` to `FF`, in quotes because `#` starts a comment. Desktop sees a change within two seconds:
 
 ```yaml
 color: "#306080"
 ```
+
+The size of the screen is easiest to change with *Display...* in the Task menu, or with the right button where the desktop is empty. It lists the sizes that
+the screen has. *Apply* changes it at once, and the applications keep running. Then it asks whether to keep the size: without a click on *Keep* in 15 seconds
+the old one comes back, for when the new one can not be seen. Windows that would be off the screen move back onto it, and so do icons. `Layout.yaml` keeps the
+old places of the icons, for when the larger size comes back.
+
+*Keep* writes the size to `Settings.yaml`, as the width and the height in pixels. A change that you make in the file counts the next time that Desktop starts:
+*Exit* in the Task menu, then `desktop`.
+
+```yaml
+resolution: 1600x1200
+```
+
+When the screen does not have this size, the desktop gets the largest one that fits in it, and says so in the console. `vidtest modes` lists the sizes
+that the screen has. Without the setting, or when it can not be read, it is 1024 x 768. A size with 16 bits per pixel is a lot slower than one with 32.
+An installed system keeps its own `Settings.yaml`, so add the line there.
 
 ## Shortcuts
 
@@ -73,7 +89,7 @@ copied there, renamed or deleted displays at once; F5 reads everything again.
 
 ## The Task menu
 
-Pressing Task opens the shortcuts of Menu, then `Run...` to start an application by its name, `About Desktop`, and `Exit` to
+Pressing Task opens the shortcuts of Menu, then `Run...` to start an application by its name, `Display...` for the size of the screen, and `Exit` to
 end Desktop and the applications on it. One click on an item opens it. A directory opens its submenu when the mouse is on it,
 on a click, or with the right arrow; the left arrow or Escape closes it again.
 Pressing Task again closes the menu. Desktop reads the files of Menu when it starts, so that the menu opens at once, and looks every 2 seconds whether they
@@ -98,7 +114,7 @@ all the [games](Applications.md#games) and Cube, and `Tests` with the form test 
 ## The code
 
 `Source/Apps/Desktop/Source`: `Shortcut.cpp` reads shortcuts and the directories and opens what they are for,
-`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu. The submenus and the pictures of
+`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Display.cpp` the window for the size of the screen. The submenus and the pictures of
 menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::SetImage()`.
 
 | Constant | Where | Value | Meaning |
@@ -106,6 +122,7 @@ menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::
 | `CELL_WIDTH`, `CELL_HEIGHT` | `Background.cpp` | 88, 84 | The size of the place of an icon |
 | `CHECK_INTERVAL` | `Background.cpp` | 2000 | Milliseconds between looking at Contents |
 | `TASKBAR_HEIGHT` | `Desktop.h` | 34 | Pixels |
+| `KEEP_SECONDS` | `Display.cpp` | 15 | Seconds until the old size comes back |
 | `MAX_TASK_BUTTONS` | `Desktop.h` | 32 | Buttons of windows |
 | `MENU_INTERVAL` | `Taskbar.cpp` | 2000 | Milliseconds between looking at Menu |
 | `MAX_SHORTCUTS` | `Desktop.h` | 16 | Shortcuts on the taskbar |

@@ -18,6 +18,7 @@
 
 #include "../Core/Efi.h"
 #include "../Core/Scheduler.h"
+#include "../HyperV/SyntheticVideo.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -130,6 +131,7 @@ void TextScreen::Clear(void)
 	{
 		gDrawn[uCell] = NOT_DRAWN;
 	}
+	SyntheticVideo::Changed(0, 0, pEfi->uScreenWidth, pEfi->uScreenHeight);
 }
 
 //Each line of the character is made once, and written as often as the scale says: the screen must not be read, that is very slow.
@@ -167,6 +169,7 @@ void TextScreen::Draw(const TEXTPICTURE *pPicture)
 	const uint uCells = gColumns * gLines;
 	const uint uCursor = (pPicture->uCursorTop < FONT_HEIGHT) ? pPicture->uCursor : NOT_DRAWN;
 	const uint uCursorBits = CELL_CURSOR | (pPicture->uCursorTop << 17) | ((pPicture->uCursorBottom & 31) << 22);
+	uint uFirst = uCells, uLast = 0;
 	for(uint uCell = 0; uCell < uCells; uCell++)
 	{
 		const uint uText = pPicture->pText[uCell] | ((uCell == uCursor) ? uCursorBits : 0);
@@ -174,7 +177,16 @@ void TextScreen::Draw(const TEXTPICTURE *pPicture)
 		{
 			gDrawn[uCell] = uText;
 			DrawCell(uCell, uText, pPicture);
+			uFirst = (uCell < uFirst) ? uCell : uFirst;
+			uLast = uCell;
 		}
+	}
+	if(uFirst < uCells)
+	{
+		//Whole lines of text, from the first one to the last one.
+		const uint uTop = uFirst / gColumns;
+		const uint uHeight = FONT_HEIGHT * gScale;
+		SyntheticVideo::Changed(gLeft, gTop + uTop * uHeight, gColumns * FONT_WIDTH * gScale, (uLast / gColumns - uTop + 1) * uHeight);
 	}
 }
 

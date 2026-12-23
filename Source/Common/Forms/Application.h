@@ -26,6 +26,9 @@ class Form;
 class Timer;
 class ContextMenu;
 
+#define DESKTOP_WIDTH	1024	//When nothing else is asked for.
+#define DESKTOP_HEIGHT	768
+
 namespace Application {
 	int Run(Form *pMainForm);	//Until it is closed. 0, or 1 if it could not be displayed or CTRL+C ended it.
 	int Run(void);				//Until every form is closed.
@@ -38,8 +41,8 @@ namespace Application {
 	//	applications are started from Desktop.
 	bool Initialize(void);
 	//For the Desktop application: a desktop of its own, then Initialize(). False if it is on one already.
-	//	The color is only seen until Desktop draws its own background.
-	bool CreateDesktop(uint uColor = COLOR_DESKTOP);
+	//	The color is only seen until Desktop draws its own background. The largest size that the screen has and that fits in this one.
+	bool CreateDesktop(uint uColor = COLOR_DESKTOP, uint uWidth = DESKTOP_WIDTH, uint uHeight = DESKTOP_HEIGHT);
 	int DesktopWidth(void);
 	int DesktopHeight(void);
 	//What the user prefers in all applications. It is read again when a window of the application is activated. An application that
