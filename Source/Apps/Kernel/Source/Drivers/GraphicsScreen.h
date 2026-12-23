@@ -3,13 +3,15 @@
 #define _GRAPHICSSCREEN_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Graphics mode. The screen is normally in text mode, a process can ask for graphics while it runs. Only the process on
+    Graphics mode, through the BIOS. UEFI has set the only mode that there is, so smaller ones are a part of that in the middle of the screen.
+        The screen is normally in text mode, a process can ask for graphics while it runs. Only the process on
         the console in front can, see Consoles.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
+#include "../Core/BootInfo.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -18,16 +20,12 @@
 #define POINTER_WIDTH			12
 #define POINTER_HEIGHT			19
 
-//Where one of the three colors is in the value of a pixel.
-typedef struct _tag_VBE_Color {
-	byte uBits;
-	byte uPosition;
-} __attribute__((packed)) VBECOLOR;
+typedef BOOTCOLOR VBECOLOR; //The BIOS has it like that too.
 
 typedef struct _tag_Video_Mode {
 	GRAPHICSMODE Size;
 	ushort uNumber;
-	uint uMemoryAddress; //Physical.
+	uintptr_t uMemoryAddress; //Physical, of the first pixel.
 	uint uBytesPerLine;
 	VBECOLOR Red;
 	VBECOLOR Green;
@@ -66,10 +64,11 @@ public:
 	void ShowPointer(bool bShow);
 	void MovePointer(int iX, int iY);				//With gInputLock.
 
-	bool GetFont(void *pOut);						//Gets the font of the BIOS, GRAPHICS_FONT_BYTES in size.
+	bool GetFont(void *pOut);						//Gets the font of the text mode, GRAPHICS_FONT_BYTES in size.
 
 private:
 	void FindModes(void);
+	void AddEfiModes(void);
 	void AddMode(const VIDEOMODE *pMode);
 
 	VIDEOMODE Modes[MAX_GRAPHICS_MODES];

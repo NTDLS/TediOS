@@ -157,6 +157,7 @@ typedef struct _tag_Controller {
 	uint uPorts;					//REG_PI.
 	uint uDevices;					//In gPorts.
 	bool bInterrupts;				//False while it is polled.
+	byte uIrq;						//0xFF with messages.
 	volatile uint uInterrupts;
 	uint uSilentWaits;
 } CONTROLLER;
@@ -338,7 +339,7 @@ static bool WaitForEnd(PORT *pPort, uint uTimeout)
 		{
 			continue;
 		}
-		if(!pController->bInterrupts)
+		if(!pController->bInterrupts || IRQ_HasGivenUp(pController->uIrq))
 		{
 			if(uPassed > 1000)
 			{
@@ -781,7 +782,7 @@ void AHCI::Initialize(BootStatusMsg bootStatusMsg)
 		}
 		CONTROLLER *pController = &gControllers[gControllerCount];
 		pController->Pci = Pci;
-		pController->pRegisters = (volatile byte *)PhysicalToPointer(uAddress);
+		pController->pRegisters = (volatile byte *)RegistersToPointer(uAddress);
 		PCI::PowerOn(&Pci);
 		PCI::Enable(&Pci, PCI_COMMAND_MEMORY | PCI_COMMAND_BUSMASTER);
 		if(Read(pController->pRegisters, REG_GHC) == 0xFFFFFFFFu)
@@ -806,8 +807,9 @@ void AHCI::Initialize(BootStatusMsg bootStatusMsg)
 
 //For all controllers. It runs on any CPU and without the kernel lock. The reasons of a port are cleared before the bit of the port, else that is
 //	set again at once.
-static void Interrupted(struct regs *r)
+static bool Service(void)
 {
+	bool bAny = false;
 	for(uint uIndex = 0; uIndex < gControllerCount; uIndex++)
 	{
 		CONTROLLER *pController = &gControllers[uIndex];
@@ -827,6 +829,7 @@ static void Interrupted(struct regs *r)
 			}
 			Write(pController->pRegisters, REG_IS, uPorts);
 			pController->uInterrupts++;
+			bAny = true;
 			Spin_Release(&gReasonsLock);
 			for(uint uPort = 0; uPort < gPortCount; uPort++)
 			{
@@ -837,11 +840,20 @@ static void Interrupted(struct regs *r)
 			}
 		}
 	}
+	return bAny;
+}
+
+//The same for messages.
+static void Interrupted(struct regs *r)
+{
+	(void)r;
+	(void)Service();
 }
 
 void AHCI::StartInterrupts(BootStatusMsg bootStatusMsg)
 {
 	uint uVector = 0;	//All controllers that send messages use the same one.
+	uint uLines = 0;	//The IRQs that have the handler, as bits.
 	MutexGuard Guard(&gStorageLock); //No command may run meanwhile.
 	for(uint uIndex = 0; uIndex < gControllerCount; uIndex++)
 	{
@@ -852,6 +864,7 @@ void AHCI::StartInterrupts(BootStatusMsg bootStatusMsg)
 		}
 		const byte uIrq = PCI::Irq(&pController->Pci);
 		char sText[64] = "SATA is polled.";
+		pController->uIrq = 0xFF;
 		bool bInterrupts = false;
 		if(Smp::IsApicEnabled() && PCI::Capability(&pController->Pci, PCI_CAP_MSI)
 			&& (uVector || (uVector = IRQ_AllocateVector("SATA (AHCI)", Interrupted, false)) != 0))
@@ -859,10 +872,10 @@ void AHCI::StartInterrupts(BootStatusMsg bootStatusMsg)
 			bInterrupts = PCI::EnableMsi(&pController->Pci, Scheduler::GetCpu(0)->uApicId, uVector);
 			snprintf(sText, sizeof(sText), "SATA interrupts with messages.");
 		}
-		else if(uIrq != 0xFF && !IRQ_InUse(uIrq))
+		else if(uIrq < 16 && ((uLines & (1u << uIrq)) || IRQ_InstallPci(bootStatusMsg, uIrq, "SATA (AHCI)", Service)))
 		{
-			IRQ_Install_Handler(uIrq, "SATA (AHCI)", Interrupted, false);
-			(void)IoApic::Route(bootStatusMsg, uIrq, false, true); //PCI: level, active low. The PIC if that fails.
+			uLines |= 1u << uIrq;
+			pController->uIrq = uIrq;
 			snprintf(sText, sizeof(sText), "SATA interrupts with IRQ %u.", (uint)uIrq);
 			bInterrupts = true;
 		}

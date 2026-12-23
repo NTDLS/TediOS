@@ -16,6 +16,9 @@
 #include "../Core/BIOS.H"
 #include "../Core/MemoryManager.h"
 #include "../Core/Paging.H"
+#include "../Core/Scheduler.h"
+#include "../FileSystems/FileManager.h"
+#include "../USB/USB.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -130,21 +133,44 @@ bool BiosDisks::Initialize(BootStatusMsg bootStatusMsg)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Can the BIOS still use the disk? Not if AHCI has its controller. If the BIOS does not say where the disk is, it is on one of the others, unless there
-//	is one that AHCI could not start.
+//Can the BIOS still use the disk? Not if AHCI or USB has its controller. If the BIOS does not say where the disk is, it is on one of the others, unless
+//	there is one that they could not start.
 bool BiosDisks::IsReachable(const BIOSDISKINFO *pDisk)
 {
 	if(pDisk->bHasPath)
 	{
-		return !AHCI::HasController(pDisk->uBus, pDisk->uDevice, pDisk->uFunction);
+		return !AHCI::HasController(pDisk->uBus, pDisk->uDevice, pDisk->uFunction) && !USB::HasController(pDisk->uBus, pDisk->uDevice, pDisk->uFunction);
 	}
-	return !AHCI::HasBrokenPort() || strcmp(pDisk->sInterface, "USB") == 0;
+	if(strcmp(pDisk->sInterface, "USB") == 0)
+	{
+		return USB::ControllerCount() == 0;
+	}
+	return !AHCI::HasBrokenPort() && (pDisk->sInterface[0] || !USB::IsBroken());
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+uint BiosDisks::CountUsb(void)
+{
+	MutexGuard Guard(&gStorageLock); //A USB disk can appear at any time.
+	uint uDisks = 0;
+	for(uint uIndex = 0; uIndex < this->uCount; uIndex++)
+	{
+		const BIOSDISKINFO *pDisk = &this->Disks[uIndex];
+		if(pDisk->bHasPath ? USB::HasController(pDisk->uBus, pDisk->uDevice, pDisk->uFunction)
+			: pDisk->sInterface[0] ? strcmp(pDisk->sInterface, "USB") == 0 : !this->IsAtaDisk(pDisk, this->pFirst + uIndex * COMPARE_BYTES))
+		{
+			uDisks++;
+		}
+	}
+	return uDisks;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool BiosDisks::Choose(BootStatusMsg bootStatusMsg)
 {
+	MutexGuard Guard(&gStorageLock); //A USB disk can appear at any time.
 	uint uKept = 0;
 	for(uint uIndex = 0; uIndex < this->uCount; uIndex++)
 	{
@@ -157,7 +183,7 @@ bool BiosDisks::Choose(BootStatusMsg bootStatusMsg)
 			}
 			if(!this->IsReachable(pDisk))
 			{
-				Serial->Log("BIOS disks: drive 0x%x is on a SATA controller, but the driver for that can not use it.", (uint)pDisk->uDrive);
+				Serial->Log("BIOS disks: drive 0x%x is on a SATA or USB controller, but the driver for that can not use it.", (uint)pDisk->uDrive);
 				continue;
 			}
 		}

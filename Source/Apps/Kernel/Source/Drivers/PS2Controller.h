@@ -142,6 +142,7 @@ public:
 	static void WakeWaiters(void);		//Something else they wait for has changed, like the console in front.
 
 private:
+	bool HasData(void);
 	void WriteCommand(byte uCommand);
 	void WriteData(byte uData);
 	bool WaitToWrite(void);
@@ -149,6 +150,9 @@ private:
 	void FlushData(void);
 	byte ReadSettings(void);
 	void WriteSettings(byte uSettings);
+
+	bool bController;					//There is one.
+	bool bKeyboard;						//There is one that answers, or that has sent something.
 };
 
 extern PS2Controller *PS2;

@@ -64,6 +64,7 @@ public:
 	void Pause(const char *sText);
 
 	void HandleScanCode(byte uScanCode); //Called by the interrupt, for every byte from the keyboard. With gInputLock.
+	void HandleKeyChange(ushort uKey, bool bDown);	//The same for a keyboard that sends keys, also when one repeats. With gInputLock.
 	bool TakeDump(void);				//Was Scroll Lock pressed since the last time? With gInputLock.
 
 private:

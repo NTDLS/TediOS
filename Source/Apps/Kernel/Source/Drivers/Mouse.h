@@ -40,11 +40,15 @@ public:
 
 	void HandleByte(byte uByte);				//Called by the interrupt, for every byte from the mouse. With gInputLock.
 	//From a mouse that knows where it is, like the one of Hyper-V.
-	void HandlePosition(uint uX, uint uY, byte uButtons, int iWheel);
+	//	bOnly: it never sends movements, so they are made of its positions while it is captured.
+	void HandlePosition(uint uX, uint uY, byte uButtons, int iWheel, bool bOnly = false);
+	void HandleMovement(int iMoveX, int iMoveY, byte uButtons, int iWheel);	//From a mouse that does not. Down is positive.
+	bool Arrived(void);							//One was plugged in. Returns true if there was none before.
 
 private:
 	bool SetSampleRate(byte uRate);
 	void HandlePacket(void);
+	void Move(int iMoveX, int iMoveY, byte uButtons, int iWheel);
 	void Update(int iNewX, int iNewY, ushort uNewButtons, int iWheel);
 	void AddEvent(int iWheel, ushort uChanged);
 
@@ -65,6 +69,8 @@ private:
 	volatile uint uCaptor;	//The process that captured it, 0 for none.
 	int iMotionX;			//Since the last GetMotion().
 	int iMotionY;
+	int iLastX;				//The last position of a mouse that only sends those.
+	int iLastY;
 	bool bPointerBefore;	//It was visible before Capture().
 
 	MOUSEEVENT Events[MOUSE_MAX_EVENTS]; //Those that have not been read yet, the oldest one first.

@@ -7,6 +7,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#include "../Core/Locks.h"
 #include "../Core/Ports.h"
 
 #include "PCI.h"
@@ -28,10 +29,22 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static KLOCK gPciLock;	//Between the two ports, no other CPU may use them.
+
+void PCI::Initialize(void)
+{
+	KLock_Init(&gPciLock, "PCI", LOCK_RANK_PCI);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 static uint ReadAt(byte uBus, byte uDevice, byte uFunction, byte uOffset)
 {
+	const uint uFlags = KLock_Acquire(&gPciLock);
 	outportl(PCI_ADDRESS, 0x80000000u | ((uint)uBus << 16) | ((uint)uDevice << 11) | ((uint)uFunction << 8) | (uOffset & 0xFC));
-	return inportl(PCI_DATA);
+	const uint uValue = inportl(PCI_DATA);
+	KLock_Release(&gPciLock, uFlags);
+	return uValue;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -45,9 +58,11 @@ uint PCI::Read(const PCIDEVICE *pDevice, byte uOffset)
 
 void PCI::Write(const PCIDEVICE *pDevice, byte uOffset, uint uValue)
 {
+	const uint uFlags = KLock_Acquire(&gPciLock);
 	outportl(PCI_ADDRESS, 0x80000000u | ((uint)pDevice->uBus << 16) | ((uint)pDevice->uDevice << 11)
 		| ((uint)pDevice->uFunction << 8) | (uOffset & 0xFC));
 	outportl(PCI_DATA, uValue);
+	KLock_Release(&gPciLock, uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

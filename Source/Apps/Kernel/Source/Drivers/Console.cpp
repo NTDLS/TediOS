@@ -15,8 +15,10 @@
 #include "Console.h"
 #include "Consoles.h"
 #include "SerialPort.h"
+#include "TextScreen.h"
 
 #include "../Core/BSOD.h"
+#include "../Core/Efi.h"
 #include "../Core/MemoryManager.h"
 #include "../Core/Ports.h"
 
@@ -138,6 +140,11 @@ void TextConsole::UpdateCursor(void)
     {
         return; //Another console, or graphics mode, uses these registers.
     }
+    if(Efi::Info())
+    {
+        this->ScreenChanged();
+        return;
+    }
 
     /* The equation for finding the index in a linear
     *  chunk of memory can be represented by:
@@ -155,6 +162,39 @@ void TextConsole::UpdateCursor(void)
     outportb(0x3D5, temp >> 8);
     outportb(0x3D4, 15);
     outportb(0x3D5, temp);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//What a screen without text mode has to display.
+void TextConsole::GetPicture(TEXTPICTURE *pOut)
+{
+	pOut->pText = this->pText;
+	pOut->uCursor = this->iY * this->uWidth + this->iX;
+	pOut->uCursorTop = this->uCursorTop;
+	pOut->uCursorBottom = this->uCursorBottom;
+}
+
+//The lock must be held.
+void TextConsole::ScreenChanged(void)
+{
+	if(TextScreen::IsUsed() && this->bAttached && !this->bHoldDrawing)
+	{
+		TEXTPICTURE Picture;
+		this->GetPicture(&Picture);
+		TextScreen::Changed(&Picture);
+	}
+}
+
+//Without the lock: what changes meanwhile is drawn the next time.
+void TextConsole::DrawScreen(void)
+{
+	if(TextScreen::IsUsed() && this->bAttached)
+	{
+		TEXTPICTURE Picture;
+		this->GetPicture(&Picture);
+		TextScreen::Draw(&Picture);
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -313,10 +353,13 @@ void TextConsole::PutS(const char *sText)
             sPart[uLength++] = *sText++;
         }
         Serial->WriteConsole(this->uIndex, sPart, uLength);
+        this->bHoldDrawing = true;
         for(uint uChar = 0; uChar < uLength; uChar++)
         {
             this->Draw(sPart[uChar], true);
         }
+        this->bHoldDrawing = false;
+        this->ScreenChanged();
     }
 }
 
@@ -361,6 +404,7 @@ bool TextConsole::WritePage(const void *pIn, uint uBytes)
 	MutexGuard Guard(&this->Lock);
 	memcpy(this->pText, pIn, uBytes);
 	this->Changed();
+	this->ScreenChanged();
 	return true;
 }
 
@@ -445,8 +489,11 @@ void TextConsole::Detach(void)
 	MutexGuard Guard(&this->Lock);
 	if(this->bAttached)
 	{
-		memcpy(this->Buffer, this->pText, this->uPageBytes);
-		this->pText = this->Buffer;
+		if(this->pText != this->Buffer)
+		{
+			memcpy(this->Buffer, this->pText, this->uPageBytes);
+			this->pText = this->Buffer;
+		}
 		this->bAttached = false;
 	}
 }
@@ -458,8 +505,11 @@ void TextConsole::Attach(void)
 	MutexGuard Guard(&this->Lock);
 	if(!this->bAttached)
 	{
-		this->pText = (ushort *)VGA_COLOR_TEXT;
-		memcpy(this->pText, this->Buffer, this->uPageBytes);
+		if(!Efi::Info())
+		{
+			this->pText = (ushort *)VGA_COLOR_TEXT;
+			memcpy(this->pText, this->Buffer, this->uPageBytes);
+		}
 		this->bAttached = true;
 	}
 	this->UpdateCursor();
@@ -477,6 +527,11 @@ void TextConsole::SetCursorSize(ushort uTop, ushort uBottom)
 	if(!this->bAttached)
 	{
 		return; //Another console, or graphics mode, uses these registers.
+	}
+	if(Efi::Info())
+	{
+		this->ScreenChanged();
+		return;
 	}
 
 	outportb(this->uCRTCAddress, 10);
@@ -501,7 +556,7 @@ void TextConsole::HideCursor(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Finds out what the BIOS has set up, then clears the screen.
+    Finds out what the BIOS has set up, then clears the screen. With UEFI, TextScreen draws the text. Without a screen it only goes to the log.
 */
 bool TextConsole::Initialize(uint uIndex)
 {
@@ -509,7 +564,16 @@ bool TextConsole::Initialize(uint uIndex)
 	this->uIndex = uIndex;
 	this->bAttached = true;
 
-	if((inportb(VGA_MISC_READ) & 0x01) != 0)
+	if(Efi::Info())
+	{
+		const bool bScreen = TextScreen::Initialize();
+		this->pText = this->Buffer;
+		this->uWidth = bScreen ? TextScreen::Width() : 80;
+		this->uHeight = bScreen ? TextScreen::Height() : 25;
+		this->uAttributes = 0x0F;
+		this->uPageBytes = this->uWidth * this->uHeight * sizeof(ushort);
+	}
+	else if((inportb(VGA_MISC_READ) & 0x01) != 0)
 	{
 		this->pText = (ushort *)VGA_COLOR_TEXT;
 		this->uCRTCAddress = 0x3d4;

@@ -67,7 +67,7 @@ bool Mouse::Initialize(void)
 
 	if(!PS2->SendToMouse(MOUSE_CMD_SET_DEFAULTS))
 	{
-		Serial->Log("There is no mouse");
+		Serial->Log("There is no PS/2 mouse");
 		return false;
 	}
 
@@ -220,9 +220,9 @@ bool Mouse::GetMotion(MOUSEMOTION *pOut)
 
 void Mouse::HandleByte(byte uByte)
 {
-	if(!this->bPresent)
+	if(!this->uPacketSize)
 	{
-		return;
+		return; //There is no PS/2 mouse, but maybe one on USB.
 	}
 
 	//Find the start of the packet again if a byte got lost, otherwise everything after it would be wrong too.
@@ -259,32 +259,65 @@ static int Limit(int iValue, int iMax)
 void Mouse::HandlePacket(void)
 {
 	const byte uFlags = this->uPacket[0];
-	int iNewX = this->iX;
-	int iNewY = this->iY;
+	int iMoveX = 0;
+	int iMoveY = 0;
 	if(!(uFlags & PACKET_OVERFLOW)) //The movement is not valid then.
 	{
-		iNewX += this->uPacket[1] - ((uFlags & PACKET_X_NEGATIVE) ? 256 : 0);
-		const int iMoveY = this->uPacket[2] - ((uFlags & PACKET_Y_NEGATIVE) ? 256 : 0);
-		iNewY += this->bReverseY ? iMoveY : -iMoveY; //Up is positive for the mouse, but down for the screen.
+		iMoveX = this->uPacket[1] - ((uFlags & PACKET_X_NEGATIVE) ? 256 : 0);
+		iMoveY = this->uPacket[2] - ((uFlags & PACKET_Y_NEGATIVE) ? 256 : 0);
+		iMoveY = this->bReverseY ? iMoveY : -iMoveY; //Up is positive for the mouse, but down for the screen.
 	}
-	if(this->uCaptor)
-	{
-		this->iMotionX += iNewX - this->iX;
-		this->iMotionY += iNewY - this->iY;
-		iNewX = this->iX;
-		iNewY = this->iY;
-	}
-	this->Update(iNewX, iNewY, uFlags & PACKET_BUTTONS, (this->uPacketSize == 4) ? (signed char)this->uPacket[3] : 0);
+	this->Move(iMoveX, iMoveY, uFlags & PACKET_BUTTONS, (this->uPacketSize == 4) ? (signed char)this->uPacket[3] : 0);
 }
 
-void Mouse::HandlePosition(uint uX, uint uY, byte uButtons, int iWheel)
+//With gInputLock.
+void Mouse::Move(int iMoveX, int iMoveY, byte uButtons, int iWheel)
+{
+	if(this->uCaptor)
+	{
+		this->iMotionX += iMoveX;
+		this->iMotionY += iMoveY;
+		iMoveX = 0;
+		iMoveY = 0;
+	}
+	this->Update(this->iX + iMoveX, this->iY + iMoveY, uButtons, iWheel);
+}
+
+void Mouse::HandleMovement(int iMoveX, int iMoveY, byte uButtons, int iWheel)
+{
+	const uint uFlags = KLock_Acquire(&gInputLock);
+	this->Move(iMoveX, iMoveY, uButtons & PACKET_BUTTONS, iWheel);
+	KLock_Release(&gInputLock, uFlags);
+}
+
+void Mouse::HandlePosition(uint uX, uint uY, byte uButtons, int iWheel, bool bOnly)
 {
 	const uint uFlags = KLock_Acquire(&gInputLock);
 	this->bPresent = true;
+	const int iNewX = uX * (this->iWidth - 1) / MOUSE_MAX_POSITION;
+	const int iNewY = uY * (this->iHeight - 1) / MOUSE_MAX_POSITION;
 	const bool bMove = !this->uCaptor; //While it is captured, the last positions can still arrive.
-	this->Update(bMove ? (int)(uX * (this->iWidth - 1) / MOUSE_MAX_POSITION) : this->iX,
-		bMove ? (int)(uY * (this->iHeight - 1) / MOUSE_MAX_POSITION) : this->iY, uButtons & PACKET_BUTTONS, iWheel);
+	if(!bMove && bOnly)
+	{
+		this->iMotionX += iNewX - this->iLastX;
+		this->iMotionY += iNewY - this->iLastY;
+	}
+	if(bOnly)
+	{
+		this->iLastX = iNewX;
+		this->iLastY = iNewY;
+	}
+	this->Update(bMove ? iNewX : this->iX, bMove ? iNewY : this->iY, uButtons & PACKET_BUTTONS, iWheel);
 	KLock_Release(&gInputLock, uFlags);
+}
+
+bool Mouse::Arrived(void)
+{
+	const uint uFlags = KLock_Acquire(&gInputLock);
+	const bool bFirst = !this->bPresent;
+	this->bPresent = true;
+	KLock_Release(&gInputLock, uFlags);
+	return bFirst;
 }
 
 //Moves the pointer, and remembers what happened for the process. With gInputLock.

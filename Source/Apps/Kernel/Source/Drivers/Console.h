@@ -33,7 +33,7 @@ struct _tag_Virtual_Console;
 //	changes or copies the text. For the order of the locks, see Locks.h: code with this one must not take gDisplayLock.
 class TextConsole {
 public:
-	bool Initialize(uint uIndex);					//The first one: finds out what the BIOS has set up. It is on the screen.
+	bool Initialize(uint uIndex);					//The first one: finds out what the BIOS or the loader has set up. It is on the screen.
 	void InitializeLike(uint uIndex, const TextConsole *pFirst); //The others, the same size, not on the screen.
 	bool SetSize(uint uWidth, uint uHeight);		//Of one that is never on the screen. Clears it. False if that is too large.
 
@@ -76,18 +76,22 @@ public:
 	bool HasChanged(void) { return this->bChangeTold; }	//Since GetHostInfo().
 	void Changed(void);						//Tells the host, once until it asked for the info.
 	ushort GetTextMode(void) { return this->uTextMode; } //For the BIOS.
+	void DrawScreen(void);					//For a screen without text mode, see TextScreen.h: what is not on it yet. Nothing if this console is not in front.
 
 private:
 	void Scroll(void);
 	void UpdateCursor(void);
+	void ScreenChanged(void);	//For a screen without text mode.
+	void GetPicture(struct _tag_Text_Picture *pOut);
 	void Log(uchar c);		//To the serial log.
 	void Draw(uchar c, bool bScroll);
 
 	MUTEX Lock;
 	struct _tag_Virtual_Console *pHosted;	//While it is hosted, else NULL.
 
-	ushort *pText;			//The video memory while attached, otherwise Buffer.
+	ushort *pText;			//The video memory while attached, otherwise Buffer. Always Buffer if the screen has no text mode.
 	bool bAttached;
+	bool bHoldDrawing;		//More text comes at once.
 	uint uIndex;			//Of the console, 0 for the shell, see Consoles.h.
 	uint uPageBytes;
 

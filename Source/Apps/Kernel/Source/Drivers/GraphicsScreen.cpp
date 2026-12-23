@@ -15,8 +15,10 @@
 #include "Mouse.h"
 #include "PS2Controller.h"
 #include "SerialPort.h"
+#include "TextScreen.h"
 
 #include "../Core/BIOS.H"
+#include "../Core/Efi.h"
 #include "../Core/Paging.H"
 #include "../Core/System.h"
 
@@ -148,6 +150,40 @@ static bool IsValidColor(const VBECOLOR *pColor, uint uBitsPerPixel)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The size that UEFI has set, and the usual sizes that fit in it. Each is a part of the same memory, in the middle of the screen.
+void GraphicsScreen::AddEfiModes(void)
+{
+	static const ushort uSizes[][2] = { { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1280, 720 }, { 1280, 800 }, { 1280, 1024 },
+		{ 1366, 768 }, { 1440, 900 }, { 1600, 900 }, { 1600, 1200 }, { 1680, 1050 }, { 1920, 1080 }, { 1920, 1200 }, { 2560, 1440 } };
+	const BOOTEFI *pEfi = Efi::Info();
+	if(!Efi::ScreenMemory())
+	{
+		return;
+	}
+
+	VIDEOMODE Mode;
+	memset(&Mode, 0, sizeof(Mode));
+	Mode.Size.uBitsPerPixel = 32;
+	Mode.uBytesPerLine = pEfi->uScreenLine;
+	Mode.Red = pEfi->Red;
+	Mode.Green = pEfi->Green;
+	Mode.Blue = pEfi->Blue;
+	for(uint uSize = 0; uSize <= sizeof(uSizes) / sizeof(uSizes[0]); uSize++)
+	{
+		const bool bAll = (uSize == sizeof(uSizes) / sizeof(uSizes[0]));
+		Mode.Size.uWidth = bAll ? pEfi->uScreenWidth : uSizes[uSize][0];
+		Mode.Size.uHeight = bAll ? pEfi->uScreenHeight : uSizes[uSize][1];
+		if(Mode.Size.uWidth <= pEfi->uScreenWidth && Mode.Size.uHeight <= pEfi->uScreenHeight)
+		{
+			Mode.uMemoryAddress = pEfi->uScreen + (ui64)((pEfi->uScreenHeight - Mode.Size.uHeight) / 2) * pEfi->uScreenLine
+				+ (pEfi->uScreenWidth - Mode.Size.uWidth) / 2 * sizeof(uint);
+			this->AddMode(&Mode);
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void GraphicsScreen::FindModes(void)
 {
 	if(this->bModesKnown)
@@ -155,6 +191,11 @@ void GraphicsScreen::FindModes(void)
 		return;
 	}
 	this->bModesKnown = true;
+	if(Efi::Info())
+	{
+		this->AddEfiModes();
+		return;
+	}
 
 	VBEINFO *pInfo = (VBEINFO *)PhysicalToPointer(BIOS_BUFFER_ADDRESS);
 	memset(pInfo, 0, BIOS_BUFFER_SIZE);
@@ -254,12 +295,18 @@ void GraphicsScreen::SetTextMode(void)
 	this->bDrawing = false; //A process can have crashed in Draw().
 	KLock_Release(&gInputLock, uFlags);
 
-	BIOSREGS Regs;
-	memset(&Regs, 0, sizeof(Regs));
-	Regs.eax = Consoles::Get(0)->Text.GetTextMode(); //AH = 0, set the mode. Every console has the same.
-	CallBIOS(BIOS_INT_VIDEO, &Regs);
-
 	this->pCurrent = NULL;
+	if(TextScreen::IsUsed())
+	{
+		TextScreen::Clear();
+	}
+	else if(!Efi::Info())
+	{
+		BIOSREGS Regs;
+		memset(&Regs, 0, sizeof(Regs));
+		Regs.eax = Consoles::Get(0)->Text.GetTextMode(); //AH = 0, set the mode. Every console has the same.
+		CallBIOS(BIOS_INT_VIDEO, &Regs);
+	}
 	Serial->Log("Text mode");
 }
 
@@ -278,6 +325,17 @@ bool GraphicsScreen::Start(uint uWidth, uint uHeight)
 		}
 
 		this->ShowPointer(false);
+
+		if(Efi::Info())
+		{
+			//Its memory is always there.
+			TextScreen::Clear();
+			this->pCurrent = pMode;
+			this->pVideoMemory = Efi::ScreenMemory() + (pMode->uMemoryAddress - Efi::Info()->uScreen);
+			Mouse->Start(uWidth, uHeight);
+			Serial->Log("Graphics mode: %u x %u of the screen", uWidth, uHeight);
+			return true;
+		}
 
 		byte *pMemory = (byte *)Paging_MapDevice(pMode->uMemoryAddress, pMode->uBytesPerLine * uHeight);
 		if(!pMemory)
@@ -317,18 +375,26 @@ void GraphicsScreen::Stop(void)
 
 uint GraphicsScreen::ScreenBytes(void)
 {
-	return this->pCurrent ? this->pCurrent->uBytesPerLine * this->pCurrent->Size.uHeight : 0;
+	return this->pCurrent ? this->pCurrent->Size.uWidth * ((this->pCurrent->Size.uBitsPerPixel + 7) / 8) * this->pCurrent->Size.uHeight : 0;
 }
 
 //The pointer must be hidden.
 void GraphicsScreen::SaveScreen(byte *pOut)
 {
-	memcpy(pOut, this->pVideoMemory, this->ScreenBytes());
+	const uint uBytes = this->ScreenBytes() / this->pCurrent->Size.uHeight;
+	for(uint uLine = 0; uLine < this->pCurrent->Size.uHeight; uLine++)
+	{
+		memcpy(pOut + uLine * uBytes, this->pVideoMemory + uLine * this->pCurrent->uBytesPerLine, uBytes);
+	}
 }
 
 void GraphicsScreen::RestoreScreen(const byte *pIn)
 {
-	memcpy(this->pVideoMemory, pIn, this->ScreenBytes());
+	const uint uBytes = this->ScreenBytes() / this->pCurrent->Size.uHeight;
+	for(uint uLine = 0; uLine < this->pCurrent->Size.uHeight; uLine++)
+	{
+		memcpy(this->pVideoMemory + uLine * this->pCurrent->uBytesPerLine, pIn + uLine * uBytes, uBytes);
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -526,6 +592,12 @@ void GraphicsScreen::Draw(const GRAPHICSIMAGE *pImage)
 
 bool GraphicsScreen::GetFont(void *pOut)
 {
+	if(Efi::Info())
+	{
+		memcpy(pOut, TextScreen::Font(), GRAPHICS_FONT_BYTES);
+		return true;
+	}
+
 	BIOSREGS Regs;
 	memset(&Regs, 0, sizeof(Regs));
 	Regs.eax = 0x1130;	//Get information about a font,

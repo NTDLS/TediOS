@@ -8,7 +8,7 @@
         see Smp::SetAlarm().
 
     The time itself comes from the time stamp counter of the CPU, which counts at a fixed rate that is measured against
-        the timer chip at the start. Counting the interrupts is only the fallback for a CPU without a time stamp counter.
+        the timer chip at the start. If that is missing, the loader for UEFI has measured it. Counting the interrupts is only the fallback for a CPU without a time stamp counter.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -16,10 +16,14 @@
 
 #include "Timer.H"
 #include "PS2Controller.h"
+#include "SerialPort.h"
+#include "../USB/UsbInput.h"
 
+#include "../Core/Efi.h"
 #include "../Core/IRQ.H"
 #include "../Core/Ports.h"
 #include "../Core/Scheduler.h"
+#include "../Core/Smp.h"
 #include "../Core/System.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -28,11 +32,13 @@
 #define TIMER_COMMAND		0x43
 #define TIMER_DIVISOR		1193	//1,193,182 counts per second: 1,000.15 interrupts per second.
 #define PS2_POLL_INTERVAL	10		//Milliseconds.
+#define CHECK_TIME			100		//Milliseconds that the first interrupt gets.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static volatile uint guInterrupts = 0;	//Changed by the interrupt, while other code waits for it.
 static uint guTscPerMs = 0;				//0 without a time stamp counter.
+static bool gApicTimer;				//There are no interrupts of the timer chip.
 static ui64 guStartTsc;				//The counter when the time started: GetMicroseconds() counts from it, and never wraps.
 
 static void ReadTsc(uint *pLow, uint *pHigh)
@@ -91,14 +97,20 @@ uint MicrosecondsUntil(uint uTick)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void TimerHandler(struct regs *r)
+void Timer_Tick(void)
 {
 	guInterrupts++;
 	if(guInterrupts % PS2_POLL_INTERVAL == 0)
 	{
 		PS2->HandleInterrupt(); //In case its own interrupt got lost.
+		UsbInput::Tick();
 	}
 	Scheduler::Tick();
+}
+
+void TimerHandler(struct regs *r)
+{
+	Timer_Tick();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -115,10 +127,21 @@ static ushort ReadCounter(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Waits for at least the given time by following the counter of the timer chip, so it also works with interrupts off.
+    Waits for at least the given time by following a counter, so it also works with interrupts off: the time stamp counter, or the one of the
+        timer chip until that is known.
 */
 void Delay(uint uMilliSeconds)
 {
+	if(guTscPerMs)
+	{
+		const ui64 uStart = GetMicroseconds();
+		while(GetMicroseconds() - uStart <= (ui64)uMilliSeconds * 1000)
+		{
+			__asm__ __volatile__ ("pause");
+		}
+		return;
+	}
+
 	ushort uPrevious = ReadCounter();
 	for(; uMilliSeconds > 0; uMilliSeconds--)
 	{
@@ -169,6 +192,18 @@ bool Timer_Install(void)
 {
 	Timer_SetBiosRate(false);
 
+	const BOOTEFI *pEfi = Efi::Info();
+	if(pEfi && pEfi->uCountsPerMs >= 1000)
+	{
+		//Measured with the clock of the firmware. The timer chip can be missing, and waiting for it would never end.
+		uint uLow, uHigh;
+		ReadTsc(&uLow, &uHigh);
+		guStartTsc = ((ui64)uHigh << 32) | uLow;
+		guTscPerMs = pEfi->uCountsPerMs;
+		IRQ_Install_Handler(0, "Timer", TimerHandler, false);
+		return true;
+	}
+
 	//Measure the time stamp counter over 50 milliseconds of the timer chip, if the CPU has one (CPUID 1, EDX bit 4).
 	uint uA = 1, uB, uC, uD;
 	__asm__ __volatile__ ("cpuid" : "+a" (uA), "=b" (uB), "=c" (uC), "=d" (uD));
@@ -190,6 +225,34 @@ bool Timer_Install(void)
 
 	IRQ_Install_Handler(0, "Timer", TimerHandler, false); //The scheduler and the keyboard have their own locks.
 	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Timer_Start(void)
+{
+	StartInterrupts();
+	if(!guTscPerMs)
+	{
+		return true; //There is no other clock to check it with.
+	}
+	const ui64 uStart = GetMicroseconds();
+	while(!guInterrupts)
+	{
+		if(GetMicroseconds() - uStart > CHECK_TIME * 1000)
+		{
+			Serial->Log("Timer: no interrupts of the timer chip, the local APIC takes over");
+			gApicTimer = true;
+			return Smp::StartTicking();
+		}
+		__asm__ __volatile__ ("pause");
+	}
+	return true;
+}
+
+bool Timer_IsApic(void)
+{
+	return gApicTimer;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -13,6 +13,10 @@
 
 void TimerHandler(struct regs *r);
 bool Timer_Install();
+//Turns the interrupts of the CPU on, and checks that the ones of the timer chip arrive. Newer PCs can be without it: then the local APIC interrupts in its place.
+bool Timer_Start(void);
+bool Timer_IsApic(void);			//Is it like that?
+void Timer_Tick(void);				//Every millisecond, from either of them.
 uint GetTickCount(void);			//Milliseconds since the start. Starts over after 49 days, compare differences.
 ui64 GetMicroseconds(void);		//Since the start, 64 bits, with the resolution of the time stamp counter. Only differences mean anything.
 uint MicrosecondsUntil(uint uTick);	//Until GetTickCount() returns this value. 0 if it already did, and never more than a second.

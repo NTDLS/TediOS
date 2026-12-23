@@ -19,6 +19,7 @@
 #include "../Core/Ports.h"
 #include "../Core/Scheduler.h"
 #include "../Desktop/Desktops.h"
+#include "../USB/USB.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -29,6 +30,13 @@ KLOCK gInputLock;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+
+//Has the controller a byte for us? Ports that nobody answers on have all bits set. A PC can lose its controller when USB.cpp starts: the BIOS made it up.
+bool PS2Controller::HasData(void)
+{
+	const byte uStatus = inportb(K_STATUS);
+	return uStatus != 0xFF && (uStatus & K_OBUF_FUL);
+}
 
 //Waits until the controller accepts a byte. Returns false if it takes too long.
 bool PS2Controller::WaitToWrite(void)
@@ -73,7 +81,7 @@ bool PS2Controller::WaitForData(void)
 {
 	for(uint uTry = 0; uTry < 100000; uTry++)
 	{
-		if(inportb(K_STATUS) & K_OBUF_FUL)
+		if(this->HasData())
 		{
 			return true;
 		}
@@ -90,7 +98,7 @@ bool PS2Controller::WaitForData(void)
 */
 void PS2Controller::FlushData(void)
 {
-	for(uint uByte = 0; uByte < 256 && (inportb(K_STATUS) & K_OBUF_FUL); uByte++)
+	for(uint uByte = 0; uByte < 256 && this->HasData(); uByte++)
 	{
 		inportb(K_RDWR);
 	}
@@ -99,9 +107,13 @@ void PS2Controller::FlushData(void)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-//Sends a byte to the keyboard and waits until it is accepted.
+//Sends a byte to the keyboard and waits until it is accepted. Not if it did not answer the last time, because that takes long.
 bool PS2Controller::SendToKeyboard(byte uByte)
 {
+	if(!this->bKeyboard)
+	{
+		return false;
+	}
 	this->WriteData(uByte);
 
 	while(this->WaitForData())
@@ -122,6 +134,7 @@ bool PS2Controller::SendToKeyboard(byte uByte)
 		}
 		//Anything else is a key that was pressed just before this.
 	}
+	this->bKeyboard = false; //Until it sends something.
 	return false;
 }
 
@@ -144,7 +157,7 @@ bool PS2Controller::ReadAnswer(byte *pOut)
 //Sends a byte to the mouse and waits until it is accepted. Only for Mouse::Initialize(), the keyboard is off then.
 bool PS2Controller::SendToMouse(byte uByte)
 {
-	for(uint uTry = 0; uTry < 3; uTry++)
+	for(uint uTry = 0; uTry < 3 && this->bController; uTry++)
 	{
 		this->WriteCommand(KC_CMD_WR_AUX);
 		this->WriteData(uByte);
@@ -179,7 +192,7 @@ void PS2Controller::HandleInterrupt(void)
 	for(; uByte < 256; uByte++)
 	{
 		const byte uStatus = inportb(K_STATUS);
-		if(!(uStatus & K_OBUF_FUL))
+		if(uStatus == 0xFF || !(uStatus & K_OBUF_FUL)) //See HasData().
 		{
 			break;
 		}
@@ -190,6 +203,7 @@ void PS2Controller::HandleInterrupt(void)
 			Mouse->HandleByte(uData);
 		}
 		else{
+			this->bKeyboard = true;
 			KBD->HandleScanCode(uData);
 		}
 	}
@@ -225,6 +239,7 @@ bool PS2Controller::WaitForInput(bool bMouse, bool bBreak)
 		}
 		else{
 			PS2->HandleInterrupt(); //Interrupts are off, like on the blue screen.
+			USB::Poll();
 		}
 	}
 	return true;
@@ -279,6 +294,14 @@ void PS2Controller::WriteSettings(byte uSettings)
 //The BIOS and boot loader can leave the controller in any state, so do not assume anything.
 bool PS2Controller::Initialize(BootStatusMsg bootStatusMsg)
 {
+	this->bController = (inportb(K_STATUS) != 0xFF);
+	if(!this->bController)
+	{
+		(void)Mouse->Initialize();
+		(void)KBD->Initialize();
+		return true; //New PCs have none, and USB comes later.
+	}
+
 	//Nothing may interfere while changing the settings.
 	this->WriteCommand(KC_CMD_DISABLE);
 	this->WriteCommand(KC_CMD_DIS_AUX);
@@ -295,7 +318,8 @@ bool PS2Controller::Initialize(BootStatusMsg bootStatusMsg)
 	this->FlushData();
 
 	this->WriteCommand(KC_CMD_ENABLE);
-	const bool bKeyboard = KBD->Initialize();
+	this->bKeyboard = true;
+	(void)KBD->Initialize();
 
 	uSettings = (uSettings | K_CB_ENBLIRQ) & ~K_CB_DISBLE;
 	if(bMouse)
@@ -312,7 +336,7 @@ bool PS2Controller::Initialize(BootStatusMsg bootStatusMsg)
 	IRQ_Install_Handler(12, "Mouse", PS2_Handler, false);
 	this->FlushData();
 
-	return bKeyboard;
+	return this->bKeyboard;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

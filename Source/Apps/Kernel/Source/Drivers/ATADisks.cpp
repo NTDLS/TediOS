@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ATA hard disk driver: this has the IDE disks, and passes on what is for SATA disks to AHCI.cpp. Detects the disks on the primary and secondary controller, and reads, writes
+    ATA hard disk driver: this has the IDE disks, and passes on what is for SATA disks to AHCI.cpp, and for USB disks to UsbDisks.cpp. Detects the disks on the primary and secondary controller, and reads, writes
         and zeroes their sectors. With bus master DMA if the controller and the disk can, see IDE.h, else with
         programmed I/O (the processor copies the data). A DMA command that fails is done again with programmed I/O. If
         that works, the channel does not use DMA anymore. If it fails too, it is the disk: a bad sector, for example.
@@ -19,6 +19,7 @@
 
 #include "../Core/MemoryManager.h"
 #include "../Core/Ports.h"
+#include "../USB/UsbDisks.h"
 
 #pragma option -a-
 
@@ -68,8 +69,7 @@ bool ATADisks::Transfer(word uChannel, uchar uDisk, uint uiLBAAddress, uint uSec
 {
 	if(uChannel >= ATA_IDE_CHANNELS)
 	{
-		const int iPort = this->SataPort(uChannel);
-		return iPort >= 0 && uDisk == 0 && AHCI::Transfer(iPort, uiLBAAddress, uSectorCount, (byte *)pOut, (const byte *)pIn);
+		return uDisk == 0 && this->OtherTransfer(uChannel, uiLBAAddress, uSectorCount, (byte *)pOut, (const byte *)pIn);
 	}
 	while(uSectorCount > 0)
 	{
@@ -519,7 +519,7 @@ bool ATADisks::Initialize(BootStatusMsg bootStatusMsg)
 
 	//The IDE channels are always counted, with or without a controller, so that the others have the same numbers on every PC.
 	memset(&this->ADI, 0, sizeof(ATAATTACHEDINFO));
-	this->ADI.uMaxChannels = ATA_IDE_CHANNELS + ATA_SATA_DISKS;
+	this->ADI.uMaxChannels = ATA_IDE_CHANNELS + ATA_OTHER_CHANNELS;
 	this->ADI.uChannels = ATA_IDE_CHANNELS;
 	this->ADI.Channel = (ATACHANNELINFO *) calloc(sizeof(ATACHANNELINFO), this->ADI.uMaxChannels);
 	if(!this->ADI.Channel)
@@ -541,36 +541,109 @@ bool ATADisks::Initialize(BootStatusMsg bootStatusMsg)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//A channel for a disk that is not on IDE. The number of a channel that lost its disk is used again. Returns 0 if there is no room.
+ushort ATADisks::AddChannel(const ATADISKINFO *pInfo, bool bUsb, uint uNumber)
+{
+	ushort uChannel = ATA_IDE_CHANNELS;
+	while(uChannel < this->ADI.uChannels && this->ADI.Channel[uChannel].bPresent)
+	{
+		uChannel++;
+	}
+	if(uChannel >= this->ADI.uMaxChannels)
+	{
+		return 0;
+	}
+	ATACHANNELINFO *pChannel = &this->ADI.Channel[uChannel];
+	if(!pChannel->Disk && !(pChannel->Disk = (ATADISKINFO *) calloc(sizeof(ATADISKINFO), ATA_DISKS_PER_CHANNEL)))
+	{
+		return 0;
+	}
+	pChannel->Disk[0] = *pInfo;
+	pChannel->uDisks = 1;
+	pChannel->uMaxDisks = 1;
+	this->Others[uChannel - ATA_IDE_CHANNELS].bUsb = bUsb;
+	this->Others[uChannel - ATA_IDE_CHANNELS].uNumber = uNumber;
+	pChannel->bPresent = true;
+	this->ADI.uDisks++;
+	if(uChannel == this->ADI.uChannels)
+	{
+		this->ADI.uChannels++;
+	}
+	return uChannel;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void ATADisks::AddSata(BootStatusMsg bootStatusMsg)
 {
-	for(uint uPort = 0; uPort < AHCI::PortCount() && this->ADI.uChannels < this->ADI.uMaxChannels; uPort++)
+	uint uDisks = 0;
+	for(uint uPort = 0; uPort < AHCI::PortCount() && uDisks < ATA_SATA_DISKS; uPort++)
 	{
 		if(AHCI::IsCDDrive(uPort))
 		{
 			continue; //For CDDrive.
 		}
-		ATACHANNELINFO *pChannel = &this->ADI.Channel[this->ADI.uChannels];
-		if(!(pChannel->Disk = (ATADISKINFO *) calloc(sizeof(ATADISKINFO), ATA_DISKS_PER_CHANNEL)))
+		ATADISKINFO Info;
+		memset(&Info, 0, sizeof(Info));
+		this->SetDiskInfo(AHCI::Identity(uPort), &Info);
+		if(!this->AddChannel(&Info, false, uPort))
 		{
 			bootStatusMsg(BMS_FAIL, "Not enough memory for a SATA disk.");
 			return;
 		}
-		this->SetDiskInfo(AHCI::Identity(uPort), &pChannel->Disk[0]);
-		pChannel->uDisks = 1;
-		pChannel->uMaxDisks = 1;
-		pChannel->bPresent = true;
-		this->uSataPorts[this->ADI.uChannels - ATA_IDE_CHANNELS] = uPort;
-		this->ADI.uDisks++;
-		this->ADI.uChannels++;
+		uDisks++;
 	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The number that AHCI has for this channel, or -1.
-int ATADisks::SataPort(word uChannel)
+ushort ATADisks::AddUsb(uint uUsbDisk, const ATADISKINFO *pInfo)
 {
-	return (uChannel >= ATA_IDE_CHANNELS && uChannel < this->ADI.uChannels) ? this->uSataPorts[uChannel - ATA_IDE_CHANNELS] : -1;
+	return this->AddChannel(pInfo, true, uUsbDisk);
+}
+
+ushort ATADisks::UsbChannel(uint uUsbDisk)
+{
+	for(ushort uChannel = ATA_IDE_CHANNELS; uChannel < this->ADI.uChannels; uChannel++)
+	{
+		if(this->IsUsb(uChannel) && this->Others[uChannel - ATA_IDE_CHANNELS].uNumber == uUsbDisk)
+		{
+			return uChannel;
+		}
+	}
+	return 0;
+}
+
+void ATADisks::RemoveUsb(uint uUsbDisk)
+{
+	const ushort uChannel = this->UsbChannel(uUsbDisk);
+	if(uChannel)
+	{
+		ATACHANNELINFO *pChannel = &this->ADI.Channel[uChannel];
+		pChannel->bPresent = false;
+		pChannel->uDisks = 0;
+		pChannel->uMaxDisks = 0;
+		memset(&pChannel->Disk[0], 0, sizeof(ATADISKINFO));
+		this->ADI.uDisks--;
+	}
+}
+
+bool ATADisks::IsUsb(ushort uChannel)
+{
+	return uChannel >= ATA_IDE_CHANNELS && uChannel < this->ADI.uChannels && this->ADI.Channel[uChannel].bPresent
+		&& this->Others[uChannel - ATA_IDE_CHANNELS].bUsb;
+}
+
+//Transfer() for the disks that are not on IDE.
+bool ATADisks::OtherTransfer(word uChannel, uint uStartSector, uint uSectorCount, byte *pOut, const byte *pIn)
+{
+	if(!this->Disk(uChannel, 0))
+	{
+		return false;
+	}
+	const uint uNumber = this->Others[uChannel - ATA_IDE_CHANNELS].uNumber;
+	return this->IsUsb(uChannel) ? UsbDisks::Transfer(uNumber, uStartSector, uSectorCount, pOut, pIn)
+		: AHCI::Transfer(uNumber, uStartSector, uSectorCount, pOut, pIn);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -580,8 +653,7 @@ bool ATADisks::SimpleCommand(word uChannel, uchar uDisk, uchar uCommand)
 {
 	if(uChannel >= ATA_IDE_CHANNELS)
 	{
-		const int iPort = this->SataPort(uChannel);
-		return iPort >= 0 && AHCI::Command(iPort, uCommand, ATA_FLUSH_TIMEOUT);
+		return !this->IsUsb(uChannel) && this->Disk(uChannel, 0) && AHCI::Command(this->Others[uChannel - ATA_IDE_CHANNELS].uNumber, uCommand, ATA_FLUSH_TIMEOUT);
 	}
 	const word Base = uChannel ? PORT_ATA_SECBASE : PORT_ATA_PRIBASE;
 	if(!this->WaitOnChannel(Base) || !this->SelectSectors(Base, uDisk, 0, 0, false))
@@ -604,6 +676,14 @@ void ATADisks::Finish(bool bStop)
 			const ATADISKINFO *pDisk = this->Disk(uChannel, uDisk);
 			if(!pDisk)
 			{
+				continue;
+			}
+			if(this->IsUsb(uChannel))
+			{
+				if(!UsbDisks::Finish(this->Others[uChannel - ATA_IDE_CHANNELS].uNumber, bStop))
+				{
+					Serial->Log("ATA: the USB disk on channel %u did not confirm that it has written everything.", (uint)uChannel);
+				}
 				continue;
 			}
 			if(!this->SimpleCommand(uChannel, uDisk, (pDisk->uSectors > ATA_LBA28_SECTORS) ? ATA_FLUSH_EXT : ATA_FLUSH))

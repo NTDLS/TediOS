@@ -19,6 +19,7 @@
 #include "../Core/Scheduler.h"
 #include "../Core/System.h"
 #include "../Desktop/Desktops.h"
+#include "../USB/UsbInput.h"
 
 //----END NEEDED INCLUDES---
 
@@ -180,6 +181,8 @@ bool Keyboard::GetState(KEYSTATE *pOut)
 
 bool Keyboard::UpdateLEDs(void)
 {
+	UsbInput::SetLeds(this->bScrollLock, this->bNumLock, this->bCapsLock);
+
 	uint uiStatus = 0; //All LEDs off.
 
 	if(this->bScrollLock)
@@ -237,7 +240,13 @@ void Keyboard::HandleScanCode(byte uScanCode)
     {
         uKey += KEY_EXTENDED;
     }
+    this->HandleKeyChange(uKey, bDown);
+}
 
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Keyboard::HandleKeyChange(ushort uKey, bool bDown)
+{
     const bool bWasDown = (this->State.uDown[uKey / 32] & (1u << (uKey % 32))) != 0;
     if(bDown)
     {

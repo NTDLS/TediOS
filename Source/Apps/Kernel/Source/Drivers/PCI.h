@@ -33,6 +33,7 @@ typedef struct _tag_PCI_Device {
 } PCIDEVICE;
 
 namespace PCI {
+	void Initialize(void);	//Before all others.
 	uint Read(const PCIDEVICE *pDevice, byte uOffset);	//32 bits, uOffset must be a multiple of 4.
 	void Write(const PCIDEVICE *pDevice, byte uOffset, uint uValue);
 
