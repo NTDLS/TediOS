@@ -328,10 +328,16 @@ static bool IsStorageCall(uintptr_t uCall)
 	return uCall >= SYS_ATA_GETCHANNELCOUNT && uCall <= SYS_DIR_READ;
 }
 
-//The system calls for the network. They have gNetworkLock, see Network.h.
+//The system calls for the network. They have gNetworkLock, except those of TCP: these take the lock of a lane themselves, see Network.h.
 static bool IsNetworkCall(uintptr_t uCall)
 {
 	return uCall >= SYS_NET_GETINFO && uCall <= SYS_NET_UDP_RECEIVE;
+}
+
+static bool TakesOwnLock(uintptr_t uCall)
+{
+	return uCall == SYS_NET_CONNECT || uCall == SYS_NET_LISTEN || uCall == SYS_NET_ACCEPT || uCall == SYS_NET_SEND || uCall == SYS_NET_RECEIVE
+		|| uCall == SYS_NET_CLOSE || uCall == SYS_NET_GETPEER;
 }
 
 //For the log (Scroll Lock): how often each system call ran, and how long it waited for locks. Several CPUs count at once.
@@ -361,6 +367,7 @@ void SysCall_DumpStats(void)
 		Serial->Log("Lock \"%s\": threads waited %u times for it, %llu us together.", Locks[uLock].sName, Locks[uLock].pLock->uWaits,
 			Locks[uLock].pLock->uWaited);
 	}
+	Network::DumpStats();
 	Serial->Log("System calls that waited for locks:");
 	bool bShown[256] = { false };
 	for(uint uRank = 0; uRank < 12; uRank++)
@@ -446,7 +453,8 @@ static uintptr_t Dispatch(struct regs *r)
 	//A call for a file or the network can use the pixels of a window of its process, to read a picture to it. While one runs in another thread,
 	//	these must not go away, so the two calls that free pixels wait for it.
 	bool bStorage = IsStorageCall(r->rax);
-	bool bNetwork = IsNetworkCall(r->rax);
+	const bool bNetwork = IsNetworkCall(r->rax) && !TakesOwnLock(r->rax);
+	bool bAllNetwork = false;
 	const bool bQuestion = (r->rax == SYS_NET_CONFIGURE || r->rax == SYS_NET_PING || r->rax == SYS_NET_RESOLVE);
 	if(bStorage)
 	{
@@ -463,9 +471,9 @@ static uintptr_t Dispatch(struct regs *r)
 	else if((r->rax == SYS_WINDOW_DESTROY || r->rax == SYS_WINDOW_SETBOUNDS) && CurrentProcess()->uLiveThreads > 1)
 	{
 		Scheduler::Lock(&gStorageLock);
-		Scheduler::Lock(&gNetworkLock);
+		Network::LockAll();
 		bStorage = true;
-		bNetwork = true;
+		bAllNetwork = true;
 	}
 
 	switch(r->rax)
@@ -1143,6 +1151,10 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 	}
 
+	if(bAllNetwork)
+	{
+		Network::UnlockAll();
+	}
 	if(bNetwork)
 	{
 		Scheduler::Unlock(&gNetworkLock);

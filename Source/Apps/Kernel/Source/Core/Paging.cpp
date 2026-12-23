@@ -57,7 +57,7 @@
 		- an entry is written at once, and a new table is clear before the entry that points to it is written;
 		- the tables of a process are only freed after its last thread has ended;
 		- the pages of a process only go away in two places. Paging_GrowHeap() takes back what it could not finish, and *pHeapEnd, which
-			IsProcessRange() checks, never had that. Paging_UnmapShared() has the storage and the network lock if the process has other threads, see
+			IsProcessRange() checks, never had that. Paging_UnmapShared() has the storage lock and those of the network if the process has other threads, see
 			SysCall.cpp, so no such call is running then. Any other call that uses the memory after that has a page fault, which ends the process,
 			see HandleFault() in ISR.cpp.
 */

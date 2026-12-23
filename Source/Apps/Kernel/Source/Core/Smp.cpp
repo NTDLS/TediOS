@@ -117,7 +117,8 @@ static uint gIoApicCount;
 static uint gTaskPriority = TPR_NORMAL;
 static uint gCountsPerMs;			//Of the APIC timer. 0 until it is measured.
 static volatile uint gStartingCpu;
-static volatile uint gFlushesLeft;	//The CPUs that FlushOthers() waits for.
+static volatile uint gFlushesLeft;	//The CPUs that FlushOthers() and RunOnOthers() wait for.
+static void (* volatile gForOthers)(void);	//Of RunOnOthers(), NULL for a flush.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -455,6 +456,10 @@ void Smp::HandleInterrupt(uint uVector)
 			break;
 		case APIC_FLUSH_VECTOR:
 		{
+			if(gForOthers)
+			{
+				gForOthers();
+			}
 			uintptr_t uDirectory;
 			__asm__ __volatile__ ("movq %%cr3, %0; movq %0, %%cr3" : "=r" (uDirectory) : : "memory");
 			__asm__ __volatile__ ("lock; decl %0" : "+m" (gFlushesLeft) : : "memory", "cc");
@@ -527,6 +532,15 @@ void Smp::StopOthers(void)
 		SendIpi(0, ICR_OTHERS | ICR_FIXED | ICR_ASSERT | APIC_STOP_VECTOR);
 	}
 	Locks_Panic(); //One of them can have a lock that this one needs for the blue screen.
+}
+
+void Smp::RunOnOthers(void (*pFunction)(void))
+{
+	Bkl::Enter();
+	gForOthers = pFunction;
+	FlushOthers();
+	gForOthers = NULL;
+	Bkl::Leave();
 }
 
 void Smp::FlushOthers(void)

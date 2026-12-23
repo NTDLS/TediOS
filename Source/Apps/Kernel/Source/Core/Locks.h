@@ -61,11 +61,14 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 #define LOCK_RANK_PROCESSES		20	//The list of processes, their threads and how they end, see Loader.cpp.
 #define LOCK_RANK_INPUT			40	//The keyboard, the mouse and its pointer: what their interrupts share with the threads.
 #define LOCK_RANK_EVENTS		50	//The queues of WINDOWEVENTs, see Desktops.cpp.
+#define LOCK_RANK_NETWORK		60	//The addresses in the local network (ARP), and the listening handles of TCP. Never both.
 #define LOCK_RANK_MEMORY		70	//The pages of MemoryManager.
 //Outside of these are the MUTEXes, which threads sleep for. They are taken in this order, before the kernel lock below and any KLOCK:
 //		gNetQuestionLock	Ping, DNS and DHCP: one question at a time.
 //		gStorageLock		Files, disks and libraries.
-//		gNetworkLock		The network.
+//		gNetworkLock		The network, except the connections of TCP.
+//		NETLANE::Lock		The connections of one lane, see NetStack.h. More than one only in the order of the lanes.
+//		gDeviceLock			The registers of a network card, if its driver can not work on several CPUs.
 //		gDisplayLock		The screen, the table of consoles, desktops and windows.
 //		TextConsole::Lock	The text of one console.
 //		gPipesLock			The pipes, see Pipes.cpp.

@@ -57,7 +57,7 @@
 #define TIME_SLICE			10	//Milliseconds that a process can run while others are ready.
 
 #define NO_SYSCALL			0xFFFFFFFFu
-#define MAX_THREAD_MUTEXES	12	//That one thread can have at once.
+#define MAX_THREAD_MUTEXES	32	//All of the network is NET_MAX_LANES + 1 of them. That one thread can have at once.
 
 #define WAKE_EVENT			1	//The queue was woken.
 #define WAKE_TIMEOUT		2

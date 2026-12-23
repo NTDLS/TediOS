@@ -30,7 +30,7 @@
 #define APIC_TIMER_VECTOR		0xF0	//The alarm of the first CPU, or the timer of another one.
 #define APIC_WAKE_VECTOR		0xF1	//Another CPU has work for it.
 #define APIC_STOP_VECTOR		0xF2	//The blue screen: halt.
-#define APIC_FLUSH_VECTOR		0xF3	//Forget the page table entries: the first CPU has removed some.
+#define APIC_FLUSH_VECTOR		0xF3	//Forget the page table entries, or call the function of RunOnOthers().
 #define APIC_ALARM_VECTOR		0xF5	//To the first CPU: another CPU has set an alarm, SetAlarm() sets its timer.
 #define APIC_SPURIOUS_VECTOR	0xFF
 
@@ -57,6 +57,9 @@ namespace Smp {
 
 	//The other CPUs read the page tables again. Waits until all of them did. Only on the first CPU.
 	void FlushOthers(void);
+
+	//Calls the function on every other CPU, in an interrupt handler, and waits until all are done. For registers that each CPU has.
+	void RunOnOthers(void (*pFunction)(void));
 
 	//The first CPU must not get an interrupt from another CPU while it is in real mode, which has other vectors.
 	void HoldInterrupts(bool bHold);
