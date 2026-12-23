@@ -149,7 +149,7 @@ void SimpleFileSystem::AddDisk(ushort uChannel, ushort uDisk, uint uSectors, cha
 	pDisk->uDisk = uDisk;
 	pDisk->uSectors = uSectors;
 	pDisk->pMap = pMap;
-	pDisk->bRemovable = (uChannel != SFS_BIOS_CHANNEL) && ATA->IsUsb(uChannel);
+	pDisk->bRemovable = (uChannel != SFS_BIOS_CHANNEL) && ATA->Kind(uChannel) == ATA_KIND_USB;
 	if(pDisk == &this->Disks[this->uDiskCount])
 	{
 		this->uDiskCount++;
