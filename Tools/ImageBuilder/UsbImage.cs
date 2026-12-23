@@ -7,7 +7,8 @@ namespace ImageBuilder
     /// <summary>
     /// Creates a bootable USB stick: a disk with the Simple File System of TediOS, like a hard disk after "install" (see
     /// Documentation/Kernel/SFS-Format.md and Documentation/Kernel/Boot.md). The loader reads the file system, like on a hard disk. Once
-    /// TediOS runs, it reads the stick through the BIOS (BiosDisks.cpp), like any other disk. Windows can not read it.
+    /// TediOS runs, it reads the stick with its own USB driver, like any other disk. Windows can not read it.
+    /// PCs with UEFI start it from a small partition at the end, see FatImage.
     /// Every file and directory has the date 2000-01-01, and the UID of the disk comes from the contents of the files.
     /// </summary>
     internal sealed class UsbImage
@@ -25,7 +26,8 @@ namespace ImageBuilder
 
         private readonly ImageFiles _files;
         private readonly int _megabytes;
-        private readonly int _sectors;
+        private readonly int _diskSectors;
+        private readonly int _sectors;                  //Of the Simple File System, without the partition for UEFI.
         private readonly int _blockSize;
         private readonly int _totalBlocks;
         private readonly int _mapStart;
@@ -52,11 +54,17 @@ namespace ImageBuilder
                 throw new ImageException("The boot loader is not valid.");
             }
 
+            byte[] efi = files.GetFile(FatImage.FilePath).Data;
+            if (efi.Length > FatImage.DiskSectors * SectorSize)
+            {
+                throw new ImageException("The partition for UEFI is too large.");
+            }
+
             var usb = new UsbImage(files, megabytes);
             usb.PlaceFiles();
             using (var stream = new FileStream(imagePath, FileMode.Create, FileAccess.Write))
             {
-                usb.Write(stream, loader);
+                usb.Write(stream, loader, efi);
             }
             long used = (long)(usb._nextBlock - usb._rootBlock) * usb._blockSize / 1024;
             Console.WriteLine($"  {usb._megabytes} MB, blocks of {usb._blockSize} bytes, {used:N0} KB used.");
@@ -66,9 +74,10 @@ namespace ImageBuilder
         private UsbImage(ImageFiles files, int megabytes)
         {
             _files = files;
-            _sectors = (int)Math.Min((long)megabytes * SectorsPerMegabyte, MaxSectors);
-            _megabytes = _sectors / SectorsPerMegabyte;
-            _blockSize = _megabytes switch
+            _diskSectors = (int)Math.Min((long)megabytes * SectorsPerMegabyte, MaxSectors);
+            _sectors = _diskSectors >= FatImage.MinDiskSectors ? _diskSectors - FatImage.DiskSectors : _diskSectors;
+            _megabytes = _diskSectors / SectorsPerMegabyte;
+            _blockSize = (_sectors / SectorsPerMegabyte) switch
             {
                 > 3072 => 8192,
                 > 100 => 4096,
@@ -129,9 +138,9 @@ namespace ImageBuilder
         }
 
         /// <summary>Everything that is not written stays zero.</summary>
-        private void Write(FileStream stream, byte[] loader)
+        private void Write(FileStream stream, byte[] loader, byte[] efi)
         {
-            stream.SetLength((long)_sectors * SectorSize);
+            stream.SetLength((long)_diskSectors * SectorSize);
 
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
             foreach (var directory in _files.Directories)
@@ -160,6 +169,12 @@ namespace ImageBuilder
             stream.Position = 0;
             stream.Write(GetSuperBlock(loader, hash.GetHashAndReset()));
             stream.Write(loader.AsSpan(SectorSize));
+
+            if (_sectors < _diskSectors)
+            {
+                stream.Position = (long)_sectors * SectorSize;
+                stream.Write(efi);
+            }
         }
 
         private void WriteBlocks(FileStream stream, int block, byte[] data)
@@ -215,15 +230,13 @@ namespace ImageBuilder
             hash.AsSpan(0, 4).CopyTo(fields[26..]);                                         //The UID, after the checksum.
             Encoding.ASCII.GetBytes("TediSFS", fields[34..]);
 
-            //One active partition over the rest of the disk makes BIOSes start a USB stick as a hard disk. TediOS does not use
-            //it, and its type (0xDA, "not a file system") keeps Windows from offering to format it.
-            var partition = sector.AsSpan(446);
-            partition[0] = 0x80;
-            WriteOldAddress(partition[1..], 1);
-            partition[4] = 0xDA;
-            WriteOldAddress(partition[5..], _sectors - 1);
-            BinaryPrimitives.WriteInt32LittleEndian(partition[8..], 1);
-            BinaryPrimitives.WriteInt32LittleEndian(partition[12..], _sectors - 1);
+            //One active partition over the Simple File System makes BIOSes start a USB stick as a hard disk. TediOS does not use
+            //it, and its type (0xDA, "not a file system") keeps Windows from offering to format it. UEFI looks for the other one.
+            WritePartition(sector.AsSpan(446), true, 0xDA, 1, _sectors - 1);
+            if (_sectors < _diskSectors)
+            {
+                WritePartition(sector.AsSpan(462), false, 0xEF, _sectors, _diskSectors - _sectors);
+            }
             sector[510] = 0x55;
             sector[511] = 0xAA;
 
@@ -235,6 +248,17 @@ namespace ImageBuilder
             }
             BinaryPrimitives.WriteUInt16LittleEndian(fields[24..], checksum);
             return sector;
+        }
+
+        /// <summary>An entry of the partition table, like SetPartition() in SimpleFileSystem.cpp.</summary>
+        private static void WritePartition(Span<byte> partition, bool active, byte type, int start, int count)
+        {
+            partition[0] = (byte)(active ? 0x80 : 0);
+            WriteOldAddress(partition[1..], start);
+            partition[4] = type;
+            WriteOldAddress(partition[5..], start + count - 1);
+            BinaryPrimitives.WriteInt32LittleEndian(partition[8..], start);
+            BinaryPrimitives.WriteInt32LittleEndian(partition[12..], count);
         }
 
         /// <summary>

@@ -4,7 +4,7 @@ using System.Text;
 namespace ImageBuilder
 {
     /// <summary>
-    /// Creates a bootable CD: ISO 9660 with an El Torito boot record. File names are ISO 9660 level 2, but with the case that they
+    /// Creates a bootable CD: ISO 9660 with an El Torito boot record, which has an entry for a BIOS and one for UEFI (see FatImage). File names are ISO 9660 level 2, but with the case that they
     /// have on this PC, which TediOS also displays: "AppData\Desktop\Menu\Games" is not shown in lower case. The standard asks for
     /// upper case, but the CD driver of TediOS ignores the case. The directories are still sorted by the name in lower case.
     /// </summary>
@@ -13,6 +13,7 @@ namespace ImageBuilder
         private const int SectorSize = 2048;
         private const string VolumeName = "TEDIOS";
         private const string BootFilePath = @"boot\cdboot.bin";
+        private const string EfiLoaderPath = @"boot\bootx64.efi";
 
         //Sectors 0 - 15 are not used.
         private const int VolumeSector = 16;
@@ -25,6 +26,8 @@ namespace ImageBuilder
 
         private readonly ImageFiles _files;
         private readonly ImageFile _bootFile;
+        private readonly byte[] _efi;
+        private readonly int _efiSector;                //After all files, it is not one of them.
         private readonly int _sectorCount;
         private readonly byte[] _image;
 
@@ -51,12 +54,15 @@ namespace ImageBuilder
         {
             _files = files;
             _bootFile = files.GetFile(BootFilePath);
-            _sectorCount = PlaceFiles();
+            ImageFile[] loaded = [files.GetFile(ImageFiles.KernelPath), .. ImageFiles.BootFilePaths.Select(files.GetFile)];
+            _efi = FatImage.CreateForCd(files.GetFile(EfiLoaderPath).Data, loaded);
+            _efiSector = PlaceFiles();
+            _sectorCount = _efiSector + GetSectorCount(_efi.Length);
             _image = new byte[_sectorCount * SectorSize];
-            BootLoader.SetFiles(_bootFile, SectorSize, files.GetFile(ImageFiles.KernelPath), [.. ImageFiles.BootFilePaths.Select(files.GetFile)]);
+            BootLoader.SetFiles(_bootFile, SectorSize, loaded[0], loaded[1..]);
         }
 
-        /// <summary>Gives every directory and then every file its sectors. Returns how many the CD has.</summary>
+        /// <summary>Gives every directory and then every file its sectors. Returns the next free one.</summary>
         private int PlaceFiles()
         {
             int next = FirstFreeSector;
@@ -85,6 +91,7 @@ namespace ImageBuilder
             {
                 GetDirectoryData(directory).CopyTo(GetSector(directory.Start));
             }
+            _efi.CopyTo(GetSector(_efiSector));
         }
 
         /// <summary>The list of all directories, once in each byte order. Returns the size of one.</summary>
@@ -142,7 +149,7 @@ namespace ImageBuilder
             WriteDescriptor(GetSector(EndSector), 255);
         }
 
-        /// <summary>The boot record, which points to the boot catalog, which points to the boot file.</summary>
+        /// <summary>The boot record, which points to the boot catalog, which points to the boot file and the partition for UEFI.</summary>
         private void WriteBootRecord()
         {
             var record = GetSector(BootRecordSector);
@@ -157,6 +164,15 @@ namespace ImageBuilder
             catalog[32] = 0x88;                                             //Bootable, without pretending to be another disk.
             BinaryPrimitives.WriteInt16LittleEndian(catalog[38..], 4);      //Load 4 * 512 bytes.
             BinaryPrimitives.WriteInt32LittleEndian(catalog[40..], _bootFile.Start);
+
+            //The last section, with one entry, for UEFI.
+            int sectors = _efi.Length / 512;
+            catalog[64] = 0x91;
+            catalog[65] = 0xEF;
+            BinaryPrimitives.WriteInt16LittleEndian(catalog[66..], 1);
+            catalog[96] = 0x88;
+            BinaryPrimitives.WriteUInt16LittleEndian(catalog[102..], (ushort)sectors);
+            BinaryPrimitives.WriteInt32LittleEndian(catalog[104..], _efiSector);
         }
 
         /// <summary>The boot information table in the boot file, see CDBoot.asm.</summary>
