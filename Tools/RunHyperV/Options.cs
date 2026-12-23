@@ -18,6 +18,9 @@ namespace RunHyperV
 
         public bool ChangeCD { get; private set; }
 
+        /// <summary>The slow network adapter, a DEC 21140, to test its driver.</summary>
+        public bool LegacyNetwork { get; private set; }
+
         /// <summary>
         /// Only for the copy of RunHyperV that has administrator rights, see Program: where it writes what went wrong. Otherwise
         /// null.
@@ -65,6 +68,9 @@ namespace RunHyperV
                     case "--change-cd":
                         options.ChangeCD = true;
                         break;
+                    case "--legacy-network":
+                        options.LegacyNetwork = true;
+                        break;
                     case "--name" when !string.IsNullOrWhiteSpace(value):
                         options.Name = value;
                         index++;
@@ -99,6 +105,10 @@ namespace RunHyperV
             if (ChangeCD)
             {
                 args.Add("--change-cd");
+            }
+            if (LegacyNetwork)
+            {
+                args.Add("--legacy-network");
             }
             return args;
         }

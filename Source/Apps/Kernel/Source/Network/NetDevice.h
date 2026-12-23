@@ -26,6 +26,7 @@ typedef struct _tag_Net_Device {
 	byte uMac[6];
 	uint uIOBase;					//For the log.
 	byte uIrq;						//NO_IRQ if it has none or it is not known.
+	bool bOwnInterrupts;			//Its interrupts do not come as an IRQ: the driver calls Network::Interrupt().
 	void (*EnableInterrupts)(void);	//Lets the card interrupt for received frames, at once if one has arrived since Acknowledge().
 	void (*DisableInterrupts)(void); //In the interrupt handler, on any CPU: the card lets go of its line until EnableInterrupts(). NULL if that needs more
 									//	than one write to the card, then the line is masked instead.
@@ -34,6 +35,7 @@ typedef struct _tag_Net_Device {
 	uint (*Receive)(byte *pOut);	//Copies one frame of up to ETH_MAX_FRAME bytes. Returns 0 if there is none.
 } NETDEVICE;
 
+bool Synthetic_Probe(NETDEVICE *pDevice); //../HyperV/SyntheticNetwork.cpp
 bool Tulip_Probe(NETDEVICE *pDevice);
 bool NE2000_Probe(NETDEVICE *pDevice);
 bool E1000_Probe(NETDEVICE *pDevice);

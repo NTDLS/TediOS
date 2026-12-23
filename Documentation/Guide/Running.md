@@ -9,13 +9,15 @@
 | `Emulators\HyperV\Run.bat --from-disk` | Starts it from its hard disk, after `install`. The CD stays in the drive |
 | `Emulators\HyperV\Run.bat --cpus 1` | With one processor. 4 if not given |
 | `Emulators\HyperV\Run.bat --change-cd`, `BuildAndChangeCD.bat` | Gives the running machine the new CD |
+| `Emulators\HyperV\Run.bat --legacy-network` | With the legacy network adapter, which is much slower, to test its driver |
 | `Emulators\HyperV\Run.bat --no-window` | Does not open its screen |
 | `Emulators\HyperV\Run.bat --name <name>` | Another machine, next to `TediOS` |
 
 The machine is made the first time, and restarted if it is running. Options can be combined. Windows asks for permission, unless you are
 a member of the group "Hyper-V Administrators".
 
-It gets a legacy network adapter on the "Default Switch", which also reaches the internet.
+It gets a network adapter on the "Default Switch", which also reaches the internet. A machine that has the legacy adapter gets the normal one in its
+place, on the same switch.
 
 The mouse enters and leaves the window by itself. Only a game that captures it needs a click in the window, and Ctrl+Alt+Left Arrow gives it back to
 Windows.

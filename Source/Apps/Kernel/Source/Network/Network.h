@@ -29,6 +29,7 @@ extern MUTEX gNetQuestionLock;	//Ping, DNS and DHCP: there is only room for one 
 namespace Network {
 	bool Initialize(BootStatusMsg bootStatusMsg);				//Finds the card, and uses System\Network.yaml or DHCP. False if there is no card.
 	const char *SettingsError(void);	//What is wrong in System\Network.yaml, "" if nothing.
+	void Interrupt(void);				//The card has something. For its interrupt handler.
 	void CloseProcess(uint uProcess);	//Closes the connections of a process that exited.
 
 	bool GetInfo(SYSNETINFO *pOut);

@@ -23,6 +23,7 @@ namespace RunHyperV
               --change-cd      Only gives the running machine the new CD, so that new applications can be used without starting
                                again.
               --no-window      Does not open the screen of the machine.
+              --legacy-network Gives it the legacy network adapter, a DEC 21140, instead of the normal one.
               --name <name>    The name of the machine, TediOS if not given.
 
             The machine is created if it does not exist, and turned off first if it is running.

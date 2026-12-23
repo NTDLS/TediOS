@@ -40,7 +40,7 @@ namespace RunHyperV
                 $"Set-VMBios -VM {_machine} -StartupOrder {order}, LegacyNetworkAdapter, Floppy");
             CopyCD(_options.CDPath);
             InsertCD(_options.CDPath);
-            AddNetworkAdapter();
+            SetNetworkAdapter();
             _hyperV.Run(
                 $@"Set-VMComPort -VM {_machine} -Number 1 -Path '\\.\pipe\{_options.LogPipe}'",
                 $@"Set-VMComPort -VM {_machine} -Number 2 -Path '\\.\pipe\{_options.FilePipe}'",
@@ -163,21 +163,24 @@ namespace RunHyperV
         }
 
         /// <summary>
-        /// TediOS has a driver for the legacy network adapter (a DEC 21140), not for the normal one. The Default Switch gives it an
-        /// address with DHCP, and reaches the internet through this system.
+        /// Gives it the kind of network adapter that was asked for, in place of the other kind and on the same switch. A new machine gets the
+        /// Default Switch: that one gives it an address with DHCP, and reaches the internet through this system.
         /// </summary>
-        private void AddNetworkAdapter()
+        private void SetNetworkAdapter()
         {
+            string wanted = _options.LegacyNetwork ? "$_.IsLegacy" : "-not $_.IsLegacy";
             string[] values = _hyperV.Get(
-                $"@({_machine}.NetworkAdapters | Where-Object IsLegacy).Count",
+                $"@({_machine}.NetworkAdapters | Where-Object {{ {wanted} }} | Where-Object SwitchName).Count",
+                $"({_machine}.NetworkAdapters | Where-Object SwitchName | Select-Object -First 1).SwitchName",
                 "(Get-VMSwitch | Sort-Object { $_.Name -ne 'Default Switch' } | Select-Object -First 1).Name");
             bool hasAdapter = values[0] != "0";
-            string networkSwitch = values[1];
+            string networkSwitch = values[1] != "" ? values[1] : values[2];
             if (!hasAdapter && networkSwitch != "")
             {
+                string isLegacy = _options.LegacyNetwork ? "$true" : "$false";
                 _hyperV.Run(
                     $"Get-VMNetworkAdapter -VM {_machine} | Remove-VMNetworkAdapter",
-                    $"Add-VMNetworkAdapter -VM {_machine} -IsLegacy $true -SwitchName {HyperV.Quote(networkSwitch)}");
+                    $"Add-VMNetworkAdapter -VM {_machine} -IsLegacy {isLegacy} -SwitchName {HyperV.Quote(networkSwitch)}");
             }
         }
 

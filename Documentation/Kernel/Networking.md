@@ -16,12 +16,13 @@ The first card that is found is used.
 
 | Driver | Card | Where |
 |---|---|---|
+| `../HyperV/SyntheticNetwork.cpp` | None, a device of the [VMBus](HyperV.md#the-network-adapter) | The network adapter of Hyper-V |
 | `Tulip.cpp` | DEC 21140 | The legacy network adapter of Hyper-V |
 | `NE2000.cpp` | NE2000 | Bochs, old PCs |
 | `E1000.cpp` | Intel PRO/1000 | Many PCs, other virtual machines |
 | `RTL8139.cpp` | Realtek RTL8139 | Many PCs |
 
-The normal network adapter of Hyper-V needs a driver that TediOS does not have. [Changing the kernel](Extending.md#a-new-network-card) says how to
+[Changing the kernel](Extending.md#a-new-network-card) says how to
 add a card.
 
 ## The address
@@ -40,8 +41,8 @@ whose interrupt does not work is polled every 5 ms.
 PCI cards use the interrupt that the BIOS gave them. For an ISA NE2000, which is set with jumpers, the driver makes the card interrupt and looks
 which one came.
 
-Kernel threads only switch where one waits, so the network code needs no locks. Only ping, DNS and DHCP have one, `gNetQuestionLock`: each
-remembers one question at a time.
+All of the network code has one lock, `gNetworkLock`, which is only given back where it waits. Ping, DNS and DHCP also have `gNetQuestionLock`: each
+remembers one question at a time. The drivers are only called with the lock, except for their interrupt handlers.
 
 The network works while processes do other things: the PC answers pings, and connections go on. Connections belong to the process that made them, and
 are closed when it ends.

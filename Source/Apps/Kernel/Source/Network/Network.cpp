@@ -818,7 +818,7 @@ static volatile bool gLineMasked; //The line of the card, by IRQ_Mask().
 //	taken everything. It is told that itself, and its line is not masked: when the input of the I/O APIC is masked at the end of a level
 //	triggered interrupt, Hyper-V does not see that end, and never delivers another one. It runs on any CPU and without the kernel lock: the card
 //	is silent before the wake, so the thread always turns it on again after that.
-static void NetworkIrq(struct regs *r)
+void Network::Interrupt(void)
 {
 	if(gDevice.DisableInterrupts)
 	{
@@ -830,6 +830,11 @@ static void NetworkIrq(struct regs *r)
 	}
 	gInterrupts++;
 	Scheduler::WakeAll(&gWake);
+}
+
+static void NetworkIrq(struct regs *r)
+{
+	Network::Interrupt();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -878,12 +883,12 @@ static void NetworkThread(void *pArgument)
 		uLastInterrupts = gInterrupts;
 		if(uSilent == NET_MAX_SILENT)
 		{
-			Serial->Log("Network: IRQ %d does not arrive anymore, frames wait for up to %d ms.", gDevice.uIrq, NET_WAIT_INTERRUPT);
+			Serial->Log("Network: the interrupts do not arrive anymore, frames wait for up to %d ms.", NET_WAIT_INTERRUPT);
 		}
 
 		if(!gPolling && uFrames > 0 && gInterrupts == 0 && ++uMissed >= 3)
 		{
-			if(IoApic::IsRouted(gDevice.uIrq))
+			if(!gDevice.bOwnInterrupts && IoApic::IsRouted(gDevice.uIrq))
 			{
 				//Not from the I/O APIC: it may be wired to another input than the IRQ says. The PIC gets its turn.
 				Serial->Log("Network: IRQ %d never came from the I/O APIC, the PIC takes it.", gDevice.uIrq);
@@ -894,8 +899,11 @@ static void NetworkThread(void *pArgument)
 			}
 			else
 			{
-				Serial->Log("Network: IRQ %d never came, polling instead.", gDevice.uIrq);
-				IRQ_Mask(gDevice.uIrq, true);
+				Serial->Log("Network: the interrupt never came, polling instead.");
+				if(!gDevice.bOwnInterrupts)
+				{
+					IRQ_Mask(gDevice.uIrq, true);
+				}
 				gPolling = true;
 			}
 		}
@@ -974,7 +982,7 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
     char sText[255];
 
 	memset(&gDevice, 0, sizeof(gDevice));
-	gHaveDevice = Tulip_Probe(&gDevice) || E1000_Probe(&gDevice) || RTL8139_Probe(&gDevice) || NE2000_Probe(&gDevice);
+	gHaveDevice = Synthetic_Probe(&gDevice) || Tulip_Probe(&gDevice) || E1000_Probe(&gDevice) || RTL8139_Probe(&gDevice) || NE2000_Probe(&gDevice);
 	if(!gHaveDevice)
 	{
 		Serial->Log("Network: no network card was found.");
@@ -983,8 +991,13 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 
 	const byte *pMac = gDevice.uMac;
 
-	snprintf(sText, sizeof(sText), "Network: %s at port 0x%x, MAC %02x:%02x:%02x:%02x:%02x:%02x",
-	    gDevice.sName, gDevice.uIOBase, pMac[0], pMac[1], pMac[2], pMac[3], pMac[4], pMac[5]);
+	char sPort[24] = "";
+	if(gDevice.uIOBase)
+	{
+		snprintf(sPort, sizeof(sPort), " at port 0x%x", gDevice.uIOBase);
+	}
+	snprintf(sText, sizeof(sText), "Network: %s%s, MAC %02x:%02x:%02x:%02x:%02x:%02x",
+	    gDevice.sName, sPort, pMac[0], pMac[1], pMac[2], pMac[3], pMac[4], pMac[5]);
 
     bootStatusMsg(BMS_VERBOSE, sText);
 	Serial->Log("%s", sText);
@@ -1003,7 +1016,7 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 	SetAddress(&Settings); //The answers of DHCP come while the system starts.
 
 	MutexGuard Guard(&gNetworkLock); //The thread can run on another CPU before this is done.
-	gPolling = (gDevice.uIrq == NO_IRQ || gDevice.uIrq < 3 || gDevice.uIrq > 15 || IRQ_InUse(gDevice.uIrq));
+	gPolling = !gDevice.bOwnInterrupts && (gDevice.uIrq == NO_IRQ || gDevice.uIrq < 3 || gDevice.uIrq > 15 || IRQ_InUse(gDevice.uIrq));
 	gThread = Scheduler::CreateThread("Network", NetworkThread, NULL, 32768);
 	if(!gThread)
 	{
@@ -1017,6 +1030,10 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 	    snprintf(sText, sizeof(sText), "Network: no usable interrupt, polling every %d ms.", NET_WAIT_POLLING);
         bootStatusMsg(BMS_FAIL, sText);
         Serial->Log("Network: no usable interrupt, polling every %d ms.", NET_WAIT_POLLING);
+	}
+	else if(gDevice.bOwnInterrupts)
+	{
+		gDevice.EnableInterrupts();
 	}
 	else{
         snprintf(sText, sizeof(sText), "IRQ %d.", gDevice.uIrq);

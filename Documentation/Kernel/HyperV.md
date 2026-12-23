@@ -7,6 +7,7 @@ In a virtual machine of Hyper-V, the kernel talks to Hyper-V itself. Anywhere el
 |---|---|
 | `VMBus` | Finds the devices of Hyper-V, and moves packets to and from them |
 | `Integration.cpp` | The heartbeat, and the request to shut down or restart |
+| `SyntheticNetwork.cpp` | The network adapter, the one that is not "legacy" |
 | `SyntheticMouse.cpp` | The mouse, which enters and leaves the window by itself |
 
 ## The VMBus
@@ -28,6 +29,7 @@ The log on the serial port displays it:
 [Kernel] VMBus: Heartbeat connected
 [Kernel] VMBus: Shutdown connected
 [Kernel] VMBus: Mouse connected
+[Kernel] VMBus: Network connected
 ```
 
 ### Another device
@@ -36,8 +38,35 @@ The log on the serial port displays it:
 2. Add it to `gChannels`.
 3. `VMBus::Send()` answers. Use the `uId` of the packet that it answers.
 
-With `bInInterrupt`, `Received()` runs in the interrupt: it must be short and can not wait. Without it, the thread calls it. A ring holds 12 KB,
-so a disk or network card would need more than this.
+With `bInInterrupt`, `Received()` runs in the interrupt: it must be short and can not wait. Without it, the thread calls it. A ring holds 12 KB.
+
+A device with many packets needs more than this:
+
+- `uRingPages` makes its rings larger.
+- `Arrived()` instead of `Received()`: the interrupt only calls that, and the driver takes the packets itself with `VMBus::Receive()`, in its own thread and on any CPU.
+- `VMBus::Share()` lets Hyper-V use more memory, for the data. The packets then only say where it is.
+- `VMBus::AllowInterrupts()` turns the interrupts off while the driver is reading anyway.
+
+## The network adapter
+
+`SyntheticNetwork.cpp` is a driver like those in [`Network`](Networking.md#cards), but there is no card. Two protocols are on top of each other: NVS, whose messages are the packets of the channel, and
+RNDIS, the messages in the shared memory, with the frames in them.
+
+1. The thread of the VMBus opens the channel, and shares 2 MB for received frames and 1 MB for sent ones.
+2. `SetUp()` asks one question after the other: the version, where the memory is, the address of the adapter, and which frames it wants. `Network::Initialize()` waits for that, about 8 ms.
+3. A frame that is sent is copied to a free section of the memory. The section is free again when Hyper-V answers.
+4. A packet that arrives lists where the frames are. They are read, and then the packet is answered, which gives the places back.
+
+If the channel is closed and opened again, all of it starts over (`gOpenings`).
+
+With 4 CPUs, `webserv` sends a file of 1.5 MB to the PC this fast:
+
+| | Legacy adapter | This one |
+|---|---|---|
+| One connection | 10 MB/s | 36 MB/s |
+| Eight connections | 11 MB/s | 72 MB/s |
+
+It has one channel, so all its interrupts go to the first CPU. Hyper-V can give it more, each with a CPU of its own. That is not built yet.
 
 ## The mouse
 

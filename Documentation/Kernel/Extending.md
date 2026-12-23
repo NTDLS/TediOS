@@ -81,6 +81,7 @@ A driver is one file in `Network`, like `RTL8139.cpp`. It has a function that lo
 |---|---|
 | `sName`, `uMac`, `uIOBase`, `uIrq` | What it found. `NO_IRQ` if it has no interrupt: it is then polled |
 | `EnableInterrupts()` | Lets the card interrupt when a frame arrives, at once if one came since `Acknowledge()`. After each round of the network thread |
+| `bOwnInterrupts` | It has no IRQ, the driver calls `Network::Interrupt()` itself |
 | `DisableInterrupts()` | In the interrupt handler, on any CPU: the card lets go of its line. `NULL` if that is not one single write, then the line is masked instead, which does not work in Hyper-V |
 | `Acknowledge()` | Clears the reasons for the interrupt |
 | `Send(pFrame, uLength)` | Sends a frame. Frames are up to `ETH_MAX_FRAME` (1514) bytes, and shorter ones than `ETH_MIN_FRAME` (60) are padded |
