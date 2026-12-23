@@ -166,7 +166,7 @@ static void StartCard(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool NE2000Send(const byte *pFrame, uint uLength)
+static bool NE2000Send(const byte *pFrame, uint uLength, uint uQueue)
 {
 	if(uLength > ETH_MAX_FRAME)
 	{
@@ -206,7 +206,7 @@ static bool NE2000Send(const byte *pFrame, uint uLength)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint NE2000Receive(byte *pOut)
+static uint NE2000Receive(byte *pOut, uint uQueue)
 {
 	while(true)
 	{
@@ -268,7 +268,7 @@ static void NE2000Acknowledge(void)
 	outportb(NE_ISR, ISR_RX | ISR_RX_ERROR); //Receive() handles an overflow itself.
 }
 
-static void NE2000EnableInterrupts(void)
+static void NE2000EnableInterrupts(uint uQueue)
 {
 	gImr = ISR_RX | ISR_RX_ERROR | ISR_OVERWRITE;
 	outportb(NE_IMR, gImr);

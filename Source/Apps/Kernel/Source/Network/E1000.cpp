@@ -133,7 +133,7 @@ static ushort ReadEeprom(uint uWord)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool E1000Send(const byte *pFrame, uint uLength)
+static bool E1000Send(const byte *pFrame, uint uLength, uint uQueue)
 {
 	E1000TX *pDesc = &gTx[gTxNext];
 	if(uLength > ETH_MAX_FRAME)
@@ -162,7 +162,7 @@ static bool E1000Send(const byte *pFrame, uint uLength)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint E1000Receive(byte *pOut)
+static uint E1000Receive(byte *pOut, uint uQueue)
 {
 	while(true)
 	{
@@ -196,12 +196,12 @@ static void E1000Acknowledge(void)
 	(void)ReadReg(REG_ICR); //Reading clears it.
 }
 
-static void E1000EnableInterrupts(void)
+static void E1000EnableInterrupts(uint uQueue)
 {
 	WriteReg(REG_IMS, 0x80 | 0x40 | 0x10); //A frame arrived, the ring overflowed, the ring is almost full.
 }
 
-static void E1000DisableInterrupts(void)
+static void E1000DisableInterrupts(uint uQueue)
 {
 	WriteReg(REG_IMC, 0xFFFFFFFFu);
 }

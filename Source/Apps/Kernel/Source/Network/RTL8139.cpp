@@ -58,7 +58,7 @@ static const ushort gDeviceIds[] = { 0x8139, 0 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool RTL8139Send(const byte *pFrame, uint uLength)
+static bool RTL8139Send(const byte *pFrame, uint uLength, uint uQueue)
 {
 	if(uLength > ETH_MAX_FRAME)
 	{
@@ -88,7 +88,7 @@ static bool RTL8139Send(const byte *pFrame, uint uLength)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint RTL8139Receive(byte *pOut)
+static uint RTL8139Receive(byte *pOut, uint uQueue)
 {
 	while(!(inportb(RTL_CR) & CR_BUFFER_EMPTY))
 	{
@@ -124,12 +124,12 @@ static void RTL8139Acknowledge(void)
 	outportw(RTL_ISR, inportw(RTL_ISR)); //The bits are cleared by writing 1.
 }
 
-static void RTL8139EnableInterrupts(void)
+static void RTL8139EnableInterrupts(uint uQueue)
 {
 	outportw(RTL_IMR, 0x0053); //Received, receive error, buffer overflow, FIFO overflow.
 }
 
-static void RTL8139DisableInterrupts(void)
+static void RTL8139DisableInterrupts(uint uQueue)
 {
 	outportw(RTL_IMR, 0);
 }

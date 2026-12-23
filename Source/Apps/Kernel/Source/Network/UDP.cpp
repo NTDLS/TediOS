@@ -206,7 +206,7 @@ uint Network::UdpSend(uint uHandle, uint uAddress, uint uPort, const void *pIn, 
 	}
 
 	memcpy(TxFrame() + IP_DATA_OFFSET + sizeof(UDPHEADER), pIn, uBytes);
-	return SendUdp(uAddress, (ushort)pSocket->uPort, (ushort)uPort, uBytes) ? uBytes : NET_ERROR;
+	return SendUdp(uIp, uAddress, (ushort)pSocket->uPort, (ushort)uPort, uBytes) ? uBytes : NET_ERROR;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -27,12 +27,14 @@ typedef struct _tag_Net_Device {
 	uint uIOBase;					//For the log.
 	byte uIrq;						//NO_IRQ if it has none or it is not known.
 	bool bOwnInterrupts;			//Its interrupts do not come as an IRQ: the driver calls Network::Interrupt().
-	void (*EnableInterrupts)(void);	//Lets the card interrupt for received frames, at once if one has arrived since Acknowledge().
-	void (*DisableInterrupts)(void); //In the interrupt handler, on any CPU: the card lets go of its line until EnableInterrupts(). NULL if that needs more
+	bool bParallel;					//Several CPUs can call the functions at once, each with another uQueue. Else gDeviceLock keeps them apart.
+	uint uQueues;					//Of received frames, each has its own interrupt and thread. 0 is one. uQueue below is less than this, except in Send().
+	void (*EnableInterrupts)(uint uQueue);	//Lets the card interrupt for received frames, at once if one has arrived since Acknowledge().
+	void (*DisableInterrupts)(uint uQueue); //In the interrupt handler, on any CPU: the card lets go of its line until EnableInterrupts(). NULL if that needs more
 									//	than one write to the card, then the line is masked instead.
 	void (*Acknowledge)(void);		//Clears the reasons for an interrupt, before the frames are taken.
-	bool (*Send)(const byte *pFrame, uint uLength);
-	uint (*Receive)(byte *pOut);	//Copies one frame of up to ETH_MAX_FRAME bytes. Returns 0 if there is none.
+	bool (*Send)(const byte *pFrame, uint uLength, uint uQueue); //The queue is the lane that sends, up to NET_MAX_LANES. The frames of one stay in order.
+	uint (*Receive)(byte *pOut, uint uQueue);	//Copies one frame of up to ETH_MAX_FRAME bytes. Returns 0 if there is none.
 } NETDEVICE;
 
 bool Synthetic_Probe(NETDEVICE *pDevice); //../HyperV/SyntheticNetwork.cpp

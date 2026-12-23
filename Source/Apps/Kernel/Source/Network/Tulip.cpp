@@ -175,7 +175,7 @@ static bool WaitForTx(TULIPDESC *pDesc)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool TulipSend(const byte *pFrame, uint uLength)
+static bool TulipSend(const byte *pFrame, uint uLength, uint uQueue)
 {
 	TULIPDESC *pDesc = &gTx[gTxNext];
 	if(uLength > ETH_MAX_FRAME || !WaitForTx(pDesc))
@@ -200,7 +200,7 @@ static bool TulipSend(const byte *pFrame, uint uLength)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint TulipReceive(byte *pOut)
+static uint TulipReceive(byte *pOut, uint uQueue)
 {
 	while(true)
 	{
@@ -264,12 +264,12 @@ static void TulipAcknowledge(void)
 	outportl(CSR(5), inportl(CSR(5)) & 0x0001FFFFu); //The status bits are cleared by writing 1.
 }
 
-static void TulipEnableInterrupts(void)
+static void TulipEnableInterrupts(uint uQueue)
 {
 	outportl(CSR(7), CSR7_NORMAL | CSR7_ABNORMAL | CSR7_RX_UNAVAILABLE | CSR7_RX);
 }
 
-static void TulipDisableInterrupts(void)
+static void TulipDisableInterrupts(uint uQueue)
 {
 	outportl(CSR(7), 0);
 }
