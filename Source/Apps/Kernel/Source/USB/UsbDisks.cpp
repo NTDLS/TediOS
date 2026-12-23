@@ -283,7 +283,7 @@ static void Publish(UNIT *pUnit)
 	MutexGuard Guard(&gStorageLock);
 	const uint uDisk = pUnit - gUnits;
 	SetState(pUnit, UNIT_READY);
-	const ushort uChannel = ATA->AddUsb(uDisk, &pUnit->Info);
+	const ushort uChannel = ATA->AddOther(ATA_KIND_USB, uDisk, &pUnit->Info);
 	if(!uChannel)
 	{
 		Fail(pUnit, "is one too many");
@@ -300,14 +300,14 @@ static void Publish(UNIT *pUnit)
 static void Withdraw(UNIT *pUnit)
 {
 	MutexGuard Guard(&gStorageLock);
-	const ushort uChannel = ATA->UsbChannel(pUnit - gUnits);
+	const ushort uChannel = ATA->OtherChannel(ATA_KIND_USB, pUnit - gUnits);
 	if(uChannel)
 	{
 		if(SFS)
 		{
 			SFS->DetachDisk(uChannel, 0);
 		}
-		ATA->RemoveUsb(pUnit - gUnits);
+		ATA->RemoveOther(ATA_KIND_USB, pUnit - gUnits);
 	}
 }
 
