@@ -555,7 +555,7 @@ bool Repository::MergeBase(const OBJECTID *pFirst, const OBJECTID *pSecond, OBJE
 			return true;
 		}
 	}
-	return false;
+	return Walk.Failed() ? false : Fail("They have no commit in common.");
 }
 
 bool Repository::IsAncestor(const OBJECTID *pOld, const OBJECTID *pNew)
@@ -599,7 +599,7 @@ bool Repository::CountDifference(const OBJECTID *pFirst, const OBJECTID *pSecond
 	{
 		*pOnlySecond += (Both.Has(Second[uId]) || First.Has(Second[uId])) ? 0 : 1;
 	}
-	return !HasFailed();
+	return !Walk.Failed();
 }
 
 //LINE

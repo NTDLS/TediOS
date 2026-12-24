@@ -49,7 +49,6 @@ typedef struct _tag_Object_Id {
 
 bool Fail(const char *sFormat, ...);	//Remembers why, always false.
 bool FailFile(const char *sWhat, const char *sPath);	//With the reason of the file system: "Could not write C:\x: The disk is full".
-bool HasFailed(void);
 const char *FailText(void);
 bool Cancelled(void);					//Ctrl+C. Also remembers that as the reason.
 
@@ -250,7 +249,7 @@ private:
 
 //LINE
 
-bool ReadFile(const char *sPath, ByteBuffer *pOut);		//All of it. False without a reason if it does not exist.
+bool ReadFile(const char *sPath, ByteBuffer *pOut);		//All of it.
 bool SaveFile(const char *sPath, const void *pData, size_t uBytes);	//Replaces it when all is written.
 bool FileExists(const char *sPath);			//Also a directory.
 bool DirectoryExists(const char *sPath);

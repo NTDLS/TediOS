@@ -127,6 +127,7 @@ void Commit::GetSubject(char *sOut, uint uSize) const
 History::History(Repository *pOwner)
 {
 	this->pRepository = pOwner;
+	this->bFailed = false;
 }
 
 History::~History(void)
@@ -228,6 +229,7 @@ void History::Add(const OBJECTID *pId, uint uBits)
 	const bool bNew = !this->Nodes[uNode].bSeen || (this->Nodes[uNode].uBits & uBits) != uBits;
 	if(!this->Load(uNode))
 	{
+		this->bFailed = true;
 		return;
 	}
 	this->Nodes[uNode].uBits |= uBits;
@@ -240,7 +242,8 @@ void History::Add(const OBJECTID *pId, uint uBits)
 
 bool History::Next(OBJECTID *pOut, uint *pBits, uint uStopAt)
 {
-	if(!this->Queue.Count() || Cancelled())
+	this->bFailed = this->bFailed || Cancelled();
+	if(!this->Queue.Count() || this->bFailed)
 	{
 		return false;
 	}
@@ -267,9 +270,9 @@ bool History::Next(OBJECTID *pOut, uint *pBits, uint uStopAt)
 		{
 			const OBJECTID Parent = *this->Ids[uId];
 			this->Add(&Parent, Node.uBits);
-			if(!this->Nodes[uId].bLoaded)
+			if(this->bFailed)
 			{
-				return false;	//It is missing, and Fail() says so.
+				return false;	//It is missing.
 			}
 		}
 	}

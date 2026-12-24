@@ -37,11 +37,6 @@ bool FailFile(const char *sWhat, const char *sPath)
 	return Fail("%s %s: %s", sWhat, sPath, sReason);
 }
 
-bool HasFailed(void)
-{
-	return gsFail[0] != '\0';
-}
-
 const char *FailText(void)
 {
 	return gsFail[0] ? gsFail : "It failed.";
@@ -420,12 +415,7 @@ bool ReadFile(const char *sPath, ByteBuffer *pOut)
 	File Input;
 	if(!Input.Open(sPath, FILE_READ))
 	{
-		const uint uError = FileSystem::LastError();
-		if(uError != SFSERROR_NOT_FOUND && uError != SFSERROR_PATH_NOT_FOUND)
-		{
-			FailFile("Could not open", sPath);
-		}
-		return false;
+		return FailFile("Could not open", sPath);
 	}
 	const ui64 uSize = Input.Size();
 	if(uSize > MAX_OBJECT_SIZE)

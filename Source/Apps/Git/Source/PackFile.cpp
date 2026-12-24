@@ -344,7 +344,7 @@ bool PackFile::Open(const char *sIndexPath)
 {
 	if(!ReadFile(sIndexPath, &this->Index))
 	{
-		return HasFailed() ? false : FailFile("Could not open", sIndexPath);
+		return false;
 	}
 	const byte *pIndex = this->Index.Data();
 	if(this->Index.Size() < INDEX_IDS + 2 * ID_BYTES || GetBig32(pIndex) != 0xFF744F63u || GetBig32(pIndex + 4) != 2)

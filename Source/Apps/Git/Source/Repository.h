@@ -42,9 +42,10 @@ public:
 
 	//Each commit that Add() gets is a start, with bits: they go on to all commits before it.
 	void Add(const OBJECTID *pId, uint uBits);
-	//The next commit, the newest first. False when there is none, or after an error (HasFailed()). It also ends when only commits with all bits
+	//The next commit, the newest first. False when there is none, or after an error: then Failed() is true. It also ends when only commits with all bits
 	//	of uStopAt are left. The same commit can come again with more bits, when somebody's clock was wrong.
 	bool Next(OBJECTID *pOut, uint *pBits, uint uStopAt = 0);
+	bool Failed(void) const { return this->bFailed; }
 
 private:
 	History(const History &);
@@ -64,6 +65,7 @@ private:
 	uint Pop(void);
 
 	class Repository *pRepository;
+	bool bFailed;
 	IdTable Ids;
 	PodList<NODE> Nodes;
 	PodList<uint> Parents;	//Nodes.
@@ -100,7 +102,7 @@ public:
 	bool WriteCommit(const OBJECTID *pTree, const PodList<OBJECTID> *pParents, const char *sMessage, const Commit *pAuthor, OBJECTID *pOut);
 	bool GetIdentity(ByteBuffer *pOut);		//"Name <address> time zone", for a commit or a tag.
 
-	bool MergeBase(const OBJECTID *pFirst, const OBJECTID *pSecond, OBJECTID *pOut);	//The last common commit. False if there is none.
+	bool MergeBase(const OBJECTID *pFirst, const OBJECTID *pSecond, OBJECTID *pOut);	//The last common commit. Having none is an error.
 	bool IsAncestor(const OBJECTID *pOld, const OBJECTID *pNew);	//Also if they are the same.
 	bool CountDifference(const OBJECTID *pFirst, const OBJECTID *pSecond, uint *pOnlyFirst, uint *pOnlySecond);
 

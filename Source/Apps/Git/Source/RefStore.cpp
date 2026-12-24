@@ -108,7 +108,7 @@ bool RefStore::IsValidName(const char *sName)
 		{
 			return false;
 		}
-		if((c == '/' || uChar + 1 == uLength) && uChar >= 4 && strncmp(sName + uChar - (c == '/' ? 5 : 4), ".lock", 5) == 0)
+		if(c == '.' && strncmp(sName + uChar, ".lock", 5) == 0 && (!sName[uChar + 5] || sName[uChar + 5] == '/'))
 		{
 			return false;
 		}

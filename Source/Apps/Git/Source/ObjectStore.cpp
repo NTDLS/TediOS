@@ -311,11 +311,7 @@ bool ObjectStore::Write(uint uType, const void *pData, size_t uBytes, OBJECTID *
 bool ObjectStore::WriteFile(const char *sPath, OBJECTID *pOut)
 {
 	ByteBuffer Data;
-	if(!ReadFile(sPath, &Data))
-	{
-		return HasFailed() ? false : FailFile("Could not open", sPath);
-	}
-	return this->Write(OBJECT_BLOB, Data.Data(), Data.Size(), pOut);
+	return ReadFile(sPath, &Data) && this->Write(OBJECT_BLOB, Data.Data(), Data.Size(), pOut);
 }
 
 //LINE
