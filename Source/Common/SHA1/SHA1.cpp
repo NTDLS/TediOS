@@ -8,7 +8,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /* #define LITTLE_ENDIAN * This should be #define'd if true. */
-/* #define SHA1HANDSOFF * Copies data before messing with it. */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -69,11 +68,11 @@ void ToString(unsigned char *sDigest, unsigned char *sOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void SimpleSHA1(unsigned char *sInput, int iInputLength, unsigned char *sOutHash)
+void SimpleSHA1(const unsigned char *sInput, int iInputLength, unsigned char *sOutHash)
 {
     SHA1_CTX Context;
     SHA1Init(&Context);
-    SHA1Update(&Context, (unsigned char*)sInput, iInputLength);
+    SHA1Update(&Context, sInput, iInputLength);
     unsigned char sDigest[20];
     SHA1Final(sDigest, &Context);
     ToString(sDigest, sOutHash);
@@ -81,22 +80,17 @@ void SimpleSHA1(unsigned char *sInput, int iInputLength, unsigned char *sOutHash
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-/* Hash a single 512-bit block. This is the core of the algorithm. */
-void SHA1Transform(uint state[5], unsigned char buffer[64])
+/* Hash a single 512-bit block. This is the core of the algorithm. It works on a copy, the data of the caller stays as it is. */
+void SHA1Transform(uint state[5], const unsigned char buffer[64])
 {
 uint a, b, c, d, e;
 typedef union {
     unsigned char c[64];
     uint l[16];
 } CHAR64LONG16;
-CHAR64LONG16* block;
-#ifdef SHA1HANDSOFF
-static unsigned char workspace[64];
-    block = (CHAR64LONG16*)workspace;
+CHAR64LONG16 workspace;
+CHAR64LONG16* block = &workspace;
     memcpy(block, buffer, 64);
-#else
-    block = (CHAR64LONG16*)buffer;
-#endif
     /* Copy context->state[] to working vars */
     a = state[0];
     b = state[1];
@@ -153,7 +147,7 @@ void SHA1Init(SHA1_CTX* context)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /* Run your data through this. */
 
-void SHA1Update(SHA1_CTX* context, unsigned char* data, uint len)
+void SHA1Update(SHA1_CTX* context, const unsigned char* data, uint len)
 {
 uint i, j;
 
@@ -199,9 +193,6 @@ unsigned char finalcount[8];
     memset(context->state, 0, 20);
     memset(context->count, 0, 8);
     memset(&finalcount, 0, 8);
-#ifdef SHA1HANDSOFF  /* make SHA1Transform overwrite it's own static vars */
-    SHA1Transform(context->state, context->buffer);
-#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
