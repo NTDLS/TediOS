@@ -69,6 +69,7 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 | `SQLite` | Databases. `Original` is [SQLite](https://sqlite.org) from others, unchanged, `SQLite.c` has the settings and `SQLiteFiles.cpp` the files of TediOS | [SQLite](../Libraries/SQLite.md) |
 | `CRuntime` | The C functions and headers that `.c` files from others need | [CRuntime](../Libraries/CRuntime.md) |
 | `Newlib` | The whole C library, for applications from others. `Original` is newlib, the rest connects it with TediOS | [Newlib](../Libraries/Newlib.md) |
+| `Binutils` | What the GNU assembler and linker share. `Original` is from others | [Binutils](../Libraries/Binutils.md) |
 | `Game` | What games need | [Game](../Libraries/Game.md) |
 | `Game3D` | 3D objects | [Game3D](../Libraries/Game3D.md) |
 | `Cards` | Card games for one player | [Cards](../Libraries/Cards.md) |

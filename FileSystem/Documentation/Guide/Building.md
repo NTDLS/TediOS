@@ -77,6 +77,7 @@ the next build.
 | `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all applications share](../API/Preferences.md) |
 | `System\Network.yaml` | `\System\Network.yaml` | [Where the system gets its address](Network.md) |
 | `System\TrustedRoots.pem` | `\System\TrustedRoots.pem` | [Who may sign certificates](../Libraries/Tls.md#the-trusted-roots) |
+| `System\Development` | `\System\Development` | What [`ld` in TediOS](../Libraries/Binutils.md) needs to link an application. Built, not in git |
 | `System\Startup.sh` | `\System\Startup.sh` | [What runs at the start](Shell.md#startupsh) |
 | `AppData` | `\AppData` | What applications start with, like the [shortcuts of Desktop](Desktop.md) |
 
@@ -117,7 +118,8 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
 | The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |
 
 Every application uses `TEDIOS.BXL`, which is `Source\Common` itself with `Source\Common\Application\API`, without naming it. All `.cpp`, `.c`
-and `.S` files in the directory `Source` of the application are compiled, so a new file needs no list. Directories in `Source` are not looked at.
+and `.S` files in the directory `Source` of the application are compiled, so a new file needs no list. Directories in `Source` are not looked at,
+unless `Application.txt` [names them](../Libraries/README.md#sources-in-several-directories).
 
 The application only has its own code. The libraries are [shared](../Kernel/Libraries.md): each is a file in `FileSystem\System\Libraries`, like
 `FORMS.BXL`, that the kernel loads once for all processes.
@@ -147,7 +149,7 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
 | `-finline` | Only for files with `#pragma GCC optimize`. Without it, they still call every small function |
-| `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite, Mbed TLS and newlib. They find the headers of [CRuntime](../Libraries/CRuntime.md), or those of [Newlib](../Libraries/Newlib.md) if they use that |
+| `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite, Mbed TLS, newlib and binutils. They find the headers of [CRuntime](../Libraries/CRuntime.md), or those of [Newlib](../Libraries/Newlib.md) if they use that |
 | `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the applications |
 | `LIBRARY_FLAGS` | Only for applications and libraries. `-fpie`: code that works at every address, because the kernel decides where a library goes. `-fno-plt -mno-direct-extern-access`: what is in a library is found through a [table](../Kernel/Libraries.md) |
 | `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the applications |

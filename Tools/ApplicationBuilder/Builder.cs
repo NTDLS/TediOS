@@ -23,6 +23,7 @@ namespace ApplicationBuilder
         private readonly string _appsDirectory;
         private readonly string _librariesDirectory;
         private readonly string _versionsDirectory;
+        private readonly string _developmentDirectory;
         private readonly List<string> _noteObjects = [];
         private readonly List<Library> _libraries = [];
         private readonly Dictionary<string, Job> _compile = new(StringComparer.OrdinalIgnoreCase);      //By the path of the object.
@@ -39,6 +40,7 @@ namespace ApplicationBuilder
             _appsDirectory = Path.Combine(_systemDirectory, "Apps");
             _librariesDirectory = Path.Combine(_systemDirectory, @"System\Libraries");
             _versionsDirectory = Path.Combine(_objectsDirectory, "Libraries");
+            _developmentDirectory = Path.Combine(_systemDirectory, @"System\Development");
         }
 
         /// <param name="all">The targets are all applications that exist, others in FileSystem are deleted.</param>
@@ -75,6 +77,10 @@ namespace ApplicationBuilder
             Job.RunAll(targets.Select(GetLinkJob));
             Parallel.ForEach(targets.Where(target => !target.IsKernel && GetUserObjects(target).Count == 0),
                 target => CheckConstructors(target.Name, GetOutput(target)));
+            if (hasApplications)
+            {
+                WriteDevelopmentFiles();
+            }
 
             string what = targets.Count == 1 ? Path.GetFileName(GetOutput(targets[0]))
                 : $"the kernel, {targets.Count - 1} applications and {_libraries.Count} libraries";
@@ -100,6 +106,39 @@ namespace ApplicationBuilder
             }
         }
 
+        /// <summary>
+        /// What the linker in TediOS needs for an application: its start, the linker script, and the options. Main.rsp is for an application with
+        /// a main(), which uses Newlib, and Application.rsp for one with an ApplicationMain(). The paths in them are on the current disk.
+        /// </summary>
+        private void WriteDevelopmentFiles()
+        {
+            const string directory = "/System/Development";
+            const string libraries = "/System/Libraries";
+            const string cLibrary = "NEWLIB";
+
+            Directory.CreateDirectory(_developmentDirectory);
+            var copies = _noteObjects.Append(StartObject).Append(LinkerScript).Concat(FindLibrary(cLibrary)?.UserObjects ?? []);
+            foreach (string path in copies)
+            {
+                File.Copy(path, Path.Combine(_developmentDirectory, GetDevelopmentName(path)), true);
+            }
+            string start = $"{_applicationTools.LinkerOptions} -e start {SharedOptions} -rpath-link {libraries}\n-T {directory}/{Path.GetFileName(LinkerScript)}\n"
+                + string.Concat(_noteObjects.Append(StartObject).Select(path => $"{directory}/{GetDevelopmentName(path)}\n"));
+            string system = $"{libraries}/{Library.SystemName}{Library.Extension}\n";
+            File.WriteAllText(Path.Combine(_developmentDirectory, "Application.rsp"), start + system);
+            if (FindLibrary(cLibrary) is { } library)
+            {
+                string objects = string.Concat(library.UserObjects.Select(path => $"{directory}/{GetDevelopmentName(path)}\n"));
+                File.WriteAllText(Path.Combine(_developmentDirectory, "Main.rsp"), $"{start}{objects}{libraries}/{cLibrary}{Library.Extension}\n{system}");
+            }
+        }
+
+        /// <summary>The start of all applications is start.obj, and that of those with a main() is Start.o. Here the last one is Main.o.</summary>
+        private string GetDevelopmentName(string path)
+        {
+            return path == StartObject || _noteObjects.Contains(path) || path == LinkerScript ? Path.GetFileName(path) : "Main.o";
+        }
+
         private string GetOutput(BuildTarget target)
         {
             return target.IsKernel ? Path.Combine(_systemDirectory, "KERNEL.BIN") : Path.Combine(_appsDirectory, target.Name + ".BXE");
@@ -107,6 +146,9 @@ namespace ApplicationBuilder
 
         /// <summary>The same for every application, and linked first.</summary>
         private string StartObject => Path.Combine(_objectsDirectory, "start.obj");
+
+        /// <summary>For applications and libraries.</summary>
+        private string LinkerScript => Path.Combine(_commonDirectory, @"Application\link.ld");
 
         /// <summary>The file for the kernel, and also for the linker, when something uses the library.</summary>
         private string GetOutput(Library library)
@@ -116,7 +158,7 @@ namespace ApplicationBuilder
 
         /// <summary>
         /// Each directory in Common with sources is a library. The files in Common itself and the application library are one.
-        /// Library.txt in the directory can add more, see LibraryFile.
+        /// Library.txt in the directory can add more, see SourcesFile.
         /// </summary>
         private void AddLibraries()
         {
@@ -125,7 +167,7 @@ namespace ApplicationBuilder
             foreach (string path in Directory.GetDirectories(_commonDirectory).Order(StringComparer.OrdinalIgnoreCase))
             {
                 string name = Path.GetFileName(path);
-                var file = new LibraryFile(_commonDirectory, name);
+                var file = SourcesFile.ForLibrary(_commonDirectory, name);
                 var library = new Library
                 {
                     Name = name.ToUpperInvariant(),
@@ -138,7 +180,7 @@ namespace ApplicationBuilder
                     UserOptions = file.UserOptions,
                     UserDirectories = file.UserSourceDirectories
                 };
-                if (name != "Application" && Directory.GetFiles(path).Any(IsSource))    //That one has what goes into each file, see Build().
+                if (name != "Application" && (file.SourceDirectories.Count > 0 || Directory.GetFiles(path).Any(IsSource)))    //That one has what goes into each file, see Build().
                 {
                     AddLibrary(library);
                 }
@@ -289,8 +331,14 @@ namespace ApplicationBuilder
                 //From the directory Apps, so that errors say which application they are in.
                 string apps = Path.GetDirectoryName(target.Directory)!;
                 target.Objects.AddRange(GetUserObjects(target));
-                target.Objects.AddRange(SortByName(AddSources(_applicationTools, apps, Path.GetRelativePath(apps, target.SourceDirectory), directory,
-                    GetCLibraryOptions(target.Libraries))));
+                var file = SourcesFile.ForApplication(apps, Path.GetFileName(target.Directory));
+                string options = file.CompilerOptions + GetCLibraryOptions(target.Libraries);
+                var objects = AddSources(_applicationTools, apps, Path.GetRelativePath(apps, target.SourceDirectory), directory, options);
+                foreach (var source in file.SourceDirectories)
+                {
+                    objects.AddRange(AddSources(_applicationTools, apps, source.Path, directory, options + source.Options, file.ExcludedFiles));
+                }
+                target.Objects.AddRange(SortByName(objects));
             }
         }
 
@@ -391,16 +439,19 @@ namespace ApplicationBuilder
         }
 
         /// <summary>
-        /// For an application or a library. Everything that it needs must be in it or in its libraries (-z defs), and the kernel only has to put
-        /// addresses in tables and data (-z text). It gets the names of the libraries that it really uses (--as-needed).
+        /// For the linker. Everything that a file needs must be in it or in its libraries (-z defs), and the kernel only has to put addresses in
+        /// tables and data (-z text). It gets the names of the libraries that it really uses (--as-needed).
         /// </summary>
+        private const string SharedOptions = "-z defs -z text -z now -z nocopyreloc -z noexecstack --as-needed --no-dynamic-linker --hash-style=sysv"
+            + " --build-id=sha1";
+
+        /// <summary>For an application or a library.</summary>
         /// <param name="forOthers">It has code from others, which can need functions of the compiler. The linker only takes those that it uses.</param>
         private Job GetSharedLinkJob(string name, string output, string options, List<string> objects, List<Library> libraries, bool forOthers)
         {
-            options += " -z defs -z text -z now -z nocopyreloc -z noexecstack --as-needed --no-dynamic-linker --hash-style=sysv --build-id=sha1"
-                + $" -rpath-link \"{_librariesDirectory}\" ";
+            options += $" {SharedOptions} -rpath-link \"{_librariesDirectory}\" ";
             string last = string.Concat(libraries.Select(library => $" \"{GetOutput(library)}\"")) + (forOthers ? $" \"{_applicationTools.CompilerLibrary}\"" : "");
-            return GetLinkJob(name, output, Path.Combine(_commonDirectory, @"Application\link.ld"), options, objects.Concat(_noteObjects), last);
+            return GetLinkJob(name, output, LinkerScript, options, objects.Concat(_noteObjects), last);
         }
 
         /// <param name="last">After the objects.</param>

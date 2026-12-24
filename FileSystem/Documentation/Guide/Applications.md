@@ -377,6 +377,8 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what an application prints |
 | `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another system | Cryptography, hosting a console without windows |
 | `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
+| `as <file> -o <object>` | The GNU assembler: makes an object file from assembly | [Binutils](../Libraries/Binutils.md) |
+| `ld <objects> @\System\Development\Main.rsp -o <application>` | The GNU linker: makes an application from object files | [Binutils](../Libraries/Binutils.md#an-application-in-assembly) |
 | `clibtest` | Tests the C library | [Newlib](../Libraries/Newlib.md): an application with a `main()`, files, regular expressions, C++ and threads |
 | `guestbook` | The guest book of the web server. Only `webserv` starts it | [A page made by an application](../Libraries/Web.md) |
 | `comrecv [name]` | Receives a file over a serial port | [Serial ports](../API/SerialPort.md), see the [protocol](../Protocols/Serial-Transfer.md) |

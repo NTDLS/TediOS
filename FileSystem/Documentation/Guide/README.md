@@ -113,4 +113,4 @@ Everything about the kernel can be skipped when writing an application.
 
 ## License
 
-MIT, see the file `LICENSE`.
+MIT, see the file `LICENSE`. Code from others has its own license, in its directory. That of [`as` and `ld`](../Libraries/Binutils.md) is GPL 3.

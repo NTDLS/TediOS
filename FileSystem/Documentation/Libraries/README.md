@@ -18,6 +18,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Text
 | [SQLite](SQLite.md) | Databases in a file, with SQL | `SQLite` | `SQLite/sqlite3.h` |
 | [CRuntime](CRuntime.md) | The C functions that code from others needs | Used by itself | `<string.h>` and the others, in `.c` files |
 | [Newlib](Newlib.md) | The whole C library, for applications from others with a `main()` | `Newlib` | `<stdio.h>` and the others |
+| [Binutils](Binutils.md) | What the assembler and the linker share | `Binutils Newlib` | `bfd.h` |
 | [Game](Game.md) | Frames, held keys, sprites, math, several CPUs | `Forms Imaging Game` | `Game/Game.h` |
 | [Cards](Cards.md) | Card games for one player | `Forms Imaging Game Cards` | `Cards/Cards.h` |
 | [Game3D](Game3D.md) | 3D objects with textures and light | `Forms Imaging Game Game3D` | `Game3D/Game3D.h` |
@@ -81,9 +82,10 @@ define MBEDTLS_CONFIG_FILE="TlsConfig.h"
 | `include <directory>` | Where `#include` looks, in this order |
 | `define <name>=<value>` | A macro |
 
-They are only for the files of this library, `.cpp` files too.
+They are only for the files of this library, `.cpp` files too. An application can have the same lines in `Application.txt`, next to its `Build.bat`, like
+[`as` and `ld`](Binutils.md).
 
-A library can also change how its applications are built. Only [Newlib](Newlib.md) does that:
+A library can also change how its applications are built, like [Newlib](Newlib.md) and [Binutils](Binutils.md):
 
 | Line | What it does |
 |---|---|

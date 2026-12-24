@@ -24,7 +24,7 @@ namespace ApplicationBuilder
         /// <summary>Files in its directories that are not compiled, from Library.txt.</summary>
         public HashSet<string> ExcludedFiles { get; init; } = [];
 
-        /// <summary>Only used by what names it: a C library has the same names as CRuntime. See LibraryFile.</summary>
+        /// <summary>Only used by what names it: a C library has the same names as CRuntime. See SourcesFile.</summary>
         public bool IsSeparate { get; init; }
 
         /// <summary>The separate libraries that it uses, by name.</summary>

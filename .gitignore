@@ -27,3 +27,5 @@ Emulators/VirtualBox/*
 *.img
 
 /Obj/
+
+/FileSystem/System/Development/

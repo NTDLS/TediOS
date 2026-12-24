@@ -13,7 +13,7 @@ user-option -UZ_SOLO
 user-option -DHAVE_DECL_BASENAME=1
 
 sources Original\bfd -UZ_SOLO -DHAVE_CONFIG_H -IBinutils\Config\bfd
-sources Original\libiberty -DHAVE_CONFIG_H -IBinutils\Config\libiberty
+sources Original\libiberty -Wno-deprecated-declarations -DHAVE_CONFIG_H -IBinutils\Config\libiberty
 sources Original\libsframe -DHAVE_CONFIG_H -IBinutils\Config\libsframe
 sources Original\zlib -UZ_SOLO -Wno-old-style-definition
 

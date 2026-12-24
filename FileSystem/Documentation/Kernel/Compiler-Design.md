@@ -1,6 +1,6 @@
 # A C and C++ compiler in TediOS: design
 
-**Step 1 is done: [newlib](../Libraries/Newlib.md) works.** The rest is not built yet. This is what was found out about compilers that could run inside of TediOS, and the plan that follows from it. The
+**Steps 1 and 2 are done: [newlib](../Libraries/Newlib.md), and [`as` and `ld`](../Libraries/Binutils.md).** The rest is not built yet. This is what was found out about compilers that could run inside of TediOS, and the plan that follows from it. The
 measurements are of 2026-12-24.
 
 ## The short answer
@@ -58,8 +58,8 @@ instead. So no `fork()` is needed.
 Each step is useful by itself, and can be tested before the next one.
 
 1. **Done: [newlib](../Libraries/Newlib.md)** as a library for code from others, with its functions of the system, and constructors of global objects. `clibtest` tests it.
-2. **`as` and `ld`** of binutils. TediOS can now build an application from assembly: [applications and libraries](Libraries.md) are ELF files, so what `ld`
-   writes can run at once. The result must be the same, byte for byte, as that of Windows.
+2. **Done: [`as` and `ld`](../Libraries/Binutils.md)** of binutils. TediOS can build an application from assembly: [applications and libraries](Libraries.md) are ELF files, so what `ld`
+   writes can run at once. The result is the same as on Windows.
 3. **TinyCC** as `tcc`: C in TediOS. Small enough to find the mistakes of the first two steps with it.
 4. **`cc1` and `cc1plus`**, and `cc`, an application that runs the parts for `cc hello.cpp`. The headers of TediOS and of GCC go in `\System\Include`.
    This is the large step.
@@ -71,7 +71,7 @@ Each step is useful by itself, and can be tested before the next one.
 - **GCC 15.2 and not an older one.** GCC up to 4.7 can be built with only a C compiler, but would be another compiler than on Windows. GCC 15 needs one for C++14, and
   that is there: it is built on the PC, for TediOS.
 - **It is built on the PC once**, and its files come with the source like the fonts do. That build needs a system like Unix: WSL or MSYS2 on Windows. Neither is
-  installed on the PC where this was written. newlib did not need them: `ApplicationBuilder` compiles it, and its `configure` ran once in Git Bash.
+  installed on the PC where this was written. newlib and binutils did not need them: `ApplicationBuilder` compiles them, and their `configure` ran once in Git Bash.
 - **No LTO and no plugins** in this GCC: they need libraries that are loaded by name, and more memory.
 - **The license.** GCC and binutils are GPL 3. That does not change the license of TediOS or of what they compile, because they are separate applications. Who
   gives away an image with them must also offer their source, with the changes.
