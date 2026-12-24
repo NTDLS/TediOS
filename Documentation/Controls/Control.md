@@ -131,6 +131,7 @@ relative to the control.
 | `OnMnemonic(cLetter)` | Alt with a letter was pressed. Return `true` if it was for this one |
 | `OnClick()`, `OnDoubleClick()` | Raise `Click` and `DoubleClick` |
 | `OnTextChanged()`, `OnResize()` | Raise `TextChanged` and `Resize` |
+| `OnFontChanged()` | The user chose another font for all windows: measure the text again. Draws it again |
 | `OnGotFocus()`, `OnLostFocus()` | Draw it again, and raise `GotFocus` and `LostFocus` |
 | `OnDragOver(iX, iY)`, `OnDragLeave()` | Before `DragOver` and `DragLeave`: display where a drop would go, and stop displaying it |
 

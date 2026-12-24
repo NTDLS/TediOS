@@ -13,8 +13,12 @@ associations:
   - extensions: [db]
     applications: [SQLStudio]
 
+  # Markdown
+  - extensions: [md]
+    applications: [MarkDown, Notepad]
+
   # Text files
-  - extensions: [txt, log, md, ini, csv, json, yaml, xml, sh, lnk]
+  - extensions: [txt, log, ini, csv, json, yaml, xml, sh, lnk]
     applications: [Notepad]
 ```
 

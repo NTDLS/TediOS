@@ -12,6 +12,7 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `explore [directory]` | File manager | Tree and list, drag and drop, associations, zip files |
 | `browser [address or file]` | [Web browser](#browser), HTTP only | Threads that load, a layout of its own, forms inside a page |
 | `notepad [file]` | Text editor | `TextEditor`, menus with shortcuts, saving safely |
+| `markdown [file]` | [Markdown](#markdown) viewer and editor | `SyntaxEditor` with its own colors, `TabStrip`, a control with a layout of its own |
 | `imageview [file]` | Displays PNG and BMP pictures | `ImageBox`, full screen views |
 | `modelview [file]` | Displays 3D models, from OBJ files | Loading a [Mesh](../Libraries/Game3D.md#mesh), dragging it around |
 | `paint [file]` | Picture editor | Drawing in an `Image`, custom controls, undo |
@@ -62,7 +63,7 @@ If the certificate of a server is not right, the page is not displayed, and the 
 It loads four things at a time. Connections stay open for 15 seconds after an answer, and the next thing from the same server uses them again.
 
 It displays headings, lists, tables, links, forms (`GET` and `POST`), PNG and BMP pictures, and simple style sheets: colors, sizes, margins,
-borders and alignment. There are no scripts, no cookies, no JPEG or GIF pictures, and only the one font of TediOS. Other files are saved, in
+borders and alignment. There are no scripts, no cookies, no JPEG or GIF pictures, and only the font of the BIOS. Other files are saved, in
 `AppData\Browser\Downloads` unless you choose another place.
 
 | Keys | |
@@ -91,6 +92,29 @@ A page of the web can not link to files of this system or load them.
 The keys are those of [TextEditor](../Controls/TextEditor.md), and F1 lists them. Ctrl+N, Ctrl+O and Ctrl+S for files, Ctrl+F and F3 to
 find, Ctrl+H to replace all, Ctrl+G to go to a line, Ctrl+L for line numbers. Files keep their line breaks, CR LF or LF. A file can be
 up to 8 MB (`NOTEPAD_MAX_FILE_SIZE`). *View*, *Font...* chooses the [font](../Libraries/Fonts.md), which Notepad remembers in `AppData\Notepad\Settings.yaml`.
+
+### markdown
+
+Displays and edits Markdown files. It is in the menu *Accessories*, and opens `.md` files from Desktop and Explore.
+
+- *Edit* (Ctrl+E) is the text with line numbers and colors. The keys are those of [TextEditor](../Controls/TextEditor.md), and Ctrl+F, F3,
+  Ctrl+H and Ctrl+G work as in Notepad.
+- *Preview* (Ctrl+P) displays it, also what is not saved yet. The wheel, the arrows, Page Up, Page Down, Space, Home and End scroll.
+
+A file that exists starts in *Preview*, a new one in *Edit*. A file can be up to 4 MB (`MARKDOWN_MAX_FILE_SIZE`).
+
+The preview knows what GitHub does: headings, bold, italic and struck text, code, quotes, lists and tasks, tables, links and pictures, and of
+HTML `b`, `strong`, `i`, `em`, `code`, `kbd`, `s`, `del`, `strike`, `br`, `a` and `img`. Other tags are left out, their text stays, and
+comments are not displayed. Code has no colors. It has the [font](../Libraries/Fonts.md) of all windows, and Cascadia Mono for code.
+
+A click on a link goes to a heading of the same text (`#tables-and-more`), opens the address in the Browser, or opens the file like Explore
+does. Pictures are PNG and BMP files, from the directory of the text. The ones of the web only display their text, and so do those after the
+first 64 (`MDVIEW_MAX_IMAGES`).
+
+Characters that the font does not have are replaced by similar ones, like `(c)`. *Edit* displays the bytes of the file, as Notepad does, so
+an &eacute; in UTF-8 looks like two characters there. It is saved as it was.
+
+`Markdown.cpp` reads the text into blocks, `MarkdownView.cpp` places and draws them, and `MarkdownHighlighter.cpp` has the colors.
 
 ### imageview
 

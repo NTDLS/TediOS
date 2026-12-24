@@ -13,7 +13,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Text
 | [Imaging](Imaging.md) | Reads PNG and BMP pictures, icons | `Imaging` | `Imaging/Imaging.h` |
 | [Fonts](Fonts.md) | TrueType fonts | `Forms Imaging Fonts` | `Fonts/Font.h` |
 | [ImageWriter](Imaging.md#saving) | Saves pictures | `Imaging ImageWriter Zip Zlib` | `ImageWriter/ImageWriter.h` |
-| [Text](Text.md) | Reads JSON, YAML and XML | `Text` | `Text/Text.h` |
+| [Text](Text.md) | Reads JSON, YAML and XML, converts UTF-8 and entities | `Text` | `Text/Text.h` |
 | [Zip](Zip.md) | Reads and makes zip files | `Zip Zlib` | `Zip/ZipReader.h`, `Zip/ZipWriter.h` |
 | [SQLite](SQLite.md) | Databases in a file, with SQL | `SQLite` | `SQLite/sqlite3.h` |
 | [CRuntime](CRuntime.md) | The C functions that code from others needs | Used by itself | `<string.h>` and the others, in `.c` files |

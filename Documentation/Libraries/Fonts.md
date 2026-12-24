@@ -1,7 +1,8 @@
 # Fonts
 
 `Fonts/Font.h`, with `Fonts` in the `Build.bat`. A `Font` is a TrueType font of `System\Fonts` at one size, which a [Painter](../Forms/Painter.md) can
-draw with. Without one, text has the font of the BIOS.
+draw with. Without one, text has the font of all windows, which the user chooses in
+[Preferences](../API/Preferences.md).
 
 ```cpp
 #include "../../../Common/Forms/Forms.h"
@@ -13,7 +14,7 @@ protected:
 		const Font *pTitle = Font::Get("Roboto", 24);
 		pPainter->FillRect(0, 0, this->Width(), this->Height(), COLOR_WINDOW);
 		pPainter->DrawText(pTitle, 16, 16, "Hello", COLOR_TEXT);
-		pPainter->DrawText(16, 16 + (pTitle ? pTitle->Height() : LINE_HEIGHT), "This is the font of the BIOS", COLOR_TEXT);
+		pPainter->DrawText(16, 16 + (pTitle ? pTitle->Height() : LINE_HEIGHT), "This is the font of all windows", COLOR_TEXT);
 	}
 };
 
@@ -50,8 +51,7 @@ extern "C" int ApplicationMain(void)
 
 - `NULL` as the font draws with the one of the BIOS, so the result of `Get()` can be used as it is.
 - Get a font as often as you like, also in `OnPaint()`: the same one is made only once in each process. It is never deleted, and any thread can use it.
-- Text is in code page 437, like everywhere in TediOS. A font does not always have all of it: the ones with a fixed width that come with TediOS have
-  the characters for drawing lines, the others do not.
+- Text is in code page 437, like everywhere in TediOS. Characters that a font does not have, like the ones for drawing lines, come from DejaVu Sans Mono.
 
 [FontDialog](../Forms/Dialogs.md#fontdialog) lets the user choose one.
 
@@ -69,8 +69,8 @@ extern "C" int ApplicationMain(void)
 `System\Fonts\Licenses.txt` says where each came from, and the texts of the licenses are next to it.
 
 To add one, put its `.ttf` file in `FileSystem\System\Fonts`. The name of the file is the name of the font without spaces, and a bold one ends in
-`_Bold`: `JetBrainsMono.ttf` and `JetBrainsMono_Bold.ttf`. Only use letters, digits and `_`. A file can be 16 MB at most. A file that was cut off is
-refused, but not every kind of damage is found: only use fonts from a place that you trust.
+`_Bold`: `JetBrainsMono.ttf` and `JetBrainsMono_Bold.ttf`. Only use letters, digits and `_`. A file can be 16 MB at most. A damaged file is
+refused: the checksums in it have to be right. That does not find a file that was made to do harm: only use fonts from a place that you trust.
 
 ## The code
 

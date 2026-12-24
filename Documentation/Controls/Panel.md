@@ -61,7 +61,7 @@ extern "C" int ApplicationMain(void)
 |---|---|---|---|
 | `PANELBORDER_NONE` | 0 | No border, the default | All of the panel |
 | `PANELBORDER_LINE` | 1 | A line of one pixel | One pixel less on each side |
-| `PANELBORDER_GROUP` | 2 | A line with the text at the top, like a group box | 6 pixels less at the left and right, 18 (`LINE_HEIGHT + 2`) at the top, 6 at the bottom |
+| `PANELBORDER_GROUP` | 2 | A line with the text at the top, like a group box | 6 pixels less at the left and right, `Painter::LineHeight() + 2` at the top, 6 at the bottom |
 
 Set the border before placing the children, as their positions are in `ClientRect()`.
 

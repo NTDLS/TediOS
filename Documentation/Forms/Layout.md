@@ -104,7 +104,7 @@ What the applications of TediOS use:
 | A button | 88 x 26 |
 | A text box or combo box | 24 high |
 | A check box | 22 high |
-| A line of text | 16 high (`LINE_HEIGHT`), a character is 8 wide (`CHAR_WIDTH`) |
+| A line of text | `Painter::LineHeight()`: 17 with the font that TediOS comes with, and up to 24. Plan 10 pixels for a character |
 | The distance to the sides of the form | 12 to 16 |
 | Between two buttons | 8 |
 | A label next to a text box | 4 lower than the box, so that the texts line up |

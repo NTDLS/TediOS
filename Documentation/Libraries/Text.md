@@ -153,6 +153,31 @@ when the error is not on a line. `Error()` is one of these:
 Each node, name and text is a block of the heap, freed when the document is destroyed or loads another. A file is
 read whole first, so `Load()` needs its size once more while it reads.
 
+## TextBuffer and Charset
+
+`Text/TextBuffer.h` is part of the library too. The Browser and MarkDown use it.
+
+`TextBuffer` is text or bytes that grow, always with a null at the end:
+
+| Member | What it does |
+|---|---|
+| `Add(cChar)`, `Add(sText)`, `Add(pText, uLength)`, `AddNumber(uValue)` | Adds to the end |
+| `AddHtml(sText)` | Adds text for HTML, with entities for `<`, `>`, `&`, `"` and what is not ASCII |
+| `Text()`, `Length()` | What is in it |
+| `Clear()`, `Cut(uLength)` | Empties it, or makes it shorter |
+| `Take()` | The text, for the caller to `free()`. The buffer is empty then |
+| `Reserve(uMore)`, `Data()`, `SetLength(uLength)` | Room to write into directly |
+
+`Charset` converts text. The fonts of TediOS have the characters of code page 437, and most files are UTF-8:
+
+| Function | What it does |
+|---|---|
+| `UTF8ToFont(&Out, sText)`, `FontToUTF8(&Out, sText)` | A whole text |
+| `NextUTF8(&pText, pEnd)` | The next character of UTF-8, and moves past it. A byte that is not UTF-8 is taken as Windows-1252 |
+| `AddForFont(&Out, uCode)`, `AddUTF8(&Out, uCode)` | Adds a character. For the font it is the closest one, or more than one, like `...` |
+| `Entity(&pText, pEnd)` | The character of an entity of HTML, like `&eacute;` or `&#233;`, and moves past it. 0 if it is none |
+| `FromWindows(uByte)`, `FromFont(uByte)` | A byte of Windows-1252 or code page 437 as Unicode |
+
 ## Testing
 
 `datatest` runs the tests that are built in, in `Source/Apps/DataTest/Source/Entry.cpp`, and displays the ones that fail.

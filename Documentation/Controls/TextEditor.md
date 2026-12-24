@@ -115,7 +115,7 @@ Without `Application::SetExitOnCtrlC(false)`, Ctrl+C terminates the process.
 |---|---|
 | `SetReadOnly(bReadOnly)`, `ReadOnly()` | The user can select and copy, but not change the text. Tab goes to the next control then. `false` by default |
 | `SetOverwrite(bOverwrite)`, `Overwrite()` | Typing replaces the characters after the cursor. `false` by default |
-| `SetFont(pFont)`, `TextFont()` | A [font](../Libraries/Fonts.md) with a fixed width. `false` for another one. `NULL`, the default, is the one of the BIOS |
+| `SetFont(pFont)`, `TextFont()` | A [font](../Libraries/Fonts.md) with a fixed width. `false` for another one. `NULL`, the default, is the font of all windows if that has a fixed width, or else the one of the BIOS |
 | `SetLineNumbers(bShow)`, `LineNumbers()` | Numbers at the left. `false` by default |
 
 ### Events
@@ -168,41 +168,30 @@ Tab does not go to the next control here.
 | `COLOR_CURRENT_LINE` | `TextEditor.cpp` | | Behind the line with the cursor |
 | `LASTEDIT_*` | `TextEditor.cpp` | | What the last key did, so that typing a word is one step to undo |
 
+## TextFile
+
+`Forms/TextFile.h`, part of `Forms.h`. Loads a file into a `TextEditor` or `SyntaxEditor`, and saves it. Notepad, MarkDown and SQL Studio use it.
+
+```cpp
+char sWhy[TEXTFILE_WHY_SIZE];
+if(!TextFile::Load(&this->Editor, "C:\\Notes.txt", 8 * 1024 * 1024, sWhy))
+{
+	MessageBox::Show(this, sWhy, "Open", MB_OK, ICON_ERROR);
+}
+```
+
+| Function | What it does |
+|---|---|
+| `Load(pEditor, sPath, uMaxSize, sWhy)` | Replaces the text. `false` if the file can not be read or is larger, with the reason in `sWhy` |
+| `Save(pEditor, sPath, sWhy, &uBytes)` | Writes the text with the line breaks that the file had, and the text is not modified anymore. The size is optional |
+
+`Save()` writes a temporary file first, so that the old one is not lost, see [Files](../API/Files.md#saving-without-losing-the-old-file).
+After a `Load()` that failed, the editor has its old text. Only without memory it is empty: do not save that in place of the old file.
+
 ## TextDocument
 
 The text without the control: a list of lines, with undo and redo. Get it with `TextEditor::Document()`. A position is a `TEXTPOS`: a
 line and a byte in that line, both from 0. Lines do not include their line break. Text that goes in or comes out has `\n` between lines.
-
-### Saving the text
-
-```cpp
-bool SaveDocument(TextDocument *pDocument, const char *sPath)
-{
-	File Out;
-	if(!Out.Open(sPath, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE))
-	{
-		return false;
-	}
-	const char *sLineEnd = pDocument->UsesCRLF() ? "\r\n" : "\n";
-	for(int iLine = 0; iLine < pDocument->LineCount(); iLine++)
-	{
-		//LineText() is not ended by a null: always use LineLength().
-		const uint uLength = pDocument->LineLength(iLine);
-		if(uLength && Out.Write(pDocument->LineText(iLine), uLength) != uLength)
-		{
-			return false;		//The disk is full, for example. FileSystem::LastErrorText() says why.
-		}
-		if(iLine + 1 < pDocument->LineCount() && Out.Write(sLineEnd, strlen(sLineEnd)) != strlen(sLineEnd))
-		{
-			return false;
-		}
-	}
-	return true;				//Out closes the file here.
-}
-```
-
-This writes each line on its own, which is simple but slow for a large file. Notepad collects them in a buffer first, and writes to a
-temporary file so that the old one is not lost, see [Files](../API/Files.md#saving-without-losing-the-old-file).
 
 ### Members
 

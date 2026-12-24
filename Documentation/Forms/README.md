@@ -58,7 +58,8 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" HELLO Forms Imaging
 - **There is no message loop.** `Application::Run()` displays the form, and handles everything until it is closed.
 - **One thread does it all.** While a handler runs, nothing is drawn and no key is handled, so handlers have to be short. For long
   work, see [Application](Application.md#long-work).
-- **Positions are in pixels**, in the client area of the parent. The font of the controls is always 8 x 16 pixels.
+- **Positions are in pixels**, in the client area of the parent. The user chooses the font in [Preferences](../API/Preferences.md), so leave some room around
+  text.
 
 ## Rules to remember
 

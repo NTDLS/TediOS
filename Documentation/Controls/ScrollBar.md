@@ -28,7 +28,7 @@ protected:
 	virtual void OnResize(void)
 	{
 		this->Bar.SetBounds(this->iWidth - SCROLLBAR_SIZE, 0, SCROLLBAR_SIZE, this->iHeight);
-		this->Bar.SetRange(LINE_COUNT, this->iHeight / LINE_HEIGHT);
+		this->Bar.SetRange(LINE_COUNT, this->iHeight / Painter::LineHeight());
 		this->Bar.SetVisible(this->Bar.IsNeeded());
 		Control::OnResize();
 	}
@@ -36,11 +36,11 @@ protected:
 	virtual void OnPaint(Painter *pPainter)
 	{
 		Control::OnPaint(pPainter);
-		for(int iRow = 0; iRow * LINE_HEIGHT < this->iHeight && this->Bar.Value() + iRow < LINE_COUNT; iRow++)
+		for(int iRow = 0; iRow * Painter::LineHeight() < this->iHeight && this->Bar.Value() + iRow < LINE_COUNT; iRow++)
 		{
 			char sText[32];
 			snprintf(sText, sizeof(sText), "Line %d", this->Bar.Value() + iRow + 1);
-			pPainter->DrawText(4, iRow * LINE_HEIGHT, sText, this->ForeColor());
+			pPainter->DrawText(4, iRow * Painter::LineHeight(), sText, this->ForeColor());
 		}
 	}
 

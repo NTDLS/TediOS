@@ -141,6 +141,8 @@ extern "C" int ApplicationMain(void)
   `Resize`.
 - **Return `true` only for keys that you used.** The form needs Tab, Enter and Escape.
 - **`OnMouseDown()` is called for every button.** `uChanged` says which one was pressed, and `uButtons` which ones are down.
+- **Measure text** with `Painter::TextWidth()` and `Painter::LineHeight()`, because the user chooses the font. If you keep a size that depends on it,
+  calculate it again in `OnFontChanged()`.
 - **Set the size in the constructor**, so that the control works without `SetBounds()`.
 - **Set every member in the constructor.** Memory from `new` is not cleared, and neither is the stack.
 - A control can have children of its own. Add them in its constructor and place them in `OnResize()`, like `ListBox` does with its

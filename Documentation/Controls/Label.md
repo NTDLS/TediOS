@@ -48,7 +48,7 @@ extern "C" int ApplicationMain(void)
 
 ## Defaults
 
-`LINE_HEIGHT` (16) high and as wide as the text, not a tab stop, the colors of the parent. Every character is `CHAR_WIDTH` (8) wide.
+As large as the text in the [font of all windows](../API/Preferences.md), not a tab stop, the colors of the parent.
 
 ## Notes
 

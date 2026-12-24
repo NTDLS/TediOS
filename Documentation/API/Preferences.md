@@ -12,6 +12,8 @@ timeZone: +00:00
 summerTime: none
 doubleClickTime: 500
 wheelLines: 3
+font: Roboto
+fontSize: 10
 ```
 
 | Name | Default | What it is |
@@ -24,8 +26,13 @@ wheelLines: 3
 | `summerTime` | `none` | When it is an hour more: `us` for the rules of the USA and Canada, `eu` for those of Europe |
 | `doubleClickTime` | `500` | The longest time between the clicks of a double click, in milliseconds. From 100 to 5000 |
 | `wheelLines` | `3` | How many lines one step of the wheel scrolls. From 1 to 100 |
+| `font` | `System` | The [font](../Libraries/Fonts.md) of all windows, one of `System\Fonts` by its name: `Roboto`, `Cascadia Mono`. `System` is the one of the BIOS. TediOS comes with `Roboto` in the file |
+| `fontSize` | `10` | Its size in points, from 8 to 12. The font of the BIOS has only one size |
 
 The time zone does not change the clock of the PC, which already has the time of the user. It is for times that come in UTC, like in `ntptime`, and in the certificates of [HTTPS](../Libraries/Tls.md#who-the-server-is).
+
+The desktop displays another font within a second, and the other windows when they are activated. A font that is not there or is damaged gives the
+font of the BIOS. The console, `edit`, and the pages of the browser always have that one.
 
 Dates and times are written as in C#:
 
@@ -74,6 +81,7 @@ extern "C" int ApplicationMain(void)
 | `FileTimeWidth()` | How many characters the longest one of those has, for a column |
 | `UtcOffset(uTime)` | The minutes that the user is ahead of UTC at a time in seconds since 1970, with summer time |
 | `DoubleClickTime()`, `WheelLines()` | The settings of the mouse |
+| `FontName()`, `FontSize()` | The font of all windows. An application with forms uses `Painter::TextFont()` |
 | `GetInt(sName, iDefault, iMin, iMax)` | A number, or the default if it is none or outside of the limits |
 | `Get(sName, sDefault)` | The text of any setting, or the default if it is not there or empty |
 
