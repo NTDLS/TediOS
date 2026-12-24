@@ -7,10 +7,6 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define CONSOLE_CMD_SIZE 512
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
 #define STARTUP_FILE	"System\\Startup.sh"	//On the disk that TediOS started from, or else on C:.
 #define STARTUP_MAX_SIZE	(1024 * 1024)
 #define NO_STARTUP_FILE	"NOSTARTUP"	//The argument that leaves it out, for a shell that another application starts, like Cmd.
@@ -26,7 +22,8 @@ public:
 
 	static bool IsShellCommand(const char *sCommand);	//Does the shell know it itself, or would it be an application?
 	//Replaces %NAME% with the value of the variable, and %% with %. A variable that does not exist becomes nothing.
-	static void ExpandVariables(const char *sIn, char *sOut, int iMaxSize);
+	//	The result is for free(), NULL if there is not enough memory.
+	static char *ExpandVariables(const char *sIn);
 
 private:
 	void DisplayHelp(void);

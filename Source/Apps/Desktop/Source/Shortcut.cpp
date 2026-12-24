@@ -241,7 +241,6 @@ void DesktopFiles::Directory(const char *sSub, char *sOut)
 
 bool DesktopFiles::LoadShortcut(const char *sPath, Shortcut *pOut, char *sError, uint uErrorSize)
 {
-	memset(pOut, 0, sizeof(Shortcut));
 	DataDocument Document;
 	if(!Document.Load(sPath))
 	{
@@ -257,7 +256,13 @@ bool DesktopFiles::LoadShortcut(const char *sPath, Shortcut *pOut, char *sError,
 	}
 	CopyText(pOut->sName, sizeof(pOut->sName), Document.GetText("name", ""));
 	CopyText(pOut->sApplication, sizeof(pOut->sApplication), Document.GetText("application", ""));
-	CopyText(pOut->sArguments, sizeof(pOut->sArguments), Document.GetText("arguments", ""));
+	free(pOut->sArguments);
+	pOut->sArguments = DuplicateText(Document.GetText("arguments", ""));
+	if(!pOut->sArguments)
+	{
+		snprintf(sError, uErrorSize, "%s: there is not enough memory.", sPath);
+		return false;
+	}
 	CopyText(pOut->sDirectory, sizeof(pOut->sDirectory), Document.GetText("directory", ""));
 	CopyText(pOut->sIcon, sizeof(pOut->sIcon), Document.GetText("icon", ""));
 	Trim(pOut->sApplication);
@@ -533,7 +538,7 @@ bool DesktopFiles::Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTask
 			return bStarted;
 		}
 		case ENTRY_DIRECTORY:
-			return StartIn("EXPLORE", pEntry->sPath, "", pOwner, pTaskbar);
+			return OpenWith("EXPLORE", pEntry->sPath, pOwner, pTaskbar);
 		case ENTRY_APPLICATION:
 			return StartIn(pEntry->sPath, "", "", pOwner, pTaskbar);
 	}
@@ -544,8 +549,8 @@ bool DesktopFiles::Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTask
 
 bool DesktopFiles::OpenWith(const char *sApplication, const char *sFile, Form *pOwner, Taskbar *pTaskbar)
 {
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
-	snprintf(sArguments, sizeof(sArguments), "\"%s\"", sFile);
+	char sArguments[PATH_ARGUMENT_SIZE] = "";
+	(void)AddArgument(sArguments, sizeof(sArguments), sFile);
 	return StartIn(sApplication, sArguments, "", pOwner, pTaskbar);
 }
 

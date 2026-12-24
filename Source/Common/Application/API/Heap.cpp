@@ -532,6 +532,17 @@ void free(void *pAddress)
 	gHeap.Free(pAddress);
 }
 
+char *DuplicateText(const char *sText)
+{
+	const uint uSize = strlen(sText) + 1;
+	char *sCopy = (char *)malloc(uSize);
+	if(sCopy)
+	{
+		memcpy(sCopy, sText, uSize);
+	}
+	return sCopy;
+}
+
 void *AllocateAligned(size_t uAlignment, size_t uBytes)
 {
 	return gHeap.AllocAligned(uAlignment, uBytes);

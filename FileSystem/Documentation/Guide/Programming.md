@@ -156,7 +156,7 @@ network use no CPU while they wait. Times are in milliseconds, and `WAIT_FOREVER
 
 | What | At most |
 |---|---|
-| The arguments of an application | `APPLICATION_MAX_ARGUMENTS`, 512 characters |
+| The arguments of an application | `PROCESS_MAX_ARGUMENTS`, 1 MB |
 | All environment variables together | `ENV_MAX_SIZE`, 2048 characters. The name of one: `ENV_MAX_NAME`, 32 |
 | Files open at the same time, in all applications together | 16, and 16 more on the CD |
 | The size of a file | What fits on the disk. Disks up to 2 TB. One read or write is at most 4 GB |

@@ -13,6 +13,7 @@
 #include "../../String.H"
 #include "Keyboard.h"
 #include "Console.h"
+#include "Heap.h"
 #include "Time.h"
 #include "PipedProcess.h"
 
@@ -50,6 +51,65 @@ char *Keyboard::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
 		return ReadInputLine(sOutBuf, iMaxSize, iOutSize);
 	}
 	return SysCall(SYS_KBD_GETTEXT, (uintptr_t)sOutBuf, iMaxSize, (uintptr_t)iOutSize) ? sOutBuf : NULL;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+char *Keyboard::GetLine(uint *pOutLength)
+{
+	uint uSize = KEYBOARD_LINE_SIZE;
+	uint uLength = 0;
+	char *sLine = (char *)malloc(uSize);
+	if(!sLine)
+	{
+		return NULL;
+	}
+	if(!HasPipeInput())
+	{
+		int iLength = 0;
+		if(!GetText(sLine, uSize, &iLength))
+		{
+			free(sLine);
+			return NULL;
+		}
+		uLength = iLength;
+	}
+	else
+	{
+		char cChar = '\0';
+		bool bAny = false;
+		while(cChar != '\n' && GetPipeInput(&cChar, 1) == 1)
+		{
+			bAny = true;
+			if(uLength + 1 == uSize)
+			{
+				char *sMore = (char *)realloc(sLine, uSize * 2);
+				if(!sMore)
+				{
+					free(sLine);
+					return NULL;
+				}
+				sLine = sMore;
+				uSize *= 2;
+			}
+			if(cChar && cChar != '\n')
+			{
+				sLine[uLength++] = cChar;
+			}
+		}
+		if(!bAny)
+		{
+			free(sLine);
+			return NULL;
+		}
+		uLength -= (uLength > 0 && sLine[uLength - 1] == '\r') ? 1 : 0;
+		sLine[uLength] = '\0';
+	}
+	if(pOutLength)
+	{
+		*pOutLength = uLength;
+	}
+	return sLine;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -80,9 +80,8 @@ static int InstallOn(char cTarget)
 
 extern "C" int ApplicationMain(void)
 {
-	char sArgument[APPLICATION_MAX_ARGUMENTS + 1];
-	strcpy(sArgument, GetArguments());
-	Trim(sArgument);
+	char sArgument[APPLICATION_MAX_PATH];
+	(void)GetFileArgument(sArgument); //One that is too long is none of these.
 
 	if(strcmpi(sArgument, START_IF_NOT_INSTALLED) == 0)
 	{

@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 47. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 49. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -192,7 +192,7 @@ Paths look like "C:\Folder\File.txt", and always start at the root directory.
 | Number | Call | Parameters, result and notes |
 |---|---|---|
 | 85 | `SYS_PROCESS_RUN` | `(const char *sPath, const char *sArguments, int *pExitCode, uint uInputId)` -> PROCESSRESULT, returns when the process exits. pExitCode can be `NULL` |
-| 86 | `SYS_PROCESS_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROCESS_RUN` was called with |
+| 86 | `SYS_PROCESS_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROCESS_RUN` was called with. Returns its whole length, also when it did not fit |
 | 87 | `SYS_PROCESS_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the process, like "C:\APPS\FILEMAN.BXE". |
 | 88 | `SYS_PROCESS_GETDIRECTORY` | `(char *sOut, uint uMaxSize)` the current directory, like "C:\Folder". Empty if it has none. |
 | 89 | `SYS_PROCESS_SETDIRECTORY` | `(const char *sPath)` -> bool, a complete path of a directory that exists. A process starts in the current directory of the process that started it. |

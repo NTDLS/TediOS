@@ -8,6 +8,8 @@
 
 #include <errno.h>
 #include <getopt.h>
+#include <limits.h>
+#include <process.h>
 #include <setjmp.h>
 #include <signal.h>
 #include <stdio.h>
@@ -160,6 +162,89 @@ static void TestProcesses(void)
 	CHECK(remove(sPath) == 0);
 }
 
+#define ARGUMENTS_FILE	"clibtest_args.txt"
+
+//Are these the arguments that "clibtest /args" got?
+static int SameArguments(int iCount, char *const *psExpected)
+{
+	FILE *pFile = fopen(ARGUMENTS_FILE, "rb");
+	int bSame = pFile != NULL;
+	for(int iWord = 0; iWord < iCount && bSame; iWord++)
+	{
+		const size_t uSize = strlen(psExpected[iWord]) + 1;
+		char *sGot = malloc(uSize);
+		bSame = sGot && fread(sGot, 1, uSize, pFile) == uSize && memcmp(sGot, psExpected[iWord], uSize) == 0;
+		free(sGot);
+	}
+	bSame = bSame && fgetc(pFile) == EOF;
+	if(pFile)
+	{
+		fclose(pFile);
+	}
+	remove(ARGUMENTS_FILE);
+	return bSame;
+}
+
+//One long argument through spawnv(). uTotal is the length of the whole text that the process gets.
+static int RunLong(size_t uTotal)
+{
+	const size_t uLength = uTotal - strlen("/args " ARGUMENTS_FILE " ");
+	char *sLong = malloc(uLength + 1);
+	char *psArguments[] = { (char *)"clibtest", (char *)"/args", (char *)ARGUMENTS_FILE, sLong, NULL };
+	for(size_t uChar = 0; uChar < uLength; uChar++)
+	{
+		sLong[uChar] = 'a' + uChar % 23;
+	}
+	sLong[uLength] = '\0';
+	const int iCode = spawnvp(P_WAIT, "clibtest", psArguments);
+	const int bGood = iCode == 1 && SameArguments(1, psArguments + 3);
+	free(sLong);
+	return (iCode == -1) ? -1 : bGood;
+}
+
+//The same in a command line for the shell, with something before and behind it.
+static int RunCommand(const char *sBefore, size_t uLength, const char *sBehind)
+{
+	char *sCommand = malloc(strlen(sBefore) + uLength + strlen(sBehind) + 1);
+	char *sWord = malloc(uLength + 1);
+	memset(sWord, 'w', uLength);
+	sWord[uLength] = '\0';
+	sprintf(sCommand, "%s%s%s", sBefore, sWord, sBehind);
+	(void)system(sCommand);
+	const int bGood = SameArguments(1, &sWord);
+	free(sWord);
+	free(sCommand);
+	return bGood;
+}
+
+static void TestArguments(void)
+{
+	char *psWords[] = { (char *)"clibtest", (char *)"/args", (char *)ARGUMENTS_FILE, (char *)"say \"hi\"", (char *)"", (char *)"\"", (char *)"\"\"",
+		(char *)"C:\\Files\\", (char *)"C:\\My Files\\", (char *)"-DNAME=\"x y\"", (char *)"a\"b", (char *)" ", (char *)"%PATH%", (char *)"a|b>c<d", (char *)"\t",
+		(char *)"@file", (char *)"end", NULL };
+	CHECK(spawnvp(P_WAIT, "clibtest", psWords) == 14);
+	CHECK(SameArguments(14, psWords + 3));
+
+	static const size_t uTotals[] = { 64, 510, 511, 512, 513, 4095, 4096, 4097, 100 * 1024, ARG_MAX - 2, ARG_MAX - 1 };
+	for(size_t uTest = 0; uTest < sizeof(uTotals) / sizeof(uTotals[0]); uTest++)
+	{
+		CHECK(RunLong(uTotals[uTest]) == 1);
+	}
+	errno = 0;
+	CHECK(RunLong(ARG_MAX) == -1 && errno == E2BIG);
+	errno = 0;
+	CHECK(RunLong(3 * ARG_MAX) == -1 && errno == E2BIG);
+	CHECK(sysconf(_SC_ARG_MAX) == ARG_MAX);
+
+	//As it is typed.
+	char *psTyped[] = { (char *)"say \"hi\"", (char *)"", (char *)"C:\\My Files\\", (char *)"ab c", (char *)"a|b" };
+	CHECK(WEXITSTATUS(system("clibtest /args " ARGUMENTS_FILE " \"say \"\"hi\"\"\" \"\"  \"C:\\My Files\\\" a\"b c\" \"a|b\"")) == 5);
+	CHECK(SameArguments(5, psTyped));
+	CHECK(RunCommand("clibtest /args " ARGUMENTS_FILE " ", 100000, ""));
+	CHECK(RunCommand("clibtest /args " ARGUMENTS_FILE " ", 100000, " > nul"));
+	CHECK(RunCommand("echo x | clibtest /args " ARGUMENTS_FILE " ", 100000, " | sort > nul"));
+}
+
 static void TestOptions(void)
 {
 	char *sArguments[] = { (char *)"test", (char *)"-ab", (char *)"value", (char *)"--long=5", (char *)"rest", NULL };
@@ -183,6 +268,7 @@ void TestSystem(void)
 	TestEnvironment();
 	TestSignals();
 	TestProcesses();
+	TestArguments();
 	TestOptions();
 	unsigned char cRandom[32] = { 0 };
 	CHECK(getentropy(cRandom, sizeof(cRandom)) == 0 && (cRandom[0] | cRandom[5] | cRandom[9] | cRandom[31]) != 0);

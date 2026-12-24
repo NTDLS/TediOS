@@ -60,25 +60,14 @@ void RunForm::Open(void)
 void RunForm::OnOk(Component *pSender)
 {
 	//The first word is the application, the rest is for it.
-	const char *sCommand = this->Command.Text();
-	while(*sCommand == ' ')
-	{
-		sCommand++;
-	}
-	char sName[APPLICATION_MAX_PATH];
-	uint uLength = 0;
-	while(sCommand[uLength] && sCommand[uLength] != ' ' && uLength < sizeof(sName) - 1)
-	{
-		sName[uLength] = sCommand[uLength];
-		uLength++;
-	}
-	sName[uLength] = 0;
-	const char *sArguments = sCommand + uLength;
+	const char *sArguments = this->Command.Text();
+	char sName[APPLICATION_MAX_PATH] = "";
+	(void)NextArgument(&sArguments, sName, sizeof(sName));
 	while(*sArguments == ' ')
 	{
 		sArguments++;
 	}
-	if(!uLength)
+	if(!sName[0])
 	{
 		return;
 	}

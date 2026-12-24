@@ -14,6 +14,8 @@
 #include "Applications.h"
 #include "FileSystem.h"
 #include "File.h"
+#include "Heap.h"
+#include "System.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -87,6 +89,9 @@ const char *StartErrorText(uint uResult)
 			return sText;
 		case PROCESS_WRONG_LIBRARY:
 			snprintf(sText, sizeof(sText), "needs another version of the library %s", sLibrary);
+			return sText;
+		case PROCESS_LONG_ARGUMENTS:
+			snprintf(sText, sizeof(sText), "can not have arguments that are longer than %u KB", PROCESS_MAX_ARGUMENTS / 1024);
 			return sText;
 		default:
 			return "could not be started";
@@ -169,41 +174,199 @@ bool IsWindowApplication(const char *sPath)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The kernel has them, this is a copy. It is made once, and stays until the process exits.
 const char *GetArguments(void)
 {
-	static char sArguments[APPLICATION_MAX_ARGUMENTS];
-	SysCall(SYS_PROCESS_GETARGUMENTS, (uintptr_t)sArguments, sizeof(sArguments));
+	static char *volatile sArguments = NULL;
+	if(!sArguments)
+	{
+		char cNone;
+		const uint uSize = SysCall(SYS_PROCESS_GETARGUMENTS, (uintptr_t)&cNone, sizeof(cNone)) + 1;
+		char *sCopy = (char *)malloc(uSize);
+		if(!sCopy)
+		{
+			printf("\nThere is not enough memory for the arguments.\n");
+			Exit(1); //Without them, it could do something else than what was asked for.
+		}
+		SysCall(SYS_PROCESS_GETARGUMENTS, (uintptr_t)sCopy, uSize);
+		sArguments = sCopy; //Two threads can both make one, and both are right.
+	}
 	return sArguments;
+}
+
+//What is between two words.
+static inline bool IsSpace(char cChar)
+{
+	return cChar == ' ' || cChar == '\t';
+}
+
+//Reads the word at *ppPos, which is not a space, and moves *ppPos past it. Returns its whole length. sOut can be NULL.
+static uint ReadArgument(const char **ppPos, char *sOut, uint uMaxSize)
+{
+	const char *sPos = *ppPos;
+	uint uLength = 0;
+	bool bQuotes = false;
+	for(; *sPos != '\0' && (bQuotes || !IsSpace(*sPos)); sPos++)
+	{
+		if(*sPos == '"')
+		{
+			if(!bQuotes || sPos[1] != '"')
+			{
+				bQuotes = !bQuotes;
+				continue;
+			}
+			sPos++; //The second of two is the character.
+		}
+		if(sOut && uLength + 1 < uMaxSize)
+		{
+			sOut[uLength] = *sPos;
+		}
+		uLength++;
+	}
+	if(sOut && uMaxSize)
+	{
+		sOut[(uLength < uMaxSize) ? uLength : uMaxSize - 1] = '\0';
+	}
+	*ppPos = sPos;
+	return uLength;
+}
+
+//Moves to the next word. False if there is none.
+static bool FindArgument(const char **sArguments)
+{
+	while(IsSpace(**sArguments))
+	{
+		(*sArguments)++;
+	}
+	return **sArguments != '\0';
 }
 
 bool NextArgument(const char **sArguments, char *sOut, uint uMaxSize)
 {
-	const char *sPos = *sArguments;
-	while(*sPos == ' ')
-	{
-		sPos++;
-	}
-	if(*sPos == '\0')
+	if(!FindArgument(sArguments))
 	{
 		return false;
 	}
+	(void)ReadArgument(sArguments, sOut, uMaxSize);
+	return true;
+}
 
-	uint uLength = 0;
-	bool bQuotes = false;
-	for(; *sPos != '\0' && (bQuotes || *sPos != ' '); sPos++)
+char *TakeArgument(const char **sArguments)
+{
+	if(!FindArgument(sArguments))
 	{
-		if(*sPos == '"')
+		return NULL;
+	}
+	const char *sPos = *sArguments;
+	const uint uSize = ReadArgument(&sPos, NULL, 0) + 1;
+	char *sOut = (char *)malloc(uSize);
+	if(sOut)
+	{
+		(void)ReadArgument(sArguments, sOut, uSize);
+	}
+	return sOut;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Writes a word as NextArgument() reads it. Returns its length without the null, also with sOut = NULL.
+static uint WriteArgument(char *sOut, const char *sWord)
+{
+	bool bQuotes = *sWord == '\0';
+	for(const char *sPos = sWord; *sPos && !bQuotes; sPos++)
+	{
+		bQuotes = IsSpace(*sPos) || *sPos == '"';
+	}
+	uint uLength = 0;
+	const char *sPos = sWord;
+	bool bSecond = false;
+	for(uint uQuotes = bQuotes ? 2 : 0; *sPos || uQuotes; uLength++)
+	{
+		char cChar = '"';
+		if(uQuotes == 2 || !*sPos)
 		{
-			bQuotes = !bQuotes;
+			uQuotes--;
 		}
-		else if(uLength < uMaxSize - 1)
+		else
 		{
-			sOut[uLength++] = *sPos;
+			cChar = *sPos;
+			bSecond = cChar == '"' && !bSecond;
+			sPos += bSecond ? 0 : 1; //A quote is written twice.
+		}
+		if(sOut)
+		{
+			sOut[uLength] = cChar;
 		}
 	}
-	sOut[uLength] = '\0';
-	*sArguments = sPos;
+	if(sOut)
+	{
+		sOut[uLength] = '\0';
+	}
+	return uLength;
+}
+
+bool AddArgument(char *sArguments, uint uMaxSize, const char *sWord)
+{
+	uint uLength = strlen(sArguments);
+	const uint uSpace = uLength ? 1 : 0;
+	if(uLength + uSpace + WriteArgument(NULL, sWord) >= uMaxSize)
+	{
+		return false;
+	}
+	if(uSpace)
+	{
+		sArguments[uLength++] = ' ';
+	}
+	(void)WriteArgument(sArguments + uLength, sWord);
 	return true;
+}
+
+char *JoinArguments(uint uCount, const char *const *psWords)
+{
+	uint uSize = 1;
+	for(uint uWord = 0; uWord < uCount; uWord++)
+	{
+		uSize += WriteArgument(NULL, psWords[uWord]) + 1;
+	}
+	char *sOut = (char *)malloc(uSize);
+	if(!sOut)
+	{
+		return NULL;
+	}
+	uint uLength = 0;
+	sOut[0] = '\0';
+	for(uint uWord = 0; uWord < uCount; uWord++)
+	{
+		if(uWord)
+		{
+			sOut[uLength++] = ' ';
+		}
+		uLength += WriteArgument(sOut + uLength, psWords[uWord]);
+	}
+	return sOut;
+}
+
+bool GetFileArgument(char *sOut)
+{
+	const char *sPos = GetArguments();
+	sOut[0] = '\0';
+	if(!FindArgument(&sPos))
+	{
+		return true;
+	}
+	if(*sPos == '"')
+	{
+		return ReadArgument(&sPos, sOut, APPLICATION_MAX_PATH) < APPLICATION_MAX_PATH;
+	}
+	uint uLength = strlen(sPos);
+	while(IsSpace(sPos[uLength - 1]))
+	{
+		uLength--;
+	}
+	const uint uCopy = (uLength < APPLICATION_MAX_PATH) ? uLength : APPLICATION_MAX_PATH - 1;
+	memcpy(sOut, sPos, uCopy);
+	sOut[uCopy] = '\0';
+	return uCopy == uLength;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -295,15 +295,8 @@ private:
 extern "C" int ApplicationMain(void)
 {
 	//The name of the file, which can be between quotes.
-	char sFile[APPLICATION_MAX_ARGUMENTS];
-	strcpy(sFile, GetArguments());
-	Trim(sFile);
-	const int iLength = strlen(sFile);
-	if(iLength >= 2 && sFile[0] == '"' && sFile[iLength - 1] == '"')
-	{
-		memmove(sFile, sFile + 1, iLength - 2);
-		sFile[iLength - 2] = '\0';
-	}
+	char sFile[APPLICATION_MAX_PATH];
+	(void)GetFileArgument(sFile); //Opening it fails if it is too long.
 
 	if(!Application::Initialize())
 	{

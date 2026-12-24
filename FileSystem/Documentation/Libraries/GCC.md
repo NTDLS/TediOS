@@ -24,7 +24,9 @@ g++ -O2 -Wall list.cpp -o list
 | `gcc -shared -fPIC a.c -o MYLIB.BXL` | Makes a [library](../Kernel/Libraries.md) |
 | `gcc a.c -L. -lMYLIB` | Uses it. `-lNAME` is `NAME.BXL` in `\System\Libraries` or in a directory of `-L`, otherwise `libNAME.a` |
 | `gcc -v ...` | Also displays what it starts |
-| `gcc @options.rsp` | Reads options from a file. A command is 512 bytes at most, so a long one needs it |
+| `gcc @options.rsp` | Reads options from a file |
+
+A `"` in an argument is written as in the [shell](../Guide/Shell.md), so `-DNAME=\"x y\"` of Unix is `"-DNAME=""x y"""`.
 
 The other options are in the [manual of GCC](https://gcc.gnu.org/onlinedocs/gcc-15.2.0/gcc/). `__TediOS__` is defined, `__unix__` and `__linux__` are not.
 
@@ -92,7 +94,6 @@ It is not in a library file: each application has its own copy of what it uses. 
 - `gcov`, and `gdb`.
 - Links in `std::filesystem`: TediOS has none, so `create_symlink()` returns an error. Its paths are those of Unix. They work with `/`, also after a drive like in
   `C:/Files/a.txt`, but `is_absolute()` and `filename()` do not know drives and `\`, and `absolute()` puts the current directory before a drive.
-- An argument with a `"` in it, like `-DNAME=\"x\"`. Put it in a file, and use `@file`.
 
 The license of GCC is GPL 3, see `Source/Common/Gcc/Original/COPYING3`. It does not apply to what `gcc` makes, also not with its libraries
 (`COPYING.RUNTIME`).

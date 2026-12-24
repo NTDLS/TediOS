@@ -78,9 +78,6 @@ void CommandShell::DisplayHelp(void)
 
 int CommandShell::Run(void)
 {
-	char sLine[CONSOLE_CMD_SIZE + 1];
-	int iLength = 0;
-
 	//Where Install puts the applications, then those on the CD and the boot disk, until Startup.sh says otherwise. First those of the
 	//	disk that TediOS started from, when that is not one of these.
 	char sPath[8];
@@ -101,9 +98,15 @@ int CommandShell::Run(void)
 	this->bRaw = strnicmp(GetArguments(), RAW_COMMAND, strlen(RAW_COMMAND)) == 0;
 	if(this->bRaw)
 	{
-		strcpy(sLine, GetArguments() + strlen(RAW_COMMAND));
+		char *sCommand = DuplicateText(GetArguments() + strlen(RAW_COMMAND));
+		if(!sCommand)
+		{
+			printf("\nThere is not enough memory for the command.\n");
+			return EXIT_FAILED;
+		}
 		this->iExitCode = 0;
-		(void)this->ExecuteCommand(sLine);
+		(void)this->ExecuteCommand(sCommand);
+		free(sCommand);
 		return this->iExitCode;
 	}
 	if(strnicmp(GetArguments(), ONE_COMMAND, strlen(ONE_COMMAND)) == 0)
@@ -122,9 +125,11 @@ int CommandShell::Run(void)
 	while(true)
 	{
 		this->Files.PrintPrompt();
-		if(Keyboard::GetText(sLine, CONSOLE_CMD_SIZE, &iLength))
+		char *sLine = Keyboard::GetLine();
+		if(sLine)
 		{
 			const bool bExit = !this->Execute(sLine);
+			free(sLine);
 			printf("\n");
 			if(bExit)
 			{
@@ -193,18 +198,17 @@ void CommandShell::RunStartupFile(void)
 	Input.Close();
 	pText[(uRead == FILE_ERROR) ? 0 : uRead] = '\0';
 
-	char sLine[CONSOLE_CMD_SIZE + 1];
-	const char *sPos = pText;
+	char *sPos = pText;
 	while(*sPos)
 	{
-		int iLength = 0;
-		while(sPos[iLength] && sPos[iLength] != '\n' && sPos[iLength] != '\r')
+		char *sLine = sPos;
+		while(*sPos && *sPos != '\n' && *sPos != '\r')
 		{
-			iLength++;
+			sPos++;
 		}
-		const int iCopy = (iLength < CONSOLE_CMD_SIZE) ? iLength : CONSOLE_CMD_SIZE;
-		memcpy(sLine, sPos, iCopy);
-		sLine[iCopy] = '\0';
+		const bool bMore = *sPos != '\0';
+		*sPos = '\0';
+		sPos += bMore ? 1 : 0;
 		Trim(sLine);
 
 		const bool bComment = sLine[0] == '#' || (strnicmp(sLine, "REM", 3) == 0 && (sLine[3] == ' ' || sLine[3] == '\0'))
@@ -217,56 +221,66 @@ void CommandShell::RunStartupFile(void)
 			}
 			printf("\n");
 		}
-
-		sPos += iLength;
-		while(*sPos == '\n' || *sPos == '\r')
-		{
-			sPos++;
-		}
 	}
 	free(pText);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void CommandShell::ExpandVariables(const char *sIn, char *sOut, int iMaxSize)
+//Writes the text with the values to sOut, or only returns its length if that is NULL.
+static uint WriteExpanded(const char *sIn, char *sOut)
 {
-	int iOut = 0;
-	while(*sIn && iOut < iMaxSize - 1)
+	uint uOut = 0;
+	while(*sIn)
 	{
-		if(*sIn != '%')
+		uint uName = 0;
+		if(*sIn == '%' && sIn[1] != '%')
 		{
-			sOut[iOut++] = *sIn++;
-			continue;
+			for(uName = 1; uName < ENV_MAX_NAME && sIn[uName] && sIn[uName] != '%'; uName++) { }
+			uName = (uName < ENV_MAX_NAME && sIn[uName] == '%') ? uName - 1 : 0;
 		}
-		if(sIn[1] == '%')
+		if(!uName)
 		{
-			sOut[iOut++] = '%';
-			sIn += 2;
-			continue;
-		}
-
-		const int iEnd = IndexOf(sIn + 1, '%');
-		if(iEnd <= 0 || iEnd >= ENV_MAX_NAME)
-		{
-			sOut[iOut++] = *sIn++; //Not a variable.
+			//Just a character. "%%" is one %.
+			if(sOut)
+			{
+				sOut[uOut] = *sIn;
+			}
+			uOut++;
+			sIn += (*sIn == '%' && sIn[1] == '%') ? 2 : 1;
 			continue;
 		}
 
 		char sName[ENV_MAX_NAME];
 		char sValue[ENV_MAX_SIZE];
-		memcpy(sName, sIn + 1, iEnd);
-		sName[iEnd] = '\0';
+		memcpy(sName, sIn + 1, uName);
+		sName[uName] = '\0';
 		if(GetEnv(sName, sValue, sizeof(sValue)))
 		{
-			for(const char *sChar = sValue; *sChar && iOut < iMaxSize - 1; sChar++)
+			const uint uValue = strlen(sValue);
+			if(sOut)
 			{
-				sOut[iOut++] = *sChar;
+				memcpy(sOut + uOut, sValue, uValue);
 			}
+			uOut += uValue;
 		}
-		sIn += iEnd + 2;
+		sIn += uName + 2;
 	}
-	sOut[iOut] = '\0';
+	if(sOut)
+	{
+		sOut[uOut] = '\0';
+	}
+	return uOut;
+}
+
+char *CommandShell::ExpandVariables(const char *sIn)
+{
+	char *sOut = (char *)malloc(WriteExpanded(sIn, NULL) + 1);
+	if(sOut)
+	{
+		(void)WriteExpanded(sIn, sOut);
+	}
+	return sOut;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -581,7 +595,6 @@ void CommandShell::EchoCommand(const char *sText)
 //Returns false for Exit.
 bool CommandShell::Execute(const char *sLine)
 {
-	char sCommand[CONSOLE_CMD_SIZE + 1];
 	this->iExitCode = 0;
 	if(Pipeline::IsNeeded(sLine))
 	{
@@ -590,8 +603,16 @@ bool CommandShell::Execute(const char *sLine)
 		delete pPipeline;
 		return true;
 	}
-	ExpandVariables(sLine, sCommand, sizeof(sCommand));
-	return Trim(sCommand) == 0 || this->ExecuteCommand(sCommand);
+	char *sCommand = ExpandVariables(sLine);
+	if(!sCommand)
+	{
+		printf("\nThere is not enough memory for the command.");
+		this->iExitCode = EXIT_FAILED;
+		return true;
+	}
+	const bool bResult = Trim(sCommand) == 0 || this->ExecuteCommand(sCommand);
+	free(sCommand);
+	return bResult;
 }
 
 bool CommandShell::ExecuteCommand(char *sCommand)

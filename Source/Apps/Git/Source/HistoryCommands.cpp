@@ -105,7 +105,7 @@ static bool EditMessage(Repository *pRepository, ByteBuffer *pMessage)
 {
 	static const char sHelp[] = "\n# Write what this commit changes, save the file and close the editor.\n# Lines that start with # are left out."
 		" Without any text there is no commit.\n";
-	char sPath[APPLICATION_MAX_PATH], sName[APPLICATION_MAX_PATH], sEditor[APPLICATION_MAX_PATH], sArguments[APPLICATION_MAX_PATH + 8];
+	char sPath[APPLICATION_MAX_PATH], sName[APPLICATION_MAX_PATH], sEditor[APPLICATION_MAX_PATH], sArguments[2 * PATH_ARGUMENT_SIZE];
 	const char *sWanted = pRepository->Config.Get("core.editor", "edit");
 	ByteBuffer Text;
 	int iExit = 0;
@@ -123,9 +123,9 @@ static bool EditMessage(Repository *pRepository, ByteBuffer *pMessage)
 	{
 		sWanted++;
 	}
-	if((uint)snprintf(sArguments, sizeof(sArguments), "%s%s\"%s\"", sWanted, *sWanted ? " " : "", sPath) >= sizeof(sArguments))
+	if((uint)snprintf(sArguments, sizeof(sArguments), "%s", sWanted) >= sizeof(sArguments) || !AddArgument(sArguments, sizeof(sArguments), sPath))
 	{
-		return Fail("The path is too long.");
+		return Fail("The arguments in core.editor are too long.");
 	}
 	const uint uResult = RunApplication(sEditor, sArguments, &iExit);
 	if(uResult != PROCESS_EXITED)

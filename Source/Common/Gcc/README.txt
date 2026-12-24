@@ -22,7 +22,7 @@ TediOS.patch has all changes in Original, and those that configure and make need
   gcc/config/i386/tedios.h      The target x86_64-tedios: how applications and libraries are compiled and linked, as ApplicationBuilder does it. With
                                 -ffreestanding, as TediOS is built, only the options count. So the result is the same as on the PC.
   gcc/config/i386/xm-tedios.h   For GCC in TediOS: its files are on the disk that it is on itself.
-  libiberty/pex-tedios.c        Starts cc1, as and ld with spawnv() of Newlib. Long arguments go to a file.
+  libiberty/pex-tedios.c        Starts cc1, as and ld with spawnv() of Newlib.
   The others                    The name tedios, drive letters, ".BXE", and /tmp with its whole path, as each application has its own.
 
 Generated is made in the shell of MSYS2, with its packages make, gcc, m4, diffutils, patch, bison, flex and texinfo. "sysroot" is a directory with a copy of

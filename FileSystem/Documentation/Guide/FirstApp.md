@@ -282,8 +282,7 @@ gets the path of the file as its argument:
 
 ```cpp
 char sPath[APPLICATION_MAX_PATH];
-const char *sArguments = GetArguments();
-if(NextArgument(&sArguments, sPath, sizeof(sPath)))
+if(GetFileArgument(sPath) && *sPath)
 {
 	Main.Open(sPath);		//Without the quotes around it.
 }

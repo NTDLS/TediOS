@@ -221,7 +221,7 @@ void FileManager::EditFile(const char *sPath)
 {
 	char sDirectory[MAX_PATH_SIZE];
 	char sEdit[MAX_PATH_SIZE];
-	char sArguments[MAX_PATH_SIZE + 2];
+	char sArguments[PATH_ARGUMENT_SIZE] = "";
 	SYSFILEINFO Info;
 
 	if(!FindApplication("EDIT", sEdit))
@@ -235,7 +235,7 @@ void FileManager::EditFile(const char *sPath)
 		}
 	}
 
-	snprintf(sArguments, sizeof(sArguments), "\"%s\"", sPath);
+	(void)AddArgument(sArguments, sizeof(sArguments), sPath);
 	this->RunApplication(sEdit, sArguments, true);
 }
 

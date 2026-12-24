@@ -24,7 +24,6 @@
 
 #define CHANNEL_WINDOW		4096	//Bytes that the client can send, and the keys that fit in Keys: a byte is at most one key.
 #define CHANNEL_SFTP_WINDOW	262144	//The same with SFTP, as bytes.
-#define CHANNEL_COMMAND		(APPLICATION_MAX_ARGUMENTS - 8)
 
 class SshSession;
 
@@ -77,7 +76,7 @@ private:
 	volatile bool bStop;
 
 	uint uThread;				//0 before the application started.
-	char sCommand[CHANNEL_COMMAND];
+	char *sArguments;			//For the shell, with the command. NULL if there is none.
 	bool bTerminal;				//The client asked for one.
 	volatile uint uProcessId;	//On the terminal, 0 if there is none.
 

@@ -28,7 +28,7 @@ Its exit code is that of the application.
 | `tcc -E a.c` | Only the preprocessor |
 | `tcc -MD -c a.c` | Also writes the headers it needs to `a.d` |
 | `tcc -Wall`, `-Werror`, `-g`, `-I`, `-D`, `-std=c11` | As in GCC. `tcc -h` and `tcc -hh` list everything |
-| `tcc @options.rsp` | Reads options from a file. A command is 512 bytes at most, so a long one needs it |
+| `tcc @options.rsp` | Reads options from a file |
 
 `NEWLIB.BXL`, `TCCRUNTIME.BXL` and `TEDIOS.BXL` are always there, but an application only names the libraries that it uses. The macros `__TediOS__`, `__TINYC__` and
 `__x86_64__` are defined. `__unix__`, `__linux__` and `__GNUC__` are not.

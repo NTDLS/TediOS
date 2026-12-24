@@ -457,7 +457,7 @@ tasks:
 | `name` | Each task has another one |
 | `cron` | When it runs, see below. Use quotes: a `*` means something else in YAML |
 | `application` | A name, as in the shell, or a path |
-| `arguments` | A text as it would be typed, or a list. Items with spaces get quotes |
+| `arguments` | A text as it would be typed, or a list. Items with spaces or quotes get quotes |
 | `directory` | The directory that the application starts in |
 | `enabled` | `false` turns the task off |
 | `ifRunning` | When the process still runs from the last time: `skip` (the default), `start` another one, or `restart` it |

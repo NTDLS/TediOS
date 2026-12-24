@@ -285,9 +285,9 @@ void ImageViewForm::OnNext(Component *pSender)
 void ImageViewForm::OnEdit(Component *pSender)
 {
 	char sApplication[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_PATH + 2];
+	char sArguments[PATH_ARGUMENT_SIZE] = "";
 	uint uId;
-	snprintf(sArguments, sizeof(sArguments), "\"%s\"", this->sPath);
+	(void)AddArgument(sArguments, sizeof(sArguments), this->sPath);
 	if(!FindInstalledApplication("PAINT", sApplication) || StartApplication(sApplication, sArguments, &uId) != PROCESS_EXITED)
 	{
 		MessageBox::Show(this, "Paint could not be started.", "Edit in Paint", MB_OK, ICON_ERROR);

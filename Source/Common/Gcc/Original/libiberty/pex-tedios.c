@@ -18,9 +18,8 @@ License along with libiberty; see the file COPYING.LIB.  If not,
 write to the Free Software Foundation, Inc., 51 Franklin Street - Fifth
 Floor, Boston, MA 02110-1301, USA.  */
 
-/* TediOS has no fork(), and a process gets 512 bytes of arguments.  So a
-   process runs until its end when it is started, and longer arguments go to a
-   file: everything that GCC starts reads "@file".  */
+/* TediOS has no fork().  So a process runs until its end when it is
+   started.  */
 
 #include "config.h"
 #include "libiberty.h"
@@ -86,37 +85,6 @@ pex_tedios_close (struct pex_obj *obj ATTRIBUTE_UNUSED, int fd)
   return close (fd);
 }
 
-/* Runs it with the arguments in a file.  */
-
-static int
-spawn_with_file (int flags, const char *executable, char * const * argv)
-{
-  char *name = make_temp_file (".rsp");
-  char *option = concat ("@", name, NULL);
-  char *file_argv[3];
-  int code = -1;
-  FILE *file = fopen (name, "w");
-
-  if (file)
-    {
-      int failed = writeargv (argv + 1, file);
-      if (fclose (file) == 0 && !failed)
-	{
-	  file_argv[0] = argv[0];
-	  file_argv[1] = option;
-	  file_argv[2] = NULL;
-	  code = ((flags & PEX_SEARCH) ? spawnvp : spawnv)
-	    (P_WAIT, executable, file_argv);
-	}
-    }
-  int error = errno;
-  unlink (name);
-  free (name);
-  free (option);
-  errno = error;
-  return code;
-}
-
 static pid_t
 pex_tedios_exec_child (struct pex_obj *obj, int flags, const char *executable,
 		       char * const * argv, char * const * env,
@@ -137,8 +105,6 @@ pex_tedios_exec_child (struct pex_obj *obj, int flags, const char *executable,
     }
 
   code = ((flags & PEX_SEARCH) ? spawnvp : spawnv) (P_WAIT, executable, argv);
-  if (code == -1 && errno == E2BIG)
-    code = spawn_with_file (flags, executable, argv);
   if (code == -1)
     {
       *err = errno;

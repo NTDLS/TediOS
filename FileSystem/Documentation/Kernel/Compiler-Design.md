@@ -47,7 +47,7 @@ Each part is one process that reads files and writes a file. Only the small `gcc
 
 | What | Why | How |
 |---|---|---|
-| Longer arguments | 512 bytes at most, and no `"` in one. `ld` for an application of TediOS gets several KB | `as`, `ld` and GCC read `@file`, so `cc` can write one. The start of an application with newlib could read a longer line from somewhere too |
+| Longer arguments | They were 512 bytes at most, without a `"`. `ld` for an application of TediOS gets several KB | Done: up to 1 MB, and `""` in quotes is a `"`, see [Applications](../API/Applications.md#arguments) |
 | The C++ library, for GCC itself | GCC uses parts of `libstdc++` | Built together with GCC, and linked into it |
 | GMP, MPFR and MPC | GCC calculates constants with them | Plain C. Built with newlib too |
 | NASM | A few files of the kernel | Plain C, BSD license |

@@ -23,9 +23,9 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 typedef struct _tag_Stage {
-	char sCommand[APPLICATION_MAX_ARGUMENTS];	//With the values of the variables.
-	char sPath[APPLICATION_MAX_PATH];			//The application that runs it.
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
+	char *sCommand;					//Allocated, with the values of the variables. NULL if the stage is not used.
+	char sPath[APPLICATION_MAX_PATH];	//The application that runs it.
+	const char *sArguments;			//A part of sCommand.
 	bool bShell;					//It is a command of the shell.
 	PipedProcess Process;			//Not used if it runs on the console of the shell.
 	ProcessInput Input;				//What it gets, except for the first stage without "<".
@@ -36,12 +36,16 @@ typedef struct _tag_Stage {
 class Pipeline {
 public:
 	Pipeline(FileCommands *pFiles);
+	~Pipeline(void);
 
 	static bool IsNeeded(const char *sLine);	//Is one of the characters in it, not between quotes?
 	int Run(const char *sLine);					//Returns the exit code of the last stage.
 
 private:
+	Pipeline(const Pipeline &);
+	Pipeline &operator=(const Pipeline &);
 	bool Parse(const char *sLine);
+	bool ParseText(const char *sLine, char *sText);
 	bool AddStage(const char *sText);
 	bool ReadFileName(const char **ppPos, char *sOut);
 	bool Prepare(STAGE *pStage);

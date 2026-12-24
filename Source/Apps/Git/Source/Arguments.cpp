@@ -20,22 +20,24 @@ Arguments::Arguments(void)
 
 void Arguments::Parse(const char *sText)
 {
-	char sWord[APPLICATION_MAX_PATH];
-	while(NextArgument(&sText, sWord, sizeof(sWord)))
+	char *sWord;
+	while((sWord = TakeArgument(&sText)) != NULL)
 	{
 		if(this->iDashes >= 0)
 		{
 			this->After.Add(sWord);
-			continue;
 		}
-		if(strcmp(sWord, "--") == 0)
+		else if(strcmp(sWord, "--") == 0)
 		{
 			this->iDashes = (int)this->Words.Count();
-			continue;
 		}
-		this->Words.Add(sWord);
-		this->Used.Add(0);
-		this->Letters.Add(0);
+		else
+		{
+			this->Words.Add(sWord);
+			this->Used.Add(0);
+			this->Letters.Add(0);
+		}
+		free(sWord);
 	}
 }
 

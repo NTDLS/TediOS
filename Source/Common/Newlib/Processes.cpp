@@ -19,10 +19,10 @@
 static char **GetArgumentList(int *pCount)
 {
 	const char *sArguments = GetArguments();
-	char sWord[APPLICATION_MAX_ARGUMENTS];
+	char cNone;
 	int iCount = 1;
 	const char *sNext = sArguments;
-	while(NextArgument(&sNext, sWord, sizeof(sWord)))
+	while(NextArgument(&sNext, &cNone, sizeof(cNone)))
 	{
 		iCount++;
 	}
@@ -32,9 +32,9 @@ static char **GetArgumentList(int *pCount)
 		_exit(127);
 	}
 	sNext = sArguments;
-	for(int iWord = 1; iWord < iCount && NextArgument(&sNext, sWord, sizeof(sWord)); iWord++)
+	for(int iWord = 1; iWord < iCount; iWord++)
 	{
-		if(!(psList[iWord] = strdup(sWord)))
+		if(!(psList[iWord] = TakeArgument(&sNext)))
 		{
 			_exit(127);
 		}
@@ -233,7 +233,6 @@ int sigprocmask(int, const sigset_t *, sigset_t *pOld)
 int system(const char *sCommand)
 {
 	char sShell[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
 	const bool bShell = FindInstalledApplication("SHELL", sShell);
 	if(!sCommand)
 	{
@@ -243,14 +242,21 @@ int system(const char *sCommand)
 	{
 		return Newlib::Fail(ENOENT);
 	}
-	if(sniprintf(sArguments, sizeof(sArguments), "/C %s", sCommand) >= (int)sizeof(sArguments))
+	const size_t uSize = strlen(sCommand) + 4;
+	char *sArguments = (char *)malloc(uSize);
+	if(!sArguments)
 	{
-		return Newlib::Fail(E2BIG);
+		return Newlib::Fail(ENOMEM);
 	}
+	sniprintf(sArguments, uSize, "/C %s", sCommand);
 	SaveEnvironment();
 	int iExitCode = 0;
-	switch(RunApplication(sShell, sArguments, &iExitCode))
+	const uint uResult = RunApplication(sShell, sArguments, &iExitCode);
+	free(sArguments);
+	switch(uResult)
 	{
+		case PROCESS_LONG_ARGUMENTS:
+			return Newlib::Fail(E2BIG);
 		case PROCESS_EXITED:
 			return (iExitCode & 0xFF) << 8;
 		case PROCESS_CRASHED:
@@ -262,43 +268,36 @@ int system(const char *sCommand)
 	}
 }
 
-//The arguments behind the first one as one text, each with a space or without any text in quotes. False if they are too long, or if one has a quote.
-static bool JoinArguments(char *const *psArguments, char *sOut, size_t uMaxSize)
-{
-	size_t uLength = 0;
-	sOut[0] = '\0';
-	for(uint uIndex = 1; psArguments[0] && psArguments[uIndex]; uIndex++)
-	{
-		const char *sArgument = psArguments[uIndex];
-		const bool bQuotes = !*sArgument || strchr(sArgument, ' ');
-		uLength += sniprintf(sOut + uLength, uMaxSize - uLength, bQuotes ? "%s\"%s\"" : "%s%s", uLength > 0 ? " " : "", sArgument);
-		if(uLength >= uMaxSize || strchr(sArgument, '"'))
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
 //Runs the application at sPath, a complete path, and returns what process.h says.
 static int SpawnApplication(int iMode, const char *sPath, char *const *psArguments)
 {
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
 	if(iMode != P_WAIT)
 	{
 		return Newlib::Fail(EINVAL);
 	}
-	if(!JoinArguments(psArguments, sArguments, sizeof(sArguments)))
+	uint uCount = 0;
+	while(psArguments[0] && psArguments[uCount + 1])
 	{
-		return Newlib::Fail(E2BIG);
+		uCount++;
+	}
+	char *sArguments = JoinArguments(uCount, psArguments + 1);
+	if(!sArguments)
+	{
+		return Newlib::Fail(ENOMEM);
 	}
 	SaveEnvironment();
 	fflush(stdout);
 	int iExitCode = 0;
-	switch(RunApplication(sPath, sArguments, &iExitCode))
+	const uint uResult = RunApplication(sPath, sArguments, &iExitCode);
+	free(sArguments);
+	switch(uResult)
 	{
 		case PROCESS_EXITED:
 			return iExitCode & 0xFF;
+		case PROCESS_LONG_ARGUMENTS:
+			return Newlib::Fail(E2BIG);
+		case PROCESS_NO_MEMORY:
+			return Newlib::Fail(ENOMEM);
 		case PROCESS_CRASHED:
 			return 128 + SIGABRT;
 		case PROCESS_KILLED:
@@ -328,7 +327,7 @@ long sysconf(int iName)
 	switch(iName)
 	{
 		case _SC_ARG_MAX:
-			return APPLICATION_MAX_ARGUMENTS;
+			return ARG_MAX;
 		case _SC_CLK_TCK:
 			return CLOCKS_PER_SEC;
 		case _SC_OPEN_MAX:

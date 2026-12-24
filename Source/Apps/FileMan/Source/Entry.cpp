@@ -33,7 +33,9 @@ extern "C" int ApplicationMain(void)
 		return 1;
 	}
 
-	if(!gFileManager.Initialize(iWidth, iHeight, GetArguments()))
+	char sDirectory[APPLICATION_MAX_PATH];
+	(void)GetFileArgument(sDirectory);
+	if(!gFileManager.Initialize(iWidth, iHeight, sDirectory))
 	{
 		printf("\nThere is not enough memory.\n");
 		gFileManager.Destroy();

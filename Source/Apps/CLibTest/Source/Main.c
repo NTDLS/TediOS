@@ -2,6 +2,7 @@
 /*
     CLIBTEST                   Runs all tests.
     CLIBTEST /EXIT <code>      Only ends with that code, for the test of system().
+    CLIBTEST /ARGS <file> ...  Writes its arguments to the file, each with a zero behind it. For the test of spawnv().
     CLIBTEST /ENV <name>       Prints an environment variable, for the same.
     CLIBTEST /ATEXIT           Prints a line from each function that runs at the end.
     CLIBTEST /COUNT            Counts the lines and characters of its input, until the end: "dir | clibtest /count", or type and press Ctrl+Z.
@@ -115,6 +116,15 @@ int main(int argc, char **argv)
 	if(argc > 2 && strcasecmp(argv[1], "/EXIT") == 0)
 	{
 		return atoi(argv[2]);
+	}
+	if(argc > 2 && strcasecmp(argv[1], "/ARGS") == 0)
+	{
+		FILE *pFile = fopen(argv[2], "wb");
+		for(int iArgument = 3; pFile && iArgument < argc; iArgument++)
+		{
+			fwrite(argv[iArgument], 1, strlen(argv[iArgument]) + 1, pFile);
+		}
+		return (pFile && fclose(pFile) == 0) ? argc - 3 : 255;
 	}
 	if(argc > 2 && strcasecmp(argv[1], "/ENV") == 0)
 	{

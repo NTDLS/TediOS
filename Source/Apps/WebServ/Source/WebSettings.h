@@ -33,12 +33,13 @@
 struct WEBAPPLICATION {
 	char sUrl[APPLICATION_MAX_PATH];	//Like "\guestbook", as a file of that name in the root. Empty for "/".
 	char sPath[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
+	char *sArguments;					//Allocated.
 };
 
 class WebSettings {
 public:
 	WebSettings(void);
+	~WebSettings(void);
 	bool Load(void);		//False after displaying what is wrong.
 
 	//The Content-Type of a file, by its extension.
@@ -60,6 +61,8 @@ public:
 	uint uMaxUpload;		//Bytes that a browser can send to an application.
 
 private:
+	WebSettings(const WebSettings &);
+	WebSettings &operator=(const WebSettings &);
 	bool SetRoot(const char *sText);
 	void AddIndex(const char *sName);
 	bool AddApplication(const char *sUrl, const char *sCommand);

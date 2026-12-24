@@ -7,7 +7,11 @@
 | Function | What it does |
 |---|---|
 | `GetArguments()` | All that was typed after the name, as one text |
-| `NextArgument(&sArguments, sOut, uMaxSize)` | Takes the next word of it, or the text between double quotes. `false` if there is none |
+| `NextArgument(&sArguments, sOut, uMaxSize)` | Takes the next word of it. `false` if there is none. It is cut off if it does not fit: for a path, `APPLICATION_MAX_PATH` is enough |
+| `TakeArgument(&sArguments)` | The same for a word of any length. Release it with `free()`. `NULL` if there is none |
+| `GetFileArgument(sOut)` | The only argument of an application that opens a file: a path, with or without quotes. Empty if there is none |
+| `AddArgument(sText, uMaxSize, sWord)` | Adds a word to the arguments for another application, with quotes if it needs them. `false` if it does not fit |
+| `JoinArguments(uCount, psWords)` | Makes one text of all these words. Release it with `free()` |
 
 ```cpp
 #include "../../../Common/Application/API.h"
@@ -36,7 +40,17 @@ extern "C" int ApplicationMain(void)
 }
 ```
 
-`APPLICATION_MAX_ARGUMENTS` is 512 characters, with the 0. There is no way to have a `"` in an argument.
+Words are separated by spaces or tabs. A word in double quotes can contain them, and `""` in there is one quote:
+
+| Typed | The words |
+|---|---|
+| `a "b c"` | `a` and `b c` |
+| `"say ""hi"""` | `say "hi"` |
+| `a ""` | `a` and an empty one |
+| `"C:\My Files\"` | `C:\My Files\`. A `\` is a character like any other |
+
+The arguments can have any length up to `PROCESS_MAX_ARGUMENTS`, 1 MB with the 0. Longer ones are never cut off: the application does not start, with the result
+`PROCESS_LONG_ARGUMENTS`. So there is no buffer that is always large enough: use `GetArguments()` itself, or `DuplicateText()` for a copy.
 
 ## Starting applications
 
@@ -54,16 +68,15 @@ extern "C" int ApplicationMain(void)
 | `HostedConsole::Start()` | Starts it and displays its console yourself, see [Desktop](Desktop.md#hostedconsole) |
 | `PipedProcess` | Starts it and [reads what it prints](#reading-what-an-application-prints) |
 
-The path is complete: `FindApplication()` finds it. A name with spaces goes in quotes in the arguments:
+The path is complete: `FindApplication()` finds it. `AddArgument()` puts quotes around a name with spaces:
 
 ```cpp
 static bool OpenInNotepad(const char *sFile)
 {
 	char sApplication[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
+	char sArguments[PATH_ARGUMENT_SIZE] = ""; //Has room for every path.
 	uint uId;
-	snprintf(sArguments, sizeof(sArguments), "\"%s\"", sFile);
-	return FindInstalledApplication("notepad", sApplication) && StartApplication(sApplication, sArguments, &uId) == PROCESS_EXITED;
+	return AddArgument(sArguments, sizeof(sArguments), sFile) && FindInstalledApplication("notepad", sApplication) && StartApplication(sApplication, sArguments, &uId) == PROCESS_EXITED;
 }
 ```
 
@@ -154,6 +167,7 @@ if(Input.Create() && Process.StartWithInput(sPath, "", Input.Id()) == PROCESS_EX
 | `PROCESS_NOT_FOUND` | 8 | There is no application with that id |
 | `PROCESS_NO_LIBRARY` | 9 | A [library](../Kernel/Libraries.md) that it uses is missing |
 | `PROCESS_WRONG_LIBRARY` | 10 | It was built with another version of a library |
+| `PROCESS_LONG_ARGUMENTS` | 11 | The arguments are longer than `PROCESS_MAX_ARGUMENTS` |
 
 `StartErrorText(uResult)` makes a text of it, to put after the name of the application: "needs the library CARDS.BXL, which is missing".
 

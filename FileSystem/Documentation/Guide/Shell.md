@@ -4,7 +4,10 @@ The shell is the command line of TediOS. It is an ordinary application, `SHELL.B
 it in a window.
 
 A line is one of the commands below, or starts the application with that name, with the rest as its arguments: `sha1 abc`. Capitals do not
-matter. Names with spaces go in double quotes: `copy "My file.txt" C:\Backup`.
+matter. Names with spaces go in double quotes: `copy "My file.txt" C:\Backup`. In quotes, `""` is one
+quote: `git commit -m "Say ""hi"""`.
+
+A line that is typed has at most 1,535 characters. In a file or from a pipe it can have any length, and an application gets up to 1 MB of arguments.
 
 ## Finding an application
 
@@ -152,7 +155,6 @@ There are no scripts otherwise: no `if`, no `goto`, and another `.sh` file can n
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `CONSOLE_CMD_SIZE` | 512 | The longest line |
 | `STARTUP_FILE` | `System\Startup.sh` | What runs at the start, on the disk that TediOS started from or else on `C:` |
 | `NO_STARTUP_FILE` | `NOSTARTUP` | The argument that leaves it out |
 | `ONE_COMMAND` | `/C ` | The argument to run one command |

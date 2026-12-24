@@ -19,9 +19,7 @@
 extern "C" int ApplicationMain(void)
 {
 	static HashCollider HashCol; //Not on the stack of the application, the threads use it.
-	unsigned char sText[APPLICATION_MAX_ARGUMENTS];
 	unsigned char sHash[41];
-	int iLength = 0;
 	uint uThreads = GetCpuCount();
 
 	const char *sArguments = GetArguments();
@@ -38,17 +36,19 @@ extern "C" int ApplicationMain(void)
 			sArguments++;
 		}
 	}
-	strcpy((char *)sText, sArguments);
-	if(!(iLength = strlen((char *)sText)))
+	const char *sText = sArguments;
+	if(!*sText)
 	{
 		printf("\nText: ");
-		if(!Keyboard::GetText((char *)sText, sizeof(sText) - 1, &iLength))
+		sText = Keyboard::GetLine();
+		if(!sText)
 		{
 			return 1;
 		}
 	}
 
-	SimpleSHA1(sText, iLength, sHash);
+	const int iLength = strlen(sText);
+	SimpleSHA1((const unsigned char *)sText, iLength, sHash);
 	printf("\nHash: [%s], Length: %d\n", sHash, iLength);
 
 	if(!HashCol.Initialize(sHash))

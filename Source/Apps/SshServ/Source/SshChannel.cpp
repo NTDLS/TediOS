@@ -44,7 +44,7 @@ SshChannel::SshChannel(SshSession *pSession, uint uNumber, uint uClientNumber, u
 	this->bCloseSent = false;
 	this->bStop = false;
 	this->uThread = 0;
-	this->sCommand[0] = '\0';
+	this->sArguments = NULL;
 	this->bTerminal = false;
 	this->uProcessId = 0;
 	this->uColumns = MIN_COLUMNS;
@@ -72,6 +72,7 @@ SshChannel::~SshChannel(void)
 		}
 	}
 	free(this->pInput);
+	free(this->sArguments);
 }
 
 void SshChannel::Stop(void)
@@ -192,7 +193,7 @@ void SshChannel::OnClose(void)
 void SshChannel::OnRequest(SshReader *pReader)
 {
 	char sType[64];
-	char sText[CHANNEL_COMMAND];
+	char sText[64];
 	pReader->Text(sType, sizeof(sType));
 	const bool bAnswer = pReader->Byte() != 0;
 	bool bGood = false;
@@ -219,7 +220,9 @@ void SshChannel::OnRequest(SshReader *pReader)
 	}
 	else if(strcmp(sType, "exec") == 0 && !this->uThread)
 	{
-		bGood = pReader->Text(sText, sizeof(sText)) && this->StartApplication(sText);
+		char *sCommand = pReader->TakeText();
+		bGood = sCommand && this->StartApplication(sCommand);
+		free(sCommand);
 	}
 	else if(strcmp(sType, "subsystem") == 0 && !this->uThread)
 	{
@@ -325,7 +328,17 @@ void SshChannel::SendWindow(uint uMore)
 
 bool SshChannel::StartApplication(const char *sCommand)
 {
-	strcpy(this->sCommand, sCommand);
+	if(*sCommand)
+	{
+		const uint uSize = strlen(sCommand) + 4;
+		free(this->sArguments); //If the thread could not be started before.
+		this->sArguments = (char *)malloc(uSize);
+		if(!this->sArguments)
+		{
+			return false;
+		}
+		snprintf(this->sArguments, uSize, "/C %s", sCommand);
+	}
 	this->pSession->Log("%s%s%s", *sCommand ? "runs: " : this->bTerminal ? "starts a shell" : "asks for a shell without a terminal",
 		sCommand, (*sCommand && this->bTerminal) ? " (on a terminal)" : "");
 	return CreateThread(&SshChannel::ThreadProc, this, &this->uThread);
@@ -359,16 +372,14 @@ int SshChannel::ThreadProc(void *pArgument)
 void SshChannel::RunCommand(void)
 {
 	char sPath[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
-	if(!this->sCommand[0])
+	if(!this->sArguments)
 	{
 		this->SendError("A shell of TediOS needs a terminal: use ssh -t, or give it a command.\r\n");
 		this->Finish(EXIT_NOT_STARTED);
 		return;
 	}
 	PipedProcess Process;
-	snprintf(sArguments, sizeof(sArguments), "/C %s", this->sCommand);
-	if(!FindInstalledApplication("SHELL", sPath) || Process.Start(sPath, sArguments) != PROCESS_EXITED)
+	if(!FindInstalledApplication("SHELL", sPath) || Process.Start(sPath, this->sArguments) != PROCESS_EXITED)
 	{
 		this->SendError("The shell could not be started.\r\n");
 		this->Finish(EXIT_NOT_STARTED);
@@ -464,9 +475,7 @@ void SshChannel::LogChange(const char *sWhat, const char *sPath)
 void SshChannel::RunTerminal(void)
 {
 	char sPath[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
 	TerminalScreen *pScreen = new TerminalScreen(this); //Too large for the stack.
-	snprintf(sArguments, sizeof(sArguments), "%s%s", this->sCommand[0] ? "/C " : "NOSTARTUP", this->sCommand);
 
 	//The console is as large as the terminal, but applications expect some size, and there is a limit to all of it together.
 	SYSCONSOLESTART Options;
@@ -479,7 +488,7 @@ void SshChannel::RunTerminal(void)
 
 	uint uId = 0;
 	if(!pScreen->SetSize(this->uColumns, this->uRows) || !FindInstalledApplication("SHELL", sPath)
-		|| HostedConsole::Start(sPath, sArguments, &uId, &Options) != PROCESS_EXITED)
+		|| HostedConsole::Start(sPath, this->sArguments ? this->sArguments : "NOSTARTUP", &uId, &Options) != PROCESS_EXITED)
 	{
 		this->SendError("The shell could not be started.\r\n");
 		this->Finish(EXIT_NOT_STARTED);

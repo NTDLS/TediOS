@@ -25,7 +25,7 @@
 #define MAX_FILES			64		//Names on the command line, each can be a pattern.
 
 static uint guOptions;
-static char gsText[APPLICATION_MAX_ARGUMENTS];
+static char *gsText = NULL;
 static uint guFound;
 static bool gbFailed;
 
@@ -159,10 +159,8 @@ static bool ReadOption(const char *sWord)
 
 extern "C" int ApplicationMain(void)
 {
-	static char sFiles[MAX_FILES][APPLICATION_MAX_ARGUMENTS];
-	char sWord[APPLICATION_MAX_ARGUMENTS];
+	char *sFiles[MAX_FILES];
 	uint uFiles = 0;
-	bool bText = false;
 	const char *sArguments = GetArguments();
 	if(!IsOutputPiped())
 	{
@@ -170,30 +168,40 @@ extern "C" int ApplicationMain(void)
 	}
 	for(;;)
 	{
-		while(*sArguments == ' ')
+		while(*sArguments == ' ' || *sArguments == '\t')
 		{
 			sArguments++;
 		}
 		const bool bQuoted = *sArguments == '"';	//Find "/I" looks for that.
-		if(!NextArgument(&sArguments, sWord, sizeof(sWord)))
+		if(!*sArguments)
 		{
 			break;
 		}
+		char *sWord = TakeArgument(&sArguments);
+		if(!sWord)
+		{
+			printf("There is not enough memory.\n");
+			return 2;
+		}
 		if(!bQuoted && ReadOption(sWord))
 		{
-			continue;
+			free(sWord);
 		}
-		if(!bText)
+		else if(!gsText)
 		{
-			strcpy(gsText, sWord);
-			bText = true;
+			gsText = sWord;
 		}
 		else if(uFiles < MAX_FILES)
 		{
-			strcpy(sFiles[uFiles++], sWord);
+			sFiles[uFiles++] = sWord;
+		}
+		else
+		{
+			printf("At most %u names of files can be given.\n", MAX_FILES);
+			return 2;
 		}
 	}
-	if(!bText || (!uFiles && !HasPipeInput()))
+	if(!gsText || (!uFiles && !HasPipeInput()))
 	{
 		printf("Usage: find \"text\" <files> [/I] [/V] [/N] [/C], or: command | find \"text\"\n"
 			"/I ignores capitals, /V displays the lines without the text, /N also their numbers,\n/C only how many there are.\n");

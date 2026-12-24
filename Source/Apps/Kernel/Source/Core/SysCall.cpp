@@ -216,11 +216,23 @@ static bool DrawGraphics(struct regs *r, uintptr_t uAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void RequireText(struct regs *r, uintptr_t uAddress)
+//Returns the length of the text, or uMaxLength if it is longer: then the rest is not checked.
+static uint RequireText(struct regs *r, uintptr_t uAddress, uint uMaxLength = 0xFFFFFFFFu)
 {
-	do {
-		RequireInput(r, uAddress, 1);
-	} while(*(const char *)uAddress++);
+	uint uLength = 0;
+	for(;;)
+	{
+		//As much of it as is in the same page. The check has to walk the page tables.
+		const uint uPart = MEMORY_PAGE_SIZE - ((uAddress + uLength) % MEMORY_PAGE_SIZE);
+		RequireInput(r, uAddress + uLength, uPart);
+		for(const uint uEnd = uLength + uPart; uLength < uEnd; uLength++)
+		{
+			if(uLength == uMaxLength || !((const char *)uAddress)[uLength])
+			{
+				return uLength;
+			}
+		}
+	}
 }
 
 static bool ReadDiskBlocks(struct regs *r, const char *sPath, uint uBlock, uint uCount, uintptr_t uOut)
@@ -267,17 +279,13 @@ static bool MoveDiskBlocks(struct regs *r, const char *sPath, uintptr_t uAddress
 }
 
 //The system calls that start a process. The texts are copied first: another thread of the process can change them or free their memory, and it
-//	may only crash for that where nothing is allocated or half done.
-static uint StartProcess(struct regs *r)
+//	may only crash for that where nothing is half done, and where the thread has what is allocated.
+static uint StartProcess(struct regs *r, const char *sArguments)
 {
 	char sPath[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
 	RequireText(r, r->rsi);
-	RequireText(r, r->rdx);
 	strncpy(sPath, (const char *)r->rsi, sizeof(sPath) - 1);
 	sPath[sizeof(sPath) - 1] = '\0';
-	strncpy(sArguments, (const char *)r->rdx, sizeof(sArguments) - 1);
-	sArguments[sizeof(sArguments) - 1] = '\0';
 
 	if(r->rax == SYS_PROCESS_RUN)
 	{
@@ -300,6 +308,29 @@ static uint StartProcess(struct regs *r)
 		memcpy(&Options, (const void *)r->r8, sizeof(SYSCONSOLESTART));
 	}
 	return StartApplication(sPath, sArguments, (uint *)r->r10, bHosted, bOptions ? &Options : NULL);
+}
+
+//The same, with a copy of the arguments.
+static uint StartProcess(struct regs *r)
+{
+	const uint uLength = RequireText(r, r->rdx, PROCESS_MAX_ARGUMENTS);
+	if(uLength >= PROCESS_MAX_ARGUMENTS)
+	{
+		return PROCESS_LONG_ARGUMENTS;
+	}
+	THREAD *pThread = Scheduler::Current();
+	char *sArguments = (char *)malloc(uLength + 1);
+	if(!sArguments)
+	{
+		return PROCESS_NO_MEMORY;
+	}
+	pThread->pCallMemory = sArguments;
+	memcpy(sArguments, (const void *)r->rdx, uLength);
+	sArguments[uLength] = '\0';
+	const uint uResult = StartProcess(r, sArguments);
+	pThread->pCallMemory = NULL;
+	free(sArguments);
+	return uResult;
 }
 
 static uint CreateWindow(struct regs *r, uintptr_t uAddress)
@@ -885,7 +916,7 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_PROCESS_GETARGUMENTS:
 			RequireOutput(r, uP1, uP2);
-			GetProcessArguments((char *)uP1, uP2);
+			uResult = GetProcessArguments((char *)uP1, uP2);
 			break;
 		case SYS_ENV_GET:
 			RequireText(r, uP1);

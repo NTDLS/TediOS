@@ -35,30 +35,15 @@ extern "C" const char *GetRunPath(void)
 	return sPath;
 }
 
-//Puts a word behind the arguments, in quotes if it has a space. False if there is no room, or if it has a quote itself.
-static bool AddArgument(char *sArguments, const char *sWord)
-{
-	const bool bQuotes = !*sWord || strchr(sWord, ' ');
-	const size_t uLength = strlen(sArguments);
-	const size_t uRoom = APPLICATION_MAX_ARGUMENTS - uLength;
-	const int iAdded = sniprintf(sArguments + uLength, uRoom, bQuotes ? "%s\"%s\"" : "%s%s", uLength > 0 ? " " : "", sWord);
-	return !strchr(sWord, '"') && iAdded < (int)uRoom;
-}
-
 //Runs the application at sPath and deletes it. Returns its exit code. The first argument is the name of the source.
 extern "C" int RunOutput(const char *sPath, int iCount, char **psArguments)
 {
 	char sFullPath[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS] = "";
-	bool bValid = true;
-	for(int iArgument = 1; iArgument < iCount; iArgument++)
-	{
-		bValid = bValid && AddArgument(sArguments, psArguments[iArgument]);
-	}
+	char *sArguments = JoinArguments(iCount > 1 ? iCount - 1 : 0, psArguments + 1);
 	int iExitCode = 1;
-	if(!bValid)
+	if(!sArguments)
 	{
-		fprintf(stderr, "tcc: the arguments are too long, or one has a quote in it\n");
+		fprintf(stderr, "tcc: there is not enough memory\n");
 	}
 	else if(Newlib::GetPath(sPath, sFullPath))
 	{

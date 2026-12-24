@@ -39,7 +39,7 @@ private:
 		volatile STATE State;
 		char sName[TASK_NAME_SIZE];
 		char sPath[APPLICATION_MAX_PATH];
-		char sArguments[APPLICATION_MAX_ARGUMENTS];
+		char *sArguments;					//Allocated, while State is STATE_RUNNING.
 		char sDirectory[APPLICATION_MAX_PATH];
 		uint uTimeout;
 		uint uThread;

@@ -782,6 +782,10 @@ void Scheduler::FreeThread(THREAD *pThread)
 		BSOD("A thread was freed while it could still run.");
 	}
 
+	if(pThread->pCallMemory)
+	{
+		free(pThread->pCallMemory); //It crashed in a system call.
+	}
 	free(pThread->pStack);
 	free(pThread);
 }

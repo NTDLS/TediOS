@@ -36,7 +36,8 @@ static void List(const char *sDirectory)
 extern "C" int ApplicationMain(void)
 {
 	char sPath[APPLICATION_MAX_PATH];
-	if(!FullPath(GetArguments(), sPath))
+	char sName[APPLICATION_MAX_PATH];
+	if(!GetFileArgument(sName) || !FullPath(sName, sPath))
 	{
 		return 1;
 	}

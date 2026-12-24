@@ -49,11 +49,18 @@ class Taskbar;
 
 //What a .lnk file says. Only the application is needed.
 struct Shortcut {
+	Shortcut(void) : sArguments(NULL) { }
+	~Shortcut(void) { free(this->sArguments); }
+
 	char sName[FILE_MAX_NAME];				//name: what is displayed, "" for the name of the file.
 	char sApplication[APPLICATION_MAX_PATH];	//program: a name found like the shell finds it, or a path.
-	char sArguments[APPLICATION_MAX_ARGUMENTS];	//arguments
+	char *sArguments;						//arguments, allocated
 	char sDirectory[APPLICATION_MAX_PATH];	//folder: the current directory of the application, "" for Desktop's.
 	char sIcon[APPLICATION_MAX_PATH];		//icon: the name of an icon of System\Icons, or the path of a PNG file.
+
+private:
+	Shortcut(const Shortcut &);
+	Shortcut &operator=(const Shortcut &);
 };
 
 #define ENTRY_SHORTCUT		0

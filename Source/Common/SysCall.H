@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			48
+#define SYSCALL_VERSION			49
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -187,7 +187,8 @@ enum SYSCALLNUMBER {
 	//Processes:
 	SYS_PROCESS_RUN,			//(const char *sPath, const char *sArguments, int *pExitCode, uint uInputId) -> PROCESSRESULT, returns
 								//	when the process exits. The id is of SYS_INPUT_CREATE, INPUT_OWN or INPUT_NONE.
-	SYS_PROCESS_GETARGUMENTS,	//(char *sOut, uint uMaxSize), the text that SYS_PROCESS_RUN was called with
+	SYS_PROCESS_GETARGUMENTS,	//(char *sOut, uint uMaxSize) -> the length of the text that SYS_PROCESS_RUN was called with, also if
+								//	it did not fit
 	SYS_PROCESS_GETPATH,		//(char *sOut, uint uMaxSize), the file of the process, like "C:\APPS\FILEMAN.BXE".
 	SYS_PROCESS_GETDIRECTORY,	//(char *sOut, uint uMaxSize), the current directory, like "C:\Folder". Empty if it has none.
 	SYS_PROCESS_SETDIRECTORY,	//(const char *sPath) -> bool, a complete path of a directory that exists.
@@ -344,7 +345,7 @@ enum SYSCALLNUMBER {
 #define APPLICATION_EXTENSION	".BXE" //Binary executable: the applications of TediOS.
 #define LIBRARY_EXTENSION		".BXL" //Binary executable library.
 #define LIBRARY_DIRECTORY		"System\\Libraries"
-#define APPLICATION_MAX_ARGUMENTS	512	//Including the terminating null.
+#define PROCESS_MAX_ARGUMENTS	(1024 * 1024)	//Including the terminating null. Too much for a stack: GetArguments() returns as much as there is.
 #define APPLICATION_MAX_PATH	512	//Including the terminating null, for paths and the current directory.
 #define ENV_MAX_SIZE			2048	//All the variables of a process together, as "NAME=value" and a null for each.
 #define ENV_MAX_NAME			32		//Including the terminating null.
@@ -363,7 +364,8 @@ enum PROCESSRESULT {
 	PROCESS_RUNNING,			//SYS_PROCESS_WAIT: it has not ended yet.
 	PROCESS_NOT_FOUND,			//SYS_PROCESS_WAIT and SYS_PROCESS_KILL: there is no process with that id.
 	PROCESS_NO_LIBRARY,			//A library that it uses is missing, see SYS_LIBRARY_GETFAILED.
-	PROCESS_WRONG_LIBRARY		//It was built with another version of a library, or the library is damaged.
+	PROCESS_WRONG_LIBRARY,		//It was built with another version of a library, or the library is damaged.
+	PROCESS_LONG_ARGUMENTS		//They are longer than PROCESS_MAX_ARGUMENTS.
 };
 
 enum WAITONRESULT {

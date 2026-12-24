@@ -14,7 +14,7 @@
 //Returns a PROCESSRESULT when the process exits. What its ApplicationMain() returned is in *pExitCode.
 //	It has the same input as this process, if there is one, or that of a ProcessInput: see PipedProcess.h.
 uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode = NULL, uint uInputId = INPUT_OWN);
-const char *GetArguments(void);								//What was typed after the name of this application.
+const char *GetArguments(void);								//What was typed after the name of this application, as one text.
 
 //Starts a process that runs at the same time, on a console of its own. Returns PROCESS_EXITED and its id if it
 //	started, see SYS_PROCESS_START, WAIT, KILL, DISPLAY and LIST.
@@ -46,9 +46,23 @@ bool GetEnv(const char *sName, char *sOut, uint uMaxSize);	//False if there is n
 bool SetEnv(const char *sName, const char *sValue);			//False if the name is not valid, or there is no room.
 bool GetEnvAt(uint uIndex, char *sOut, uint uMaxSize);		//"NAME=value" of each, by index. False after the last.
 
-//Takes the next word of the arguments, or the text between double quotes, and moves *sArguments past it. False if there is none.
-//	A word that does not fit in uMaxSize characters is cut off.
+//The arguments of an application are one text, of any length up to PROCESS_MAX_ARGUMENTS. Words are separated by spaces or tabs. A word in double quotes
+//	can contain spaces, and "" in there is one quote: "say ""hi""" is the word say "hi".
+
+//Takes the next word of the arguments, and moves *sArguments past it. False if there is none. A word that does not fit in uMaxSize characters
+//	is cut off: for a path, APPLICATION_MAX_PATH is enough. TakeArgument() is for words of any length.
 bool NextArgument(const char **sArguments, char *sOut, uint uMaxSize);
+char *TakeArgument(const char **sArguments);	//The same, for free(). NULL if there is none, or not enough memory.
+
+//The other way around: adds a word to the arguments for another application, with quotes if it needs them. False if it does not fit, then
+//	nothing was added. An empty sArguments with PATH_ARGUMENT_SIZE has room for every path.
+#define PATH_ARGUMENT_SIZE	(2 * APPLICATION_MAX_PATH + 2)
+bool AddArgument(char *sArguments, uint uMaxSize, const char *sWord);
+char *JoinArguments(uint uCount, const char *const *psWords);	//All of them in one text, for free(). NULL if there is not enough memory.
+
+//The only argument of an application that opens a file: a path, which can have spaces without quotes too. Empty if there is none. False if it
+//	is too long, and cut off. sOut must have room for APPLICATION_MAX_PATH characters.
+bool GetFileArgument(char *sOut);
 
 //Finds an application: sName as a path, or the name in the current directory and then in each directory of PATH, separated by
 //	";". APPLICATION_EXTENSION (".BXE") is added if the name has no extension. sOut must have room for APPLICATION_MAX_PATH characters.

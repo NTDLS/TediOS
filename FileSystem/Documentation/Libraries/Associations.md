@@ -96,9 +96,9 @@ private:
 
 	void Start(const char *sApplication, const char *sFile)
 	{
-		char sArguments[APPLICATION_MAX_ARGUMENTS];
+		char sArguments[PATH_ARGUMENT_SIZE] = "";
 		uint uId;
-		snprintf(sArguments, sizeof(sArguments), "\"%s\"", sFile);
+		(void)AddArgument(sArguments, sizeof(sArguments), sFile);
 		if(StartApplication(sApplication, sArguments, &uId) != PROCESS_EXITED)
 		{
 			MessageBox::Show(this, "It could not be started.", "Files", MB_OK, ICON_ERROR);

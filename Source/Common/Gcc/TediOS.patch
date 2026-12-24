@@ -213,7 +213,7 @@
  		;;
 --- /dev/null
 +++ b/libiberty/pex-tedios.c
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,133 @@
 +/* Utilities to execute a program in a subprocess (possibly linked by pipes
 +   with other subprocesses), and wait for it.  TediOS specialization.
 +   Copyright (C) 1996-2025 Free Software Foundation, Inc.
@@ -234,9 +234,8 @@
 +write to the Free Software Foundation, Inc., 51 Franklin Street - Fifth
 +Floor, Boston, MA 02110-1301, USA.  */
 +
-+/* TediOS has no fork(), and a process gets 512 bytes of arguments.  So a
-+   process runs until its end when it is started, and longer arguments go to a
-+   file: everything that GCC starts reads "@file".  */
++/* TediOS has no fork().  So a process runs until its end when it is
++   started.  */
 +
 +#include "config.h"
 +#include "libiberty.h"
@@ -302,37 +301,6 @@
 +  return close (fd);
 +}
 +
-+/* Runs it with the arguments in a file.  */
-+
-+static int
-+spawn_with_file (int flags, const char *executable, char * const * argv)
-+{
-+  char *name = make_temp_file (".rsp");
-+  char *option = concat ("@", name, NULL);
-+  char *file_argv[3];
-+  int code = -1;
-+  FILE *file = fopen (name, "w");
-+
-+  if (file)
-+    {
-+      int failed = writeargv (argv + 1, file);
-+      if (fclose (file) == 0 && !failed)
-+	{
-+	  file_argv[0] = argv[0];
-+	  file_argv[1] = option;
-+	  file_argv[2] = NULL;
-+	  code = ((flags & PEX_SEARCH) ? spawnvp : spawnv)
-+	    (P_WAIT, executable, file_argv);
-+	}
-+    }
-+  int error = errno;
-+  unlink (name);
-+  free (name);
-+  free (option);
-+  errno = error;
-+  return code;
-+}
-+
 +static pid_t
 +pex_tedios_exec_child (struct pex_obj *obj, int flags, const char *executable,
 +		       char * const * argv, char * const * env,
@@ -353,8 +321,6 @@
 +    }
 +
 +  code = ((flags & PEX_SEARCH) ? spawnvp : spawnv) (P_WAIT, executable, argv);
-+  if (code == -1 && errno == E2BIG)
-+    code = spawn_with_file (flags, executable, argv);
 +  if (code == -1)
 +    {
 +      *err = errno;

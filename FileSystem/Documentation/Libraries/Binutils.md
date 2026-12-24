@@ -43,7 +43,7 @@ In `\System\Development`. The build makes them, they are not in git.
 | `link.ld` | The linker script |
 | `libgcc.a` | Functions that code of GCC calls. Only needed when `ld` does not find one |
 
-`@file` stands for what is in that file. Commands are 512 bytes at most, so a long one needs it. The paths in the two files are on the current disk. Put your own
+`@file` stands for what is in that file. The paths in the two files are on the current disk. Put your own
 objects before them: `ld` only takes a library that something before it uses.
 
 ## The same as on the PC

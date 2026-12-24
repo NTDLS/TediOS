@@ -100,6 +100,7 @@ public:
 	const byte *Bytes(uint uBytes);				//NULL if there are not so many.
 	const byte *String(uint *pBytes);			//Never NULL, but 0 bytes if it is bad.
 	bool Text(char *sOut, uint uMaxSize);		//A string as text. False if it is cut off, or there is a zero in it.
+	char *TakeText(void);						//The same of any length, for free(). NULL if it is bad, has a zero in it, or without memory.
 	bool Is(const char *sText);					//Reads a string, and compares it.
 
 	const byte *pData;

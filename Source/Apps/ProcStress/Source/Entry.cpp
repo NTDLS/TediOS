@@ -5,7 +5,7 @@
 /*
     Starts and ends processes in every way there is, from many threads at once, and checks what comes back:
         ProcStress [seconds] [threads] [nowindows]      20 seconds and 8 threads if they are not given.
-    It covers running, starting, killing and crashing processes, pipes, hosted consoles, CTRL+C, threads, the environment and the current
+    It covers running, starting, arguments, killing and crashing processes, pipes, hosted consoles, CTRL+C, threads, the environment and the current
         directory, and on a desktop also windows, unless there is "nowindows": those take the keys, also CTRL+C. At the end, no process and no memory may be left over.
     The processes it starts are itself, with "child" and what to do as the arguments.
 */
@@ -24,6 +24,7 @@
 #define CTRLC_EXIT_CODE		77
 #define MAX_LISTED			256
 #define PIPE_LINES			400
+#define MAX_WORDS			10		//In the arguments of a process.
 #define OWN_HEAP			(16 * 1024 * 1024)
 #define MAX_LEAK			(256 * 1024) //Of the memory of the system: other processes and the network also use some.
 
@@ -123,6 +124,38 @@ static int WindowThread(void *pArgument)
 	return 0;
 }
 
+//One of the words that TestArguments() gives to a process. Both sides make it from the same seed. It has spaces and quotes, and can be empty.
+static char *MakeWord(uint *pSeed)
+{
+	static const char sLetters[] = "ab \"\\\t%|>/x";
+	const uint uKind = Random(pSeed) % 16;
+	const uint uLength = Random(pSeed) % (uKind == 0 ? 60000 : uKind < 4 ? 1200 : 12);
+	char *sWord = (char *)malloc(uLength + 1);
+	for(uint uChar = 0; sWord && uChar <= uLength; uChar++)
+	{
+		sWord[uChar] = (uChar < uLength) ? sLetters[Random(pSeed) % (sizeof(sLetters) - 1)] : '\0';
+	}
+	return sWord;
+}
+
+//Checks its arguments: a seed, and then MAX_WORDS words. Returns 0, or the number of the first wrong one.
+static int CheckWords(uint uSeed, const char *sArguments)
+{
+	for(uint uWord = 1; uWord <= MAX_WORDS; uWord++)
+	{
+		char *sExpected = MakeWord(&uSeed);
+		char *sGot = TakeArgument(&sArguments);
+		const bool bSame = sExpected && sGot && strcmp(sExpected, sGot) == 0;
+		free(sExpected);
+		free(sGot);
+		if(!bSame)
+		{
+			return (int)uWord;
+		}
+	}
+	return *sArguments ? (int)MAX_WORDS + 1 : 0;
+}
+
 static int Child(const char *sArguments)
 {
 	char sWhat[32], sNumber[32];
@@ -130,6 +163,10 @@ static int Child(const char *sArguments)
 	(void)NextArgument(&sArguments, sWhat, sizeof(sWhat));
 	const uint uNumber = NextArgument(&sArguments, sNumber, sizeof(sNumber)) ? (uint)atoi(sNumber) : 0;
 
+	if(!strcmp(sWhat, "words"))
+	{
+		return CheckWords(uNumber, sArguments);
+	}
 	if(!strcmp(sWhat, "exit"))
 	{
 		return (int)uNumber;
@@ -201,7 +238,9 @@ static int Child(const char *sArguments)
 	}
 	if(!strcmp(sWhat, "crash"))
 	{
-		switch(uNumber % 4)
+		static char Large[100000];
+		memset(Large, 'x', sizeof(Large) - 1);
+		switch(uNumber % 6)
 		{
 			case 0:
 				*(volatile uint *)16 = 1;
@@ -211,6 +250,12 @@ static int Child(const char *sArguments)
 				break;
 			case 2:
 				GetRandomBytes((void *)(PROCESS_HEAP_LIMIT - 4096), 64);
+				break;
+			case 3: //The kernel has a copy of the arguments, and then the path is not there.
+				(void)RunApplication((const char *)0x1000, Large);
+				break;
+			case 4: //Arguments that end where the memory ends.
+				(void)RunApplication(gPath, (const char *)0x1000);
 				break;
 			default:
 				Abort("This is a test");
@@ -276,6 +321,37 @@ static bool TestRun(uint uRandom)
 		return Fail("run, result", PROCESS_EXITED, uResult);
 	}
 	return iExitCode == (int)(uRandom % 1000) || Fail("run, exit code", uRandom % 1000, (uint)iExitCode);
+}
+
+static bool TestArguments(uint uRandom)
+{
+	char sSeed[16];
+	char *psWords[3 + MAX_WORDS] = { (char *)"child", (char *)"words", sSeed };
+	uint uSeed = uRandom & 0x7FFFFFFF;
+	uint uResult = PROCESS_NO_MEMORY;
+	int iExitCode = -1;
+	bool bMemory = true;
+	snprintf(sSeed, sizeof(sSeed), "%u", uSeed);
+	for(uint uWord = 0; uWord < MAX_WORDS; uWord++)
+	{
+		psWords[3 + uWord] = MakeWord(&uSeed);
+		bMemory = bMemory && psWords[3 + uWord];
+	}
+	char *sArguments = bMemory ? JoinArguments(3 + MAX_WORDS, psWords) : NULL;
+	if(sArguments)
+	{
+		uResult = RunApplication(gPath, sArguments, &iExitCode);
+	}
+	free(sArguments);
+	for(uint uWord = 0; uWord < MAX_WORDS; uWord++)
+	{
+		free(psWords[3 + uWord]);
+	}
+	if(uResult != PROCESS_EXITED)
+	{
+		return Fail("arguments, result", PROCESS_EXITED, uResult);
+	}
+	return iExitCode == 0 || Fail("arguments, wrong word", 0, (uint)iExitCode);
 }
 
 static bool TestCrash(uint uRandom)
@@ -711,6 +787,7 @@ static bool TestWindow(uint uRandom)
 
 static TEST gTests[] = {
 	{ "Run a process", TestRun, 0, 0 },
+	{ "Arguments", TestArguments, 0, 0 },
 	{ "Crash", TestCrash, 0, 0 },
 	{ "Read a pipe", TestPipe, 0, 0 },
 	{ "Write an input", TestInput, 0, 0 },

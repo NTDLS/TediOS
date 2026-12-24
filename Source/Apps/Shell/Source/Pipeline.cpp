@@ -37,6 +37,24 @@ Pipeline::Pipeline(FileCommands *pFiles)
 	this->sOutput[0] = '\0';
 	this->bAppend = false;
 	this->bDiscard = false;
+	for(uint uStage = 0; uStage < PIPELINE_STAGES; uStage++)
+	{
+		this->Stages[uStage].sCommand = NULL;
+	}
+}
+
+Pipeline::~Pipeline(void)
+{
+	for(uint uStage = 0; uStage < PIPELINE_STAGES; uStage++)
+	{
+		free(this->Stages[uStage].sCommand);
+	}
+}
+
+static bool FailMemory(void)
+{
+	printf("\nThere is not enough memory for the command.");
+	return false;
 }
 
 bool Pipeline::IsNeeded(const char *sLine)
@@ -64,7 +82,11 @@ bool Pipeline::AddStage(const char *sText)
 		return false;
 	}
 	STAGE *pStage = &this->Stages[this->uStages];
-	CommandShell::ExpandVariables(sText, pStage->sCommand, sizeof(pStage->sCommand));
+	pStage->sCommand = CommandShell::ExpandVariables(sText);
+	if(!pStage->sCommand)
+	{
+		return FailMemory();
+	}
 	if(Trim(pStage->sCommand) == 0)
 	{
 		printf("\nThere is no command %s.", this->uStages ? "after the |" : "for that");
@@ -81,39 +103,43 @@ bool Pipeline::Prepare(STAGE *pStage)
 	pStage->bShell = CommandShell::IsShellCommand(pStage->sCommand);
 	if(pStage->bShell)
 	{
-		if(strlen(pStage->sCommand) + strlen(RAW_COMMAND) >= sizeof(pStage->sArguments))
+		const uint uSize = strlen(RAW_COMMAND) + strlen(pStage->sCommand) + 1;
+		char *sRaw = (char *)malloc(uSize);
+		if(!sRaw)
 		{
-			printf("\nThe command is too long.");
-			return false;
+			return FailMemory();
 		}
+		snprintf(sRaw, uSize, "%s%s", RAW_COMMAND, pStage->sCommand);
+		free(pStage->sCommand);
+		pStage->sCommand = sRaw;
+		pStage->sArguments = sRaw;
 		strcpy(pStage->sPath, GetApplicationPath());
-		strcpy(pStage->sArguments, RAW_COMMAND);
-		strcat(pStage->sArguments, pStage->sCommand);
 		return true;
 	}
-	const char *sArguments;
-	if(!this->pFiles->FindInCommand(pStage->sCommand, pStage->sPath, &sArguments))
+	if(!this->pFiles->FindInCommand(pStage->sCommand, pStage->sPath, &pStage->sArguments))
 	{
 		printf(" - [%s] is an unknown command.", pStage->sCommand);
 		return false;
 	}
-	strcpy(pStage->sArguments, sArguments);
 	return true;
 }
 
 //The name after "<" or ">", which can be between quotes.
 bool Pipeline::ReadFileName(const char **ppPos, char *sOut)
 {
-	char sWord[CONSOLE_CMD_SIZE + 1];
-	char sName[CONSOLE_CMD_SIZE + 1];
 	const char *sPos = *ppPos;
+	char *sWord = (char *)malloc(strlen(sPos) + 1);
+	if(!sWord)
+	{
+		return FailMemory();
+	}
 	bool bQuotes = false;
 	uint uLength = 0;
 	while(*sPos == ' ' || *sPos == '\t')
 	{
 		sPos++;
 	}
-	while(*sPos && uLength < sizeof(sWord) - 1 && (bQuotes || !(*sPos == ' ' || *sPos == '\t' || *sPos == '|' || *sPos == '<' || *sPos == '>')))
+	while(*sPos && (bQuotes || !(*sPos == ' ' || *sPos == '\t' || *sPos == '|' || *sPos == '<' || *sPos == '>')))
 	{
 		if(*sPos == '"')
 		{
@@ -126,24 +152,38 @@ bool Pipeline::ReadFileName(const char **ppPos, char *sOut)
 	}
 	sWord[uLength] = '\0';
 	*ppPos = sPos;
-	CommandShell::ExpandVariables(sWord, sName, sizeof(sName));
-	if(!sName[0])
+	char *sName = CommandShell::ExpandVariables(sWord);
+	free(sWord);
+	if(!sName)
 	{
-		printf("\nThe name of a file is missing.");
-		return false;
+		return FailMemory();
 	}
-	if(!FullPath(sName, sOut))
+	const bool bName = sName[0] != '\0';
+	const bool bGood = bName && FullPath(sName, sOut);
+	free(sName);
+	if(!bGood)
 	{
-		printf("\nThe path is too long.");
-		return false;
+		printf(bName ? "\nThe path is too long." : "\nThe name of a file is missing.");
 	}
-	return true;
+	return bGood;
 }
 
 //Splits the line before the variables are replaced, so that their values can not add a "|" or a ">".
 bool Pipeline::Parse(const char *sLine)
 {
-	char sText[CONSOLE_CMD_SIZE + 1];
+	char *sText = (char *)malloc(strlen(sLine) + 1);
+	if(!sText)
+	{
+		return FailMemory();
+	}
+	const bool bGood = this->ParseText(sLine, sText);
+	free(sText);
+	return bGood;
+}
+
+//sText has room for the whole line, one stage after the other is put together in it.
+bool Pipeline::ParseText(const char *sLine, char *sText)
+{
 	uint uLength = 0;
 	bool bQuotes = false;
 	for(;;)
@@ -203,10 +243,7 @@ bool Pipeline::Parse(const char *sLine)
 		}
 		else{
 			bQuotes = (cChar == '"') ? !bQuotes : bQuotes;
-			if(uLength < sizeof(sText) - 1)
-			{
-				sText[uLength++] = cChar;
-			}
+			sText[uLength++] = cChar;
 			sLine++;
 		}
 	}

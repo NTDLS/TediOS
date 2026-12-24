@@ -92,40 +92,11 @@ bool FileCommands::FullPath(const char *sPath, char *sOut)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Copies the next word of the command to sOut. A word with spaces can be placed between quotes.
+//Copies the next word of the command to sOut, with the same rules as for the arguments of an application.
 bool FileCommands::NextWord(const char **sText, char *sOut)
 {
-	const char *sPos = *sText;
-	uint uLength = 0;
-
-	while(*sPos == ' ' || *sPos == '\t')
-	{
-		sPos++;
-	}
-
-	const bool bQuoted = (*sPos == '"');
-	if(bQuoted)
-	{
-		sPos++;
-	}
-
-	while(*sPos != '\0' && (bQuoted ? *sPos != '"' : (*sPos != ' ' && *sPos != '\t')))
-	{
-		if(uLength < MAX_PATH_SIZE - 1)
-		{
-			sOut[uLength++] = *sPos;
-		}
-		sPos++;
-	}
-	sOut[uLength] = '\0';
-
-	if(bQuoted && *sPos == '"')
-	{
-		sPos++;
-	}
-
-	*sText = sPos;
-	return uLength > 0;
+	sOut[0] = '\0';
+	return NextArgument(sText, sOut, MAX_PATH_SIZE) && sOut[0];
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -877,28 +848,28 @@ void FileCommands::Write(void)
 		return;
 	}
 
-	char sLine[515];
-	int iLength = 0;
-
 	const bool bInput = HasPipeInput();
 	if(!bInput)
 	{
 		printf("\nType the text, and an empty line or Ctrl+C to stop.\n");
 	}
 
-	while(Keyboard::GetText(sLine, sizeof(sLine) - 3, &iLength) && (iLength > 0 || bInput))
+	uint uLength;
+	char *sLine;
+	while((sLine = Keyboard::GetLine(&uLength)) != NULL && (uLength > 0 || bInput))
 	{
 		if(!bInput)
 		{
 			printf("\n");
 		}
-		strcpy(sLine + iLength, "\r\n");
-		if(Output.Write(sLine, iLength + 2) != (uint)iLength + 2)
+		if((uLength && Output.Write(sLine, uLength) != uLength) || Output.Write("\r\n", 2) != 2)
 		{
 			this->PrintError(sPath);
 			break;
 		}
+		free(sLine);
 	}
+	free(sLine); //After an error, or the empty line.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

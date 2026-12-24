@@ -307,17 +307,28 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	Scheduler::Lock(&pCreator->Lock);
 	pCreator->sFailedLibrary[0] = '\0';
 	Scheduler::Unlock(&pCreator->Lock);
+	const uint uArguments = strlen(sArguments) + 1;
+	if(uArguments > PROCESS_MAX_ARGUMENTS)
+	{
+		return PROCESS_LONG_ARGUMENTS;
+	}
 	PROCESS *pProcess = (PROCESS *)calloc(1, sizeof(PROCESS));
 	if(!pProcess)
 	{
 		return PROCESS_NO_MEMORY;
 	}
+	pProcess->sArguments = (char *)malloc(uArguments);
+	if(!pProcess->sArguments)
+	{
+		free(pProcess);
+		return PROCESS_NO_MEMORY;
+	}
+	memcpy(pProcess->sArguments, sArguments, uArguments);
 	pProcess->pParent = pParent;
 	pProcess->uParentId = pCreator->uId;
 	pProcess->bStarted = (pParent == NULL);
 	pProcess->pConsole = pConsole;
 	CopyText(pProcess->sPath, sPath, APPLICATION_MAX_PATH);
-	CopyText(pProcess->sArguments, sArguments, APPLICATION_MAX_ARGUMENTS);
 	Scheduler::Lock(&pCreator->Lock);
 	strcpy(pProcess->sDirectory, pCreator->sDirectory);
 	memcpy(pProcess->sEnvironment, pCreator->sEnvironment, ENV_MAX_SIZE);
@@ -332,6 +343,7 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 		strcpy(pCreator->sFailedLibrary, pProcess->Libraries.sFailed);
 		Scheduler::Unlock(&pCreator->Lock);
 		FreeMemory(pProcess);
+		free(pProcess->sArguments);
 		free(pProcess);
 		return uResult;
 	}
@@ -342,6 +354,7 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	if(!pProcess->pThreads)
 	{
 		FreeMemory(pProcess);
+		free(pProcess->sArguments);
 		free(pProcess);
 		return PROCESS_NO_MEMORY;
 	}
@@ -417,6 +430,7 @@ static void FreeProcess(PROCESS *pProcess)
 
 	const char *sHow = (pProcess->uResult == PROCESS_CRASHED) ? "crashed" : (pProcess->uResult == PROCESS_KILLED) ? "been killed" : "exited";
 	Serial->Log("%u: %s has %s", pProcess->uId, pProcess->sPath, sHow);
+	free(pProcess->sArguments);
 	free(pProcess);
 }
 
@@ -771,19 +785,17 @@ uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 
 ////
 
-void GetProcessArguments(char *sOut, uint uMaxSize)
+uint GetProcessArguments(char *sOut, uint uMaxSize)
 {
+	const char *sArguments = CurrentProcess()->sArguments;
+	const uint uLength = strlen(sArguments);
 	if(uMaxSize > 0)
 	{
-		const char *sArguments = CurrentProcess()->sArguments;
-		uint uLength = strlen(sArguments);
-		if(uLength > uMaxSize - 1)
-		{
-			uLength = uMaxSize - 1;
-		}
-		memcpy(sOut, sArguments, uLength);
-		sOut[uLength] = '\0';
+		const uint uCopy = (uLength < uMaxSize) ? uLength : uMaxSize - 1;
+		memcpy(sOut, sArguments, uCopy);
+		sOut[uCopy] = '\0';
 	}
+	return uLength;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

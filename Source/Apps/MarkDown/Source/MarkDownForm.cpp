@@ -209,10 +209,10 @@ void MarkDownForm::OnLinkChanged(Component *pSender)
 
 void MarkDownForm::Open(const char *sApplication, const char *sFile)
 {
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
-	snprintf(sArguments, sizeof(sArguments), "\"%s\"", sFile);
+	char *sArguments = JoinArguments(1, &sFile);
 	uint uId;
-	const uint uResult = StartApplication(sApplication, sArguments, &uId);
+	const uint uResult = sArguments ? StartApplication(sApplication, sArguments, &uId) : (uint)PROCESS_NO_MEMORY;
+	free(sArguments);
 	if(uResult != PROCESS_EXITED)
 	{
 		char sText[APPLICATION_MAX_PATH + 96];
@@ -221,10 +221,12 @@ void MarkDownForm::Open(const char *sApplication, const char *sFile)
 	}
 }
 
+#define MAX_ADDRESS	2048	//As in the Browser.
+
 //A heading of this text, a page on the web, or a file, which opens in its application like in Explore.
 void MarkDownForm::OnLink(Component *pSender)
 {
-	char sAddress[APPLICATION_MAX_ARGUMENTS - 2];
+	char sAddress[MAX_ADDRESS];
 	char sText[APPLICATION_MAX_PATH + 96];
 	char sFile[APPLICATION_MAX_PATH];
 	char sApplication[APPLICATION_MAX_PATH];
@@ -250,8 +252,7 @@ void MarkDownForm::OnLink(Component *pSender)
 	}
 	if(strnicmp(sAddress, "http://", 7) == 0 || strnicmp(sAddress, "https://", 8) == 0)
 	{
-		//A quote would end the argument.
-		if(IndexOf(sAddress, '"') < 0 && FindInstalledApplication("browser", sApplication))
+		if(FindInstalledApplication("browser", sApplication))
 		{
 			this->Open(sApplication, sAddress);
 			return;

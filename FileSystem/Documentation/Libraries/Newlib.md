@@ -88,7 +88,8 @@ An application also starts on a new line: the cursor is still behind its command
 link error that names it. Start processes with `spawnv()` and `spawnvp()` of `<process.h>`, which wait until it has ended, or with
 [`RunApplication()`](../API/Applications.md), and threads with `CreateThread()`.
 
-The arguments of an application are 512 bytes at most, and a `"` can not be part of one.
+The arguments of an application are 1 MB at most, `ARG_MAX`. `spawnv()` passes each one on as it is, also empty ones and those with spaces or quotes. In `system()`, a `"`
+is written as in the [shell](../Guide/Shell.md).
 
 ## Together with the API
 
