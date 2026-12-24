@@ -1,0 +1,66 @@
+# The C++ library of GCC. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+separate
+archive System\Development\gcc\x86_64-tedios\15\libstdc++.a
+uses Newlib
+
+# The same headers, for a compiler in TediOS.
+copy Include System\Include\c++\15
+
+user-include Include
+user-include Include\x86_64-tedios
+user-include Include\backward
+user-option -D_GNU_SOURCE
+user-option -D__TediOS__
+user-cpp-option -std=gnu++17
+user-cpp-option -fexceptions
+user-cpp-option -frtti
+
+# Without it, the linker on the PC fails with "failed to convert GOTPCREL relocation". That of TediOS does not, see Binutils/README.txt.
+option -Wa,-mrelax-relocations=no
+user-option -Wa,-mrelax-relocations=no
+
+option -D_GNU_SOURCE
+option -D__TediOS__
+option -O2
+option -w
+option -ffunction-sections
+option -fdata-sections
+cpp-option -fexceptions
+cpp-option -frtti
+cpp-option -fno-implicit-templates
+
+sources Original\libsupc++ -std=gnu++17
+sources Original\src\c++98 -std=gnu++98
+sources Original\src\c++11 -std=gnu++11
+sources Original\src\c++17 -std=gnu++17 -fimplicit-templates
+sources Original\src\c++20 -std=gnu++20 -fimplicit-templates
+sources Original\libiberty -DHAVE_CONFIG_H -DIN_GLIBCPP_V3
+sources Generated\libsupc++ -std=gnu++17
+sources Generated\c++98 -std=gnu++98
+sources Generated\c++11 -std=gnu++11
+
+# Others include or replace these.
+exclude Original\src\c++98\hash-long-double-tr1-aux.cc
+# Generated has it in assembly, with other information about its type. See README.txt.
+exclude Original\src\c++11\cxx11-ios_failure.cc
+
+# These need something else.
+source Generated\c++98\c++locale.cc -std=gnu++98 -fimplicit-templates
+source Generated\c++98\collate_members_cow.cc -std=gnu++98 -fimplicit-templates -D_GLIBCXX_USE_CXX11_ABI=0
+source Generated\c++98\messages_members_cow.cc -std=gnu++98 -fimplicit-templates -D_GLIBCXX_USE_CXX11_ABI=0
+source Generated\c++98\monetary_members_cow.cc -std=gnu++98 -fimplicit-templates -D_GLIBCXX_USE_CXX11_ABI=0
+source Generated\c++98\numeric_members_cow.cc -std=gnu++98 -fimplicit-templates -D_GLIBCXX_USE_CXX11_ABI=0
+source Original\src\c++98\concept-inst.cc -std=gnu++98 -fimplicit-templates -D_GLIBCXX_CONCEPT_CHECKS
+source Original\src\c++98\parallel_settings.cc -std=gnu++98 -D_GLIBCXX_PARALLEL
+source Original\src\c++11\codecvt.cc -std=gnu++11 -fchar8_t
+source Original\src\c++11\hashtable_c++0x.cc -std=gnu++11 -fimplicit-templates
+source Original\src\c++11\limits.cc -std=gnu++11 -fchar8_t
+source Original\src\c++11\locale_init.cc -std=gnu++11 -fchar8_t
+source Original\src\c++11\localename.cc -std=gnu++11 -fchar8_t
+source Original\src\c++20\format.cc -std=gnu++26 -fimplicit-templates -fno-access-control
+
+include Original\libsupc++
+include Original\libgcc
+include Original\include
+include Original\libiberty
+include Generated
