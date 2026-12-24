@@ -21,6 +21,10 @@
 //The files of INSTALL_SYSTEM_DIRECTORY that are the user's.
 static const char * const gKeep[] = { "Startup.sh", "Associations.yaml", "Network.yaml", "Preferences.yaml" };
 
+//The directories that come with TediOS: an installation replaces their files, except those of gKeep. In all others, the files that are there
+//	already stay.
+static const char * const gReplaced[] = { INSTALL_APPS_DIRECTORY, INSTALL_SYSTEM_DIRECTORY, INSTALL_DOCUMENTATION_DIRECTORY };
+
 //What is going on while Install() runs.
 struct INSTALLRUN {
 	INSTALLPROGRESS pProgress;
@@ -42,25 +46,23 @@ static void SetError(INSTALLRUN *pRun, const char *sText, const char *sMore)
 	}
 }
 
-//Is it a file with the extension of an application?
-static bool IsApplication(const SYSFILEINFO *pInfo)
+//Is the name in the list? Capitals do not matter.
+static bool IsInList(const char *sName, const char * const *pList, uint uCount)
 {
-	const int iExtension = LastIndexOf(pInfo->sName, '.');
-	return !(pInfo->uAttributes & FILEATTRIB_DIRECTORY)
-		&& iExtension > 0 && strcmpi(pInfo->sName + iExtension, APPLICATION_EXTENSION) == 0;
-}
-
-//Is it a file that the user changes, so that an installation leaves it alone?
-static bool IsKept(const char *sName)
-{
-	for(uint uFile = 0; uFile < sizeof(gKeep) / sizeof(gKeep[0]); uFile++)
+	for(uint uItem = 0; uItem < uCount; uItem++)
 	{
-		if(strcmpi(sName, gKeep[uFile]) == 0)
+		if(strcmpi(sName, pList[uItem]) == 0)
 		{
 			return true;
 		}
 	}
 	return false;
+}
+
+//Is it a file that the user changes, so that an installation leaves it alone?
+static bool IsKept(const char *sName)
+{
+	return IsInList(sName, gKeep, sizeof(gKeep) / sizeof(gKeep[0]));
 }
 
 //Tells the caller how far it is, before a file is copied.
@@ -75,8 +77,8 @@ static void Report(INSTALLRUN *pRun, const char *sWhat)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The size of all files in a directory and below it, or only the applications in it. 0 if it is not there.
-static ui64 Measure(const char *sDirectory, bool bApplications)
+//The size of all files in a directory and below it.
+static ui64 Measure(const char *sDirectory)
 {
 	char sPath[APPLICATION_MAX_PATH];
 	SYSFILEINFO Info;
@@ -84,14 +86,10 @@ static ui64 Measure(const char *sDirectory, bool bApplications)
 	ui64 uTotal = 0;
 	while(FileSystem::ReadDirectory(sDirectory, &uPosition, &Info, 1) == 1)
 	{
-		if(bApplications)
-		{
-			uTotal += IsApplication(&Info) ? Info.uSize : 0;
-		}
-		else if(Info.uAttributes & FILEATTRIB_DIRECTORY)
+		if(Info.uAttributes & FILEATTRIB_DIRECTORY)
 		{
 			snprintf(sPath, sizeof(sPath), "%s\\%s", sDirectory, Info.sName);
-			uTotal += Measure(sPath, false);
+			uTotal += Measure(sPath);
 		}
 		else{
 			uTotal += Info.uSize;
@@ -140,35 +138,6 @@ static bool MakeDirectory(INSTALLRUN *pRun, const char *sDirectory)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Copies all applications of a directory, and nothing else.
-static bool CopyApplications(INSTALLRUN *pRun, const char *sSourceDirectory, const char *sTargetDirectory)
-{
-	char sSource[APPLICATION_MAX_PATH];
-	char sTarget[APPLICATION_MAX_PATH];
-	SYSFILEINFO Info;
-	uint uPosition = 0;
-	uint uCount;
-
-	while((uCount = FileSystem::ReadDirectory(sSourceDirectory, &uPosition, &Info, 1)) == 1)
-	{
-		if(IsApplication(&Info))
-		{
-			snprintf(sSource, sizeof(sSource), "%s\\%s", sSourceDirectory, Info.sName);
-			snprintf(sTarget, sizeof(sTarget), "%s\\%s", sTargetDirectory, Info.sName);
-			if(!CopyOne(pRun, sSource, sTarget, Info.uSize, Info.sName))
-			{
-				return false;
-			}
-		}
-	}
-	if(uCount == FILE_ERROR)
-	{
-		SetError(pRun, "The applications could not be read", FileSystem::LastErrorText());
-		return false;
-	}
-	return true;
-}
-
 //Copies a directory with all files and directories in it. The target directory is created if needed. bKeep: files that are
 //	there already stay as they are. Those of gKeep always do.
 static bool CopyDirectory(INSTALLRUN *pRun, const char *sSourceDirectory, const char *sTargetDirectory, bool bKeep)
@@ -210,6 +179,57 @@ static bool CopyDirectory(INSTALLRUN *pRun, const char *sSourceDirectory, const 
 		char sText[APPLICATION_MAX_PATH + 32];
 		snprintf(sText, sizeof(sText), "%s could not be read", sSourceDirectory);
 		SetError(pRun, sText, FileSystem::LastErrorText());
+		return false;
+	}
+	return true;
+}
+
+//Copies everything that is on the disk, except the kernel and the directory with the boot loaders: Install() puts those on the disk at the
+//	end. bMeasure: copies nothing, and only adds the sizes to uTotal.
+static bool CopyDisk(INSTALLRUN *pRun, char cSource, char cTarget, bool bMeasure)
+{
+	char sRoot[4];
+	char sSource[APPLICATION_MAX_PATH];
+	char sTarget[APPLICATION_MAX_PATH];
+	SYSFILEINFO Info;
+	SYSFILEINFO Existing;
+	uint uPosition = 0;
+	uint uCount;
+
+	snprintf(sRoot, sizeof(sRoot), "%c:\\", cSource);
+	while((uCount = FileSystem::ReadDirectory(sRoot, &uPosition, &Info, 1)) == 1)
+	{
+		const bool bDirectory = (Info.uAttributes & FILEATTRIB_DIRECTORY) != 0;
+		if(strcmpi(Info.sName, bDirectory ? INSTALL_BOOT_DIRECTORY : INSTALL_KERNEL_FILE) == 0)
+		{
+			continue;
+		}
+		snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, Info.sName);
+		snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, Info.sName);
+		if(bMeasure)
+		{
+			pRun->uTotal += bDirectory ? Measure(sSource) : Info.uSize;
+		}
+		else if(bDirectory)
+		{
+			if(!CopyDirectory(pRun, sSource, sTarget, !IsInList(Info.sName, gReplaced, sizeof(gReplaced) / sizeof(gReplaced[0]))))
+			{
+				return false;
+			}
+		}
+		else if(FileSystem::GetFileInfo(sTarget, &Existing))
+		{
+			pRun->uDone += Info.uSize;
+		}
+		else if(!CopyOne(pRun, sSource, sTarget, Info.uSize, Info.sName))
+		{
+			return false;
+		}
+	}
+	if(uCount == FILE_ERROR)
+	{
+		snprintf(sSource, sizeof(sSource), "%s could not be read", sRoot);
+		SetError(pRun, sSource, FileSystem::LastErrorText());
 		return false;
 	}
 	return true;
@@ -421,12 +441,10 @@ bool Installer::Install(char cSource, char cTarget, INSTALLPROGRESS pProgress, v
 	}
 
 	//How much there is to copy, for the percent.
-	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, INSTALL_APPS_DIRECTORY);
-	Run.uTotal += Measure(sSource, true);
-	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, INSTALL_SYSTEM_DIRECTORY);
-	Run.uTotal += Measure(sSource, false);
-	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, INSTALL_APPDATA_DIRECTORY);
-	Run.uTotal += Measure(sSource, false);
+	if(!CopyDisk(&Run, cSource, cTarget, true))
+	{
+		return false;
+	}
 	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, INSTALL_KERNEL_FILE);
 	if(FileSystem::GetFileInfo(sSource, &Info))
 	{
@@ -438,26 +456,7 @@ bool Installer::Install(char cSource, char cTarget, INSTALLPROGRESS pProgress, v
 		return false;
 	}
 
-	//The applications.
-	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, INSTALL_APPS_DIRECTORY);
-	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, INSTALL_APPS_DIRECTORY);
-	if(!MakeDirectory(&Run, sTarget) || !CopyApplications(&Run, sSource, sTarget))
-	{
-		return false;
-	}
-
-	//The system files, like the icons.
-	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, INSTALL_SYSTEM_DIRECTORY);
-	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, INSTALL_SYSTEM_DIRECTORY);
-	if(!CopyDirectory(&Run, sSource, sTarget, false))
-	{
-		return false;
-	}
-
-	//What applications start with. A CD from before there was AppData has none.
-	snprintf(sSource, sizeof(sSource), "%c:\\%s", cSource, INSTALL_APPDATA_DIRECTORY);
-	snprintf(sTarget, sizeof(sTarget), "%c:\\%s", cTarget, INSTALL_APPDATA_DIRECTORY);
-	if(FileSystem::GetFileInfo(sSource, &Info) && !CopyDirectory(&Run, sSource, sTarget, true))
+	if(!CopyDisk(&Run, cSource, cTarget, false))
 	{
 		return false;
 	}

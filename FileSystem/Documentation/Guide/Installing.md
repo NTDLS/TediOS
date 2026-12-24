@@ -71,13 +71,14 @@ Without the screen, `install E:` copies TediOS to a disk that is formatted alrea
 
 | What | To | When it is there already |
 |---|---|---|
-| The applications | `\Apps` | Replaced |
-| The icons, the libraries and the other files of `System` | `\System` | Replaced |
+| `Apps`, `System` and `Documentation` | The same directories | Replaced |
 | `Startup.sh`, `Associations.yaml`, `Network.yaml` and `Preferences.yaml` | `\System` | Kept: they are yours |
-| `AppData` | `\AppData` | Each file that is there is kept: they are yours |
+| `AppData`, and all other directories and files of the disk | The same places | Each file that is there is kept: they are yours |
 | The kernel | `\KERNEL.BIN` | Replaced |
 | The boot loaders, for a BIOS and for UEFI | The space that the disk reserves for them | Replaced. After the files, so the disk only starts TediOS when everything is there |
 | `AppData\Install\Install.yaml` | `\AppData\Install` | The marker that `install /StartIfNotInstalled` looks for. Last of all |
+
+So a directory that you add to `FileSystem` of the source is installed too. Only `boot` is not copied: the boot loaders in it go to their own space.
 
 Run `install E:` again after rebuilding, to update the disk. Formatting the disk removes the boot loader.
 
