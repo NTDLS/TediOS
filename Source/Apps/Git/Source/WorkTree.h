@@ -1,17 +1,17 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_WORKTREE_H_
 #define _GIT_WORKTREE_H_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The files in the directory of a repository: what has changed in them, and replacing them with those of another commit.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Repository.h"
 #include "Pattern.h"
 #include "Output.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //How Checkout() handles changes that are not in a commit.
 #define CHECKOUT_SAFE	0		//It does nothing at all if one would be lost.
@@ -56,8 +56,9 @@ public:
 
 	//Replaces the files of pOld (the current commit) with those of pNew, also in the index. uHow is a CHECKOUT_*.
 	bool Checkout(const FileList *pOld, const FileList *pNew, uint uHow, bool bQuiet);
-	//Writes the file of one entry of the index.
-	bool WriteEntry(uint uEntry);
+	bool WriteEntry(uint uEntry);				//Writes the file of one entry of the index.
+	bool WriteFile(const FILEENTRY *pEntry);	//The same for one that is not in the index.
+	bool DeleteFile(const char *sPath);			//Also the directories that are empty then. It is no error if there is none.
 
 private:
 	WorkTree(const WorkTree &);
@@ -78,5 +79,5 @@ private:
 	PodList<uint> NoCase;	//The entries of the index, sorted without capitals. Empty when it has to be made.
 };
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

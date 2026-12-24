@@ -1,16 +1,16 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_HTTPTRANSPORT_CPP_
 #define _GIT_HTTPTRANSPORT_CPP_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The class of HttpTransport.h: the "smart" protocol of Git, version 0.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "HttpTransport.h"
 #include "../../../Common/Base64.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define MAX_PACKET			65520
 #define MAX_REDIRECTS		5
@@ -22,7 +22,9 @@
 #define MESSAGE_INTERVAL	150
 #define INFINITE_DEPTH		0x7FFFFFFF	//What Git itself uses for --unshallow.
 
-//LINE
+static URL gKnown;		//The last user and password that a server took, as some commands connect twice.
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static void AddPacket(ByteBuffer *pOut, const char *sFormat, ...)
 {
@@ -51,7 +53,7 @@ static int HexDigits(const byte *pFrom)
 	return iValue;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 HttpTransport::HttpTransport(Repository *pOurs, const URL *pUrl)
 {
@@ -77,7 +79,7 @@ void HttpTransport::SetAuthorization(void)
 	snprintf(this->sAuthorization, sizeof(this->sAuthorization), "Basic %s", sText);
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Reads a line without displaying it.
 static bool ReadSecret(char *sOut, uint uSize)
@@ -144,7 +146,8 @@ bool HttpTransport::AskUser(void)
 //The file is like that of "credential.helper store" on other systems: a line "https://user:password@host" for each server.
 static bool CredentialPath(Repository *pRepository, char *sOut)
 {
-	return strcmpi(pRepository->Config.Get("credential.helper", ""), "store") == 0 && AppSettings::GetPath("Git", "credentials", sOut);
+	AppSettings::GetPath("Git", "credentials", sOut);
+	return strcmpi(pRepository->Config.Get("credential.helper", ""), "store") == 0;
 }
 
 static void AddEncoded(ByteBuffer *pOut, const char *sText)
@@ -204,7 +207,11 @@ bool HttpTransport::LoadUser(void)
 	char sPath[APPLICATION_MAX_PATH];
 	URL Found;
 	ByteBuffer Others;
-	if(!CredentialPath(this->pRepository, sPath) || !FindCredential(sPath, &this->Url, &Found, &Others) || !Found.sUser[0])
+	if(gKnown.sUser[0] && SameServer(&gKnown, &this->Url))
+	{
+		Found = gKnown;
+	}
+	else if(!CredentialPath(this->pRepository, sPath) || !FindCredential(sPath, &this->Url, &Found, &Others) || !Found.sUser[0])
 	{
 		return false;
 	}
@@ -220,6 +227,10 @@ void HttpTransport::SaveUser(void)
 	char sPath[APPLICATION_MAX_PATH], sServer[URL_MAX_HOST + 32];
 	URL Found, Server;
 	ByteBuffer Text;
+	if(this->sAuthorization[0])
+	{
+		gKnown = this->Url;
+	}
 	if(!this->bAsked || !CredentialPath(this->pRepository, sPath))
 	{
 		return;
@@ -243,7 +254,7 @@ void HttpTransport::SaveUser(void)
 	}
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //The next packet. *pEnd: it is the end of a list instead. False after an error, also one that the server sends.
 bool HttpTransport::ReadPacket(HttpRequest *pRequest, ByteBuffer *pOut, bool *pEnd)
@@ -476,7 +487,7 @@ bool HttpTransport::Connect(bool bPush, RefList *pOut, char *sHead)
 	}
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Displays what the server has to say. Lines that end with "\r" replace each other.
 void HttpTransport::ShowMessage(const byte *pText, uint uBytes)
@@ -672,7 +683,7 @@ bool HttpTransport::Fetch(const PodList<OBJECTID> *pWanted, const PodList<OBJECT
 	return true;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //"unpack ok", and for each ref "ok refs/heads/main" or "ng refs/heads/main why".
 bool HttpTransport::ReadReport(ByteBuffer *pReport, PodList<REFCHANGE> *pChanges)
@@ -828,5 +839,5 @@ bool HttpTransport::Push(PodList<REFCHANGE> *pChanges, PackWriter *pPack)
 	return this->ReadReport(&Report, pChanges);
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

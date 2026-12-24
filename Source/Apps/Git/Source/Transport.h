@@ -1,7 +1,7 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_TRANSPORT_H_
 #define _GIT_TRANSPORT_H_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The way to another repository: HttpTransport speaks the protocol of Git with a server, LocalTransport uses a directory, like one on a USB
         stick. Remote.cpp only knows Transport.
@@ -9,12 +9,12 @@
     The protocol: the server first says which refs it has. To fetch, the client says which commits it wants and which ones it has, and gets a
         pack with what is between those. To push, it sends which refs should change, and a pack.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Http.h"
 #include "PackWriter.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 typedef struct _tag_Ref_Change {
 	char sName[REF_MAX_NAME];		//On the other side, like "refs/heads/main".
@@ -46,5 +46,5 @@ protected:
 //For an address, or the path of a directory. NULL after Fail(). pOurs is only needed for its settings.
 Transport *OpenTransport(Repository *pOurs, const char *sAddress);
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

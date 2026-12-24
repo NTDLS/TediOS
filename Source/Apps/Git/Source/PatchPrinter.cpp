@@ -1,16 +1,16 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_PATCHPRINTER_CPP_
 #define _GIT_PATCHPRINTER_CPP_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The functions of PatchPrinter.h.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PatchPrinter.h"
 #include "Diff.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define STAT_WIDTH		78		//Characters of a line of --stat.
 #define STAT_MIN_BARS	10
@@ -22,7 +22,7 @@ struct STATLINE {
 	bool bBinary;
 };
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Goes to the next path that is different. The entries are NULL where it does not exist. False at the end.
 static bool NextChange(const FileList *pOld, const FileList *pNew, uint *pOldAt, uint *pNewAt, const FILEENTRY **ppOld, const FILEENTRY **ppNew)
@@ -196,7 +196,7 @@ static void PrintStat(PodList<STATLINE> *pLines)
 		}
 		Output::SetColor(LIGHTGREEN);
 		PrintRepeated("+", uPlus);
-		Output::SetColor(LIGHTRED);
+		Output::SetColor(PINK);
 		PrintRepeated("-", uMinus);
 		Output::SetColor(BLACK);
 		Output::Print("\n");
@@ -216,7 +216,7 @@ static void PrintStat(PodList<STATLINE> *pLines)
 	}
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool PrintChanges(Repository *pRepository, const FileList *pOld, const FileList *pNew, const CHANGEVIEW *pView, uint *pCount)
 {
@@ -305,5 +305,5 @@ void PrintChangeSummary(Repository *pRepository, const FileList *pOld, const Fil
 	PrintChanges(pRepository, pOld, pNew, &View, NULL);
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

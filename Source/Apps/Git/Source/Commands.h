@@ -1,17 +1,17 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_COMMANDS_H_
 #define _GIT_COMMANDS_H_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The commands. Each function is one word after "git", and returns the exit code of the process: 0 if it worked. When it returns
         COMMAND_FAILED, Fail() has the reason.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Remote.h"
 #include "WorkTree.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define COMMAND_OK		0
 #define COMMAND_FAILED	1
@@ -25,6 +25,7 @@ public:
 
 	bool Option(const char *sShort, const char *sLong);			//Was it there? Either can be NULL.
 	const char *Value(const char *sShort, const char *sLong);	//"-b name", "--branch name" or "--branch=name". NULL if it is not there. Next call: the next one.
+	bool WasUsed(const char *sOption) const;					//Is it one that was taken already?
 	uint Number(const char *sShort, const char *sLong, uint uDefault);
 	const char *Dashed(void);			//"5" of an option like "-5". NULL if there is none.
 
@@ -45,7 +46,7 @@ private:
 	const char *sMissing;
 };
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 typedef int (*COMMAND)(Arguments *pArguments);
 
@@ -83,7 +84,7 @@ int CommandDiff(Arguments *pArguments);
 int CommandRevParse(Arguments *pArguments);
 int CommandCatFile(Arguments *pArguments);
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //The repository of the current directory. pIndex can be NULL, otherwise it is read, and there must be files to work on.
 bool OpenHere(Repository *pRepository, GitIndex *pIndex);
@@ -99,5 +100,5 @@ bool RestoreFiles(Repository *pRepository, GitIndex *pIndex, PathFilter *pFilter
 bool ForgetMerge(Repository *pRepository);
 bool IsMerging(Repository *pRepository, OBJECTID *pTheirs);
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

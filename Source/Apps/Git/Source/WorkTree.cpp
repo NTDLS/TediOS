@@ -1,20 +1,20 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_WORKTREE_CPP_
 #define _GIT_WORKTREE_CPP_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The classes of WorkTree.h.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "WorkTree.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define FILES_PER_CALL	32
 #define MAX_LISTED		20		//Files in an error.
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool PathInRepository(Repository *pRepository, const char *sText, char *sOut)
 {
@@ -89,7 +89,7 @@ const char *PathFilter::Unused(void) const
 	return NULL;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 WorkTree::WorkTree(Repository *pOwner, GitIndex *pFiles)
 {
@@ -101,7 +101,7 @@ WorkTree::~WorkTree(void)
 {
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static const FileList *gpSorting;	//For CompareNoCase().
 
@@ -176,7 +176,7 @@ bool WorkTree::HasDirectory(const char *sPath)
 	return uLow < this->NoCase.Count() && strnicmp((*this->pIndex)[this->NoCase[uLow]].sPath, sPath, uLength) == 0;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 uint WorkTree::Check(uint uEntry, const SYSFILEINFO *pInfo)
 {
@@ -353,7 +353,7 @@ bool WorkTree::Scan(bool bAllFiles)
 	return true;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Can a disk of TediOS have a file with this path? The name of a repository from another system can have more.
 static bool CanHaveName(const char *sRoot, const char *sPath)
@@ -416,7 +416,7 @@ bool WorkTree::SkipBadNames(FileList *pFiles)
 	return true;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool WorkTree::WriteBlob(const char *sPath, const OBJECTID *pId, uint *pSize, uint *pTime)
 {
@@ -450,6 +450,31 @@ bool WorkTree::WriteEntry(uint uEntry)
 	return this->WriteBlob(pEntry->sPath, &pEntry->Id, &pEntry->uSize, &pEntry->uTime);
 }
 
+bool WorkTree::WriteFile(const FILEENTRY *pEntry)
+{
+	uint uSize, uTime;
+	return IsModule(pEntry->uMode) || !CanHaveName(this->pRepository->Root(), pEntry->sPath)
+		|| this->WriteBlob(pEntry->sPath, &pEntry->Id, &uSize, &uTime);
+}
+
+bool WorkTree::DeleteFile(const char *sPath)
+{
+	char sFull[APPLICATION_MAX_PATH];
+	if(!JoinPath(sFull, this->pRepository->Root(), sPath))
+	{
+		return false;
+	}
+	if(FileExists(sFull) && !DirectoryExists(sFull))
+	{
+		if(!FileSystem::DeleteFile(sFull))
+		{
+			return FailFile("Could not delete", sFull);
+		}
+		this->RemoveEmptyDirectories(sPath);
+	}
+	return true;
+}
+
 //After a file was deleted: the directories that it was in, when nothing is left in them.
 void WorkTree::RemoveEmptyDirectories(const char *sPath)
 {
@@ -475,7 +500,7 @@ void WorkTree::RemoveEmptyDirectories(const char *sPath)
 	}
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Is there something that Git does not know, where a new file has to go? The file itself, a file with the name of one of its directories, or
 //	a directory with its name.
@@ -701,5 +726,5 @@ bool WorkTree::Checkout(const FileList *pOld, const FileList *pNew, uint uHow, b
 	return pFiles->Write();
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif
