@@ -47,7 +47,7 @@ static uint AllLetters(const char *sWord)
 	{
 		return 0;
 	}
-	for(sWord++; IsLetter(sWord[uLength]); uLength++) { }
+	for(sWord++; IsLower(ToLower(sWord[uLength])); uLength++) { }
 	return (sWord[uLength] || !uLength || uLength > 16) ? 0 : (1u << uLength) - 1;
 }
 
