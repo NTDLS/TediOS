@@ -296,7 +296,8 @@ bool FetchRemote(Repository *pRepository, const char *sRemote, const FETCHOPTION
 	}
 	RefList Changed, Ours;
 	TextList Removed;
-	bool bTitle = pOptions->bQuiet;
+	const bool bNames = !pOptions->bQuiet && !pOptions->bNoNames;
+	bool bTitle = !bNames;
 	pRepository->Refs.List("refs/", &Ours);
 	for(uint uRef = 0; uRef < New.Count(); uRef++)
 	{
@@ -306,7 +307,7 @@ bool FetchRemote(Repository *pRepository, const char *sRemote, const FETCHOPTION
 			continue;
 		}
 		Changed.Add(New[uRef].sName, &New[uRef].Id);
-		if(!pOptions->bQuiet)
+		if(bNames)
 		{
 			if(!bTitle)
 			{
@@ -326,7 +327,7 @@ bool FetchRemote(Repository *pRepository, const char *sRemote, const FETCHOPTION
 			if(strncmp(sOurs, sPrefix, strlen(sPrefix)) == 0 && strcmp(sOurs + strlen(sPrefix), "HEAD") != 0 && !New.Find(sOurs))
 			{
 				Removed.Add(sOurs);
-				if(!pOptions->bQuiet)
+				if(bNames)
 				{
 					PrintUpdate(pRepository, "(none)", sOurs, &Ours[uRef].Id, NULL);
 				}

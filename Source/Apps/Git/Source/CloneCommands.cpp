@@ -115,7 +115,8 @@ static bool FillClone(Repository *pRepository, const char *sAddress, const char 
 	bool bTag = false;
 	memset(&Id, 0, sizeof(Id));
 	memset(&Options, 0, sizeof(Options));
-	Options.bQuiet = true;
+	Options.bQuiet = bQuiet;
+	Options.bNoNames = true;
 	Options.uDepth = uDepth;
 	Options.bAllTags = !uDepth;
 

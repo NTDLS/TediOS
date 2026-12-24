@@ -356,6 +356,7 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `ipconfig /static ip [mask [gateway [dns...]]]` | Sets a fixed address, until TediOS starts again. [`System\Network.yaml`](Network.md) is for one that stays | |
 | `ping <name> [count]` | Sends pings, 4 if not given. 0 goes on until Ctrl+C | `Network::Ping()` |
 | `fetch [http://\|https://]name[:port]/path [file]` | Gets a page over HTTP or [HTTPS](../Libraries/Tls.md), and displays or saves it | `TcpConnection`, `TlsConnection` |
+| `git <command>` | [Git](#git): gets repositories, and keeps the history of files | A pack format, `Zlib`, `SHA1`, HTTP with a login, comparing and merging texts |
 | `ntptime [server]` | Asks a time server for the time, and displays it in [your time zone](../API/Preferences.md). Without a server, it is the one of `AppData\NTPTime\Settings.yaml`: `pool.ntp.org` | `UdpSocket` |
 | `fileserv [port] [password]` | Lets other systems manage the files, up to 8 at once. Port 2424 if not given | [Packets](../Libraries/Packets.md), see the [protocol](../Protocols/FileServ-Protocol.md) |
 | `scheduler [list]`, `scheduler run <name>` | [Runs applications at set times](#scheduler) | Cron expressions, waiting for processes in threads |
@@ -364,6 +365,58 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
 | `guestbook` | The guest book of the web server. Only `webserv` starts it | [A page made by an application](../Libraries/Web.md) |
 | `comrecv [name]` | Receives a file over a serial port | [Serial ports](../API/SerialPort.md), see the [protocol](../Protocols/Serial-Transfer.md) |
+
+### git
+
+Gets repositories from a server like GitHub, and keeps the history of files. It is written for TediOS, but has the same commands, and the same `.git`
+directory, as Git on other systems. `git help` lists everything.
+
+Tell it once who you are, for the commits:
+
+```sh
+git config --global user.name "Your name"
+git config --global user.email you@example.com
+```
+
+A day with it:
+
+```sh
+git clone https://github.com/madler/zlib
+cd zlib
+git switch -c my-change
+git status
+git diff
+git add .
+git commit -m "What I changed"
+git push -u origin my-change
+```
+
+| Command | What it does |
+|---|---|
+| `clone <address> [directory]` | Gets a repository. `-b` chooses a branch, and `--depth 1` leaves out the older commits, which is smaller |
+| `init [directory]` | Makes a new one. `--bare` makes one without files, to push to |
+| `status`, `diff`, `diff --cached` | What has changed, and what the next commit has. `status -s` is short |
+| `add`, `rm`, `mv`, `restore`, `reset` | Choose what the next commit has, or undo changes |
+| `commit` | Makes a commit. Without `-m`, `edit` opens for the message. `-a` takes all changed files, `--amend` replaces the last commit |
+| `log`, `show` | The history. `--oneline`, `--stat`, `-p`, `-n 5`, `a..b`, and the files it is about |
+| `branch`, `switch`, `checkout`, `merge`, `tag` | Branches and tags. `merge --abort` goes back when there are conflicts |
+| `fetch`, `pull`, `push`, `remote`, `ls-remote` | Work with the repository on the server |
+| `config` | Settings, of this repository or with `--global` of all |
+| `ls-files`, `rev-parse`, `cat-file` | For scripts, and to look inside |
+
+- An address is `https://...`, `http://...`, or the directory of another repository, like `D:\Backup\project.git` on a USB stick. SSH addresses, like
+  `git@github.com:...`, do not work.
+- For a private repository, and to push, it asks for the user and the password. GitHub wants a personal access token as the password. It is forgotten
+  when Git exits. `git config --global credential.helper store` saves it instead, **as plain text**, in `AppData\Git\credentials`.
+- The settings of `--global` are in `AppData\Git\config`. `core.editor` is the editor for messages.
+- `log`, `diff` and `show` wait after each screen. `git --no-pager log` does not.
+- `.gitignore` works, also in subdirectories.
+- Names that a disk of TediOS can not have are left out when files are written: those with a `:` or a `\`, those with more than 95 characters, and the
+  second of two names that only differ in capitals. They stay in the commits.
+- Ctrl+C stops it. A clone that was stopped is deleted.
+
+There is no `stash`, `rebase`, `cherry-pick`, `revert`, `clean` or `gc`. Files of submodules are not fetched, a renamed file is displayed as a
+deleted and a new one, and the line breaks of files are never changed.
 
 ### scheduler
 

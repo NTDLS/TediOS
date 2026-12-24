@@ -17,6 +17,7 @@ typedef struct _tag_Fetch_Options {
 	bool bPrune;			//Also removes our copies of branches that do not exist there anymore.
 	bool bAllTags;			//Otherwise only those of commits that we get.
 	bool bQuiet;
+	bool bNoNames;			//Do not list the branches and tags that came, like for a clone.
 	const char *sBranch;	//Only this one, NULL for all.
 } FETCHOPTIONS;
 

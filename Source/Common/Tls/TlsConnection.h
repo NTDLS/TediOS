@@ -52,6 +52,7 @@ private:
 	static int ReceiveRaw(void *pContext, unsigned char *pOut, size_t uBytes);
 
 	void SetDeadline(uint uTimeout);
+	bool IsTimeUp(void) const;
 	bool Handshake(const char *sHost);
 	bool Fail(const char *sText);
 	bool FailWith(const char *sWhat, int iError);

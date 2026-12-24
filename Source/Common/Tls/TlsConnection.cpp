@@ -228,6 +228,12 @@ int TlsConnection::ReceiveRaw(void *pContext, unsigned char *pOut, size_t uBytes
 	return (uGot == NET_ERROR) ? MBEDTLS_ERR_NET_RECV_FAILED : (int)uGot;
 }
 
+//Also after Ctrl+C: every wait ends at once then, so going on would only keep the CPU busy until the time is up.
+bool TlsConnection::IsTimeUp(void) const
+{
+	return Keyboard::KillCommand() || (this->uTimeout != WAIT_FOREVER && GetTickCount() - this->uStarted >= this->uTimeout);
+}
+
 void TlsConnection::SetDeadline(uint uTimeout)
 {
 	this->uStarted = GetTickCount();
@@ -255,7 +261,7 @@ bool TlsConnection::Handshake(const char *sHost)
 	{
 		if(iError == MBEDTLS_ERR_SSL_WANT_READ || iError == MBEDTLS_ERR_SSL_WANT_WRITE)
 		{
-			if(this->uTimeout != WAIT_FOREVER && GetTickCount() - this->uStarted >= this->uTimeout)
+			if(this->IsTimeUp())
 			{
 				return this->Fail("The server stopped answering while the encryption was set up.");
 			}
@@ -383,7 +389,7 @@ uint TlsConnection::Receive(void *pOut, uint uMaxBytes, uint uTimeout)
 			this->FailWith("The data could not be received", iGot);
 			return NET_ERROR;
 		}
-		if(uTimeout != WAIT_FOREVER && GetTickCount() - this->uStarted >= uTimeout)
+		if(this->IsTimeUp())
 		{
 			return NET_TIMEOUT;
 		}

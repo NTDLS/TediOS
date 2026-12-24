@@ -226,7 +226,10 @@ uint HttpRequest::Fill(void)
 	const uint uBytes = this->pConnection->Receive(this->pBuffer, BUFFER_SIZE, ANSWER_TIMEOUT);
 	if(uBytes == NET_TIMEOUT)
 	{
-		Fail("The server does not answer.");
+		if(!Cancelled())
+		{
+			Fail("The server does not answer.");
+		}
 		return HTTP_FAILED;
 	}
 	if(uBytes == NET_ERROR)

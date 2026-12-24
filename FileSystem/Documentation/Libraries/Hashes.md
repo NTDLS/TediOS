@@ -13,9 +13,9 @@
 extern "C" int ApplicationMain(void)
 {
 	//A short text.
-	unsigned char sText[] = "abc";
+	const unsigned char sText[] = "abc";
 	unsigned char sHash[41];
-	SimpleSHA1(sText, strlen((char *)sText), sHash);
+	SimpleSHA1(sText, strlen((const char *)sText), sHash);
 	printf("\n%s", sHash);							//A9993E36...
 
 	//A file, in pieces.
@@ -42,6 +42,8 @@ extern "C" int ApplicationMain(void)
 | `SHA1Init(&Context)`, `SHA1Update(&Context, pData, uBytes)`, `SHA1Final(uDigest, &Context)` | The hash of data in pieces, 20 bytes |
 | `ToString(uDigest, sOut)` | The 20 bytes as 40 hexadecimal digits |
 | `SHA1Transform(uState, uBuffer)` | One block of 64 bytes, for the library itself and `hashcol` |
+
+The data is only read, never changed.
 
 SHA1 is not safe against someone who makes two files with the same hash on purpose. It is fine to check that a file arrived whole.
 
