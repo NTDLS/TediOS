@@ -83,6 +83,10 @@ protected:
 	virtual void OnGotFocus(void);
 	virtual void OnLostFocus(void);
 
+	//Draws a part of a line that is not selected, see SyntaxEditor. pText is what can be seen of it, with spaces for the tabs, and
+	//	iScreenColumn is where that starts in the line, with the tabs.
+	virtual void PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn);
+
 private:
 	void Layout(void);
 	void OnScroll(Component *pSender);

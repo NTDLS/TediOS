@@ -13,12 +13,12 @@
 
 class ValueForm : public Form {
 public:
-	static void Show(Form *pOwner, const char *sTitle, const char *sText);
+	static void Show(Form *pOwner, const char *sTitle, const char *sText, Highlighter *pHighlighter = NULL);
 
 private:
-	ValueForm(const char *sTitle, const char *sText);
+	ValueForm(const char *sTitle, const char *sText, Highlighter *pHighlighter);
 
-	TextEditor Editor;
+	SyntaxEditor Editor;
 	Button CloseButton;
 };
 

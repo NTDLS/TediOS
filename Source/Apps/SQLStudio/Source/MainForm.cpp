@@ -37,6 +37,7 @@
 //The form.
 
 MainForm::MainForm(void)
+	: QueryBar(false)
 {
 	this->bFilling = false;
 	this->sSchema[0] = '\0';
@@ -167,6 +168,7 @@ void MainForm::AddControls(void)
 
 	this->Add(&this->QueryPage);
 	this->Editor.SetLineNumbers(true);
+	this->Editor.SetHighlighter(&this->SQLColors);
 	this->Editor.SetContextMenu(&this->EditorMenu);
 	this->QueryPage.Add(&this->Editor);
 	this->QueryBar.Moved.Add(this, &MainForm::OnQueryBar);
@@ -776,7 +778,7 @@ void MainForm::OnShowStatement(Component *pSender)
 	if(iObject >= 0 && !this->Data.Busy())
 	{
 		ResultSet *pObjects = this->Data.Objects();
-		ValueForm::Show(this, pObjects->CellText(iObject, OBJECT_NAME), pObjects->CellText(iObject, OBJECT_SQL));
+		ValueForm::Show(this, pObjects->CellText(iObject, OBJECT_NAME), pObjects->CellText(iObject, OBJECT_SQL), &this->SQLColors);
 	}
 }
 

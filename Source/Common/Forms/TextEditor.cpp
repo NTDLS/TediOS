@@ -320,7 +320,6 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 		}
 	}
 	sVisible[iCount] = '\0';
-	const uint uText = this->Enabled() ? COLOR_TEXT : COLOR_GRAY_TEXT;
 
 	//The selected screen columns of this line. A selected line break is one more column.
 	int iSelFrom = 0;
@@ -337,7 +336,7 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 
 	if(iSelTo <= iSelFrom)
 	{
-		pPainter->DrawText(this->rText.iX, iY, sVisible, uText);
+		this->PaintText(pPainter, this->rText.iX, iY, sVisible, iCount, iLine, this->iLeftColumn);
 		return;
 	}
 	const bool bFocused = this->ShowsFocus();
@@ -347,16 +346,26 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 	const int iSelected = ((iSelTo < iCount) ? iSelTo : iCount) - iBefore;
 	if(iBefore > 0)
 	{
-		pPainter->DrawText(this->rText.iX, iY, sVisible, uText, iBefore);
+		this->PaintText(pPainter, this->rText.iX, iY, sVisible, iBefore, iLine, this->iLeftColumn);
 	}
-	if(iSelected > 0)
+	if(iSelected > 0 && bFocused)
 	{
-		pPainter->DrawText(this->rText.iX + iBefore * CHAR_WIDTH, iY, sVisible + iBefore, bFocused ? COLOR_SELECT_TEXT : uText, iSelected);
+		pPainter->DrawText(this->rText.iX + iBefore * CHAR_WIDTH, iY, sVisible + iBefore, COLOR_SELECT_TEXT, iSelected);
+	}
+	else if(iSelected > 0)
+	{
+		this->PaintText(pPainter, this->rText.iX + iBefore * CHAR_WIDTH, iY, sVisible + iBefore, iSelected, iLine, this->iLeftColumn + iBefore);
 	}
 	if(iBefore + iSelected < iCount)
 	{
-		pPainter->DrawText(this->rText.iX + (iBefore + iSelected) * CHAR_WIDTH, iY, sVisible + iBefore + iSelected, uText);
+		const int iAfter = iBefore + iSelected;
+		this->PaintText(pPainter, this->rText.iX + iAfter * CHAR_WIDTH, iY, sVisible + iAfter, iCount - iAfter, iLine, this->iLeftColumn + iAfter);
 	}
+}
+
+void TextEditor::PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn)
+{
+	pPainter->DrawText(iX, iY, pText, this->Enabled() ? COLOR_TEXT : COLOR_GRAY_TEXT, iLength);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

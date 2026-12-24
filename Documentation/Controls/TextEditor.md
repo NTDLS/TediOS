@@ -2,7 +2,7 @@
 
 `Forms/TextEditor.h` and `Forms/TextDocument.h`. Text of many lines, with a cursor, a selection, scroll bars, undo and redo, line
 numbers, find and replace, and a clipboard. Notepad is this control with a menu. Everything of [Control](Control.md) works on it, but
-the text is not `Text()`: use `LoadText()` and `Document()`.
+the text is not `Text()`: use `LoadText()` and `Document()`. [SyntaxEditor](SyntaxEditor.md) is a `TextEditor` with colors.
 
 ## Example
 
@@ -148,6 +148,10 @@ Without `Application::SetExitOnCtrlC(false)`, Ctrl+C terminates the process.
 
 Tab does not go to the next control here.
 
+### In a class of your own
+
+`PaintText()` draws a part of a line that is not selected, and can be overridden. `SyntaxEditor` does that for its colors.
+
 ### Defaults
 
 320 x 200 pixels, a tab stop, `COLOR_WINDOW`.
@@ -215,6 +219,7 @@ temporary file so that the old one is not lost, see [Files](../API/Files.md#savi
 | `GetText(Start, End, &iLength)` | A copy of that part, `NULL` without memory. Free it with `free()` |
 | `CanUndo()`, `CanRedo()`, `Undo(&Cursor)`, `Redo(&Cursor)` | The steps. `Cursor` gets the place of the change |
 | `IsModified()`, `SetSaved()` | As in `TextEditor` |
+| `TakeFirstChanged()` | The first line that was changed since the last call, or a number after the last line. `SyntaxEditor` uses it |
 | `Find(sText, From, &Start, &End, &bWrapped)` | Finds a text in one line, forwards from a position |
 
 After changing the document of a `TextEditor` directly, the control does not know it. Use the functions of the control for that.

@@ -56,6 +56,9 @@ public:
 	bool SetText(const char *pText, int iLength);
 	bool UsesCRLF(void) { return this->bCRLF; }	//The line breaks of the text that was loaded, to save it the same way.
 
+	//The first line that was changed since the last call, or a line after the end when nothing was. For a control that remembers something about each line, like SyntaxEditor.
+	int TakeFirstChanged(void);
+
 	int LineCount(void) { return this->iLineCount; }
 	const char *LineText(int iLine) { return this->pLines[iLine].pText; }
 	int LineLength(int iLine) { return this->pLines[iLine].iLength; }
@@ -91,6 +94,7 @@ private:
 	bool RawInsert(TEXTPOS At, const char *pText, int iLength, TEXTPOS *pEnd);
 	void RawDelete(TEXTPOS Start, TEXTPOS End);
 
+	void LineChanged(int iLine) { this->iFirstChanged = (iLine < this->iFirstChanged) ? iLine : this->iFirstChanged; }
 	bool Reserve(TEXTLINE *pLine, int iCapacity);
 	bool InsertLines(int iAt, int iCount);	//Empty lines.
 	void FreeLines(void);
@@ -103,6 +107,7 @@ private:
 	int iLineCount;
 	int iLineCapacity;
 	bool bCRLF;
+	int iFirstChanged;
 
 	UNDOSTEP *pUndo;
 	int iUndoCount;

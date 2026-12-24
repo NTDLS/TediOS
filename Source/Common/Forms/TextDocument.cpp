@@ -25,6 +25,7 @@ bool TextDocument::Initialize(void)
 	this->iLineCount = 0;
 	this->iLineCapacity = 0;
 	this->bCRLF = true;
+	this->iFirstChanged = 0;
 	this->pUndo = (UNDOSTEP *)calloc(MAX_UNDO_STEPS, sizeof(UNDOSTEP));
 	this->pRedo = (UNDOSTEP *)calloc(MAX_UNDO_STEPS, sizeof(UNDOSTEP));
 	this->iUndoCount = 0;
@@ -95,6 +96,7 @@ void TextDocument::FreeSteps(UNDOSTEP *pSteps, int *pCount)
 
 bool TextDocument::SetText(const char *pText, int iLength)
 {
+	this->LineChanged(0);
 	this->FreeLines();
 	this->FreeSteps(this->pUndo, &this->iUndoCount);
 	this->FreeSteps(this->pRedo, &this->iRedoCount);
@@ -212,6 +214,7 @@ int TextDocument::Compare(TEXTPOS A, TEXTPOS B)
 */
 bool TextDocument::RawInsert(TEXTPOS At, const char *pText, int iLength, TEXTPOS *pEnd)
 {
+	this->LineChanged(At.iLine);
 	int iBreaks = 0;
 	for(int iPos = 0; iPos < iLength; iPos++)
 	{
@@ -288,6 +291,7 @@ bool TextDocument::RawInsert(TEXTPOS At, const char *pText, int iLength, TEXTPOS
 
 void TextDocument::RawDelete(TEXTPOS Start, TEXTPOS End)
 {
+	this->LineChanged(Start.iLine);
 	TEXTLINE *pFirst = &this->pLines[Start.iLine];
 	if(Start.iLine == End.iLine)
 	{
@@ -580,6 +584,13 @@ bool TextDocument::Redo(TEXTPOS *pCursor)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+int TextDocument::TakeFirstChanged(void)
+{
+	const int iFirst = this->iFirstChanged;
+	this->iFirstChanged = 0x7FFFFFFF;
+	return iFirst;
+}
 
 bool TextDocument::IsModified(void)
 {
