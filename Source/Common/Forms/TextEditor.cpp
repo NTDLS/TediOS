@@ -61,6 +61,7 @@ TextEditor::TextEditor(void)
 	this->Anchor = this->Cursor;
 	this->iWantedColumn = 0;
 	this->iLastEdit = LASTEDIT_OTHER;
+	this->bReadOnly = false;
 	this->bOverwrite = false;
 	this->bLineNumbers = false;
 	this->bDragging = false;
@@ -114,6 +115,36 @@ void TextEditor::SelectAll(void)
 	End.iColumn = this->Doc.LineLength(End.iLine);
 	this->MoveCursor(Start, false);
 	this->MoveCursor(End, true);
+}
+
+TEXTPOS TextEditor::SelectionStart(void)
+{
+	TEXTPOS Start;
+	TEXTPOS End;
+	this->GetSelection(&Start, &End);
+	return Start;
+}
+
+void TextEditor::Select(TEXTPOS Start, TEXTPOS End)
+{
+	this->MoveCursor(Start, false);
+	this->MoveCursor(End, true);
+}
+
+char *TextEditor::SelectedText(int *pLength)
+{
+	TEXTPOS Start;
+	TEXTPOS End;
+	this->GetSelection(&Start, &End);
+	char *pText = this->HasSelection() ? this->Doc.GetText(Start, End, pLength) : NULL;
+	char *pEnded = pText ? (char *)realloc(pText, *pLength + 1) : NULL;
+	if(!pEnded)
+	{
+		free(pText);
+		return NULL;
+	}
+	pEnded[*pLength] = '\0';
+	return pEnded;
 }
 
 void TextEditor::GoToLine(int iLine)
@@ -564,6 +595,10 @@ bool TextEditor::DeleteSelection(void)
 
 void TextEditor::TypeText(const char *pText, int iLength, bool bTyping)
 {
+	if(this->bReadOnly)
+	{
+		return;
+	}
 	//A word typed after another is its own step to undo.
 	if(!bTyping || this->iLastEdit != LASTEDIT_TYPE || this->HasSelection() || pText[0] == ' ')
 	{
@@ -596,6 +631,10 @@ void TextEditor::TypeText(const char *pText, int iLength, bool bTyping)
 
 void TextEditor::Backspace(void)
 {
+	if(this->bReadOnly)
+	{
+		return;
+	}
 	if(this->HasSelection())
 	{
 		this->Doc.BeginGroup();
@@ -632,6 +671,10 @@ void TextEditor::Backspace(void)
 
 void TextEditor::DeleteForward(void)
 {
+	if(this->bReadOnly)
+	{
+		return;
+	}
 	if(this->HasSelection())
 	{
 		this->Doc.BeginGroup();
@@ -669,6 +712,10 @@ void TextEditor::DeleteForward(void)
 //A new line starts with the same indentation as the line before it.
 void TextEditor::NewLine(void)
 {
+	if(this->bReadOnly)
+	{
+		return;
+	}
 	this->Doc.BeginGroup();
 	if(!this->DeleteSelection())
 	{
@@ -695,6 +742,10 @@ void TextEditor::NewLine(void)
 //Tab and Shift+Tab with lines selected: a tab more or less at the start of each line.
 void TextEditor::Indent(bool bOut)
 {
+	if(this->bReadOnly)
+	{
+		return;
+	}
 	TEXTPOS Start;
 	TEXTPOS End;
 	this->GetSelection(&Start, &End);
@@ -769,6 +820,10 @@ void TextEditor::Indent(bool bOut)
 
 void TextEditor::Undo(void)
 {
+	if(this->bReadOnly)
+	{
+		return;
+	}
 	TEXTPOS Pos;
 	if(this->Doc.Undo(&Pos))
 	{
@@ -779,6 +834,10 @@ void TextEditor::Undo(void)
 
 void TextEditor::Redo(void)
 {
+	if(this->bReadOnly)
+	{
+		return;
+	}
 	TEXTPOS Pos;
 	if(this->Doc.Redo(&Pos))
 	{
@@ -810,7 +869,7 @@ void TextEditor::Copy(void)
 
 void TextEditor::Cut(void)
 {
-	if(this->HasSelection())
+	if(this->HasSelection() && !this->bReadOnly)
 	{
 		this->Copy();
 		this->Doc.BeginGroup();
@@ -821,17 +880,27 @@ void TextEditor::Cut(void)
 
 void TextEditor::Paste(void)
 {
-	if(!gClipboard)
+	if(gClipboard && !this->bReadOnly)
 	{
-		return;
+		this->Replace(gClipboard, giClipboardLength);
 	}
+}
+
+void TextEditor::InsertText(const char *sText)
+{
+	this->Replace(sText, strlen(sText));
+}
+
+//Puts the text in place of the selection, as one step to undo.
+void TextEditor::Replace(const char *pText, int iLength)
+{
 	this->Doc.BeginGroup();
 	if(!this->DeleteSelection())
 	{
 		return;
 	}
 	TEXTPOS End;
-	if(!this->Doc.Insert(this->Cursor, gClipboard, giClipboardLength, &End))
+	if(!this->Doc.Insert(this->Cursor, pText, iLength, &End))
 	{
 		this->OutOfMemory();
 		return;
@@ -848,6 +917,21 @@ void TextEditor::Delete(void)
 bool TextEditor::CanPaste(void)
 {
 	return gClipboard != NULL;
+}
+
+bool TextEditor::SetClipboard(const char *pText, int iLength)
+{
+	char *pCopy = (char *)malloc(iLength + 1);
+	if(!pCopy)
+	{
+		return false;
+	}
+	memcpy(pCopy, pText, iLength);
+	pCopy[iLength] = '\0';
+	free(gClipboard);
+	gClipboard = pCopy;
+	giClipboardLength = iLength;
+	return true;
 }
 
 bool TextEditor::Find(const char *sText, bool *pWrapped)
@@ -880,7 +964,7 @@ bool TextEditor::Find(const char *sText, bool *pWrapped)
 
 int TextEditor::ReplaceAll(const char *sFind, const char *sReplace)
 {
-	if(!sFind || !sFind[0])
+	if(!sFind || !sFind[0] || this->bReadOnly)
 	{
 		return 0;
 	}
@@ -1105,6 +1189,10 @@ bool TextEditor::OnKeyDown(const KEYPRESS *pKey)
 			return true;
 		case KEY_TAB:
 		{
+			if(this->bReadOnly)
+			{
+				return false; //To the next control.
+			}
 			TEXTPOS Start;
 			TEXTPOS End;
 			this->GetSelection(&Start, &End);

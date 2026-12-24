@@ -9,6 +9,10 @@ associations:
   - extensions: [png, bmp]
     applications: [ImageView, Paint]
 
+  # SQLite databases
+  - extensions: [db]
+    applications: [SQLStudio]
+
   # Text files
   - extensions: [txt, log, md, ini, csv, json, yaml, xml, sh, lnk]
     applications: [Notepad]

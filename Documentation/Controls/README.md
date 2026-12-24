@@ -4,7 +4,7 @@ Every control of the Forms library, with an example that can be copied into `Sou
 (see [Your first app](../Guide/FirstApp.md)). Include all of them with:
 
 ```cpp
-#include "../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h../../../Common/Forms/Forms.h"
+#include "../../../Common/Forms/Forms.h"
 ```
 
 Start with [Control](Control.md): what is there works on every other control.
@@ -19,10 +19,13 @@ Start with [Control](Control.md): what is there works on every other control.
 | [TextEditor](TextEditor.md) | Many lines of text, with undo, find and a clipboard. `TextDocument` is its text |
 | [ListBox](ListBox.md) | A list to choose one or more items from |
 | [ListView](ListView.md) | A list with columns |
+| [DataGrid](DataGrid.md) | Rows and columns of data, like the result of a query. Any number of them |
 | [ComboBox](ComboBox.md) | One of several items, with a list that drops down |
 | [TreeView](TreeView.md) | Items in a tree |
 | [Menus](Menu.md) | `MainMenu`, the menu bar; `ContextMenu`, a menu that pops up; `MenuItem` |
 | [StatusBar](StatusBar.md) | The line at the bottom of a form |
+| [TabStrip](TabStrip.md) | A row of tabs, one of them selected |
+| [Splitter](Splitter.md) | A bar between two controls, to give one of them more room |
 | [Panel](Panel.md) | Holds other controls, with or without a border |
 | [ProgressBar](ProgressBar.md) | How far something is |
 | [LineChart](LineChart.md) | A value that changes with the time |
@@ -34,9 +37,10 @@ Start with [Control](Control.md): what is there works on every other control.
 
 Forms that are ready to use, like message boxes and the dialogs to open and save a file, are in [Dialogs](../Forms/Dialogs.md).
 
-`formtest` displays nearly all of these at work, and `taskman` has a `ListView` and `LineChart`s. Its source, `Source\Apps\FormTest`, is the largest example.
+`formtest` displays nearly all of these at work, `taskman` has a `ListView` and `LineChart`s, and `sqlstudio` has `DataGrid`s, a `TabStrip` and `Splitter`s. The source
+of `formtest`, `Source\Apps\FormTest`, is the largest example.
 
 ## Which ones can have the focus
 
-Tab stops at `Button`, `CheckBox`, `TextBox`, `TextEditor`, `ListBox`, `ListView`, `ComboBox`, `TreeView`, `ImageBox` and `ConsoleView`. The others
+Tab stops at `Button`, `CheckBox`, `TextBox`, `TextEditor`, `ListBox`, `ListView`, `DataGrid`, `TabStrip`, `ComboBox`, `TreeView`, `ImageBox` and `ConsoleView`. The others
 do not get keys, unless `SetTabStop(true)` says so and a class of your own handles them.

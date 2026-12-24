@@ -1,6 +1,7 @@
 # ListView
 
-`Forms/ListView.h`. A list with columns. Everything of [Control](Control.md) works on it.
+`Forms/ListView.h`. A list with columns. Everything of [Control](Control.md) works on it. For more columns, longer texts or
+many rows there is [DataGrid](DataGrid.md).
 
 ## Example
 

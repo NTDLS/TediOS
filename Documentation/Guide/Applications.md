@@ -15,6 +15,7 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `imageview [file]` | Displays PNG and BMP pictures | `ImageBox`, full screen views |
 | `modelview [file]` | Displays 3D models, from OBJ files | Loading a [Mesh](../Libraries/Game3D.md#mesh), dragging it around |
 | `paint [file]` | Picture editor | Drawing in an `Image`, custom controls, undo |
+| `sqlstudio [file]` | [SQL Studio](#sqlstudio): SQLite databases | `DataGrid`, `TabStrip`, `Splitter`, SQL in a thread that can be stopped |
 | `cmd` | The shell in a window | `ConsoleView` |
 | `calc` | Calculator for whole numbers | Many buttons with one handler, keys of the form |
 | `clock` | Clock with hands | A small custom control, a timer |
@@ -119,6 +120,37 @@ left button and the second with the right one. The last color of the palette is 
 lines, and Esc stops what is being drawn. *Edit*, *Picture size* makes the picture larger or cuts it off. It saves PNG and BMP files.
 
 It keeps up to 100 steps to undo (`DRAWING_MAX_STEPS`), in at most 32 MB (`DRAWING_UNDO_SIZE`).
+
+### sqlstudio
+
+SQL Studio opens a [SQLite](../Libraries/SQLite.md) database, displays its tables, and executes statements. It is in the menu *Tools*, and
+opens `.db` files from Desktop and Explore. A file that does not exist is created, after a question.
+
+The tree at the left has the tables and views with their columns, and the indexes and triggers. The right button on one of them displays the
+statement that made it, or puts a `SELECT` for it in the query.
+
+- *Browse* displays the selected table or view, 1000 rows at a time. A click on the head of a column sorts the whole table by it, a second
+  click the other way around. A double click on a cell, or Enter, displays its whole value.
+- *Query* executes all statements in the editor, or only the selected ones. Each one that gives rows has a tab with its result, up to 10 of
+  them, and *Messages* says what each one did and how long it took. After an error the cursor is at the place of it, and the statements after it
+  are not executed.
+
+**Changes are only saved with *Save changes*.** The first statement that changes something begins a transaction, and until it is saved or
+rolled back the status bar says *Unsaved changes*. *Roll back* undoes everything since the last time, also new and deleted tables. Closing
+the database asks. Other applications can read the database meanwhile, but not write to it. `PRAGMA`, `VACUUM`, `ATTACH` and `DETACH` do not
+begin a transaction, so what they change is saved at once. `BEGIN`, `COMMIT` and `ROLLBACK` in the editor work too.
+
+| Key | What it does |
+|---|---|
+| F5 | Executes the statements. From *Browse*, it goes to *Query* first |
+| Shift+F5 | Stops them. Stopping a statement that changes something can roll back all unsaved changes: *Messages* says so |
+| Ctrl+S | Saves the changes |
+| Ctrl+R | Reads the tables again |
+| Ctrl+N, Ctrl+O | A new database, another database |
+| Ctrl+C | Copies the cell, or the selected text |
+
+A result displays up to 100,000 rows. Databases with a write-ahead log, from other systems, can not be opened: the message says how to change
+them. On a CD they are read-only.
 
 ### taskman
 

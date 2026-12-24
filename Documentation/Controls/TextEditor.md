@@ -93,6 +93,8 @@ Without `Application::SetExitOnCtrlC(false)`, Ctrl+C terminates the process.
 |---|---|
 | `CursorPosition()` | A `TEXTPOS`, with `iLine` and `iColumn` from 0 |
 | `HasSelection()`, `SelectAll()` | The selection |
+| `Select(Start, End)`, `SelectionStart()` | Selects from one `TEXTPOS` to another, and scrolls there. The start is the cursor when nothing is selected |
+| `SelectedText(&iLength)` | A copy of it, with a null at the end. `NULL` without a selection or memory. Free it with `free()` |
 | `GoToLine(iLine)` | Goes to a line, counted from 1, and puts it in the middle |
 
 ### Changes
@@ -102,6 +104,8 @@ Without `Application::SetExitOnCtrlC(false)`, Ctrl+C terminates the process.
 | `Undo()`, `Redo()`, `CanUndo()`, `CanRedo()` | One step at a time. Typing a word is one step |
 | `Cut()`, `Copy()`, `Paste()`, `Delete()` | `Delete()` removes the selection, or the character after the cursor |
 | `CanPaste()` | Static: there is something to paste. All editors of one application share the clipboard, other applications do not see it |
+| `InsertText(sText)` | Puts it in place of the selection, as if it was pasted |
+| `SetClipboard(pText, iLength)` | Static: for a control that copies something else, like [DataGrid](DataGrid.md). `false` without memory |
 | `Find(sText, &bWrapped)` | Finds the text after the selection, and selects it. Capitals do not matter. `bWrapped`: it started again at the top. `false` if it is not there |
 | `ReplaceAll(sFind, sReplace)` | Returns how many. One step to undo |
 
@@ -109,6 +113,7 @@ Without `Application::SetExitOnCtrlC(false)`, Ctrl+C terminates the process.
 
 | Member | What it does |
 |---|---|
+| `SetReadOnly(bReadOnly)`, `ReadOnly()` | The user can select and copy, but not change the text. Tab goes to the next control then. `false` by default |
 | `SetOverwrite(bOverwrite)`, `Overwrite()` | Typing replaces the characters after the cursor. `false` by default |
 | `SetLineNumbers(bShow)`, `LineNumbers()` | Numbers at the left. `false` by default |
 
