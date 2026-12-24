@@ -23,11 +23,16 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			46
+#define SYSCALL_VERSION			47
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
 #define PIPE_MAX_INPUT			(16 * 1024 * 1024)
+#define CLIPBOARD_MAX_SIZE		(16 * 1024 * 1024)
+#define INPUT_NONE				0			//Instead of the id of an input.
+#define INPUT_OWN				0xFFFFFFFFu	//The input of this process, if it has one.
+#define PIPESTATE_OUTPUT		0x0001u		//SYS_PIPE_GETSTATE
+#define PIPESTATE_INPUT			0x0002u
 #define WAIT_FOREVER			0xFFFFFFFFu //A timeout, for SYS_PROCESS_WAIT, SYS_THREAD_WAIT and SYS_THREAD_WAITON.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -82,7 +87,7 @@ enum SYSCALLNUMBER {
 								//	For all windows of this process.
 
 	//Keyboard:
-	SYS_KBD_GETTEXT,			//(char *sOut, int iMaxSize, int *iOutSize) -> bool, false if CTRL+C cancelled it
+	SYS_KBD_GETTEXT,			//(char *sOut, int iMaxSize, int *iOutSize) -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the input
 	SYS_KBD_GETKEY,				//(KEYPRESS *pOut, bool bWait) -> bool, false if no key has been pressed and bWait is false
 	SYS_KBD_GETBREAK,			//() -> bool, CTRL+C has been pressed
 	SYS_KBD_SETBREAK,			//(bool bValue) -> previous value
@@ -180,8 +185,8 @@ enum SYSCALLNUMBER {
 								//	Start with *uPosition = 0, the kernel updates it. Returns FILE_ERROR if it failed.
 
 	//Processes:
-	SYS_PROCESS_RUN,			//(const char *sPath, const char *sArguments, int *pExitCode) -> PROCESSRESULT, returns when the
-								//	process exits
+	SYS_PROCESS_RUN,			//(const char *sPath, const char *sArguments, int *pExitCode, uint uInputId) -> PROCESSRESULT, returns
+								//	when the process exits. The id is of SYS_INPUT_CREATE, INPUT_OWN or INPUT_NONE.
 	SYS_PROCESS_GETARGUMENTS,	//(char *sOut, uint uMaxSize), the text that SYS_PROCESS_RUN was called with
 	SYS_PROCESS_GETPATH,		//(char *sOut, uint uMaxSize), the file of the process, like "C:\APPS\FILEMAN.BXE".
 	SYS_PROCESS_GETDIRECTORY,	//(char *sOut, uint uMaxSize), the current directory, like "C:\Folder". Empty if it has none.
@@ -283,12 +288,20 @@ enum SYSCALLNUMBER {
 								//	desktop gets on the one that runs, else it only looks.
 
 	//Pipes: a process whose text goes to the process that started it. Use PipedProcess, not these.
-	SYS_PIPE_START,				//(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)
-								//	-> PROCESSRESULT, like SYS_PROCESS_START. At most PIPE_MAX_INPUT bytes, for SYS_PIPE_GETINPUT.
+	SYS_PIPE_START,				//(const char *sPath, const char *sArguments, uint uInputId, uint *pId) -> PROCESSRESULT, like
+								//	SYS_PROCESS_START. The id is of SYS_INPUT_CREATE, INPUT_OWN or INPUT_NONE.
 	SYS_PIPE_READ,				//(uint uId, void *pOut, uint uBytes, uint uTimeout) -> bytes read, 0 when the process exited
 								//	and all was read, PIPE_TIMEOUT if the time was up or CTRL+C came, or PIPE_ERROR.
 	SYS_PIPE_CLOSE,				//(uint uId, int *pExitCode) -> PROCESSRESULT, PROCESS_RUNNING if it had not ended: this ends it.
-	SYS_PIPE_GETINPUT,			//(void *pOut, uint uBytes) -> bytes, 0 at the end. For the process that was started.
+	SYS_PIPE_GETINPUT,			//(void *pOut, uint uBytes) -> bytes, 0 at the end, without input, or when CTRL+C came. Waits until there are some.
+								//	For the process that was started.
+	SYS_PIPE_GETSTATE,			//() -> PIPESTATE_*: does the text of this process go to a pipe, and does it have an input?
+
+	//Inputs: bytes that this process writes, and another one reads with SYS_PIPE_GETINPUT, both at the same time.
+	SYS_INPUT_CREATE,			//(uint uSize) -> id, or 0 without memory. It holds uSize bytes that were not read yet, at most PIPE_MAX_INPUT.
+	SYS_INPUT_WRITE,			//(uint uId, const void *pIn, uint uBytes) -> bool. Waits while it is full. False if CTRL+C came, or if every
+								//	process that had it has ended.
+	SYS_INPUT_END,				//(uint uId), that was all. Also frees it, once nobody reads it any more.
 
 	//Libraries:
 	SYS_LIBRARY_LIST,			//(LIBRARYINFO *pOut, uint uMaxCount) -> number of libraries in memory, also those that did not fit.
@@ -301,8 +314,12 @@ enum SYSCALLNUMBER {
 	SYS_SYSTEM_ISUEFI,			//() -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS.
 
 	//Desktop:
-	SYS_DESKTOP_SETSIZE			//(uint uWidth, uint uHeight) -> bool. For the owner of the desktop: another size of SYS_GRAPHICS_GETMODE. The windows
+	SYS_DESKTOP_SETSIZE,		//(uint uWidth, uint uHeight) -> bool. For the owner of the desktop: another size of SYS_GRAPHICS_GETMODE. The windows
 								//	stay, and get a WINDOWEVENT_SCREENSIZE. False if it could not be set: it keeps the size that it had.
+
+	//The clipboard: one text for all processes.
+	SYS_CLIPBOARD_SET,			//(const void *pText, uint uBytes) -> bool. 0 bytes make it empty. At most CLIPBOARD_MAX_SIZE.
+	SYS_CLIPBOARD_GET			//(void *pOut, uint uBytes) -> how many bytes it has, also if they did not fit.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -535,7 +552,7 @@ typedef struct _tag_Sys_Console_Info {
 
 //For SYS_CONSOLE_START.
 typedef struct _tag_Sys_Console_Start {
-	ushort uWidth;		//The size of its screen, 0 for that of the first console. At most CONSOLE_MAX_CELLS together.
+	ushort uWidth;		//The size of its screen, 0 for that of the first console, which can be as large as the screen. At most CONSOLE_MAX_CELLS together.
 	ushort uHeight;
 	bool bTextOnly;		//It is not on this system, like over the network: processes on it can not start graphics. The host
 						//	gets no WINDOWEVENT_CONSOLE, use SYS_CONSOLE_WAIT.

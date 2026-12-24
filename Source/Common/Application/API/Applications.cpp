@@ -16,10 +16,10 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode)
+uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode, uint uInputId)
 {
 	int iExitCode = 0;
-	const uint uResult = SysCall(SYS_PROCESS_RUN, (uintptr_t)sPath, (uintptr_t)sArguments, (uintptr_t)&iExitCode);
+	const uint uResult = SysCall(SYS_PROCESS_RUN, (uintptr_t)sPath, (uintptr_t)sArguments, (uintptr_t)&iExitCode, uInputId);
 	if(pExitCode)
 	{
 		*pExitCode = iExitCode;

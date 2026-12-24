@@ -298,7 +298,33 @@ bool Dialogs::InputText(const char *sTitle, const char *sPrompt, char *sInOut, i
 						iLength--;
 					}
 					break;
+				case KEY_V:
+				case KEY_INSERT:
+				{
+					//Ctrl+V or Shift+Insert: the first line of the clipboard.
+					if(!(Key.uModifiers & (Key.uKey == KEY_V ? KEYMOD_CTRL : KEYMOD_SHIFT)))
+					{
+						goto Character;
+					}
+					uint uLength;
+					char *pText = Clipboard::GetText(&uLength);
+					if(pText && bSelectAll)
+					{
+						iLength = iPos = 0;
+						sText[0] = '\0';
+						bSelectAll = false;
+					}
+					for(uint uChar = 0; pText && uChar < uLength && pText[uChar] >= ' ' && pText[uChar] < 127 && iLength < iMaxLength; uChar++)
+					{
+						memmove(sText + iPos + 1, sText + iPos, iLength - iPos + 1);
+						sText[iPos++] = pText[uChar];
+						iLength++;
+					}
+					free(pText);
+					break;
+				}
 				default:
+				Character:
 					if(Key.cCharacter >= ' ' && Key.cCharacter < 127)
 					{
 						if(bSelectAll)

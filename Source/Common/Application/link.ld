@@ -10,7 +10,12 @@ SECTIONS
   . = ALIGN(4096);
   HIDDEN(_data = .);
   .data : { *(.data .data.* .gnu.linkonce.d.*) }
-  .init_array : { KEEP(*(.init_array .init_array.* .ctors .ctors.*)) } /* Must stay empty: nothing calls them. */
+  /* The constructors of global objects. Only applications with Newlib call them, see Newlib/Application/Start.cpp. In all others this must stay empty. */
+  .init_array : {
+    HIDDEN(__init_array_start = .);
+    KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*))) KEEP(*(.init_array .ctors .ctors.*))
+    HIDDEN(__init_array_end = .);
+  }
   .bss : { *(.bss .bss.* .gnu.linkonce.b.*) *(COMMON) }
   /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

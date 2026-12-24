@@ -33,9 +33,13 @@ namespace ApplicationBuilder
         private readonly SortedDictionary<string, List<uint>> _sites = new(StringComparer.Ordinal);
         private readonly List<uint> _rebases = [];
 
+        /// <summary>Those of the linker's table that are done.</summary>
+        private readonly HashSet<uint> _tableEntries = [];
+
         /// <param name="available">The libraries that it was linked with.</param>
         /// <param name="library">What it is itself, or null for an application.</param>
-        public BinaryFile(string name, string elfPath, IReadOnlyList<Library> available, Library? library)
+        /// <param name="runsConstructors">It has code that calls the constructors of its global objects.</param>
+        public BinaryFile(string name, string elfPath, IReadOnlyList<Library> available, Library? library, bool runsConstructors = false)
         {
             _name = name;
             _elf = new ElfFile(elfPath);
@@ -47,7 +51,7 @@ namespace ApplicationBuilder
             {
                 throw new BuildException($"{name} has no code.");
             }
-            if (_elf.FindSection(".init_array") is { Size: > 0 })
+            if (!runsConstructors && _elf.FindSection(".init_array") is { Size: > 0 })
             {
                 throw new BuildException($"{name} has a global object with a constructor. Nothing calls those, make it a pointer.");
             }
@@ -173,12 +177,17 @@ namespace ApplicationBuilder
                     }
                     break;
 
+                case RelocationType.OtherTableEntry:
+                    AddTableEntry(place, symbol, isImport);
+                    break;
+
                 case RelocationType.TableEntry:
                     //The compiler reads the address from a table, if it does not know how far away it is. Everything is near here, so that
                     //instruction can calculate it instead.
                     if (_memory[place - 2] != MoveFromMemory)
                     {
-                        throw new BuildException($"{_name} uses {symbol.Name} in a way that ApplicationBuilder does not know.");
+                        AddTableEntry(place, symbol, isImport);
+                        break;
                     }
                     _memory[place - 2] = LoadAddress;
                     int distance = isImport ? (int)relocation.Addend : (int)((long)symbol.Address + relocation.Addend - (long)relocation.Address);
@@ -199,6 +208,35 @@ namespace ApplicationBuilder
 
                 default:
                     throw new BuildException($"{_name} uses {symbol.Name} with the relocation {(uint)relocation.Type}. Was it compiled with -fpie?");
+            }
+        }
+
+        /// <summary>
+        /// For an instruction that does more with the address than reading it, like comparing it. It keeps using the table, which
+        /// the linker has made without saying which addresses are in it.
+        /// </summary>
+        /// <param name="place">The last 4 bytes of the instruction: how far the entry is from its end.</param>
+        private void AddTableEntry(uint place, ElfSymbol symbol, bool isImport)
+        {
+            uint entry = (uint)(place + sizeof(int) + BinaryPrimitives.ReadInt32LittleEndian(_memory.AsSpan((int)place)));
+            if (!_tableEntries.Add(entry))
+            {
+                return;
+            }
+            var value = _memory.AsSpan((int)entry);
+            if (isImport)
+            {
+                BinaryPrimitives.WriteUInt64LittleEndian(value, 0);
+                AddSite(symbol.Name, entry | SiteAbsolute);
+            }
+            else if (BinaryPrimitives.ReadUInt64LittleEndian(value) != symbol.Address)
+            {
+                throw new BuildException($"{_name} uses {symbol.Name} in a way that ApplicationBuilder does not know.");
+            }
+            else if (_library != null)
+            {
+                BinaryPrimitives.WriteUInt64LittleEndian(value, symbol.Address - LinkAddress);
+                _rebases.Add(entry);
             }
         }
 

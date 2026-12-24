@@ -149,7 +149,7 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 
 | What to do | How |
 |---|---|
-| Stop it | Ctrl+C, if it looks at [Keyboard::KillCommand()](../API/Keyboard.md#ctrlc) or uses `Application::Run()` |
+| Stop it | Ctrl+C, if it looks at [Keyboard::KillCommand()](../API/Keyboard.md#ctrlc) and has no windows. Close the others |
 | Leave it | Alt+F1 goes to the first shell, also from the desktop. With `desktop` in `Startup.sh`, `start` applications from *Cmd* instead |
 | End it | `ps` displays all processes, `kill <id>` terminates one |
 

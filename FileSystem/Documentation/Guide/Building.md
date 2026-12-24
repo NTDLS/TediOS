@@ -148,7 +148,7 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
 | `-finline` | Only for files with `#pragma GCC optimize`. Without it, they still call every small function |
-| `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite and Mbed TLS. They find the headers of [CRuntime](../Libraries/CRuntime.md) |
+| `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite, Mbed TLS and newlib. They find the headers of [CRuntime](../Libraries/CRuntime.md), or those of [Newlib](../Libraries/Newlib.md) if they use that |
 | `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the applications |
 | `-fpie` | Only for applications and libraries: code that works at every address, because the kernel decides where a library goes |
 | `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the applications |

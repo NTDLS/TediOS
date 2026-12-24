@@ -142,6 +142,29 @@ static int Child(const char *sArguments)
 		}
 		return (int)uNumber;
 	}
+	if(!strcmp(sWhat, "input")) //Checks its input, or only the first uNumber bytes, and returns what is left of the count.
+	{
+		byte Part[1000];
+		uint uDone = 0;
+		uint uGot;
+		while((!uNumber || uDone < uNumber) && (uGot = GetPipeInput(Part, 1 + uDone % sizeof(Part))) != 0)
+		{
+			for(uint uByte = 0; uByte < uGot; uByte++, uDone++)
+			{
+				if(Part[uByte] != (byte)(uDone * 7 + uDone / 256))
+				{
+					return -1;
+				}
+			}
+		}
+		return (int)(uDone % 100000);
+	}
+	if(!strcmp(sWhat, "inherit")) //The application that this one runs reads the input.
+	{
+		int iExitCode = -2;
+		(void)RunApplication(gPath, "child input", &iExitCode);
+		return iExitCode;
+	}
 	if(!strcmp(sWhat, "sleep")) //Until CTRL+C.
 	{
 		printf("ready\n");
@@ -321,6 +344,81 @@ static bool TestPipe(uint uRandom)
 		return Fail("pipe, exit code", uLines, uResult ? uResult : (uint)iExitCode);
 	}
 	return uLine == uLines || Fail("pipe, lines", uLines, uLine);
+}
+
+//Writes to a process while it reads, in a buffer that is much smaller. Every fourth one stops in the middle.
+static bool TestInput(uint uRandom)
+{
+	const uint uBytes = uRandom % 200000;
+	const bool bPart = uRandom % 4 == 0;
+	char sArguments[64];
+	snprintf(sArguments, sizeof(sArguments), (uRandom % 4 == 1) ? "child inherit" : "child input %u", bPart ? 1 + uBytes / 2 : 0);
+	ProcessInput Input;
+	PipedProcess Process;
+	if(!Input.Create(1 + uRandom % 9000))
+	{
+		return Fail("input, create", 1, 0);
+	}
+	uint uResult = Process.StartWithInput(gPath, sArguments, Input.Id());
+	if(uResult != PROCESS_EXITED)
+	{
+		return Fail("input, start", PROCESS_EXITED, uResult);
+	}
+	byte Part[777];
+	uint uDone = 0;
+	while(uDone < uBytes)
+	{
+		uint uPart = 0;
+		for(; uPart < sizeof(Part) && uDone < uBytes; uPart++, uDone++)
+		{
+			Part[uPart] = (byte)(uDone * 7 + uDone / 256);
+		}
+		if(!Input.Write(Part, uPart))
+		{
+			if(!bPart)
+			{
+				return Fail("input, write", 1, 0);
+			}
+			break;
+		}
+	}
+	Input.End();
+	char sText[64];
+	uResult = Process.Read(sText, sizeof(sText), MAX_TIME);
+	if(uResult)
+	{
+		return Fail("input, read", 0, uResult);
+	}
+	int iExitCode = -1;
+	uResult = Process.Close(&iExitCode);
+	if(uResult != PROCESS_EXITED || iExitCode < 0 || (!bPart && iExitCode != (int)(uBytes % 100000)))
+	{
+		return Fail("input, exit code", uBytes % 100000, uResult ? uResult : (uint)iExitCode);
+	}
+	return true;
+}
+
+//Copies to the clipboard while others do that too: what comes back must be one of these texts, and not a mix.
+static bool TestClipboard(uint uRandom)
+{
+	const uint uSize = 1 + uRandom % 5000;
+	char *pText = (char *)malloc(uSize);
+	memset(pText, 'a' + uSize % 26, uSize);
+	const bool bSet = Clipboard::SetText(pText, uSize);
+	free(pText);
+	uint uLength;
+	pText = Clipboard::GetText(&uLength);
+	if(!bSet || !pText)
+	{
+		return Fail("clipboard", 1, 0);
+	}
+	bool bGood = uLength <= 5000;
+	for(uint uChar = 0; uChar < uLength && bGood; uChar++)
+	{
+		bGood = pText[uChar] == (char)('a' + uLength % 26);
+	}
+	free(pText);
+	return bGood || Fail("clipboard, text", uSize, uLength);
 }
 
 //Closes the pipe in the middle: of the text, or of a tree of processes.
@@ -615,6 +713,8 @@ static TEST gTests[] = {
 	{ "Run a process", TestRun, 0, 0 },
 	{ "Crash", TestCrash, 0, 0 },
 	{ "Read a pipe", TestPipe, 0, 0 },
+	{ "Write an input", TestInput, 0, 0 },
+	{ "Clipboard", TestClipboard, 0, 0 },
 	{ "Close a pipe", TestPipeClose, 0, 0 },
 	{ "Kill a process", TestKill, 0, 0 },
 	{ "Exit with threads", TestThreadsLeft, 0, 0 },

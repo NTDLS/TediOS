@@ -11,7 +11,7 @@
 #include "../sprintf.H"
 #include "DataGrid.h"
 #include "Application.h"
-#include "TextEditor.h"
+#include "../Application/API/Clipboard.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -264,7 +264,7 @@ void DataGrid::CopyCell(void)
 	if(this->iRow >= 0)
 	{
 		const char *sText = this->pSource->CellText(this->iRow, this->iColumn);
-		(void)TextEditor::SetClipboard(sText, strlen(sText));
+		(void)Clipboard::SetText(sText, strlen(sText));
 	}
 }
 
@@ -293,7 +293,7 @@ void DataGrid::CopyRow(void)
 		iLength += iCell;
 		sRow[iLength++] = '\t';
 	}
-	(void)TextEditor::SetClipboard(sRow, iLength - 1);
+	(void)Clipboard::SetText(sRow, iLength - 1);
 	free(sRow);
 }
 

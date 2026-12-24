@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     TextEditor: text of many lines, with a cursor, a selection, scroll bars, undo and redo. The text is a TextDocument.
-        The clipboard is shared by every TextEditor of the application.
+        A right click displays the menu of the clipboard, unless SetContextMenu() was called.
 
     The keys: the arrows, Home, End, Page Up and Page Down, with Shift to select and with Ctrl by words or to the
         start and end. Ctrl+Z undo, Ctrl+Y redo, Ctrl+X, Ctrl+C and Ctrl+V the clipboard (and Shift+Delete,
@@ -17,6 +17,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Control.h"
+#include "EditMenu.h"
 #include "ScrollBar.h"
 #include "TextDocument.h"
 
@@ -24,7 +25,7 @@
 
 #define TEXTEDITOR_TAB_SIZE		4
 
-class TextEditor : public Control {
+class TextEditor : public Control, public EditTarget {
 public:
 	TextEditor(void);
 	virtual ~TextEditor(void);
@@ -39,7 +40,7 @@ public:
 	bool HasSelection(void) { return TextDocument::Compare(this->Cursor, this->Anchor) != 0; }
 	TEXTPOS SelectionStart(void);						//The cursor if nothing is selected.
 	void Select(TEXTPOS Start, TEXTPOS End);			//And scrolls there. Places outside of the text are moved into it.
-	void SelectAll(void);
+	virtual void SelectAll(void);
 	char *SelectedText(int *pLength);					//With a zero at the end. Free it with free(). NULL without a selection or memory.
 	void GoToLine(int iLine);	//From 1, in the middle of the view.
 
@@ -47,12 +48,13 @@ public:
 	bool CanRedo(void) { return this->Doc.CanRedo(); }
 	void Undo(void);
 	void Redo(void);
-	void Cut(void);
-	void Copy(void);
-	void Paste(void);
+	virtual bool CanCut(void) { return this->HasSelection() && !this->bReadOnly; }
+	virtual bool CanCopy(void) { return this->HasSelection(); }
+	virtual bool CanPaste(void);
+	virtual void Cut(void);
+	virtual void Copy(void);
+	virtual void Paste(void);
 	void Delete(void);			//The selection, or the character after the cursor.
-	static bool CanPaste(void);
-	static bool SetClipboard(const char *pText, int iLength);	//For a control that copies something else. False without memory.
 	void InsertText(const char *sText);	//In place of the selection, as if it was pasted. Also when it is read-only.
 
 	//Finds the text after the selection, ignoring upper and lower case, and selects it. pWrapped: it started again at
@@ -76,6 +78,7 @@ public:
 	EventHandler Changed;		//The text, or whether it is modified.
 
 protected:
+	virtual ContextMenu *ClickMenu(void);
 	virtual void OnPaint(Painter *pPainter);
 	virtual void OnMouseDown(const MOUSEEVENT *pMouse);
 	virtual void OnMouseMove(const MOUSEEVENT *pMouse);
@@ -146,6 +149,7 @@ private:
 	bool bOverwrite;
 	bool bLineNumbers;
 	bool bDragging;
+	EditMenu *pEditMenu;	//Made when it is needed.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

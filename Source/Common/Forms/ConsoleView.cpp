@@ -9,6 +9,7 @@
 
 #include "../STDLib.H"
 #include "../String.H"
+#include "../Application/API/Clipboard.h"
 #include "ConsoleView.h"
 #include "Application.h"
 
@@ -37,6 +38,11 @@ ConsoleView::ConsoleView(void)
 	this->pCells = NULL;
 	this->pNew = NULL;
 	this->iCellRows = 0;
+	this->pEditMenu = NULL;
+	memset(&this->Options, 0, sizeof(this->Options));
+	this->uSelectFrom = 0;
+	this->uSelectTo = 0;
+	this->bSelecting = false;
 
 	this->SetTabStop(true);
 	this->SetBackColor(gColors[BLACK]);
@@ -55,13 +61,20 @@ ConsoleView::~ConsoleView(void)
 	}
 	free(this->pCells);
 	free(this->pNew);
+	delete this->pEditMenu;
+}
+
+void ConsoleView::SetScreenSize(int iColumns, int iLines)
+{
+	this->Options.uWidth = (ushort)iColumns;
+	this->Options.uHeight = (ushort)iLines;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 uint ConsoleView::Start(const char *sPath, const char *sArguments)
 {
-	const uint uResult = HostedConsole::Start(sPath, sArguments, &this->uProcessId);
+	const uint uResult = HostedConsole::Start(sPath, sArguments, &this->uProcessId, &this->Options);
 	if(uResult != PROCESS_EXITED)
 	{
 		this->uProcessId = 0;
@@ -222,10 +235,191 @@ bool ConsoleView::OnMouseWheel(const MOUSEEVENT *pMouse)
 	return true;
 }
 
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Selecting text, and the clipboard:
+
+ui64 ConsoleView::PlaceAt(int iX, int iY)
+{
+	const uint uEnd = this->Info.uTopLine + this->Info.uHeight;
+	int iRow = iY / LINE_HEIGHT;
+	int iColumn = (iX + CHAR_WIDTH / 2) / CHAR_WIDTH;	//The nearest place between two characters.
+	iRow = (iY < 0) ? -1 : iRow;						//Outside of it: a line further, which scrolls while the mouse selects.
+	iColumn = (iX < 0) ? 0 : (iColumn > this->Info.uWidth) ? this->Info.uWidth : iColumn;
+	uint uLine = (iRow < 0 && this->uTop == this->Info.uFirstLine) ? this->uTop : this->uTop + iRow;
+	uLine = (uLine >= uEnd) ? uEnd - 1 : uLine;
+	return (ui64)uLine * CONSOLEVIEW_COLUMNS + iColumn;
+}
+
+bool ConsoleView::GetSelection(ui64 *pStart, ui64 *pEnd)
+{
+	*pStart = (this->uSelectFrom < this->uSelectTo) ? this->uSelectFrom : this->uSelectTo;
+	*pEnd = (this->uSelectFrom < this->uSelectTo) ? this->uSelectTo : this->uSelectFrom;
+	return *pStart != *pEnd;
+}
+
+void ConsoleView::Select(ui64 uFrom, ui64 uTo)
+{
+	if(uFrom != this->uSelectFrom || uTo != this->uSelectTo)
+	{
+		this->uSelectFrom = uFrom;
+		this->uSelectTo = uTo;
+		this->Invalidate();
+	}
+}
+
+void ConsoleView::SelectAll(void)
+{
+	const uint uLastLine = this->Info.uTopLine + this->Info.uY;
+	this->Select((ui64)this->Info.uFirstLine * CONSOLEVIEW_COLUMNS, (ui64)uLastLine * CONSOLEVIEW_COLUMNS + this->Info.uWidth);
+}
+
+bool ConsoleView::CanCopy(void)
+{
+	ui64 uStart, uEnd;
+	return this->GetSelection(&uStart, &uEnd) && !this->Info.bGraphics;
+}
+
+bool ConsoleView::CanPaste(void)
+{
+	return this->uProcessId && this->IsRunning() && !this->Info.bGraphics && Clipboard::HasText();
+}
+
+//Without the spaces at the end of the lines. A line that fills the screen to its edge goes on in the next one, without a line break.
+void ConsoleView::Copy(void)
+{
+	ui64 uStart, uEnd;
+	if(!this->CanCopy() || !this->GetSelection(&uStart, &uEnd))
+	{
+		return;
+	}
+	uint uFirst = (uint)(uStart / CONSOLEVIEW_COLUMNS);
+	const uint uLast = (uint)(uEnd / CONSOLEVIEW_COLUMNS);
+	int iFrom = (int)(uStart % CONSOLEVIEW_COLUMNS);
+	if(uFirst < this->Info.uFirstLine)
+	{
+		uFirst = this->Info.uFirstLine;	//Those before it are not kept any more.
+		iFrom = 0;
+	}
+	const int iWidth = this->Info.uWidth;
+	ushort *pLine = (ushort *)malloc(iWidth * sizeof(ushort));
+	char *pText = (uLast >= uFirst) ? (char *)malloc((uLast - uFirst + 1) * (iWidth + 1)) : NULL;
+	uint uLength = 0;
+	for(uint uLine = uFirst; pLine && pText && uLine <= uLast; uLine++)
+	{
+		if(!HostedConsole::ReadLines(this->uProcessId, uLine, 1, pLine))
+		{
+			break;
+		}
+		int iTo = (uLine == uLast) ? (int)(uEnd % CONSOLEVIEW_COLUMNS) : iWidth;
+		const bool bFull = iTo == iWidth && (pLine[iWidth - 1] & 0xFF) != ' ' && (pLine[iWidth - 1] & 0xFF) != 0;
+		while(iTo > iFrom && ((pLine[iTo - 1] & 0xFF) == ' ' || (pLine[iTo - 1] & 0xFF) == 0))
+		{
+			iTo--;
+		}
+		for(int iColumn = iFrom; iColumn < iTo; iColumn++)
+		{
+			const char cChar = (char)(pLine[iColumn] & 0xFF);
+			pText[uLength++] = (cChar == '\0') ? ' ' : cChar;
+		}
+		if(uLine < uLast && !bFull)
+		{
+			pText[uLength++] = '\n';
+		}
+		iFrom = 0;
+	}
+	if(uLength)
+	{
+		(void)Clipboard::SetText(pText, uLength);
+	}
+	free(pLine);
+	free(pText);
+	this->Select(0, 0);
+}
+
+//Where the application asks for a line of text, the kernel types it. Others get the key, like Edit.
+void ConsoleView::Paste(void)
+{
+	if(this->CanPaste())
+	{
+		KEYPRESS Key;
+		memset(&Key, 0, sizeof(Key));
+		Key.uKey = KEY_V;
+		Key.uModifiers = KEYMOD_CTRL;
+		this->OnKeyDown(&Key);
+	}
+}
+
+ContextMenu *ConsoleView::ClickMenu(void)
+{
+	if(this->GetContextMenu())
+	{
+		return this->GetContextMenu();
+	}
+	if(!this->pEditMenu)
+	{
+		this->pEditMenu = new EditMenu(this);
+	}
+	return this->pEditMenu;
+}
+
 void ConsoleView::OnMouseDown(const MOUSEEVENT *pMouse)
 {
 	this->Focus();
+	if((pMouse->uChanged & MOUSEBUTTON_LEFT) && this->uProcessId && !this->Info.bGraphics)
+	{
+		const ui64 uPlace = this->PlaceAt(pMouse->iX, pMouse->iY);
+		this->Select((pMouse->uModifiers & KEYMOD_SHIFT) ? this->uSelectFrom : uPlace, uPlace);
+		this->bSelecting = true;
+	}
 }
+
+void ConsoleView::OnMouseMove(const MOUSEEVENT *pMouse)
+{
+	if(!this->bSelecting || !(pMouse->uButtons & MOUSEBUTTON_LEFT))
+	{
+		return;
+	}
+	if(pMouse->iY < 0 || pMouse->iY >= this->iHeight)
+	{
+		this->Bar.SetValue(this->Bar.Value() + (pMouse->iY < 0 ? -1 : 1));
+		this->OnScroll(&this->Bar);
+	}
+	this->Select(this->uSelectFrom, this->PlaceAt(pMouse->iX, pMouse->iY));
+}
+
+void ConsoleView::OnMouseUp(const MOUSEEVENT *pMouse)
+{
+	if(pMouse->uChanged & MOUSEBUTTON_LEFT)
+	{
+		this->bSelecting = false;
+	}
+}
+
+//Selects the word, which is everything up to the next space: a path is one.
+void ConsoleView::OnDoubleClick(void)
+{
+	const int iWidth = this->Info.uWidth;
+	const int iRow = (int)(this->uSelectTo / CONSOLEVIEW_COLUMNS) - (int)this->uTop;
+	int iStart = (int)(this->uSelectTo % CONSOLEVIEW_COLUMNS);
+	if(iRow >= 0 && iRow < this->iCellRows)
+	{
+		const ushort *pLine = this->pCells + iRow * iWidth;
+		int iEnd = iStart;
+		while(iStart > 0 && (pLine[iStart - 1] & 0xFF) > ' ')
+		{
+			iStart--;
+		}
+		while(iEnd < iWidth && (pLine[iEnd] & 0xFF) > ' ')
+		{
+			iEnd++;
+		}
+		const ui64 uLine = (ui64)(this->uTop + iRow) * CONSOLEVIEW_COLUMNS;
+		this->Select(uLine + iStart, uLine + iEnd);
+	}
+	Control::OnDoubleClick();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void ConsoleView::OnResize(void)
 {
@@ -247,6 +441,12 @@ bool ConsoleView::OnKeyDown(const KEYPRESS *pKey)
 		this->OnScroll(&this->Bar);
 		return true;
 	}
+	const bool bCtrl = (pKey->uModifiers & KEYMOD_CTRL) != 0;
+	if(bCtrl && (pKey->uKey == KEY_INSERT || (pKey->uKey == KEY_C && this->CanCopy())))
+	{
+		this->Copy(); //Also of a process that has exited.
+		return true;
+	}
 	if(!this->uProcessId || !this->IsRunning())
 	{
 		return false;
@@ -263,7 +463,11 @@ bool ConsoleView::OnKeyDown(const KEYPRESS *pKey)
 	{
 		this->ScrollTo(this->FollowTop()); //To where it is typed.
 	}
-	if((pKey->uModifiers & KEYMOD_CTRL) && pKey->uKey == KEY_C)
+	if(pKey->cCharacter || bCtrl)
+	{
+		this->Select(0, 0);
+	}
+	if(bCtrl && pKey->uKey == KEY_C)
 	{
 		HostedConsole::Break(this->uProcessId);
 	}
@@ -315,6 +519,8 @@ void ConsoleView::OnPaint(Painter *pPainter)
 	//Characters in a row with the same colors are drawn together.
 	const Rect rClip = pPainter->Clip();
 	const int iWidth = this->Info.uWidth;
+	ui64 uSelectStart, uSelectEnd;
+	const bool bSelected = this->GetSelection(&uSelectStart, &uSelectEnd);
 	char sRun[256];
 	for(int iRow = 0; iRow < this->iCellRows; iRow++)
 	{
@@ -340,6 +546,27 @@ void ConsoleView::OnPaint(Painter *pPainter)
 				pPainter->FillRect(iStart * CHAR_WIDTH, iY, iLength * CHAR_WIDTH, LINE_HEIGHT, gColors[uColors >> 4]);
 			}
 			pPainter->DrawText(NULL, iStart * CHAR_WIDTH, iY, sRun, gColors[uColors & 0x0F]);
+		}
+
+		//The part that is selected again, in other colors.
+		const ui64 uLine = (ui64)(this->uTop + iRow) * CONSOLEVIEW_COLUMNS;
+		if(!bSelected || uSelectEnd <= uLine || uSelectStart > uLine + iWidth)
+		{
+			continue;
+		}
+		const int iEnd = (uSelectEnd > uLine + iWidth) ? iWidth : (int)(uSelectEnd - uLine);
+		for(int iStart = (uSelectStart < uLine) ? 0 : (int)(uSelectStart - uLine); iStart < iEnd; )
+		{
+			int iLength = 0;
+			for(; iStart + iLength < iEnd && iLength < (int)sizeof(sRun) - 1; iLength++)
+			{
+				const char c = (char)(pLine[iStart + iLength] & 0xFF);
+				sRun[iLength] = (c == '\0' || c == '\n') ? ' ' : c;
+			}
+			sRun[iLength] = '\0';
+			pPainter->FillRect(iStart * CHAR_WIDTH, iY, iLength * CHAR_WIDTH, LINE_HEIGHT, COLOR_SELECT);
+			pPainter->DrawText(NULL, iStart * CHAR_WIDTH, iY, sRun, COLOR_SELECT_TEXT);
+			iStart += iLength;
 		}
 	}
 

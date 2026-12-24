@@ -24,16 +24,23 @@ class CommandShell {
 public:
 	int Run(void);
 
+	static bool IsShellCommand(const char *sCommand);	//Does the shell know it itself, or would it be an application?
+	//Replaces %NAME% with the value of the variable, and %% with %. A variable that does not exist becomes nothing.
+	static void ExpandVariables(const char *sIn, char *sOut, int iMaxSize);
+
 private:
 	void DisplayHelp(void);
 	void RunStartupFile(void);
 	static bool FindStartupFile(char *sOut, uint uMaxSize);
 	bool Execute(const char *sLine);	//False for Exit. Sets iExitCode.
+	bool ExecuteCommand(char *sCommand);	//One, with the variables replaced.
+	void EchoCommand(const char *sText);
 	void SetCommand(const char *sArguments);
 	void PathCommand(const char *sArguments);
 
 	FileCommands Files;
-	int iExitCode;						//Of the last application, 0 after another command.
+	bool bRaw;							//Started by a Pipeline.
+	int iExitCode;						//Of the last application, or 1 if a command here failed.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

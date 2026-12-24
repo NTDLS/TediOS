@@ -127,7 +127,6 @@ extern "C" int ApplicationMain(void)
 	{
 		return 1;
 	}
-	Application::SetExitOnCtrlC(false); //Only Task, Exit ends Desktop.
 
 	const int iWidth = Application::DesktopWidth();
 	const int iHeight = Application::DesktopHeight();

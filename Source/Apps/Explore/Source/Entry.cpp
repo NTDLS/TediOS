@@ -25,7 +25,6 @@ extern "C" int ApplicationMain(void)
 	{
 		return 1; //Not started from Desktop.
 	}
-	Application::SetExitOnCtrlC(false); //CTRL+C copies.
 	ExploreForm *pMain = new ExploreForm(); //Too large for the stack.
 	pMain->Start(GetArguments());
 	const int iResult = Application::Run(pMain);

@@ -15,16 +15,47 @@ application somewhere else: `d:\apps\hashcol abc`. An application starts in the 
 
 | Command | What it does |
 |---|---|
-| `dir [directory]` | Lists a directory |
+| `dir [/B] [directory or files]` | Lists a directory, or the files that match: `dir *.txt`. `/B` displays only the names |
+| `tree [/F] [directory]` | Displays the directories in it as a tree. `/F` also the files |
 | `cd <directory>` | Changes the current directory |
 | `c:` | Goes to another disk |
-| `md <directory>`, `rd <directory>` | Makes or removes a directory. Only an empty one can be removed |
-| `type <file>` | Displays a text file |
+| `md <directory>` | Makes a directory |
+| `rd [/S] [/Q] <directory>` | Removes an empty directory, or with `/S` one with everything in it. That asks first, unless `/Q` is there |
+| `type <files>` | Displays text files |
+| `echo <text>` | Displays the text. `echo.` is an empty line |
 | `write <file>` | Makes a text file from what you type |
-| `copy <from> <to>` | Copies a file |
-| `move <from> <to>` | Moves or renames a file or directory, also to another disk. Ctrl+C stops it |
+| `copy [/S] [/Y] <files> <to>` | Copies files. `/S` also copies the directories with everything in them |
+| `move [/Y] <files> <to>` | Moves or renames files and directories, also to another disk. Ctrl+C stops it |
 | `ren <name> <new name>` | Renames a file or directory |
-| `del <file>` | Deletes a file |
+| `del [/Q] <files>` | Deletes files |
+
+`*` in a name stands for any characters, and `?` for one: `copy *.txt D:\Backup`. When a file would be replaced, `copy` and `move` ask: Yes, No or All. So does
+`del` when all files of a directory would go. `/Y` and `/Q` leave the questions out. In a pipe nobody can answer, and nothing is replaced without them.
+
+## Pipes and files
+
+What a command or an application prints can go to a file or to another application:
+
+| Line | What it does |
+|---|---|
+| `dir > list.txt` | Writes the text to a file, and replaces it. `> nul` throws the text away |
+| `echo more >> list.txt` | Adds it to the end of the file |
+| `sort < list.txt` | The application gets the file as its input, in place of the keyboard |
+| `git log \| find "fix" \| more` | Each one gets the text of the one before it, while that still runs. Up to 8 |
+
+These are made for the right side of a pipe:
+
+| Application | What it does |
+|---|---|
+| `more [files]` | Stops after each screen. Space is the next one, Enter the next line, Q ends it |
+| `find "text" [files]` | Only the lines with the text. `/I` ignores capitals, `/V` the lines without it, `/N` with numbers, `/C` only counts. The exit code is 0 if there were any, 1 if not |
+| `sort [files]` | Sorts lines. `/R` backwards, `/N` by their numbers, `/U` each only once, `/C` capitals matter |
+| `clip` | Copies the text to [the clipboard](../API/Clipboard.md). Without a pipe, it displays what is in it |
+
+- `>`, `<` and `|` in double quotes are text: `echo "a > b"`.
+- Every application can be on the left side. One that asks for a line of text can also be on the right side.
+- `sort < a.txt > a.txt` works: the file is written when the first text comes.
+- Error messages go the same way as the other text.
 
 ## Running processes at the same time
 
@@ -79,7 +110,8 @@ For tests: `@crash` and `@crash2` crash the shell, `prints` prints a lot, and `@
 
 | Key | What it does |
 |---|---|
-| Ctrl+C | Stops the command or application |
+| Ctrl+C | Stops the command or application. In *Cmd*, it copies if text is selected |
+| Ctrl+V, Shift+Insert | Types what is in [the clipboard](../API/Clipboard.md). Several lines run one after the other |
 | Alt+F1 | Goes to the first shell, from any console |
 
 ## Startup.sh
@@ -116,7 +148,7 @@ There are no scripts otherwise: no `if`, no `goto`, and another `.sh` file can n
 
 ## In the source
 
-`Source\Apps\Shell\Source`. `CommandShell.cpp` has the commands, and `FileCommands.cpp` those for files.
+`Source\Apps\Shell\Source`. `CommandShell.cpp` has the commands, `FileCommands.cpp` those for files, and `Pipeline.cpp` does `|`, `<` and `>`.
 
 | Constant | Value | Meaning |
 |---|---|---|

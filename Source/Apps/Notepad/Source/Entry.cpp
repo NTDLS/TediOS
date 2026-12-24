@@ -35,7 +35,6 @@ extern "C" int ApplicationMain(void)
 	{
 		return 1; //Not started from Desktop.
 	}
-	Application::SetExitOnCtrlC(false); //CTRL+C copies.
 	NotepadForm *pMain = new NotepadForm(); //Too large for the stack.
 	pMain->Start(sFile);
 	const int iResult = Application::Run(pMain);

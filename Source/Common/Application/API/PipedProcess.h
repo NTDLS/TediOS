@@ -17,6 +17,9 @@
             uint uResult = Process.Close(&iExitCode);
         }
 
+    What the process reads with GetPipeInput() is all there when it starts, or comes while it runs, from a ProcessInput. That also works for
+        a process whose text does go to the screen: RunApplication(sPath, sArguments, &iExitCode, Input.Id()).
+
     It also gets the text of the applications that this one runs. When this process exits, so does the other one.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -25,6 +28,25 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Bytes for another process, which reads them while this one still writes. Create it, start the process with its Id(), and write.
+class ProcessInput {
+public:
+	ProcessInput(void);
+	~ProcessInput(void);	//Ends it.
+
+	bool Create(uint uSize = 65536);	//Holds this many bytes that were not read yet. False without memory.
+	//Waits while it is full. False if CTRL+C came, or if the processes that had it have ended.
+	bool Write(const void *pIn, uint uBytes);
+	void End(void);						//That was all: the process gets the rest, and then the end.
+	uint Id(void) const { return this->uId; }
+
+private:
+	ProcessInput(const ProcessInput &);
+	ProcessInput &operator=(const ProcessInput &);
+
+	uint uId;		//INPUT_NONE if there is none.
+};
+
 class PipedProcess {
 public:
 	PipedProcess(void);
@@ -32,6 +54,7 @@ public:
 
 	//Returns PROCESS_EXITED if it started, like StartApplication(). It gets the input from GetPipeInput(), at most PIPE_MAX_INPUT bytes.
 	uint Start(const char *sPath, const char *sArguments, const void *pInput = NULL, uint uInputBytes = 0);
+	uint StartWithInput(const char *sPath, const char *sArguments, uint uInputId);	//Of a ProcessInput, or INPUT_OWN for that of this process.
 
 	//The bytes read, 0 when the process exited and all was read, PIPE_TIMEOUT if the time was up or CTRL+C came, or PIPE_ERROR.
 	uint Read(void *pOut, uint uBytes, uint uTimeout = WAIT_FOREVER);
@@ -49,8 +72,11 @@ private:
 	uint uId;
 };
 
-//For the application that was started: takes the next bytes of its input. 0 at the end, or if there is none.
+//For the application that was started: takes the next bytes of its input, and waits until there are some. 0 at the end, if there is none, or
+//	when CTRL+C came. An application also has the input of the one that runs it.
 uint GetPipeInput(void *pOut, uint uBytes);
+bool HasPipeInput(void);		//Is there one, also when it is at its end?
+bool IsOutputPiped(void);		//The text of this process goes to another one or to a file. Then nobody sees questions, colors or progress.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

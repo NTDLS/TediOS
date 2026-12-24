@@ -10,6 +10,8 @@
 | `calloc(uCount, uSize)` | `uCount * uSize` bytes, all 0 |
 | `realloc(pAddress, uBytes)` | Makes it larger or smaller, and can move it. `pAddress` can be `NULL`. If it fails it returns `NULL`, and the old memory is still there |
 | `free(pAddress)` | Gives it back. `NULL` does nothing |
+| `AllocateAligned(uAlignment, uBytes)` | At a multiple of `uAlignment`, a power of 2. `realloc()` does not keep that |
+| `GetAllocationSize(pAddress)` | How many bytes there are, which can be some more than you asked for |
 | `new`, `new[]`, `delete`, `delete[]` | The same heap, with constructors and destructors. `new` never returns `NULL`: without memory, the process exits with a message |
 
 Use `malloc()` when the size comes from outside, like a file, and tell the user when there is not enough. Use `new` for objects.

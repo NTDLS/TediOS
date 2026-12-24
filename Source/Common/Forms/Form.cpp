@@ -1210,9 +1210,10 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 		{
 			for(Control *pOwner = pControl; pOwner; pOwner = pOwner->pParent)
 			{
-				if(pOwner->pContextMenu)
+				ContextMenu *pMenu = pOwner->ClickMenu();
+				if(pMenu)
 				{
-					pOwner->pContextMenu->Show(pOwner, pMouse->iX - pOwner->WindowX(), pMouse->iY - pOwner->WindowY());
+					pMenu->Show(pOwner, pMouse->iX - pOwner->WindowX(), pMouse->iY - pOwner->WindowY());
 					break;
 				}
 			}

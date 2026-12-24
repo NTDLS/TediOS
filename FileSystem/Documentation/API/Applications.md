@@ -42,7 +42,7 @@ extern "C" int ApplicationMain(void)
 
 | Function | What it does |
 |---|---|
-| `RunApplication(sPath, sArguments, &iExitCode)` | Runs it on the console of this process, and returns when it has ended, with a [result](#processresult). The exit code can be left out |
+| `RunApplication(sPath, sArguments, &iExitCode, uInputId)` | Runs it on the console of this process, and returns when it has ended, with a [result](#processresult). The exit code can be left out, and the input: then it has that of this process |
 | `StartApplication(sPath, sArguments, &uId)` | Starts it at the same time, on a console of its own. `PROCESS_EXITED` means that it started |
 | `WaitProcess(uId, uTimeout, &iExitCode)` | Waits until it has ended. `PROCESS_RUNNING` if the time was up, or after Ctrl+C |
 | `KillProcess(uId)` | Terminates it, and the applications that it runs |
@@ -103,13 +103,41 @@ static void ShowPing(const char *sPath)
 | Function | What it does |
 |---|---|
 | `Start(sPath, sArguments, pInput, uInputBytes)` | Like `StartApplication()`. The input is optional, up to `PIPE_MAX_INPUT` (16 MB) |
+| `StartWithInput(sPath, sArguments, uInputId)` | The input comes while it runs, see [below](#giving-an-application-its-input) |
 | `Read(pOut, uBytes, uTimeout)` | Waits for text, and returns the bytes. 0 when the process has exited and all was read, `PIPE_TIMEOUT` if the time was up or after Ctrl+C, or `PIPE_ERROR` |
 | `Close(&iExitCode)` | How it ended, a [result](#processresult). If it still runs, this ends it and returns `PROCESS_RUNNING`. The destructor does the same |
 | `Id()` | Its id, 0 if there is none |
-| `GetPipeInput(pOut, uBytes)` | For the application that was started: the next bytes of its input. 0 at the end, or if there is none |
+| `GetPipeInput(pOut, uBytes)` | For the application that was started: the next bytes of its input. Waits until there are some. 0 at the end, if there is none, or after Ctrl+C |
+| `HasPipeInput()` | This application has an input |
+| `IsOutputPiped()` | What this application prints goes to another one or to a file. Then leave out questions, progress and colors |
 
 It also gets the text of the applications that this one runs with `RunApplication()`. Colors and positions on the screen are lost. An application that
 prints more than 16 KB waits until that is read. When this process exits, so does the other one.
+
+## Giving an application its input
+
+A `ProcessInput` is what `|` and `<` of [the shell](../Guide/Shell.md#pipes-and-files) use. The other application reads while this one still writes:
+
+```cpp
+ProcessInput Input;
+PipedProcess Process;
+if(Input.Create() && Process.StartWithInput(sPath, "", Input.Id()) == PROCESS_EXITED)
+{
+	Input.Write("b\na\n", 4);
+	Input.End();
+}
+```
+
+| Function | What it does |
+|---|---|
+| `Create(uSize = 65536)` | Holds this many bytes that were not read yet. `false` without memory |
+| `Write(pIn, uBytes)` | Waits while it is full. `false` after Ctrl+C, or if nobody reads it any more |
+| `End()` | That was all: the other application gets the rest, and then the end. The destructor does this too |
+| `Id()` | For `StartWithInput()` and `RunApplication()` |
+
+- Who writes a lot and also reads the text of that process has to do one of them in a thread. Otherwise both wait for each other.
+- An application that asks for a line with [`Keyboard::GetText()`](Keyboard.md) gets it from its input, without a change. For a filter, `TextInput` in
+  [Files](Files.md#lines-of-text) reads lines of any length.
 
 ## PROCESSRESULT
 

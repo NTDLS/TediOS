@@ -47,7 +47,6 @@ private:
 
 extern "C" int ApplicationMain(void)
 {
-	Application::SetExitOnCtrlC(false);		//Ctrl+C copies.
 	GridForm Main;
 	return Application::Run(&Main);
 }
@@ -70,7 +69,7 @@ extern "C" int ApplicationMain(void)
 | `SetSource(pSource)`, `Source()` | Displays it, from the top. Call it again when the data has changed, and with `NULL` before the source is deleted: the grid does not own it |
 | `SetFirstNumber(iNumber)` | The number of the first row, in the gray column at the left. For a part of something longer. 1 after `SetSource()` |
 | `SelectCell(iRow, iColumn)`, `SelectedRow()`, `SelectedColumn()` | The selected cell, -1 for none. Scrolls to it |
-| `CopyCell()`, `CopyRow()` | To the clipboard of [TextEditor](TextEditor.md). A row has tabs between its cells |
+| `CopyCell()`, `CopyRow()` | To the [clipboard](../API/Clipboard.md). A row has tabs between its cells |
 | `SetSort(iColumn, bDown)`, `SortColumn()`, `SortDown()` | The arrow in the head. The application sorts the rows. -1 for none, also after `SetSource()` |
 
 | Event | When |

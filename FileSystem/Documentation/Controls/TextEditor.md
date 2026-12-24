@@ -69,13 +69,10 @@ private:
 
 extern "C" int ApplicationMain(void)
 {
-	Application::SetExitOnCtrlC(false);		//Ctrl+C copies.
 	EditorForm Main;
 	return Application::Run(&Main);
 }
 ```
-
-Without `Application::SetExitOnCtrlC(false)`, Ctrl+C terminates the process.
 
 ## TextEditor
 
@@ -103,9 +100,8 @@ Without `Application::SetExitOnCtrlC(false)`, Ctrl+C terminates the process.
 |---|---|
 | `Undo()`, `Redo()`, `CanUndo()`, `CanRedo()` | One step at a time. Typing a word is one step |
 | `Cut()`, `Copy()`, `Paste()`, `Delete()` | `Delete()` removes the selection, or the character after the cursor |
-| `CanPaste()` | Static: there is something to paste. All editors of one application share the clipboard, other applications do not see it |
+| `CanCut()`, `CanCopy()`, `CanPaste()` | Whether that would do something. The [clipboard](../API/Clipboard.md) is that of all applications |
 | `InsertText(sText)` | Puts it in place of the selection, as if it was pasted |
-| `SetClipboard(pText, iLength)` | Static: for a control that copies something else, like [DataGrid](DataGrid.md). `false` without memory |
 | `Find(sText, &bWrapped)` | Finds the text after the selection, and selects it. Capitals do not matter. `bWrapped`: it started again at the top. `false` if it is not there |
 | `ReplaceAll(sFind, sReplace)` | Returns how many. One step to undo |
 
@@ -140,6 +136,7 @@ Without `Application::SetExitOnCtrlC(false)`, Ctrl+C terminates the process.
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+X or Shift+Delete | Cut |
 | Ctrl+C or Ctrl+Insert | Copy |
+| A right click | A menu to cut, copy and paste, unless `SetContextMenu()` was called |
 | Ctrl+V or Shift+Insert | Paste |
 | Insert | Overwrite on or off |
 | Tab, Shift+Tab | With lines selected: indents them, or takes an indent away. Tab without a selection types one |

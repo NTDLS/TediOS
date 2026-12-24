@@ -14,12 +14,41 @@
 #include "Keyboard.h"
 #include "Console.h"
 #include "Time.h"
+#include "PipedProcess.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
+//The next line of the input, without its end. What does not fit is left out.
+static char *ReadInputLine(char *sOut, int iMaxSize, int *pOutSize)
+{
+	int iLength = 0;
+	char cChar;
+	bool bAny = false;
+	while(GetPipeInput(&cChar, 1) == 1)
+	{
+		bAny = true;
+		if(cChar == '\n')
+		{
+			break;
+		}
+		if(cChar && iLength < iMaxSize - 1)
+		{
+			sOut[iLength++] = cChar;
+		}
+	}
+	iLength -= (iLength > 0 && sOut[iLength - 1] == '\r') ? 1 : 0;
+	sOut[iLength] = '\0';
+	*pOutSize = iLength;
+	return bAny ? sOut : NULL;
+}
+
 char *Keyboard::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
 {
+	if(HasPipeInput())
+	{
+		return ReadInputLine(sOutBuf, iMaxSize, iOutSize);
+	}
 	return SysCall(SYS_KBD_GETTEXT, (uintptr_t)sOutBuf, iMaxSize, (uintptr_t)iOutSize) ? sOutBuf : NULL;
 }
 

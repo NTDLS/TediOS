@@ -77,6 +77,7 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 //		gDisplayLock		The screen, the table of consoles, desktops and windows.
 //		TextConsole::Lock	The text of one console.
 //		gPipesLock			The pipes, see Pipes.cpp.
+//		gClipboardLock		The clipboard, and what consoles still have to type of it.
 //		PROCESS::Lock		The page tables, variables and directory of one process.
 //Inside of all are the lock of the serial ports and, innermost, the scheduler's own: every lock may be held when a thread is woken.
 

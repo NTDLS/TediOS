@@ -37,7 +37,7 @@ extern "C" int ApplicationMain(void)
 
 | Member | What it does |
 |---|---|
-| `GetText(sOut, iMaxSize, &iLength)` | Lets the user type a line, until Enter. Returns `sOut`, or `NULL` after Ctrl+C |
+| `GetText(sOut, iMaxSize, &iLength)` | Lets the user type a line, until Enter. Returns `sOut`, or `NULL` after Ctrl+C, or Ctrl+Z on an empty line, which is the end of the input. Ctrl+V pastes, see [Clipboard](Clipboard.md). If the application has [an input](Applications.md#giving-an-application-its-input), the next line of that, and `NULL` at its end |
 | `GetKey()` | Waits for a key and returns its character, 0 for keys like the arrows |
 | `GetKey(&Key)` | Waits for a key, with all about it |
 | `TryGetKey(&Key)` | `false` at once if no key was pressed |

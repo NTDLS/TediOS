@@ -16,6 +16,7 @@
 #include "../../../../Common/STDLib.H"
 
 #include "Consoles.h"
+#include "../Core/Clipboard.h"
 #include "GraphicsScreen.h"
 #include "Keyboard.h"
 #include "Mouse.h"
@@ -169,6 +170,7 @@ static void FreeConsole(VCONSOLE *pConsole)
 {
 	Consoles::StopGraphics(pConsole);
 	pConsole->Text.EndHosting();
+	Clipboard::StopPaste(pConsole);
 	gConsoles[pConsole->uIndex] = NULL;
 	free(pConsole);
 }
@@ -296,7 +298,7 @@ void Consoles::StartHosting(VCONSOLE *pConsole, const SYSCONSOLESTART *pOptions)
 	if(pOptions)
 	{
 		pConsole->bTextOnly = pOptions->bTextOnly;
-		if(pOptions->uWidth && pOptions->uHeight && pOptions->bTextOnly)
+		if(pOptions->uWidth && pOptions->uHeight)
 		{
 			(void)pConsole->Text.SetSize(pOptions->uWidth, pOptions->uHeight);
 		}
@@ -361,6 +363,7 @@ void Consoles::BreakHosted(VCONSOLE *pConsole)
 	const uint uFlags = KLock_Acquire(&gInputLock);
 	pConsole->uKeyCount = 0; //What was typed before it is not wanted any more.
 	KLock_Release(&gInputLock, uFlags);
+	Clipboard::StopPaste(pConsole);
 	BreakConsole(pConsole, 0);
 }
 
@@ -517,6 +520,7 @@ static void SwitchThread(void *pArgument)
 		if(AtomicExchange(&gBreakAsked, 0))
 		{
 			//On a desktop, the process that is looked at: the one of the active window, which may have a console of its own.
+			Clipboard::StopPaste(gFront);
 			BreakConsole(gFront, Desktops::ActiveProcess(gFront));
 		}
 		VCONSOLE *pConsole = Consoles::Get(AtomicExchange(&gRequested, NO_REQUEST));
@@ -548,6 +552,7 @@ void Consoles::Panic(void)
 		gFront = pConsole;
 	}
 	pConsole->uGraphicsWidth = 0;
+	pConsole->Text.UseScreenSize();
 	pConsole->Text.Attach();
 }
 

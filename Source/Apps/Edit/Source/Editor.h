@@ -174,8 +174,6 @@ private:
 	char sStatus[128];				//A message in the status bar, until the next key.
 	char sFind[UI_MAX_TEXT];
 	char sReplace[UI_MAX_TEXT];
-	char *pClipboard;
-	int iClipboardLength;
 
 	//The mouse:
 	DRAGPART Drag;

@@ -124,6 +124,9 @@ public:
 	EventHandler DragDrop;			//It was dropped on it, Form::DragEffect() says what to do.
 
 protected:
+	//The menu for a right click. A control can have one of its own for when SetContextMenu() was not called.
+	virtual ContextMenu *ClickMenu(void) { return this->pContextMenu; }
+
 	//Mouse positions are relative to the control. The control that a button was pressed on gets everything until all
 	//buttons are released.
 	virtual void OnPaint(Painter *pPainter);			//Fills it with BackColor.

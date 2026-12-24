@@ -11,7 +11,7 @@ extern "C" int ApplicationMain(void)
 ```
 
 `Run()` displays the form. Then it draws what changed, waits for the next event, sends it to its form and control, and runs the timers,
-until the form is closed or Ctrl+C is pressed.
+until the form is closed.
 
 ## Functions
 
@@ -19,10 +19,10 @@ until the form is closed or Ctrl+C is pressed.
 
 | Function | What it does |
 |---|---|
-| `Run(pMainForm)` | Runs until this form is closed. Returns 0, or 1 if it could not be displayed or Ctrl+C ended it |
+| `Run(pMainForm)` | Runs until this form is closed. Returns 0, or 1 if it could not be displayed |
 | `Run()` | Runs until every form is closed. Display at least one before it |
 | `Exit()` | `Run()` returns after this event. Open dialogs close first, with `DIALOG_CANCEL` |
-| `SetExitOnCtrlC(bExit)` | `true`, the default: Ctrl+C ends `Run()`. `false`: the active form gets Ctrl+C as a key, for Copy |
+| `SetExitOnCtrlC(bExit)` | `false`, the default: the active form gets Ctrl+C as a key, for Copy. `true`: Ctrl+C ends `Run()`, and that returns 1 |
 | `Update()` | Draws what changed now, in the middle of long work. Input waits until the handler is done |
 | `DesktopWidth()`, `DesktopHeight()` | The size of the screen in pixels |
 | `Prefs()` | The [Preferences](../API/Preferences.md) of the user. They are read again when a window of the application is activated |

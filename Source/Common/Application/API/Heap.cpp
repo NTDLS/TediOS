@@ -35,6 +35,8 @@ class Heap {
 public:
 	void *Alloc(size_t uBytes);
 	void *AllocZ(size_t uElementCount, size_t uElementSize);
+	void *AllocAligned(size_t uAlignment, size_t uBytes);
+	size_t SizeOf(void *pAddress);
 	void *ReAlloc(void *pAddress, size_t uTotalBytes);
 	bool Free(void *pAddress);
 
@@ -48,6 +50,7 @@ private:
 	void JoinWithNext(struct HEAPBLOCK *pBlock);
 	void JoinAndAdd(struct HEAPBLOCK *pBlock);
 	void SplitBlock(struct HEAPBLOCK *pBlock, size_t uBytes);
+	struct HEAPBLOCK *CutBlock(struct HEAPBLOCK *pBlock, size_t uBytes);
 	bool Grow(size_t uBytes);
 	void *AllocLocked(size_t uBytes);
 	bool FreeLocked(void *pAddress);
@@ -441,6 +444,74 @@ bool Heap::FreeLocked(void *pAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Makes two used blocks of one: the first keeps uBytes, and this returns the second. The caller made sure that it is large enough for that.
+HEAPBLOCK *Heap::CutBlock(HEAPBLOCK *pBlock, size_t uBytes)
+{
+	HEAPBLOCK *pRest = (HEAPBLOCK *)(((byte *)(pBlock + 1)) + uBytes);
+	pRest->uState = BLOCK_USED;
+	pRest->uBytes = pBlock->uBytes - uBytes - sizeof(HEAPBLOCK);
+	pRest->pPrevious = pBlock;
+	pRest->pNext = pBlock->pNext;
+	if(pRest->pNext)
+	{
+		pRest->pNext->pPrevious = pRest;
+	}
+	else{
+		this->pLast = pRest;
+	}
+	pBlock->uBytes = uBytes;
+	pBlock->pNext = pRest;
+	return pRest;
+}
+
+//Takes a block with room to move the start to the right place, and gives back what is before and after it.
+void *Heap::AllocAligned(size_t uAlignment, size_t uBytes)
+{
+	if(uAlignment <= BLOCK_ALIGNMENT)
+	{
+		return this->Alloc(uBytes);
+	}
+	const size_t uSmallest = sizeof(HEAPBLOCK) + BLOCK_ALIGNMENT;
+	if((uAlignment & (uAlignment - 1)) || uAlignment > MAX_ALLOCATION / 4 || uBytes < 1 || uBytes > MAX_ALLOCATION / 4)
+	{
+		return NULL;
+	}
+	uBytes = (uBytes + BLOCK_ALIGNMENT - 1) & ~(BLOCK_ALIGNMENT - 1);
+
+	MutexGuard Guard(&this->Lock);
+	byte *pMemory = (byte *)this->AllocLocked(uBytes + uAlignment + uSmallest);
+	if(!pMemory)
+	{
+		return NULL;
+	}
+	if((uintptr_t)pMemory & (uAlignment - 1))
+	{
+		//What is before it becomes a free block of its own, so it needs room for that.
+		byte *pStart = (byte *)(((uintptr_t)pMemory + uSmallest + uAlignment - 1) & ~(uintptr_t)(uAlignment - 1));
+		HEAPBLOCK *pBefore = this->GetBlock(pMemory);
+		this->CutBlock(pBefore, (size_t)(pStart - pMemory) - sizeof(HEAPBLOCK));
+		pBefore->uState = BLOCK_FREE;
+		this->JoinAndAdd(pBefore);
+		pMemory = pStart;
+	}
+	HEAPBLOCK *pBlock = this->GetBlock(pMemory);
+	if(pBlock->uBytes >= uBytes + uSmallest)
+	{
+		HEAPBLOCK *pAfter = this->CutBlock(pBlock, uBytes);
+		pAfter->uState = BLOCK_FREE;
+		this->JoinAndAdd(pAfter);
+	}
+	return pMemory;
+}
+
+size_t Heap::SizeOf(void *pAddress)
+{
+	MutexGuard Guard(&this->Lock);
+	return pAddress ? this->GetBlock(pAddress)->uBytes : 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void *malloc(size_t uBytes)
 {
 	return gHeap.Alloc(uBytes);
@@ -459,6 +530,16 @@ void *realloc(void *pAddress, size_t uTotalBytes)
 void free(void *pAddress)
 {
 	gHeap.Free(pAddress);
+}
+
+void *AllocateAligned(size_t uAlignment, size_t uBytes)
+{
+	return gHeap.AllocAligned(uAlignment, uBytes);
+}
+
+size_t GetAllocationSize(void *pAddress)
+{
+	return gHeap.SizeOf(pAddress);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

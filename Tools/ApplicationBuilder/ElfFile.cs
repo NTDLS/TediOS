@@ -160,6 +160,7 @@ namespace ApplicationBuilder
         Absolute64 = 1,
         Relative32 = 2,
         Call32 = 4,
+        OtherTableEntry = 9,//R_X86_64_GOTPCREL, for an instruction that can not be changed.
         TableEntry = 42     //R_X86_64_REX_GOTPCRELX
     }
 }

@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 46. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 47. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -88,14 +88,14 @@ See [Desktop and windows](Desktop.md). A process belongs to the desktop of the p
 | 27 | `SYS_WINDOW_GETPIXELS` | `(uint uWindow)` -> address of the pixels of the window, `uWidth * uHeight` of 0x00RRGGBB. The kernel uses the same memory. It moves when the window gets a new size. |
 | 28 | `SYS_WINDOW_DRAW` | `(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)` -> bool. Displays a part of the window, after the process has changed its pixels. |
 | 29 | `SYS_WINDOW_WAITEVENT` | `(WINDOWEVENT *pOut, uint uTimeout)` -> bool, false if the time was up or CTRL+C came. For all windows of this process. |
-| 144 | `SYS_DESKTOP_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. For the owner of the desktop: another size of `SYS_GRAPHICS_GETMODE`. The windows stay, and get a `WINDOWEVENT_SCREENSIZE`. False if it could not be set: it keeps the size that it had. |
+| 148 | `SYS_DESKTOP_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. For the owner of the desktop: another size of `SYS_GRAPHICS_GETMODE`. The windows stay, and get a `WINDOWEVENT_SCREENSIZE`. False if it could not be set: it keeps the size that it had. |
 | 135 | `SYS_DESKTOP_JOIN` | `(bool bJoin)` -> bool, false if no desktop runs. With `bJoin`, a process that is on no desktop gets on the one that runs, else it only looks. |
 
 ### Keyboard
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 30 | `SYS_KBD_GETTEXT` | `(char *sOut, int iMaxSize, int *iOutSize)` -> bool, false if CTRL+C cancelled it |
+| 30 | `SYS_KBD_GETTEXT` | `(char *sOut, int iMaxSize, int *iOutSize)` -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the input |
 | 31 | `SYS_KBD_GETKEY` | `(KEYPRESS *pOut, bool bWait)` -> bool, false if no key has been pressed and bWait is false |
 | 32 | `SYS_KBD_GETBREAK` | `()` -> bool, CTRL+C has been pressed |
 | 33 | `SYS_KBD_SETBREAK` | `(bool bValue)` -> previous value |
@@ -191,7 +191,7 @@ Paths look like "C:\Folder\File.txt", and always start at the root directory.
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 85 | `SYS_PROCESS_RUN` | `(const char *sPath, const char *sArguments, int *pExitCode)` -> PROCESSRESULT, returns when the process exits. pExitCode can be `NULL` |
+| 85 | `SYS_PROCESS_RUN` | `(const char *sPath, const char *sArguments, int *pExitCode, uint uInputId)` -> PROCESSRESULT, returns when the process exits. pExitCode can be `NULL` |
 | 86 | `SYS_PROCESS_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROCESS_RUN` was called with |
 | 87 | `SYS_PROCESS_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the process, like "C:\APPS\FILEMAN.BXE". |
 | 88 | `SYS_PROCESS_GETDIRECTORY` | `(char *sOut, uint uMaxSize)` the current directory, like "C:\Folder". Empty if it has none. |
@@ -222,19 +222,37 @@ A process whose text goes to the process that started it, instead of to the scre
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 136 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)` -> PROCESSRESULT, like `SYS_PROCESS_START`. At most `PIPE_MAX_INPUT` bytes, for `SYS_PIPE_GETINPUT`. |
+| 136 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, uint uInputId, uint *pId)` -> PROCESSRESULT, like `SYS_PROCESS_START`. The id is of `SYS_INPUT_CREATE`, `INPUT_OWN` for the input of this process, or `INPUT_NONE`. |
 | 137 | `SYS_PIPE_READ` | `(uint uId, void *pOut, uint uBytes, uint uTimeout)` -> bytes read, 0 when the process exited and all was read, `PIPE_TIMEOUT` if the time was up or CTRL+C came, or `PIPE_ERROR`. |
 | 138 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROCESSRESULT, `PROCESS_RUNNING` if it had not ended: this ends it. |
-| 139 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end. For the process that was started. |
+| 139 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end, without input, or when CTRL+C came. Waits until there are some. For the process that was started. |
+| 140 | `SYS_PIPE_GETSTATE` | `()` -> `PIPESTATE_OUTPUT` (1) if the text of this process goes to a pipe, and `PIPESTATE_INPUT` (2) if it has an input. |
+
+### Inputs
+
+Bytes that this process writes and another one reads with `SYS_PIPE_GETINPUT`, both at the same time: see [ProcessInput](Applications.md#giving-an-application-its-input). A process gets its input when it starts, and so do those that it runs.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 141 | `SYS_INPUT_CREATE` | `(uint uSize)` -> id, or 0 without memory. It holds uSize bytes that were not read yet, at most `PIPE_MAX_INPUT`. |
+| 142 | `SYS_INPUT_WRITE` | `(uint uId, const void *pIn, uint uBytes)` -> bool. Waits while it is full. False if CTRL+C came, or if every process that had it has ended. |
+| 143 | `SYS_INPUT_END` | `(uint uId)`, that was all. Also frees it, once nobody reads it any more. |
+
+### Clipboard
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 149 | `SYS_CLIPBOARD_SET` | `(const void *pText, uint uBytes)` -> bool. One text for all processes. 0 bytes make it empty. At most `CLIPBOARD_MAX_SIZE`. |
+| 150 | `SYS_CLIPBOARD_GET` | `(void *pOut, uint uBytes)` -> how many bytes it has, also if they did not fit. |
 
 ### Libraries
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 140 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
-| 141 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
-| 142 | `SYS_SYSTEM_GETBOOTDISK` | `()` -> the drive letter of the disk that TediOS started from, 0 if it is not known. It is the CD, or the disk that has the files that the boot loader loaded, byte for byte. `FileSystem::GetBootDisk()`. |
-| 143 | `SYS_SYSTEM_ISUEFI` | `()` -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS. `IsUefi()`. |
+| 144 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
+| 145 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
+| 146 | `SYS_SYSTEM_GETBOOTDISK` | `()` -> the drive letter of the disk that TediOS started from, 0 if it is not known. It is the CD, or the disk that has the files that the boot loader loaded, byte for byte. `FileSystem::GetBootDisk()`. |
+| 147 | `SYS_SYSTEM_ISUEFI` | `()` -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS. `IsUefi()`. |
 
 ### Threads of a process
 

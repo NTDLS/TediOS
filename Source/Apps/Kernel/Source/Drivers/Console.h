@@ -35,7 +35,10 @@ class TextConsole {
 public:
 	bool Initialize(uint uIndex);					//The first one: finds out what the BIOS or the loader has set up. It is on the screen.
 	void InitializeLike(uint uIndex, const TextConsole *pFirst); //The others, the same size, not on the screen.
-	bool SetSize(uint uWidth, uint uHeight);		//Of one that is never on the screen. Clears it. False if that is too large.
+	//Another size than the screen, for a hosted console. Clears it. False if that is too large. From then on it is never on the screen: Attach()
+	//	does nothing.
+	bool SetSize(uint uWidth, uint uHeight);
+	void UseScreenSize(void);						//The size of the screen again, for the blue screen.
 
 	void PutCh(uchar c, bool bScroll = true);
 	void PutS(const char *sText);
@@ -98,6 +101,8 @@ private:
 	ushort uWidth;			//Number of text columns.
 	ushort uHeight;			//Number of text lines.
 	ushort uAttributes;
+	ushort uScreenWidth;	//Those of the screen while SetSize() has set others, else 0.
+	ushort uScreenHeight;
 	ushort uTextMode;		//BIOS number of the text mode.
 
 	ushort uCRTCAddress;

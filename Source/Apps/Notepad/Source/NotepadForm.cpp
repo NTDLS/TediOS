@@ -325,10 +325,10 @@ void NotepadForm::OnEditOpening(Component *pSender)
 	this->RedoItem->SetEnabled(this->Editor.CanRedo());
 	this->CutItem->SetEnabled(bSelection);
 	this->CopyItem->SetEnabled(bSelection);
-	this->PasteItem->SetEnabled(TextEditor::CanPaste());
+	this->PasteItem->SetEnabled(Clipboard::HasText());
 	this->TextCutItem->SetEnabled(bSelection);
 	this->TextCopyItem->SetEnabled(bSelection);
-	this->TextPasteItem->SetEnabled(TextEditor::CanPaste());
+	this->TextPasteItem->SetEnabled(Clipboard::HasText());
 }
 
 void NotepadForm::OnUndo(Component *pSender)

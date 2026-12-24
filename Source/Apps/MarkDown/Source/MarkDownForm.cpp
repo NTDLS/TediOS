@@ -481,11 +481,11 @@ void MarkDownForm::OnEditOpening(Component *pSender)
 	this->RedoItem->SetEnabled(bEdit && this->Editor.CanRedo());
 	this->CutItem->SetEnabled(bSelection);
 	this->CopyItem->SetEnabled(bSelection);
-	this->PasteItem->SetEnabled(bEdit && TextEditor::CanPaste());
+	this->PasteItem->SetEnabled(bEdit && Clipboard::HasText());
 	this->SelectAllItem->SetEnabled(bEdit);
 	this->TextCutItem->SetEnabled(bSelection);
 	this->TextCopyItem->SetEnabled(bSelection);
-	this->TextPasteItem->SetEnabled(TextEditor::CanPaste());
+	this->TextPasteItem->SetEnabled(Clipboard::HasText());
 }
 
 void MarkDownForm::OnUndo(Component *pSender)

@@ -17,6 +17,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Text
 | [Zip](Zip.md) | Reads and makes zip files | `Zip Zlib` | `Zip/ZipReader.h`, `Zip/ZipWriter.h` |
 | [SQLite](SQLite.md) | Databases in a file, with SQL | `SQLite` | `SQLite/sqlite3.h` |
 | [CRuntime](CRuntime.md) | The C functions that code from others needs | Used by itself | `<string.h>` and the others, in `.c` files |
+| [Newlib](Newlib.md) | The whole C library, for applications from others with a `main()` | `Newlib` | `<stdio.h>` and the others |
 | [Game](Game.md) | Frames, held keys, sprites, math, several CPUs | `Forms Imaging Game` | `Game/Game.h` |
 | [Cards](Cards.md) | Card games for one player | `Forms Imaging Game Cards` | `Cards/Cards.h` |
 | [Game3D](Game3D.md) | 3D objects with textures and light | `Forms Imaging Game Game3D` | `Game3D/Game3D.h` |
@@ -56,7 +57,7 @@ the build compiles every source in it, and makes `System\Libraries\NAME.BXL` of 
 extension.
 
 - A global object must not have a constructor or destructor: nothing calls them, and the build stops with an error. Use a pointer, made when it is
-  first needed.
+  first needed. Only applications with [Newlib](Newlib.md) can have them.
 - Each process has its own copy of the global variables of a library.
 - An application with another version of its headers can not use it. After a change in a `.cpp` file only, the new `.BXL` works with the
   applications that are there.
@@ -75,8 +76,19 @@ define MBEDTLS_CONFIG_FILE="TlsConfig.h"
 
 | Line | What it does |
 |---|---|
-| `sources <directory>` | Compiles the sources in it too, but not those in its directories |
+| `sources <directory> [options]` | Compiles the sources in it too, but not those in its directories. The options are for the compiler |
+| `exclude <file>` | Does not compile that one, because another file includes it |
 | `include <directory>` | Where `#include` looks, in this order |
 | `define <name>=<value>` | A macro |
 
 They are only for the files of this library, `.cpp` files too.
+
+A library can also change how its applications are built. Only [Newlib](Newlib.md) does that:
+
+| Line | What it does |
+|---|---|
+| `separate` | Only what names it uses it. All other libraries are also found by themselves, when another one needs them |
+| `user-include <directory>` | Where `#include <...>` looks, in the library and in the applications |
+| `user-option <option>` | An option for the compiler, for the applications |
+| `user-sources <directory>` | Linked into each application |
+| `uses <library>` | In another library: it needs this separate one |

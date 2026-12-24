@@ -137,7 +137,7 @@ namespace ApplicationBuilder
         private void AddLibraries()
         {
             const string api = @"Application\API";
-            AddLibrary(new Library { Name = Library.SystemName, Directories = ["", api], HeaderDirectories = ["", "Application", api] });
+            AddLibrary(new Library { Name = Library.SystemName, Directories = [new(""), new(api)], HeaderDirectories = ["", "Application", api] });
             foreach (string path in Directory.GetDirectories(_commonDirectory).Order(StringComparer.OrdinalIgnoreCase))
             {
                 string name = Path.GetFileName(path);
@@ -145,21 +145,64 @@ namespace ApplicationBuilder
                 var library = new Library
                 {
                     Name = name.ToUpperInvariant(),
-                    Directories = [name, .. file.SourceDirectories],
-                    HeaderDirectories = [name],
-                    CompilerOptions = file.CompilerOptions
+                    Directories = [new(name), .. file.SourceDirectories],
+                    HeaderDirectories = [name, .. file.UserIncludeDirectories.SelectMany(GetWithSubdirectories)],
+                    CompilerOptions = file.CompilerOptions,
+                    ExcludedFiles = file.ExcludedFiles,
+                    IsSeparate = file.IsSeparate,
+                    NamedLibraries = file.UsedLibraries,
+                    UserOptions = file.UserOptions,
+                    UserDirectories = file.UserSourceDirectories
                 };
                 if (Directory.GetFiles(path).Any(IsSource))
                 {
                     AddLibrary(library);
                 }
             }
+            _libraries.ForEach(AddLibrarySources);
         }
 
         private void AddLibrary(Library library)
         {
-            library.Objects.AddRange(SortByName(library.Directories.SelectMany(name => AddCommon(_applicationTools, "Common", name, library.CompilerOptions))));
             _libraries.Add(library);
+        }
+
+        /// <summary>Once all libraries are known: the options can come from another one.</summary>
+        private void AddLibrarySources(Library library)
+        {
+            string options = library.CompilerOptions + GetCLibraryOptions(library.NamedLibraries, library.IsSeparate);
+            library.Objects.AddRange(SortByName(library.Directories.SelectMany(directory =>
+                AddCommon(_applicationTools, "Common", directory.Path, options + directory.Options, library.ExcludedFiles))));
+            library.UserObjects.AddRange(SortByName(library.UserDirectories.SelectMany(directory =>
+                AddCommon(_applicationTools, "Common", directory.Path, library.UserOptions + directory.Options))));
+        }
+
+        /// <summary>The path of a directory in Common, and those of all in it.</summary>
+        private IEnumerable<string> GetWithSubdirectories(string name)
+        {
+            return Directory.GetDirectories(Path.Combine(_commonDirectory, name), "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(_commonDirectory, path)).Prepend(name);
+        }
+
+        /// <summary>
+        /// Where code from others finds the headers of the C library: those of the separate one that it names, otherwise CRuntime.
+        /// </summary>
+        /// <param name="names">Libraries, also those that are not a C library.</param>
+        /// <param name="isCLibrary">It is one itself, and only uses its own headers.</param>
+        private string GetCLibraryOptions(IEnumerable<string> names, bool isCLibrary = false)
+        {
+            string options = string.Concat(FindSeparate(names).Select(library => library.UserOptions));
+            return isCLibrary || options.Length > 0 ? options : $" -I\"{Path.Combine(_commonDirectory, "CRuntime")}\"";
+        }
+
+        private IEnumerable<Library> FindSeparate(IEnumerable<string> names)
+        {
+            return names.Select(FindLibrary).OfType<Library>().Where(library => library.IsSeparate);
+        }
+
+        private Library? FindLibrary(string name)
+        {
+            return _libraries.Find(library => library.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>Links the libraries, first those that others use.</summary>
@@ -176,7 +219,8 @@ namespace ApplicationBuilder
                     throw new BuildException("These libraries use each other: "
                         + string.Join(", ", rest.Select(library => $"{library.Name} ({string.Join(", ", library.Libraries.Select(used => used.Name))})")));
                 }
-                Job.RunAll(ready.Select(library => GetBinaryLinkJob(library.Name, GetImportPath(library), library.Objects, library.Libraries, "0")));
+                Job.RunAll(ready.Select(library => GetBinaryLinkJob(library.Name, GetImportPath(library), library.Objects, library.Libraries, "0",
+                    library.IsSeparate || library.NamedLibraries.Count > 0)));
                 Parallel.ForEach(ready, library =>
                 {
                     library.Exports = BinaryFile.GetExports(new ElfFile(GetImportPath(library)));
@@ -198,7 +242,11 @@ namespace ApplicationBuilder
             {
                 var needed = symbols[index].Where(symbol => !symbol.IsDefined).Select(symbol => symbol.Name).ToHashSet();
                 needed.ExceptWith(defined[index]);
-                _libraries[index].Libraries.AddRange(_libraries.Where((_, other) => other != index && defined[other].Overlaps(needed)));
+                var library = _libraries[index];
+                var named = FindSeparate(library.NamedLibraries).ToList();
+                library.Libraries.AddRange(named);
+                named.ForEach(used => needed.ExceptWith(defined[_libraries.IndexOf(used)]));
+                library.Libraries.AddRange(_libraries.Where((other, number) => number != index && !other.IsSeparate && defined[number].Overlaps(needed)));
             }
         }
 
@@ -220,7 +268,7 @@ namespace ApplicationBuilder
         private List<Library> GetLibraries(BuildTarget target)
         {
             return target.Libraries.Append(Library.SystemName)
-                .Select(name => _libraries.Find(library => library.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                .Select(name => FindLibrary(name)
                     ?? throw new BuildException($"{target.Name} uses the library {name}, which is not in Source\\Common."))
                 .ToList();
         }
@@ -228,7 +276,7 @@ namespace ApplicationBuilder
         private void SaveApplication(BuildTarget target, uint version)
         {
             uint flags = target.Libraries.Contains("Forms", StringComparer.OrdinalIgnoreCase) ? FlagWindows : 0;
-            new BinaryFile(target.Name, GetLinkedPath(target), GetLibraries(target), null).Save(GetOutput(target), version, flags);
+            new BinaryFile(target.Name, GetLinkedPath(target), GetLibraries(target), null, GetUserObjects(target).Count > 0).Save(GetOutput(target), version, flags);
         }
 
         /// <summary>
@@ -258,8 +306,16 @@ namespace ApplicationBuilder
 
                 //From the directory Apps, so that errors say which application they are in.
                 string apps = Path.GetDirectoryName(target.Directory)!;
-                target.Objects.AddRange(SortByName(AddSources(_applicationTools, apps, Path.GetRelativePath(apps, target.SourceDirectory), directory)));
+                target.Objects.AddRange(GetUserObjects(target));
+                target.Objects.AddRange(SortByName(AddSources(_applicationTools, apps, Path.GetRelativePath(apps, target.SourceDirectory), directory,
+                    GetCLibraryOptions(target.Libraries))));
             }
+        }
+
+        /// <summary>What its libraries add to it, like the start of a C application.</summary>
+        private List<string> GetUserObjects(BuildTarget target)
+        {
+            return target.Libraries.Select(FindLibrary).OfType<Library>().SelectMany(library => library.UserObjects).ToList();
         }
 
         private static IEnumerable<string> SortByName(IEnumerable<string> paths)
@@ -283,11 +339,11 @@ namespace ApplicationBuilder
         /// A directory in Common, or Common itself without a name. The kernel has objects of its own, which do not use the registers of the
         /// FPU and SSE.
         /// </summary>
-        private IEnumerable<string> AddCommon(Toolchain tools, string objectDirectory, string name, string options = "")
+        private IEnumerable<string> AddCommon(Toolchain tools, string objectDirectory, string name, string options = "", HashSet<string>? excluded = null)
         {
             string directory = Path.Combine(_objectsDirectory, objectDirectory, name);
             Directory.CreateDirectory(directory);
-            return AddSources(tools, _commonDirectory, name, directory, options);
+            return AddSources(tools, _commonDirectory, name, directory, options, excluded);
         }
 
         private static bool IsSource(string path)
@@ -299,17 +355,19 @@ namespace ApplicationBuilder
         /// <summary>Adds the sources in a directory, and returns their objects.</summary>
         /// <param name="baseDirectory">Where the compiler runs: __FILE__ and errors have the path from there.</param>
         /// <param name="options">For the compiler, after those of the toolchain.</param>
-        private List<string> AddSources(Toolchain tools, string baseDirectory, string subDirectory, string objectDirectory, string options = "")
+        /// <param name="excluded">Files that are not compiled, from baseDirectory.</param>
+        private List<string> AddSources(Toolchain tools, string baseDirectory, string subDirectory, string objectDirectory, string options = "",
+            HashSet<string>? excluded = null)
         {
             var objects = new List<string>();
             foreach (string path in Directory.GetFiles(Path.Combine(baseDirectory, subDirectory)))
             {
-                if (!IsSource(path))
+                string source = Path.GetRelativePath(baseDirectory, path);
+                if (!IsSource(path) || excluded?.Contains(source) == true)
                 {
                     continue;
                 }
                 bool isC = Path.GetExtension(path) == ".c";
-                string source = Path.GetRelativePath(baseDirectory, path);
                 string output = Path.Combine(objectDirectory, Path.GetFileNameWithoutExtension(path) + ".o");
                 if (_compile.TryGetValue(output, out var existing) && existing.Name != source)
                 {
@@ -332,19 +390,20 @@ namespace ApplicationBuilder
         {
             return target.IsKernel
                 ? GetLinkJob(target.Name, GetOutput(target), Path.Combine(target.SourceDirectory, "link.ld"), "", target.Objects, [])
-                : GetBinaryLinkJob(target.Name, GetLinkedPath(target), target.Objects, GetLibraries(target), "start");
+                : GetBinaryLinkJob(target.Name, GetLinkedPath(target), target.Objects, GetLibraries(target), "start", FindSeparate(target.Libraries).Any());
         }
 
         /// <summary>For an application or a library. BinaryFile needs the relocations, so the linker keeps them.</summary>
         /// <param name="entry">Where an application starts. A library does not start, that has 0.</param>
-        private Job GetBinaryLinkJob(string name, string output, List<string> objects, List<Library> libraries, string entry)
+        /// <param name="forOthers">It has code from others, which can need functions of the compiler. The linker only takes those that it uses.</param>
+        private Job GetBinaryLinkJob(string name, string output, List<string> objects, List<Library> libraries, string entry, bool forOthers)
         {
             return GetLinkJob(name, output, Path.Combine(_commonDirectory, @"Application\link.ld"),
-                $"-e {entry} --emit-relocs --no-warn-rwx-segments ", objects, libraries);
+                $"-e {entry} --emit-relocs --no-warn-rwx-segments ", objects, libraries, forOthers ? $" \"{_applicationTools.CompilerLibrary}\"" : "");
         }
 
         /// <param name="libraries">The linker only takes the addresses from these, nothing of them gets into the output.</param>
-        private Job GetLinkJob(string name, string output, string script, string options, List<string> objects, List<Library> libraries)
+        private Job GetLinkJob(string name, string output, string script, string options, List<string> objects, List<Library> libraries, string last = "")
         {
             var files = objects.Select(path => $"\"{Path.GetRelativePath(_objectsDirectory, path)}\"")
                 .Concat(libraries.Select(library => $"-R \"{Path.GetRelativePath(_objectsDirectory, GetImportPath(library))}\""));
@@ -352,7 +411,8 @@ namespace ApplicationBuilder
             {
                 Name = name,
                 Executable = _applicationTools.Linker,
-                Arguments = $"{_applicationTools.LinkerOptions} {options}-T \"{script}\" -o \"{output}\" {string.Join(' ', files)}",
+                Arguments = $"{_applicationTools.LinkerOptions} {options}-T \"{script}\" -o \"{output}\" {string.Join(' ', files)}{last}",
+                ArgumentsFile = output + ".txt",
                 Directory = _objectsDirectory,
                 Output = output
             };

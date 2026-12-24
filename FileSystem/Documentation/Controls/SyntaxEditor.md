@@ -45,7 +45,6 @@ private:
 
 extern "C" int ApplicationMain(void)
 {
-	Application::SetExitOnCtrlC(false);		//Ctrl+C copies.
 	IniForm Main;
 	return Application::Run(&Main);
 }

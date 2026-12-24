@@ -36,7 +36,6 @@ extern "C" int ApplicationMain(void)
 		return 1; //Not started from Desktop.
 	}
 	PaintForm *pMain = new PaintForm(); //Too large for the stack.
-	Application::SetExitOnCtrlC(false); //Unsaved work is not lost with CTRL+C.
 	pMain->Start(sFile);
 	const int iResult = Application::Run(pMain);
 	delete pMain;

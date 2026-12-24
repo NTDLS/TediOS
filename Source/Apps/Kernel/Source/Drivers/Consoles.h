@@ -70,6 +70,10 @@ typedef struct _tag_Virtual_Console {
 	KEYPRESS Keys[HOSTED_KEYS];	//From the host, the oldest first.
 	volatile uint uKeyCount;
 
+	char *pPaste;				//What it still types of the clipboard, see "Core/Clipboard.h". NULL for nothing.
+	uint uPasteAt;
+	uint uPasteBytes;
+
 	struct _tag_Pipe *pPipe;	//The text of its processes goes there, see "Core/Pipes.h". NULL for the screen.
 } VCONSOLE;
 

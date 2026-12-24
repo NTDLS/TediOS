@@ -236,6 +236,9 @@ prompt comes back at once. An application that uses graphics, like `edit`, gets 
 Alt+F1 comes back before that, and Enter in Cmd displays the application again. The scroll bar, the wheel and Shift+Page Up display the last 500
 lines that scrolled off. `exit` closes the window.
 
+Select text with the mouse, and copy it with Ctrl+C, the menu *Edit* or a right click. Without a selection, Ctrl+C stops the application. Ctrl+V pastes, also
+several commands at once. The screen has 100 x 30 characters, or fewer if the desktop is smaller. That is `SCREEN_COLUMNS` and `SCREEN_LINES` in its `Entry.cpp`.
+
 ## The whole screen
 
 They draw the screen themselves, with the [UI library](../Libraries/UI.md), and run from the shell. On the desktop they run from *Cmd*.
@@ -259,6 +262,17 @@ Esc exits. A letter goes to the next name that starts with it. Other files than 
 Alt with the underlined letter, or F10, opens the menus. The keys to select, cut, copy, paste and undo are those of `notepad`. Ctrl+F
 finds, F3 finds the next, Ctrl+H replaces, Ctrl+G goes to a line. Ctrl+N, Ctrl+O and Ctrl+S for files. Alt+X exits, and asks first if
 there are changes. F1 lists the keys.
+
+## Text in pipes
+
+These read files, or what another application prints: [Pipes and files](Shell.md#pipes-and-files) has their options.
+
+| Application | What it is | Its source displays |
+|---|---|---|
+| `more [files]` | Displays a text one screen at a time | `Pager`, `TextInput` |
+| `find "text" [files]` | The lines that have a text | `TextInput`, exit codes |
+| `sort [files]` | Sorts lines | A merge sort, a text that grows |
+| `clip` | Copies its input to the [clipboard](../API/Clipboard.md), or displays what is in it | `GetPipeInput()`, `Clipboard` |
 
 ## Files and disks
 
@@ -363,6 +377,7 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what an application prints |
 | `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another system | Cryptography, hosting a console without windows |
 | `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
+| `clibtest` | Tests the C library | [Newlib](../Libraries/Newlib.md): an application with a `main()`, files, regular expressions, C++ and threads |
 | `guestbook` | The guest book of the web server. Only `webserv` starts it | [A page made by an application](../Libraries/Web.md) |
 | `comrecv [name]` | Receives a file over a serial port | [Serial ports](../API/SerialPort.md), see the [protocol](../Protocols/Serial-Transfer.md) |
 
@@ -404,6 +419,7 @@ git push -u origin my-change
 | `config` | Settings, of this repository or with `--global` of all |
 | `ls-files`, `rev-parse`, `cat-file` | For scripts, and to look inside |
 
+- `git log > log.txt` and `git diff | find "+"` work: then it does not stop after each screen.
 - An address is `https://...`, `http://...`, or the directory of another repository, like `D:\Backup\project.git` on a USB stick. SSH addresses, like
   `git@github.com:...`, do not work.
 - For a private repository, and to push, it asks for the user and the password. GitHub wants a personal access token as the password. It is forgotten

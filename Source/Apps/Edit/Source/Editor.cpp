@@ -69,8 +69,6 @@ bool Editor::Initialize(int iWidth, int iHeight)
 	this->sStatus[0] = '\0';
 	this->sFind[0] = '\0';
 	this->sReplace[0] = '\0';
-	this->pClipboard = NULL;
-	this->iClipboardLength = 0;
 	this->Drag = DRAG_NONE;
 	this->iDragOffset = 0;
 	this->uLastClickTicks = 0;
@@ -94,11 +92,6 @@ void Editor::Destroy(void)
 	this->pPrefs = NULL;
 	this->Doc.Destroy();
 	this->Screen.Destroy();
-	if(this->pClipboard)
-	{
-		free(this->pClipboard);
-		this->pClipboard = NULL;
-	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -325,7 +325,7 @@ static void FreeMemory(PROCESS *pProcess)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Makes a process with its thread, which does not run yet: see Launch(). pParent is NULL for a started process.
-static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pParent, VCONSOLE *pConsole,
+static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pParent, VCONSOLE *pConsole, uint uInputId,
 	PROCESS **ppOut)
 {
 	//Both texts belong to the process that asked, copy them while its address space is in use.
@@ -371,6 +371,7 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 		free(pProcess);
 		return PROCESS_NO_MEMORY;
 	}
+	pProcess->pInput = Pipes::Attach(uInputId);
 
 	const uint uFlags = KLock_Acquire(&gProcessLock);
 	pProcess->uId = gNextId++;
@@ -420,6 +421,8 @@ static void FreeProcess(PROCESS *pProcess)
 	VCONSOLE *pConsole = pProcess->pConsole;
 	Consoles::CloseHost(pProcess->uId);
 	Pipes::CloseReader(pProcess->uId);
+	Pipes::CloseInputs(pProcess->uId);
+	Pipes::Detach(pProcess->pInput);
 	Desktops::CloseProcess(pProcess->uId);
 	Consoles::StopGraphics(pConsole);
 	pConsole->Text.SetColor(WHITE, BLACK);
@@ -445,12 +448,12 @@ static void FreeProcess(PROCESS *pProcess)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode)
+uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode, uint uInputId)
 {
 	PROCESS *pParent = CurrentProcess();
 	VCONSOLE *pConsole = Consoles::Current();
 	PROCESS *pProcess;
-	uint uResult = CreateProcess(sPath, sArguments, pParent, pConsole, &pProcess);
+	uint uResult = CreateProcess(sPath, sArguments, pParent, pConsole, uInputId, &pProcess);
 	if(uResult != PROCESS_EXITED)
 	{
 		return uResult;
@@ -488,7 +491,8 @@ uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint StartApplication(const char *sPath, const char *sArguments, uint *pId, bool bHosted, const SYSCONSOLESTART *pOptions, PIPE *pPipe)
+uint StartApplication(const char *sPath, const char *sArguments, uint *pId, bool bHosted, const SYSCONSOLESTART *pOptions, PIPE *pPipe,
+	uint uInputId)
 {
 	VCONSOLE *pConsole = Consoles::Allocate();
 	if(!pConsole)
@@ -497,7 +501,7 @@ uint StartApplication(const char *sPath, const char *sArguments, uint *pId, bool
 	}
 
 	PROCESS *pProcess;
-	const uint uResult = CreateProcess(sPath, sArguments, NULL, pConsole, &pProcess);
+	const uint uResult = CreateProcess(sPath, sArguments, NULL, pConsole, uInputId, &pProcess);
 	if(uResult != PROCESS_EXITED)
 	{
 		Consoles::Release(pConsole, false);

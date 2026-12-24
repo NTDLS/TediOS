@@ -37,6 +37,7 @@
 #include "Application.h"
 #include "Timer.h"
 #include "Menu.h"
+#include "EditMenu.h"
 #include "Label.h"
 #include "Button.h"
 #include "TextBox.h"

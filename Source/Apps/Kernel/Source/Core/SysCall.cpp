@@ -19,6 +19,7 @@
 #include "MemoryManager.h"
 #include "Paging.H"
 #include "Pipes.h"
+#include "Clipboard.h"
 #include "Processor.h"
 #include "Random.h"
 #include "Scheduler.h"
@@ -281,20 +282,12 @@ static uint StartProcess(struct regs *r)
 	if(r->rax == SYS_PROCESS_RUN)
 	{
 		RequireOutput(r, r->r10, sizeof(int));
-		return RunApplication(sPath, sArguments, (int *)r->r10);
+		return RunApplication(sPath, sArguments, (int *)r->r10, r->r8);
 	}
 	if(r->rax == SYS_PIPE_START)
 	{
-		RequireOutput(r, r->r9, sizeof(uint));
-		if(r->r8 > PIPE_MAX_INPUT)
-		{
-			return PROCESS_NO_MEMORY;
-		}
-		if(r->r8)
-		{
-			RequireInput(r, r->r10, r->r8);
-		}
-		return Pipes::Start(sPath, sArguments, (const void *)r->r10, r->r8, (uint *)r->r9);
+		RequireOutput(r, r->r8, sizeof(uint));
+		return Pipes::Start(sPath, sArguments, r->r10, (uint *)r->r8);
 	}
 
 	RequireOutput(r, r->r10, sizeof(uint));
@@ -1002,6 +995,33 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_PIPE_GETINPUT:
 			RequireOutput(r, uP1, uP2);
 			uResult = Pipes::GetInput((void *)uP1, uP2);
+			break;
+		case SYS_CLIPBOARD_SET:
+			if(uP2)
+			{
+				RequireInput(r, uP1, uP2);
+			}
+			uResult = Clipboard::Set((const void *)uP1, uP2);
+			break;
+		case SYS_CLIPBOARD_GET:
+			if(uP2)
+			{
+				RequireOutput(r, uP1, uP2);
+			}
+			uResult = Clipboard::Get((void *)uP1, uP2);
+			break;
+		case SYS_PIPE_GETSTATE:
+			uResult = Pipes::GetState();
+			break;
+		case SYS_INPUT_CREATE:
+			uResult = Pipes::CreateInput(uP1);
+			break;
+		case SYS_INPUT_WRITE:
+			RequireInput(r, uP2, uP3);
+			uResult = Pipes::WriteInput(uP1, (const void *)uP2, uP3);
+			break;
+		case SYS_INPUT_END:
+			Pipes::EndInput(uP1);
 			break;
 
 		//Libraries:

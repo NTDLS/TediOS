@@ -104,7 +104,10 @@ static int RunCommand(void)
 
 extern "C" int ApplicationMain(void)
 {
-	printf("\n");
+	if(!IsOutputPiped())
+	{
+		printf("\n");		//The line with the command has not ended.
+	}
 	const int iResult = RunCommand();
 	Output::SetColor(BLACK);
 	if(iResult == COMMAND_FAILED && !Output::Stopped())

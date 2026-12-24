@@ -12,7 +12,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Returns a PROCESSRESULT when the process exits. What its ApplicationMain() returned is in *pExitCode.
-uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode = NULL);
+//	It has the same input as this process, if there is one, or that of a ProcessInput: see PipedProcess.h.
+uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode = NULL, uint uInputId = INPUT_OWN);
 const char *GetArguments(void);								//What was typed after the name of this application.
 
 //Starts a process that runs at the same time, on a console of its own. Returns PROCESS_EXITED and its id if it

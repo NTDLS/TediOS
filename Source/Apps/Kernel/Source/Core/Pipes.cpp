@@ -20,6 +20,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static PIPE *gPipes;
+static INPUT *gInputs;
+static uint gNextInput = 1;
 MUTEX gPipesLock;	//For all of them. Code that has it does not kill processes, which can take gDisplayLock.
 
 static PIPE *Find(uint uId)
@@ -43,10 +45,6 @@ static void Free(PIPE *pPipe)
 			break;
 		}
 	}
-	if(pPipe->pInput)
-	{
-		free(pPipe->pInput);
-	}
 	free(pPipe);
 }
 
@@ -61,23 +59,12 @@ static void FreeIfUnused(PIPE *pPipe)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Pipes::Start(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes, uint *pId)
+uint Pipes::Start(const char *sPath, const char *sArguments, uint uInputId, uint *pId)
 {
 	PIPE *pPipe = (PIPE *)calloc(1, sizeof(PIPE));
 	if(!pPipe)
 	{
 		return PROCESS_NO_MEMORY;
-	}
-	if(uInputBytes)
-	{
-		pPipe->pInput = (byte *)malloc(uInputBytes);
-		if(!pPipe->pInput)
-		{
-			free(pPipe);
-			return PROCESS_NO_MEMORY;
-		}
-		memcpy(pPipe->pInput, pInput, uInputBytes);
-		pPipe->uInputBytes = uInputBytes;
 	}
 	pPipe->uReaderId = CurrentProcessId();
 	pPipe->uWaiters = 1; //This thread: the other process can end before this is done.
@@ -88,7 +75,7 @@ uint Pipes::Start(const char *sPath, const char *sArguments, const void *pInput,
 	}
 
 	uint uId = 0;
-	const uint uResult = StartApplication(sPath, sArguments, &uId, false, NULL, pPipe);
+	const uint uResult = StartApplication(sPath, sArguments, &uId, false, NULL, pPipe, uInputId);
 	{
 		MutexGuard Guard(&gPipesLock);
 		pPipe->uWaiters--;
@@ -245,23 +232,193 @@ void Pipes::Write(PIPE *pPipe, const char *pText, uint uBytes)
 	}
 }
 
+uint Pipes::GetState(void)
+{
+	return (Current() ? PIPESTATE_OUTPUT : 0) | (CurrentProcess()->pInput ? PIPESTATE_INPUT : 0);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//An input that this process writes. NULL if there is none with that id.
+static INPUT *FindInput(uint uId)
+{
+	const uint uOwnerId = CurrentProcessId();
+	INPUT *pInput = gInputs;
+	while(pInput && !(pInput->uId == uId && pInput->uOwnerId == uOwnerId && uOwnerId))
+	{
+		pInput = pInput->pNext;
+	}
+	return pInput;
+}
+
+//Once it is not written and not read any more.
+static void FreeIfUnused(INPUT *pInput)
+{
+	if(pInput->uOwnerId || pInput->uReaders || pInput->uWaiters)
+	{
+		return;
+	}
+	for(INPUT **ppLink = &gInputs; *ppLink; ppLink = &(*ppLink)->pNext)
+	{
+		if(*ppLink == pInput)
+		{
+			*ppLink = pInput->pNext;
+			break;
+		}
+	}
+	free(pInput);
+}
+
+uint Pipes::CreateInput(uint uSize)
+{
+	uSize = (uSize < 1) ? 1 : (uSize > PIPE_MAX_INPUT) ? PIPE_MAX_INPUT : uSize;
+	INPUT *pInput = (INPUT *)malloc(sizeof(INPUT) + uSize);
+	if(!pInput)
+	{
+		return 0;
+	}
+	memset(pInput, 0, sizeof(INPUT));
+	pInput->uSize = uSize;
+	pInput->uOwnerId = CurrentProcessId();
+	MutexGuard Guard(&gPipesLock);
+	pInput->uId = gNextInput++;
+	if(gNextInput == INPUT_OWN)
+	{
+		gNextInput = 1;
+	}
+	pInput->pNext = gInputs;
+	gInputs = pInput;
+	return pInput->uId;
+}
+
+bool Pipes::WriteInput(uint uId, const void *pIn, uint uBytes)
+{
+	MutexGuard Guard(&gPipesLock);
+	INPUT *pInput = FindInput(uId);
+	if(!pInput)
+	{
+		return false;
+	}
+	const byte *pFrom = (const byte *)pIn;
+	bool bStopped = false;
+	pInput->uWaiters++;
+	while(uBytes && !bStopped)
+	{
+		if(!pInput->uOwnerId || (pInput->bUsed && !pInput->uReaders)) //Another thread ended it, or nobody reads it any more.
+		{
+			break;
+		}
+		if(pInput->uCount == pInput->uSize)
+		{
+			const uint uSeen = pInput->Changed.uGeneration;
+			Scheduler::Unlock(&gPipesLock);
+			bStopped = Scheduler::Wait(&pInput->Changed, uSeen, WAIT_FOREVER, true) == WAKE_KILLED;
+			Scheduler::Lock(&gPipesLock);
+			continue;
+		}
+		const uint uAt = (uint)(((ui64)pInput->uFirst + pInput->uCount) % pInput->uSize);
+		uint uPart = (uAt >= pInput->uFirst) ? pInput->uSize - uAt : pInput->uFirst - uAt;
+		uPart = (uPart > uBytes) ? uBytes : uPart;
+		memcpy(pInput->Data + uAt, pFrom, uPart);
+		pInput->uCount += uPart;
+		pFrom += uPart;
+		uBytes -= uPart;
+		Scheduler::WakeAll(&pInput->Changed);
+	}
+	pInput->uWaiters--;
+	FreeIfUnused(pInput);
+	return uBytes == 0;
+}
+
 uint Pipes::GetInput(void *pOut, uint uBytes)
 {
-	PIPE *pPipe = Current();
-	if(!pPipe)
+	INPUT *pInput = CurrentProcess()->pInput; //It stays: the process only gives it back once all of its threads have ended.
+	if(!pInput)
 	{
 		return 0;
 	}
 	MutexGuard Guard(&gPipesLock);
-	const uint uLeft = pPipe->uInputBytes - pPipe->uInputRead;
-	uBytes = (uBytes > uLeft) ? uLeft : uBytes;
-	if(uBytes)
+	while(!pInput->uCount && pInput->uOwnerId && uBytes)
 	{
-		memcpy(pOut, pPipe->pInput + pPipe->uInputRead, uBytes);
-		pPipe->uInputRead += uBytes;
+		const uint uSeen = pInput->Changed.uGeneration;
+		Scheduler::Unlock(&gPipesLock);
+		const bool bStopped = Scheduler::Wait(&pInput->Changed, uSeen, WAIT_FOREVER, true) == WAKE_KILLED;
+		Scheduler::Lock(&gPipesLock);
+		if(bStopped)
+		{
+			return 0;
+		}
 	}
-	return uBytes;
+	uint uDone = 0;
+	while(uDone < uBytes && pInput->uCount)
+	{
+		uint uPart = pInput->uSize - pInput->uFirst; //Until the end of Data.
+		uPart = (uPart > pInput->uCount) ? pInput->uCount : uPart;
+		uPart = (uPart > uBytes - uDone) ? uBytes - uDone : uPart;
+		memcpy((byte *)pOut + uDone, pInput->Data + pInput->uFirst, uPart);
+		pInput->uFirst = (pInput->uFirst + uPart) % pInput->uSize;
+		pInput->uCount -= uPart;
+		uDone += uPart;
+	}
+	Scheduler::WakeAll(&pInput->Changed); //There is room again.
+	return uDone;
 }
+
+static void EndInput(INPUT *pInput)
+{
+	pInput->uOwnerId = 0;
+	Scheduler::WakeAll(&pInput->Changed);
+	FreeIfUnused(pInput);
+}
+
+void Pipes::EndInput(uint uId)
+{
+	MutexGuard Guard(&gPipesLock);
+	INPUT *pInput = FindInput(uId);
+	if(pInput)
+	{
+		::EndInput(pInput);
+	}
+}
+
+void Pipes::CloseInputs(uint uProcessId)
+{
+	MutexGuard Guard(&gPipesLock);
+	INPUT *pNext;
+	for(INPUT *pInput = gInputs; pInput; pInput = pNext)
+	{
+		pNext = pInput->pNext; //It can be freed now.
+		if(uProcessId && pInput->uOwnerId == uProcessId)
+		{
+			::EndInput(pInput);
+		}
+	}
+}
+
+INPUT *Pipes::Attach(uint uId)
+{
+	MutexGuard Guard(&gPipesLock);
+	INPUT *pInput = (uId == INPUT_OWN) ? CurrentProcess()->pInput : uId ? FindInput(uId) : NULL;
+	if(pInput)
+	{
+		pInput->uReaders++;
+		pInput->bUsed = true;
+	}
+	return pInput;
+}
+
+void Pipes::Detach(INPUT *pInput)
+{
+	if(pInput)
+	{
+		MutexGuard Guard(&gPipesLock);
+		pInput->uReaders--;
+		Scheduler::WakeAll(&pInput->Changed); //The one that writes it can stop.
+		FreeIfUnused(pInput);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Pipes::WriterEnded(PIPE *pPipe, uint uResult, int iExitCode)
 {

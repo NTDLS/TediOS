@@ -1045,7 +1045,7 @@ void MainForm::OnEditorMenu(Component *pSender)
 {
 	this->pCutItem->SetEnabled(this->Editor.HasSelection());
 	this->pCopyItem->SetEnabled(this->Editor.HasSelection());
-	this->pPasteItem->SetEnabled(TextEditor::CanPaste());
+	this->pPasteItem->SetEnabled(Clipboard::HasText());
 }
 
 void MainForm::OnCut(Component *pSender)

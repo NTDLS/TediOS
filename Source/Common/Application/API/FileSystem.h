@@ -60,6 +60,13 @@ namespace FileSystem {
 	bool MakeTemporary(const char *sPath, char *sOut);	//A name next to sPath that does not exist. Room for APPLICATION_MAX_PATH. False if it is too long.
 	bool Replace(const char *sTemporary, const char *sPath);	//Gives sTemporary the name sPath, instead of the file that has it.
 
+	//Names with * for any characters, and ? for one: "*.txt". Capitals do not matter.
+	bool HasPattern(const char *sPath);
+	bool MatchesPattern(const char *sName, const char *sPattern);
+	//The files and directories that match the last part of a complete path, by name: "C:\Folder\*.txt". Release them with free(). NULL if the
+	//	directory can not be read. None is no error, then *pCount is 0.
+	SYSFILEINFO *ListMatches(const char *sPath, uint *pCount);
+
 	uint ListDisks(SYSDISKINFO *pOut, uint uMaxCount);	//All disks with a letter, by letter.
 
 	//The drive letter of the disk that TediOS started from, 0 if it is not known: that of the CD, or the disk that has the files that

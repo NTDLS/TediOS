@@ -27,7 +27,7 @@ namespace Output {
 class Progress {
 public:
 	Progress(void);
-	void SetQuiet(bool bValue) { this->bQuiet = bValue; }
+	void SetQuiet(bool bValue) { this->bQuiet = bValue || IsOutputPiped(); }
 	void Start(const char *sTitle);
 	void Update(uint uDone, uint uTotal);
 	void UpdateBytes(ui64 uBytes);

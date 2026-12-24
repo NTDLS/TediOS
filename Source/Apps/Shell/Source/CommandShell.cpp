@@ -20,6 +20,7 @@
 #include "FileCommands.h"
 
 #include "CommandShell.h"
+#include "Pipeline.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -37,15 +38,17 @@ void CommandShell::DisplayHelp(void)
     printf("\t Ver         : Displays the OS name & version.\n");
     printf("\t Cls         : Clears the screen.\n");
 
-    printf("\t Dir         : Lists files in a directory.\n");
+    printf("\t Echo        : Displays a text.\n");
+    printf("\t Dir         : Lists files in a directory. /B only the names.\n");
+    printf("\t Tree        : Displays the directories in a directory. /F also the files.\n");
     printf("\t Cd          : Changes the current directory.\n");
-    printf("\t Md, Rd      : Creates or removes a directory.\n");
+    printf("\t Md, Rd      : Creates or removes a directory. Rd /S also removes what is in it.\n");
     printf("\t Type        : Displays a file.\n");
     printf("\t Write       : Creates a text file.\n");
-    printf("\t Copy        : Copies a file.\n");
-    printf("\t Move        : Moves or renames a file or directory.\n");
+    printf("\t Copy        : Copies files. /S also directories, /Y replaces files without a question.\n");
+    printf("\t Move        : Moves files or directories.\n");
     printf("\t Ren         : Renames a file or directory.\n");
-    printf("\t Del         : Deletes a file.\n");
+    printf("\t Del         : Deletes files. /Q without a question.\n");
 
     printf("\t Set         : Displays, sets, or removes shell environment variables.\n");
     printf("\t Path        : Displays or sets a search path for executable files.\n");
@@ -64,7 +67,10 @@ void CommandShell::DisplayHelp(void)
     //printf("\t @Crash2     : Calculates for a moment, so it runs on another CPU, then crashes the shell.\n");
 
     printf("Anything else starts the application with that name in the current directory or in PATH.\n");
-    printf("%%NAME%% is replaced by the value of the variable.");
+    printf("%%NAME%% is replaced by the value of the variable.\n");
+    printf("Names can have * and ?, like *.txt, for Dir, Type, Copy, Move and Del.\n");
+    printf("command > file writes the text of a command to a file, >> adds it, < file gives it one, and one | other gives it to the other one.\n");
+    printf("For that: More displays it page by page, Find displays the lines with a text, Sort sorts the lines.");
 }
 
 
@@ -92,6 +98,14 @@ int CommandShell::Run(void)
 		SetEnv("PATH", sDefault);
 	}
 
+	this->bRaw = strnicmp(GetArguments(), RAW_COMMAND, strlen(RAW_COMMAND)) == 0;
+	if(this->bRaw)
+	{
+		strcpy(sLine, GetArguments() + strlen(RAW_COMMAND));
+		this->iExitCode = 0;
+		(void)this->ExecuteCommand(sLine);
+		return this->iExitCode;
+	}
 	if(strnicmp(GetArguments(), ONE_COMMAND, strlen(ONE_COMMAND)) == 0)
 	{
 		(void)this->Execute(GetArguments() + strlen(ONE_COMMAND));
@@ -116,6 +130,10 @@ int CommandShell::Run(void)
 			{
 				break;
 			}
+		}
+		else if(HasPipeInput())
+		{
+			break; //The commands came from there, and that was the last one.
 		}
 	}
 
@@ -210,8 +228,8 @@ void CommandShell::RunStartupFile(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Replaces %NAME% with the value of the variable, and %% with %. A variable that does not exist becomes nothing.
-static void ExpandVariables(const char *sIn, char *sOut, int iMaxSize)
+
+void CommandShell::ExpandVariables(const char *sIn, char *sOut, int iMaxSize)
 {
 	int iOut = 0;
 	while(*sIn && iOut < iMaxSize - 1)
@@ -533,18 +551,52 @@ static bool IsCommand(const char *sLine, const char *sCommand, const char **sArg
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool CommandShell::IsShellCommand(const char *sCommand)
+{
+	static const char *sNames[] = { "Now", "Date", "Time", "Memory", "@Crash", "@Crash2", "prints", "@CreateFiles", "Ver", "Cls", "Reboot", "TickCount", "Exit",
+		"Set", "Path", "Libs", "Ps", "Kill", "Switch", "Wait", "Start", "Help", "Echo", "Echo." };
+	const char *sArguments;
+	for(uint uName = 0; uName < sizeof(sNames) / sizeof(sNames[0]); uName++)
+	{
+		if(IsCommand(sCommand, sNames[uName], &sArguments))
+		{
+			return true;
+		}
+	}
+	return FileCommands::IsCommand(sCommand);
+}
+
+//Displays the text as it was typed, also the quotes.
+void CommandShell::EchoCommand(const char *sText)
+{
+	printf("\n");
+	Console::PutS(sText);
+	if(this->bRaw)
+	{
+		printf("\n"); //Without a text, this is an empty line.
+	}
+}
+
 //Returns false for Exit.
 bool CommandShell::Execute(const char *sLine)
 {
 	char sCommand[CONSOLE_CMD_SIZE + 1];
-	const char *sArguments;
 	this->iExitCode = 0;
-	ExpandVariables(sLine, sCommand, sizeof(sCommand));
-	if(Trim(sCommand) == 0)
+	if(Pipeline::IsNeeded(sLine))
 	{
+		Pipeline *pPipeline = new Pipeline(&this->Files); //Too large for the stack.
+		this->iExitCode = pPipeline ? pPipeline->Run(sLine) : EXIT_FAILED;
+		delete pPipeline;
 		return true;
 	}
+	ExpandVariables(sLine, sCommand, sizeof(sCommand));
+	return Trim(sCommand) == 0 || this->ExecuteCommand(sCommand);
+}
 
+bool CommandShell::ExecuteCommand(char *sCommand)
+{
+	const char *sArguments;
 	if(strcmpi(sCommand, "Now") == 0)
 	{
 		printf(" ");
@@ -646,6 +698,10 @@ bool CommandShell::Execute(const char *sLine)
 	{
 		return false;
 	}
+	else if(IsCommand(sCommand, "Echo", &sArguments) || IsCommand(sCommand, "Echo.", &sArguments)) //"echo." is an empty line, as in DOS.
+	{
+		this->EchoCommand(sArguments);
+	}
 	else if(IsCommand(sCommand, "Set", &sArguments))
 	{
 		this->SetCommand(sArguments);
@@ -689,7 +745,11 @@ bool CommandShell::Execute(const char *sLine)
 	{
 		DisplayHelp();
 	}
-	else if(!this->Files.Execute(sCommand) && !this->Files.RunApplication(sCommand, false, &this->iExitCode))
+	else if(this->Files.Execute(sCommand))
+	{
+		this->iExitCode = this->Files.Failed() ? 1 : 0;
+	}
+	else if(!this->Files.RunApplication(sCommand, false, &this->iExitCode))
 	{
 		this->iExitCode = EXIT_UNKNOWN;
 		printf(" - [%s] is an unknown command.", sCommand);
