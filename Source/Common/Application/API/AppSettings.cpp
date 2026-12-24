@@ -58,12 +58,30 @@ int AppSettings::Find(const char *sName) const
 //The value with this name, or iDefault if it was never set: an application does not have to check if it runs for the first time.
 int AppSettings::Get(const char *sName, int iDefault) const
 {
-	const int iValue = this->Find(sName);
-	return (iValue >= 0) ? this->Values[iValue].iValue : iDefault;
+	const char *sText = this->GetText(sName, NULL);
+	if(!sText)
+	{
+		return iDefault;
+	}
+	return (*sText == '-') ? -atoi(sText + 1) : atoi(sText);
 }
 
 //Changes a value, or adds it if it is new. Only in memory, Save() writes it to the disk.
 void AppSettings::Set(const char *sName, int iValue)
+{
+	char sText[16];
+	snprintf(sText, sizeof(sText), "%d", iValue);
+	this->SetText(sName, sText);
+}
+
+//The same for a text.
+const char *AppSettings::GetText(const char *sName, const char *sDefault) const
+{
+	const int iValue = this->Find(sName);
+	return (iValue >= 0) ? this->Values[iValue].sText : sDefault;
+}
+
+void AppSettings::SetText(const char *sName, const char *sText)
 {
 	int iIndex = this->Find(sName);
 	if(iIndex < 0)
@@ -75,7 +93,13 @@ void AppSettings::Set(const char *sName, int iValue)
 		iIndex = this->iCount++;
 		strcpy(this->Values[iIndex].sName, sName);
 	}
-	this->Values[iIndex].iValue = iValue;
+	char *sOut = this->Values[iIndex].sText;
+	int iLength = 0;
+	for(; sText[iLength] && sText[iLength] != '\r' && sText[iLength] != '\n' && iLength < APPSETTINGS_TEXT_SIZE - 1; iLength++)
+	{
+		sOut[iLength] = sText[iLength];
+	}
+	sOut[iLength] = '\0';
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -115,7 +139,7 @@ void AppSettings::Load(void)
 			{
 				pValue++;
 			}
-			this->Set(pLine, (*pValue == '-') ? -atoi(pValue + 1) : atoi(pValue));
+			this->SetText(pLine, pValue);
 		}
 		pLine = pNext;
 	}
@@ -142,8 +166,8 @@ bool AppSettings::Save(void)
 		bWritten = Output.IsOpen();
 		for(int iValue = 0; bWritten && iValue < this->iCount; iValue++)
 		{
-			char sLine[APPSETTINGS_NAME_SIZE + 24];
-			snprintf(sLine, sizeof(sLine), "%s: %d\r\n", this->Values[iValue].sName, this->Values[iValue].iValue);
+			char sLine[APPSETTINGS_NAME_SIZE + APPSETTINGS_TEXT_SIZE + 8];
+			snprintf(sLine, sizeof(sLine), "%s: %s\r\n", this->Values[iValue].sName, this->Values[iValue].sText);
 			bWritten = Output.Write(sLine, strlen(sLine)) == strlen(sLine);
 		}
 	}

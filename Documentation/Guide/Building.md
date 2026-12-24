@@ -72,6 +72,7 @@ the next build.
 | `System\Libraries` | `\System\Libraries` | The [libraries](../Kernel/Libraries.md) that applications share. Built, not in git |
 | `boot` | `\boot` | The boot loaders for hard disks. Built, not in git |
 | `System\Icons` | `\System\Icons` | [Icons](../Libraries/Imaging.md#icons) |
+| `System\Fonts` | `\System\Fonts` | [Fonts](../Libraries/Fonts.md) |
 | `System\Associations.yaml` | `\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
 | `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all applications share](../API/Preferences.md) |
 | `System\Network.yaml` | `\System\Network.yaml` | [Where the system gets its address](Network.md) |
@@ -99,6 +100,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
 | To use | Add | Page |
 |---|---|---|
 | Forms and controls | `Forms Imaging` | [Forms](../Forms/README.md) |
+| Other fonts | `Forms Imaging Fonts` | [Fonts](../Libraries/Fonts.md) |
 | Reading pictures, without forms | `Imaging` | [Imaging](../Libraries/Imaging.md) |
 | Saving pictures | `Imaging ImageWriter Zip Zlib` | [Imaging](../Libraries/Imaging.md#saving) |
 | JSON, YAML, XML | `Text` | [Text](../Libraries/Text.md) |
@@ -188,7 +190,8 @@ In C#, in `Tools\TOSTools.slnx`:
 | `The .NET 10 SDK is missing` | Install it, and open a new command prompt |
 | `*** BUILD FAILED *** Close the tool first if it is running` | FileTransfer, or another tool, is open |
 | `<Name> has not been built yet` | The name in `Build.bat` of the application is not the name of its directory |
-| `The name is not valid on the CD` | A file in `FileSystem` has a space, a `-`, a second dot, or more than 30 characters |
+| `Warning: the CD does not have this file` | Its name has a space, a `-`, a second dot, or more than 30 characters. The CD is made without it, or without the whole directory. The USB image has it |
+| `The name is not valid on the USB stick` | A name in `FileSystem` has characters that are not ASCII. Spaces are fine, up to 95 characters |
 | `Two files make the same object` | Two sources in one directory only differ in their extension |
 | `undefined reference to ...` for something of a library | Its directory is not in the `Build.bat` |
 | The image can not be written | Bochs keeps the CD image open: close it |

@@ -431,6 +431,41 @@ static uint Blend(uint uUnder, uint uOver, uint uAlpha)
 	return RGB(uRed, uGreen, uBlue);
 }
 
+int Painter::DrawText(const Font *pFont, int iX, int iY, const char *sText, uint uColor, int iLength)
+{
+	if(!pFont)
+	{
+		return this->DrawText(iX, iY, sText, uColor, iLength);
+	}
+	int iLeft = iX + this->iOriginX;
+	const int iTop = iY + this->iOriginY;
+	for(int iChar = 0; sText && sText[iChar] && sText[iChar] != '\n' && iChar != iLength; iChar++)
+	{
+		const FONTGLYPH *pGlyph = pFont->Glyph(sText[iChar]);
+		const Rect rGlyph(iLeft + pGlyph->iLeft, iTop + pGlyph->iTop, pGlyph->iWidth, pGlyph->iHeight);
+		const Rect rArea = rGlyph.Intersect(this->rClip);
+		for(int iLine = rArea.iY; iLine < rArea.Bottom(); iLine++)
+		{
+			const byte *pAlpha = pGlyph->pAlpha + (iLine - rGlyph.iY) * rGlyph.iWidth + rArea.iX - rGlyph.iX;
+			uint *pPixel = &this->pPixels[iLine * this->iWidth + rArea.iX];
+			for(int iColumn = 0; iColumn < rArea.iWidth; iColumn++, pPixel++)
+			{
+				const uint uAlpha = pAlpha[iColumn];
+				if(uAlpha == 255)
+				{
+					*pPixel = uColor;
+				}
+				else if(uAlpha != 0)
+				{
+					*pPixel = Blend(*pPixel, uColor, uAlpha);
+				}
+			}
+		}
+		iLeft += pGlyph->iAdvance;
+	}
+	return iLeft - iX - this->iOriginX;
+}
+
 void Painter::DrawImage(int iX, int iY, const Image *pImage, uint uOpacity)
 {
 	if(pImage)

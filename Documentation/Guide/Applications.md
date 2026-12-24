@@ -90,7 +90,7 @@ A page of the web can not link to files of this system or load them.
 
 The keys are those of [TextEditor](../Controls/TextEditor.md), and F1 lists them. Ctrl+N, Ctrl+O and Ctrl+S for files, Ctrl+F and F3 to
 find, Ctrl+H to replace all, Ctrl+G to go to a line, Ctrl+L for line numbers. Files keep their line breaks, CR LF or LF. A file can be
-up to 8 MB (`NOTEPAD_MAX_FILE_SIZE`).
+up to 8 MB (`NOTEPAD_MAX_FILE_SIZE`). *View*, *Font...* chooses the [font](../Libraries/Fonts.md), which Notepad remembers in `AppData\Notepad\Settings.yaml`.
 
 ### imageview
 

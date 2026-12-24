@@ -8,13 +8,15 @@
         part that is being drawn again changes. Colors are 0x00RRGGBB, see RGB() and "../UI/Theme.h".
         Pictures are Images, see "../Imaging/Image.h": their pixels have an alpha, and are blended with what is
         there. Scaled ones take the nearest pixel of the picture, which keeps icons sharp.
-    The font is the one of the BIOS: every character is CHAR_WIDTH x LINE_HEIGHT pixels.
+    The font is the one of the BIOS: every character is CHAR_WIDTH x LINE_HEIGHT pixels. DrawText() can also use a Font of System\Fonts,
+        see "../Fonts/Font.h".
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../Application/API.h"
 #include "../UI/Theme.h"
 #include "../Imaging/Image.h"
+#include "../Fonts/Font.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -72,6 +74,8 @@ public:
 
 	//Text until the end of the line or iLength characters. Returns the width.
 	int DrawText(int iX, int iY, const char *sText, uint uColor, int iLength = -1);
+	//The same with another font, with smooth edges. NULL is the font of the BIOS.
+	int DrawText(const Font *pFont, int iX, int iY, const char *sText, uint uColor, int iLength = -1);
 	//Ends with "..." when it is wider than iMaxWidth.
 	void DrawTextFit(int iX, int iY, const char *sText, uint uColor, int iMaxWidth);
 	//Centered in the rectangle, or at the left or right of it: TEXTALIGN_*.

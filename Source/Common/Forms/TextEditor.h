@@ -67,6 +67,9 @@ public:
 	bool Overwrite(void) { return this->bOverwrite; }
 	void SetLineNumbers(bool bShow);
 	bool LineNumbers(void) { return this->bLineNumbers; }
+	//One of System\Fonts, or NULL for the font of the BIOS. False if its characters do not all have the same width.
+	bool SetFont(const Font *pFont);
+	const Font *TextFont(void) { return this->pFont; }
 
 	EventHandler CursorMoved;	//Or the selection.
 	EventHandler Changed;		//The text, or whether it is modified.
@@ -86,6 +89,7 @@ protected:
 	//Draws a part of a line that is not selected, see SyntaxEditor. pText is what can be seen of it, with spaces for the tabs, and
 	//	iScreenColumn is where that starts in the line, with the tabs.
 	virtual void PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn);
+	int CharWidth(void) { return this->iCharWidth; }
 
 private:
 	void Layout(void);
@@ -118,6 +122,9 @@ private:
 	ScrollBar HBar;
 
 	Rect rText;				//Where the text is, without the gutter and the scroll bars.
+	const Font *pFont;		//NULL for the font of the BIOS.
+	int iCharWidth;
+	int iLineHeight;
 	int iGutterWidth;		//The line numbers, 0 when they are hidden.
 	int iRows;				//Lines that fit.
 	int iColumns;			//Characters that fit.

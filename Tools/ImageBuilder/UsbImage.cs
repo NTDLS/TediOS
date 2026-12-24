@@ -41,7 +41,7 @@ namespace ImageBuilder
             {
                 throw new ImageException("The disk must be at least 2 MB.");
             }
-            var files = new ImageFiles(sourceDirectories);
+            var files = new ImageFiles(sourceDirectories, false);
             files.GetFile(ImageFiles.KernelPath);
             foreach (string path in ImageFiles.BootFilePaths)
             {

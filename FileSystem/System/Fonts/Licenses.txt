@@ -1,0 +1,20 @@
+The fonts in this directory, and the licenses that they are under. The texts of the licenses are in OFL.txt, Apache.txt and DejaVu.txt.
+
+CascadiaMono.ttf                                SIL Open Font License 1.1
+    Copyright 2020 Microsoft Corporation. https://github.com/microsoft/cascadia-code
+
+DejaVuSansMono.ttf, DejaVuSansMono_Bold.ttf     Bitstream Vera and Arev licenses, see DejaVu.txt
+    Version 2.37. Copyright (c) 2003 by Bitstream, Inc. Copyright (c) 2006 by Tavmjong Bah. DejaVu changes are in public domain.
+    https://github.com/dejavu-fonts/dejavu-fonts
+
+JetBrainsMono.ttf, JetBrainsMono_Bold.ttf       SIL Open Font License 1.1
+    Version 2.304. Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+
+Michroma.ttf                                    SIL Open Font License 1.1
+    Copyright 2011 The Michroma Project Authors (https://github.com/googlefonts/Michroma-font)
+
+Orbitron.ttf, Orbitron_Bold.ttf                 SIL Open Font License 1.1
+    Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name: "Orbitron"
+
+Roboto.ttf                                      Apache License 2.0
+    Font data copyright Google 2011

@@ -115,6 +115,7 @@ Without `Application::SetExitOnCtrlC(false)`, Ctrl+C terminates the process.
 |---|---|
 | `SetReadOnly(bReadOnly)`, `ReadOnly()` | The user can select and copy, but not change the text. Tab goes to the next control then. `false` by default |
 | `SetOverwrite(bOverwrite)`, `Overwrite()` | Typing replaces the characters after the cursor. `false` by default |
+| `SetFont(pFont)`, `TextFont()` | A [font](../Libraries/Fonts.md) with a fixed width. `false` for another one. `NULL`, the default, is the one of the BIOS |
 | `SetLineNumbers(bShow)`, `LineNumbers()` | Numbers at the left. `false` by default |
 
 ### Events

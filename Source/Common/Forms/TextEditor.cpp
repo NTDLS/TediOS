@@ -61,6 +61,9 @@ TextEditor::TextEditor(void)
 	this->Anchor = this->Cursor;
 	this->iWantedColumn = 0;
 	this->iLastEdit = LASTEDIT_OTHER;
+	this->pFont = NULL;
+	this->iCharWidth = CHAR_WIDTH;
+	this->iLineHeight = LINE_HEIGHT;
 	this->bReadOnly = false;
 	this->bOverwrite = false;
 	this->bLineNumbers = false;
@@ -163,6 +166,21 @@ void TextEditor::SetOverwrite(bool bOverwrite)
 	this->CursorMoved.Raise(this);
 }
 
+bool TextEditor::SetFont(const Font *pFont)
+{
+	if(pFont && !pFont->IsFixedWidth())
+	{
+		return false;
+	}
+	this->pFont = pFont;
+	this->iCharWidth = pFont ? pFont->CharWidth(' ') : CHAR_WIDTH;
+	this->iLineHeight = pFont ? pFont->Height() : LINE_HEIGHT;
+	this->Layout();
+	this->ScrollToCursor();
+	this->Invalidate();
+	return true;
+}
+
 void TextEditor::SetLineNumbers(bool bShow)
 {
 	this->bLineNumbers = bShow;
@@ -198,14 +216,14 @@ void TextEditor::Layout(void)
 		{
 			iDigits++;
 		}
-		this->iGutterWidth = ((iDigits < 3) ? 3 : iDigits) * CHAR_WIDTH + 2 * TEXT_MARGIN;
+		this->iGutterWidth = ((iDigits < 3) ? 3 : iDigits) * this->iCharWidth + 2 * TEXT_MARGIN;
 	}
 
 	const int iInsideWidth = this->iWidth - 2 - SCROLLBAR_SIZE;
 	const int iInsideHeight = this->iHeight - 2 - SCROLLBAR_SIZE;
 	this->rText = Rect(1 + this->iGutterWidth + TEXT_MARGIN, 1, iInsideWidth - this->iGutterWidth - TEXT_MARGIN, iInsideHeight);
-	this->iRows = (this->rText.iHeight > LINE_HEIGHT) ? this->rText.iHeight / LINE_HEIGHT : 1;
-	this->iColumns = (this->rText.iWidth > CHAR_WIDTH) ? this->rText.iWidth / CHAR_WIDTH : 1;
+	this->iRows = (this->rText.iHeight > this->iLineHeight) ? this->rText.iHeight / this->iLineHeight : 1;
+	this->iColumns = (this->rText.iWidth > this->iCharWidth) ? this->rText.iWidth / this->iCharWidth : 1;
 
 	this->VBar.SetBounds(this->iWidth - 1 - SCROLLBAR_SIZE, 1, SCROLLBAR_SIZE, iInsideHeight);
 	this->VBar.SetRange(this->Doc.LineCount(), this->iRows);
@@ -269,14 +287,14 @@ void TextEditor::OnPaint(Painter *pPainter)
 	const int iColumn = this->ScreenColumn(this->Cursor.iLine, this->Cursor.iColumn) - this->iLeftColumn;
 	if(bFocused && iRow >= 0 && iRow < this->iRows && iColumn >= 0 && iColumn < this->iColumns)
 	{
-		const int iX = this->rText.iX + iColumn * CHAR_WIDTH;
-		const int iY = this->rText.iY + iRow * LINE_HEIGHT;
+		const int iX = this->rText.iX + iColumn * this->iCharWidth;
+		const int iY = this->rText.iY + iRow * this->iLineHeight;
 		if(this->bOverwrite)
 		{
-			pPainter->DrawRect(iX, iY, CHAR_WIDTH, LINE_HEIGHT, COLOR_TEXT);
+			pPainter->DrawRect(iX, iY, this->iCharWidth, this->iLineHeight, COLOR_TEXT);
 		}
 		else{
-			pPainter->FillRect(iX, iY, 2, LINE_HEIGHT, COLOR_TEXT);
+			pPainter->FillRect(iX, iY, 2, this->iLineHeight, COLOR_TEXT);
 		}
 	}
 
@@ -285,19 +303,19 @@ void TextEditor::OnPaint(Painter *pPainter)
 
 void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelStart, TEXTPOS SelEnd)
 {
-	const int iY = this->rText.iY + iRow * LINE_HEIGHT;
+	const int iY = this->rText.iY + iRow * this->iLineHeight;
 	const bool bSelection = this->HasSelection();
 	if(!bSelection && iLine == this->Cursor.iLine && this->ShowsFocus())
 	{
-		pPainter->FillRect(this->rText.iX - TEXT_MARGIN, iY, this->rText.iWidth + TEXT_MARGIN, LINE_HEIGHT, COLOR_CURRENT_LINE);
+		pPainter->FillRect(this->rText.iX - TEXT_MARGIN, iY, this->rText.iWidth + TEXT_MARGIN, this->iLineHeight, COLOR_CURRENT_LINE);
 	}
 
 	if(this->iGutterWidth)
 	{
 		char sNumber[16];
 		snprintf(sNumber, sizeof(sNumber), "%d", iLine + 1);
-		const int iX = 1 + this->iGutterWidth - TEXT_MARGIN - (int)strlen(sNumber) * CHAR_WIDTH;
-		pPainter->DrawText(iX, iY, sNumber, (iLine == this->Cursor.iLine) ? COLOR_TEXT : COLOR_GRAY_TEXT);
+		const int iX = 1 + this->iGutterWidth - TEXT_MARGIN - (int)strlen(sNumber) * this->iCharWidth;
+		pPainter->DrawText(this->pFont, iX, iY, sNumber, (iLine == this->Cursor.iLine) ? COLOR_TEXT : COLOR_GRAY_TEXT);
 	}
 
 	//The visible part of the line, with the tabs as spaces.
@@ -340,7 +358,7 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 		return;
 	}
 	const bool bFocused = this->ShowsFocus();
-	pPainter->FillRect(this->rText.iX + iSelFrom * CHAR_WIDTH, iY, (iSelTo - iSelFrom) * CHAR_WIDTH, LINE_HEIGHT,
+	pPainter->FillRect(this->rText.iX + iSelFrom * this->iCharWidth, iY, (iSelTo - iSelFrom) * this->iCharWidth, this->iLineHeight,
 		bFocused ? COLOR_SELECT : COLOR_SELECT_DIM);
 	const int iBefore = (iSelFrom < iCount) ? iSelFrom : iCount;
 	const int iSelected = ((iSelTo < iCount) ? iSelTo : iCount) - iBefore;
@@ -350,22 +368,22 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 	}
 	if(iSelected > 0 && bFocused)
 	{
-		pPainter->DrawText(this->rText.iX + iBefore * CHAR_WIDTH, iY, sVisible + iBefore, COLOR_SELECT_TEXT, iSelected);
+		pPainter->DrawText(this->pFont, this->rText.iX + iBefore * this->iCharWidth, iY, sVisible + iBefore, COLOR_SELECT_TEXT, iSelected);
 	}
 	else if(iSelected > 0)
 	{
-		this->PaintText(pPainter, this->rText.iX + iBefore * CHAR_WIDTH, iY, sVisible + iBefore, iSelected, iLine, this->iLeftColumn + iBefore);
+		this->PaintText(pPainter, this->rText.iX + iBefore * this->iCharWidth, iY, sVisible + iBefore, iSelected, iLine, this->iLeftColumn + iBefore);
 	}
 	if(iBefore + iSelected < iCount)
 	{
 		const int iAfter = iBefore + iSelected;
-		this->PaintText(pPainter, this->rText.iX + iAfter * CHAR_WIDTH, iY, sVisible + iAfter, iCount - iAfter, iLine, this->iLeftColumn + iAfter);
+		this->PaintText(pPainter, this->rText.iX + iAfter * this->iCharWidth, iY, sVisible + iAfter, iCount - iAfter, iLine, this->iLeftColumn + iAfter);
 	}
 }
 
 void TextEditor::PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn)
 {
-	pPainter->DrawText(iX, iY, pText, this->Enabled() ? COLOR_TEXT : COLOR_GRAY_TEXT, iLength);
+	pPainter->DrawText(this->pFont, iX, iY, pText, this->Enabled() ? COLOR_TEXT : COLOR_GRAY_TEXT, iLength);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -405,12 +423,12 @@ TEXTPOS TextEditor::PositionAt(int iX, int iY)
 	TEXTPOS Pos;
 	const int iOffset = iY - this->rText.iY;
 	//Rounds down for pixels above the text too, so that dragging above it scrolls up.
-	Pos.iLine = this->iTopLine + ((iOffset >= 0) ? iOffset / LINE_HEIGHT : -1 - (-iOffset - 1) / LINE_HEIGHT);
+	Pos.iLine = this->iTopLine + ((iOffset >= 0) ? iOffset / this->iLineHeight : -1 - (-iOffset - 1) / this->iLineHeight);
 	Pos.iColumn = 0;
 	Pos = this->Doc.Clamp(Pos);
 
-	const int iPixels = iX - this->rText.iX + CHAR_WIDTH / 2; //To the closest point between two characters.
-	const int iScreen = this->iLeftColumn + ((iPixels > 0) ? iPixels / CHAR_WIDTH : -1);
+	const int iPixels = iX - this->rText.iX + this->iCharWidth / 2; //To the closest point between two characters.
+	const int iScreen = this->iLeftColumn + ((iPixels > 0) ? iPixels / this->iCharWidth : -1);
 	Pos.iColumn = (iScreen < 0) ? 0 : this->ColumnAt(Pos.iLine, iScreen);
 	return Pos;
 }

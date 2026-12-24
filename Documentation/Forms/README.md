@@ -8,7 +8,7 @@ The Forms library, `Source/Common/Forms`, is how an application displays windows
 | [Form](Form.md) | A window: its frame, size, state, menu bar, keys and events |
 | [Events](Events.md) | `Component` and `EventHandler` |
 | [Layout](Layout.md) | Placing controls, anchors, sizes |
-| [Dialogs](Dialogs.md) | `ShowDialog()`, `MessageBox`, `InputBox`, `OpenFileDialog`, `SaveFileDialog` |
+| [Dialogs](Dialogs.md) | `ShowDialog()`, `MessageBox`, `InputBox`, `OpenFileDialog`, `SaveFileDialog`, `FontDialog` |
 | [Painter](Painter.md) | Drawing, `Rect`, icons, and all colors |
 | [Custom controls](CustomControls.md) | A control of your own |
 | [Drag and drop](DragAndDrop.md) | Inside a form |
@@ -58,7 +58,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" HELLO Forms Imaging
 - **There is no message loop.** `Application::Run()` displays the form, and handles everything until it is closed.
 - **One thread does it all.** While a handler runs, nothing is drawn and no key is handled, so handlers have to be short. For long
   work, see [Application](Application.md#long-work).
-- **Positions are in pixels**, in the client area of the parent. The font is always 8 x 16 pixels.
+- **Positions are in pixels**, in the client area of the parent. The font of the controls is always 8 x 16 pixels.
 
 ## Rules to remember
 

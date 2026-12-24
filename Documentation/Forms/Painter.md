@@ -72,6 +72,7 @@ in UTF-8.
 | Member | What it draws |
 |---|---|
 | `DrawText(iX, iY, sText, uColor, iLength = -1)` | Text until the end of the line, or `iLength` characters. Returns the width |
+| `DrawText(pFont, iX, iY, sText, uColor, iLength = -1)` | The same with another [font](../Libraries/Fonts.md), with smooth edges. `NULL` is the one of the BIOS |
 | `DrawTextFit(iX, iY, sText, uColor, iMaxWidth)` | Ends with `...` when it is wider than `iMaxWidth` |
 | `DrawTextAligned(rArea, sText, uColor, uAlign)` | In a rectangle: `TEXTALIGN_LEFT` (0), `TEXTALIGN_CENTER` (1) or `TEXTALIGN_RIGHT` (2). Always in the middle from top to bottom |
 | `DrawMnemonic(iX, iY, sText, uColor)` | Text with a `&`, like `"&File"`: the letter after it is underlined |

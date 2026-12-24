@@ -78,6 +78,8 @@ NotepadForm::NotepadForm(void)
 	ContextMenu *pView = this->Menu.Add("&View");
 	this->LineNumbersItem = pView->Add("&Line numbers", this, &NotepadForm::OnLineNumbers);
 	this->LineNumbersItem->SetShortcut(KEY_L, KEYMOD_CTRL);
+	pView->AddSeparator();
+	pView->Add("&Font...", this, &NotepadForm::OnFont);
 
 	ContextMenu *pHelp = this->Menu.Add("&Help");
 	pHelp->Add("&Keys", this, &NotepadForm::OnKeys)->SetShortcut(KEY_F1, 0);
@@ -103,6 +105,7 @@ NotepadForm::NotepadForm(void)
 	this->Editor.CursorMoved.Add(this, &NotepadForm::OnCursorMoved);
 	this->Editor.Changed.Add(this, &NotepadForm::OnChanged);
 	this->Add(&this->Editor);
+	this->LoadFont();
 	this->Editor.Focus();
 
 	this->UpdateTitle();
@@ -538,6 +541,34 @@ void NotepadForm::OnLineNumbers(Component *pSender)
 {
 	this->Editor.SetLineNumbers(!this->Editor.LineNumbers());
 	this->LineNumbersItem->SetChecked(this->Editor.LineNumbers());
+}
+
+//The font of the last time. The one of the BIOS when there was none, or when it is not there anymore.
+void NotepadForm::LoadFont(void)
+{
+	AppSettings Saved(TOS_APP_NAME);
+	this->Editor.SetFont(Font::Get(Saved.GetText("font"), Saved.Get("font_size"), Saved.Get("font_bold") != 0));
+}
+
+void NotepadForm::OnFont(Component *pSender)
+{
+	FontDialog *pDialog = new FontDialog();
+	pDialog->SetFixedWidthOnly(true);
+	pDialog->SetSelectedFont(this->Editor.TextFont());
+	if(pDialog->ShowDialog(this) == DIALOG_OK)
+	{
+		const Font *pFont = pDialog->SelectedFont();
+		this->Editor.SetFont(pFont);
+		AppSettings Saved(TOS_APP_NAME);
+		Saved.SetText("font", pFont ? pFont->Name() : "");
+		Saved.Set("font_size", pFont ? pFont->Size() : 0);
+		Saved.Set("font_bold", (pFont && pFont->IsBold()) ? 1 : 0);
+		if(!Saved.Save())
+		{
+			this->SetStatus("The font could not be saved for the next time.");
+		}
+	}
+	delete pDialog;
 }
 
 void NotepadForm::OnKeys(Component *pSender)

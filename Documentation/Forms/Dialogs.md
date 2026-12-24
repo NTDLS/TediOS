@@ -8,6 +8,7 @@ A dialog is a form that is displayed over another one, its owner. The owner take
 | [InputBox](#inputbox) | `Forms/MessageBox.h` | A line of text |
 | [OpenFileDialog](#openfiledialog-and-savefiledialog) | `Forms/FileDialog.h` | Choosing a file that exists |
 | [SaveFileDialog](#openfiledialog-and-savefiledialog) | `Forms/FileDialog.h` | Choosing where to save a file |
+| [FontDialog](#fontdialog) | `Forms/FontDialog.h` | Choosing a font |
 | [Your own](#a-dialog-of-your-own) | `Forms/Form.h` | Anything else |
 | `OpenWithDialog` | `Associations/OpenWith.h` | Choosing the application for a file, see [Associations](../Libraries/Associations.md) |
 
@@ -101,6 +102,27 @@ Both derive from `FileDialog`:
 - *Save* asks before it replaces a file. It does not add an extension.
 - The user can type a name, a complete path or a directory. A double click on a directory opens it, and Backspace goes up.
 - The dialog remembers its directory, as long as the object exists.
+
+## FontDialog
+
+```cpp
+FontDialog Dialog;
+Dialog.SetFixedWidthOnly(true);
+Dialog.SetSelectedFont(this->Editor.TextFont());
+if(Dialog.ShowDialog(this) == DIALOG_OK)
+{
+	this->Editor.SetFont(Dialog.SelectedFont());
+}
+```
+
+The [fonts](../Libraries/Fonts.md) of `System\Fonts`, their sizes, bold, and an example of how it looks. *System* is the font of the BIOS, which is `NULL`.
+Name `Fonts` in the `Build.bat` if the application also uses the font itself, like `Font::Get()` or `pFont->Name()`.
+
+| Member | What it does |
+|---|---|
+| `SetFixedWidthOnly(bFixedOnly)` | Only displays the fonts with a fixed width, like a `TextEditor` needs. `false` by default |
+| `SetSelectedFont(pFont)` | What it starts with |
+| `SelectedFont()` | The font that was chosen, after `DIALOG_OK` |
 
 ## A dialog of your own
 
