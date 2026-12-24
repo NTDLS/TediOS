@@ -625,7 +625,7 @@ int RacerView::DrawShadowed(Painter *pPainter, int iX, int iY, const char *sText
 void RacerView::DrawCentered(Painter *pPainter, int iY, const char *sText, uint uColor, int iScale)
 {
 	iScale = GameMath::Max(iScale, 1);
-	this->DrawShadowed(pPainter, (this->ViewWidth() - Painter::TextWidth(sText) * iScale) / 2, iY, sText, uColor, iScale);
+	this->DrawShadowed(pPainter, (this->ViewWidth() - Painter::TextWidth(sText, iScale)) / 2, iY, sText, uColor, iScale);
 }
 
 Rect RacerView::ChoiceRect(int iChoice)
@@ -640,7 +640,7 @@ void RacerView::DrawTitle(Painter *pPainter)
 	const int iWidth = this->ViewWidth();
 	const int iScale = GameMath::Max(iWidth / 190, 2);
 	this->DrawCentered(pPainter, this->ViewHeight() / 9, "TediOS", COLOR_GOLD, iScale);
-	this->DrawCentered(pPainter, this->ViewHeight() / 9 + LINE_HEIGHT * iScale, "Grand Prix", COLOR_LIGHT, iScale);
+	this->DrawCentered(pPainter, this->ViewHeight() / 9 + Painter::LineHeight(iScale), "Grand Prix", COLOR_LIGHT, iScale);
 
 	char sText[80];
 	const int iText = (this->ViewHeight() >= 600) ? 2 : 1;
@@ -658,14 +658,14 @@ void RacerView::DrawTitle(Painter *pPainter)
 			case CHOICE_LAPS: sName = "Laps"; snprintf(sText, sizeof(sText), "%d", gLapChoices[this->iLaps]); break;
 			case CHOICE_CARS: sName = "Cars"; snprintf(sText, sizeof(sText), (this->iCars == 1) ? "Alone" : "%d", this->iCars); break;
 		}
-		const int iTextY = rChoice.iY + (rChoice.iHeight - LINE_HEIGHT * iText) / 2;
+		const int iTextY = rChoice.iY + (rChoice.iHeight - Painter::LineHeight(iText)) / 2;
 		if(iAt == CHOICE_START)
 		{
 			this->DrawCentered(pPainter, iTextY, "Race!", COLOR_LIGHT, iText);
 			continue;
 		}
 		pPainter->DrawTextScaled(rChoice.iX + 12, iTextY, sName, bActive ? COLOR_LIGHT : COLOR_DIM, iText);
-		pPainter->DrawTextScaled(rChoice.Right() - 12 - Painter::TextWidth(sText) * iText, iTextY, sText, COLOR_LIGHT, iText);
+		pPainter->DrawTextScaled(rChoice.Right() - 12 - Painter::TextWidth(sText, iText), iTextY, sText, COLOR_LIGHT, iText);
 	}
 	const Rect rLast = this->ChoiceRect(CHOICE_COUNT - 1);
 	char sName[16];
@@ -674,7 +674,7 @@ void RacerView::DrawTitle(Painter *pPainter)
 	TimeText(sTime, sizeof(sTime), (float)this->Saved.Get(sName, 0) / 1000.0f);
 	snprintf(sText, sizeof(sText), "%s. Best lap: %s", RacerArt::Theme(this->iTrack)->sText, sTime);
 	this->DrawCentered(pPainter, rLast.Bottom() + 10, sText, COLOR_LIGHT, 1);
-	this->DrawCentered(pPainter, rLast.Bottom() + 10 + LINE_HEIGHT + 4, "Arrows choose, Enter starts. In the race: arrows or W A S D, Space is the hand brake", COLOR_DIM, 1);
+	this->DrawCentered(pPainter, rLast.Bottom() + 10 + Painter::LineHeight() + 4, "Arrows choose, Enter starts. In the race: arrows or W A S D, Space is the hand brake", COLOR_DIM, 1);
 }
 
 //The map turns with nothing: north is up.
@@ -744,8 +744,8 @@ void RacerView::DrawDial(Painter *pPainter, int iX, int iY, int iRadius)
 	}
 	char sText[16];
 	snprintf(sText, sizeof(sText), "%d", (int)(pCar->Speed() * 3.6f + 0.5f));
-	pPainter->DrawTextScaled(iX - Painter::TextWidth(sText) * iScale / 2, iY - LINE_HEIGHT * iScale / 2, sText, COLOR_LIGHT, iScale);
-	pPainter->DrawText(iX - Painter::TextWidth("km/h") / 2, iY + LINE_HEIGHT * iScale / 2 - 2, "km/h", COLOR_DIM);
+	pPainter->DrawTextScaled(iX - Painter::TextWidth(sText, iScale) / 2, iY - Painter::LineHeight(iScale) / 2, sText, COLOR_LIGHT, iScale);
+	pPainter->DrawText(iX - Painter::TextWidth("km/h") / 2, iY + Painter::LineHeight(iScale) / 2 - 2, "km/h", COLOR_DIM);
 	snprintf(sText, sizeof(sText), (pCar->iGear == 0) ? "R" : "%d", pCar->iGear);
 	this->DrawShadowed(pPainter, iX + iRadius * 50 / 100, iY + iRadius * 42 / 100, sText, COLOR_GOLD, iScale);
 }
@@ -767,15 +767,15 @@ void RacerView::DrawInstruments(Painter *pPainter)
 		snprintf(sText, sizeof(sText), "%d", pCar->iRank);
 		const int iWide = this->DrawShadowed(pPainter, iEdge, iY, sText, COLOR_LIGHT, iScale * 3);
 		snprintf(sText, sizeof(sText), "/%d", this->Game.iCars);
-		this->DrawShadowed(pPainter, iEdge + iWide + 4, iY + LINE_HEIGHT * iScale * 2, sText, COLOR_DIM, iScale);
-		iY += LINE_HEIGHT * iScale * 3 + 2;
+		this->DrawShadowed(pPainter, iEdge + iWide + 4, iY + Painter::LineHeight(iScale * 2), sText, COLOR_DIM, iScale);
+		iY += Painter::LineHeight(iScale * 3) + 2;
 	}
 	snprintf(sText, sizeof(sText), "Lap %d of %d", GameMath::Max(pCar->iLap, 1), this->Game.iLaps);
 	this->DrawShadowed(pPainter, iEdge, iY, sText, COLOR_LIGHT, iScale);
-	iY += LINE_HEIGHT * iScale;
+	iY += Painter::LineHeight(iScale);
 	TimeText(sTime, sizeof(sTime), pCar->fLapTime);
 	this->DrawShadowed(pPainter, iEdge, iY, sTime, COLOR_LIGHT, iScale);
-	iY += LINE_HEIGHT * iScale;
+	iY += Painter::LineHeight(iScale);
 	if(pCar->fBestLap > 0.0f)
 	{
 		TimeText(sTime, sizeof(sTime), pCar->fBestLap);
@@ -787,8 +787,8 @@ void RacerView::DrawInstruments(Painter *pPainter)
 	for(int iPlace = 0; iPlace < this->Game.iCars && this->Game.iCars > 1; iPlace++)
 	{
 		const int iCar = this->Game.iOrder[iPlace];
-		const int iLineY = iEdge + iPlace * (LINE_HEIGHT + 2);
-		const Rect rLine(iWidth - iEdge - 148, iLineY, 148, LINE_HEIGHT + 1);
+		const int iLineY = iEdge + iPlace * (Painter::LineHeight() + 2);
+		const Rect rLine(iWidth - iEdge - 148, iLineY, 148, Painter::LineHeight() + 1);
 		pPainter->BlendRect(rLine, (iCar == PLAYER) ? RGB(255, 255, 255) : RGB(0, 0, 0), (iCar == PLAYER) ? 70 : 110);
 		pPainter->FillRect(rLine.iX, rLine.iY, 5, rLine.iHeight, RacerScene::PaintColor(iCar));
 		snprintf(sText, sizeof(sText), "%d %s", iPlace + 1, Race::DriverName(iCar));
@@ -857,7 +857,7 @@ void RacerView::DrawStartLights(Painter *pPainter)
 void RacerView::DrawResults(Painter *pPainter)
 {
 	const int iScale = (this->ViewWidth() >= 900) ? 2 : 1;
-	const int iLine = LINE_HEIGHT * iScale + 4;
+	const int iLine = Painter::LineHeight(iScale) + 4;
 	const int iWidth = 290 * iScale;
 	const int iLeft = (this->ViewWidth() - iWidth) / 2;
 	int iY = this->ViewHeight() / 12;
@@ -867,20 +867,20 @@ void RacerView::DrawResults(Painter *pPainter)
 	char sTime[16];
 	snprintf(sText, sizeof(sText), "Place %d", pPlayer->iRank);
 	this->DrawCentered(pPainter, iY, (this->Game.iCars == 1) ? "Finished" : (pPlayer->iRank <= 3) ? gPlaces[pPlayer->iRank - 1] : sText, COLOR_GOLD, iScale * 2);
-	iY += LINE_HEIGHT * iScale * 2 + 12;
+	iY += Painter::LineHeight(iScale * 2) + 12;
 	pPainter->BlendRect(Rect(iLeft - 10, iY - 6, iWidth + 20, this->Game.iCars * iLine + 12), RGB(0, 0, 0), 150);
 	for(int iPlace = 0; iPlace < this->Game.iCars; iPlace++, iY += iLine)
 	{
 		const int iCar = this->Game.iOrder[iPlace];
 		const RacerCar *pCar = &this->Game.Cars[iCar];
 		const uint uColor = (iCar == PLAYER) ? COLOR_GOLD : COLOR_LIGHT;
-		pPainter->FillRect(iLeft, iY, 6, LINE_HEIGHT * iScale, RacerScene::PaintColor(iCar));
+		pPainter->FillRect(iLeft, iY, 6, Painter::LineHeight(iScale), RacerScene::PaintColor(iCar));
 		snprintf(sText, sizeof(sText), "%d %s", iPlace + 1, Race::DriverName(iCar));
 		pPainter->DrawTextScaled(iLeft + 14, iY, sText, uColor, iScale);
 		TimeText(sTime, sizeof(sTime), pCar->fFinishTime);
-		pPainter->DrawTextScaled(iLeft + iWidth * 62 / 100 - Painter::TextWidth(sTime) * iScale, iY, pCar->bFinished ? sTime : "...", uColor, iScale);
+		pPainter->DrawTextScaled(iLeft + iWidth * 62 / 100 - Painter::TextWidth(sTime, iScale), iY, pCar->bFinished ? sTime : "...", uColor, iScale);
 		TimeText(sTime, sizeof(sTime), pCar->fBestLap);
-		pPainter->DrawTextScaled(iLeft + iWidth - Painter::TextWidth(sTime) * iScale, iY, sTime, COLOR_GOOD, iScale);
+		pPainter->DrawTextScaled(iLeft + iWidth - Painter::TextWidth(sTime, iScale), iY, sTime, COLOR_GOOD, iScale);
 	}
 	this->DrawCentered(pPainter, this->ViewHeight() - 40, "Enter: race again   Esc: back to the title", COLOR_LIGHT, iScale);
 }
@@ -890,7 +890,7 @@ void RacerView::DrawDetails(Painter *pPainter)
 	char sText[96];
 	const int iTenths = (int)(this->fSceneTime * 10.0f);
 	snprintf(sText, sizeof(sText), "%d fps, %d.%d ms, %d triangles, %d CPUs", this->FramesPerSecond(), iTenths / 10, iTenths % 10, this->Picture.Triangles(), this->Pool.Threads());
-	this->DrawShadowed(pPainter, (this->ViewWidth() - Painter::TextWidth(sText)) / 2, this->ViewHeight() - LINE_HEIGHT - 4, sText, COLOR_GOOD, 1);
+	this->DrawShadowed(pPainter, (this->ViewWidth() - Painter::TextWidth(sText)) / 2, this->ViewHeight() - Painter::LineHeight() - 4, sText, COLOR_GOOD, 1);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

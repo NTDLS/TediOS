@@ -333,7 +333,7 @@ void RacerArt::MakeSigns(void)
 		Paint.FillRect(0, iTop, 256, 64, gSigns[iSign].uBack);
 		Paint.FillRect(0, iTop, 256, 3, gSigns[iSign].uText);
 		Paint.FillRect(0, iTop + 61, 256, 3, gSigns[iSign].uText);
-		Paint.DrawTextScaled((256 - Painter::TextWidth(gSigns[iSign].sText) * iScale) / 2, iTop + 32 - LINE_HEIGHT * iScale / 2, gSigns[iSign].sText,
+		Paint.DrawTextScaled((256 - Painter::TextWidth(gSigns[iSign].sText, iScale)) / 2, iTop + 32 - Painter::LineHeight(iScale) / 2, gSigns[iSign].sText,
 			gSigns[iSign].uText, iScale);
 	}
 	for(int iPixel = 0; iPixel < 256 * 256; iPixel++)

@@ -105,7 +105,7 @@ void BlackjackView::DrawHands(Painter *pPainter)
 		const int iTotal = BlackjackGame::Total(pHand, &bSoft);
 		const bool bCurrent = iHand == this->pRules->Current();
 		snprintf(sText, sizeof(sText), "%s%d", (bSoft && iTotal < 21) ? "soft " : "", iTotal);
-		pPainter->DrawTextAligned(Rect(iWidth * iHand, HANDS_Y - 26, iWidth, LINE_HEIGHT), sText, bCurrent ? COLOR_CURRENT : COLOR_LABEL, TEXTALIGN_CENTER);
+		pPainter->DrawTextAligned(Rect(iWidth * iHand, HANDS_Y - 26, iWidth, Painter::LineHeight()), sText, bCurrent ? COLOR_CURRENT : COLOR_LABEL, TEXTALIGN_CENTER);
 		if(bCurrent && iHands > 1)
 		{
 			pPainter->FillTriangle(iMiddle - 8, HANDS_Y - 40, iMiddle + 8, HANDS_Y - 40, iMiddle, HANDS_Y - 30, COLOR_CURRENT);
@@ -117,9 +117,9 @@ void BlackjackView::DrawHands(Painter *pPainter)
 		pPainter->FillCircle(iMiddle - 34, iY, 14, COLOR_CHIP);
 		pPainter->FillCircle(iMiddle - 34, iY, 9, RGB(245, 245, 240));
 		snprintf(sText, sizeof(sText), "%d", pHand->iBet);
-		pPainter->DrawText(iMiddle - 12, iY - LINE_HEIGHT / 2, sText, COLOR_LABEL);
+		pPainter->DrawText(iMiddle - 12, iY - Painter::LineHeight() / 2, sText, COLOR_LABEL);
 		const bool bLoss = pHand->uResult == RESULT_LOST || pHand->uResult == RESULT_BUST;
-		pPainter->DrawText(iMiddle + 20, iY - LINE_HEIGHT / 2, gResults[pHand->uResult], bLoss ? COLOR_LOSS : COLOR_CURRENT);
+		pPainter->DrawText(iMiddle + 20, iY - Painter::LineHeight() / 2, gResults[pHand->uResult], bLoss ? COLOR_LOSS : COLOR_CURRENT);
 	}
 }
 
@@ -141,14 +141,14 @@ void BlackjackView::DrawShoe(Painter *pPainter)
 		snprintf(sText, sizeof(sText), "Count %d", this->pRules->Count());
 		pPainter->DrawText(16, 12, sText, COLOR_LABEL);
 		snprintf(sText, sizeof(sText), "True count %s%d.%d", (iTrue < 0) ? "-" : "", GameMath::Abs(iTrue) / 10, GameMath::Abs(iTrue) % 10);
-		pPainter->DrawText(16, 12 + LINE_HEIGHT, sText, COLOR_LABEL);
+		pPainter->DrawText(16, 12 + Painter::LineHeight(), sText, COLOR_LABEL);
 	}
 }
 
 void BlackjackView::OnRender(Painter *pPainter)
 {
 	pPainter->FillRect(0, 0, BLACKJACK_WIDTH, BLACKJACK_HEIGHT, COLOR_TABLE);
-	pPainter->DrawTextAligned(Rect(0, 178, BLACKJACK_WIDTH, LINE_HEIGHT), "Blackjack pays 3 to 2 - the dealer stays on 17", COLOR_LINE, TEXTALIGN_CENTER);
+	pPainter->DrawTextAligned(Rect(0, 178, BLACKJACK_WIDTH, Painter::LineHeight()), "Blackjack pays 3 to 2 - the dealer stays on 17", COLOR_LINE, TEXTALIGN_CENTER);
 	this->DrawShoe(pPainter);
 
 	const BLACKJACKHAND *pDealer = this->pRules->Dealer();
@@ -169,7 +169,7 @@ void BlackjackView::OnRender(Painter *pPainter)
 	else{
 		snprintf(sText, sizeof(sText), "Dealer %d", BlackjackGame::Total(pDealer));
 	}
-	pPainter->DrawTextAligned(Rect(0, DEALER_Y - 24, BLACKJACK_WIDTH, LINE_HEIGHT), sText, COLOR_LABEL, TEXTALIGN_CENTER);
+	pPainter->DrawTextAligned(Rect(0, DEALER_Y - 24, BLACKJACK_WIDTH, Painter::LineHeight()), sText, COLOR_LABEL, TEXTALIGN_CENTER);
 	this->DrawHands(pPainter);
 }
 

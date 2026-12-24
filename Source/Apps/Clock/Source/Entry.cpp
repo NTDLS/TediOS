@@ -115,7 +115,7 @@ public:
 		this->Face.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 		this->Digital.SetAutoSize(false);
 		this->Digital.SetTextAlign(TEXTALIGN_CENTER);
-		this->Digital.SetBounds(0, MAINMENU_HEIGHT + 227, 220, LINE_HEIGHT);
+		this->Digital.SetBounds(0, MAINMENU_HEIGHT + 227, 220, Painter::LineHeight());
 		this->Digital.SetAnchor(ANCHOR_LEFT | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 		this->Add(&this->Face);
 		this->Add(&this->Digital);
@@ -143,7 +143,7 @@ private:
 		SystemTime Time;
 		GetTime(&Time);
 		this->Face.SetTime(&Time);
-		Application::Prefs()->Refresh();
+		Application::RefreshPrefs();
 		char sTime[PREFERENCES_TEXT_SIZE];
 		Application::Prefs()->FormatTime(&Time, true, sTime, sizeof(sTime));
 		this->Digital.SetText(sTime);

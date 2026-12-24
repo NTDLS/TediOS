@@ -583,10 +583,10 @@ void PageView::PaintText(Painter *pPainter, const LAYOUTITEM *pItem, int iX, int
 		{
 			if(iScale > 1)
 			{
-				pPainter->DrawTextScaled(iAt + iBold, iY, sPiece, uColor, iScale);
+				pPainter->DrawBiosTextScaled(iAt + iBold, iY, sPiece, uColor, iScale);
 			}
 			else{
-				pPainter->DrawText(iAt + iBold, iY, sPiece, uColor, iLength);
+				pPainter->DrawText(NULL, iAt + iBold, iY, sPiece, uColor, iLength);
 			}
 		}
 		iDone += iLength;

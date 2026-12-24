@@ -225,7 +225,7 @@ void MainForm::PlaceControls(void)
 		pPager[iButton]->SetLocation(iButton * (PAGER_BUTTON_WIDTH + 2), iPager + MARGIN / 2);
 	}
 	const int iLabel = 4 * (PAGER_BUTTON_WIDTH + 2) + MARGIN;
-	this->RowsLabel.SetBounds(iLabel, iPager + (PAGER_HEIGHT - LINE_HEIGHT) / 2, iPageWidth - iLabel, LINE_HEIGHT);
+	this->RowsLabel.SetBounds(iLabel, iPager + (PAGER_HEIGHT - Painter::LineHeight()) / 2, iPageWidth - iLabel, Painter::LineHeight());
 
 	const int iMaxEditor = iPageHeight - SPLITTER_SIZE - TABSTRIP_HEIGHT - MIN_RESULT_HEIGHT;
 	const int iEditor = Between(this->iEditorHeight, MIN_EDITOR_HEIGHT, iMaxEditor);
@@ -995,57 +995,23 @@ void MainForm::OnResultTab(Component *pSender)
 
 bool MainForm::LoadScript(const char *sPath)
 {
-	char sText[APPLICATION_MAX_PATH + 96];
-	SYSFILEINFO Info;
-	if(!FileSystem::GetFileInfo(sPath, &Info))
+	char sWhy[TEXTFILE_WHY_SIZE];
+	if(!TextFile::Load(&this->Editor, sPath, MAX_SCRIPT_SIZE, sWhy))
 	{
-		snprintf(sText, sizeof(sText), "%s could not be opened: %s.", sPath, FileSystem::LastErrorText());
-		this->ShowError(sText);
+		this->ShowError(sWhy);
 		return false;
 	}
-	if(Info.uSize > MAX_SCRIPT_SIZE)
-	{
-		snprintf(sText, sizeof(sText), "%s is too large, a query can be up to %d MB.", sPath, MAX_SCRIPT_SIZE / (1024 * 1024));
-		this->ShowError(sText);
-		return false;
-	}
-	char *pBuffer = (char *)malloc(Info.uSize + 1);
-	File Input(sPath, FILE_READ);
-	const bool bRead = pBuffer && Input.IsOpen() && (Info.uSize == 0 || Input.Read(pBuffer, (uint)Info.uSize) == Info.uSize);
-	if(!bRead || !this->Editor.LoadText(pBuffer, (int)Info.uSize))
-	{
-		snprintf(sText, sizeof(sText), "%s could not be read.", sPath);
-		this->ShowError(sText);
-		free(pBuffer);
-		return false;
-	}
-	free(pBuffer);
 	return true;
 }
 
 bool MainForm::SaveScript(const char *sPath)
 {
-	TextDocument *pDoc = this->Editor.Document();
-	TEXTPOS Start;
-	TEXTPOS End;
-	Start.iLine = Start.iColumn = 0;
-	End.iLine = pDoc->LineCount() - 1;
-	End.iColumn = pDoc->LineLength(End.iLine);
-	int iLength = 0;
-	char *pText = pDoc->GetText(Start, End, &iLength);
-	File Output;
-	const bool bOk = pText && Output.Open(sPath, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE)
-		&& (iLength == 0 || Output.Write(pText, iLength) == (uint)iLength);
-	const bool bMemory = pText != NULL;
-	free(pText);
-	if(!bOk)
+	char sWhy[TEXTFILE_WHY_SIZE];
+	if(!TextFile::Save(&this->Editor, sPath, sWhy))
 	{
-		char sText[APPLICATION_MAX_PATH + 96];
-		snprintf(sText, sizeof(sText), "%s could not be saved: %s.", sPath, bMemory ? FileSystem::LastErrorText() : "there is not enough memory");
-		this->ShowError(sText);
+		this->ShowError(sWhy);
 		return false;
 	}
-	this->Editor.SetSaved();
 	return true;
 }
 

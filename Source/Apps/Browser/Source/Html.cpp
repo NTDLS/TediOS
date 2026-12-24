@@ -121,7 +121,6 @@ private:
 	char *Store(const char *pText, uint uLength);
 	void Append(HTMLNODE *pNode);
 	void AddText(const char *pStart, const char *pTextEnd);
-	uint Entity(const char **ppText, const char *pTextEnd);
 	void StartTag(void);
 	void EndTag(void);
 	void RawText(HTMLNODE *pNode);
@@ -211,50 +210,6 @@ uint HtmlParser::FindTag(const char *sName)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The character of "&...;", and moves past it. 0 if it is not one: then the "&" is only a "&".
-uint HtmlParser::Entity(const char **ppText, const char *pTextEnd)
-{
-	const char *pText = *ppText + 1;
-	if(pText < pTextEnd && *pText == '#')
-	{
-		pText++;
-		const bool bHex = pText < pTextEnd && ToLower(*pText) == 'x';
-		pText += bHex ? 1 : 0;
-		uint uCode = 0;
-		uint uDigits = 0;
-		for(; pText < pTextEnd && (bHex ? isxdigit(*pText) : isdigit(*pText)) && uDigits < 8; pText++, uDigits++)
-		{
-			const char cDigit = ToLower(*pText);
-			uCode = uCode * (bHex ? 16 : 10) + (isdigit(cDigit) ? cDigit - '0' : cDigit - 'a' + 10);
-		}
-		if(!uDigits)
-		{
-			return 0;
-		}
-		*ppText = pText + ((pText < pTextEnd && *pText == ';') ? 1 : 0);
-		return (uCode >= 0x80 && uCode < 0xA0) ? Charset::FromWindows((byte)uCode) : uCode ? uCode : '?';
-	}
-
-	char sName[12];
-	uint uLength = 0;
-	while(pText < pTextEnd && IsLetterOrDigit(*pText) && uLength < sizeof(sName) - 1)
-	{
-		sName[uLength++] = *pText++;
-	}
-	sName[uLength] = '\0';
-	const bool bEnded = pText < pTextEnd && *pText == ';';
-	for(uint uEntity = 0; uLength && uEntity < sizeof(gEntities) / sizeof(gEntities[0]); uEntity++)
-	{
-		//Without the ";" only the old ones count, so that most addresses with a "&" stay as they are.
-		if(strcmp(gEntities[uEntity].sName, sName) == 0 && (bEnded || gEntities[uEntity].uCode < 0x100))
-		{
-			*ppText = pText + (bEnded ? 1 : 0);
-			return gEntities[uEntity].uCode;
-		}
-	}
-	return 0;
-}
-
 uint HtmlParser::Character(const char **ppText, const char *pTextEnd)
 {
 	if((byte)**ppText < 0x80)
@@ -296,7 +251,7 @@ void HtmlParser::AddText(const char *pStart, const char *pTextEnd)
 			pStart++;
 			continue;
 		}
-		uint uCode = (*pStart == '&') ? this->Entity(&pStart, pTextEnd) : 0;
+		uint uCode = (*pStart == '&') ? Charset::Entity(&pStart, pTextEnd) : 0;
 		if(!uCode)
 		{
 			uCode = this->Character(&pStart, pTextEnd);
@@ -351,7 +306,7 @@ void HtmlParser::DecodeAttribute(const char *pStart, const char *pValueEnd, Text
 {
 	while(pStart < pValueEnd)
 	{
-		const uint uCode = (*pStart == '&') ? this->Entity(&pStart, pValueEnd) : 0;
+		const uint uCode = (*pStart == '&') ? Charset::Entity(&pStart, pValueEnd) : 0;
 		Charset::AddUTF8(pOut, uCode ? uCode : this->Character(&pStart, pValueEnd));
 	}
 }
@@ -549,7 +504,7 @@ void HtmlParser::RawText(HTMLNODE *pNode)
 	const bool bEntities = pNode->uTag != TAG_STYLE && pNode->uTag != TAG_XMP;
 	while(pStart < pTextEnd)
 	{
-		uint uCode = (bEntities && *pStart == '&') ? this->Entity(&pStart, pTextEnd) : 0;
+		uint uCode = (bEntities && *pStart == '&') ? Charset::Entity(&pStart, pTextEnd) : 0;
 		uCode = uCode ? uCode : this->Character(&pStart, pTextEnd);
 		if(uCode == '\n' || uCode == '\t')
 		{

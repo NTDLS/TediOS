@@ -141,7 +141,7 @@ ExploreForm::ExploreForm(void)
 	this->Up.SetTabStop(false);
 	this->Up.Click.Add(this, &ExploreForm::OnUp);
 	this->PathLabel.SetLocation(rContent.iX + 76, rContent.iY + 9);
-	this->PathLabel.SetSize(rContent.iWidth - 82, LINE_HEIGHT);
+	this->PathLabel.SetSize(rContent.iWidth - 82, Painter::LineHeight());
 	this->PathLabel.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT);
 
 	const int iTop = rContent.iY + TOOLBAR_HEIGHT;

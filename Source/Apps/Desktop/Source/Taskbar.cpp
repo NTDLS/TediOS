@@ -100,7 +100,7 @@ void TaskButton::OnPaint(Painter *pPainter)
 	{
 		pPainter->FillRect(1, this->iHeight - 3, this->iWidth - 2, 2, COLOR_SELECT);
 	}
-	pPainter->DrawTextFit(8, (this->iHeight - LINE_HEIGHT) / 2, this->Text(),
+	pPainter->DrawTextFit(8, (this->iHeight - Painter::LineHeight()) / 2, this->Text(),
 		(this->uState == WINDOWSTATE_MINIMIZED) ? COLOR_GRAY_TEXT : COLOR_TEXT, this->iWidth - 16);
 }
 
@@ -292,7 +292,7 @@ void Taskbar::LoadShortcuts(void)
 void Taskbar::PlaceRight(void)
 {
 	const int iClock = this->Width() - this->iClockWidth;
-	this->Clock.SetBounds(iClock, (TASKBAR_HEIGHT - LINE_HEIGHT) / 2, this->iClockWidth, LINE_HEIGHT);
+	this->Clock.SetBounds(iClock, (TASKBAR_HEIGHT - Painter::LineHeight()) / 2, this->iClockWidth, Painter::LineHeight());
 	for(uint uIndex = 0; uIndex < this->uShortcutCount; uIndex++)
 	{
 		this->pShortcuts[uIndex]->SetBounds(iClock - (int)(this->uShortcutCount - uIndex) * SHORTCUT_WIDTH, BUTTON_TOP, SHORTCUT_WIDTH,
@@ -556,7 +556,7 @@ void Taskbar::UpdateClock(void)
 {
 	SystemTime Time;
 	GetTime(&Time);
-	Application::Prefs()->Refresh();
+	Application::RefreshPrefs();
 	char sClock[PREFERENCES_TEXT_SIZE];
 	Application::Prefs()->FormatTime(&Time, false, sClock, sizeof(sClock));
 	this->Clock.SetText(sClock);
