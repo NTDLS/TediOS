@@ -2,12 +2,13 @@
 /*
     The start and the end of a process, its environment, and signals. TediOS has no signals: a process can only raise() them itself, and CTRL+C is a
         SIGINT once the process looks for it.
-    There is no fork(), and no execve(). system() and RunApplication() start another process.
+    There is no fork(), and no execve(). system(), spawnv() and RunApplication() start another process.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Platform.h"
 #include <malloc.h>
+#include <process.h>
 #include <pwd.h>
 #include <stdio.h>
 #include <sys/wait.h>
@@ -259,6 +260,64 @@ int system(const char *sCommand)
 		default:
 			return 127 << 8; //It did not start.
 	}
+}
+
+//The arguments behind the first one as one text, each with a space or without any text in quotes. False if they are too long, or if one has a quote.
+static bool JoinArguments(char *const *psArguments, char *sOut, size_t uMaxSize)
+{
+	size_t uLength = 0;
+	sOut[0] = '\0';
+	for(uint uIndex = 1; psArguments[0] && psArguments[uIndex]; uIndex++)
+	{
+		const char *sArgument = psArguments[uIndex];
+		const bool bQuotes = !*sArgument || strchr(sArgument, ' ');
+		uLength += sniprintf(sOut + uLength, uMaxSize - uLength, bQuotes ? "%s\"%s\"" : "%s%s", uLength > 0 ? " " : "", sArgument);
+		if(uLength >= uMaxSize || strchr(sArgument, '"'))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+//Runs the application at sPath, a complete path, and returns what process.h says.
+static int SpawnApplication(int iMode, const char *sPath, char *const *psArguments)
+{
+	char sArguments[APPLICATION_MAX_ARGUMENTS];
+	if(iMode != P_WAIT)
+	{
+		return Newlib::Fail(EINVAL);
+	}
+	if(!JoinArguments(psArguments, sArguments, sizeof(sArguments)))
+	{
+		return Newlib::Fail(E2BIG);
+	}
+	SaveEnvironment();
+	fflush(stdout);
+	int iExitCode = 0;
+	switch(RunApplication(sPath, sArguments, &iExitCode))
+	{
+		case PROCESS_EXITED:
+			return iExitCode & 0xFF;
+		case PROCESS_CRASHED:
+			return 128 + SIGABRT;
+		case PROCESS_KILLED:
+			return 128 + SIGKILL;
+		default:
+			return Newlib::Fail(ENOEXEC);
+	}
+}
+
+int spawnv(int iMode, const char *sPath, char *const *psArguments)
+{
+	char sFullPath[APPLICATION_MAX_PATH];
+	return Newlib::GetPath(sPath, sFullPath) ? SpawnApplication(iMode, sFullPath, psArguments) : -1;
+}
+
+int spawnvp(int iMode, const char *sName, char *const *psArguments)
+{
+	char sPath[APPLICATION_MAX_PATH];
+	return FindInstalledApplication(sName, sPath) ? SpawnApplication(iMode, sPath, psArguments) : Newlib::Fail(ENOENT);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

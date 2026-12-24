@@ -24,7 +24,9 @@ SECTIONS
   .dynamic : { *(.dynamic) } :shared :dynamic
 
   .text : { *(.text .text.* .gnu.linkonce.t.*) } :shared
-  .rodata : { *(.rodata .rodata.* .gnu.linkonce.r.*) }
+  .rodata : { *(.rodata .rodata.* .gnu.linkonce.r.*) *(.gcc_except_table .gcc_except_table.*) }
+  /* How exceptions of C++ go back through functions. Only code that uses them has it. The 0 is the end, see Newlib/Application/Start.cpp. */
+  .eh_frame : { HIDDEN(__eh_frame_start = .); KEEP(*(.eh_frame .eh_frame.*)) LONG(0) }
   /* The kernel puts addresses in these, before anything runs. They never change after that. */
   .data.rel.ro : { *(.data.rel.ro .data.rel.ro.* .gnu.linkonce.d.rel.ro.*) }
   .got : { *(.got .got.*) }
@@ -33,18 +35,19 @@ SECTIONS
      place in its page as in the file, so that the file needs no gap. */
   . = ALIGN(4096) + (. & 4095);
   .data : { *(.data .data.* .gnu.linkonce.d.*) } :private
-  /* The constructors of global objects. Only applications with Newlib call them, see Newlib/Application/Start.cpp. In all others this must stay empty. */
+  /* The constructors of global objects. Only applications with Newlib call them, see Newlib/Application/Start.cpp. In all others this must stay empty.
+     Those with an init_priority are first, like std::cout. The compiler numbers .ctors the other way around, and SORT_BY_INIT_PRIORITY knows that. */
   .init_array : {
     HIDDEN(__init_array_start = .);
-    KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*))) KEEP(*(.init_array .ctors .ctors.*))
+    KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*) SORT_BY_INIT_PRIORITY(.ctors.*))) KEEP(*(.init_array .ctors))
     HIDDEN(__init_array_end = .);
   }
   /* Functions that are called at the end, in the same applications. */
   .fini_array : {
     HIDDEN(__fini_array_start = .);
-    KEEP(*(SORT_BY_INIT_PRIORITY(.fini_array.*))) KEEP(*(.fini_array .dtors .dtors.*))
+    KEEP(*(SORT_BY_INIT_PRIORITY(.fini_array.*) SORT_BY_INIT_PRIORITY(.dtors.*))) KEEP(*(.fini_array .dtors))
     HIDDEN(__fini_array_end = .);
   }
   .bss : { *(.bss .bss.* .gnu.linkonce.b.*) *(COMMON) }
-  /DISCARD/ : { *(.comment) *(.note.*) *(.eh_frame*) }
+  /DISCARD/ : { *(.comment) *(.note.*) }
 }

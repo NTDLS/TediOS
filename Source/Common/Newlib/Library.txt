@@ -42,6 +42,9 @@ sources Original\libm\ld80 -fbuiltin -fno-math-errno
 sources Original\libm\machine\x86_64
 sources Original\libm\math
 
+# That one can not delete a directory. Directories.cpp has it.
+exclude Original\libc\stdio\remove.c
+
 # Others include these.
 exclude Original\libc\posix\engine.c
 exclude Original\libm\complex\cephes_subrl.c

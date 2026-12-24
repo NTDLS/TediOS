@@ -11,6 +11,8 @@ SET PATH=%GCC_HOME%\bin;%PATH%
 SET GXX=x86_64-elf-g++.exe
 SET GCC=x86_64-elf-gcc.exe
 SET LD=x86_64-elf-ld.exe
+SET AR=x86_64-elf-ar.exe
+SET STRIP=x86_64-elf-strip.exe
 
 SET LDFLAGS=-m elf_x86_64
 SET NASMFLAGS=-f elf64
@@ -25,7 +27,8 @@ SET KERNEL_CFLAGS=%CFLAGS% -mno-red-zone -mgeneral-regs-only -DKERNEL
 
 REM The code of applications and libraries works at any address: the kernel decides where a library goes. The address of everything that can be in a
 REM library comes from a table, which the kernel fills in. The linker takes the table out again for what is in the same file.
-SET LIBRARY_FLAGS=-fpie -fno-plt -mno-direct-extern-access
+REM Only what is compiled for exceptions of C++ has tables for them (.eh_frame).
+SET LIBRARY_FLAGS=-fpie -fno-plt -mno-direct-extern-access -fno-asynchronous-unwind-tables
 SET CFLAGS=%CFLAGS% %LIBRARY_FLAGS%
 
 REM C files are from others: zlib, SQLite and mbedTLS. Z_SOLO is for zlib without a C library. ApplicationBuilder adds where

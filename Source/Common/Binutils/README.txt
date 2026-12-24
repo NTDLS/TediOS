@@ -5,6 +5,9 @@ This is for all of it: Source/Common/Binutils, Source/Apps/As and Source/Apps/Ld
 
 Changed in Original:
   include/filenames.h: TediOS has drive letters and both separators, so "C:/x" is a complete path. Without it, as writes other debug information.
+  bfd/elf64-x86-64.c (elf_x86_64_convert_load_reloc): no 32-bit addresses in instructions, those of applications do not fit. Without it, linking
+    large C++ applications fails with "failed to convert GOTPCREL relocation". What did link before stays the same.
+  Apps/Ld/Original/ldelf.c (ldelf_open_dynamic_archive): -lNAME is NAME.BXL, -lc and -lm are NEWLIB.BXL.
 
 Not there:
   libiberty/pex*.c, which start other processes with fork().

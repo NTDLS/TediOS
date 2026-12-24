@@ -339,6 +339,23 @@ int rmdir(const char *sPath)
 	return FileSystem::DeleteDirectory(sFullPath) ? 0 : Newlib::FailFile();
 }
 
+//Deletes a file or an empty directory.
+int remove(const char *sPath)
+{
+	struct stat Info;
+	if(stat(sPath, &Info) != 0)
+	{
+		return -1;
+	}
+	return S_ISDIR(Info.st_mode) ? rmdir(sPath) : unlink(sPath);
+}
+
+//tmpfile() of newlib uses this one.
+extern "C" int _remove_r(struct _reent *, const char *sPath)
+{
+	return remove(sPath);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 int chdir(const char *sPath)
@@ -375,6 +392,29 @@ char *getcwd(char *sOut, size_t uSize)
 {
 	char sPath[APPLICATION_MAX_PATH];
 	return Newlib::GetPath(".", sPath) ? ReturnPath(sPath, sOut, uSize) : NULL;
+}
+
+//Limits for a path. -1 without an error is "no limit", and with EINVAL "not known".
+long pathconf(const char *sPath, int iName)
+{
+	struct stat Info;
+	if(stat(sPath, &Info) != 0)
+	{
+		return -1;
+	}
+	switch(iName)
+	{
+	case _PC_PATH_MAX:
+		return APPLICATION_MAX_PATH;
+	case _PC_NAME_MAX:
+		return FILE_MAX_NAME - 1;
+	case _PC_LINK_MAX:
+		return 1;
+	case _PC_NO_TRUNC:
+		return 1;
+	default:
+		return Newlib::Fail(EINVAL);
+	}
 }
 
 extern "C" char *realpath(const char *__restrict sPath, char *__restrict sOut)
