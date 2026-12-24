@@ -106,7 +106,11 @@ bool ParseUrl(const char *sText, URL *pOut)
 	{
 		if(sText[uChar] == ':')
 		{
-			pOut->uPort = ParseNumber(CopyOf(sText + uChar + 1, uHost - uChar - 1), 0);
+			pOut->uPort = 0;
+			for(uint uDigit = uChar + 1; uDigit < uHost && pOut->uPort < 100000; uDigit++)
+			{
+				pOut->uPort = isdigit(sText[uDigit]) ? pOut->uPort * 10 + (uint)(sText[uDigit] - '0') : 100000;
+			}
 			uHost = uChar;
 			break;
 		}
