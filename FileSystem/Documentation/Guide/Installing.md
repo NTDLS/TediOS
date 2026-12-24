@@ -22,7 +22,7 @@ The USB image is a complete disk. Any virtual machine with an IDE disk can start
 
 Write `Images\TediOS.img` to a USB stick with a tool like [Rufus](https://rufus.ie/). **This erases the stick.** The ISO file only works
 for CDs and virtual machines. The stick has the file system of TediOS, like a hard disk after `install`, so Windows can not read it. The
-image is 32 MB: set `USB_SIZE` (in MB) before `Images\Build.bat` for a larger one.
+image is 192 MB, most of it for [GCC](../Libraries/GCC.md): set `USB_SIZE` (in MB) before `Images\Build.bat` for a larger one.
 
 The PC needs:
 

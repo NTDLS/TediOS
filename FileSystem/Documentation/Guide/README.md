@@ -113,5 +113,5 @@ Everything about the kernel can be skipped when writing an application.
 
 ## License
 
-MIT, see the file `LICENSE`. Code from others has its own license, in its directory. That of [`as` and `ld`](../Libraries/Binutils.md) is GPL 3, that of
+MIT, see the file `LICENSE`. Code from others has its own license, in its directory. That of [`as`, `ld`](../Libraries/Binutils.md) and [GCC](../Libraries/GCC.md) is GPL 3, that of
 [`tcc`](../Libraries/TinyCC.md) is LGPL 2.1.

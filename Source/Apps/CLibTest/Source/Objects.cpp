@@ -32,9 +32,26 @@ Counted::Counted(int iValue)
 static Counted gFirst(5);
 static Counted gSecond(gFirst.iValue);
 
+//These two are made before all others, the one with the lowest number first.
+class Early {
+public:
+	Early(int iNumber);
+};
+
+static int giEarlyOrder;
+
+Early::Early(int iNumber)
+{
+	giEarlyOrder = (Counted::iCreated == 0) ? giEarlyOrder * 10 + iNumber : -1;
+}
+
+static Early gSecondEarly __attribute__((init_priority(2000))) (2);
+static Early gFirstEarly __attribute__((init_priority(1000))) (1);
+
 void TestObjects(void)
 {
 	CHECK(Counted::iCreated == 2 && gFirst.iValue == 10 && gSecond.iValue == 20);
+	CHECK(giEarlyOrder == 12);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

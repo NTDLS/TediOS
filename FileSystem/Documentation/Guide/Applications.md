@@ -380,6 +380,7 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `as <file> -o <object>` | The GNU assembler: makes an object file from assembly | [Binutils](../Libraries/Binutils.md) |
 | `ld <objects> @\System\Development\Main.rsp -o <application>` | The GNU linker: makes an application from object files | [Binutils](../Libraries/Binutils.md#an-application-in-assembly) |
 | `tcc <file> -o <application>`, `tcc -run <file>` | A C compiler: makes an application, or runs a source at once | [TinyCC](../Libraries/TinyCC.md) |
+| `gcc <file> -o <application>`, `g++ <file> -o <application>` | The C and C++ compiler of GNU, with the C++ library | [GCC](../Libraries/GCC.md) |
 | `clibtest` | Tests the C library | [Newlib](../Libraries/Newlib.md): an application with a `main()`, files, regular expressions, C++ and threads |
 | `guestbook` | The guest book of the web server. Only `webserv` starts it | [A page made by an application](../Libraries/Web.md) |
 | `comrecv [name]` | Receives a file over a serial port | [Serial ports](../API/SerialPort.md), see the [protocol](../Protocols/Serial-Transfer.md) |

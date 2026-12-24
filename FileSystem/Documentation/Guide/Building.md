@@ -77,12 +77,12 @@ the next build.
 | `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all applications share](../API/Preferences.md) |
 | `System\Network.yaml` | `\System\Network.yaml` | [Where the system gets its address](Network.md) |
 | `System\TrustedRoots.pem` | `\System\TrustedRoots.pem` | [Who may sign certificates](../Libraries/Tls.md#the-trusted-roots) |
-| `System\Development` | `\System\Development` | What [`ld`](../Libraries/Binutils.md) and [`tcc`](../Libraries/TinyCC.md) in TediOS need to link an application, and the headers of `tcc`. Built, not in git |
-| `System\Include` | `\System\Include` | The headers of [Newlib](../Libraries/Newlib.md), for `tcc` in TediOS. Built, not in git |
+| `System\Development` | `\System\Development` | What [`ld`](../Libraries/Binutils.md), [`tcc`](../Libraries/TinyCC.md) and [`gcc`](../Libraries/GCC.md) in TediOS need to link an application, their headers, and the compilers of `gcc`. Built, not in git |
+| `System\Include` | `\System\Include` | The headers of [Newlib](../Libraries/Newlib.md) and of the C++ library, for `tcc` and `gcc` in TediOS. Built, not in git |
 | `System\Startup.sh` | `\System\Startup.sh` | [What runs at the start](Shell.md#startupsh) |
 | `AppData` | `\AppData` | What applications start with, like the [shortcuts of Desktop](Desktop.md) |
 
-Names are letters, digits and `_` with one dot, up to 30 characters, because of the CD.
+Names are letters, digits, `_`, `-`, `+` and dots, up to 95 characters.
 
 ## The Build.bat of an application
 
@@ -150,9 +150,9 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
 | `-finline` | Only for files with `#pragma GCC optimize`. Without it, they still call every small function |
-| `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite, Mbed TLS, newlib, binutils and TinyCC. They find the headers of [CRuntime](../Libraries/CRuntime.md), or those of [Newlib](../Libraries/Newlib.md) if they use that |
+| `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite, Mbed TLS, newlib, binutils, TinyCC and GCC. They find the headers of [CRuntime](../Libraries/CRuntime.md), or those of [Newlib](../Libraries/Newlib.md) if they use that |
 | `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the applications |
-| `LIBRARY_FLAGS` | Only for applications and libraries. `-fpie`: code that works at every address, because the kernel decides where a library goes. `-fno-plt -mno-direct-extern-access`: what is in a library is found through a [table](../Kernel/Libraries.md) |
+| `LIBRARY_FLAGS` | Only for applications and libraries. `-fpie`: code that works at every address, because the kernel decides where a library goes. `-fno-plt -mno-direct-extern-access`: what is in a library is found through a [table](../Kernel/Libraries.md). `-fno-asynchronous-unwind-tables`: only code that uses exceptions has tables for them |
 | `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the applications |
 
 The kernel has its own objects of `Source\Common`, in `Obj\KernelCommon`. `KERNEL` is defined in them: `float` and `double` do not work there.
@@ -181,7 +181,7 @@ In C#, in `Tools\TOSTools.slnx`:
 |---|---|---|
 | `GCC_HOME` | `Toolchain.bat` | Where the compiler is |
 | `NASM_EXE` | `Toolchain.bat` | The assembler |
-| `USB_SIZE` | `Images\Build.bat` | The size of the USB image in MB, 32 if not set |
+| `USB_SIZE` | `Images\Build.bat` | The size of the USB image in MB, 192 if not set |
 | `BUILD_LIST` | `Build.bat` | Only for itself. Do not set it |
 
 ## When it fails
@@ -192,7 +192,7 @@ In C#, in `Tools\TOSTools.slnx`:
 | `The .NET 10 SDK is missing` | Install it, and open a new command prompt |
 | `*** BUILD FAILED *** Close the tool first if it is running` | FileTransfer, or another tool, is open |
 | `<Name> has not been built yet` | The name in `Build.bat` of the application is not the name of its directory |
-| `Warning: the CD does not have this file` | Its name has a space, a `-`, a second dot, or more than 30 characters. The CD is made without it, or without the whole directory. The USB image has it |
+| `Warning: the CD does not have this file` | Its name has a space or another character that is not a letter, a digit, `_`, `-`, `+` or a dot. The CD is made without it, or without the whole directory. The USB image has it |
 | `The name is not valid on the USB stick` | A name in `FileSystem` has characters that are not ASCII. Spaces are fine, up to 95 characters |
 | `Two files make the same object` | Two sources in one directory only differ in their extension |
 | `undefined reference to ...` for something of a library | Its directory is not in the `Build.bat` |

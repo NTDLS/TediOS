@@ -64,7 +64,7 @@ The build makes them, they are not in git.
 
 ## What is missing
 
-- C++. That needs GCC, see [the plan](../Kernel/Compiler-Design.md).
+- C++. That needs [GCC](GCC.md).
 - The [API](../API/README.md) of TediOS: it is C++. An application of `tcc` has the C library, and no windows.
 - Thread-local variables, `_Thread_local`: a link error. TediOS has none.
 - Assembly in the code with the absolute address of something, like `movl $variable, %eax`: a link error, because processes share the code. `leaq variable(%rip), %rax` works.

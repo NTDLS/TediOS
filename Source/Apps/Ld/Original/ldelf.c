@@ -1925,13 +1925,12 @@ ldelf_before_allocation (char **audit, char **depaudit,
    like hpux).  */
 
 bool
-ldelf_open_dynamic_archive (const char *arch, search_dirs_type *search,
+ldelf_open_dynamic_archive (const char *arch ATTRIBUTE_UNUSED, search_dirs_type *search,
 			    lang_input_statement_type *entry)
 {
   const char *filename;
   char *string;
   size_t len;
-  bool opened = false;
 
   if (! entry->flags.maybe_archive)
     return false;
@@ -1946,26 +1945,15 @@ ldelf_open_dynamic_archive (const char *arch, search_dirs_type *search,
     }
   else
     {
-      size_t xlen = 0;
-
-      len += strlen (arch) + sizeof "/lib.so";
-#ifdef EXTRA_SHLIB_EXTENSION
-      xlen = (strlen (EXTRA_SHLIB_EXTENSION) > 3
-	      ? strlen (EXTRA_SHLIB_EXTENSION) - 3
-	      : 0);
-#endif
-      string = (char *) xmalloc (len + xlen);
-      sprintf (string, "%s/lib%s%s.so", search->name, filename, arch);
-#ifdef EXTRA_SHLIB_EXTENSION
-      /* Try the .so extension first.  If that fails build a new filename
-	 using EXTRA_SHLIB_EXTENSION.  */
-      opened = ldfile_try_open_bfd (string, entry);
-      if (!opened)
-	strcpy (string + len - 4, EXTRA_SHLIB_EXTENSION);
-#endif
+      /* A library of TediOS is NAME.BXL. The C library and its mathematics are one file.  */
+      if (strcmp (filename, "c") == 0 || strcmp (filename, "m") == 0)
+	filename = "NEWLIB";
+      len = strlen (search->name) + strlen (filename) + sizeof "/.BXL";
+      string = (char *) xmalloc (len);
+      sprintf (string, "%s/%s.BXL", search->name, filename);
     }
 
-  if (!opened && !ldfile_try_open_bfd (string, entry))
+  if (!ldfile_try_open_bfd (string, entry))
     {
       free (string);
       return false;

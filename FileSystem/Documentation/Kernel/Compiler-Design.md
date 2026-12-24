@@ -1,6 +1,6 @@
 # A C and C++ compiler in TediOS: design
 
-**Steps 1 and 2 are done: [newlib](../Libraries/Newlib.md), and [`as` and `ld`](../Libraries/Binutils.md).** The rest is not built yet. This is what was found out about compilers that could run inside of TediOS, and the plan that follows from it. The
+**Steps 1 to 4 are done: [newlib](../Libraries/Newlib.md), [`as` and `ld`](../Libraries/Binutils.md), [`tcc`](../Libraries/TinyCC.md), and [`gcc` and `g++`](../Libraries/GCC.md).** The rest is not built yet. This is what was found out about compilers that could run inside of TediOS, and the plan that follows from it. The
 measurements are of 2026-12-24.
 
 ## The short answer
@@ -41,8 +41,7 @@ Measured with the compiler in `C:\tOSBuildTools`, on Windows:
 
 An application can be 255 MB and its heap much more than that, so none of this is near a limit. A PC with 512 MB is enough for everything but SQLite.
 
-Each part is one process that reads files and writes a file. Only the small `gcc` command starts other processes, and TediOS gets its own one
-instead. So no `fork()` is needed.
+Each part is one process that reads files and writes a file. Only the small `gcc` command starts other processes, with `spawnv()` of newlib. So no `fork()` is needed.
 
 ## What is missing in TediOS
 
@@ -61,24 +60,17 @@ Each step is useful by itself, and can be tested before the next one.
 2. **Done: [`as` and `ld`](../Libraries/Binutils.md)** of binutils. TediOS can build an application from assembly: [applications and libraries](Libraries.md) are ELF files, so what `ld`
    writes can run at once. The result is the same as on Windows.
 3. **Done: [TinyCC](../Libraries/TinyCC.md)** as `tcc`: C in TediOS. It compiles itself and SQLite. It found that functions with the attribute `destructor` never ran.
-4. **`cc1` and `cc1plus`**, and `cc`, an application that runs the parts for `cc hello.cpp`. The headers of TediOS and of GCC go in `\System\Include`.
-   This is the large step.
+4. **Done: [GCC](../Libraries/GCC.md)** as `gcc` and `g++`, with the C++ library and exceptions. It is built from source with everything else. It has its own command, not a
+   `cc` of TediOS. The object files of the kernel are the same as those of the PC, byte for byte.
 5. **A build application** that does what `ApplicationBuilder` does for a directory, on all CPUs. Then TediOS builds its applications, its libraries and its kernel.
-6. Later, if wanted: exceptions and the C++ library for applications, the compiler in an editor, and `gdb` or something like it.
+6. Later, if wanted: the compiler in an editor, and `gdb` or something like it.
 
 ## Decisions
 
 - **GCC 15.2 and not an older one.** GCC up to 4.7 can be built with only a C compiler, but would be another compiler than on Windows. GCC 15 needs one for C++14, and
   that is there: it is built on the PC, for TediOS.
-- **It is built on the PC once**, and its files come with the source like the fonts do. That build needs a system like Unix: WSL or MSYS2 on Windows. Neither is
-  installed on the PC where this was written. newlib and binutils did not need them: `ApplicationBuilder` compiles them, and their `configure` ran once in Git Bash.
+- **It is built from source by `Build.bat`**, like all code from others. An application only starts with the version of a library that it was linked with, so finished files
+  would stop working with every change in a header of newlib. What its own `configure` and `make` generate comes with the source. That needed MSYS2 once.
 - **No LTO and no plugins** in this GCC: they need libraries that are loaded by name, and more memory.
 - **The license.** GCC and binutils are GPL 3. That does not change the license of TediOS or of what they compile, because they are separate applications. Who
   gives away an image with them must also offer their source, with the changes.
-
-## Not known yet
-
-- How much of `libstdc++` GCC needs for itself, and if newlib is enough for it.
-- How large the files are when they are built for size. Clang was not measured either.
-- The speed in TediOS. The compiler starts once for each file, and loading 38 MB each time has to be fast: the kernel may have to keep the pages of an application in
-  memory, as it does for libraries.

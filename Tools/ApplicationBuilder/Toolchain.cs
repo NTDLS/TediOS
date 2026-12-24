@@ -5,7 +5,7 @@ namespace ApplicationBuilder
     /// </summary>
     internal sealed record Toolchain(
         string Compiler, string CompilerOptions, string CCompiler, string CCompilerOptions,
-        string Linker, string LinkerOptions, string Assembler, string AssemblerOptions, string CompilerLibrary)
+        string Linker, string LinkerOptions, string Assembler, string AssemblerOptions, string Archiver, string Stripper, string CompilerLibrary)
     {
         /// <summary>From the variables that Source\Common\Toolchain.bat sets.</summary>
         /// <param name="kernel">With the options for the kernel.</param>
@@ -17,6 +17,7 @@ namespace ApplicationBuilder
                 cCompiler, GetVariable("C_FLAGS"),
                 FindApplication("LD"), GetVariable("LDFLAGS"),
                 FindApplication("NASM_EXE"), GetVariable("NASMFLAGS"),
+                FindApplication("AR"), FindApplication("STRIP"),
                 FindCompilerLibrary(cCompiler));
         }
 

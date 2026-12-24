@@ -1,7 +1,7 @@
 # Binutils
 
 The assembler `as` and the linker `ld` of [GNU binutils](https://www.gnu.org/software/binutils/) 2.45, the same version that builds TediOS on the PC. They make
-applications inside of TediOS, from assembly and from the object files of the C compiler, [`tcc`](TinyCC.md).
+applications inside of TediOS, from assembly and from the object files of the compilers, [`tcc`](TinyCC.md) and [`gcc`](GCC.md).
 
 ## An application in assembly
 
@@ -41,6 +41,7 @@ In `\System\Development`. The build makes them, they are not in git.
 | `Application.rsp` | The same for one with `ApplicationMain()`, which only uses `TEDIOS.BXL` |
 | `start.obj`, `Main.o`, `Note.o` | The start of an application, what calls `main()`, and the version of the system calls |
 | `link.ld` | The linker script |
+| `libgcc.a` | Functions that code of GCC calls. Only needed when `ld` does not find one |
 
 `@file` stands for what is in that file. Commands are 512 bytes at most, so a long one needs it. The paths in the two files are on the current disk. Put your own
 objects before them: `ld` only takes a library that something before it uses.

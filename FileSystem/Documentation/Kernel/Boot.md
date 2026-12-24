@@ -105,7 +105,7 @@ VBoxManage setextradata "<machine>" VBoxInternal/CPUM/MtrrVarCountIsVirtual 0
 
 The loader does not read ISO 9660: the build knows where it put each file on the CD, and that each file is in one piece.
 
-Names on the images are letters, digits and `_`, with one dot, up to 30 characters: ISO 9660 level 2 on the CD. Both the CD and the stick keep
+Names on the CD are letters, digits, `_`, `-`, `+` and dots, up to 95 characters. That is more than ISO 9660 allows, but TediOS and Windows read it. Both the CD and the stick keep
 the case that the names have in the directory `FileSystem` of the source, like `Apps\EXPLORE.BXE`, `AppData\Desktop\Menu\Games` and
 `System\Icons\Warning_32.png`. The standard asks for upper case, but the CD driver ignores the case, so `dir d:\apps` finds `Apps`. The build only uses
 lower case to sort the names and to see that two are not the same.
@@ -133,7 +133,7 @@ other disk. Windows can not read it.
 - The superblock has two partitions in the place of the partition table (offset 446). The first is active, of type `0xDA` ("not a
   file system"), from sector 1 to the second one. Some BIOSes only start a USB stick as a hard disk when it has one. TediOS
   does not use it, and the type keeps Windows from offering to format the stick. The second is the one for [UEFI](#uefi), of type `0xEF`, in the last 4 MB.
-- The image is 32 MB, `USB_SIZE` (in MB) before `Images\Build.bat` makes it larger, up to 4 GB. A larger stick works,
+- The image is 192 MB, `USB_SIZE` (in MB) before `Images\Build.bat` makes it larger, up to 4 GB. A larger stick works,
   TediOS only uses the size of the image; on a smaller one the file system does not fit, and it gets no letter.
 - Writes go to the stick at once, without the [write cache](DiskCache.md).
 - To test it without a PC: Bochs starts from an emulated stick with its other BIOS, `romimage: file="i440fx.bin"`,

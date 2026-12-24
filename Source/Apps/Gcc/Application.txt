@@ -1,0 +1,4 @@
+# gcc: starts cc1, cc1plus, as and ld with their options. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+source ..\..\Common\Gcc\Original\gcc\gcc-main.cc
+source ..\..\Common\Gcc\Original\gcc\ggc-none.cc
+source ..\..\Common\Gcc\Original\gcc\c\gccspec.cc -include ..\Common\Gcc\Config\Names.h

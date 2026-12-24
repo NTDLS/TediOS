@@ -240,7 +240,8 @@ void TestDirectories(void)
 		snprintf(sText, sizeof(sText), "n%02d.txt", iFile);
 		CHECK(unlink(sText) == 0);
 	}
-	CHECK(chdir(sStart) == 0 && unlink(DIRECTORY "/sub/moved.txt") == 0 && rmdir(DIRECTORY "/sub") == 0 && rmdir(DIRECTORY) == 0);
+	CHECK(chdir(sStart) == 0 && unlink(DIRECTORY "/sub/moved.txt") == 0 && rmdir(DIRECTORY "/sub") == 0);
+	CHECK(remove(DIRECTORY) == 0 && remove(DIRECTORY) == -1 && errno == ENOENT);
 	errno = 0;
 	CHECK(opendir(DIRECTORY) == NULL && errno == ENOENT);
 

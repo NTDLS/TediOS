@@ -5,15 +5,24 @@ namespace ApplicationBuilder
     /// directories, like mbedTLS. A library without it only has the sources of its own directory, and an application those in Source. Each
     /// line is one of these, with a path from the directory that the file is in:
     ///     sources Original\library       Compiles the sources in that directory too. Options for the compiler can follow.
+    ///     source Original\library\a.c -O2  Compiles that file. When its directory is also here, only the options are for this file.
     ///     exclude Original\library\a.c   Does not compile that file: another one includes it.
     ///     include Original\include       Where #include looks, in this order.
     ///     define NAME=value              A macro.
+    ///     option -O2                     An option for the compiler, after those of the libraries that it uses.
+    ///     cpp-option -std=gnu++14        The same, but only for C++.
     ///     copy Original\include System\X  What is in it also goes to that directory of TediOS, except files that an
     ///                                    earlier line has put there.
+    /// Only for an application:
+    ///     output System\X                Goes to that directory of TediOS instead of Apps.
+    /// Only for a library:
+    ///     archive                        What uses it gets its own copy of the parts that it needs. There is no file for it in TediOS.
+    ///     archive System\X\libx.a        The same, and the linker in TediOS finds it there.
     /// Only for a library that applications have to name, like a C library that they can use instead of CRuntime:
     ///     separate                       Only what names it uses it: its functions have the same names as those of CRuntime.
     ///     user-include Include           Where #include looks in the applications that use it. Also in the library itself.
     ///     user-option -fhosted           An option for the compiler, for the applications that use it.
+    ///     user-cpp-option -frtti         The same, but only for C++.
     ///     user-sources Application       Compiled once, and linked into each application that uses it, like the start of a C application.
     /// And for a library that needs that one:
     ///     uses Newlib
@@ -34,6 +43,23 @@ namespace ApplicationBuilder
         /// <summary>Starts with a space, unless there are none.</summary>
         public string CompilerOptions { get; private set; } = "";
 
+        /// <summary>Single files with their options, from the base directory. They are not compiled again with their directory.</summary>
+        public Dictionary<string, string> SourceFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>After those of the libraries that it uses. Starts with a space, unless there are none.</summary>
+        public string LastOptions { get; private set; } = "";
+
+        /// <summary>The same, but only for C++.</summary>
+        public string LastCppOptions { get; private set; } = "";
+
+        /// <summary>Where the application goes, from FileSystem. Null for Apps.</summary>
+        public string? OutputDirectory { get; private set; }
+
+        public bool IsArchive { get; private set; }
+
+        /// <summary>Where the archive goes for the linker in TediOS, from FileSystem. Null when it does not.</summary>
+        public string? ArchivePath { get; private set; }
+
         /// <summary>From the base directory.</summary>
         public HashSet<string> ExcludedFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -46,6 +72,9 @@ namespace ApplicationBuilder
 
         /// <summary>For the compiler, starts with a space unless there are none.</summary>
         public string UserOptions { get; private set; } = "";
+
+        /// <summary>The same, but only for C++.</summary>
+        public string UserCppOptions { get; private set; } = "";
 
         /// <summary>From Source\Common.</summary>
         public List<SourceDirectory> UserSourceDirectories { get; } = [];
@@ -83,6 +112,11 @@ namespace ApplicationBuilder
                     IsSeparate = true;
                     continue;
                 }
+                if (line == "archive")
+                {
+                    IsArchive = true;
+                    continue;
+                }
                 string[] words = line.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 Add(words[0], words.Length == 2 ? words[1] : throw new BuildException($"This line of {_path} has only one word: {line}"));
             }
@@ -96,15 +130,30 @@ namespace ApplicationBuilder
                     SourceDirectories.Add(GetSourceDirectory(value));
                     break;
                 case "exclude":
-                    string file = Path.Combine(_name, value);
-                    ExcludedFiles.Add(File.Exists(Path.Combine(_baseDirectory, file)) ? file
-                        : throw new BuildException($"{_path} has a file that does not exist: {value}"));
+                    ExcludedFiles.Add(GetFile(value));
+                    break;
+                case "source":
+                    string[] words = value.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    SourceFiles[GetFile(words[0])] = words.Length == 2 ? $" {words[1]}" : "";
                     break;
                 case "include":
                     CompilerOptions += GetIncludeOption(GetDirectory(value));
                     break;
                 case "define":
                     CompilerOptions += $" \"-D{value.Replace("\"", "\\\"")}\"";
+                    break;
+                case "option":
+                    LastOptions += $" {value}";
+                    break;
+                case "cpp-option":
+                    LastCppOptions += $" {value}";
+                    break;
+                case "output":
+                    OutputDirectory = value;
+                    break;
+                case "archive":
+                    IsArchive = true;
+                    ArchivePath = value;
                     break;
                 case "copy":
                     string[] directories = value.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -119,6 +168,9 @@ namespace ApplicationBuilder
                     break;
                 case "user-option":
                     UserOptions += $" {value}";
+                    break;
+                case "user-cpp-option":
+                    UserCppOptions += $" {value}";
                     break;
                 case "user-sources":
                     UserSourceDirectories.Add(GetSourceDirectory(value));
@@ -145,9 +197,22 @@ namespace ApplicationBuilder
 
         private string GetDirectory(string name)
         {
-            string directory = Path.Combine(_name, name);
+            string directory = GetRelativePath(name);
             return Directory.Exists(Path.Combine(_baseDirectory, directory)) ? directory
                 : throw new BuildException($"{_path} has a directory that does not exist: {name}");
+        }
+
+        private string GetFile(string name)
+        {
+            string file = GetRelativePath(name);
+            return File.Exists(Path.Combine(_baseDirectory, file)) ? file
+                : throw new BuildException($"{_path} has a file that does not exist: {name}");
+        }
+
+        /// <summary>From the base directory. An application can also use files of a library, with ..\ at the start.</summary>
+        private string GetRelativePath(string name)
+        {
+            return Path.GetRelativePath(_baseDirectory, Path.GetFullPath(Path.Combine(_baseDirectory, _name, name)));
         }
     }
 

@@ -29,7 +29,7 @@ Its `Build.bat` names the library:
 CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Newlib
 ```
 
-`clibtest` tests it, see [Source\Apps\CLibTest](../Guide/Applications.md). In TediOS, [`tcc`](TinyCC.md) compiles for it: its headers are in `\System\Include`.
+`clibtest` tests it, see [Source\Apps\CLibTest](../Guide/Applications.md). In TediOS, [`tcc`](TinyCC.md) and [`gcc`](GCC.md) compile for it: its headers are in `\System\Include`.
 
 ## Which C library
 
@@ -55,7 +55,7 @@ The code of TediOS uses neither, it has the [API](../API/README.md).
 - `setlocale()` with `C.UTF-8`, and `wchar_t`.
 - `errno`, `strtok()` and the like for each thread. The threads come from [TediOS](../API/Threads.md).
 - `malloc()` with the heap of TediOS, so C and C++ code can free what the other allocated. `posix_memalign()` too.
-- C++ without exceptions and without the C++ library. The constructors of global objects run before `main()`, and the destructors at the end.
+- C++. With [LibStdCxx](GCC.md#the-c-library-in-the-build-on-the-pc) also exceptions and the C++ library. The constructors of global objects run before `main()`, and the destructors at the end.
 - The attributes `constructor` and `destructor` for functions, in C too.
 
 ## How TediOS does it
@@ -85,7 +85,8 @@ An application also starts on a new line: the cursor is still behind its command
 ## What is missing
 
 `fork()`, `exec*()`, `popen()`, `pipe()`, `select()`, `link()`, `symlink()`, `mmap()`, `sbrk()`, `pthread_*` and sockets. Their headers can be there, so using one is a
-link error that names it. Start processes with [`RunApplication()`](../API/Applications.md) and threads with `CreateThread()`.
+link error that names it. Start processes with `spawnv()` and `spawnvp()` of `<process.h>`, which wait until it has ended, or with
+[`RunApplication()`](../API/Applications.md), and threads with `CreateThread()`.
 
 The arguments of an application are 512 bytes at most, and a `"` can not be part of one.
 
