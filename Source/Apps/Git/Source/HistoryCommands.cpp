@@ -152,14 +152,14 @@ int CommandCommit(Arguments *pArguments)
 	char sPath[APPLICATION_MAX_PATH], sBranch[REF_MAX_NAME], sId[ID_TEXT_SIZE], sSubject[128];
 	const char *sPart;
 	bool bMessage = false;
-	while((sPart = pArguments->Value("-am", NULL)) != NULL || (sPart = pArguments->Value("-m", "--message")) != NULL)
+	while((sPart = pArguments->Value("-m", "--message")) != NULL)
 	{
 		//Each -m is a paragraph.
 		Message.AddText(bMessage ? "\n\n" : "");
 		Message.AddText(sPart);
 		bMessage = true;
 	}
-	const bool bAll = pArguments->WasUsed("-am") || pArguments->Option("-a", "--all");
+	const bool bAll = pArguments->Option("-a", "--all");
 	const bool bAmend = pArguments->Option(NULL, "--amend");
 	const bool bEmpty = pArguments->Option(NULL, "--allow-empty");
 	const bool bKeep = pArguments->Option(NULL, "--no-edit");

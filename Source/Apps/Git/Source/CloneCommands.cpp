@@ -184,7 +184,17 @@ static bool FillClone(Repository *pRepository, const char *sAddress, const char 
 
 	if(IsZeroId(&Id))
 	{
-		Output::Print("This repository is empty.\n");
+		RefList Branches;
+		pRepository->Refs.List("refs/remotes/origin/", &Branches);
+		if(Branches.Count() && strncmp(sHead, REF_HEADS, sizeof(REF_HEADS) - 1) == 0)
+		{
+			//Like a bare one that was made for "main", and got "master".
+			Output::Print("Its HEAD is the branch %s, which it does not have. No files were written, \"git branch -r\" lists the branches and\n"
+				"\"git switch <name>\" gets one.\n", sHead + sizeof(REF_HEADS) - 1);
+		}
+		else{
+			Output::Print("This repository is empty.\n");
+		}
 		if(strncmp(sHead, REF_HEADS, sizeof(REF_HEADS) - 1) == 0)
 		{
 			return pRepository->Refs.WriteSymbolic("HEAD", sHead);

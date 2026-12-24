@@ -23,9 +23,9 @@ public:
 	Arguments(void);
 	void Parse(const char *sText);
 
+	//Several short ones can be in one word, like "-am". Commands take those with a value first, then the value can look like an option.
 	bool Option(const char *sShort, const char *sLong);			//Was it there? Either can be NULL.
 	const char *Value(const char *sShort, const char *sLong);	//"-b name", "--branch name" or "--branch=name". NULL if it is not there. Next call: the next one.
-	bool WasUsed(const char *sOption) const;					//Is it one that was taken already?
 	uint Number(const char *sShort, const char *sLong, uint uDefault);
 	const char *Dashed(void);			//"5" of an option like "-5". NULL if there is none.
 
@@ -37,8 +37,11 @@ public:
 	const TextList *Paths(void) const { return &this->After; }	//After "--".
 
 private:
+	bool TakeLetter(uint uWord, const char *sShort, bool bLast);
+
 	TextList Words;
 	PodList<byte> Used;
+	PodList<uint> Letters;		//Of each word that has several short options: the bits of those that were taken.
 	TextList Rest;
 	TextList After;
 	int iDashes;

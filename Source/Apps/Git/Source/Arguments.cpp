@@ -35,16 +35,58 @@ void Arguments::Parse(const char *sText)
 		}
 		this->Words.Add(sWord);
 		this->Used.Add(0);
+		this->Letters.Add(0);
 	}
+}
+
+//The bits of an option like "-am" that has several letters, one for each of them. 0 for all other words.
+static uint AllLetters(const char *sWord)
+{
+	uint uLength = 0;
+	if(sWord[0] != '-')
+	{
+		return 0;
+	}
+	for(sWord++; IsLetter(sWord[uLength]); uLength++) { }
+	return (sWord[uLength] || !uLength || uLength > 16) ? 0 : (1u << uLength) - 1;
+}
+
+//Takes a letter out of such an option, like the "-a" of "-am". The one with a value must be the last letter.
+bool Arguments::TakeLetter(uint uWord, const char *sShort, bool bLast)
+{
+	const char *sWord = this->Words[uWord];
+	const uint uAll = AllLetters(sWord);
+	bool bFound = false;
+	for(uint uLetter = 0; sShort && !sShort[2] && (uAll >> uLetter) != 0; uLetter++)
+	{
+		if(sWord[uLetter + 1] == sShort[1] && !(this->Letters[uWord] & (1u << uLetter)) && (!bLast || (uAll >> uLetter) == 1))
+		{
+			this->Letters[uWord] |= 1u << uLetter;
+			bFound = true;
+		}
+	}
+	if(bFound && this->Letters[uWord] == uAll)
+	{
+		this->Used[uWord] = 1;
+	}
+	return bFound;
 }
 
 bool Arguments::Option(const char *sShort, const char *sLong)
 {
 	for(uint uWord = 0; uWord < this->Words.Count(); uWord++)
 	{
-		if(!this->Used[uWord] && ((sShort && strcmp(this->Words[uWord], sShort) == 0) || (sLong && strcmp(this->Words[uWord], sLong) == 0)))
+		if(this->Used[uWord])
+		{
+			continue;
+		}
+		if((sShort && strcmp(this->Words[uWord], sShort) == 0) || (sLong && strcmp(this->Words[uWord], sLong) == 0))
 		{
 			this->Used[uWord] = 1;
+			return true;
+		}
+		if(this->TakeLetter(uWord, sShort, false))
+		{
 			return true;
 		}
 	}
@@ -66,9 +108,10 @@ const char *Arguments::Value(const char *sShort, const char *sLong)
 			this->Used[uWord] = 1;
 			return sWord + uLong + 1;
 		}
-		if((sShort && strcmp(sWord, sShort) == 0) || (sLong && strcmp(sWord, sLong) == 0))
+		const bool bWhole = (sShort && strcmp(sWord, sShort) == 0) || (sLong && strcmp(sWord, sLong) == 0);
+		if(bWhole || this->TakeLetter(uWord, sShort, true))
 		{
-			this->Used[uWord] = 1;
+			this->Used[uWord] = bWhole ? 1 : this->Used[uWord];
 			if(uWord + 1 >= this->Words.Count() || this->Used[uWord + 1])
 			{
 				this->bMissing = true;
@@ -80,18 +123,6 @@ const char *Arguments::Value(const char *sShort, const char *sLong)
 		}
 	}
 	return NULL;
-}
-
-bool Arguments::WasUsed(const char *sOption) const
-{
-	for(uint uWord = 0; uWord < this->Words.Count(); uWord++)
-	{
-		if(this->Used[uWord] && strcmp(this->Words[uWord], sOption) == 0)
-		{
-			return true;
-		}
-	}
-	return false;
 }
 
 uint Arguments::Number(const char *sShort, const char *sLong, uint uDefault)

@@ -260,7 +260,7 @@ int CommandBranch(Arguments *pArguments)
 	const char *sUpstream = pArguments->Value("-u", "--set-upstream-to");
 	const bool bAll = pArguments->Option("-a", "--all");
 	const bool bRemote = pArguments->Option("-r", "--remotes");
-	const bool bVerbose = pArguments->Option("-v", "--verbose") || pArguments->Option("-vv", NULL);
+	const bool bVerbose = pArguments->Option("-v", "--verbose");
 	const bool bForceDelete = pArguments->Option("-D", NULL);
 	const bool bDelete = pArguments->Option("-d", "--delete") || bForceDelete;
 	const bool bForceMove = pArguments->Option("-M", NULL);
