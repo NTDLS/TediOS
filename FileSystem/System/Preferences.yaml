@@ -21,3 +21,8 @@ summerTime: none
 # The mouse: the longest time between the clicks of a double click, in milliseconds, and the lines that a step of the wheel scrolls.
 doubleClickTime: 500
 wheelLines: 3
+
+# The font of all windows: one of System\Fonts by its name, like Roboto or Cascadia Mono, or System for the one of the BIOS.
+# The size is in points, from 8 to 12.
+font: Roboto
+fontSize: 10

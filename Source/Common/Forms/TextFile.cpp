@@ -77,8 +77,10 @@ bool TextFile::Save(TextEditor *pEditor, const char *sPath, char *sWhy, uint *pB
 		snprintf(sWhy, TEXTFILE_WHY_SIZE, "There is not enough memory to save.");
 		return false;
 	}
-	File Output(sPath, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE);
-	if(!Output.IsOpen())
+	//The new file gets the name of the old one when it is complete, so a full disk does not lose the old one.
+	char sTemporary[APPLICATION_MAX_PATH];
+	File Output;
+	if(!FileSystem::MakeTemporary(sPath, sTemporary) || !Output.Open(sTemporary, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE))
 	{
 		free(pBuffer);
 		snprintf(sWhy, TEXTFILE_WHY_SIZE, "%s could not be saved: %s.", sPath, FileSystem::LastErrorText());
@@ -121,10 +123,22 @@ bool TextFile::Save(TextEditor *pEditor, const char *sPath, char *sWhy, uint *pB
 	free(pBuffer);
 	if(!bOK)
 	{
-		snprintf(sWhy, TEXTFILE_WHY_SIZE, "%s could not be saved completely: %s.", sPath, FileSystem::LastErrorText());
+		snprintf(sWhy, TEXTFILE_WHY_SIZE, "%s could not be saved: %s.", sPath, FileSystem::LastErrorText());
+		Output.Close();
+		FileSystem::DeleteFile(sTemporary);
 		return false;
 	}
 	Output.Close();
+	if(!FileSystem::Replace(sTemporary, sPath))
+	{
+		snprintf(sWhy, TEXTFILE_WHY_SIZE, "%s could not be saved: %s.", sPath, FileSystem::LastErrorText());
+		SYSFILEINFO Info;
+		if(FileSystem::GetFileInfo(sPath, &Info))
+		{
+			FileSystem::DeleteFile(sTemporary); //Not when the old file is gone: it is the only one then.
+		}
+		return false;
+	}
 	pEditor->SetSaved();
 	if(pBytes)
 	{
