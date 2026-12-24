@@ -15,6 +15,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | [Networking](Networking.md) | The network cards and TCP/IP |
 | [USB](USB.md) | Keyboards, mice, hubs and disks on USB |
 | [Hyper-V and shutting down](HyperV.md) | The disks, keyboard, mouse, network adapter, heartbeat and shutdown of Hyper-V, and the power button |
+| [VirtualBox](VirtualBox.md) | Mouse integration |
 | [Forms: how it works](../Forms/Design.md) | Desktops and windows |
 
 ## The directories
@@ -48,6 +49,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | | `DiskCache` | The [write cache](DiskCache.md) under the file system |
 | `USB` | `USB`, `Hub`, `UsbInput`, `UsbDisks`, and a file for each kind of controller | See [USB](USB.md) |
 | `HyperV` | `VMBus`, `Integration`, `SyntheticDisks`, `SyntheticKeyboard`, `SyntheticMouse`, `SyntheticNetwork`, `SyntheticVideo` | See [Hyper-V](HyperV.md) |
+| `VirtualBox` | `VirtualMouse` | See [VirtualBox](VirtualBox.md) |
 | `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
 | `Desktop` | `Desktops` | Windows of several processes on one screen |
 

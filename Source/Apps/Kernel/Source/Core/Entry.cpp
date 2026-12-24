@@ -55,6 +55,7 @@
 #include "../Network/Network.h"
 #include "../Desktop/Desktops.h"
 #include "../USB/USB.h"
+#include "../VirtualBox/VirtualMouse.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -316,6 +317,12 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 			BeginInitText(&ist, "USB interrupts");
 			USB::StartInterrupts(BootStatusMsgCallbak);
 			EndInitText(&ist, BSR_SUCCESS);
+		}
+
+		if(VirtualMouse::IsPresent())
+		{
+			BeginInitText(&ist, "VirtualBox mouse integration");
+			EndInitText(&ist, VirtualMouse::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
 		}
 
 		//All of the drivers that use an IRQ have started now. The 8259 PIC has nothing left to do.
