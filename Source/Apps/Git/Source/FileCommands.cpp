@@ -661,6 +661,7 @@ int CommandReset(Arguments *pArguments)
 		for(uint uEntry = 0; uEntry < New.Count(); uEntry++)
 		{
 			const int iOld = Index.Find(New[uEntry].sPath);
+			New[uEntry].bSkip = !Work.CanHave(New[uEntry].sPath);
 			if(iOld >= 0)
 			{
 				New[uEntry].bSkip = Index[iOld].bSkip;

@@ -146,6 +146,7 @@ static void PrintRepeated(const char *sText, uint uTimes)
 static void PrintStat(PodList<STATLINE> *pLines)
 {
 	uint uName = 0, uMost = 0, uAdded = 0, uRemoved = 0;
+	bool bBinary = false;
 	const uint uCount = pLines->Count();
 	for(uint uLine = 0; uLine < uCount; uLine++)
 	{
@@ -155,10 +156,11 @@ static void PrintStat(PodList<STATLINE> *pLines)
 		uName = (uLength > uName) ? uLength : uName;
 		uMost = (uBoth > uMost) ? uBoth : uMost;
 		uAdded += pLine->uAdded;
+		bBinary = bBinary || pLine->bBinary;
 		uRemoved += pLine->uRemoved;
 	}
 	uint uNumber = Digits(uMost);
-	uNumber = (uNumber < 3) ? 3 : uNumber;
+	uNumber = (bBinary && uNumber < 3) ? 3 : uNumber;	//"Bin"
 	const uint uMaxName = STAT_WIDTH - STAT_MIN_BARS - uNumber - 5;
 	uName = (uName > uMaxName) ? uMaxName : uName;
 	const uint uBars = STAT_WIDTH - uName - uNumber - 5;

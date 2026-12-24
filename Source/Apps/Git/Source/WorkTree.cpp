@@ -439,10 +439,15 @@ bool WorkTree::WriteBlob(const char *sPath, const OBJECTID *pId, uint *pSize, ui
 	return true;
 }
 
+bool WorkTree::CanHave(const char *sPath) const
+{
+	return CanHaveName(this->pRepository->Root(), sPath);
+}
+
 bool WorkTree::WriteEntry(uint uEntry)
 {
 	FILEENTRY *pEntry = &(*this->pIndex)[uEntry];
-	if(pEntry->bSkip || IsModule(pEntry->uMode))
+	if(pEntry->bSkip || IsModule(pEntry->uMode) || !this->CanHave(pEntry->sPath))
 	{
 		return true;
 	}
@@ -453,13 +458,17 @@ bool WorkTree::WriteEntry(uint uEntry)
 bool WorkTree::WriteFile(const FILEENTRY *pEntry)
 {
 	uint uSize, uTime;
-	return IsModule(pEntry->uMode) || !CanHaveName(this->pRepository->Root(), pEntry->sPath)
+	return IsModule(pEntry->uMode) || !this->CanHave(pEntry->sPath)
 		|| this->WriteBlob(pEntry->sPath, &pEntry->Id, &uSize, &uTime);
 }
 
 bool WorkTree::DeleteFile(const char *sPath)
 {
 	char sFull[APPLICATION_MAX_PATH];
+	if(!this->CanHave(sPath))
+	{
+		return true;
+	}
 	if(!JoinPath(sFull, this->pRepository->Root(), sPath))
 	{
 		return false;
@@ -606,7 +615,7 @@ bool WorkTree::Checkout(const FileList *pOld, const FileList *pNew, uint uHow, b
 		}
 		else if(!pWant)
 		{
-			if(!pHave->bSkip)
+			if(!pHave->bSkip && this->CanHave(sPath))
 			{
 				Remove.Add(sPath);
 			}
@@ -691,7 +700,7 @@ bool WorkTree::Checkout(const FileList *pOld, const FileList *pNew, uint uHow, b
 	for(uint uIndex = 0; uIndex < Write.Count(); uIndex++)
 	{
 		FILEENTRY *pEntry = &New[Write[uIndex]];
-		if(IsModule(pEntry->uMode))
+		if(IsModule(pEntry->uMode) && !pEntry->bSkip)
 		{
 			char sFull[APPLICATION_MAX_PATH];
 			if(!JoinPath(sFull, this->pRepository->Root(), pEntry->sPath) || !MakeDirectories(sFull))

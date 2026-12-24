@@ -56,6 +56,7 @@ public:
 
 	//Replaces the files of pOld (the current commit) with those of pNew, also in the index. uHow is a CHECKOUT_*.
 	bool Checkout(const FileList *pOld, const FileList *pNew, uint uHow, bool bQuiet);
+	bool CanHave(const char *sPath) const;		//Can a disk of TediOS have a file with this path?
 	bool WriteEntry(uint uEntry);				//Writes the file of one entry of the index.
 	bool WriteFile(const FILEENTRY *pEntry);	//The same for one that is not in the index.
 	bool DeleteFile(const char *sPath);			//Also the directories that are empty then. It is no error if there is none.
