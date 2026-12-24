@@ -1,0 +1,516 @@
+--- a/config.sub
++++ b/config.sub
+@@ -1749,7 +1749,7 @@
+ 	     | onefs* | tirtos* | phoenix* | fuchsia* | redox* | bme* \
+ 	     | midnightbsd* | amdhsa* | unleashed* | emscripten* | wasi* \
+ 	     | nsk* | powerunix* | genode* | zvmoe* | qnx* | emx* | zephyr* \
+-	     | fiwix* )
++	     | fiwix* | tedios* )
+ 		;;
+ 	# This one is extra strict with allowed versions
+ 	sco3.2v2 | sco3.2v[4-9]* | sco5v6*)
+--- a/configure
++++ b/configure
+@@ -10913,7 +10913,7 @@
+ echo "int main () { return 0; }" > conftest.c
+ ${CC} -o conftest ${CFLAGS} ${CPPFLAGS} ${LDFLAGS} conftest.c
+ if test $? = 0 ; then
+-  if test -s conftest || test -s conftest.exe ; then
++  if test -s conftest || test -s conftest.exe || test -s conftest.BXE ; then
+     we_are_ok=yes
+   fi
+ fi
+@@ -11473,7 +11473,7 @@
+     echo "int main () { return 0; }" > conftest.c
+     ${CC} -m32 -o conftest ${CFLAGS} ${CPPFLAGS} ${LDFLAGS} conftest.c
+     if test $? = 0 ; then
+-      if test -s conftest || test -s conftest.exe ; then
++      if test -s conftest || test -s conftest.exe || test -s conftest.BXE ; then
+ 	dev64=yes
+       fi
+     fi
+--- a/gcc/config.gcc
++++ b/gcc/config.gcc
+@@ -1962,6 +1962,12 @@
+ x86_64-*-elf*)
+ 	tm_file="${tm_file} i386/unix.h i386/att.h elfos.h newlib-stdint.h i386/i386elf.h i386/x86-64.h"
+ 	;;
++x86_64-*-tedios*)
++	tm_file="${tm_file} i386/unix.h i386/att.h elfos.h newlib-stdint.h i386/i386elf.h i386/x86-64.h i386/tedios.h"
++	gas=yes
++	gnu_ld=yes
++	use_collect2=no
++	;;
+ x86_64-*-rtems*)
+ 	tm_file="${tm_file} i386/unix.h i386/att.h elfos.h newlib-stdint.h i386/i386elf.h i386/x86-64.h i386/rtemself.h rtems.h"
+ 	;;
+--- a/gcc/config.host
++++ b/gcc/config.host
+@@ -213,6 +213,10 @@
+     out_host_hook_obj=host-solaris.o
+     host_xmake_file="${host_xmake_file} x-solaris"
+     ;;
++  x86_64-*-tedios*)
++    host_xm_file=i386/xm-tedios.h
++    host_exeext=.BXE
++    ;;
+   i[34567]86-pc-msdosdjgpp*)
+     host_xm_file=i386/xm-djgpp.h
+     host_exeext=.exe
+--- a/gmp/configfsf.sub
++++ b/gmp/configfsf.sub
+@@ -1718,7 +1718,7 @@
+ 	     | scout* | superux* | sysv* | rtmk* | tpf* | windiss* \
+ 	     | powermax* | dnix* | nx6 | nx7 | sei* | dragonfly* \
+ 	     | skyos* | haiku* | rdos* | toppers* | drops* | es* \
+-	     | onefs* | tirtos* | phoenix* | fuchsia* | redox* | bme* \
++	     | onefs* | tirtos* | tedios* | phoenix* | fuchsia* | redox* | bme* \
+ 	     | midnightbsd* | amdhsa* | unleashed* | emscripten* | wasi* \
+ 	     | nsk* | powerunix* | genode* | zvmoe* | qnx* | emx*)
+ 		;;
+--- a/include/filenames.h
++++ b/include/filenames.h
+@@ -33,7 +33,7 @@
+ #endif
+ 
+ #if defined(__MSDOS__) || (defined(_WIN32) && ! defined(__CYGWIN__)) || \
+-    defined(__OS2__)
++    defined(__OS2__) || defined(__TediOS__)
+ #  ifndef HAVE_DOS_BASED_FILE_SYSTEM
+ #    define HAVE_DOS_BASED_FILE_SYSTEM 1
+ #  endif
+--- a/libgcc/config.host
++++ b/libgcc/config.host
+@@ -756,7 +756,7 @@
+ i[34567]86-*-elf*)
+ 	tmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"
+ 	;;
+-x86_64-*-elf* | x86_64-*-rtems*)
++x86_64-*-elf* | x86_64-*-rtems* | x86_64-*-tedios*)
+ 	tmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"
+ 	case ${host} in
+ 	  x86_64-*-rtems*)
+--- a/libiberty/Makefile.in
++++ b/libiberty/Makefile.in
+@@ -143,7 +143,7 @@
+ 	memmem.c memmove.c mempcpy.c memset.c mkstemps.c		\
+ 	objalloc.c obstack.c						\
+ 	partition.c pexecute.c						\
+-	 pex-common.c pex-djgpp.c pex-msdos.c pex-one.c			\
++	 pex-common.c pex-djgpp.c pex-msdos.c pex-one.c pex-tedios.c	\
+ 	 pex-unix.c pex-win32.c						\
+          physmem.c putenv.c						\
+ 	random.c regex.c rename.c rindex.c				\
+@@ -216,7 +216,7 @@
+ 	./memchr.$(objext) ./memrchr.$(objext) ./memcmp.$(objext) 	\
+ 	./memcpy.$(objext) ./memmem.$(objext) ./memmove.$(objext)	\
+ 	 ./mempcpy.$(objext) ./memset.$(objext) ./mkstemps.$(objext)	\
+-	./pex-djgpp.$(objext) ./pex-msdos.$(objext)			\
++	./pex-djgpp.$(objext) ./pex-msdos.$(objext) ./pex-tedios.$(objext)	\
+ 	 ./pex-unix.$(objext) ./pex-win32.$(objext)			\
+ 	 ./putenv.$(objext)						\
+ 	./random.$(objext) ./rename.$(objext) ./rindex.$(objext)	\
+@@ -1155,6 +1155,16 @@
+ 	else true; fi
+ 	$(COMPILE.c) $(srcdir)/pex-djgpp.c $(OUTPUT_OPTION)
+ 
++./pex-tedios.$(objext): $(srcdir)/pex-tedios.c config.h $(INCDIR)/ansidecl.h \
++	$(INCDIR)/libiberty.h $(srcdir)/pex-common.h
++	if [ x"$(PICFLAG)" != x ]; then \
++	  $(COMPILE.c) $(PICFLAG) $(srcdir)/pex-tedios.c -o pic/$@; \
++	else true; fi
++	if [ x"$(NOASANFLAG)" != x ]; then \
++	  $(COMPILE.c) $(PICFLAG) $(NOASANFLAG) $(srcdir)/pex-tedios.c -o noasan/$@; \
++	else true; fi
++	$(COMPILE.c) $(srcdir)/pex-tedios.c $(OUTPUT_OPTION)
++
+ ./pex-msdos.$(objext): $(srcdir)/pex-msdos.c config.h $(INCDIR)/ansidecl.h \
+ 	$(INCDIR)/libiberty.h $(srcdir)/pex-common.h \
+ 	$(INCDIR)/safe-ctype.h
+--- a/libiberty/basename.c
++++ b/libiberty/basename.c
+@@ -24,7 +24,7 @@
+ #endif
+ 
+ #if defined (_WIN32) || defined (__MSDOS__) || defined (__DJGPP__) || \
+-  defined (__OS2__)
++  defined (__OS2__) || defined (__TediOS__)
+ #define HAVE_DOS_BASED_FILE_SYSTEM
+ #ifndef DIR_SEPARATOR_2 
+ #define DIR_SEPARATOR_2 '\\'
+--- a/libiberty/configure.ac
++++ b/libiberty/configure.ac
+@@ -745,6 +745,7 @@
+ case "${host}" in
+      *-*-mingw* | *-*-winnt*)	pexecute=pex-win32  ;;
+      *-*-msdosdjgpp*)		pexecute=pex-djgpp  ;;
++     *-*-tedios*)		pexecute=pex-tedios  ;;
+      *-*-msdos*)		pexecute=pex-msdos  ;;
+      *)				pexecute=pex-unix   ;;
+ esac
+--- a/libiberty/configure
++++ b/libiberty/configure
+@@ -7638,6 +7638,7 @@
+ case "${host}" in
+      *-*-mingw* | *-*-winnt*)	pexecute=pex-win32  ;;
+      *-*-msdosdjgpp*)		pexecute=pex-djgpp  ;;
++     *-*-tedios*)		pexecute=pex-tedios  ;;
+      *-*-msdos*)		pexecute=pex-msdos  ;;
+      *)				pexecute=pex-unix   ;;
+ esac
+--- a/libiberty/make-relative-prefix.c
++++ b/libiberty/make-relative-prefix.c
+@@ -77,7 +77,7 @@
+ #endif
+ 
+ #if defined (_WIN32) || defined (__MSDOS__) \
+-    || defined (__DJGPP__) || defined (__OS2__)
++    || defined (__DJGPP__) || defined (__OS2__) || defined (__TediOS__)
+ #  define HAVE_DOS_BASED_FILE_SYSTEM
+ #  define HAVE_HOST_EXECUTABLE_SUFFIX
+ #  define HOST_EXECUTABLE_SUFFIX ".exe"
+--- a/libiberty/make-temp-file.c
++++ b/libiberty/make-temp-file.c
+@@ -146,6 +146,17 @@
+       base = try_dir (vartmp, base);
+       base = try_dir (tmp, base);
+       
++#ifdef __TediOS__
++      /* Each application has its own /tmp. The name has to be one that the
++	 others find too.  */
++      if (base != 0)
++	{
++	  char *full = realpath (base, NULL);
++	  if (full)
++	    base = full;
++	}
++#endif
++
+       /* If all else fails, use the current directory!  */
+       if (base == 0)
+ 	base = ".";
+--- a/mpc/build-aux/config.sub
++++ b/mpc/build-aux/config.sub
+@@ -1364,7 +1364,7 @@
+ 	     | morphos* | superux* | rtmk* | windiss* \
+ 	     | powermax* | dnix* | nx6 | nx7 | sei* | dragonfly* \
+ 	     | skyos* | haiku* | rdos* | toppers* | drops* | es* \
+-	     | onefs* | tirtos* | phoenix* | fuchsia* | redox* | bme* \
++	     | onefs* | tirtos* | tedios* | phoenix* | fuchsia* | redox* | bme* \
+ 	     | midnightbsd* | amdhsa* | unleashed* | emscripten* | wasi* \
+ 	     | nsk* | powerunix)
+ 	# Remember, each alternative MUST END IN *, to match a version number.
+--- a/mpfr/config.sub
++++ b/mpfr/config.sub
+@@ -1389,7 +1389,7 @@
+ 	      | -morphos* | -superux* | -rtmk* | -windiss* \
+ 	      | -powermax* | -dnix* | -nx6 | -nx7 | -sei* | -dragonfly* \
+ 	      | -skyos* | -haiku* | -rdos* | -toppers* | -drops* | -es* \
+-	      | -onefs* | -tirtos* | -phoenix* | -fuchsia* | -redox* | -bme* \
++	      | -onefs* | -tirtos* | -tedios* | -phoenix* | -fuchsia* | -redox* | -bme* \
+ 	      | -midnightbsd*)
+ 	# Remember, each alternative MUST END IN *, to match a version number.
+ 		;;
+--- /dev/null
++++ b/libiberty/pex-tedios.c
+@@ -0,0 +1,167 @@
++/* Utilities to execute a program in a subprocess (possibly linked by pipes
++   with other subprocesses), and wait for it.  TediOS specialization.
++   Copyright (C) 1996-2025 Free Software Foundation, Inc.
++
++This file is part of the libiberty library.
++Libiberty is free software; you can redistribute it and/or
++modify it under the terms of the GNU Library General Public
++License as published by the Free Software Foundation; either
++version 2 of the License, or (at your option) any later version.
++
++Libiberty is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++Library General Public License for more details.
++
++You should have received a copy of the GNU Library General Public
++License along with libiberty; see the file COPYING.LIB.  If not,
++write to the Free Software Foundation, Inc., 51 Franklin Street - Fifth
++Floor, Boston, MA 02110-1301, USA.  */
++
++/* TediOS has no fork(), and a process gets 512 bytes of arguments.  So a
++   process runs until its end when it is started, and longer arguments go to a
++   file: everything that GCC starts reads "@file".  */
++
++#include "config.h"
++#include "libiberty.h"
++#include "pex-common.h"
++
++#include <stdio.h>
++#include <errno.h>
++#include <stdlib.h>
++#include <string.h>
++#include <fcntl.h>
++#include <unistd.h>
++#include <process.h>
++#include <sys/stat.h>
++
++static int pex_tedios_open_read (struct pex_obj *, const char *, int);
++static int pex_tedios_open_write (struct pex_obj *, const char *, int, int);
++static pid_t pex_tedios_exec_child (struct pex_obj *, int, const char *,
++				    char * const *, char * const *,
++				    int, int, int, int,
++				    const char **, int *);
++static int pex_tedios_close (struct pex_obj *, int);
++static pid_t pex_tedios_wait (struct pex_obj *, pid_t, int *,
++			      struct pex_time *, int, const char **, int *);
++
++const struct pex_funcs funcs =
++{
++  pex_tedios_open_read,
++  pex_tedios_open_write,
++  pex_tedios_exec_child,
++  pex_tedios_close,
++  pex_tedios_wait,
++  NULL, /* pipe */
++  NULL, /* fdopenr */
++  NULL, /* fdopenw */
++  NULL  /* cleanup */
++};
++
++struct pex_obj *
++pex_init (int flags, const char *pname, const char *tempbase)
++{
++  flags &= ~ PEX_USE_PIPES;
++  return pex_init_common (flags, pname, tempbase, &funcs);
++}
++
++static int
++pex_tedios_open_read (struct pex_obj *obj ATTRIBUTE_UNUSED, const char *name,
++		      int binary ATTRIBUTE_UNUSED)
++{
++  return open (name, O_RDONLY);
++}
++
++static int
++pex_tedios_open_write (struct pex_obj *obj ATTRIBUTE_UNUSED, const char *name,
++		       int binary ATTRIBUTE_UNUSED, int append)
++{
++  return open (name, O_WRONLY | O_CREAT | (append ? O_APPEND : O_TRUNC),
++	       S_IRUSR | S_IWUSR);
++}
++
++static int
++pex_tedios_close (struct pex_obj *obj ATTRIBUTE_UNUSED, int fd)
++{
++  return close (fd);
++}
++
++/* Runs it with the arguments in a file.  */
++
++static int
++spawn_with_file (int flags, const char *executable, char * const * argv)
++{
++  char *name = make_temp_file (".rsp");
++  char *option = concat ("@", name, NULL);
++  char *file_argv[3];
++  int code = -1;
++  FILE *file = fopen (name, "w");
++
++  if (file)
++    {
++      int failed = writeargv (argv + 1, file);
++      if (fclose (file) == 0 && !failed)
++	{
++	  file_argv[0] = argv[0];
++	  file_argv[1] = option;
++	  file_argv[2] = NULL;
++	  code = ((flags & PEX_SEARCH) ? spawnvp : spawnv)
++	    (P_WAIT, executable, file_argv);
++	}
++    }
++  int error = errno;
++  unlink (name);
++  free (name);
++  free (option);
++  errno = error;
++  return code;
++}
++
++static pid_t
++pex_tedios_exec_child (struct pex_obj *obj, int flags, const char *executable,
++		       char * const * argv, char * const * env,
++		       int in, int out, int errdes,
++		       int toclose ATTRIBUTE_UNUSED, const char **errmsg,
++		       int *err)
++{
++  int code;
++  int *statuses;
++
++  /* A process has the input and the output of the one that starts it.  */
++  if (in != STDIN_FILE_NO || out != STDOUT_FILE_NO || errdes != STDERR_FILE_NO
++      || env)
++    {
++      *err = ENOSYS;
++      *errmsg = "spawn";
++      return (pid_t) -1;
++    }
++
++  code = ((flags & PEX_SEARCH) ? spawnvp : spawnv) (P_WAIT, executable, argv);
++  if (code == -1 && errno == E2BIG)
++    code = spawn_with_file (flags, executable, argv);
++  if (code == -1)
++    {
++      *err = errno;
++      *errmsg = "spawn";
++      return (pid_t) -1;
++    }
++
++  /* As wait() has it.  */
++  statuses = (int *) obj->sysdep;
++  statuses = XRESIZEVEC (int, statuses, obj->count + 1);
++  statuses[obj->count] = code > 128 ? code - 128 : code << 8;
++  obj->sysdep = (void *) statuses;
++  return (pid_t) obj->count;
++}
++
++static pid_t
++pex_tedios_wait (struct pex_obj *obj, pid_t pid, int *status,
++		 struct pex_time *time, int done ATTRIBUTE_UNUSED,
++		 const char **errmsg ATTRIBUTE_UNUSED,
++		 int *err ATTRIBUTE_UNUSED)
++{
++  if (time != NULL)
++    memset (time, 0, sizeof *time);
++  *status = ((int *) obj->sysdep)[pid];
++  return 0;
++}
+--- /dev/null
++++ b/gcc/config/i386/tedios.h
+@@ -0,0 +1,89 @@
++/* Target definitions for TediOS on x86-64.
++   Copyright (C) 2025 Free Software Foundation, Inc.
++
++This file is part of GCC.
++
++GCC is free software; you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation; either version 3, or (at your option)
++any later version.
++
++GCC is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++Under Section 7 of GPL version 3, you are granted additional
++permissions described in the GCC Runtime Library Exception, version
++3.1, as published by the Free Software Foundation.
++
++You should have received a copy of the GNU General Public License and
++a copy of the GCC Runtime Library Exception along with this program;
++see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
++<http://www.gnu.org/licenses/>.  */
++
++#undef TARGET_OS_CPP_BUILTINS
++#define TARGET_OS_CPP_BUILTINS()		\
++  do						\
++    {						\
++      builtin_define ("__TediOS__");		\
++      builtin_assert ("system=tedios");		\
++      /* libstdc++ needs all of newlib.  */	\
++      if (c_dialect_cxx ())			\
++	builtin_define ("_GNU_SOURCE");		\
++    }						\
++  while (0)
++
++/* Processes share the code of a library, and it gets the addresses of others
++   from tables that the kernel fills.  With -ffreestanding, like for the kernel
++   itself, only what the options say.  */
++#define TEDIOS_PIE_SPEC \
++  "%{!ffreestanding:\
++     %{!mcmodel=*:%{!fpic:%{!fPIC:%{!fpie:%{!fPIE:%{!fno-pic:%{!fno-PIC:\
++     %{!fno-pie:%{!fno-PIE:-fpie}}}}}}}}}\
++     %{!fplt:%{!fno-plt:-fno-plt}}\
++     %{!mdirect-extern-access:%{!mno-direct-extern-access:\
++     -mno-direct-extern-access}}}"
++
++#undef CC1_SPEC
++#define CC1_SPEC TEDIOS_PIE_SPEC
++
++/* As ApplicationBuilder links.  All of it is in System/Development.  */
++#undef STARTFILE_SPEC
++#define STARTFILE_SPEC "Note.o%s %{!shared:start.obj%s Main.o%s}"
++
++#undef ENDFILE_SPEC
++#define ENDFILE_SPEC ""
++
++#undef LIB_SPEC
++#define LIB_SPEC "-l:NEWLIB.BXL -l:TEDIOS.BXL"
++
++#undef LINK_SPEC
++#define LINK_SPEC "-m elf_x86_64 %{!r:\
++  %{shared:-shared -Bsymbolic -Ttext-segment=0;:-e start}\
++  -z defs -z text -z now -z nocopyreloc -z noexecstack --as-needed\
++  --no-dynamic-linker --hash-style=sysv --build-id=sha1\
++  -L%R/System/Libraries -rpath-link %R/System/Libraries\
++  %{!T*:-T link.ld%s}}"
++
++/* No collect2: the linker script has the constructors.  */
++#define LINKER_NAME "ld"
++
++#undef TARGET_EXECUTABLE_SUFFIX
++#define TARGET_EXECUTABLE_SUFFIX ".BXE"
++
++#undef MD_STARTFILE_PREFIX
++#define MD_STARTFILE_PREFIX "/System/Development/"
++
++#undef STANDARD_STARTFILE_PREFIX_1
++#define STANDARD_STARTFILE_PREFIX_1 "/System/Development/"
++#undef STANDARD_STARTFILE_PREFIX_2
++#define STANDARD_STARTFILE_PREFIX_2 ""
++
++/* Headers that add to those of newlib, and use them with #include_next.  */
++#undef LOCAL_INCLUDE_DIR
++#define LOCAL_INCLUDE_DIR "/System/Include/TediOS"
++
++/* The functions of the C library that newlib has.  */
++#undef TARGET_LIBC_HAS_FUNCTION
++#define TARGET_LIBC_HAS_FUNCTION default_libc_has_function
+--- /dev/null
++++ b/gcc/config/i386/xm-tedios.h
+@@ -0,0 +1,38 @@
++/* Configuration for GCC running in TediOS.
++   Copyright (C) 2025 Free Software Foundation, Inc.
++
++This file is part of GCC.
++
++GCC is free software; you can redistribute it and/or modify it under
++the terms of the GNU General Public License as published by the Free
++Software Foundation; either version 3, or (at your option) any later
++version.
++
++GCC is distributed in the hope that it will be useful, but WITHOUT ANY
++WARRANTY; without even the implied warranty of MERCHANTABILITY or
++FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
++for more details.
++
++You should have received a copy of the GNU General Public License
++along with GCC; see the file COPYING3.  If not see
++<http://www.gnu.org/licenses/>.  */
++
++#define HOST_EXECUTABLE_SUFFIX ".BXE"
++
++/* A path has a drive, like "C:/System".  */
++#define PATH_SEPARATOR ';'
++
++/* Its files are on the disk that it is on itself, which does not have to be
++   the current one: "C:" is the root of the system.  */
++#define GCC_DRIVER_HOST_INITIALIZATION					\
++  do									\
++    {									\
++      const char *path = decoded_options[0].arg;					\
++      if (path && ISALPHA (path[0]) && path[1] == ':')			\
++	{								\
++	  char root[3] = { path[0], ':', 0 };				\
++	  target_system_root = xstrdup (root);				\
++	  target_system_root_changed = 1;				\
++	}								\
++    }									\
++  while (0)
