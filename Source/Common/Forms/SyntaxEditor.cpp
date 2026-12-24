@@ -122,7 +122,7 @@ void SyntaxEditor::PaintText(Painter *pPainter, int iX, int iY, const char *pTex
 		{
 			if(iScreen > iStart)
 			{
-				pPainter->DrawText(this->TextFont(), iX + (iStart - iScreenColumn) * this->CharWidth(), iY, pText + iStart - iScreenColumn, gSyntaxColors[iKind], iScreen - iStart);
+				pPainter->DrawText(this->DrawFont(), iX + (iStart - iScreenColumn) * this->CharWidth(), iY, pText + iStart - iScreenColumn, gSyntaxColors[iKind], iScreen - iStart);
 				iStart = iScreen;
 			}
 			iKind = pLineKinds[iByte];
@@ -131,7 +131,7 @@ void SyntaxEditor::PaintText(Painter *pPainter, int iX, int iY, const char *pTex
 	}
 	if(iEnd > iStart)
 	{
-		pPainter->DrawText(this->TextFont(), iX + (iStart - iScreenColumn) * this->CharWidth(), iY, pText + iStart - iScreenColumn, gSyntaxColors[iKind], iEnd - iStart);
+		pPainter->DrawText(this->DrawFont(), iX + (iStart - iScreenColumn) * this->CharWidth(), iY, pText + iStart - iScreenColumn, gSyntaxColors[iKind], iEnd - iStart);
 	}
 }
 

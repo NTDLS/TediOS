@@ -45,6 +45,7 @@ void TextBox::SetReadOnly(bool bReadOnly)
 void TextBox::SetPasswordChar(char cPassword)
 {
 	this->cPassword = cPassword;
+	this->ScrollToCaret();
 	this->Invalidate();
 }
 
@@ -55,10 +56,9 @@ int TextBox::Length(void)
 	return strlen(this->Text());
 }
 
-int TextBox::VisibleChars(void)
+int TextBox::WidthOf(int iChar)
 {
-	const int iChars = (this->iWidth - 2 * TEXT_MARGIN) / CHAR_WIDTH;
-	return (iChars > 1) ? iChars : 1;
+	return Painter::CharWidth(this->cPassword ? this->cPassword : this->Text()[iChar]);
 }
 
 void TextBox::Select(int iStart, int iLength)
@@ -104,29 +104,47 @@ void TextBox::MoveCaret(int iTo, bool bSelect)
 
 void TextBox::ScrollToCaret(void)
 {
-	const int iVisible = this->VisibleChars();
+	const int iRoom = this->iWidth - 2 * TEXT_MARGIN;
 	if(this->iCaret < this->iScroll)
 	{
 		this->iScroll = this->iCaret;
 	}
-	else if(this->iCaret > this->iScroll + iVisible)
+	int iBefore = 0;
+	for(int iChar = this->iScroll; iChar < this->iCaret; iChar++)
 	{
-		this->iScroll = this->iCaret - iVisible;
+		iBefore += this->WidthOf(iChar);
+	}
+	while(iBefore > iRoom && this->iScroll < this->iCaret)
+	{
+		iBefore -= this->WidthOf(this->iScroll++);
 	}
 	//No empty room at the end while there is text before the start.
-	const int iMostScroll = this->Length() - iVisible;
-	if(this->iScroll > iMostScroll)
+	const int iTextLength = this->Length();
+	int iShown = 0;
+	for(int iChar = this->iScroll; iChar < iTextLength && iShown <= iRoom; iChar++)
 	{
-		this->iScroll = (iMostScroll > 0) ? iMostScroll : 0;
+		iShown += this->WidthOf(iChar);
+	}
+	while(this->iScroll > 0 && iShown + this->WidthOf(this->iScroll - 1) <= iRoom)
+	{
+		iShown += this->WidthOf(--this->iScroll);
 	}
 }
 
 int TextBox::CharAt(int iX)
 {
-	const int iOffset = iX - TEXT_MARGIN + CHAR_WIDTH / 2;
-	const int iChar = this->iScroll + ((iOffset < 0) ? -1 : iOffset / CHAR_WIDTH);
 	const int iTextLength = this->Length();
-	return (iChar < 0) ? 0 : (iChar > iTextLength) ? iTextLength : iChar;
+	int iChar = this->iScroll;
+	if(iX < 0)
+	{
+		return (iChar > 0) ? iChar - 1 : 0; //Scrolls while the mouse selects.
+	}
+	int iLeft = TEXT_MARGIN;
+	while(iChar < iTextLength && iX >= iLeft + this->WidthOf(iChar) / 2)
+	{
+		iLeft += this->WidthOf(iChar++);
+	}
+	return iChar;
 }
 
 void TextBox::Replace(const char *sText, int iLength)
@@ -180,6 +198,12 @@ void TextBox::OnResize(void)
 	Control::OnResize();
 }
 
+void TextBox::OnFontChanged(void)
+{
+	this->ScrollToCaret();
+	Control::OnFontChanged();
+}
+
 void TextBox::OnPaint(Painter *pPainter)
 {
 	const bool bEnabled = this->Enabled();
@@ -192,25 +216,30 @@ void TextBox::OnPaint(Painter *pPainter)
 	const int iTextLength = strlen(sText);
 	const int iSelectStart = this->SelectionStart();
 	const int iSelectEnd = iSelectStart + this->SelectionLength();
-	const int iY = (this->iHeight - LINE_HEIGHT) / 2;
+	const int iLineHeight = Painter::LineHeight();
+	const int iY = (this->iHeight - iLineHeight) / 2;
+	int iX = TEXT_MARGIN;
+	int iCaretX = TEXT_MARGIN;
 	for(int iChar = this->iScroll; iChar < iTextLength; iChar++)
 	{
-		const int iX = TEXT_MARGIN + (iChar - this->iScroll) * CHAR_WIDTH;
-		if(iX + CHAR_WIDTH > this->iWidth - 2)
+		const int iCharWidth = this->WidthOf(iChar);
+		if(iX + iCharWidth > this->iWidth - 2)
 		{
 			break;
 		}
 		const bool bSelected = (iChar >= iSelectStart && iChar < iSelectEnd);
 		if(bSelected)
 		{
-			pPainter->FillRect(iX, iY, CHAR_WIDTH, LINE_HEIGHT, bFocused ? COLOR_SELECT : COLOR_SELECT_DIM);
+			pPainter->FillRect(iX, iY, iCharWidth, iLineHeight, bFocused ? COLOR_SELECT : COLOR_SELECT_DIM);
 		}
 		const char sChar[2] = { this->cPassword ? this->cPassword : sText[iChar], 0 };
 		pPainter->DrawText(iX, iY, sChar, (bSelected && bFocused) ? COLOR_SELECT_TEXT : uFore);
+		iX += iCharWidth;
+		iCaretX = (iChar < this->iCaret) ? iX : iCaretX;
 	}
 	if(bFocused)
 	{
-		pPainter->FillRect(TEXT_MARGIN + (this->iCaret - this->iScroll) * CHAR_WIDTH, iY, 1, LINE_HEIGHT, uFore);
+		pPainter->FillRect(iCaretX, iY, 1, iLineHeight, uFore);
 	}
 }
 

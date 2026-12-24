@@ -490,6 +490,20 @@ void Control::OnResize(void)
 	this->Resize.Raise(this);
 }
 
+void Control::OnFontChanged(void)
+{
+	this->Invalidate();
+}
+
+void Control::FontChanged(void)
+{
+	this->OnFontChanged();
+	for(Control *pChild = this->pFirstChild; pChild; pChild = pChild->pNext)
+	{
+		pChild->FontChanged();
+	}
+}
+
 void Control::OnGotFocus(void)
 {
 	this->Invalidate();

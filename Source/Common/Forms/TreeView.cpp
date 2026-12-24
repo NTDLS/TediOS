@@ -245,7 +245,6 @@ TreeView::TreeView(void)
 	this->pAnchor = NULL;
 	this->bClickPending = false;
 	this->iTop = 0;
-	this->iRowHeight = UI_ROW_HEIGHT;
 	this->iWidth = 200;
 	this->iHeight = 200;
 	this->SetTabStop(true);
@@ -559,13 +558,13 @@ Rect TreeView::Inside(void)
 
 int TreeView::VisibleRows(void)
 {
-	const int iRows = this->Inside().iHeight / this->iRowHeight;
+	const int iRows = this->Inside().iHeight / Painter::RowHeight();
 	return (iRows > 0) ? iRows : 1;
 }
 
 void TreeView::Layout(void)
 {
-	const int iRows = (this->iHeight - 2) / this->iRowHeight;
+	const int iRows = (this->iHeight - 2) / Painter::RowHeight();
 	const int iCount = this->RowCount();
 	this->Bar.SetVisible(iCount > iRows);
 	this->Bar.SetBounds(this->iWidth - 1 - SCROLLBAR_SIZE, 1, SCROLLBAR_SIZE, this->iHeight - 2);
@@ -617,11 +616,11 @@ void TreeView::OnDragOver(int iX, int iY)
 {
 	//Near the top or the bottom it scrolls, one row for each move.
 	const Rect rInside = this->Inside();
-	if(iY < rInside.iY + this->iRowHeight / 2 && this->iTop > 0)
+	if(iY < rInside.iY + Painter::RowHeight() / 2 && this->iTop > 0)
 	{
 		this->EnsureVisible(this->NodeAtRow(this->iTop - 1));
 	}
-	else if(iY >= rInside.Bottom() - this->iRowHeight / 2)
+	else if(iY >= rInside.Bottom() - Painter::RowHeight() / 2)
 	{
 		TreeNode *pBelow = this->NodeAtRow(this->iTop + this->VisibleRows());
 		if(pBelow)
@@ -629,7 +628,7 @@ void TreeView::OnDragOver(int iX, int iY)
 			this->EnsureVisible(pBelow);
 		}
 	}
-	this->pDropNode = (iY >= rInside.iY) ? this->NodeAtRow(this->iTop + (iY - rInside.iY) / this->iRowHeight) : NULL;
+	this->pDropNode = (iY >= rInside.iY) ? this->NodeAtRow(this->iTop + (iY - rInside.iY) / Painter::RowHeight()) : NULL;
 }
 
 void TreeView::OnDragLeave(void)
@@ -647,10 +646,10 @@ void TreeView::OnPaint(Painter *pPainter)
 	const Rect rInside = this->Inside();
 	const bool bEnabled = this->Enabled();
 	int iY = rInside.iY;
-	for(TreeNode *pNode = this->NodeAtRow(this->iTop); pNode && iY < rInside.Bottom(); pNode = NextShown(pNode), iY += this->iRowHeight)
+	for(TreeNode *pNode = this->NodeAtRow(this->iTop); pNode && iY < rInside.Bottom(); pNode = NextShown(pNode), iY += Painter::RowHeight())
 	{
 		int iX = rInside.iX + 2 + pNode->Level() * INDENT;
-		const int iMiddle = iY + this->iRowHeight / 2;
+		const int iMiddle = iY + Painter::RowHeight() / 2;
 		if(pNode->HasChildren())
 		{
 			//A box with "+" or "-".
@@ -665,26 +664,26 @@ void TreeView::OnPaint(Painter *pPainter)
 		iX += GLYPH_WIDTH;
 		if(pNode->uIcon)
 		{
-			pPainter->DrawIcon(iX, iY + (this->iRowHeight - ICON_SIZE) / 2, pNode->uIcon);
+			pPainter->DrawIcon(iX, iY + (Painter::RowHeight() - ICON_SIZE) / 2, pNode->uIcon);
 			iX += ICON_SIZE + ICON_GAP;
 		}
 		const int iTextWidth = Painter::TextWidth(pNode->Text()) + 6;
 		uint uText = bEnabled ? this->ForeColor() : COLOR_GRAY_TEXT;
 		if(pNode->Selected())
 		{
-			pPainter->FillRect(iX - 3, iY, iTextWidth, this->iRowHeight, bFocused ? COLOR_SELECT : COLOR_SELECT_DIM);
+			pPainter->FillRect(iX - 3, iY, iTextWidth, Painter::RowHeight(), bFocused ? COLOR_SELECT : COLOR_SELECT_DIM);
 			uText = bFocused ? COLOR_SELECT_TEXT : uText;
 		}
 		else if(this->bMultiSelect && bFocused && pNode == this->pSelected)
 		{
-			pPainter->DrawRect(iX - 3, iY, iTextWidth, this->iRowHeight, COLOR_SELECT); //The current node.
+			pPainter->DrawRect(iX - 3, iY, iTextWidth, Painter::RowHeight(), COLOR_SELECT); //The current node.
 		}
 		if(pNode == this->pDropNode && this->DropShown())
 		{
-			pPainter->DrawRect(iX - 3, iY, iTextWidth, this->iRowHeight, COLOR_SELECT);
-			pPainter->DrawRect(iX - 2, iY + 1, iTextWidth - 2, this->iRowHeight - 2, COLOR_SELECT);
+			pPainter->DrawRect(iX - 3, iY, iTextWidth, Painter::RowHeight(), COLOR_SELECT);
+			pPainter->DrawRect(iX - 2, iY + 1, iTextWidth - 2, Painter::RowHeight() - 2, COLOR_SELECT);
 		}
-		pPainter->DrawText(iX, iY + (this->iRowHeight - LINE_HEIGHT) / 2, pNode->Text(), uText);
+		pPainter->DrawText(iX, iY + (Painter::RowHeight() - Painter::LineHeight()) / 2, pNode->Text(), uText);
 	}
 	pPainter->DrawRect(0, 0, this->iWidth, this->iHeight, bFocused ? COLOR_SELECT : COLOR_BORDER); //Over a cut off row.
 }
@@ -700,7 +699,7 @@ void TreeView::OnMouseDown(const MOUSEEVENT *pMouse)
 	{
 		return;
 	}
-	TreeNode *pNode = this->NodeAtRow(this->iTop + (pMouse->iY - rInside.iY) / this->iRowHeight);
+	TreeNode *pNode = this->NodeAtRow(this->iTop + (pMouse->iY - rInside.iY) / Painter::RowHeight());
 	if(!pNode)
 	{
 		return;
@@ -875,6 +874,12 @@ void TreeView::OnResize(void)
 	this->Layout();
 	this->EnsureVisible(this->pSelected);
 	Control::OnResize();
+}
+
+void TreeView::OnFontChanged(void)
+{
+	this->Layout();
+	Control::OnFontChanged();
 }
 
 void TreeView::OnGotFocus(void)

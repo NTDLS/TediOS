@@ -108,7 +108,7 @@ void ListView::SetCell(int iRow, int iColumn, const char *sText)
 	if(iRow >= 0 && iRow < this->iRows && iColumn >= 0 && iColumn < this->iColumns && CopyCell(this->pRows[iRow].sCells[iColumn], sText)
 		&& iRow >= this->iTop)
 	{
-		this->Invalidate(Rect(0, 1 + HEAD_HEIGHT + (iRow - this->iTop) * UI_ROW_HEIGHT, this->iWidth, UI_ROW_HEIGHT));
+		this->Invalidate(Rect(0, 1 + HEAD_HEIGHT + (iRow - this->iTop) * Painter::RowHeight(), this->iWidth, Painter::RowHeight()));
 	}
 }
 
@@ -191,7 +191,7 @@ void ListView::EnsureVisible(int iRow)
 
 int ListView::VisibleRows(void)
 {
-	const int iVisible = (this->iHeight - HEAD_HEIGHT - 2) / UI_ROW_HEIGHT;
+	const int iVisible = (this->iHeight - HEAD_HEIGHT - 2) / Painter::RowHeight();
 	return (iVisible > 0) ? iVisible : 1;
 }
 
@@ -241,7 +241,7 @@ void ListView::PaintHead(Painter *pPainter)
 	for(int iColumn = 0; iColumn < this->iColumns; iColumn++)
 	{
 		const int iWidth = this->ColumnWidth(iColumn);
-		this->PaintCell(pPainter, iX, 1 + (HEAD_HEIGHT - LINE_HEIGHT) / 2, iColumn, this->Columns[iColumn].sText, COLOR_TEXT);
+		this->PaintCell(pPainter, iX, 1 + (HEAD_HEIGHT - Painter::LineHeight()) / 2, iColumn, this->Columns[iColumn].sText, COLOR_TEXT);
 		if(iColumn == this->iSort)
 		{
 			//A small arrow at the top, in the middle of the column.
@@ -263,22 +263,22 @@ void ListView::OnPaint(Painter *pPainter)
 	const Rect rClip = pPainter->Clip();
 	const int iRight = this->iWidth - 1 - (this->Bar.Visible() ? SCROLLBAR_SIZE : 0);
 	int iY = 1 + HEAD_HEIGHT;
-	for(int iRow = this->iTop; iRow < this->iRows && iY < this->iHeight - 1; iRow++, iY += UI_ROW_HEIGHT)
+	for(int iRow = this->iTop; iRow < this->iRows && iY < this->iHeight - 1; iRow++, iY += Painter::RowHeight())
 	{
-		if(iY + UI_ROW_HEIGHT <= rClip.iY || iY >= rClip.Bottom())
+		if(iY + Painter::RowHeight() <= rClip.iY || iY >= rClip.Bottom())
 		{
 			continue;
 		}
 		uint uColor = this->Enabled() ? this->ForeColor() : COLOR_GRAY_TEXT;
 		if(iRow == this->iSelected)
 		{
-			pPainter->FillRect(1, iY, iRight - 1, UI_ROW_HEIGHT, bFocused ? COLOR_SELECT : COLOR_SELECT_DIM);
+			pPainter->FillRect(1, iY, iRight - 1, Painter::RowHeight(), bFocused ? COLOR_SELECT : COLOR_SELECT_DIM);
 			uColor = bFocused ? COLOR_SELECT_TEXT : uColor;
 		}
 		int iX = 1;
 		for(int iColumn = 0; iColumn < this->iColumns; iColumn++)
 		{
-			this->PaintCell(pPainter, iX, iY + (UI_ROW_HEIGHT - LINE_HEIGHT) / 2, iColumn, this->pRows[iRow].sCells[iColumn], uColor);
+			this->PaintCell(pPainter, iX, iY + (Painter::RowHeight() - Painter::LineHeight()) / 2, iColumn, this->pRows[iRow].sCells[iColumn], uColor);
 			iX += this->ColumnWidth(iColumn);
 		}
 	}
@@ -297,7 +297,7 @@ void ListView::OnMouseDown(const MOUSEEVENT *pMouse)
 	}
 	if(pMouse->iY > HEAD_HEIGHT)
 	{
-		const int iRow = this->iTop + (pMouse->iY - 1 - HEAD_HEIGHT) / UI_ROW_HEIGHT;
+		const int iRow = this->iTop + (pMouse->iY - 1 - HEAD_HEIGHT) / Painter::RowHeight();
 		this->bOnRow = iRow < this->iRows;
 		this->SetSelectedRow(this->bOnRow ? iRow : -1);
 		return;
@@ -372,6 +372,12 @@ void ListView::OnResize(void)
 {
 	this->Layout();
 	Control::OnResize();
+}
+
+void ListView::OnFontChanged(void)
+{
+	this->Layout();
+	Control::OnFontChanged();
 }
 
 void ListView::OnGotFocus(void)

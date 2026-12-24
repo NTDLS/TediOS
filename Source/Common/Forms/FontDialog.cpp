@@ -34,7 +34,7 @@ void FontSample::OnPaint(Painter *pPainter)
 {
 	static const char *gLines[] = { "AaBbYyZz 0123456789", "The quick brown fox (0O 1lI) {};" };
 	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_WINDOW);
-	const int iLine = this->pFont ? this->pFont->Height() : LINE_HEIGHT;
+	const int iLine = this->pFont ? this->pFont->Height() : Painter::LineHeight();
 	int iY = (this->iHeight - 2 * iLine) / 2;
 	iY = (iY < 4) ? 4 : iY;
 	for(int iText = 0; iText < 2; iText++, iY += iLine)
@@ -154,7 +154,7 @@ void FontDialog::LoadFonts(void)
 	this->Sizes.EnsureVisible(this->Sizes.SelectedIndex());
 }
 
-//Gets the font that the lists say, and displays the example with it. The font of the BIOS has one size.
+//Gets the font that the lists say, and displays the example with it. The font of the user has the size that it has.
 void FontDialog::ShowSelection(void)
 {
 	const int iFont = this->Fonts.SelectedIndex();
@@ -163,7 +163,7 @@ void FontDialog::ShowSelection(void)
 	this->Sizes.SetEnabled(pInfo != NULL);
 	this->Bold.SetEnabled(pInfo && pInfo->bHasBold);
 	this->pCurrent = pInfo ? Font::Get(pInfo->sName, (iSize >= 0) ? gSizes[iSize] : DEFAULT_SIZE, pInfo->bHasBold && this->Bold.Checked()) : NULL;
-	this->Sample.SetFont(this->pCurrent);
+	this->Sample.SetFont(this->pCurrent ? this->pCurrent : this->bFixedOnly ? Painter::FixedFont() : Painter::TextFont());
 }
 
 void FontDialog::OnChanged(Component *pSender)

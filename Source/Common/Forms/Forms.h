@@ -41,6 +41,7 @@
 #include "Button.h"
 #include "TextBox.h"
 #include "TextEditor.h"
+#include "TextFile.h"
 #include "Highlighter.h"
 #include "SyntaxEditor.h"
 #include "CheckBox.h"

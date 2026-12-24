@@ -151,7 +151,7 @@ void MainMenu::OnPaint(Painter *pPainter)
 			pPainter->FillRect(iLeft, 1, iWidth, this->iHeight - 2, COLOR_BUTTON_HOT);
 			pPainter->DrawRect(iLeft, 1, iWidth, this->iHeight - 2, COLOR_MENU_HOT);
 		}
-		pPainter->DrawMnemonic(iLeft + ITEM_PADDING, (this->iHeight - LINE_HEIGHT) / 2, this->sTexts[iIndex],
+		pPainter->DrawMnemonic(iLeft + ITEM_PADDING, (this->iHeight - Painter::LineHeight()) / 2, this->sTexts[iIndex],
 			bEnabled ? this->ForeColor() : COLOR_GRAY_TEXT);
 		iLeft += iWidth;
 	}

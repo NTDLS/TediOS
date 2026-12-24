@@ -62,8 +62,7 @@ TextEditor::TextEditor(void)
 	this->iWantedColumn = 0;
 	this->iLastEdit = LASTEDIT_OTHER;
 	this->pFont = NULL;
-	this->iCharWidth = CHAR_WIDTH;
-	this->iLineHeight = LINE_HEIGHT;
+	this->UseFont();
 	this->bReadOnly = false;
 	this->bOverwrite = false;
 	this->bLineNumbers = false;
@@ -173,12 +172,24 @@ bool TextEditor::SetFont(const Font *pFont)
 		return false;
 	}
 	this->pFont = pFont;
-	this->iCharWidth = pFont ? pFont->CharWidth(' ') : CHAR_WIDTH;
-	this->iLineHeight = pFont ? pFont->Height() : LINE_HEIGHT;
+	this->OnFontChanged();
+	return true;
+}
+
+//Its own font, or the one of the user.
+void TextEditor::UseFont(void)
+{
+	this->pDrawFont = this->pFont ? this->pFont : Painter::FixedFont();
+	this->iCharWidth = this->pDrawFont ? this->pDrawFont->CharWidth(' ') : CHAR_WIDTH;
+	this->iLineHeight = this->pDrawFont ? this->pDrawFont->Height() : LINE_HEIGHT;
+}
+
+void TextEditor::OnFontChanged(void)
+{
+	this->UseFont();
 	this->Layout();
 	this->ScrollToCursor();
-	this->Invalidate();
-	return true;
+	Control::OnFontChanged();
 }
 
 void TextEditor::SetLineNumbers(bool bShow)
@@ -315,7 +326,7 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 		char sNumber[16];
 		snprintf(sNumber, sizeof(sNumber), "%d", iLine + 1);
 		const int iX = 1 + this->iGutterWidth - TEXT_MARGIN - (int)strlen(sNumber) * this->iCharWidth;
-		pPainter->DrawText(this->pFont, iX, iY, sNumber, (iLine == this->Cursor.iLine) ? COLOR_TEXT : COLOR_GRAY_TEXT);
+		pPainter->DrawText(this->pDrawFont, iX, iY, sNumber, (iLine == this->Cursor.iLine) ? COLOR_TEXT : COLOR_GRAY_TEXT);
 	}
 
 	//The visible part of the line, with the tabs as spaces.
@@ -368,7 +379,7 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 	}
 	if(iSelected > 0 && bFocused)
 	{
-		pPainter->DrawText(this->pFont, this->rText.iX + iBefore * this->iCharWidth, iY, sVisible + iBefore, COLOR_SELECT_TEXT, iSelected);
+		pPainter->DrawText(this->pDrawFont, this->rText.iX + iBefore * this->iCharWidth, iY, sVisible + iBefore, COLOR_SELECT_TEXT, iSelected);
 	}
 	else if(iSelected > 0)
 	{
@@ -383,7 +394,7 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 
 void TextEditor::PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn)
 {
-	pPainter->DrawText(this->pFont, iX, iY, pText, this->Enabled() ? COLOR_TEXT : COLOR_GRAY_TEXT, iLength);
+	pPainter->DrawText(this->pDrawFont, iX, iY, pText, this->Enabled() ? COLOR_TEXT : COLOR_GRAY_TEXT, iLength);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

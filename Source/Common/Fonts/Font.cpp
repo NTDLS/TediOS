@@ -53,12 +53,14 @@ static double SquareRoot(double dValue)
 #define FONTS_DIRECTORY		"System\\Fonts"
 #define FONT_EXTENSION		".ttf"
 #define BOLD_ENDING			"_Bold"
+#define FALLBACK_FONT		"DejaVuSansMono"	//For the characters that a font does not have. It has all of code page 437.
 #define MAX_FONT_FILE		(16 * 1024 * 1024)
 #define MAX_GLYPH			1024	//Pixels. No character comes close to it.
 #define PIXELS_PER_INCH		96
 #define POINTS_PER_INCH		72
 #define TABLE_ENTRY_SIZE	16		//In the list of tables at the start of a font, after FIRST_TABLE bytes.
 #define FIRST_TABLE			12
+#define TABLE_HEAD			0x68656164	//"head"
 
 //The file of a font, which all its sizes use.
 typedef struct _tag_Font_Face {
@@ -67,6 +69,13 @@ typedef struct _tag_Font_Face {
 	stbtt_fontinfo Info;
 	struct _tag_Font_Face *pNext;
 } FONTFACE;
+
+//Where a character comes from: the font, or the one with the characters that it does not have.
+typedef struct _tag_Glyph_Source {
+	const stbtt_fontinfo *pInfo;
+	float fScaleX;
+	float fScaleY;
+} GLYPHSOURCE;
 
 //All zero at the start: no constructors.
 static Mutex FontsLock;
@@ -141,8 +150,25 @@ static bool PathOf(const char *sFile, char *sOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Whether every table is in the file. stb_truetype trusts the file, so one that was cut off would read past its end.
-static bool HasAllTables(const byte *pData, uint uSize)
+//The sum of a table, as the font has it in its list of tables.
+static uint ChecksumOf(byte *pTable, uint uLength)
+{
+	uint uSum = 0;
+	uint uByte = 0;
+	for(; uByte + 4 <= uLength; uByte += 4)
+	{
+		uSum += ttULONG(pTable + uByte);
+	}
+	for(uint uShift = 24; uByte < uLength; uByte++, uShift -= 8)
+	{
+		uSum += (uint)pTable[uByte] << uShift;
+	}
+	return uSum;
+}
+
+//Whether every table is in the file, without a change. stb_truetype trusts the file, so a damaged one would read past its end, and no
+//	window could be opened when it is the font of the user.
+static bool IsUndamaged(const byte *pData, uint uSize)
 {
 	if(uSize < FIRST_TABLE)
 	{
@@ -159,6 +185,12 @@ static bool HasAllTables(const byte *pData, uint uSize)
 		const uint uOffset = ttULONG(pEntry + 8);
 		const uint uLength = ttULONG(pEntry + 12);
 		if(uOffset > uSize || uLength > uSize - uOffset)
+		{
+			return false;
+		}
+		//Not of "head", which has a sum of the whole file: fonts, like Roboto, do not agree on how that one counts.
+		const bool bHead = (ttULONG(pEntry) == TABLE_HEAD);
+		if(!bHead && ChecksumOf((byte *)pData + uOffset, uLength) != ttULONG(pEntry + 4))
 		{
 			return false;
 		}
@@ -190,7 +222,7 @@ static FONTFACE *ReadFace(const char *sFile)
 	memset(pFace, 0, sizeof(FONTFACE));
 	strcpy(pFace->sFile, sFile);
 	pFace->pData = (byte *)malloc(uSize + 1);
-	if(!pFace->pData || Input.Read(pFace->pData, uSize) != uSize || !HasAllTables(pFace->pData, uSize)
+	if(!pFace->pData || Input.Read(pFace->pData, uSize) != uSize || !IsUndamaged(pFace->pData, uSize)
 		|| !stbtt_InitFont(&pFace->Info, pFace->pData, 0))
 	{
 		FreeFace(pFace);
@@ -239,6 +271,30 @@ static bool IsFixed(const stbtt_fontinfo *pInfo)
 {
 	const int iAdvance = AdvanceOf(pInfo, 'W');
 	return iAdvance > 0 && AdvanceOf(pInfo, 'i') == iAdvance && AdvanceOf(pInfo, '.') == iAdvance;
+}
+
+//In the font, 0 if it does not have the character. Character 0 is none.
+static int GlyphOf(const stbtt_fontinfo *pInfo, int iCharacter)
+{
+	const int iCodePoint = CodePoint(iCharacter);
+	return iCodePoint ? stbtt_FindGlyphIndex(pInfo, iCodePoint) : 0;
+}
+
+static bool HasAllCharacters(const stbtt_fontinfo *pInfo)
+{
+	for(int iCharacter = 1; iCharacter < FONT_CHARACTERS; iCharacter++)
+	{
+		if(GlyphOf(pInfo, iCharacter) == 0)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+static float ScaleOf(const stbtt_fontinfo *pInfo, int iSize)
+{
+	return stbtt_ScaleForMappingEmToPixels(pInfo, (float)(iSize * PIXELS_PER_INCH) / POINTS_PER_INCH);
 }
 
 //The name that the font has in its file. The name of the file when Get() would not find the font by it.
@@ -304,7 +360,15 @@ const Font *Font::Get(const char *sName, int iSize, bool bBold)
 	pFont->sName[FONT_MAX_NAME - 1] = '\0';
 	pFont->iSize = iSize;
 	pFont->bBold = bBold;
-	if(!pFont->Render(pFace))
+	//Only for as long as it is needed, when it is not used itself.
+	FONTFACE *pKept = FindFace(FALLBACK_FONT);
+	FONTFACE *pFallback = HasAllCharacters(&pFace->Info) ? NULL : pKept ? pKept : ReadFace(FALLBACK_FONT);
+	const bool bRendered = pFont->Render(&pFace->Info, pFallback ? &pFallback->Info : NULL);
+	if(pFallback && pFallback != pKept)
+	{
+		FreeFace(pFallback);
+	}
+	if(!bRendered)
 	{
 		delete pFont;
 		return NULL;
@@ -315,10 +379,12 @@ const Font *Font::Get(const char *sName, int iSize, bool bBold)
 }
 
 //Makes the pictures of all characters at once: after that nothing changes, so threads need no lock to draw.
-bool Font::Render(const void *pFace)
+//	pFallbackInfo is a font for the characters that it does not have, or NULL.
+bool Font::Render(const void *pFontInfo, const void *pFallbackInfo)
 {
-	const stbtt_fontinfo *pInfo = &((const FONTFACE *)pFace)->Info;
-	const float fScale = stbtt_ScaleForMappingEmToPixels(pInfo, (float)(this->iSize * PIXELS_PER_INCH) / POINTS_PER_INCH);
+	const stbtt_fontinfo *pInfo = (const stbtt_fontinfo *)pFontInfo;
+	const stbtt_fontinfo *pOther = (const stbtt_fontinfo *)pFallbackInfo;
+	const float fScale = ScaleOf(pInfo, this->iSize);
 	int iAscent;
 	int iDescent;	//Below the line, so it is negative.
 	int iGap;
@@ -339,20 +405,29 @@ bool Font::Render(const void *pFace)
 		fScaleX = (float)iFixedAdvance / iAdvance;
 	}
 
+	const float fOther = pOther ? ScaleOf(pOther, this->iSize) : 0.0f;
+	const int iOtherAdvance = pOther ? AdvanceOf(pOther, 'W') : 0;
+	const GLYPHSOURCE Own = { pInfo, fScaleX, fScale };
+	const GLYPHSOURCE Other = { pOther, (this->bFixedWidth && iOtherAdvance > 0) ? (float)iFixedAdvance / iOtherAdvance : fOther, fOther };
+
+	const GLYPHSOURCE *pSources[FONT_CHARACTERS];
 	int iGlyphs[FONT_CHARACTERS];
 	uint uTotal = 0;
 	for(int iCharacter = 0; iCharacter < FONT_CHARACTERS; iCharacter++)
 	{
-		const int iCodePoint = CodePoint(iCharacter);
-		const int iGlyph = iCodePoint ? stbtt_FindGlyphIndex(pInfo, iCodePoint) : 0;
+		int iGlyph = GlyphOf(pInfo, iCharacter);
+		const int iOtherGlyph = (iGlyph == 0 && pOther) ? GlyphOf(pOther, iCharacter) : 0;
+		const GLYPHSOURCE *pSource = iOtherGlyph ? &Other : &Own;
+		iGlyph = iOtherGlyph ? iOtherGlyph : iGlyph;
+		pSources[iCharacter] = pSource;
 		iGlyphs[iCharacter] = iGlyph;
 		int iAdvance;
 		int iBearing;
-		stbtt_GetGlyphHMetrics(pInfo, iGlyph, &iAdvance, &iBearing);
+		stbtt_GetGlyphHMetrics(pSource->pInfo, iGlyph, &iAdvance, &iBearing);
 
 		FONTGLYPH *pGlyph = &this->Glyphs[iCharacter];
 		memset(pGlyph, 0, sizeof(FONTGLYPH));
-		pGlyph->iAdvance = (short)(this->bFixedWidth ? iFixedAdvance : Round(iAdvance * fScale));
+		pGlyph->iAdvance = (short)(this->bFixedWidth ? iFixedAdvance : Round(iAdvance * pSource->fScaleX));
 		if(iGlyph == 0 && iCharacter < 32)
 		{
 			continue; //Not the box of a missing character: these are rarely meant to be seen.
@@ -361,7 +436,7 @@ bool Font::Render(const void *pFace)
 		int iTop;
 		int iRight;
 		int iBottom;
-		stbtt_GetGlyphBitmapBox(pInfo, iGlyph, fScaleX, fScale, &iLeft, &iTop, &iRight, &iBottom);
+		stbtt_GetGlyphBitmapBox(pSource->pInfo, iGlyph, pSource->fScaleX, pSource->fScaleY, &iLeft, &iTop, &iRight, &iBottom);
 		if(iRight - iLeft > MAX_GLYPH || iBottom - iTop > MAX_GLYPH || iLeft < -MAX_GLYPH || iTop < -MAX_GLYPH || iRight > MAX_GLYPH || iBottom > MAX_GLYPH)
 		{
 			continue; //The file is damaged.
@@ -385,7 +460,9 @@ bool Font::Render(const void *pFace)
 		FONTGLYPH *pGlyph = &this->Glyphs[iCharacter];
 		if(pGlyph->iWidth > 0 && pGlyph->iHeight > 0)
 		{
-			stbtt_MakeGlyphBitmap(pInfo, pNextPicture, pGlyph->iWidth, pGlyph->iHeight, pGlyph->iWidth, fScaleX, fScale, iGlyphs[iCharacter]);
+			const GLYPHSOURCE *pSource = pSources[iCharacter];
+			stbtt_MakeGlyphBitmap(pSource->pInfo, pNextPicture, pGlyph->iWidth, pGlyph->iHeight, pGlyph->iWidth, pSource->fScaleX, pSource->fScaleY,
+				iGlyphs[iCharacter]);
 			pGlyph->pAlpha = pNextPicture;
 			pNextPicture += pGlyph->iWidth * pGlyph->iHeight;
 		}

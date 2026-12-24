@@ -115,7 +115,7 @@ protected:
 				pPainter->FillRect(2, iY, this->iWidth - 4, ITEM_HEIGHT, COLOR_MENU_HOT);
 			}
 			const uint uColor = pItem->bEnabled ? COLOR_TEXT : COLOR_GRAY_TEXT;
-			const int iTextY = iY + (ITEM_HEIGHT - LINE_HEIGHT) / 2;
+			const int iTextY = iY + (ITEM_HEIGHT - Painter::LineHeight()) / 2;
 			if(pItem->pImage)
 			{
 				pPainter->DrawImage(Rect(5, iY + (ITEM_HEIGHT - 16) / 2, 16, 16), pItem->pImage, pItem->bEnabled ? 255 : 128);

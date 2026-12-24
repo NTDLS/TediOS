@@ -67,7 +67,8 @@ public:
 	bool Overwrite(void) { return this->bOverwrite; }
 	void SetLineNumbers(bool bShow);
 	bool LineNumbers(void) { return this->bLineNumbers; }
-	//One of System\Fonts, or NULL for the font of the BIOS. False if its characters do not all have the same width.
+	//One of System\Fonts. False if its characters do not all have the same width. NULL, as at first, is the font of the user if that one has
+	//	a fixed width, or else the one of the BIOS: see Painter::FixedFont().
 	bool SetFont(const Font *pFont);
 	const Font *TextFont(void) { return this->pFont; }
 
@@ -83,6 +84,7 @@ protected:
 	virtual void OnDoubleClick(void);
 	virtual bool OnKeyDown(const KEYPRESS *pKey);
 	virtual void OnResize(void);
+	virtual void OnFontChanged(void);
 	virtual void OnGotFocus(void);
 	virtual void OnLostFocus(void);
 
@@ -90,9 +92,11 @@ protected:
 	//	iScreenColumn is where that starts in the line, with the tabs.
 	virtual void PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn);
 	int CharWidth(void) { return this->iCharWidth; }
+	const Font *DrawFont(void) { return this->pDrawFont; }	//The one that the text has, NULL for the font of the BIOS.
 
 private:
 	void Layout(void);
+	void UseFont(void);
 	void OnScroll(Component *pSender);
 	void PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelStart, TEXTPOS SelEnd);
 
@@ -122,7 +126,8 @@ private:
 	ScrollBar HBar;
 
 	Rect rText;				//Where the text is, without the gutter and the scroll bars.
-	const Font *pFont;		//NULL for the font of the BIOS.
+	const Font *pFont;		//What SetFont() got.
+	const Font *pDrawFont;
 	int iCharWidth;
 	int iLineHeight;
 	int iGutterWidth;		//The line numbers, 0 when they are hidden.

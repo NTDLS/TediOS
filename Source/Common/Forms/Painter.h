@@ -8,8 +8,9 @@
         part that is being drawn again changes. Colors are 0x00RRGGBB, see RGB() and "../UI/Theme.h".
         Pictures are Images, see "../Imaging/Image.h": their pixels have an alpha, and are blended with what is
         there. Scaled ones take the nearest pixel of the picture, which keeps icons sharp.
-    The font is the one of the BIOS: every character is CHAR_WIDTH x LINE_HEIGHT pixels. DrawText() can also use a Font of System\Fonts,
-        see "../Fonts/Font.h".
+    Text has the font that the user chose in System\Preferences.yaml: measure it with TextWidth() and LineHeight(), characters can all have
+        another width. DrawText() can also use another Font of System\Fonts, see "../Fonts/Font.h", or NULL for the font of the BIOS: every
+        character of that one is CHAR_WIDTH x LINE_HEIGHT pixels.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -20,6 +21,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Of the font of the BIOS, not of the one that text has: see Painter::LineHeight().
 #define CHAR_WIDTH		GRAPHICS_FONT_WIDTH
 #define LINE_HEIGHT		GRAPHICS_FONT_HEIGHT
 
@@ -56,8 +58,19 @@ class Painter {
 public:
 	Painter(uint *pPixels, int iWidth, int iHeight);
 
-	static bool LoadFont(void);
-	static int TextWidth(const char *sText);	//Of the first line.
+	static bool LoadFont(void);		//The one of the BIOS.
+
+	//The font that the user chose for all windows, NULL for the one of the BIOS. FixedFont() is for text in columns: NULL too when the
+	//	characters of the font do not all have the same width.
+	static const Font *TextFont(void);
+	static const Font *FixedFont(void);
+	static bool UpdateTextFont(void);	//For the library: reads what the user chose, true if it is another one.
+
+	//In pixels, with that font. iScale is the one of DrawTextScaled().
+	static int TextWidth(const char *sText, int iScale = 1);	//Of the first line.
+	static int CharWidth(char cChar);
+	static int LineHeight(int iScale = 1);
+	static int RowHeight(void);			//Of a line in a list.
 
 	//For the library: where the control is, and the part of the window that may change. Both in the window.
 	void SetOrigin(int iX, int iY);
@@ -74,7 +87,7 @@ public:
 
 	//Text until the end of the line or iLength characters. Returns the width.
 	int DrawText(int iX, int iY, const char *sText, uint uColor, int iLength = -1);
-	//The same with another font, with smooth edges. NULL is the font of the BIOS.
+	//The same with another font. NULL is the font of the BIOS.
 	int DrawText(const Font *pFont, int iX, int iY, const char *sText, uint uColor, int iLength = -1);
 	//Ends with "..." when it is wider than iMaxWidth.
 	void DrawTextFit(int iX, int iY, const char *sText, uint uColor, int iMaxWidth);
@@ -93,8 +106,10 @@ public:
 	void BlendPixel(int iX, int iY, uint uColor, uint uAlpha);			//uAlpha 255 is all uColor.
 	void BlendRect(const Rect &rArea, uint uColor, uint uAlpha);		//Like a shadow, or a dimmed picture.
 
-	//Every pixel of the font becomes iScale x iScale pixels. Returns the width.
+	//Larger: iScale times the size, but not above FONT_MAX_SIZE. Returns the width.
 	int DrawTextScaled(int iX, int iY, const char *sText, uint uColor, int iScale);
+	//The same with the font of the BIOS: every pixel of it becomes iScale x iScale pixels.
+	int DrawBiosTextScaled(int iX, int iY, const char *sText, uint uColor, int iScale);
 	//ICON_*, ICON_SIZE pixels, or ICON_LARGE_SIZE for the large ones. They are icons of System\Icons (see
 	//	Imaging/Icons.h), or drawn here when that directory is not there. Icons::Get() has all the others.
 	void DrawIcon(int iX, int iY, uint uIcon);
@@ -109,6 +124,8 @@ public:
 	void DrawPixels(const Rect &rTarget, const uint *pPixels, int iWidth, int iHeight);
 
 private:
+	int DrawBiosText(int iX, int iY, const char *sText, uint uColor, int iLength);
+
 	uint *pPixels;
 	int iWidth;
 	int iHeight;

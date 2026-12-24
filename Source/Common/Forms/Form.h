@@ -97,6 +97,7 @@ protected:
 	virtual void OnClosed(void);
 	virtual void OnPaint(Painter *pPainter);
 	virtual void OnTextChanged(void);		//Also the title of the window.
+	virtual void OnFontChanged(void);		//Raises Resize: the application may place controls by the height of the text.
 	//For the owner of the desktop, like a taskbar: a window was created, closed, changed its title or state, or was
 	//activated. Every form of the application gets it. Desktop::List() tells what the windows are now.
 	virtual void OnDesktopChanged(uint uWindow);

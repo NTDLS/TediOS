@@ -58,7 +58,7 @@ public:
 	const char *SelectedText(void) { return this->ItemText(this->iSelected); }
 	void EnsureVisible(int iIndex);
 	void SetBorder(bool bBorder) { this->bBorder = bBorder; this->Layout(); }
-	int RowHeight(void) { return this->iRowHeight; }
+	int RowHeight(void) { return Painter::RowHeight(); }
 	int DropIndex(void) { return this->iDropIndex; }	//During DragOver and DragDrop: the item under the mouse, or -1.
 
 	void SetMultiSelect(bool bMulti);
@@ -81,6 +81,7 @@ protected:
 	virtual bool OnKeyDown(const KEYPRESS *pKey);
 	virtual void OnDoubleClick(void);
 	virtual void OnResize(void);
+	virtual void OnFontChanged(void);
 	virtual void OnGotFocus(void);
 	virtual void OnLostFocus(void);
 	virtual void OnDragOver(int iX, int iY);
@@ -102,7 +103,6 @@ private:
 	int iCapacity;
 	int iSelected;
 	int iTop;							//The first item that is displayed.
-	int iRowHeight;
 	bool bBorder;
 	bool bDragging;						//The left button is down: the selection follows the mouse.
 	int iDropIndex;

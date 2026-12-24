@@ -71,11 +71,11 @@ void CheckBox::OnPaint(Painter *pPainter)
 		}
 	}
 	const int iTextX = BOX_SIZE + TEXT_GAP;
-	const int iTextY = (this->iHeight - LINE_HEIGHT) / 2;
+	const int iTextY = (this->iHeight - Painter::LineHeight()) / 2;
 	pPainter->DrawTextFit(iTextX, iTextY, this->Text(), bEnabled ? this->ForeColor() : COLOR_GRAY_TEXT, this->iWidth - iTextX);
 	if(this->ShowsFocus())
 	{
-		pPainter->DrawFocusRect(iTextX - 2, iTextY - 1, Painter::TextWidth(this->Text()) + 4, LINE_HEIGHT + 2, COLOR_TEXT);
+		pPainter->DrawFocusRect(iTextX - 2, iTextY - 1, Painter::TextWidth(this->Text()) + 4, Painter::LineHeight() + 2, COLOR_TEXT);
 	}
 }
 
@@ -108,6 +108,12 @@ void CheckBox::OnMouseLeave(void)
 void CheckBox::OnMouseDown(const MOUSEEVENT *pMouse)
 {
 	this->Invalidate();
+}
+
+void CheckBox::OnFontChanged(void)
+{
+	this->Fit();
+	Control::OnFontChanged();
 }
 
 void CheckBox::OnTextChanged(void)

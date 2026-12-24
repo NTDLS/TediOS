@@ -46,8 +46,9 @@ namespace Application {
 	int DesktopWidth(void);
 	int DesktopHeight(void);
 	//What the user prefers in all applications. It is read again when a window of the application is activated. An application that
-	//	displays a clock can call Refresh() more often.
+	//	displays a clock can call RefreshPrefs() more often. That is quick when nothing changed, and draws everything again with another font.
 	Preferences *Prefs(void);
+	void RefreshPrefs(void);
 	Rect WorkArea(void);		//What a maximized form gets: the desktop without the taskbar.
 }
 
@@ -71,6 +72,7 @@ public:
 	static bool IsExiting(void);				//Application::Exit() was called.
 
 	static int Run(Form *pMainForm);
+	static void FontChanged(void);
 
 	static bool HandleOne(void);	//Draws, waits and handles one event. False when CTRL+C was pressed.
 	static void PaintAll(void);		//Draws what changed on every form.

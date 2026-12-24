@@ -47,6 +47,10 @@ public:
 	uint DoubleClickTime(void) const { return this->GetInt("doubleClickTime", 500, 100, 5000); }
 	int WheelLines(void) const { return this->GetInt("wheelLines", 3, 1, 100); }
 
+	//The font of the windows, one of System\Fonts, and its size in points. Any other name, like "System", is the font of the BIOS.
+	const char *FontName(void) const { return this->Get("font", "System"); }
+	int FontSize(void) const { return this->GetInt("fontSize", 10, 8, 12); }
+
 	//The minutes that the clock of the user is ahead of UTC, at a time in seconds since 1970 in UTC. With summer time.
 	int UtcOffset(uint uTime) const;
 

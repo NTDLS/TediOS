@@ -255,10 +255,10 @@ void GameView::DrawMessage(Painter *pPainter, const char *sTitle, const char *sT
 	const int iScale = 4;
 	const Rect rBox(0, this->iViewHeight / 2 - 80, this->iViewWidth, 130);
 	pPainter->BlendRect(rBox, RGB(0, 0, 0), 150);
-	const int iX = (this->iViewWidth - Painter::TextWidth(sTitle) * iScale) / 2;
+	const int iX = (this->iViewWidth - Painter::TextWidth(sTitle, iScale)) / 2;
 	pPainter->DrawTextScaled(iX + 3, rBox.iY + 17, sTitle, RGB(0, 0, 0), iScale);
 	pPainter->DrawTextScaled(iX, rBox.iY + 14, sTitle, RGB(255, 255, 255), iScale);
-	pPainter->DrawTextAligned(Rect(0, rBox.iY + 92, this->iViewWidth, LINE_HEIGHT), sText, RGB(220, 230, 210), TEXTALIGN_CENTER);
+	pPainter->DrawTextAligned(Rect(0, rBox.iY + 92, this->iViewWidth, Painter::LineHeight()), sText, RGB(220, 230, 210), TEXTALIGN_CENTER);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

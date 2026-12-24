@@ -12,6 +12,7 @@
     Fonts are never deleted: the same name, size and style give the same one again, so an application does not have to keep them. Any
         thread can use them.
     A character is a byte, with the characters of code page 437, like in the font of the BIOS.
+        Those that a font does not have come from DejaVu Sans Mono.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -60,7 +61,7 @@ public:
 private:
 	Font(void) { }
 	~Font(void) { }
-	bool Render(const void *pFace);
+	bool Render(const void *pFontInfo, const void *pFallbackInfo);
 
 	char sName[FONT_MAX_NAME];
 	int iSize;

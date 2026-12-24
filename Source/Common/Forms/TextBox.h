@@ -35,6 +35,7 @@ protected:
 	virtual void OnMouseMove(const MOUSEEVENT *pMouse);
 	virtual void OnTextChanged(void);
 	virtual void OnResize(void);
+	virtual void OnFontChanged(void);
 
 private:
 	void Replace(const char *sText, int iLength);	//Instead of the selection.
@@ -42,7 +43,7 @@ private:
 	void ScrollToCaret(void);
 	int CharAt(int iX);
 	int Length(void);
-	int VisibleChars(void);
+	int WidthOf(int iChar);				//Of one character, as it is displayed.
 
 	int iCaret;			//Before this character.
 	int iAnchor;		//The other end of the selection, iCaret if there is none.

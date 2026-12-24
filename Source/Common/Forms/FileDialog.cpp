@@ -86,7 +86,7 @@ FileDialog::FileDialog(bool bSave)
 	this->Up.SetBounds(140, 10, 56, 26);
 	this->Up.Click.Add(this, &FileDialog::OnUp);
 	this->Path.SetAutoSize(false);
-	this->Path.SetBounds(206, 16, CLIENT_WIDTH - 206 - MARGIN, LINE_HEIGHT);
+	this->Path.SetBounds(206, 16, CLIENT_WIDTH - 206 - MARGIN, Painter::LineHeight());
 	this->Path.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT);
 
 	this->Files.SetBounds(MARGIN, 44, CLIENT_WIDTH - 2 * MARGIN, 260);

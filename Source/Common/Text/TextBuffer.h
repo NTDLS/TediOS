@@ -1,15 +1,17 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _BROWSER_TEXTBUFFER_H_
-#define _BROWSER_TEXTBUFFER_H_
+#ifndef _TEXT_TEXTBUFFER_H_
+#define _TEXT_TEXTBUFFER_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     TextBuffer: text or bytes that grow, always with a null at the end.
-    Charset: the font of TediOS has the 256 characters of code page 437. The web uses UTF-8 and Windows-1252, so text is
-        converted when a page is read, with the closest character for what the font does not have.
+    Charset: the font of TediOS has the 256 characters of code page 437. The web and most text files use UTF-8 or Windows-1252,
+        so their text is converted before it is drawn, with the closest character for what the font does not have.
+
+    An application that uses it names the directory in its Build.bat: BuildApplication.bat "%~dp0" NAME Text
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Application/API.h"
+#include "../Application/API.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -53,6 +55,8 @@ namespace Charset {
 	uint NextUTF8(const char **ppText, const char *pEnd);
 	uint FromWindows(byte uByte);					//Windows-1252, which is also what pages mean with Latin-1.
 	uint FromFont(byte uByte);						//Code page 437 to Unicode.
+	//The character of "&...;" in HTML, and moves *ppText past it. 0 if it is not one: then the "&" is only a "&".
+	uint Entity(const char **ppText, const char *pTextEnd);
 	void AddForFont(TextBuffer *pOut, uint uCode);	//Unicode to code page 437, can be more than one character: "...".
 	void AddUTF8(TextBuffer *pOut, uint uCode);
 	void UTF8ToFont(TextBuffer *pOut, const char *sText);

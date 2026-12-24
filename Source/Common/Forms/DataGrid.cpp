@@ -64,12 +64,12 @@ DataGrid::~DataGrid(void)
 //How wide a text is in a cell, which has no more than CELL_CHARACTERS of it.
 static int CellWidth(const char *sText)
 {
-	int iLength = 0;
-	while(sText[iLength] && iLength < CELL_CHARACTERS)
+	int iWidth = 2 * CELL_LEFT;
+	for(int iChar = 0; sText[iChar] && iChar < CELL_CHARACTERS; iChar++)
 	{
-		iLength++;
+		iWidth += Painter::CharWidth(((byte)sText[iChar] < ' ') ? ' ' : sText[iChar]);
 	}
-	return iLength * CHAR_WIDTH + 2 * CELL_LEFT;
+	return iWidth;
 }
 
 //The room for the largest number in the column at the left.
@@ -147,7 +147,7 @@ int DataGrid::TotalWidth(void)
 
 int DataGrid::VisibleRows(void)
 {
-	const int iVisible = (this->iHeight - 2 - HEAD_HEIGHT - (this->HBar.Visible() ? SCROLLBAR_SIZE : 0)) / UI_ROW_HEIGHT;
+	const int iVisible = (this->iHeight - 2 - HEAD_HEIGHT - (this->HBar.Visible() ? SCROLLBAR_SIZE : 0)) / Painter::RowHeight();
 	return (iVisible > 0) ? iVisible : 1;
 }
 
@@ -311,10 +311,10 @@ void DataGrid::PaintCell(Painter *pPainter, int iX, int iY, int iWidth, const ch
 	}
 	sLine[iLength] = '\0';
 	const int iRoom = iWidth - 2 * CELL_LEFT;
-	const int iText = iLength * CHAR_WIDTH;
-	if(iText > iRoom && iRoom < 4 * CHAR_WIDTH)
+	const int iText = Painter::TextWidth(sLine);
+	if(iText > iRoom && iRoom < Painter::TextWidth("0..."))
 	{
-		pPainter->DrawText(iX + CELL_LEFT, iY, "...", uColor, iRoom / CHAR_WIDTH); //No part of the text, that could look like another number.
+		pPainter->DrawText(iX + CELL_LEFT, iY, "...", uColor, (iRoom > 0) ? iRoom / Painter::CharWidth('.') : 0); //No part of the text, that could look like another number.
 		return;
 	}
 	pPainter->DrawTextFit(iX + CELL_LEFT + ((bRight && iText < iRoom) ? iRoom - iText : 0), iY, sLine, uColor, iRoom);
@@ -331,7 +331,7 @@ void DataGrid::PaintHead(Painter *pPainter, int iRight)
 		{
 			continue;
 		}
-		this->PaintCell(pPainter, iX, 1 + (HEAD_HEIGHT - LINE_HEIGHT) / 2, iWidth, this->pSource->ColumnName(iColumn), COLOR_TEXT,
+		this->PaintCell(pPainter, iX, 1 + (HEAD_HEIGHT - Painter::LineHeight()) / 2, iWidth, this->pSource->ColumnName(iColumn), COLOR_TEXT,
 			this->pSource->IsRight(iColumn));
 		if(iColumn == this->iSort)
 		{
@@ -350,7 +350,7 @@ void DataGrid::PaintHead(Painter *pPainter, int iRight)
 void DataGrid::PaintRow(Painter *pPainter, int iRow, int iY, int iRight)
 {
 	const bool bFocused = this->ShowsFocus();
-	const int iText = iY + (UI_ROW_HEIGHT - LINE_HEIGHT) / 2;
+	const int iText = iY + (Painter::RowHeight() - Painter::LineHeight()) / 2;
 	int iX = this->ColumnLeft(0);
 	for(int iColumn = 0; iColumn < this->iColumns && iX < iRight; iX += this->pWidths[iColumn], iColumn++)
 	{
@@ -363,17 +363,17 @@ void DataGrid::PaintRow(Painter *pPainter, int iRow, int iY, int iRight)
 		if(iRow == this->iRow)
 		{
 			const bool bCell = bFocused && iColumn == this->iColumn;
-			pPainter->FillRect(iX, iY, iWidth, UI_ROW_HEIGHT, bCell ? COLOR_SELECT : COLOR_SELECT_DIM);
+			pPainter->FillRect(iX, iY, iWidth, Painter::RowHeight(), bCell ? COLOR_SELECT : COLOR_SELECT_DIM);
 			uColor = bCell ? COLOR_SELECT_TEXT : uColor;
 		}
 		this->PaintCell(pPainter, iX, iText, iWidth, this->pSource->CellText(iRow, iColumn), uColor, this->pSource->IsRight(iColumn));
-		pPainter->FillRect(iX + iWidth - 1, iY, 1, UI_ROW_HEIGHT, COLOR_HEADER);
+		pPainter->FillRect(iX + iWidth - 1, iY, 1, Painter::RowHeight(), COLOR_HEADER);
 	}
-	pPainter->FillRect(this->iNumbers + 1, iY + UI_ROW_HEIGHT - 1, ((iX < iRight) ? iX : iRight) - this->iNumbers - 1, 1, COLOR_HEADER);
+	pPainter->FillRect(this->iNumbers + 1, iY + Painter::RowHeight() - 1, ((iX < iRight) ? iX : iRight) - this->iNumbers - 1, 1, COLOR_HEADER);
 
 	char sNumber[16];
 	snprintf(sNumber, sizeof(sNumber), "%d", this->iFirst + iRow);
-	pPainter->FillRect(1, iY, this->iNumbers, UI_ROW_HEIGHT, COLOR_FACE);
+	pPainter->FillRect(1, iY, this->iNumbers, Painter::RowHeight(), COLOR_FACE);
 	this->PaintCell(pPainter, 1, iText, this->iNumbers, sNumber, COLOR_GRAY_TEXT, true);
 }
 
@@ -385,9 +385,9 @@ void DataGrid::OnPaint(Painter *pPainter)
 	if(this->pSource)
 	{
 		int iY = 1 + HEAD_HEIGHT;
-		for(int iRow = this->iTop; iRow < this->iRows && iY < this->iHeight - 1; iRow++, iY += UI_ROW_HEIGHT)
+		for(int iRow = this->iTop; iRow < this->iRows && iY < this->iHeight - 1; iRow++, iY += Painter::RowHeight())
 		{
-			if(iY + UI_ROW_HEIGHT > rClip.iY && iY < rClip.Bottom())
+			if(iY + Painter::RowHeight() > rClip.iY && iY < rClip.Bottom())
 			{
 				this->PaintRow(pPainter, iRow, iY, iRight);
 			}
@@ -412,7 +412,7 @@ void DataGrid::OnMouseDown(const MOUSEEVENT *pMouse)
 	}
 	if(pMouse->iY > HEAD_HEIGHT)
 	{
-		const int iRow = this->iTop + (pMouse->iY - 1 - HEAD_HEIGHT) / UI_ROW_HEIGHT;
+		const int iRow = this->iTop + (pMouse->iY - 1 - HEAD_HEIGHT) / Painter::RowHeight();
 		const int iColumn = (pMouse->iX <= this->iNumbers) ? this->iColumn : this->ColumnAt(pMouse->iX);
 		if(iRow < this->iRows && iColumn >= 0)
 		{
@@ -527,6 +527,13 @@ void DataGrid::OnResize(void)
 {
 	this->Layout();
 	Control::OnResize();
+}
+
+void DataGrid::OnFontChanged(void)
+{
+	this->iNumbers = NumbersWidth((this->iFirst > 1) ? this->iFirst + this->iRows : this->iRows);
+	this->Layout();
+	Control::OnFontChanged();
 }
 
 void DataGrid::OnGotFocus(void)

@@ -72,7 +72,7 @@ void StatusBar::OnPaint(Painter *pPainter)
 {
 	Control::OnPaint(pPainter);
 	pPainter->FillRect(0, 0, this->iWidth, 1, COLOR_BORDER);
-	const int iTextY = (this->iHeight - LINE_HEIGHT) / 2 + 1;
+	const int iTextY = (this->iHeight - Painter::LineHeight()) / 2 + 1;
 	int iRight = this->iWidth - 4;
 	for(int iPanel = this->iPanelCount - 1; iPanel >= 0; iPanel--)
 	{

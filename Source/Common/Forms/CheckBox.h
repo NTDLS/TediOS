@@ -30,6 +30,7 @@ protected:
 	virtual void OnMouseLeave(void);
 	virtual void OnMouseDown(const MOUSEEVENT *pMouse);
 	virtual void OnTextChanged(void);
+	virtual void OnFontChanged(void);
 
 private:
 	void Fit(void);
