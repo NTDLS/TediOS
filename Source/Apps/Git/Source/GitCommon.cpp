@@ -370,6 +370,14 @@ IdTable::~IdTable(void)
 	free(this->pSlots);
 }
 
+void IdTable::Clear(void)
+{
+	this->Ids.Cut(0);
+	free(this->pSlots);
+	this->pSlots = NULL;
+	this->uSlots = 0;
+}
+
 //Where the id is, or the free place where it belongs. An id is a hash already.
 uint IdTable::Slot(const OBJECTID *pId) const
 {

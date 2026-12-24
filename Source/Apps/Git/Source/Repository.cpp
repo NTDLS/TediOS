@@ -19,6 +19,15 @@ Repository::Repository(void)
 {
 	this->sRoot[0] = '\0';
 	this->sGit[0] = '\0';
+	this->bBare = false;
+}
+
+//Is this what a .git directory looks like?
+static bool IsGitDirectory(const char *sDirectory)
+{
+	char sPath[APPLICATION_MAX_PATH];
+	return JoinPath(sPath, sDirectory, "HEAD") && FileExists(sPath) && JoinPath(sPath, sDirectory, "objects") && DirectoryExists(sPath)
+		&& JoinPath(sPath, sDirectory, "refs") && DirectoryExists(sPath);
 }
 
 bool Repository::Find(void)
@@ -27,7 +36,7 @@ bool Repository::Find(void)
 	snprintf(sPath, sizeof(sPath), "%s", GetCurrentDirectory());
 	while(sPath[0])
 	{
-		if(JoinPath(sTry, sPath, ".git\\HEAD") && FileExists(sTry))
+		if((JoinPath(sTry, sPath, ".git") && IsGitDirectory(sTry)) || IsGitDirectory(sPath))
 		{
 			return this->Open(sPath);
 		}
@@ -45,7 +54,20 @@ bool Repository::Open(const char *sDirectory)
 {
 	char sPath[APPLICATION_MAX_PATH];
 	snprintf(this->sRoot, sizeof(this->sRoot), "%s", sDirectory);
-	if(!JoinPath(this->sGit, sDirectory, ".git") || !this->GitPath("config", sPath) || !this->Config.Load(sPath))
+	if(!JoinPath(this->sGit, sDirectory, ".git"))
+	{
+		return false;
+	}
+	this->bBare = !IsGitDirectory(this->sGit);
+	if(this->bBare)
+	{
+		snprintf(this->sGit, sizeof(this->sGit), "%s", sDirectory);
+		if(!IsGitDirectory(this->sGit))
+		{
+			return Fail("There is no Git repository in %s.", sDirectory);
+		}
+	}
+	if(!this->GitPath("config", sPath) || !this->Config.Load(sPath))
 	{
 		return false;
 	}
@@ -58,16 +80,19 @@ bool Repository::Open(const char *sDirectory)
 	return this->GitPath("objects", sPath) && this->Objects.Open(sPath);
 }
 
-bool Repository::Create(const char *sRoot, const char *sBranch)
+bool Repository::Create(const char *sRoot, const char *sBranch, bool bBare)
 {
 	static const char *const sDirectories[] = { "objects\\pack", "objects\\info", "refs\\heads", "refs\\tags", "info" };
-	static const char sConfig[] = "[core]\n\trepositoryformatversion = 0\n\tfilemode = false\n\tbare = false\n\tsymlinks = false\n\tignorecase = true\n";
+	static const char sConfig[] = "[core]\n\trepositoryformatversion = 0\n\tfilemode = false\n\tsymlinks = false\n\tignorecase = true\n";
 	static const char sExclude[] = "# Files that Git ignores, only in this repository. Like .gitignore.\n";
 	char sGit[APPLICATION_MAX_PATH], sPath[APPLICATION_MAX_PATH], sHead[REF_MAX_NAME + 32];
-	if(!JoinPath(sGit, sRoot, ".git"))
+	ByteBuffer Settings;
+	if(!JoinPath(sGit, sRoot, bBare ? "" : ".git"))
 	{
 		return false;
 	}
+	Settings.AddText(sConfig);
+	Settings.AddFormat("\tbare = %s\n", bBare ? "true" : "false");
 	for(uint uIndex = 0; uIndex < sizeof(sDirectories) / sizeof(sDirectories[0]); uIndex++)
 	{
 		if(!JoinPath(sPath, sGit, sDirectories[uIndex]) || !MakeDirectories(sPath))
@@ -76,7 +101,7 @@ bool Repository::Create(const char *sRoot, const char *sBranch)
 		}
 	}
 	snprintf(sHead, sizeof(sHead), "ref: " REF_HEADS "%s\n", sBranch);
-	return JoinPath(sPath, sGit, "config") && SaveFile(sPath, sConfig, sizeof(sConfig) - 1)
+	return JoinPath(sPath, sGit, "config") && SaveFile(sPath, Settings.Data(), Settings.Size())
 		&& JoinPath(sPath, sGit, "info\\exclude") && SaveFile(sPath, sExclude, sizeof(sExclude) - 1)
 		&& JoinPath(sPath, sGit, "HEAD") && SaveFile(sPath, sHead, strlen(sHead));	//Last: this makes it a repository.
 }
@@ -114,6 +139,11 @@ bool Repository::SaveShallow(const IdTable *pNew)
 	for(uint uId = 0; uId < pNew->Count(); uId++)
 	{
 		Text.AddFormat("%s\n", FormatId((*pNew)[uId], sId));
+	}
+	this->Shallow.Clear();
+	for(uint uId = 0; uId < pNew->Count(); uId++)
+	{
+		this->Shallow.Add((*pNew)[uId]);
 	}
 	if(!Text.Size())
 	{

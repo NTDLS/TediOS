@@ -234,6 +234,7 @@ public:
 	int Find(const OBJECTID *pId) const;	//Its number, -1 if it is not there.
 	uint Add(const OBJECTID *pId);			//Its number, also when it was there.
 	bool Has(const OBJECTID *pId) const { return this->Find(pId) >= 0; }
+	void Clear(void);
 	uint Count(void) const { return this->Ids.Count(); }
 	const OBJECTID *operator[](uint uIndex) const { return &this->Ids[uIndex]; }
 
