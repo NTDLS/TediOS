@@ -1,0 +1,32 @@
+# GMP, MPFR and MPC: calculating with numbers of any size, for GCC. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+separate
+archive
+uses Newlib
+
+user-include Include
+user-include Original\mpfr\src
+user-include Original\mpc\src
+
+# Without it, the linker on the PC fails with "failed to convert GOTPCREL relocation". That of TediOS does not, see Binutils/README.txt.
+option -Wa,-mrelax-relocations=no
+
+option -DHAVE_CONFIG_H
+# There is no assembly for this ABI in here.
+option -DNO_ASM
+option -w
+
+# The files of mpn that are compiled in another way for each operation are in Generated.
+sources Original\gmp -D__GMP_WITHIN_GMP -IGmp\Generated\gmp
+sources Original\gmp\mpf -D__GMP_WITHIN_GMP -IGmp\Generated\gmp -IGmp\Original\gmp
+sources Original\gmp\mpq -D__GMP_WITHIN_GMP -IGmp\Generated\gmp -IGmp\Original\gmp
+sources Original\gmp\printf -D__GMP_WITHIN_GMP -IGmp\Generated\gmp -IGmp\Original\gmp
+sources Original\gmp\mpz -D__GMP_WITHIN_GMP -IGmp\Generated\gmp -IGmp\Original\gmp
+sources Original\gmp\mpn\generic -D__GMP_WITHIN_GMP -IGmp\Generated\gmp -IGmp\Original\gmp
+sources Generated\mpn -D__GMP_WITHIN_GMP -IGmp\Generated\gmp -IGmp\Original\gmp
+sources Original\mpfr\src -IGmp\Generated\mpfr
+sources Original\mpc\src -IGmp\Generated\mpc
+
+# Another one includes these.
+exclude Original\gmp\mpn\generic\popham.c
+exclude Original\mpfr\src\jyn_asympt.c
+exclude Original\mpfr\src\round_raw_generic.c
