@@ -70,6 +70,7 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 | `CRuntime` | The C functions and headers that `.c` files from others need | [CRuntime](../Libraries/CRuntime.md) |
 | `Newlib` | The whole C library, for applications from others. `Original` is newlib, the rest connects it with TediOS | [Newlib](../Libraries/Newlib.md) |
 | `Binutils` | What the GNU assembler and linker share. `Original` is from others | [Binutils](../Libraries/Binutils.md) |
+| `TccRuntime` | The functions that code of `tcc` calls. `Original` is from others, unchanged | [TinyCC](../Libraries/TinyCC.md) |
 | `Game` | What games need | [Game](../Libraries/Game.md) |
 | `Game3D` | 3D objects | [Game3D](../Libraries/Game3D.md) |
 | `Cards` | Card games for one player | [Cards](../Libraries/Cards.md) |

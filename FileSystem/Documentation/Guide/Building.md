@@ -77,7 +77,8 @@ the next build.
 | `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all applications share](../API/Preferences.md) |
 | `System\Network.yaml` | `\System\Network.yaml` | [Where the system gets its address](Network.md) |
 | `System\TrustedRoots.pem` | `\System\TrustedRoots.pem` | [Who may sign certificates](../Libraries/Tls.md#the-trusted-roots) |
-| `System\Development` | `\System\Development` | What [`ld` in TediOS](../Libraries/Binutils.md) needs to link an application. Built, not in git |
+| `System\Development` | `\System\Development` | What [`ld`](../Libraries/Binutils.md) and [`tcc`](../Libraries/TinyCC.md) in TediOS need to link an application, and the headers of `tcc`. Built, not in git |
+| `System\Include` | `\System\Include` | The headers of [Newlib](../Libraries/Newlib.md), for `tcc` in TediOS. Built, not in git |
 | `System\Startup.sh` | `\System\Startup.sh` | [What runs at the start](Shell.md#startupsh) |
 | `AppData` | `\AppData` | What applications start with, like the [shortcuts of Desktop](Desktop.md) |
 
@@ -149,7 +150,7 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
 | `-finline` | Only for files with `#pragma GCC optimize`. Without it, they still call every small function |
-| `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite, Mbed TLS, newlib and binutils. They find the headers of [CRuntime](../Libraries/CRuntime.md), or those of [Newlib](../Libraries/Newlib.md) if they use that |
+| `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite, Mbed TLS, newlib, binutils and TinyCC. They find the headers of [CRuntime](../Libraries/CRuntime.md), or those of [Newlib](../Libraries/Newlib.md) if they use that |
 | `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the applications |
 | `LIBRARY_FLAGS` | Only for applications and libraries. `-fpie`: code that works at every address, because the kernel decides where a library goes. `-fno-plt -mno-direct-extern-access`: what is in a library is found through a [table](../Kernel/Libraries.md) |
 | `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the applications |

@@ -39,6 +39,12 @@ SECTIONS
     KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*))) KEEP(*(.init_array .ctors .ctors.*))
     HIDDEN(__init_array_end = .);
   }
+  /* Functions that are called at the end, in the same applications. */
+  .fini_array : {
+    HIDDEN(__fini_array_start = .);
+    KEEP(*(SORT_BY_INIT_PRIORITY(.fini_array.*))) KEEP(*(.fini_array .dtors .dtors.*))
+    HIDDEN(__fini_array_end = .);
+  }
   .bss : { *(.bss .bss.* .gnu.linkonce.b.*) *(COMMON) }
   /DISCARD/ : { *(.comment) *(.note.*) *(.eh_frame*) }
 }

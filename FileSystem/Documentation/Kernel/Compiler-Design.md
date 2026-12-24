@@ -60,7 +60,7 @@ Each step is useful by itself, and can be tested before the next one.
 1. **Done: [newlib](../Libraries/Newlib.md)** as a library for code from others, with its functions of the system, and constructors of global objects. `clibtest` tests it.
 2. **Done: [`as` and `ld`](../Libraries/Binutils.md)** of binutils. TediOS can build an application from assembly: [applications and libraries](Libraries.md) are ELF files, so what `ld`
    writes can run at once. The result is the same as on Windows.
-3. **TinyCC** as `tcc`: C in TediOS. Small enough to find the mistakes of the first two steps with it.
+3. **Done: [TinyCC](../Libraries/TinyCC.md)** as `tcc`: C in TediOS. It compiles itself and SQLite. It found that functions with the attribute `destructor` never ran.
 4. **`cc1` and `cc1plus`**, and `cc`, an application that runs the parts for `cc hello.cpp`. The headers of TediOS and of GCC go in `\System\Include`.
    This is the large step.
 5. **A build application** that does what `ApplicationBuilder` does for a directory, on all CPUs. Then TediOS builds its applications, its libraries and its kernel.

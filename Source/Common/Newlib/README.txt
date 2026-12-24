@@ -17,6 +17,7 @@ Not there, because TediOS has it or can not have it:
 Ours:
   Library.txt       Tells the build where the files are, and which ones are only included by others.
   Include           newlib.h, which its configure would make, and headers that add to those of newlib. They come before them.
+                    Some are for tcc, which newlib takes for a very old compiler: sys/cdefs.h, machine/_default_types.h, math.h.
   Platform.h        For the files below: the headers of newlib and of TediOS together.
   Files.cpp         open(), read(), write() and the others with a file number.
   Directories.cpp   stat(), rename(), opendir() and the others with a path.

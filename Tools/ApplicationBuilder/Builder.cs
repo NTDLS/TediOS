@@ -25,6 +25,7 @@ namespace ApplicationBuilder
         private readonly string _versionsDirectory;
         private readonly string _developmentDirectory;
         private readonly List<string> _noteObjects = [];
+        private readonly List<CopiedDirectory> _copiedDirectories = [];
         private readonly List<Library> _libraries = [];
         private readonly Dictionary<string, Job> _compile = new(StringComparer.OrdinalIgnoreCase);      //By the path of the object.
         private readonly List<Job> _assemble = [];
@@ -122,6 +123,7 @@ namespace ApplicationBuilder
             {
                 File.Copy(path, Path.Combine(_developmentDirectory, GetDevelopmentName(path)), true);
             }
+            CopyDirectories();
             string start = $"{_applicationTools.LinkerOptions} -e start {SharedOptions} -rpath-link {libraries}\n-T {directory}/{Path.GetFileName(LinkerScript)}\n"
                 + string.Concat(_noteObjects.Append(StartObject).Select(path => $"{directory}/{GetDevelopmentName(path)}\n"));
             string system = $"{libraries}/{Library.SystemName}{Library.Extension}\n";
@@ -130,6 +132,24 @@ namespace ApplicationBuilder
             {
                 string objects = string.Concat(library.UserObjects.Select(path => $"{directory}/{GetDevelopmentName(path)}\n"));
                 File.WriteAllText(Path.Combine(_developmentDirectory, "Main.rsp"), $"{start}{objects}{libraries}/{cLibrary}{Library.Extension}\n{system}");
+            }
+        }
+
+        /// <summary>What Library.txt and Application.txt copy, like the headers for a compiler in TediOS.</summary>
+        private void CopyDirectories()
+        {
+            var copied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var directory in _copiedDirectories)
+            {
+                foreach (string path in Directory.GetFiles(directory.Source, "*", SearchOption.AllDirectories))
+                {
+                    string target = Path.Combine(_systemDirectory, directory.Target, Path.GetRelativePath(directory.Source, path));
+                    if (copied.Add(target))
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                        File.Copy(path, target, true);
+                    }
+                }
             }
         }
 
@@ -168,6 +188,7 @@ namespace ApplicationBuilder
             {
                 string name = Path.GetFileName(path);
                 var file = SourcesFile.ForLibrary(_commonDirectory, name);
+                _copiedDirectories.AddRange(file.CopiedDirectories);
                 var library = new Library
                 {
                     Name = name.ToUpperInvariant(),
@@ -332,6 +353,7 @@ namespace ApplicationBuilder
                 string apps = Path.GetDirectoryName(target.Directory)!;
                 target.Objects.AddRange(GetUserObjects(target));
                 var file = SourcesFile.ForApplication(apps, Path.GetFileName(target.Directory));
+                _copiedDirectories.AddRange(file.CopiedDirectories);
                 string options = file.CompilerOptions + GetCLibraryOptions(target.Libraries);
                 var objects = AddSources(_applicationTools, apps, Path.GetRelativePath(apps, target.SourceDirectory), directory, options);
                 foreach (var source in file.SourceDirectories)

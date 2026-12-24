@@ -29,7 +29,7 @@ Its `Build.bat` names the library:
 CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Newlib
 ```
 
-`clibtest` tests it, see [Source\Apps\CLibTest](../Guide/Applications.md).
+`clibtest` tests it, see [Source\Apps\CLibTest](../Guide/Applications.md). In TediOS, [`tcc`](TinyCC.md) compiles for it: its headers are in `\System\Include`.
 
 ## Which C library
 
@@ -55,7 +55,8 @@ The code of TediOS uses neither, it has the [API](../API/README.md).
 - `setlocale()` with `C.UTF-8`, and `wchar_t`.
 - `errno`, `strtok()` and the like for each thread. The threads come from [TediOS](../API/Threads.md).
 - `malloc()` with the heap of TediOS, so C and C++ code can free what the other allocated. `posix_memalign()` too.
-- C++ without exceptions and without the C++ library. The constructors of global objects run before `main()`.
+- C++ without exceptions and without the C++ library. The constructors of global objects run before `main()`, and the destructors at the end.
+- The attributes `constructor` and `destructor` for functions, in C too.
 
 ## How TediOS does it
 

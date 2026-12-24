@@ -1,7 +1,7 @@
 # Binutils
 
 The assembler `as` and the linker `ld` of [GNU binutils](https://www.gnu.org/software/binutils/) 2.45, the same version that builds TediOS on the PC. They make
-applications inside of TediOS, for now from assembly. There is no C compiler yet: see [the plan](../Kernel/Compiler-Design.md).
+applications inside of TediOS, from assembly and from the object files of the C compiler, [`tcc`](TinyCC.md).
 
 ## An application in assembly
 
@@ -69,6 +69,6 @@ another way, with the same meaning. `as` decides that at the end of a block of i
 
 - Plugins, `zstd` and the CTF debug format.
 - `--error-handling-script` of `ld`, which starts another process.
-- The other applications of binutils, like `objdump`, `readelf` and `ar`.
+- The other applications of binutils, like `objdump` and `readelf`. [`tcc -ar`](TinyCC.md) makes archives.
 
 The license is GPL 3, see `Source/Common/Binutils/Original/COPYING3`. It does not apply to what `as` and `ld` make.

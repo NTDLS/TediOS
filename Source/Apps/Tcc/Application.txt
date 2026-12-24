@@ -1,0 +1,14 @@
+# See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+sources Original
+
+# tcc.c includes it.
+exclude Original\tcctools.c
+
+include Source
+include Original
+
+# Each file is compiled on its own.
+define ONE_SOURCE=0
+
+# The headers that a compiler has itself.
+copy Original\include System\Development\Tcc

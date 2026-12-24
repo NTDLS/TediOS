@@ -8,6 +8,8 @@ namespace ApplicationBuilder
     ///     exclude Original\library\a.c   Does not compile that file: another one includes it.
     ///     include Original\include       Where #include looks, in this order.
     ///     define NAME=value              A macro.
+    ///     copy Original\include System\X  What is in it also goes to that directory of TediOS, except files that an
+    ///                                    earlier line has put there.
     /// Only for a library that applications have to name, like a C library that they can use instead of CRuntime:
     ///     separate                       Only what names it uses it: its functions have the same names as those of CRuntime.
     ///     user-include Include           Where #include looks in the applications that use it. Also in the library itself.
@@ -34,6 +36,8 @@ namespace ApplicationBuilder
 
         /// <summary>From the base directory.</summary>
         public HashSet<string> ExcludedFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public List<CopiedDirectory> CopiedDirectories { get; } = [];
 
         public bool IsSeparate { get; private set; }
 
@@ -102,6 +106,11 @@ namespace ApplicationBuilder
                 case "define":
                     CompilerOptions += $" \"-D{value.Replace("\"", "\\\"")}\"";
                     break;
+                case "copy":
+                    string[] directories = value.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    CopiedDirectories.Add(new CopiedDirectory(Path.Combine(_baseDirectory, GetDirectory(directories[0])), directories.Length == 2 ? directories[1]
+                        : throw new BuildException($"{_path} does not say where to copy {value}")));
+                    break;
                 case "user-include":
                     string directory = GetDirectory(value);
                     UserIncludeDirectories.Add(directory);
@@ -145,4 +154,8 @@ namespace ApplicationBuilder
     /// <param name="Path">From Source\Common, or from Source\Apps.</param>
     /// <param name="Options">For the compiler, only for the files in it. Starts with a space, unless there are none.</param>
     internal sealed record SourceDirectory(string Path, string Options = "");
+
+    /// <param name="Source">The full path.</param>
+    /// <param name="Target">From FileSystem.</param>
+    internal sealed record CopiedDirectory(string Source, string Target);
 }
