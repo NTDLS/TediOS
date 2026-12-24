@@ -68,6 +68,7 @@ extern "C" int ApplicationMain(void)
 | `Count()` | How many there are |
 | `ItemText(iIndex)`, `SetItemText(iIndex, sText)` | The text. `""` if there is no such item |
 | `SetItemDetail(iIndex, sDetail)` | A text at the right, like the size of a file. `NULL` for none |
+| `SetAlignUnits(bAlign)` | The details are numbers with a unit, like those of `FileSizeText()`: the units get a column of their own, and the numbers end at it. `false` by default |
 | `ItemTag(iIndex)`, `SetItemTag(iIndex, pTag)` | Any pointer, for the application |
 | `SetItemIcon(iIndex, uIcon)` | `ICON_NONE`, `ICON_DIRECTORY`, `ICON_FILE`, `ICON_APPLICATION`, `ICON_DISK` or `ICON_CD` |
 | `IndexOf(sText)` | The index of the item with this text, -1 if there is none. Capitals do not matter |

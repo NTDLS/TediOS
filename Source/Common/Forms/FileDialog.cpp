@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../STDLib.H"
+#include "../String.H"
 #include "../sprintf.H"
 #include "FileDialog.h"
 #include "MessageBox.h"
@@ -91,6 +92,7 @@ FileDialog::FileDialog(bool bSave)
 
 	this->Files.SetBounds(MARGIN, 44, CLIENT_WIDTH - 2 * MARGIN, 260);
 	this->Files.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
+	this->Files.SetAlignUnits(true);
 	this->Files.SelectedIndexChanged.Add(this, &FileDialog::OnSelected);
 	this->Files.ItemActivated.Add(this, &FileDialog::OnActivated);
 
@@ -228,18 +230,7 @@ void FileDialog::Load(const char *sDirectory)
 			else if(iAt >= 0)
 			{
 				char sSize[24];
-				const ui64 uSize = pInfo->uSize;
-				if(uSize < 10240)
-				{
-					snprintf(sSize, sizeof(sSize), "%llu bytes", uSize);
-				}
-				else if(uSize < 10485760)
-				{
-					snprintf(sSize, sizeof(sSize), "%llu KB", (uSize + 1023) / 1024);
-				}
-				else{
-					snprintf(sSize, sizeof(sSize), "%llu MB", (uSize + 1048575) / 1048576);
-				}
+				FileSizeText(sSize, sizeof(sSize), pInfo->uSize);
 				this->Files.SetItemDetail(iAt, sSize);
 			}
 		}

@@ -96,6 +96,7 @@ left out.
 | `FormatNumeric(sOut, iMaxSize, iValue)`, `FormatNumeric(sOut, iMaxSize, dValue, iDecimals)` | `1,234,567`. `NULL` if it does not fit |
 | `FormatIString(sOut, iMaxSize, sNumber)`, `FormatDString(...)` | The same for a number that is text already |
 | `FriendlySize(sOut, iMaxSize, uBytes, iDecimals)` | `1.50 KB` |
+| `FileSizeText(sOut, iMaxSize, uBytes)` | The size of a file for a list: `1,031 B` below 10 KB, then `188.2 KB` or `66.2 MB` |
 
 `KILOBYTE`, `MEGABYTE`, `GIGABYTE`, `TERABYTE` and `PETABYTE` are numbers of bytes. The last two are 64 bits.
 

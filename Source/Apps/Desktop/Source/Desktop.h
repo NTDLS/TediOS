@@ -185,6 +185,7 @@ class TaskButton : public Button {
 public:
 	TaskButton(void);
 	void Update(const SYSWINDOWINFO *pInfo);
+	int NeededWidth(void);	//For the whole title.
 
 	uint uWindow;
 	uint uState;
@@ -209,9 +210,11 @@ protected:
 	virtual void OnDesktopChanged(uint uWindow);
 	virtual void OnMenuKey(void);	//The Windows key opens the menu, or closes it.
 	virtual void OnScreenSize(void);
+	virtual void OnFontChanged(void);
 
 private:
 	void Refresh(void);				//The buttons, from the windows on the desktop.
+	void PlaceButtons(void);
 
 	void SetButtonCount(uint uCount);
 	bool IsStarted(uint uProcessId);

@@ -34,6 +34,8 @@ ListBox::ListBox(void)
 	this->iSelected = -1;
 	this->iTop = 0;
 	this->bBorder = true;
+	this->bAlignUnits = false;
+	this->iUnitWidth = -1;
 	this->bDragging = false;
 	this->iDropIndex = -1;
 	this->bMultiSelect = false;
@@ -135,6 +137,7 @@ void ListBox::Remove(int iIndex)
 	free(this->pItems[iIndex].sDetail);
 	memmove(&this->pItems[iIndex], &this->pItems[iIndex + 1], (this->iCount - iIndex - 1) * sizeof(LISTITEM));
 	this->iCount--;
+	this->iUnitWidth = -1;
 	this->iDropIndex = -1;
 	this->iAnchor = (this->iAnchor > iIndex) ? this->iAnchor - 1 : (this->iAnchor == iIndex) ? -1 : this->iAnchor;
 	this->Layout();
@@ -176,6 +179,7 @@ void ListBox::Clear(void)
 	}
 	const bool bHadSelection = (this->iSelected != -1);
 	this->iCount = 0;
+	this->iUnitWidth = -1;
 	this->iSelected = -1;
 	this->iDropIndex = -1;
 	this->iTop = 0;
@@ -210,8 +214,32 @@ void ListBox::SetItemDetail(int iIndex, const char *sDetail)
 	{
 		free(this->pItems[iIndex].sDetail);
 		this->pItems[iIndex].sDetail = sDetail ? Copy(sDetail) : NULL;
+		this->iUnitWidth = -1;
 		this->Invalidate();
 	}
+}
+
+void ListBox::SetAlignUnits(bool bAlign)
+{
+	this->bAlignUnits = bAlign;
+	this->Invalidate();
+}
+
+//Of all items, also those that are not displayed: the column does not move when the list scrolls.
+int ListBox::UnitWidth(void)
+{
+	if(this->iUnitWidth < 0)
+	{
+		this->iUnitWidth = 0;
+		for(int iIndex = 0; iIndex < this->iCount; iIndex++)
+		{
+			const char *sDetail = this->pItems[iIndex].sDetail;
+			const int iSpace = sDetail ? LastIndexOf(sDetail, ' ') : -1;
+			const int iWidth = (iSpace >= 0) ? Painter::TextWidth(sDetail + iSpace) : 0;
+			this->iUnitWidth = (iWidth > this->iUnitWidth) ? iWidth : this->iUnitWidth;
+		}
+	}
+	return this->iUnitWidth;
 }
 
 void *ListBox::ItemTag(int iIndex)
@@ -529,7 +557,10 @@ void ListBox::OnPaint(Painter *pPainter)
 		int iRight = rInside.Right() - TEXT_LEFT;
 		if(pItem->sDetail)
 		{
-			const int iDetailWidth = Painter::TextWidth(pItem->sDetail);
+			//With a unit, the numbers end where the units start.
+			const int iSpace = this->bAlignUnits ? LastIndexOf(pItem->sDetail, ' ') : -1;
+			const int iDetailWidth = Painter::TextWidth(pItem->sDetail)
+				+ ((iSpace >= 0) ? this->UnitWidth() - Painter::TextWidth(pItem->sDetail + iSpace) : 0);
 			pPainter->DrawText(iRight - iDetailWidth, iTextY, pItem->sDetail, bSelected && bFocused ? uText : COLOR_GRAY_TEXT);
 			iRight -= iDetailWidth + DETAIL_GAP;
 		}
@@ -748,6 +779,7 @@ void ListBox::OnResize(void)
 
 void ListBox::OnFontChanged(void)
 {
+	this->iUnitWidth = -1;
 	this->Layout();
 	Control::OnFontChanged();
 }

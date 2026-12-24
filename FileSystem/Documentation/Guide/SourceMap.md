@@ -2,9 +2,9 @@
 
 ```
 Build.bat, BuildTools.bat, ...   See Building
-Documentation                    This
 Emulators                        The settings and logs of Bochs and Hyper-V
 FileSystem                       What is on the disks of TediOS
+    Documentation                This
 Images                           The boot loaders, and the CD and USB images
 Obj                              Compiled objects, can be deleted
 Source

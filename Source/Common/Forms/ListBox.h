@@ -48,6 +48,7 @@ public:
 	const char *ItemText(int iIndex);		//"" if there is no such item.
 	void SetItemText(int iIndex, const char *sText);
 	void SetItemDetail(int iIndex, const char *sDetail);
+	void SetAlignUnits(bool bAlign);		//The details are numbers with a unit, like "12 KB": the units get a column of their own.
 	void *ItemTag(int iIndex);
 	void SetItemTag(int iIndex, void *pTag);
 	void SetItemIcon(int iIndex, uint uIcon);
@@ -97,6 +98,7 @@ private:
 	void FollowMouse(int iIndex);		//The left button is down and the mouse is over it.
 	bool Grow(void);
 	static char *Copy(const char *sText);
+	int UnitWidth(void);
 
 	LISTITEM *pItems;
 	int iCount;
@@ -104,6 +106,8 @@ private:
 	int iSelected;
 	int iTop;							//The first item that is displayed.
 	bool bBorder;
+	bool bAlignUnits;
+	int iUnitWidth;						//Of the widest unit, -1 when it has to be measured again.
 	bool bDragging;						//The left button is down: the selection follows the mouse.
 	int iDropIndex;
 	bool bMultiSelect;

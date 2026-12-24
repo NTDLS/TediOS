@@ -100,6 +100,7 @@ It works when it is released, and not together with another key.
 
 The taskbar has a button for each window of the applications that Desktop started, and of those that they started, like from
 the command line of Cmd. A click activates the window, minimizes it when it is active, and displays it again when it is minimized.
+A button is as wide as its title, up to 180 pixels. Without room for all of them the widest ones get smaller first.
 
 The clock displays the time like `shortTime` in [`System\Preferences.yaml`](../API/Preferences.md), and follows a change within a second.
 
@@ -124,6 +125,7 @@ menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::
 | `TASKBAR_HEIGHT` | `Desktop.h` | 34 | Pixels |
 | `KEEP_SECONDS` | `Display.cpp` | 15 | Seconds until the old size comes back |
 | `MAX_TASK_BUTTONS` | `Desktop.h` | 32 | Buttons of windows |
+| `MAX_BUTTON_WIDTH`, `BUTTON_PADDING` | `Taskbar.cpp` | 180, 10 | Pixels of the widest button of a window, and beside its title |
 | `MENU_INTERVAL` | `Taskbar.cpp` | 2000 | Milliseconds between looking at Menu |
 | `MAX_SHORTCUTS` | `Desktop.h` | 16 | Shortcuts on the taskbar |
 | `TASKBAR_ICON_SIZE`, `SHORTCUT_WIDTH` | `Taskbar.cpp` | 24, 32 | Pixels of an icon on the taskbar, and of its button |
