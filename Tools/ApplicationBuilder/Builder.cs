@@ -11,7 +11,7 @@ namespace ApplicationBuilder
     /// </summary>
     internal sealed partial class Builder
     {
-        private static readonly string[] KernelDirectories = ["Core", "Drivers", "FileSystems", "HyperV", "Network", "Desktop", "USB"];
+        private static readonly string[] KernelDirectories = ["Core", "Drivers", "FileSystems", "HyperV", "VirtualBox", "Network", "Desktop", "USB"];
         private static readonly string[] KernelLibraries = ["", "Crypto"];
         private static readonly string[] KernelAssemblies = ["Start", "BIOS", "ApStart"];   //The start comes first: it has the header.
 
@@ -132,6 +132,7 @@ namespace ApplicationBuilder
 
         /// <summary>
         /// Each directory in Common with sources is a library. The files in Common itself and the application library are one.
+        /// Library.txt in the directory can add more, see LibraryFile.
         /// </summary>
         private void AddLibraries()
         {
@@ -140,7 +141,14 @@ namespace ApplicationBuilder
             foreach (string path in Directory.GetDirectories(_commonDirectory).Order(StringComparer.OrdinalIgnoreCase))
             {
                 string name = Path.GetFileName(path);
-                var library = new Library { Name = name.ToUpperInvariant(), Directories = [name], HeaderDirectories = [name] };
+                var file = new LibraryFile(_commonDirectory, name);
+                var library = new Library
+                {
+                    Name = name.ToUpperInvariant(),
+                    Directories = [name, .. file.SourceDirectories],
+                    HeaderDirectories = [name],
+                    CompilerOptions = file.CompilerOptions
+                };
                 if (Directory.GetFiles(path).Any(IsSource))
                 {
                     AddLibrary(library);
@@ -150,7 +158,7 @@ namespace ApplicationBuilder
 
         private void AddLibrary(Library library)
         {
-            library.Objects.AddRange(SortByName(library.Directories.SelectMany(name => AddCommon(_applicationTools, "Common", name))));
+            library.Objects.AddRange(SortByName(library.Directories.SelectMany(name => AddCommon(_applicationTools, "Common", name, library.CompilerOptions))));
             _libraries.Add(library);
         }
 
@@ -275,11 +283,11 @@ namespace ApplicationBuilder
         /// A directory in Common, or Common itself without a name. The kernel has objects of its own, which do not use the registers of the
         /// FPU and SSE.
         /// </summary>
-        private IEnumerable<string> AddCommon(Toolchain tools, string objectDirectory, string name)
+        private IEnumerable<string> AddCommon(Toolchain tools, string objectDirectory, string name, string options = "")
         {
             string directory = Path.Combine(_objectsDirectory, objectDirectory, name);
             Directory.CreateDirectory(directory);
-            return AddSources(tools, _commonDirectory, name, directory);
+            return AddSources(tools, _commonDirectory, name, directory, options);
         }
 
         private static bool IsSource(string path)
@@ -290,7 +298,8 @@ namespace ApplicationBuilder
 
         /// <summary>Adds the sources in a directory, and returns their objects.</summary>
         /// <param name="baseDirectory">Where the compiler runs: __FILE__ and errors have the path from there.</param>
-        private List<string> AddSources(Toolchain tools, string baseDirectory, string subDirectory, string objectDirectory)
+        /// <param name="options">For the compiler, after those of the toolchain.</param>
+        private List<string> AddSources(Toolchain tools, string baseDirectory, string subDirectory, string objectDirectory, string options = "")
         {
             var objects = new List<string>();
             foreach (string path in Directory.GetFiles(Path.Combine(baseDirectory, subDirectory)))
@@ -310,7 +319,7 @@ namespace ApplicationBuilder
                 {
                     Name = source,
                     Executable = isC ? tools.CCompiler : tools.Compiler,
-                    Arguments = $"-c \"{source}\" {(isC ? tools.CCompilerOptions : tools.CompilerOptions)} -MMD -MF \"{ObjectState.GetListPath(output)}\" -o \"{output}\"",
+                    Arguments = $"-c \"{source}\" {(isC ? tools.CCompilerOptions : tools.CompilerOptions)}{options} -MMD -MF \"{ObjectState.GetListPath(output)}\" -o \"{output}\"",
                     Directory = baseDirectory,
                     Output = output
                 };

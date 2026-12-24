@@ -303,7 +303,7 @@ void ChessView::DrawBoard(Painter *pPainter)
 		const char sFile[2] = { (char)('a' + (this->bFlipped ? 7 - iLine : iLine)), 0 };
 		const char sRank[2] = { (char)('1' + (this->bFlipped ? iLine : 7 - iLine)), 0 };
 		const int iAt = CHESS_BORDER + iLine * CHESS_SQUARE;
-		pPainter->DrawTextAligned(Rect(iAt, CHESS_BORDER + CHESS_BOARD + 3, CHESS_SQUARE, LINE_HEIGHT), sFile, COLOR_WORDS, TEXTALIGN_CENTER);
+		pPainter->DrawTextAligned(Rect(iAt, CHESS_BORDER + CHESS_BOARD + 3, CHESS_SQUARE, Painter::LineHeight()), sFile, COLOR_WORDS, TEXTALIGN_CENTER);
 		pPainter->DrawTextAligned(Rect(0, iAt, CHESS_BORDER, CHESS_SQUARE), sRank, COLOR_WORDS, TEXTALIGN_CENTER);
 	}
 
@@ -362,13 +362,13 @@ void ChessView::DrawPanel(Painter *pPainter)
 		}
 	}
 
-	const int iRows = (CHESS_VIEW_HEIGHT - LIST_TOP - 12) / LINE_HEIGHT;
+	const int iRows = (CHESS_VIEW_HEIGHT - LIST_TOP - 12) / Painter::LineHeight();
 	const int iAll = (this->Board.Played() + 1) / 2;
 	const int iFirst = GameMath::Max(iAll - iRows, 0);
 	char sText[16];
 	for(int iRow = iFirst; iRow < iAll; iRow++)
 	{
-		const int iY = LIST_TOP + (iRow - iFirst) * LINE_HEIGHT;
+		const int iY = LIST_TOP + (iRow - iFirst) * Painter::LineHeight();
 		snprintf(sText, sizeof(sText), "%d.", iRow + 1);
 		pPainter->DrawText(iX + 12, iY, sText, COLOR_DIM);
 		pPainter->DrawText(iX + 48, iY, this->sMoves[iRow * 2], COLOR_WORDS);

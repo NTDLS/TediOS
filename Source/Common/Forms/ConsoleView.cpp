@@ -339,7 +339,7 @@ void ConsoleView::OnPaint(Painter *pPainter)
 			{
 				pPainter->FillRect(iStart * CHAR_WIDTH, iY, iLength * CHAR_WIDTH, LINE_HEIGHT, gColors[uColors >> 4]);
 			}
-			pPainter->DrawText(iStart * CHAR_WIDTH, iY, sRun, gColors[uColors & 0x0F]);
+			pPainter->DrawText(NULL, iStart * CHAR_WIDTH, iY, sRun, gColors[uColors & 0x0F]);
 		}
 	}
 

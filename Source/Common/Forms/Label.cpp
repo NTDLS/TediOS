@@ -17,7 +17,7 @@ Label::Label(void)
 	this->bAutoSize = true;
 	this->uAlign = TEXTALIGN_LEFT;
 	this->iWidth = 0;
-	this->iHeight = LINE_HEIGHT;
+	this->iHeight = Painter::LineHeight();
 }
 
 void Label::SetAutoSize(bool bAutoSize)
@@ -47,7 +47,13 @@ void Label::Fit(void)
 		const int iEnd = IndexOf(sLine, '\n');
 		sLine = (iEnd >= 0) ? sLine + iEnd + 1 : NULL;
 	}
-	this->SetSize(iWidth, iLines * LINE_HEIGHT);
+	this->SetSize(iWidth, iLines * Painter::LineHeight());
+}
+
+void Label::OnFontChanged(void)
+{
+	this->Fit();
+	Control::OnFontChanged();
 }
 
 void Label::OnTextChanged(void)
@@ -61,9 +67,9 @@ void Label::OnPaint(Painter *pPainter)
 	Control::OnPaint(pPainter);
 	const uint uColor = this->Enabled() ? this->ForeColor() : COLOR_GRAY_TEXT;
 	int iY = 0;
-	for(const char *sLine = this->Text(); sLine; iY += LINE_HEIGHT)
+	for(const char *sLine = this->Text(); sLine; iY += Painter::LineHeight())
 	{
-		pPainter->DrawTextAligned(Rect(0, iY, this->iWidth, LINE_HEIGHT), sLine, uColor, this->uAlign);
+		pPainter->DrawTextAligned(Rect(0, iY, this->iWidth, Painter::LineHeight()), sLine, uColor, this->uAlign);
 		const int iEnd = IndexOf(sLine, '\n');
 		sLine = (iEnd >= 0) ? sLine + iEnd + 1 : NULL;
 	}

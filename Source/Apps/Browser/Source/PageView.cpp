@@ -217,6 +217,27 @@ bool PageView::ResolveLink(const char *sLink, char *sOut)
 	return Url::Resolve(this->sBase, sLink, sOut);
 }
 
+//Everything on an encrypted page is encrypted too: an old "http:" link becomes "https:". Else somebody on the way could see what
+//	the user reads, and change how it looks.
+bool PageView::ResolveResource(const char *sLink, char *sOut)
+{
+	if(!this->ResolveLink(sLink, sOut))
+	{
+		return false;
+	}
+	if(Url::Is(this->sUrl, "https") && Url::Is(sOut, "http"))
+	{
+		const uint uLength = strlen(sOut);
+		if(uLength + 2 > URL_MAX)
+		{
+			return false;
+		}
+		memmove(sOut + 5, sOut + 4, uLength - 3); //With the terminating null.
+		sOut[4] = 's';
+	}
+	return Url::IsWeb(sOut) || (this->bLocal && Url::Is(sOut, "file"));
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //One more sheet, in the order of the page. sText is copied, sUrl is asked from the loader.
@@ -239,7 +260,7 @@ void PageView::AddSheet(const char *sText, const char *sUrl)
 int PageView::AddPicture(const char *sLink)
 {
 	char sFull[URL_MAX];
-	if(!*sLink || !this->ResolveLink(sLink, sFull) || (!Url::Is(sFull, "http") && !(this->bLocal && Url::Is(sFull, "file"))))
+	if(!*sLink || !this->ResolveResource(sLink, sFull))
 	{
 		return -1;
 	}
@@ -286,8 +307,7 @@ void PageView::FindResources(void)
 				const char *sRelation = HtmlDocument::Attribute(pNode, "rel");
 				const char *sLink = HtmlDocument::Attribute(pNode, "href");
 				char sFull[URL_MAX];
-				if(sRelation && sLink && strcmpi(sRelation, "stylesheet") == 0 && this->ResolveLink(sLink, sFull)
-					&& (Url::Is(sFull, "http") || (this->bLocal && Url::Is(sFull, "file"))))
+				if(sRelation && sLink && strcmpi(sRelation, "stylesheet") == 0 && this->ResolveResource(sLink, sFull))
 				{
 					this->AddSheet(NULL, sFull);
 				}
@@ -563,10 +583,10 @@ void PageView::PaintText(Painter *pPainter, const LAYOUTITEM *pItem, int iX, int
 		{
 			if(iScale > 1)
 			{
-				pPainter->DrawTextScaled(iAt + iBold, iY, sPiece, uColor, iScale);
+				pPainter->DrawBiosTextScaled(iAt + iBold, iY, sPiece, uColor, iScale);
 			}
 			else{
-				pPainter->DrawText(iAt + iBold, iY, sPiece, uColor, iLength);
+				pPainter->DrawText(NULL, iAt + iBold, iY, sPiece, uColor, iLength);
 			}
 		}
 		iDone += iLength;

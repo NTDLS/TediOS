@@ -37,7 +37,10 @@ public:
 
 	TEXTPOS CursorPosition(void) { return this->Cursor; }
 	bool HasSelection(void) { return TextDocument::Compare(this->Cursor, this->Anchor) != 0; }
+	TEXTPOS SelectionStart(void);						//The cursor if nothing is selected.
+	void Select(TEXTPOS Start, TEXTPOS End);			//And scrolls there. Places outside of the text are moved into it.
 	void SelectAll(void);
+	char *SelectedText(int *pLength);					//With a zero at the end. Free it with free(). NULL without a selection or memory.
 	void GoToLine(int iLine);	//From 1, in the middle of the view.
 
 	bool CanUndo(void) { return this->Doc.CanUndo(); }
@@ -49,16 +52,25 @@ public:
 	void Paste(void);
 	void Delete(void);			//The selection, or the character after the cursor.
 	static bool CanPaste(void);
+	static bool SetClipboard(const char *pText, int iLength);	//For a control that copies something else. False without memory.
+	void InsertText(const char *sText);	//In place of the selection, as if it was pasted. Also when it is read-only.
 
 	//Finds the text after the selection, ignoring upper and lower case, and selects it. pWrapped: it started again at
 	//	the top.
 	bool Find(const char *sText, bool *pWrapped);
 	int ReplaceAll(const char *sFind, const char *sReplace);	//How many, one step to undo.
 
+	//The user can select and copy, but not change the text. The application still can, with LoadText() and InsertText().
+	void SetReadOnly(bool bReadOnly) { this->bReadOnly = bReadOnly; }
+	bool ReadOnly(void) { return this->bReadOnly; }
 	void SetOverwrite(bool bOverwrite);
 	bool Overwrite(void) { return this->bOverwrite; }
 	void SetLineNumbers(bool bShow);
 	bool LineNumbers(void) { return this->bLineNumbers; }
+	//One of System\Fonts. False if its characters do not all have the same width. NULL, as at first, is the font of the user if that one has
+	//	a fixed width, or else the one of the BIOS: see Painter::FixedFont().
+	bool SetFont(const Font *pFont);
+	const Font *TextFont(void) { return this->pFont; }
 
 	EventHandler CursorMoved;	//Or the selection.
 	EventHandler Changed;		//The text, or whether it is modified.
@@ -72,11 +84,19 @@ protected:
 	virtual void OnDoubleClick(void);
 	virtual bool OnKeyDown(const KEYPRESS *pKey);
 	virtual void OnResize(void);
+	virtual void OnFontChanged(void);
 	virtual void OnGotFocus(void);
 	virtual void OnLostFocus(void);
 
+	//Draws a part of a line that is not selected, see SyntaxEditor. pText is what can be seen of it, with spaces for the tabs, and
+	//	iScreenColumn is where that starts in the line, with the tabs.
+	virtual void PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn);
+	int CharWidth(void) { return this->iCharWidth; }
+	const Font *DrawFont(void) { return this->pDrawFont; }	//The one that the text has, NULL for the font of the BIOS.
+
 private:
 	void Layout(void);
+	void UseFont(void);
 	void OnScroll(Component *pSender);
 	void PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelStart, TEXTPOS SelEnd);
 
@@ -92,6 +112,7 @@ private:
 	void SelectWord(TEXTPOS Pos);
 
 	void TypeText(const char *pText, int iLength, bool bTyping);
+	void Replace(const char *pText, int iLength);
 	bool DeleteSelection(void);	//The caller starts the group to undo.
 	void Backspace(void);
 	void DeleteForward(void);
@@ -105,6 +126,10 @@ private:
 	ScrollBar HBar;
 
 	Rect rText;				//Where the text is, without the gutter and the scroll bars.
+	const Font *pFont;		//What SetFont() got.
+	const Font *pDrawFont;
+	int iCharWidth;
+	int iLineHeight;
 	int iGutterWidth;		//The line numbers, 0 when they are hidden.
 	int iRows;				//Lines that fit.
 	int iColumns;			//Characters that fit.
@@ -117,6 +142,7 @@ private:
 	TEXTPOS Anchor;			//The other end of the selection, the same as Cursor without one.
 	int iWantedColumn;		//The screen column that up and down try to keep.
 	int iLastEdit;			//What the last key did, so that a word typed is one step to undo.
+	bool bReadOnly;
 	bool bOverwrite;
 	bool bLineNumbers;
 	bool bDragging;

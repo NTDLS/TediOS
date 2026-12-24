@@ -116,6 +116,15 @@ Preferences *Application::Prefs(void)
 	return gPreferences;
 }
 
+void Application::RefreshPrefs(void)
+{
+	Prefs()->Refresh();
+	if(Painter::UpdateTextFont())
+	{
+		ApplicationLoop::FontChanged();
+	}
+}
+
 int Application::DesktopWidth(void)
 {
 	return gDesktopWidth;
@@ -202,6 +211,16 @@ void ApplicationLoop::PaintAll(void)
 	}
 }
 
+//The text of every form has another size now.
+void ApplicationLoop::FontChanged(void)
+{
+	ContextMenu::CloseAll(); //It was measured with the old font.
+	for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
+	{
+		pForm->FontChanged();
+	}
+}
+
 //Runs the timers and handles one event. Events that wait already go before the timers: a game that needs longer for a frame than the time
 //	between two frames has a timer that is always due, and would handle one key or one move of the mouse for each frame.
 bool ApplicationLoop::HandleOne(void)
@@ -243,7 +262,7 @@ bool ApplicationLoop::HandleOne(void)
 	gEventsInRow++;
 	if(Event.uType == WINDOWEVENT_ACTIVATED)
 	{
-		Application::Prefs()->Refresh();
+		Application::RefreshPrefs();
 	}
 	if(Event.uType == WINDOWEVENT_DESKTOP)
 	{

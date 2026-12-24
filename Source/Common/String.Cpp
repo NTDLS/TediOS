@@ -899,5 +899,21 @@ char *FriendlySize(char *sOut, int iMaxOut, ui64 uFileSize, int iDecimalPlaces)
 	return sOut;
 }
 
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Small files with all of their bytes, the others like FriendlySize() with one decimal place.
+char *FileSizeText(char *sOut, int iMaxOut, ui64 uFileSize)
+{
+	if(uFileSize >= 10 * 1024)
+	{
+		return FriendlySize(sOut, iMaxOut, uFileSize, 1);
+	}
+	char sNumber[16];
+	char sValue[24];
+	snprintf(sNumber, sizeof(sNumber), "%u", (uint)uFileSize);
+	snprintf(sOut, iMaxOut, "%s B", FormatIString(sValue, sizeof(sValue), sNumber));
+	return sOut;
+}
+
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

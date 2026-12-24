@@ -558,6 +558,12 @@ void Form::OnTextChanged(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void Form::OnFontChanged(void)
+{
+	this->Invalidate();
+	this->Resize.Raise(this);
+}
+
 static int Pixels(const Rect &rArea)
 {
 	return rArea.iWidth * rArea.iHeight;
@@ -665,7 +671,7 @@ void Form::PaintFrame(Painter *pPainter)
 			iTextRight = rButton.iX;
 		}
 	}
-	pPainter->DrawTextFit(rTitle.iX + 8, rTitle.iY + (FORM_TITLE_HEIGHT - LINE_HEIGHT) / 2, this->Text(),
+	pPainter->DrawTextFit(rTitle.iX + 8, rTitle.iY + (FORM_TITLE_HEIGHT - Painter::LineHeight()) / 2, this->Text(),
 		bActive ? COLOR_TITLE_TEXT : COLOR_TITLE_INACTIVE_TEXT, iTextRight - rTitle.iX - 16);
 }
 

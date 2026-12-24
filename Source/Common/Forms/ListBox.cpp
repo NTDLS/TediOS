@@ -15,6 +15,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define TEXT_LEFT		4
+#define DETAIL_GAP		16		//Between the text and the detail.
 #define ICON_GAP		4
 
 #define SELECT_ONLY			0		//Only this item.
@@ -32,8 +33,9 @@ ListBox::ListBox(void)
 	this->iCapacity = 0;
 	this->iSelected = -1;
 	this->iTop = 0;
-	this->iRowHeight = UI_ROW_HEIGHT;
 	this->bBorder = true;
+	this->bAlignUnits = false;
+	this->iUnitWidth = -1;
 	this->bDragging = false;
 	this->iDropIndex = -1;
 	this->bMultiSelect = false;
@@ -135,6 +137,7 @@ void ListBox::Remove(int iIndex)
 	free(this->pItems[iIndex].sDetail);
 	memmove(&this->pItems[iIndex], &this->pItems[iIndex + 1], (this->iCount - iIndex - 1) * sizeof(LISTITEM));
 	this->iCount--;
+	this->iUnitWidth = -1;
 	this->iDropIndex = -1;
 	this->iAnchor = (this->iAnchor > iIndex) ? this->iAnchor - 1 : (this->iAnchor == iIndex) ? -1 : this->iAnchor;
 	this->Layout();
@@ -176,6 +179,7 @@ void ListBox::Clear(void)
 	}
 	const bool bHadSelection = (this->iSelected != -1);
 	this->iCount = 0;
+	this->iUnitWidth = -1;
 	this->iSelected = -1;
 	this->iDropIndex = -1;
 	this->iTop = 0;
@@ -210,8 +214,32 @@ void ListBox::SetItemDetail(int iIndex, const char *sDetail)
 	{
 		free(this->pItems[iIndex].sDetail);
 		this->pItems[iIndex].sDetail = sDetail ? Copy(sDetail) : NULL;
+		this->iUnitWidth = -1;
 		this->Invalidate();
 	}
+}
+
+void ListBox::SetAlignUnits(bool bAlign)
+{
+	this->bAlignUnits = bAlign;
+	this->Invalidate();
+}
+
+//Of all items, also those that are not displayed: the column does not move when the list scrolls.
+int ListBox::UnitWidth(void)
+{
+	if(this->iUnitWidth < 0)
+	{
+		this->iUnitWidth = 0;
+		for(int iIndex = 0; iIndex < this->iCount; iIndex++)
+		{
+			const char *sDetail = this->pItems[iIndex].sDetail;
+			const int iSpace = sDetail ? LastIndexOf(sDetail, ' ') : -1;
+			const int iWidth = (iSpace >= 0) ? Painter::TextWidth(sDetail + iSpace) : 0;
+			this->iUnitWidth = (iWidth > this->iUnitWidth) ? iWidth : this->iUnitWidth;
+		}
+	}
+	return this->iUnitWidth;
 }
 
 void *ListBox::ItemTag(int iIndex)
@@ -425,14 +453,14 @@ Rect ListBox::Inside(void)
 
 int ListBox::VisibleRows(void)
 {
-	const int iRows = this->Inside().iHeight / this->iRowHeight;
+	const int iRows = this->Inside().iHeight / Painter::RowHeight();
 	return (iRows > 0) ? iRows : 1;
 }
 
 void ListBox::Layout(void)
 {
 	const int iBorder = this->bBorder ? 1 : 0;
-	const int iRows = (this->iHeight - 2 * iBorder) / this->iRowHeight;
+	const int iRows = (this->iHeight - 2 * iBorder) / Painter::RowHeight();
 	this->Bar.SetVisible(this->iCount > iRows);
 	this->Bar.SetBounds(this->iWidth - iBorder - SCROLLBAR_SIZE, iBorder, SCROLLBAR_SIZE, this->iHeight - 2 * iBorder);
 	this->Bar.SetRange(this->iCount, (iRows > 0) ? iRows : 1);
@@ -451,7 +479,7 @@ int ListBox::ItemAt(int iY)
 	{
 		return -1;
 	}
-	const int iIndex = this->iTop + (iY - rInside.iY) / this->iRowHeight;
+	const int iIndex = this->iTop + (iY - rInside.iY) / Painter::RowHeight();
 	return (iIndex < this->iCount) ? iIndex : -1;
 }
 
@@ -467,11 +495,11 @@ void ListBox::OnDragOver(int iX, int iY)
 {
 	//Near the top or the bottom it scrolls, one item for each move.
 	const Rect rInside = this->Inside();
-	if(iY < rInside.iY + this->iRowHeight / 2 && this->iTop > 0)
+	if(iY < rInside.iY + Painter::RowHeight() / 2 && this->iTop > 0)
 	{
 		this->EnsureVisible(this->iTop - 1);
 	}
-	else if(iY >= rInside.Bottom() - this->iRowHeight / 2)
+	else if(iY >= rInside.Bottom() - Painter::RowHeight() / 2)
 	{
 		const int iBelow = this->iTop + this->VisibleRows();
 		if(iBelow < this->iCount)
@@ -500,38 +528,41 @@ void ListBox::OnPaint(Painter *pPainter)
 	const bool bFocused = this->ShowsFocus();
 	const bool bEnabled = this->Enabled();
 	int iY = rInside.iY;
-	for(int iIndex = this->iTop; iIndex < this->iCount && iY < rInside.Bottom(); iIndex++, iY += this->iRowHeight)
+	for(int iIndex = this->iTop; iIndex < this->iCount && iY < rInside.Bottom(); iIndex++, iY += Painter::RowHeight())
 	{
 		const LISTITEM *pItem = &this->pItems[iIndex];
 		const bool bSelected = this->IsSelected(iIndex);
 		uint uText = bEnabled ? this->ForeColor() : COLOR_GRAY_TEXT;
 		if(bSelected)
 		{
-			pPainter->FillRect(rInside.iX, iY, rInside.iWidth, this->iRowHeight, bFocused ? COLOR_SELECT : COLOR_SELECT_DIM);
+			pPainter->FillRect(rInside.iX, iY, rInside.iWidth, Painter::RowHeight(), bFocused ? COLOR_SELECT : COLOR_SELECT_DIM);
 			uText = bFocused ? COLOR_SELECT_TEXT : uText;
 		}
 		if(this->bMultiSelect && bFocused && iIndex == this->iSelected && !bSelected)
 		{
-			pPainter->DrawRect(rInside.iX, iY, rInside.iWidth, this->iRowHeight, COLOR_SELECT); //The current item.
+			pPainter->DrawRect(rInside.iX, iY, rInside.iWidth, Painter::RowHeight(), COLOR_SELECT); //The current item.
 		}
 		if(iIndex == this->iDropIndex && this->DropShown())
 		{
-			pPainter->DrawRect(rInside.iX, iY, rInside.iWidth, this->iRowHeight, COLOR_SELECT);
-			pPainter->DrawRect(rInside.iX + 1, iY + 1, rInside.iWidth - 2, this->iRowHeight - 2, COLOR_SELECT);
+			pPainter->DrawRect(rInside.iX, iY, rInside.iWidth, Painter::RowHeight(), COLOR_SELECT);
+			pPainter->DrawRect(rInside.iX + 1, iY + 1, rInside.iWidth - 2, Painter::RowHeight() - 2, COLOR_SELECT);
 		}
 		int iTextX = rInside.iX + TEXT_LEFT;
 		if(pItem->uIcon)
 		{
-			pPainter->DrawIcon(iTextX, iY + (this->iRowHeight - ICON_SIZE) / 2, pItem->uIcon);
+			pPainter->DrawIcon(iTextX, iY + (Painter::RowHeight() - ICON_SIZE) / 2, pItem->uIcon);
 			iTextX += ICON_SIZE + ICON_GAP;
 		}
-		const int iTextY = iY + (this->iRowHeight - LINE_HEIGHT) / 2;
+		const int iTextY = iY + (Painter::RowHeight() - Painter::LineHeight()) / 2;
 		int iRight = rInside.Right() - TEXT_LEFT;
 		if(pItem->sDetail)
 		{
-			const int iDetailWidth = Painter::TextWidth(pItem->sDetail);
+			//With a unit, the numbers end where the units start.
+			const int iSpace = this->bAlignUnits ? LastIndexOf(pItem->sDetail, ' ') : -1;
+			const int iDetailWidth = Painter::TextWidth(pItem->sDetail)
+				+ ((iSpace >= 0) ? this->UnitWidth() - Painter::TextWidth(pItem->sDetail + iSpace) : 0);
 			pPainter->DrawText(iRight - iDetailWidth, iTextY, pItem->sDetail, bSelected && bFocused ? uText : COLOR_GRAY_TEXT);
-			iRight -= iDetailWidth + 2 * CHAR_WIDTH;
+			iRight -= iDetailWidth + DETAIL_GAP;
 		}
 		pPainter->DrawTextFit(iTextX, iTextY, pItem->sText, uText, iRight - iTextX);
 	}
@@ -744,6 +775,13 @@ void ListBox::OnResize(void)
 	this->Layout();
 	this->EnsureVisible(this->iSelected);
 	Control::OnResize();
+}
+
+void ListBox::OnFontChanged(void)
+{
+	this->iUnitWidth = -1;
+	this->Layout();
+	Control::OnFontChanged();
 }
 
 void ListBox::OnGotFocus(void)

@@ -33,7 +33,7 @@ namespace ImageBuilder
 
         public static void Create(string imagePath, string[] sourceDirectories)
         {
-            var cd = new CdImage(new ImageFiles(sourceDirectories));
+            var cd = new CdImage(new ImageFiles(sourceDirectories, true));
             cd.WriteFiles();
             int tableSize = cd.WritePathTables();
             cd.WriteVolume(tableSize);

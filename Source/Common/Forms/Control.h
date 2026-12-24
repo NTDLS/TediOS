@@ -29,6 +29,7 @@
 
 class Form;
 class ContextMenu;
+class ApplicationLoop;
 
 //The sides of the parent that a control keeps its distance to when the parent changes size. Both left and right:
 //it gets wider with the parent.
@@ -138,6 +139,7 @@ protected:
 	virtual bool OnMnemonic(char cLetter);					//Alt with a letter: true if it was for this one.
 	virtual void OnTextChanged(void);
 	virtual void OnResize(void);
+	virtual void OnFontChanged(void);						//The user chose another font: measure the text again.
 	virtual void OnGotFocus(void);
 	virtual void OnLostFocus(void);
 	virtual void OnDragOver(int iX, int iY);				//Before DragOver: display where a drop would go.
@@ -159,9 +161,11 @@ protected:
 
 private:
 	friend class Form;
+	friend class ApplicationLoop;
 
 	Control *ChildAt(int iWindowX, int iWindowY);	//The deepest visible control there, this one if no child.
 	void Paint(Painter *pPainter, const Rect &rClip);	//It and its children, rClip is in the window.
+	void FontChanged(void);							//Tells it and its children.
 	bool Contains(Control *pControl);				//It is this one or below it.
 
 	Control *pParent;

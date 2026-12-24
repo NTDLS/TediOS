@@ -1033,7 +1033,7 @@ void ExploreForm::AddToZip(void)
 		{
 			this->SelectName(sName);
 		}
-		this->FormatSize(Zip.Size(), sSize, sizeof(sSize));
+		FileSizeText(sSize, sizeof(sSize), Zip.Size());
 		snprintf(sText, sizeof(sText), "%s has %u %s, %s.", sName, Zip.Count(), (Zip.Count() == 1) ? "file" : "files", sSize);
 		this->Status.SetText(sText);
 	}

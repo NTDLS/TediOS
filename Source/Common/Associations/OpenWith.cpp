@@ -68,7 +68,7 @@ OpenWithDialog::OpenWithDialog(const char *sFile, const DataDocument *pDocument,
 	snprintf(sText, sizeof(sText), "Choose an app to open %s:", NameOf(sFile));
 	this->Question.SetAutoSize(false);
 	this->Question.SetText(sText);
-	this->Question.SetBounds(MARGIN, MARGIN, CLIENT_WIDTH - 2 * MARGIN, LINE_HEIGHT);
+	this->Question.SetBounds(MARGIN, MARGIN, CLIENT_WIDTH - 2 * MARGIN, Painter::LineHeight());
 	this->Question.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT);
 
 	this->Apps.SetBounds(MARGIN, 36, CLIENT_WIDTH - 2 * MARGIN, 164);

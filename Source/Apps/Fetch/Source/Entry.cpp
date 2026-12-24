@@ -3,8 +3,8 @@
 #define _FETCH_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Gets a web page or file over HTTP: "FETCH http://name[:port]/path [file]". Displays it on the screen, or saves it in a
-        file. Only plain HTTP: HTTPS needs encryption that TediOS does not have.
+    Gets a web page or file over HTTP or HTTPS: "FETCH https://name[:port]/path [file]". Displays it on the screen, or saves it
+        in a file. Without "https://" it is plain HTTP.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -12,18 +12,27 @@
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Application/API.h"
+#include "../../../Common/Tls/TlsConnection.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define CONNECT_TIMEOUT		5000
+#define SECURE_TIMEOUT		15000	//Also for agreeing on the keys.
 #define RECEIVE_TIMEOUT		15000
-#define MAX_HEADERS			8192
+#define MAX_HEADERS			65536
+#define NO_LENGTH			0xFFFFFFFFu
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool SplitUrl(const char *sUrl, char *sHost, uint *pPort, char *sPath)
+//*pSecure is whether it is HTTPS.
+static bool SplitUrl(const char *sUrl, bool *pSecure, char *sHost, uint *pPort, char *sPath)
 {
-	if(!strncmp(sUrl, "http://", 7) || !strncmp(sUrl, "HTTP://", 7))
+	*pSecure = strnicmp(sUrl, "https://", 8) == 0;
+	if(*pSecure)
+	{
+		sUrl += 8;
+	}
+	else if(strnicmp(sUrl, "http://", 7) == 0)
 	{
 		sUrl += 7;
 	}
@@ -33,7 +42,7 @@ static bool SplitUrl(const char *sUrl, char *sHost, uint *pPort, char *sPath)
 		sHost[uLength++] = *sUrl++;
 	}
 	sHost[uLength] = '\0';
-	*pPort = 80;
+	*pPort = *pSecure ? 443 : 80;
 	if(*sUrl == ':')
 	{
 		*pPort = atoi(++sUrl);
@@ -49,10 +58,28 @@ static bool SplitUrl(const char *sUrl, char *sHost, uint *pPort, char *sPath)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The value of Content-Length, or NO_LENGTH: then the end of the connection is the end of the page.
+static uint GetLength(const char *sHeaders)
+{
+	static const char sName[] = "\nContent-Length:";
+	for(; *sHeaders; sHeaders++)
+	{
+		if(strnicmp(sHeaders, sName, sizeof(sName) - 1) == 0)
+		{
+			for(sHeaders += sizeof(sName) - 1; *sHeaders == ' '; sHeaders++);
+			return isdigit(*sHeaders) ? (uint)atoi(sHeaders) : NO_LENGTH;
+		}
+	}
+	return NO_LENGTH;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 extern "C" int ApplicationMain(void)
 {
 	char sUrl[512], sHost[256], sPath[512], sFile[APPLICATION_MAX_PATH];
 	uint uPort;
+	bool bSecure;
 
 	//The URL, and maybe a file name.
 	const char *sArguments = GetArguments();
@@ -76,9 +103,9 @@ extern "C" int ApplicationMain(void)
 		printf("The file name is too long.\n");
 		return 1;
 	}
-	if(!SplitUrl(sUrl, sHost, &uPort, sPath))
+	if(!SplitUrl(sUrl, &bSecure, sHost, &uPort, sPath))
 	{
-		printf("Usage: FETCH http://name[:port]/path [file]\n");
+		printf("Usage: FETCH [http://|https://]name[:port]/path [file]\n");
 		return 1;
 	}
 
@@ -93,8 +120,19 @@ extern "C" int ApplicationMain(void)
 	Network::FormatIp(uIp, sIp);
 	printf("Connecting to %s [%s] port %u...\n", sHost, sIp, uPort);
 
-	TcpConnection Connection;
-	if(!Connection.Connect(uIp, uPort, CONNECT_TIMEOUT))
+	TcpConnection Plain;
+	TlsConnection Secure;
+	TcpConnection *pConnection = bSecure ? &Secure : &Plain;
+	if(bSecure)
+	{
+		if(!Secure.Connect(sHost, uIp, uPort, SECURE_TIMEOUT))
+		{
+			printf("Could not connect. %s\n", Secure.ErrorText());
+			return 1;
+		}
+		printf("Encrypted with %s, %s\n", Secure.Version(), Secure.Cipher());
+	}
+	else if(!Plain.Connect(uIp, uPort, CONNECT_TIMEOUT))
 	{
 		printf("Could not connect.\n");
 		return 1;
@@ -103,7 +141,7 @@ extern "C" int ApplicationMain(void)
 	char sRequest[1024];
 	snprintf(sRequest, sizeof(sRequest), "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: TediOS-Fetch\r\nConnection: close\r\n\r\n",
 		sPath, sHost);
-	if(!Connection.SendText(sRequest))
+	if(!pConnection->SendText(sRequest))
 	{
 		printf("Could not send the request.\n");
 		return 1;
@@ -122,17 +160,32 @@ extern "C" int ApplicationMain(void)
 	uint uHeaderLength = 0;
 	bool bInBody = false;
 	uint uBody = 0;
+	uint uTotal = NO_LENGTH;
 	int iResult = 0;
 	while(true)
 	{
-		const uint uBytes = Connection.Receive(sBuffer, sizeof(sBuffer) - 1, RECEIVE_TIMEOUT);
+		if(bInBody && uBody >= uTotal)
+		{
+			break; //Some servers do not close the connection.
+		}
+		const uint uBytes = pConnection->Receive(sBuffer, sizeof(sBuffer) - 1, RECEIVE_TIMEOUT);
 		if(uBytes == 0)
 		{
+			if(!bInBody || (uTotal != NO_LENGTH && uBody < uTotal))
+			{
+				printf("\nThe server closed the connection before everything was there.\n");
+				iResult = 1;
+			}
+			break;
+		}
+		if(uBytes == NET_ERROR && bInBody && uTotal == NO_LENGTH && Secure.WasCutOff())
+		{
+			printf("\nThe server did not say that this was all, so there can be more.\n");
 			break;
 		}
 		if(uBytes == NET_ERROR || uBytes == NET_TIMEOUT)
 		{
-			printf("\nThe connection %s.\n", Keyboard::KillCommand() ? "was cancelled" : "failed");
+			printf("\nThe connection %s. %s\n", Keyboard::KillCommand() ? "was cancelled" : "failed", Secure.ErrorText());
 			iResult = 1;
 			break;
 		}
@@ -152,6 +205,7 @@ extern "C" int ApplicationMain(void)
 			if(bInBody)
 			{
 				sHeaders[uHeaderLength] = '\0';
+				uTotal = GetLength(sHeaders);
 				for(uint uChar = 0; sHeaders[uChar]; uChar++)
 				{
 					if(sHeaders[uChar] == '\r')
@@ -190,7 +244,7 @@ extern "C" int ApplicationMain(void)
 		}
 	}
 
-	Connection.Close();
+	pConnection->Close();
 	if(Output.IsOpen())
 	{
 		Output.Close();

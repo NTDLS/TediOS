@@ -10,9 +10,14 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 
+#include "Connections.h"
 #include "Loader.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define LOADER_STACK	(2 * THREAD_STACK_SIZE)	//An address has 2 KB, and there are several in HttpFetch(), below TLS.
+
+#define CLEANUP_TIME	5000	//How often a thread without work closes old connections.
 
 #define STATE_WAITING	0
 #define STATE_RUNNING	1
@@ -33,7 +38,7 @@ bool Loader::Start(void)
 	for(uint uThread = 0; uThread < LOADER_THREADS; uThread++)
 	{
 		uint uId;
-		uStarted += CreateThread(Loader::ThreadMain, this, &uId) ? 1 : 0;
+		uStarted += CreateThread(Loader::ThreadMain, this, &uId, LOADER_STACK) ? 1 : 0;
 	}
 	return uStarted > 0;
 }
@@ -162,9 +167,10 @@ void Loader::Work(void)
 
 		if(!pJob)
 		{
-			if(!this->HasWork.Wait())
+			if(!this->HasWork.Wait(CLEANUP_TIME))
 			{
-				Sleep(50); //CTRL+C: the application is about to exit.
+				Connections::CloseOld();
+				Sleep(50); //If it was CTRL+C: the application is about to exit.
 			}
 			continue;
 		}
@@ -189,7 +195,7 @@ void Loader::Work(void)
 void Loader::Run(LOADJOB *pJob)
 {
 	HttpResponse *pResponse = &pJob->Response;
-	HttpFetch(pJob->sUrl, pJob->sPost, pJob->bLocal, &pJob->Progress, pResponse);
+	HttpFetch(pJob->sUrl, pJob->sPost, pJob->bLocal, pJob->uKind != LOAD_PAGE, &pJob->Progress, pResponse);
 	if(pJob->uKind == LOAD_IMAGE && !pResponse->Failed() && pResponse->uStatus < 400)
 	{
 		Image *pImage = new Image();

@@ -42,7 +42,6 @@ private:
 	void Refresh(void);						//After changes: the disks, the tree and the list again.
 	void UpdateStatus(void);
 	bool TreeIsSource(void);				//The tree has the focus: commands work on the current directory.
-	void FormatSize(ui64 uSize, char *sOut, int iSize);
 
 	void OnTreeSelect(Component *pSender);
 	void OnTreeExpand(Component *pSender);

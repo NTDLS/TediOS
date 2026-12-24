@@ -8,7 +8,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "TextBuffer.h"
+#include "../../../Common/Text/TextBuffer.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -26,7 +26,9 @@ namespace Url {
 	bool ToPath(const char *sUrl, char *sOut);		//Back, without ? and #. sOut needs APPLICATION_MAX_PATH.
 
 	bool Is(const char *sUrl, const char *sScheme);	//Is(sUrl, "http").
-	bool Split(const char *sUrl, char *sHost, uint *pPort, char *sPath);	//Of http. sPath has the query, not the #. URL_MAX_HOST and URL_MAX.
+	bool IsWeb(const char *sUrl);					//http or https.
+	uint DefaultPort(const char *sUrl);				//443 for https, 80 for http.
+	bool Split(const char *sUrl, char *sHost, uint *pPort, char *sPath);	//Of http and https. sPath has the query, not the #. URL_MAX_HOST and URL_MAX.
 	const char *Fragment(const char *sUrl);			//After the #, NULL if there is none.
 	bool SamePage(const char *sUrl, const char *sOther);	//The same without the #.
 	void FileName(const char *sUrl, char *sOut, uint uSize);	//The last name of the path, that a file can have. "page.html" if there is none.

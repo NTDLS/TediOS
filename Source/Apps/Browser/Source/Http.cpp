@@ -11,11 +11,11 @@
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
 
+#include "Connections.h"
 #include "Http.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define CONNECT_TIMEOUT		8000
 #define IDLE_TIMEOUT		30000	//Nothing came for this long.
 #define WAIT_STEP			250		//How often it looks whether it was cancelled.
 #define RECEIVE_STEP		32768
@@ -35,7 +35,6 @@ static const struct {
 HttpResponse::HttpResponse(void)
 {
 	this->sError[0] = '\0';
-	this->bNeedsHttps = false;
 	this->uStatus = 0;
 	this->sUrl[0] = '\0';
 	this->sType[0] = '\0';
@@ -175,12 +174,13 @@ static uint HeadersEnd(const char *pText, uint uLength)
 	return 0;
 }
 
-//A body in chunks: each has its size in hexadecimal, a line break, the bytes, and a line break. The last has size 0.
+//A body in chunks: each has its size in hexadecimal, a line break, the bytes, and a line break. The last has size 0,
+//	and after it there can be more headers, until an empty line.
 //	The bytes are moved together in place, as far as they have come, and only what is not complete yet is left after them.
 class ChunkReader {
 
 public:
-	ChunkReader(void) { this->uLeft = 0; this->uBodyEnd = 0; this->bDone = false; this->bInChunk = false; }
+	ChunkReader(void) { this->uLeft = 0; this->uBodyEnd = 0; this->bComplete = false; this->bDone = false; this->bInChunk = false; }
 
 	//False if it is not in chunks. *pLength becomes the length of the body and what is left over.
 	bool Read(char *pData, uint *pLength)
@@ -196,6 +196,21 @@ public:
 				this->uLeft -= uBytes;
 				uAt += uBytes;
 				this->bInChunk = this->uLeft > 0;
+				continue;
+			}
+			if(this->bComplete)
+			{
+				uint uEnd = uAt;
+				while(uEnd < *pLength && pData[uEnd] != '\n')
+				{
+					uEnd++;
+				}
+				if(uEnd >= *pLength)
+				{
+					break; //The rest of the line has to come.
+				}
+				this->bDone = (uEnd == uAt || (uEnd == uAt + 1 && pData[uAt] == '\r'));
+				uAt = uEnd + 1;
 				continue;
 			}
 			//The line with the size, after the line break of the chunk before.
@@ -227,16 +242,17 @@ public:
 			uAt = uLine + 1;
 			this->uLeft = uSize;
 			this->bInChunk = uSize > 0;
-			this->bDone = !uSize;
+			this->bComplete = !uSize;
 		}
-		const uint uRest = this->bDone ? 0 : *pLength - uAt;
+		const uint uRest = *pLength - uAt;
 		memmove(pData + this->uBodyEnd, pData + uAt, uRest);
 		*pLength = this->uBodyEnd + uRest;
 		return true;
 	}
 
 	uint uBodyEnd;		//The bytes of the body so far.
-	bool bDone;
+	bool bComplete;		//All of the body is there.
+	bool bDone;			//Also the empty line at the end: what comes now is the next answer.
 
 private:
 	uint uLeft;			//Of this chunk.
@@ -245,40 +261,38 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//One request, without following redirects: then sLocation is where to go.
-static bool Request(const char *sUrl, const char *sPost, HTTPPROGRESS *pProgress, HttpResponse *pOut, char *sLocation)
+//True if the server leaves the connection open after this answer. sHeaders is the whole text of them.
+static bool StaysOpen(const char *sHeaders)
 {
-	char sHost[URL_MAX_HOST];
-	char sPath[URL_MAX];
-	uint uPort, uIp;
-	if(!Url::Split(sUrl, sHost, &uPort, sPath))
+	char sValue[128];
+	GetHeader(sHeaders, "Connection", sValue, sizeof(sValue));
+	if(InStrI("close", sValue) >= 0)
 	{
-		return Fail(pOut, "This address is not valid.");
-	}
-	if(!Network::Resolve(sHost, &uIp))
-	{
-		snprintf(pOut->sError, sizeof(pOut->sError), "There is no server named %s, or the network is not connected.", sHost);
 		return false;
 	}
-	TcpConnection Connection;
-	if(pProgress->bCancel || !Connection.Connect(uIp, uPort, CONNECT_TIMEOUT))
-	{
-		snprintf(pOut->sError, sizeof(pOut->sError), "%s does not answer.", sHost);
-		return false;
-	}
+	return strncmp(sHeaders, "HTTP/1.0", 8) != 0 || InStrI("keep-alive", sValue) >= 0;
+}
 
+//Sends one request over this connection and receives the answer, without following redirects: then sLocation is where to go.
+//	*pKeep: the connection can be used for the next one. *pNothing: it failed before anything came.
+static bool Exchange(WEBCONNECTION *pConnection, const char *sPath, const char *sPost, HTTPPROGRESS *pProgress, HttpResponse *pOut,
+	char *sLocation, bool *pKeep, bool *pNothing)
+{
+	TlsConnection *pSecure = pConnection->pSecure;
+	*pKeep = false;
+	*pNothing = false;
 	TextBuffer Out;
 	Out.Add(sPost ? "POST " : "GET ");
 	Out.Add(sPath);
 	Out.Add(" HTTP/1.1\r\nHost: ");
-	Out.Add(sHost);
-	if(uPort != 80)
+	Out.Add(pConnection->sHost);
+	if(pConnection->uPort != (pSecure ? 443u : 80u))
 	{
 		Out.Add(':');
-		Out.AddNumber(uPort);
+		Out.AddNumber(pConnection->uPort);
 	}
 	Out.Add("\r\nUser-Agent: TediOS-Browser/1.0\r\nAccept: text/html, text/*;q=0.9, image/png, image/bmp, */*;q=0.5\r\n"
-		"Accept-Encoding: identity\r\nConnection: close\r\n");
+		"Accept-Encoding: identity\r\n");
 	if(sPost)
 	{
 		Out.Add("Content-Type: application/x-www-form-urlencoded\r\nContent-Length: ");
@@ -290,8 +304,9 @@ static bool Request(const char *sUrl, const char *sPost, HTTPPROGRESS *pProgress
 	{
 		Out.Add(sPost);
 	}
-	if(Connection.Send(Out.Text(), Out.Length()) != Out.Length())
+	if(pConnection->pStream->Send(Out.Text(), Out.Length()) != Out.Length())
 	{
+		*pNothing = true;
 		return Fail(pOut, "The request could not be sent.");
 	}
 
@@ -300,6 +315,8 @@ static bool Request(const char *sUrl, const char *sPost, HTTPPROGRESS *pProgress
 	bool bInBody = false;
 	bool bChunked = false;
 	bool bHasLength = false;
+	bool bStaysOpen = false;
+	bool bAnyBytes = false;
 	uint uTotal = 0;
 	uint uWaited = 0;
 	while(true)
@@ -312,9 +329,14 @@ static bool Request(const char *sUrl, const char *sPost, HTTPPROGRESS *pProgress
 		{
 			return Fail(pOut, "There is not enough memory for it.");
 		}
-		const uint uBytes = Connection.Receive(pBody->Data() + pBody->Length(), RECEIVE_STEP, WAIT_STEP);
+		const uint uBytes = pConnection->pStream->Receive(pBody->Data() + pBody->Length(), RECEIVE_STEP, WAIT_STEP);
 		if(uBytes == NET_TIMEOUT)
 		{
+			if(Chunks.bComplete)
+			{
+				pBody->Cut(Chunks.uBodyEnd); //Only the empty line at the end did not come.
+				return true;
+			}
 			uWaited += WAIT_STEP;
 			if(uWaited >= IDLE_TIMEOUT)
 			{
@@ -323,14 +345,23 @@ static bool Request(const char *sUrl, const char *sPost, HTTPPROGRESS *pProgress
 			continue;
 		}
 		uWaited = 0;
-		const bool bEnd = (uBytes == 0 || uBytes == NET_ERROR);
+		//Some servers end an encrypted connection without saying that this was all. That is only a problem if more should come.
+		const bool bCutOff = (uBytes == NET_ERROR && pSecure && pSecure->WasCutOff());
+		const bool bLost = (uBytes == NET_ERROR && !bCutOff);
+		const bool bEnd = (uBytes == 0 || bCutOff || bLost);
+		*pNothing = bEnd && !bAnyBytes;
+		bAnyBytes = true;
+		if(bLost && pSecure && !Chunks.bComplete)
+		{
+			return Fail(pOut, pSecure->ErrorText()); //Like data that was changed on its way.
+		}
 		if(!bEnd)
 		{
 			pBody->SetLength(pBody->Length() + uBytes);
 			pBody->Cut(pBody->Length());
 		}
 
-		if(!bInBody)
+		while(!bInBody)
 		{
 			const uint uHeaders = HeadersEnd(pBody->Text(), pBody->Length());
 			if(!uHeaders)
@@ -339,7 +370,7 @@ static bool Request(const char *sUrl, const char *sPost, HTTPPROGRESS *pProgress
 				{
 					return Fail(pOut, "The answer of the server is not HTTP.");
 				}
-				continue;
+				break;
 			}
 			TextBuffer Headers;
 			Headers.Add(pBody->Text(), uHeaders);
@@ -353,15 +384,21 @@ static bool Request(const char *sUrl, const char *sPost, HTTPPROGRESS *pProgress
 			pOut->uStatus = atoi(Headers.Text() + 9);
 			if(pOut->uStatus >= 100 && pOut->uStatus < 200)
 			{
-				continue; //Only "go on": the real answer comes after it.
+				continue; //Only "go on": the real answer comes after it, and may be there already.
 			}
 
 			char sValue[URL_MAX];
+			bStaysOpen = StaysOpen(Headers.Text());
 			GetHeader(Headers.Text(), "Location", sValue, sizeof(sValue));
 			const uint uStatus = pOut->uStatus;
 			if(sValue[0] && (uStatus == 301 || uStatus == 302 || uStatus == 303 || uStatus == 307 || uStatus == 308))
 			{
 				strcpy(sLocation, sValue);
+				//Its own text is not displayed. It is short, so it is mostly there already: else this connection is not used again.
+				GetHeader(Headers.Text(), "Transfer-Encoding", sValue, sizeof(sValue));
+				const bool bPlain = !sValue[0];
+				GetHeader(Headers.Text(), "Content-Length", sValue, sizeof(sValue));
+				*pKeep = bStaysOpen && !bEnd && bPlain && isdigit(sValue[0]) && strlen(sValue) <= 9 && (uint)atoi(sValue) == uRest;
 				return true;
 			}
 			GetHeader(Headers.Text(), "Content-Type", sValue, sizeof(sValue));
@@ -388,6 +425,10 @@ static bool Request(const char *sUrl, const char *sPost, HTTPPROGRESS *pProgress
 			pProgress->uTotal = uTotal;
 			bInBody = true;
 		}
+		if(!bInBody)
+		{
+			continue;
+		}
 
 		if(bChunked)
 		{
@@ -403,22 +444,66 @@ static bool Request(const char *sUrl, const char *sPost, HTTPPROGRESS *pProgress
 		{
 			return Fail(pOut, "It is larger than 32 MB.");
 		}
-		if(bChunked ? Chunks.bDone : (bHasLength && pBody->Length() >= uTotal))
+		if(bChunked ? (Chunks.bDone || (Chunks.bComplete && bEnd)) : (bHasLength && pBody->Length() >= uTotal))
 		{
-			pBody->Cut(bChunked ? Chunks.uBodyEnd : uTotal);
+			const uint uLength = bChunked ? Chunks.uBodyEnd : uTotal;
+			*pKeep = bStaysOpen && !bEnd && pBody->Length() == uLength; //More than that is not an answer to anything.
+			pBody->Cut(uLength);
 			return true;
 		}
 		if(bEnd)
 		{
 			//Without a length this is how it ends.
-			return (bChunked || bHasLength || uBytes == NET_ERROR) ? Fail(pOut, "The connection was lost before all of it was there.") : true;
+			return (bChunked || bHasLength || bLost) ? Fail(pOut, "The connection was lost before all of it was there.") : true;
 		}
 	}
 }
 
+//One request, over a connection that is still open or a new one.
+static bool Request(const char *sUrl, const char *sPost, HTTPPROGRESS *pProgress, HttpResponse *pOut, char *sLocation)
+{
+	char sHost[URL_MAX_HOST];
+	char sPath[URL_MAX];
+	uint uPort;
+	if(!Url::Split(sUrl, sHost, &uPort, sPath))
+	{
+		return Fail(pOut, "This address is not valid.");
+	}
+	const bool bSecure = Url::Is(sUrl, "https");
+	while(!pProgress->bCancel)
+	{
+		//A form always gets a new one: if a kept one ends, nobody knows whether the server took the form, and it must not get it twice.
+		WEBCONNECTION *pConnection = sPost ? NULL : Connections::TakeKept(bSecure, sHost, uPort);
+		if(!pConnection)
+		{
+			pConnection = Connections::Open(bSecure, sHost, uPort, pOut->sError, sizeof(pOut->sError));
+			if(!pConnection)
+			{
+				return false;
+			}
+		}
+		bool bKeep, bNothing;
+		const bool bUsedBefore = pConnection->bUsedBefore;
+		const bool bDone = Exchange(pConnection, sPath, sPost, pProgress, pOut, sLocation, &bKeep, &bNothing);
+		if(bKeep)
+		{
+			Connections::Keep(pConnection);
+		}
+		else{
+			Connections::Close(pConnection);
+		}
+		if(bDone || !bUsedBefore || !bNothing)
+		{
+			return bDone;
+		}
+		pOut->sError[0] = '\0'; //The server closed it just now: again with another one.
+	}
+	return Fail(pOut, "Stopped.");
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool HttpFetch(const char *sUrl, const char *sPost, bool bLocal, HTTPPROGRESS *pProgress, HttpResponse *pOut)
+bool HttpFetch(const char *sUrl, const char *sPost, bool bLocal, bool bStaySecure, HTTPPROGRESS *pProgress, HttpResponse *pOut)
 {
 	CopyText(pOut->sUrl, sizeof(pOut->sUrl), sUrl);
 	for(uint uRedirects = 0; uRedirects <= MAX_REDIRECTS; uRedirects++)
@@ -428,12 +513,7 @@ bool HttpFetch(const char *sUrl, const char *sPost, bool bLocal, HTTPPROGRESS *p
 			//A page of the web must not see the files of this system.
 			return bLocal ? ReadLocalFile(pOut->sUrl, pProgress, pOut) : Fail(pOut, "A page of the web can not open files.");
 		}
-		if(Url::Is(pOut->sUrl, "https"))
-		{
-			pOut->bNeedsHttps = true;
-			return Fail(pOut, "This page is only there over HTTPS, which this browser can not do yet.");
-		}
-		if(!Url::Is(pOut->sUrl, "http"))
+		if(!Url::IsWeb(pOut->sUrl))
 		{
 			return Fail(pOut, "This browser can not open this kind of address.");
 		}
@@ -454,6 +534,10 @@ bool HttpFetch(const char *sUrl, const char *sPost, bool bLocal, HTTPPROGRESS *p
 		if(!Url::Resolve(pOut->sUrl, sLocation, sNext))
 		{
 			return Fail(pOut, "The server sent it on to an address that is not valid.");
+		}
+		if(bStaySecure && Url::Is(pOut->sUrl, "https") && !Url::Is(sNext, "https"))
+		{
+			return Fail(pOut, "The server sent it on to an address without encryption.");
 		}
 		strcpy(pOut->sUrl, sNext);
 		bLocal = false;

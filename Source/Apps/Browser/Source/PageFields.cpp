@@ -215,7 +215,7 @@ PageView::FIELD *PageView::MakeField(HTMLNODE *pNode)
 		case FIELD_SELECT:
 		{
 			ComboBox *pList = new ComboBox();
-			int iLongest = 4;
+			int iLongest = 4 * CHAR_WIDTH;
 			for(HTMLNODE *pOption = pNode->pFirst; pOption; pOption = HtmlDocument::Next(pOption, pNode))
 			{
 				if(pOption->uTag == TAG_OPTION)
@@ -227,11 +227,11 @@ PageView::FIELD *PageView::MakeField(HTMLNODE *pNode)
 					{
 						Trim(sText);
 					}
-					iLongest = Larger(iLongest, strlen(sText ? sText : ""));
+					iLongest = Larger(iLongest, Painter::TextWidth(sText));
 					pList->Add(sText ? sText : "", pOption);
 				}
 			}
-			iWidth = ((iLongest > 60) ? 60 : iLongest) * CHAR_WIDTH + 32;
+			iWidth = ((iLongest > 60 * CHAR_WIDTH) ? 60 * CHAR_WIDTH : iLongest) + 32;
 			pControl = pList;
 			break;
 		}
@@ -246,7 +246,7 @@ PageView::FIELD *PageView::MakeField(HTMLNODE *pNode)
 			}
 			pButton->SetText(Text.Text());
 			pButton->Click.Add(this, &PageView::OnFieldClick);
-			iWidth = Larger(strlen(Text.Text()) * CHAR_WIDTH + 20, 30);
+			iWidth = Larger(Painter::TextWidth(Text.Text()) + 20, 30);
 			iHeight = FIELD_HEIGHT + 2;
 			pControl = pButton;
 			break;

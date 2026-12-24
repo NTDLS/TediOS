@@ -141,7 +141,7 @@ ExploreForm::ExploreForm(void)
 	this->Up.SetTabStop(false);
 	this->Up.Click.Add(this, &ExploreForm::OnUp);
 	this->PathLabel.SetLocation(rContent.iX + 76, rContent.iY + 9);
-	this->PathLabel.SetSize(rContent.iWidth - 82, LINE_HEIGHT);
+	this->PathLabel.SetSize(rContent.iWidth - 82, Painter::LineHeight());
 	this->PathLabel.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT);
 
 	const int iTop = rContent.iY + TOOLBAR_HEIGHT;
@@ -163,6 +163,7 @@ ExploreForm::ExploreForm(void)
 	this->List.ItemActivated.Add(this, &ExploreForm::OnListActivate);
 	this->List.SetContextMenu(&this->ItemMenu);
 	this->List.SetMultiSelect(true);
+	this->List.SetAlignUnits(true);
 	this->List.SetAllowDrop(true);
 	this->List.ItemDrag.Add(this, &ExploreForm::OnItemDrag);
 	this->List.DragOver.Add(this, &ExploreForm::OnDragOver);
@@ -474,7 +475,7 @@ void ExploreForm::LoadList(void)
 		if(!bDirectory)
 		{
 			char sSize[24];
-			this->FormatSize(pInfo->uSize, sSize, sizeof(sSize));
+			FileSizeText(sSize, sizeof(sSize), pInfo->uSize);
 			this->List.SetItemDetail(iIndex, sSize);
 		}
 	}
@@ -523,25 +524,6 @@ void ExploreForm::Refresh(void)
 	}
 }
 
-void ExploreForm::FormatSize(ui64 uSize, char *sOut, int iSize)
-{
-	if(uSize < 10 * 1024)
-	{
-		snprintf(sOut, iSize, "%llu bytes", uSize);
-	}
-	else if(uSize < 10 * 1024 * 1024)
-	{
-		snprintf(sOut, iSize, "%llu KB", (uSize + 1023) / 1024);
-	}
-	else if(uSize < 10ull * 1024 * 1024 * 1024)
-	{
-		snprintf(sOut, iSize, "%llu MB", (uSize + 1024 * 1024 - 1) / (1024 * 1024));
-	}
-	else{
-		snprintf(sOut, iSize, "%llu GB", (uSize + 1024 * 1024 * 1024 - 1) / (1024 * 1024 * 1024));
-	}
-}
-
 void ExploreForm::UpdateStatus(void)
 {
 	char sText[MAX_PATH_SIZE];
@@ -561,7 +543,7 @@ void ExploreForm::UpdateStatus(void)
 		}
 		else{
 			char sSize[24];
-			this->FormatSize(pInfo->uSize, sSize, sizeof(sSize));
+			FileSizeText(sSize, sizeof(sSize), pInfo->uSize);
 			snprintf(sText, sizeof(sText), "%s, %s", pInfo->sName, sSize);
 		}
 		this->Status.SetText(sText);
@@ -584,7 +566,7 @@ void ExploreForm::UpdateStatus(void)
 	}
 	else{
 		char sFree[24];
-		this->FormatSize(pDisk->uFree, sFree, sizeof(sFree));
+		FileSizeText(sFree, sizeof(sFree), pDisk->uFree);
 		snprintf(sText, sizeof(sText), "%c: %s free", pDisk->cLetter, sFree);
 	}
 	this->Status.SetPanelText(this->iDiskPanel, sText);

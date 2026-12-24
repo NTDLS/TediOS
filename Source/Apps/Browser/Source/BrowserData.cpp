@@ -17,7 +17,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define DEFAULT_HOME		"Start.html"
-#define DEFAULT_SEARCH		"http://frogfind.com/?q=%s"
+#define DEFAULT_SEARCH		"https://frogfind.com/?q=%s"
 #define DEFAULT_HISTORY		200
 #define MAX_HISTORY			2000
 

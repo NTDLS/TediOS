@@ -57,7 +57,7 @@ void Button::OnPaint(Painter *pPainter)
 	}
 	//A "&" underlines the letter after it, like "&Yes".
 	const int iTextWidth = Painter::MnemonicWidth(this->Text());
-	pPainter->DrawMnemonic((this->iWidth - iTextWidth) / 2, (this->iHeight - LINE_HEIGHT) / 2, this->Text(),
+	pPainter->DrawMnemonic((this->iWidth - iTextWidth) / 2, (this->iHeight - Painter::LineHeight()) / 2, this->Text(),
 		bEnabled ? this->ForeColor() : COLOR_GRAY_TEXT);
 }
 

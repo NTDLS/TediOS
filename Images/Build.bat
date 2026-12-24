@@ -9,7 +9,8 @@ REM   AppData        What applications start with, like the shortcuts of Desktop
 REM   boot           The boot loaders for hard disks, which install writes to a disk: diskboot.bin for a BIOS and efiboot.bin for UEFI.
 REM                  They are made here.
 REM Tools\ImageBuilder writes the CD: ISO 9660, with names in lower case, and the USB stick: the Simple File System of TediOS,
-REM like a hard disk after install. Set USB_SIZE to make the USB image larger, in MB.
+REM like a hard disk after install. The CD allows fewer names, without spaces for example: it is made without those files, with a warning.
+REM Set USB_SIZE to make the USB image larger, in MB.
 SETLOCAL
 
 CALL "%~dp0..\Source\Common\Toolchain.bat"
@@ -50,11 +51,11 @@ Echo Compiling the boot loader for UEFI...
 x86_64-elf-objcopy.exe -O binary Temp\EfiLoader.elf Temp\CD\boot\bootx64.efi || GOTO Failed
 "%IMAGEBUILDER%" efi "%FILES%\boot\efiboot.bin" Temp\CD\boot\bootx64.efi || GOTO Failed
 
-Echo Creating the CD image...
-"%IMAGEBUILDER%" cd TediOS.iso Temp\CD "%FILES%" || GOTO Failed
-
 Echo Creating the USB image...
 "%IMAGEBUILDER%" usb TediOS.img %USB_SIZE% "%FILES%" || GOTO Failed
+
+Echo Creating the CD image...
+"%IMAGEBUILDER%" cd TediOS.iso Temp\CD "%FILES%" || GOTO Failed
 
 Echo Cleaning...
 RD /S /Q Temp

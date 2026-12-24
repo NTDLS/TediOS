@@ -28,7 +28,12 @@
 #define MENU_INTERVAL		2000	//Milliseconds between looks at the files of the menu.
 #define CLOCK_WIDTH			80		//Wider if the format of the time needs it.
 #define CLOCK_MARGIN		8
-#define MAX_BUTTON_WIDTH	180
+#define COLOR_TASK_ACTIVE	COLOR_TASKBAR_HOT	//The button of the active window.
+#define COLOR_TASK_TEXT		RGB(226, 232, 240)
+#define COLOR_TASK_DIM		RGB(142, 154, 172)	//Of a minimized window.
+#define BUTTON_PADDING		10		//At the left and the right of the title.
+#define MAX_BUTTON_WIDTH	180		//Longer titles are cut off.
+#define MIN_BUTTON_WIDTH	24
 #define GAP					4
 #define MAX_WINDOWS			64		//That the taskbar looks at.
 
@@ -90,18 +95,20 @@ void TaskButton::Update(const SYSWINDOWINFO *pInfo)
 	this->SetText(pInfo->sTitle);
 }
 
+int TaskButton::NeededWidth(void)
+{
+	return Painter::TextWidth(this->Text()) + 2 * BUTTON_PADDING;
+}
+
 void TaskButton::OnPaint(Painter *pPainter)
 {
+	//Flat, like the icons beside it. The line at the bottom is for each open window, and bright for the active one.
 	const bool bHot = this->IsMouseOver();
-	uint uBack = this->bActive ? COLOR_BUTTON_PRESSED : bHot ? COLOR_BUTTON_HOT : COLOR_BUTTON;
-	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, uBack);
-	pPainter->DrawRect(0, 0, this->iWidth, this->iHeight, (this->bActive || bHot) ? COLOR_SELECT : COLOR_BUTTON_BORDER);
-	if(this->bActive)
-	{
-		pPainter->FillRect(1, this->iHeight - 3, this->iWidth - 2, 2, COLOR_SELECT);
-	}
-	pPainter->DrawTextFit(8, (this->iHeight - LINE_HEIGHT) / 2, this->Text(),
-		(this->uState == WINDOWSTATE_MINIMIZED) ? COLOR_GRAY_TEXT : COLOR_TEXT, this->iWidth - 16);
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight,
+		(this->bActive && bHot) ? COLOR_TASKBAR_PRESSED : (this->bActive || bHot) ? COLOR_TASK_ACTIVE : COLOR_TASKBAR);
+	pPainter->FillRect(0, this->iHeight - 2, this->iWidth, 2, this->bActive ? COLOR_SELECT : COLOR_TASKBAR_LINE);
+	pPainter->DrawTextFit(BUTTON_PADDING, (this->iHeight - Painter::LineHeight()) / 2, this->Text(),
+		(this->uState == WINDOWSTATE_MINIMIZED) ? COLOR_TASK_DIM : COLOR_TASK_TEXT, this->iWidth - 2 * BUTTON_PADDING);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -172,6 +179,13 @@ void Taskbar::OnScreenSize(void)
 	this->SetBounds(0, Application::DesktopHeight() - TASKBAR_HEIGHT, Application::DesktopWidth(), TASKBAR_HEIGHT);
 	this->PlaceRight();
 	this->Refresh();
+}
+
+void Taskbar::OnFontChanged(void)
+{
+	Form::OnFontChanged();
+	this->PlaceRight();
+	this->PlaceButtons(); //The titles have another width.
 }
 
 void Taskbar::OnDesktopChanged(uint uWindow)
@@ -251,14 +265,42 @@ void Taskbar::Refresh(void)
 	}
 
 	this->SetButtonCount(uShown);
-	const int iLeft = GAP + TASK_WIDTH + 2 * GAP;
-	const int iRoom = this->Width() - this->iClockWidth - (int)this->uShortcutCount * SHORTCUT_WIDTH - GAP - iLeft;
-	int iWidth = uShown ? (iRoom / (int)uShown) - GAP : 0;
-	iWidth = (iWidth > MAX_BUTTON_WIDTH) ? MAX_BUTTON_WIDTH : iWidth;
 	for(uint uIndex = 0; uIndex < uShown; uIndex++)
 	{
 		this->pButtons[uIndex]->Update(pShown[uIndex]);
-		this->pButtons[uIndex]->SetBounds(iLeft + (int)uIndex * (iWidth + GAP), BUTTON_TOP, iWidth, BUTTON_HEIGHT);
+	}
+	this->PlaceButtons();
+}
+
+//Each button is as wide as its title. Without room for all of them the widest ones get smaller first, so that short titles stay whole.
+void Taskbar::PlaceButtons(void)
+{
+	const int iLeft = GAP + TASK_WIDTH + 2 * GAP;
+	const int iRoom = this->Width() - this->iClockWidth - (int)this->uShortcutCount * SHORTCUT_WIDTH - GAP - iLeft;
+	int iWidths[MAX_TASK_BUTTONS];
+	int iLimit = MAX_BUTTON_WIDTH + 1;
+	int iTotal;
+	for(uint uIndex = 0; uIndex < this->uButtonCount; uIndex++)
+	{
+		const int iNeeded = this->pButtons[uIndex]->NeededWidth();
+		iWidths[uIndex] = (iNeeded > MIN_BUTTON_WIDTH) ? iNeeded : MIN_BUTTON_WIDTH;
+	}
+	do
+	{
+		iLimit--;
+		iTotal = 0;
+		for(uint uIndex = 0; uIndex < this->uButtonCount; uIndex++)
+		{
+			iTotal += ((iWidths[uIndex] < iLimit) ? iWidths[uIndex] : iLimit) + GAP;
+		}
+	} while(iTotal > iRoom && iLimit > 1);
+
+	int iX = iLeft;
+	for(uint uIndex = 0; uIndex < this->uButtonCount; uIndex++)
+	{
+		const int iWidth = (iWidths[uIndex] < iLimit) ? iWidths[uIndex] : iLimit;
+		this->pButtons[uIndex]->SetBounds(iX, BUTTON_TOP, iWidth, BUTTON_HEIGHT);
+		iX += iWidth + GAP;
 	}
 }
 
@@ -292,7 +334,7 @@ void Taskbar::LoadShortcuts(void)
 void Taskbar::PlaceRight(void)
 {
 	const int iClock = this->Width() - this->iClockWidth;
-	this->Clock.SetBounds(iClock, (TASKBAR_HEIGHT - LINE_HEIGHT) / 2, this->iClockWidth, LINE_HEIGHT);
+	this->Clock.SetBounds(iClock, (TASKBAR_HEIGHT - Painter::LineHeight()) / 2, this->iClockWidth, Painter::LineHeight());
 	for(uint uIndex = 0; uIndex < this->uShortcutCount; uIndex++)
 	{
 		this->pShortcuts[uIndex]->SetBounds(iClock - (int)(this->uShortcutCount - uIndex) * SHORTCUT_WIDTH, BUTTON_TOP, SHORTCUT_WIDTH,
@@ -556,7 +598,7 @@ void Taskbar::UpdateClock(void)
 {
 	SystemTime Time;
 	GetTime(&Time);
-	Application::Prefs()->Refresh();
+	Application::RefreshPrefs();
 	char sClock[PREFERENCES_TEXT_SIZE];
 	Application::Prefs()->FormatTime(&Time, false, sClock, sizeof(sClock));
 	this->Clock.SetText(sClock);

@@ -1,11 +1,12 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The parts of the C runtime that TediOS does: memory, the time and the end of the process. The names of the C functions are
+    The parts of the C runtime that TediOS does: memory, text, the time and the end of the process. The names of the C functions are
         given with asm(), because TediOS has C++ functions with the same names, like malloc().
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../STDLib.H"
+#include "../sprintf.H"
 #include "../Application/API.h"
 #include "../Application/API/Preferences.h"
 
@@ -19,6 +20,8 @@ extern "C" void CAbort(void) asm("abort") __attribute__((noreturn));
 extern "C" void CExit(int iCode) asm("exit") __attribute__((noreturn));
 extern "C" void CAssertFail(const char *sCondition, const char *sFile, int iLine) asm("__assert_fail") __attribute__((noreturn));
 extern "C" long long CTime(long long *pOut) asm("time");
+extern "C" int CSnprintf(char *sOut, size_t uMaxSize, const char *sFormat, ...) asm("snprintf");
+extern "C" int CVsnprintf(char *sOut, size_t uMaxSize, const char *sFormat, va_list Arguments) asm("vsnprintf");
 
 void *CMalloc(size_t uBytes)					{ return malloc(uBytes); }
 void *CCalloc(size_t uCount, size_t uSize)		{ return calloc(uCount, uSize); }
@@ -38,6 +41,22 @@ void CAssertFail(const char *sCondition, const char *sFile, int iLine)
 	snprintf(sReason, sizeof(sReason), "assert(%s) failed in %s, line %d", sCondition, sFile, iLine);
 	Abort(sReason);
 	for(;;);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+int CVsnprintf(char *sOut, size_t uMaxSize, const char *sFormat, va_list Arguments)
+{
+	return vsnprintf(sOut, (uint)uMaxSize, sFormat, Arguments);
+}
+
+int CSnprintf(char *sOut, size_t uMaxSize, const char *sFormat, ...)
+{
+	va_list Arguments;
+	va_start(Arguments, sFormat);
+	const int iLength = CVsnprintf(sOut, uMaxSize, sFormat, Arguments);
+	va_end(Arguments);
+	return iLength;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

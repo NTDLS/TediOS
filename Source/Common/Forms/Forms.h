@@ -41,11 +41,17 @@
 #include "Button.h"
 #include "TextBox.h"
 #include "TextEditor.h"
+#include "TextFile.h"
+#include "Highlighter.h"
+#include "SyntaxEditor.h"
 #include "CheckBox.h"
 #include "ProgressBar.h"
 #include "ScrollBar.h"
 #include "ListBox.h"
 #include "ListView.h"
+#include "DataGrid.h"
+#include "Splitter.h"
+#include "TabStrip.h"
 #include "LineChart.h"
 #include "ComboBox.h"
 #include "TreeView.h"
@@ -57,6 +63,7 @@
 #include "ConsoleView.h"
 #include "MessageBox.h"
 #include "FileDialog.h"
+#include "FontDialog.h"
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

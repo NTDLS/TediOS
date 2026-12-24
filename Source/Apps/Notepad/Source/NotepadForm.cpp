@@ -17,8 +17,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define WRITE_BUFFER_SIZE	32768
-
 static const char *sKeysText =
 	"Arrows, Home, End, PgUp and PgDn move, Ctrl+Left and Ctrl+Right by words, Ctrl+Home and Ctrl+End to the ends. "
 	"Hold Shift to select.\n"
@@ -78,6 +76,8 @@ NotepadForm::NotepadForm(void)
 	ContextMenu *pView = this->Menu.Add("&View");
 	this->LineNumbersItem = pView->Add("&Line numbers", this, &NotepadForm::OnLineNumbers);
 	this->LineNumbersItem->SetShortcut(KEY_L, KEYMOD_CTRL);
+	pView->AddSeparator();
+	pView->Add("&Font...", this, &NotepadForm::OnFont);
 
 	ContextMenu *pHelp = this->Menu.Add("&Help");
 	pHelp->Add("&Keys", this, &NotepadForm::OnKeys)->SetShortcut(KEY_F1, 0);
@@ -103,6 +103,7 @@ NotepadForm::NotepadForm(void)
 	this->Editor.CursorMoved.Add(this, &NotepadForm::OnCursorMoved);
 	this->Editor.Changed.Add(this, &NotepadForm::OnChanged);
 	this->Add(&this->Editor);
+	this->LoadFont();
 	this->Editor.Focus();
 
 	this->UpdateTitle();
@@ -199,138 +200,37 @@ bool NotepadForm::AskToSave(void)
 
 bool NotepadForm::LoadFile(const char *sPath, bool bNewIfMissing)
 {
-	char sText[APPLICATION_MAX_PATH + 96];
+	char sText[TEXTFILE_WHY_SIZE];
 	SYSFILEINFO Info;
-	if(!FileSystem::GetFileInfo(sPath, &Info))
+	const bool bNew = bNewIfMissing && !FileSystem::GetFileInfo(sPath, &Info);
+	if(bNew)
 	{
-		if(bNewIfMissing)
+		//A name that does not exist yet is a new file, saved there.
+		this->Editor.LoadText("", 0);
+	}
+	else if(!TextFile::Load(&this->Editor, sPath, NOTEPAD_MAX_FILE_SIZE, sText))
+	{
+		if(this->Editor.Document()->LineCount() == 1 && this->Editor.Document()->LineLength(0) == 0)
 		{
-			//A name that does not exist yet is a new file, saved there.
-			this->Editor.LoadText("", 0);
-			strcpy(this->sPath, sPath);
-			this->UpdateTitle();
-			this->SetStatus("A new file.");
-			return true;
+			this->sPath[0] = '\0'; //Without memory the text is gone: it must not replace the file that was open.
 		}
-		snprintf(sText, sizeof(sText), "%s could not be opened: %s.", sPath, FileSystem::LastErrorText());
+		this->UpdateTitle();
 		this->Error("Open", sText);
 		return false;
 	}
-	if(Info.uAttributes & FILEATTRIB_DIRECTORY)
-	{
-		snprintf(sText, sizeof(sText), "%s is a directory.", sPath);
-		this->Error("Open", sText);
-		return false;
-	}
-	if(Info.uSize > NOTEPAD_MAX_FILE_SIZE)
-	{
-		snprintf(sText, sizeof(sText), "%s is too large, Notepad opens files up to %d MB.", sPath, NOTEPAD_MAX_FILE_SIZE / (1024 * 1024));
-		this->Error("Open", sText);
-		return false;
-	}
-
-	char *pBuffer = (char *)malloc(Info.uSize + 1);
-	File Input;
-	uint uRead = 0;
-	if(pBuffer && Input.Open(sPath, FILE_READ))
-	{
-		while(uRead < Info.uSize)
-		{
-			const uint uBytes = Input.Read(pBuffer + uRead, (uint)(Info.uSize - uRead));
-			if(uBytes == 0 || uBytes == FILE_ERROR)
-			{
-				break;
-			}
-			uRead += uBytes;
-		}
-		Input.Close();
-	}
-
-	bool bOK = false;
-	if(!pBuffer)
-	{
-		this->Error("Open", "There is not enough memory for this file.");
-	}
-	else if(uRead != Info.uSize)
-	{
-		snprintf(sText, sizeof(sText), "%s could not be read: %s.", sPath, FileSystem::LastErrorText());
-		this->Error("Open", sText);
-	}
-	else if(!this->Editor.LoadText(pBuffer, (int)Info.uSize))
-	{
-		this->sPath[0] = '\0';
-		this->Error("Open", "There is not enough memory for this file.");
-	}
-	else{
-		strcpy(this->sPath, sPath);
-		snprintf(sText, sizeof(sText), "%d lines.", this->Editor.Document()->LineCount());
-		this->SetStatus(sText);
-		bOK = true;
-	}
-	free(pBuffer);
+	strcpy(this->sPath, sPath);
 	this->UpdateTitle();
-	return bOK;
+	snprintf(sText, sizeof(sText), "%d lines.", this->Editor.Document()->LineCount());
+	this->SetStatus(bNew ? "A new file." : sText);
+	return true;
 }
 
-//Writes all lines, with the line breaks that the file had.
 bool NotepadForm::SaveFile(const char *sPath)
 {
-	char sText[APPLICATION_MAX_PATH + 96];
-	TextDocument *pDoc = this->Editor.Document();
-	char *pBuffer = (char *)malloc(WRITE_BUFFER_SIZE);
-	if(!pBuffer)
+	char sText[TEXTFILE_WHY_SIZE];
+	uint uBytes;
+	if(!TextFile::Save(&this->Editor, sPath, sText, &uBytes))
 	{
-		this->Error("Save", "There is not enough memory to save.");
-		return false;
-	}
-	File Output(sPath, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE);
-	if(!Output.IsOpen())
-	{
-		free(pBuffer);
-		snprintf(sText, sizeof(sText), "%s could not be saved: %s.", sPath, FileSystem::LastErrorText());
-		this->Error("Save", sText);
-		return false;
-	}
-
-	const char *sBreak = pDoc->UsesCRLF() ? "\r\n" : "\n";
-	const int iBreak = strlen(sBreak);
-	bool bOK = true;
-	uint uTotal = 0;
-	int iUsed = 0;
-	for(int iLine = 0; iLine < pDoc->LineCount() && bOK; iLine++)
-	{
-		//Each line, and then its line break, in parts that fit the buffer.
-		for(int iPart = 0; iPart < 2 && bOK; iPart++)
-		{
-			const char *pText = (iPart == 0) ? pDoc->LineText(iLine) : sBreak;
-			int iLength = (iPart == 0) ? pDoc->LineLength(iLine) : (iLine < pDoc->LineCount() - 1) ? iBreak : 0;
-			while(iLength > 0 && bOK)
-			{
-				const int iCopy = (iLength < WRITE_BUFFER_SIZE - iUsed) ? iLength : WRITE_BUFFER_SIZE - iUsed;
-				memcpy(pBuffer + iUsed, pText, iCopy);
-				iUsed += iCopy;
-				pText += iCopy;
-				iLength -= iCopy;
-				if(iUsed == WRITE_BUFFER_SIZE)
-				{
-					bOK = Output.Write(pBuffer, iUsed) == (uint)iUsed;
-					uTotal += iUsed;
-					iUsed = 0;
-				}
-			}
-		}
-	}
-	if(bOK && iUsed > 0)
-	{
-		bOK = Output.Write(pBuffer, iUsed) == (uint)iUsed;
-		uTotal += iUsed;
-	}
-	Output.Close();
-	free(pBuffer);
-
-	if(!bOK)
-	{
-		snprintf(sText, sizeof(sText), "%s could not be saved completely: %s.", sPath, FileSystem::LastErrorText());
 		this->Error("Save", sText);
 		return false;
 	}
@@ -338,9 +238,8 @@ bool NotepadForm::SaveFile(const char *sPath)
 	{
 		strcpy(this->sPath, sPath);
 	}
-	this->Editor.SetSaved();
 	this->UpdateTitle();
-	snprintf(sText, sizeof(sText), "Saved %s, %u bytes.", this->FileName(), uTotal);
+	snprintf(sText, sizeof(sText), "Saved %s, %u bytes.", this->FileName(), uBytes);
 	this->SetStatus(sText);
 	return true;
 }
@@ -538,6 +437,34 @@ void NotepadForm::OnLineNumbers(Component *pSender)
 {
 	this->Editor.SetLineNumbers(!this->Editor.LineNumbers());
 	this->LineNumbersItem->SetChecked(this->Editor.LineNumbers());
+}
+
+//The font of the last time. The one of the BIOS when there was none, or when it is not there anymore.
+void NotepadForm::LoadFont(void)
+{
+	AppSettings Saved(TOS_APP_NAME);
+	this->Editor.SetFont(Font::Get(Saved.GetText("font"), Saved.Get("font_size"), Saved.Get("font_bold") != 0));
+}
+
+void NotepadForm::OnFont(Component *pSender)
+{
+	FontDialog *pDialog = new FontDialog();
+	pDialog->SetFixedWidthOnly(true);
+	pDialog->SetSelectedFont(this->Editor.TextFont());
+	if(pDialog->ShowDialog(this) == DIALOG_OK)
+	{
+		const Font *pFont = pDialog->SelectedFont();
+		this->Editor.SetFont(pFont);
+		AppSettings Saved(TOS_APP_NAME);
+		Saved.SetText("font", pFont ? pFont->Name() : "");
+		Saved.Set("font_size", pFont ? pFont->Size() : 0);
+		Saved.Set("font_bold", (pFont && pFont->IsBold()) ? 1 : 0);
+		if(!Saved.Save())
+		{
+			this->SetStatus("The font could not be saved for the next time.");
+		}
+	}
+	delete pDialog;
 }
 
 void NotepadForm::OnKeys(Component *pSender)

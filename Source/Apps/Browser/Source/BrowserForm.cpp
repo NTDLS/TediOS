@@ -373,7 +373,7 @@ void BrowserForm::Show(const char *sUrl, const char *pHtml, uint uLength, const 
 	}
 	this->Address.SetText(sUrl);
 	this->SetTitle();
-	if(this->HowWanted == OPEN_NEW && !this->bFailed && Url::Is(sUrl, "http") && this->Settings.uHistory)
+	if(this->HowWanted == OPEN_NEW && !this->bFailed && Url::IsWeb(sUrl) && this->Settings.uHistory)
 	{
 		const int iBefore = this->History.Find(sUrl);
 		if(iBefore >= 0)
@@ -421,7 +421,7 @@ void BrowserForm::ShowError(const char *sUrl, const HttpResponse *pResponse)
 	Charset::UTF8ToFont(&Address, sUrl);
 	Html.Add("<title>No page</title>");
 	Html.Add(gPageStyle);
-	Html.Add(pResponse->bNeedsHttps ? "<h1>This page needs HTTPS</h1><p>" : "<h1>The page can not be displayed</h1><p>");
+	Html.Add("<h1>The page can not be displayed</h1><p>");
 	Html.AddHtml(pResponse->sError);
 	Html.Add("<p class=g>");
 	Html.AddHtml(Address.Text());
@@ -629,7 +629,7 @@ void BrowserForm::OnLink(Component *pSender)
 {
 	const char *sUrl = this->View.TargetUrl();
 	const char *sPage = this->View.PageUrl();
-	const bool bWeb = Url::Is(sUrl, "http") || Url::Is(sUrl, "https");
+	const bool bWeb = Url::IsWeb(sUrl);
 	//Only its own pages can change the bookmarks, and only those of the disk can open files.
 	const bool bAllowed = bWeb || (Url::Is(sUrl, "about") && (Url::Is(sPage, "about") || Url::Is(sPage, "file")))
 		|| (Url::Is(sUrl, "file") && (Url::Is(sPage, "file") || Url::Is(sPage, "about")));

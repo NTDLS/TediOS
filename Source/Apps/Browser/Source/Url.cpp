@@ -45,6 +45,11 @@ bool Url::Is(const char *sUrl, const char *sScheme)
 	return strnicmp(sUrl, sScheme, uLength) == 0 && sUrl[uLength] == ':';
 }
 
+bool Url::IsWeb(const char *sUrl)
+{
+	return Is(sUrl, "http") || Is(sUrl, "https");
+}
+
 //Where the path starts in "http://name/path": after the name. At the end if there is none.
 static uint PathStart(const char *sUrl)
 {
@@ -177,7 +182,7 @@ bool Url::Resolve(const char *sBase, const char *sLink, char *sOut)
 	strcpy(sOut, Result.Text());
 
 	//The name without capitals, and at least "/" as the path.
-	if(Url::Is(sOut, "http") || Url::Is(sOut, "https") || Url::Is(sOut, "file"))
+	if(Url::IsWeb(sOut) || Url::Is(sOut, "file"))
 	{
 		const uint uPath = PathStart(sOut);
 		for(uint uChar = 0; uChar < uPath; uChar++)
@@ -204,7 +209,7 @@ bool Url::FromTyped(const char *sText, const char *sSearch, char *sOut)
 	{
 		return FromPath(sText, sOut);
 	}
-	if(Is(sText, "http") || Is(sText, "https") || Is(sText, "file") || Is(sText, "about"))
+	if(IsWeb(sText) || Is(sText, "file") || Is(sText, "about"))
 	{
 		return Resolve("http://x/", sText, sOut);
 	}
@@ -266,14 +271,19 @@ bool Url::ToPath(const char *sUrl, char *sOut)
 	return Is(sUrl, "file") && uLength > 2 && sOut[1] == ':' && sOut[2] == '\\';
 }
 
+uint Url::DefaultPort(const char *sUrl)
+{
+	return Is(sUrl, "https") ? 443 : 80;
+}
+
 bool Url::Split(const char *sUrl, char *sHost, uint *pPort, char *sPath)
 {
-	if(!Is(sUrl, "http"))
+	if(!IsWeb(sUrl))
 	{
 		return false;
 	}
 	const uint uPath = PathStart(sUrl);
-	const char *pName = sUrl + 7;
+	const char *pName = sUrl + SchemeLength(sUrl) + 3; //After "://".
 	const char *pEnd = sUrl + uPath;
 	for(const char *pChar = pName; pChar < pEnd; pChar++) //"user:password@" is not used.
 	{
@@ -288,7 +298,7 @@ bool Url::Split(const char *sUrl, char *sHost, uint *pPort, char *sPath)
 		sHost[uLength++] = *pName++;
 	}
 	sHost[uLength] = '\0';
-	*pPort = 80;
+	*pPort = DefaultPort(sUrl);
 	if(pName < pEnd && *pName == ':' && pName + 1 < pEnd)
 	{
 		*pPort = atoi(pName + 1);

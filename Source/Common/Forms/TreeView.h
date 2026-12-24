@@ -112,6 +112,7 @@ protected:
 	virtual bool OnKeyDown(const KEYPRESS *pKey);
 	virtual void OnDoubleClick(void);
 	virtual void OnResize(void);
+	virtual void OnFontChanged(void);
 	virtual void OnGotFocus(void);
 	virtual void OnLostFocus(void);
 	virtual void OnDragOver(int iX, int iY);
@@ -142,7 +143,6 @@ private:
 	TreeNode *pAnchor;					//Where Shift selects from: the node clicked before.
 	bool bClickPending;					//A selected node was pressed: on release only it is selected, if not dragged.
 	int iTop;							//The first row that is displayed.
-	int iRowHeight;
 	ScrollBar Bar;
 };
 

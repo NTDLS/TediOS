@@ -356,10 +356,10 @@ void IconView::DrawEntry(Painter *pPainter, const DesktopEntry *pEntry, int iX, 
 		int iWidth = Painter::TextWidth(sLines[iLine]);
 		iWidth = (iWidth > LABEL_WIDTH) ? LABEL_WIDTH : iWidth;
 		const int iTextX = iX + (CELL_WIDTH - iWidth) / 2;
-		const int iTextY = iY + LABEL_TOP + iLine * LINE_HEIGHT;
+		const int iTextY = iY + LABEL_TOP + iLine * Painter::LineHeight();
 		if(bSelected)
 		{
-			pPainter->FillRect(iTextX - 2, iTextY, iWidth + 4, LINE_HEIGHT, COLOR_SELECT);
+			pPainter->FillRect(iTextX - 2, iTextY, iWidth + 4, Painter::LineHeight(), COLOR_SELECT);
 		}
 		else
 		{
@@ -405,7 +405,7 @@ void IconView::OnPaint(Painter *pPainter)
 {
 	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, this->BackColor());
 	const char *sName = "TediOS Desktop";
-	pPainter->DrawText(this->iWidth - Painter::TextWidth(sName) - 12, this->iHeight - LINE_HEIGHT - 8, sName,
+	pPainter->DrawText(this->iWidth - Painter::TextWidth(sName) - 12, this->iHeight - Painter::LineHeight() - 8, sName,
 		NameColor(this->BackColor()));
 
 	for(uint i = 0; i < this->uCount; i++)

@@ -259,7 +259,7 @@ void ToolBox::OnPaint(Painter *pPainter)
 			pPainter->DrawRect(0, iTop, this->iWidth, TOOL_HEIGHT - 2, COLOR_SELECT);
 		}
 		this->DrawTool(pPainter, uTool, 5, iTop + 4);
-		pPainter->DrawMnemonic(26, iTop + (TOOL_HEIGHT - 2 - LINE_HEIGHT) / 2, gToolNames[uTool], COLOR_TEXT);
+		pPainter->DrawMnemonic(26, iTop + (TOOL_HEIGHT - 2 - Painter::LineHeight()) / 2, gToolNames[uTool], COLOR_TEXT);
 	}
 }
 

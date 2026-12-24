@@ -31,6 +31,7 @@ private:
 	bool SaveFile(const char *sPath);
 	bool SaveAs(void);
 	void Find(bool bAsk);
+	void LoadFont(void);
 	void UpdateTitle(void);
 	void SetStatus(const char *sText);
 	const char *FileName(void);
@@ -54,6 +55,7 @@ private:
 	void OnReplace(Component *pSender);
 	void OnGoTo(Component *pSender);
 	void OnLineNumbers(Component *pSender);
+	void OnFont(Component *pSender);
 	void OnKeys(Component *pSender);
 	void OnAbout(Component *pSender);
 	void OnCursorMoved(Component *pSender);

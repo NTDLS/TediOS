@@ -21,6 +21,7 @@
 #include "../Core/Processor.h"
 #include "../Core/System.h"
 #include "../HyperV/VMBus.h"
+#include "../VirtualBox/VirtualMouse.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -124,7 +125,7 @@ void Mouse::Stop(void)
 	this->bActive = false;
 	this->uEvents = 0;
 	KLock_Release(&gInputLock, uFlags);
-	VMBus::SetWanted(&gMouseService, true);
+	this->SetPositionsWanted(true);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -164,6 +165,13 @@ bool Mouse::TakeEvent(MOUSEEVENT *pOut)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
+//Whether the virtual machine sends positions, if it can. Not with gInputLock.
+void Mouse::SetPositionsWanted(bool bWanted)
+{
+	VMBus::SetWanted(&gMouseService, bWanted);
+	VirtualMouse::SetWanted(bWanted);
+}
+
 bool Mouse::Capture(bool bCapture)
 {
 	const uint uProcessId = CurrentProcessId();
@@ -193,7 +201,7 @@ bool Mouse::Capture(bool bCapture)
 		KLock_Release(&gInputLock, uFlags);
 		if(this->HasPS2())
 		{
-			VMBus::SetWanted(&gMouseService, false); //It sends positions, the PS/2 mouse movements.
+			this->SetPositionsWanted(false); //The PS/2 mouse sends movements then.
 		}
 	}
 	return true;
@@ -204,7 +212,7 @@ void Mouse::EndCapture(void)
 	if(this->uCaptor)
 	{
 		this->uCaptor = 0;
-		VMBus::SetWanted(&gMouseService, true);
+		this->SetPositionsWanted(true);
 		Graphics->ShowPointer(this->bPointerBefore);
 	}
 }
@@ -279,7 +287,33 @@ void Mouse::HandlePacket(void)
 		iMoveY = this->uPacket[2] - ((uFlags & PACKET_Y_NEGATIVE) ? 256 : 0);
 		iMoveY = this->bReverseY ? iMoveY : -iMoveY; //Up is positive for the mouse, but down for the screen.
 	}
-	this->Move(iMoveX, iMoveY, uFlags & PACKET_BUTTONS, (this->uPacketSize == 4) ? (signed char)this->uPacket[3] : 0);
+	const int iWheel = (this->uPacketSize == 4) ? (signed char)this->uPacket[3] : 0;
+	if(!this->MoveToHost(uFlags & PACKET_BUTTONS, iWheel))
+	{
+		this->Move(iMoveX, iMoveY, uFlags & PACKET_BUTTONS, iWheel);
+	}
+}
+
+void Mouse::FollowHost(void)
+{
+	(void)this->MoveToHost(this->uButtons, 0);
+}
+
+//Moves the pointer to where VirtualBox has it. Returns false if it does not say so, or a process has captured the mouse. With gInputLock.
+bool Mouse::MoveToHost(byte uButtons, int iWheel)
+{
+	uint uX = 0;
+	uint uY = 0;
+	if(this->uCaptor || !VirtualMouse::GetPosition(&uX, &uY))
+	{
+		return false;
+	}
+	//When the mouse is captured, a USB tablet can take over, and MoveByPosition() goes on from here.
+	this->iLastX = this->ScreenX(uX);
+	this->iLastY = this->ScreenY(uY);
+	this->uLastPosition = GetTickCount();
+	this->Update(this->iLastX, this->iLastY, uButtons, iWheel);
+	return true;
 }
 
 //With gInputLock.
@@ -371,8 +405,8 @@ void Mouse::HandlePosition(uint uX, uint uY, byte uButtons, int iWheel, bool bOn
 {
 	const uint uFlags = KLock_Acquire(&gInputLock);
 	this->bPresent = true;
-	const int iNewX = uX * (this->iWidth - 1) / MOUSE_MAX_POSITION;
-	const int iNewY = uY * (this->iHeight - 1) / MOUSE_MAX_POSITION;
+	const int iNewX = this->ScreenX(uX);
+	const int iNewY = this->ScreenY(uY);
 	const bool bMove = !this->uCaptor; //While it is captured, the last positions can still arrive.
 	if(!bMove && bOnly)
 	{

@@ -6,6 +6,10 @@
 
 #include <stddef.h>
 
+#ifdef __cplusplus //A header from others in the C++ code of TediOS, which has functions of its own with these names.
+#include "../STDLib.H"
+#else
+
 #define EXIT_SUCCESS	0
 #define EXIT_FAILURE	1
 
@@ -25,5 +29,7 @@ unsigned long strtoul(const char *s, char **ppEnd, int iBase);
 long long strtoll(const char *s, char **ppEnd, int iBase);
 unsigned long long strtoull(const char *s, char **ppEnd, int iBase);
 void qsort(void *pItems, size_t uCount, size_t uSize, int (*Compare)(const void *, const void *));
+
+#endif
 
 #endif

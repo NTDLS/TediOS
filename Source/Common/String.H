@@ -74,6 +74,7 @@ char *ReverseString(char *sBuf, int iBufSz);
 char *FormatIString(char *sOut, int iMaxSz, const char *sIn);
 char *FormatDString(char *sOut, int iMaxSz, const char *sIn);
 char *FriendlySize(char *sOut, int iMaxOut, ui64 uFileSize, int iDecimalPlaces);
+char *FileSizeText(char *sOut, int iMaxOut, ui64 uFileSize);	//For lists of files: "1,031 B", "188.2 KB", "66.2 MB".
 char *FormatNumeric(char *sOut, int iMaxSz, double dValue, int iDecimalPlaces);
 char *FormatNumeric(char *sOut, int iMaxSz, int iValue);
 char *PadLeft(char *sBuffer, const char cPadWith, int iPadTo);

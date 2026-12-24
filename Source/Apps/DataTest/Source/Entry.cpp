@@ -3,7 +3,7 @@
 #define _DATATEST_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Tests the JSON, YAML and XML readers in Common/Data, setjmp(), and copying and deleting directories with FileSystem.
+    Tests the JSON, YAML and XML readers in Common/Data, setjmp(), the heap, and copying and deleting directories with FileSystem.
         DataTest                    runs the tests that are built in, and displays the ones that fail.
         DataTest <file> [path]      reads a file and displays the value at the path, or the whole tree without one.
 */
@@ -558,6 +558,142 @@ static void TestFiles(TESTS *pTests)
 	Check(pTests, "what is left", Exists(TEST_DIRECTORY), false);
 }
 
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The heap: a few threads use it at the same time, with blocks of all sizes, and look at every byte.
+
+#define HEAP_THREADS		4
+#define HEAP_ROUNDS			40000	//For each thread.
+#define HEAP_BLOCKS			1000	//That a thread has at the same time.
+#define HEAP_FULL			50000	//Blocks in use, for the time that malloc() takes.
+
+struct HEAPTEST {
+	byte *pBlocks[HEAP_BLOCKS];
+	uint uSizes[HEAP_BLOCKS];
+	uint uSeed;
+	uint uWrong;
+};
+
+static uint NextRandom(uint *pSeed)
+{
+	*pSeed = *pSeed * 1103515245 + 12345;
+	return *pSeed >> 8;
+}
+
+//True if the first uBytes of a block are still what FillBlock() wrote there.
+static bool IsFilled(const byte *pBlock, uint uBytes, uint uNumber)
+{
+	for(uint uByte = 0; uByte < uBytes; uByte++)
+	{
+		if(pBlock[uByte] != (byte)(uNumber + uByte))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+static void FillBlock(byte *pBlock, uint uBytes, uint uNumber)
+{
+	for(uint uByte = 0; uByte < uBytes; uByte++)
+	{
+		pBlock[uByte] = (byte)(uNumber + uByte);
+	}
+}
+
+static int HeapThread(void *pArgument)
+{
+	HEAPTEST *pTest = (HEAPTEST *)pArgument;
+	for(uint uRound = 0; uRound < HEAP_ROUNDS; uRound++)
+	{
+		const uint uBlock = NextRandom(&pTest->uSeed) % HEAP_BLOCKS;
+		const uint uKind = NextRandom(&pTest->uSeed) % 16;
+		const uint uBytes = 1 + NextRandom(&pTest->uSeed) % (uKind == 0 ? 20000 : uKind < 4 ? 2000 : 200); //Mostly small ones.
+		byte *pOld = pTest->pBlocks[uBlock];
+		const uint uOld = pTest->uSizes[uBlock];
+		byte *pNew;
+		pTest->uWrong += IsFilled(pOld, uOld, uBlock) ? 0 : 1;
+		if(uKind % 4 == 1)
+		{
+			pNew = (byte *)realloc(pOld, uBytes);
+			pTest->uWrong += (pNew && IsFilled(pNew, (uOld < uBytes) ? uOld : uBytes, uBlock)) ? 0 : 1;
+		}
+		else{
+			free(pOld);
+			pNew = (byte *)((uKind % 4 == 2) ? calloc(uBytes, 1) : malloc(uBytes));
+			for(uint uByte = 0; pNew && uKind % 4 == 2 && uByte < uBytes; uByte++)
+			{
+				pTest->uWrong += pNew[uByte] ? 1 : 0;
+			}
+		}
+		pTest->uWrong += (pNew && (uintptr_t)pNew % 16 == 0) ? 0 : 1;
+		pTest->pBlocks[uBlock] = pNew;
+		pTest->uSizes[uBlock] = pNew ? uBytes : 0;
+		FillBlock(pNew, pTest->uSizes[uBlock], uBlock);
+	}
+	for(uint uBlock = 0; uBlock < HEAP_BLOCKS; uBlock++)
+	{
+		pTest->uWrong += IsFilled(pTest->pBlocks[uBlock], pTest->uSizes[uBlock], uBlock) ? 0 : 1;
+		free(pTest->pBlocks[uBlock]);
+	}
+	return 0;
+}
+
+//How many milliseconds it takes to get and free a block, many times.
+static uint HeapTime(void)
+{
+	const uint uStart = GetTickCount();
+	for(uint uTime = 0; uTime < 20000; uTime++)
+	{
+		free(malloc(200));
+	}
+	return GetTickCount() - uStart;
+}
+
+static void TestHeap(TESTS *pTests)
+{
+	pTests->sName = "heap";
+	const uint uEmptyTime = HeapTime();
+
+	HEAPTEST *pThreads = (HEAPTEST *)calloc(HEAP_THREADS, sizeof(HEAPTEST));
+	uint uIds[HEAP_THREADS];
+	uint uStarted = 0;
+	for(uint uThread = 0; pThreads && uThread < HEAP_THREADS; uThread++)
+	{
+		pThreads[uThread].uSeed = uThread + 1;
+		uStarted += CreateThread(HeapThread, &pThreads[uThread], &uIds[uStarted]) ? 1 : 0;
+	}
+	Check(pTests, "threads", uStarted, HEAP_THREADS);
+	uint uWrong = 0;
+	for(uint uThread = 0; uThread < uStarted; uThread++)
+	{
+		int iCode;
+		WaitThread(uIds[uThread], WAIT_FOREVER, &iCode);
+	}
+	for(uint uThread = 0; uThread < uStarted; uThread++)
+	{
+		uWrong += pThreads[uThread].uWrong;
+	}
+	Check(pTests, "wrong blocks", uWrong, 0);
+	free(pThreads);
+
+	//With many blocks in use it must not be much slower. It was once: malloc() looked at all of them.
+	void **pFull = (void **)calloc(HEAP_FULL, sizeof(void *));
+	for(uint uBlock = 0; pFull && uBlock < HEAP_FULL; uBlock++)
+	{
+		pFull[uBlock] = malloc(48);
+	}
+	const uint uFullTime = HeapTime();
+	Check(pTests, "fast when it is full", uFullTime <= uEmptyTime * 10 + 100, true);
+	for(uint uBlock = 0; pFull && uBlock < HEAP_FULL; uBlock++)
+	{
+		free(pFull[uBlock]);
+	}
+	free(pFull);
+	Check(pTests, "malloc(0)", malloc(0) == NULL, true);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 extern "C" int ApplicationMain(void)
 {
 	char sArguments[APPLICATION_MAX_ARGUMENTS];
@@ -575,6 +711,7 @@ extern "C" int ApplicationMain(void)
 	TestYAML(&Tests);
 	TestXML(&Tests);
 	TestJump(&Tests);
+	TestHeap(&Tests);
 	TestFiles(&Tests);
 	printf("\n%d passed, %d failed.\n", Tests.iPassed, Tests.iFailed);
 	return Tests.iFailed ? 1 : 0;

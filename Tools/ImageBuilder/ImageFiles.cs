@@ -10,7 +10,9 @@ namespace ImageBuilder
         /// <summary>What the boot loader puts on disk X:, the same as in Loader.asm: the shell, and the library that it uses.</summary>
         public static readonly string[] BootFilePaths = [@"apps\shell.bxe", @"system\libraries\tedios.bxl"];
 
-        private const int MaxNameLength = 30;
+        private const int MaxCdNameLength = 30;
+
+        private readonly bool _forCd;
 
         /// <summary>The root comes first. The others are by depth, then by name, like the CD needs them.</summary>
         public List<ImageDirectory> Directories { get; } = [];
@@ -20,9 +22,14 @@ namespace ImageBuilder
         /// <summary>The files of all directories, in the order of the directories.</summary>
         public IEnumerable<ImageFile> Files => Directories.SelectMany(directory => directory.Items).OfType<ImageFile>();
 
-        /// <summary>Reads all files. The contents of the directories are combined into the root of the image.</summary>
-        public ImageFiles(IEnumerable<string> sourceDirectories)
+        /// <summary>
+        /// Reads all files. The contents of the directories are combined into the root of the image. A USB stick can have every
+        /// name that the Simple File System allows, like with spaces, but only ASCII: TediOS has no other characters. UsbImage checks the
+        /// length. A CD allows fewer names, and what has another one is left out with a warning.
+        /// </summary>
+        public ImageFiles(IEnumerable<string> sourceDirectories, bool forCd)
         {
+            _forCd = forCd;
             var root = new ImageDirectory { Name = "", DisplayName = "", Path = "", Number = 1 };
             root.Sources.AddRange(sourceDirectories);
             Directories.Add(root);
@@ -46,7 +53,7 @@ namespace ImageBuilder
                 ?? throw new ImageException($"The boot loader needs {path}, which is not there.");
         }
 
-        private static void ReadDirectory(ImageDirectory directory)
+        private void ReadDirectory(ImageDirectory directory)
         {
             var items = new SortedDictionary<string, ImageItem>(StringComparer.Ordinal);
             foreach (string source in directory.Sources)
@@ -56,7 +63,16 @@ namespace ImageBuilder
                     string name = info.Name.ToLowerInvariant();
                     string path = directory.Parent == null ? name : $@"{directory.Path}\{name}";
                     bool isDirectory = info is DirectoryInfo;
-                    CheckName(name, path, isDirectory);
+                    if (_forCd && !IsCdName(name, isDirectory))
+                    {
+                        string what = isDirectory ? "directory and everything in it" : "file";
+                        Console.WriteLine($"  Warning: the CD does not have this {what}, the name is not valid on it: {path}");
+                        continue;
+                    }
+                    if (!_forCd && !UsbName().IsMatch(name))
+                    {
+                        throw new ImageException($"The name is not valid on the USB stick, it has characters that are not ASCII: {path}");
+                    }
 
                     if (items.TryGetValue(name, out var existing))
                     {
@@ -84,14 +100,15 @@ namespace ImageBuilder
         }
 
         /// <summary>ISO 9660 level 2: up to 30 characters, a dot counted, of letters, digits and "_".</summary>
-        private static void CheckName(string name, string path, bool isDirectory)
+        private static bool IsCdName(string name, bool isDirectory)
         {
             var pattern = isDirectory ? DirectoryName() : FileName();
-            if (name.Length > MaxNameLength || !pattern.IsMatch(name))
-            {
-                throw new ImageException($"The name is not valid on the CD: {path}");
-            }
+            return name.Length <= MaxCdNameLength && pattern.IsMatch(name);
         }
+
+        /// <summary>Windows does not allow the others that are not valid, like ":".</summary>
+        [GeneratedRegex(@"^[ -~]+\z")]
+        private static partial Regex UsbName();
 
         [GeneratedRegex(@"^[a-z0-9_]+\z")]
         private static partial Regex DirectoryName();

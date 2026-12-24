@@ -24,6 +24,7 @@ public:
 protected:
 	virtual void OnPaint(Painter *pPainter);
 	virtual void OnTextChanged(void);
+	virtual void OnFontChanged(void);
 
 private:
 	void Fit(void);

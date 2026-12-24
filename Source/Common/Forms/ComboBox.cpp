@@ -235,7 +235,7 @@ void ComboBox::OnPaint(Painter *pPainter)
 		pPainter->FillRect(rText, COLOR_SELECT);
 		uText = COLOR_SELECT_TEXT;
 	}
-	pPainter->DrawTextFit(rText.iX + 3, (this->iHeight - LINE_HEIGHT) / 2, this->SelectedText(), uText, rText.iWidth - 6);
+	pPainter->DrawTextFit(rText.iX + 3, (this->iHeight - Painter::LineHeight()) / 2, this->SelectedText(), uText, rText.iWidth - 6);
 }
 
 void ComboBox::OnMouseDown(const MOUSEEVENT *pMouse)

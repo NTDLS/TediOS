@@ -59,6 +59,7 @@ protected:
 	virtual bool OnKeyDown(const KEYPRESS *pKey);
 	virtual void OnDoubleClick(void);
 	virtual void OnResize(void);
+	virtual void OnFontChanged(void);
 	virtual void OnGotFocus(void);
 	virtual void OnLostFocus(void);
 

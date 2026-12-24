@@ -1,0 +1,5 @@
+speed: 1
+each_cpu: 1
+all: 1
+sort: 4
+sort_down: 1

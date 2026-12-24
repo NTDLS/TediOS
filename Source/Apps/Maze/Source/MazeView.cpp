@@ -266,7 +266,7 @@ void MazeView::DrawState(Painter *pPainter, const char *sTitle, const char *sTex
 {
 	pPainter->BlendRect(Rect(0, 0, MAZE_VIEW_WIDTH, MAZE_VIEW_HEIGHT), RGB(0, 0, 0), 100);
 	this->DrawMessage(pPainter, sTitle, sText);
-	pPainter->DrawTextAligned(Rect(0, MAZE_VIEW_HEIGHT / 2 + 60, MAZE_VIEW_WIDTH, LINE_HEIGHT),
+	pPainter->DrawTextAligned(Rect(0, MAZE_VIEW_HEIGHT / 2 + 60, MAZE_VIEW_WIDTH, Painter::LineHeight()),
 		"W A S D walk, mouse or arrows turn, click or Space shoots, M map, Esc pause", COLOR_DIM, TEXTALIGN_CENTER);
 }
 

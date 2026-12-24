@@ -42,6 +42,7 @@ public:
 	//From a mouse that knows where it is, like the one of Hyper-V.
 	//	bOnly: it never sends movements, so they are made of its positions while it is captured.
 	void HandlePosition(uint uX, uint uY, byte uButtons, int iWheel, bool bOnly = false);
+	void FollowHost(void);						//Goes to VirtualMouse::GetPosition(). The buttons stay as they are. With gInputLock.
 	void HandleMovement(int iMoveX, int iMoveY, byte uButtons, int iWheel);	//From a mouse that does not. Down is positive.
 	bool HasPS2(void) { return this->uPacketSize != 0; }
 	bool Arrived(void);							//One was plugged in. Returns true if there was none before.
@@ -49,9 +50,14 @@ public:
 private:
 	bool SetSampleRate(byte uRate);
 	void HandlePacket(void);
+	void SetPositionsWanted(bool bWanted);
+	bool MoveToHost(byte uButtons, int iWheel);
 	void Move(int iMoveX, int iMoveY, byte uButtons, int iWheel);
 	void Update(int iNewX, int iNewY, ushort uNewButtons, int iWheel);
 	void AddEvent(int iWheel, ushort uChanged);
+	//From 0 to MOUSE_MAX_POSITION, to pixels.
+	int ScreenX(uint uX) { return uX * (this->iWidth - 1) / MOUSE_MAX_POSITION; }
+	int ScreenY(uint uY) { return uY * (this->iHeight - 1) / MOUSE_MAX_POSITION; }
 	void MoveByPosition(int iNewX, int iNewY);
 	void Push(void);
 

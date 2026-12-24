@@ -10,13 +10,23 @@
 #pragma GCC optimize ("O2") //Every pixel of a window is drawn here.
 
 #include "../STDLib.H"
+#include "../sprintf.H"
 #include "Painter.h"
+#include "Application.h"
 #include "../Imaging/Icons.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static byte gFont[GRAPHICS_FONT_BYTES];
 static bool gFontLoaded;
+
+//The font of the user, see LoadTextFont().
+#define MAX_SCALE	12		//Larger ones are as large as this one.
+static bool gTextFontLoaded;
+static char gTextFontName[PREFERENCES_VALUE_SIZE];
+static int giTextFontSize;
+static const Font *gTextFont;						//NULL for the font of the BIOS.
+static const Font *gScaledFonts[MAX_SCALE + 1];		//By the scale, NULL when it was not used yet.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -76,14 +86,99 @@ bool Painter::LoadFont(void)
 	return gFontLoaded;
 }
 
-int Painter::TextWidth(const char *sText)
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Reads which font the user chose. Another thread can draw at the same time: a font that was used stays in memory.
+static void LoadTextFont(void)
 {
+	const Preferences *pPrefs = Application::Prefs();
+	snprintf(gTextFontName, sizeof(gTextFontName), "%s", pPrefs->FontName());
+	giTextFontSize = pPrefs->FontSize();
+	gTextFont = Font::Get(gTextFontName, giTextFontSize);
+	for(int iScale = 0; iScale <= MAX_SCALE; iScale++)
+	{
+		gScaledFonts[iScale] = NULL;
+	}
+	gTextFontLoaded = true;
+}
+
+//The text font at a larger size, NULL when that is the one of the BIOS.
+static const Font *ScaledFont(int iScale)
+{
+	const Font *pFont = Painter::TextFont();
+	if(!pFont || iScale <= 1)
+	{
+		return pFont;
+	}
+	iScale = (iScale > MAX_SCALE) ? MAX_SCALE : iScale;
+	if(!gScaledFonts[iScale])
+	{
+		const int iSize = pFont->Size() * iScale;
+		const Font *pScaled = Font::Get(pFont->Name(), (iSize > FONT_MAX_SIZE) ? FONT_MAX_SIZE : iSize);
+		gScaledFonts[iScale] = pScaled ? pScaled : pFont;
+	}
+	return gScaledFonts[iScale];
+}
+
+//Loaded when it is first needed: the constructor of a form measures text before there is a window.
+const Font *Painter::TextFont(void)
+{
+	if(!gTextFontLoaded)
+	{
+		LoadTextFont();
+	}
+	return gTextFont;
+}
+
+const Font *Painter::FixedFont(void)
+{
+	const Font *pFont = TextFont();
+	return (pFont && pFont->IsFixedWidth()) ? pFont : NULL;
+}
+
+bool Painter::UpdateTextFont(void)
+{
+	const Preferences *pPrefs = Application::Prefs();
+	const Font *pOld = TextFont();
+	if(pPrefs->FontSize() == giTextFontSize && strncmp(pPrefs->FontName(), gTextFontName, sizeof(gTextFontName) - 1) == 0)
+	{
+		return false;
+	}
+	LoadTextFont();
+	return gTextFont != pOld;
+}
+
+int Painter::TextWidth(const char *sText, int iScale)
+{
+	const Font *pFont = ScaledFont(iScale);
+	if(pFont)
+	{
+		return pFont->TextWidth(sText);
+	}
 	int iLength = 0;
 	while(sText && sText[iLength] && sText[iLength] != '\n')
 	{
 		iLength++;
 	}
-	return iLength * CHAR_WIDTH;
+	return iLength * CHAR_WIDTH * iScale;
+}
+
+int Painter::CharWidth(char cChar)
+{
+	const Font *pFont = TextFont();
+	return pFont ? pFont->CharWidth(cChar) : CHAR_WIDTH;
+}
+
+int Painter::LineHeight(int iScale)
+{
+	const Font *pFont = ScaledFont(iScale);
+	return pFont ? pFont->Height() : LINE_HEIGHT * iScale;
+}
+
+int Painter::RowHeight(void)
+{
+	const int iNeeded = LineHeight() + 1;
+	return (iNeeded > UI_ROW_HEIGHT) ? iNeeded : UI_ROW_HEIGHT;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -198,6 +293,12 @@ void Painter::DrawLine(int iX1, int iY1, int iX2, int iY2, uint uColor)
 
 int Painter::DrawText(int iX, int iY, const char *sText, uint uColor, int iLength)
 {
+	return this->DrawText(TextFont(), iX, iY, sText, uColor, iLength);
+}
+
+//With the font of the BIOS.
+int Painter::DrawBiosText(int iX, int iY, const char *sText, uint uColor, int iLength)
+{
 	int iDrawn = 0;
 	for(; sText && sText[iDrawn] && sText[iDrawn] != '\n' && iDrawn != iLength; iDrawn++)
 	{
@@ -227,14 +328,20 @@ int Painter::DrawText(int iX, int iY, const char *sText, uint uColor, int iLengt
 
 void Painter::DrawTextFit(int iX, int iY, const char *sText, uint uColor, int iMaxWidth)
 {
-	const int iFits = iMaxWidth / CHAR_WIDTH;
 	if(TextWidth(sText) <= iMaxWidth)
 	{
 		this->DrawText(iX, iY, sText, uColor);
+		return;
 	}
-	else if(iFits > 3)
+	int iFits = 0;
+	int iLeft = iMaxWidth - TextWidth("...");
+	while((iLeft -= CharWidth(sText[iFits])) >= 0) //The end of the text is never reached: all of it does not fit.
 	{
-		const int iWidth = this->DrawText(iX, iY, sText, uColor, iFits - 3);
+		iFits++;
+	}
+	if(iFits > 0)
+	{
+		const int iWidth = this->DrawText(iX, iY, sText, uColor, iFits);
 		this->DrawText(iX + iWidth, iY, "...", uColor);
 	}
 }
@@ -251,7 +358,7 @@ void Painter::DrawTextAligned(const Rect &rArea, const char *sText, uint uColor,
 	{
 		iX += rArea.iWidth - iWidth;
 	}
-	this->DrawTextFit(iX, rArea.iY + (rArea.iHeight - LINE_HEIGHT) / 2, sText, uColor, rArea.iWidth);
+	this->DrawTextFit(iX, rArea.iY + (rArea.iHeight - LineHeight()) / 2, sText, uColor, rArea.iWidth);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -267,28 +374,28 @@ int Painter::DrawMnemonic(int iX, int iY, const char *sText, uint uColor)
 			pChar++;
 			bUnderline = (*pChar != '&');
 		}
-		this->DrawText(iLeft, iY, pChar, uColor, 1);
+		const int iWidth = this->DrawText(iLeft, iY, pChar, uColor, 1);
 		if(bUnderline)
 		{
-			this->FillRect(iLeft, iY + LINE_HEIGHT - 2, CHAR_WIDTH, 1, uColor);
+			this->FillRect(iLeft, iY + LineHeight() - 2, iWidth, 1, uColor);
 		}
-		iLeft += CHAR_WIDTH;
+		iLeft += iWidth;
 	}
 	return iLeft - iX;
 }
 
 int Painter::MnemonicWidth(const char *sText)
 {
-	int iChars = 0;
+	int iWidth = 0;
 	for(const char *pChar = sText; pChar && *pChar && *pChar != '\n'; pChar++)
 	{
 		if(*pChar == '&' && pChar[1])
 		{
 			pChar++;
 		}
-		iChars++;
+		iWidth += CharWidth(*pChar);
 	}
-	return iChars * CHAR_WIDTH;
+	return iWidth;
 }
 
 char Painter::MnemonicOf(const char *sText)
@@ -397,7 +504,7 @@ void Painter::DrawIcon(int iX, int iY, uint uIcon)
 			const uint uColor = (uIcon == ICON_ERROR) ? RGB(200, 30, 30) : COLOR_TITLE;
 			this->FillCircle(iX + 16, iY + 16, 15, uColor);
 			const char *sMark = (uIcon == ICON_INFORMATION) ? "i" : (uIcon == ICON_QUESTION) ? "?" : "X";
-			this->DrawText(iX + 12, iY + 8, sMark, COLOR_WINDOW);
+			this->DrawText(NULL, iX + 12, iY + 8, sMark, COLOR_WINDOW);
 			this->DrawText(iX + 13, iY + 8, sMark, COLOR_WINDOW); //Bold.
 			break;
 		}
@@ -429,6 +536,41 @@ static uint Blend(uint uUnder, uint uOver, uint uAlpha)
 	const uint uGreen = Divide255(((uOver >> 8) & 0xFF) * uAlpha + ((uUnder >> 8) & 0xFF) * uKeep);
 	const uint uBlue = Divide255((uOver & 0xFF) * uAlpha + (uUnder & 0xFF) * uKeep);
 	return RGB(uRed, uGreen, uBlue);
+}
+
+int Painter::DrawText(const Font *pFont, int iX, int iY, const char *sText, uint uColor, int iLength)
+{
+	if(!pFont)
+	{
+		return this->DrawBiosText(iX, iY, sText, uColor, iLength);
+	}
+	int iLeft = iX + this->iOriginX;
+	const int iTop = iY + this->iOriginY;
+	for(int iChar = 0; sText && sText[iChar] && sText[iChar] != '\n' && iChar != iLength; iChar++)
+	{
+		const FONTGLYPH *pGlyph = pFont->Glyph(sText[iChar]);
+		const Rect rGlyph(iLeft + pGlyph->iLeft, iTop + pGlyph->iTop, pGlyph->iWidth, pGlyph->iHeight);
+		const Rect rArea = rGlyph.Intersect(this->rClip);
+		for(int iLine = rArea.iY; iLine < rArea.Bottom(); iLine++)
+		{
+			const byte *pAlpha = pGlyph->pAlpha + (iLine - rGlyph.iY) * rGlyph.iWidth + rArea.iX - rGlyph.iX;
+			uint *pPixel = &this->pPixels[iLine * this->iWidth + rArea.iX];
+			for(int iColumn = 0; iColumn < rArea.iWidth; iColumn++, pPixel++)
+			{
+				const uint uAlpha = pAlpha[iColumn];
+				if(uAlpha == 255)
+				{
+					*pPixel = uColor;
+				}
+				else if(uAlpha != 0)
+				{
+					*pPixel = Blend(*pPixel, uColor, uAlpha);
+				}
+			}
+		}
+		iLeft += pGlyph->iAdvance;
+	}
+	return iLeft - iX - this->iOriginX;
 }
 
 void Painter::DrawImage(int iX, int iY, const Image *pImage, uint uOpacity)
@@ -640,6 +782,12 @@ void Painter::BlendRect(const Rect &rArea, uint uColor, uint uAlpha)
 }
 
 int Painter::DrawTextScaled(int iX, int iY, const char *sText, uint uColor, int iScale)
+{
+	const Font *pFont = ScaledFont(iScale);
+	return pFont ? this->DrawText(pFont, iX, iY, sText, uColor) : this->DrawBiosTextScaled(iX, iY, sText, uColor, iScale);
+}
+
+int Painter::DrawBiosTextScaled(int iX, int iY, const char *sText, uint uColor, int iScale)
 {
 	int iDrawn = 0;
 	for(; sText && sText[iDrawn] && sText[iDrawn] != '\n'; iDrawn++)

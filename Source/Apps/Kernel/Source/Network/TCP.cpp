@@ -5,9 +5,14 @@
 /*
     TCP connections, see Network.h.
 
-    Simplifications: segments that arrive out of order are dropped (the other side sends them again), a lost segment
-        makes everything after it be sent again ("go back N"), at once when three ACKs say that it is missing, and there is no
-        congestion control: it sends as much as the window of the other side allows. That is fine in a local network.
+    Receiving: the buffer starts small and grows while the process reads fast, up to TCP_RX_MAX. A window above 64 KB needs the option "window
+        scale", which both sides must have in their SYN. Segments that arrive after a lost one are kept in the buffer, at the place where
+        they belong, and the ACKs say which ones are there ("SACK"), so the other side only has to send the lost one again.
+
+    Sending: the buffer grows, too. How much is on the way at once is limited by the window of the other side and by our own guess of what the
+        line can take ("congestion window", RFC 5681): it grows with every ACK, and is halved when something got lost. The SACKs of the other
+        side say what is missing, and only that is sent again (RFC 6675). Without SACKs, three ACKs for the same byte say that the segment there is
+        missing. When no ACK comes in time, it starts again after the last confirmed byte. That time is measured (RFC 6298).
 
     Every connection belongs to a lane, and everything here is done with the lock of that lane, see NetStack.h. A listening handle has no lane, because
         its connections come in all of them: it is a LISTENER, with gListenLock. That one is only held for moments, with or without the lock of a lane.
@@ -30,13 +35,25 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define TCP_SOCKETS			16384	//At most, for the whole system. Each one in use has TCP_RX_SIZE + TCP_TX_SIZE.
-#define TCP_RX_SIZE			16384
-#define TCP_TX_SIZE			16384
+#define TCP_SOCKETS			16384	//At most, for the whole system. Each one in use has TCP_RX_SIZE + TCP_TX_SIZE, or more if it is fast.
+#define TCP_RX_SIZE			16384	//At first, see GrowReceiveBuffer().
+#define TCP_RX_MAX			262144	//The buffer doubles until it has this size,
+#define TCP_RX_UNSCALED		65536	//	or this one if the other side does not know the option "window scale".
+#define TCP_RX_SHIFT		3		//What our windows are divided by: 65535 << 3 is more than TCP_RX_MAX.
+#define TCP_GROW_TIME		500		//It doubles when the process reads half of its size within so many milliseconds.
+#define TCP_GROW_SHARE		16		//All buffers together get at most 1/16 of the memory for growing,
+#define TCP_GROW_MOST		0x40000000u	//	and never more than this.
+#define TCP_MAX_RANGES		32		//Received parts with gaps before them, for each connection.
+#define TCP_MAX_SACKS		4		//More do not fit in the options.
+#define TCP_MAX_OPTIONS		40
+#define TCP_TX_SIZE			16384	//At first, see GrowSendBuffer().
+#define TCP_TX_MAX			262144
 #define TCP_MSS				(IP_MAX_DATA - sizeof(TCPHEADER))	//1460.
-#define TCP_FIRST_RTO		1000
+#define TCP_FIRST_WINDOW	(10 * TCP_MSS)	//The congestion window of a new connection (RFC 6928).
+#define TCP_FIRST_RTO		1000	//Until the time of a round trip was measured.
+#define TCP_MIN_RTO			300		//The other side can take up to 200 ms for an ACK.
 #define TCP_MAX_RTO			8000
-#define TCP_MAX_RETRIES		8
+#define TCP_MAX_RETRIES		10
 #define TCP_DUPLICATES		3		//So many ACKs for the same byte mean that the segment there got lost.
 #define TCP_TIME_WAIT		2000	//Much shorter than the standard, there is not much to wait for here.
 #define TCP_ORPHAN_LIMIT	30000	//A closed connection that the other side does not finish is reset after this.
@@ -58,6 +75,30 @@ enum {
 	TCP_TIME_WAIT_STATE,
 	TCP_CLOSED				//Ended, but the process still has the handle.
 };
+
+typedef struct _tag_TCP_Range { //Sequence numbers.
+	uint uStart;
+	uint uEnd;				//After the last byte.
+} TCPRANGE;
+
+typedef struct _tag_TCP_Range_List { //In order, with gaps between them.
+	TCPRANGE Ranges[TCP_MAX_RANGES];
+	uint uCount;
+	uint uLast;				//A byte of the one that changed last.
+} TCPRANGELIST;
+
+typedef struct _tag_TCP_Ring { //A buffer whose end continues at its start.
+	byte *pData;
+	uint uSize;
+	uint uHead;				//Where the first byte is.
+	uint uCount;
+} TCPRING;
+
+typedef struct _tag_TCP_Options { //Of a received segment.
+	uint uMss;
+	int iShift;				//Window scale, -1 without it.
+	bool bSack;				//It understands SACKs.
+} TCPOPTIONS;
 
 typedef struct _tag_TCP_Socket {
 	//These stay when the socket is used again:
@@ -89,15 +130,35 @@ typedef struct _tag_TCP_Socket {
 	uint uSendNext;			//The next byte to send. Goes back when something was lost.
 	uint uSendMax;			//After the last byte that was ever sent.
 	uint uDuplicates;		//ACKs in a row that did not confirm anything new.
+	bool bRecovering;		//Lost segments are being sent again, until uRecover is confirmed.
+	uint uRecover;			//	Until then, ACKs that ask for something do not mean a new loss.
+	uint uResent;			//While recovering: what is missing before this was sent again.
+	TCPRANGELIST Sacked;	//What the other side has after uSendUnacked.
+	uint uLostEdge;			//What is missing before this is lost, see TakeSacks().
+	uint uCongestion;		//The congestion window: how much the line can take, in bytes.
+	uint uSlowStart;		//Below this it doubles with every round trip, above it grows by one segment.
+	uint uGrowBytes;		//Confirmed since it last grew.
+	uint uLastSend;			//When data was sent the last time.
+	bool bMeasuring;		//The time until uMeasureEnd is confirmed is measured.
+	uint uMeasureEnd;
+	uint uMeasureStart;
+	uint uRoundTrip;		//Smoothed, in 1/8 ms. 0 if it was never measured.
+	uint uVariation;		//How much it varies, in 1/4 ms.
 	uint uSendWindow;		//How many bytes after uSendUnacked the other side can take.
 	uint uRecvNext;			//The next byte that we expect.
 	uint uMss;
+	bool bScaled;			//Both sides have the option "window scale".
+	uint uSendShift;		//What the windows of the other side are multiplied by.
+	bool bSack;				//The other side understands SACKs.
 
-	byte *pRx;				//A ring of received bytes that the process has not read.
-	uint uRxHead;
-	uint uRxCount;
-	byte *pTx;				//The bytes from uSendUnacked on, sent or not.
-	uint uTxCount;
+	TCPRING Rx;				//Received bytes that the process has not read. After them is the place for those of Early.
+	uint uRecvEdge;			//The end of the window that the other side knows.
+	uint uReadStart;		//How much the process read since then, see GrowReceiveBuffer().
+	uint uReadBytes;
+	TCPRANGELIST Early;		//What arrived after uRecvNext. There is a gap before each part.
+	bool bFinSeen;			//A FIN arrived, maybe before the data in front of it. bFinReceived when that is there, too.
+	uint uFinSequence;
+	TCPRING Tx;				//The bytes from uSendUnacked on, sent or not.
 
 	bool bTimer;			//Something waits for an ACK.
 	uint uTimerStart;
@@ -127,6 +188,7 @@ static volatile uint gInUse;				//Sockets of all lanes.
 static volatile uint gNextPort;
 static volatile uint gIssCounter;
 static volatile uint gLastUse;
+static volatile uint gGrown;				//Bytes that all buffers have more than TCP_RX_SIZE and TCP_TX_SIZE.
 
 using namespace NetStack;
 
@@ -162,19 +224,21 @@ void NetStack::WakeTouched(NETLANE *pLane)
 	}
 }
 
+static void FreeRing(TCPRING *pRing, uint uFirstSize)
+{
+	if(pRing->pData) //The kernel's free() does not take NULL.
+	{
+		free(pRing->pData);
+		(void)AtomicAdd(&gGrown, uFirstSize - pRing->uSize);
+	}
+	pRing->pData = NULL;
+}
+
 //Also when it has none anymore.
 static void FreeBuffers(TCPSOCKET *pSocket)
 {
-	if(pSocket->pRx) //The kernel's free() does not take NULL.
-	{
-		free(pSocket->pRx);
-	}
-	if(pSocket->pTx)
-	{
-		free(pSocket->pTx);
-	}
-	pSocket->pRx = NULL;
-	pSocket->pTx = NULL;
+	FreeRing(&pSocket->Rx, TCP_RX_SIZE);
+	FreeRing(&pSocket->Tx, TCP_TX_SIZE);
 }
 
 static void SetState(TCPSOCKET *pSocket, uint uState)
@@ -303,8 +367,12 @@ static bool Prepare(TCPSOCKET *pSocket)
 	}
 	memset(&pSocket->uState, 0, sizeof(TCPSOCKET) - ((byte *)&pSocket->uState - (byte *)pSocket));
 	pSocket->uUse = AtomicAdd(&gLastUse, 1) + 1;
-	pSocket->pRx = pRx;
-	pSocket->pTx = pTx;
+	pSocket->Rx.pData = pRx;
+	pSocket->Rx.uSize = TCP_RX_SIZE;
+	pSocket->Tx.pData = pTx;
+	pSocket->Tx.uSize = TCP_TX_SIZE;
+	pSocket->uCongestion = TCP_FIRST_WINDOW;
+	pSocket->uSlowStart = TCP_TX_MAX;
 	pSocket->uMss = 536; //The standard when the other side does not say.
 	pSocket->uRto = TCP_FIRST_RTO;
 	pSocket->uStateTime = Now();
@@ -342,6 +410,130 @@ static TCPSOCKET *Allocate(NETLANE *pLane)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The buffers.
+
+//Copies to the ring, uOffset bytes after its head. The caller checks that there is room.
+static void CopyIn(TCPRING *pRing, uint uOffset, const byte *pData, uint uBytes)
+{
+	const uint uStart = (pRing->uHead + uOffset) % pRing->uSize;
+	const uint uFirst = (uBytes > pRing->uSize - uStart) ? pRing->uSize - uStart : uBytes;
+	memcpy(pRing->pData + uStart, pData, uFirst);
+	memcpy(pRing->pData, pData + uFirst, uBytes - uFirst); //What is after the end of the ring.
+}
+
+static void CopyOut(const TCPRING *pRing, uint uOffset, byte *pOut, uint uBytes)
+{
+	const uint uStart = (pRing->uHead + uOffset) % pRing->uSize;
+	const uint uFirst = (uBytes > pRing->uSize - uStart) ? pRing->uSize - uStart : uBytes;
+	memcpy(pOut, pRing->pData + uStart, uFirst);
+	memcpy(pOut + uFirst, pRing->pData, uBytes - uFirst);
+}
+
+//Takes bytes away from the head.
+static void DropBytes(TCPRING *pRing, uint uBytes)
+{
+	pRing->uHead = (pRing->uHead + uBytes) % pRing->uSize;
+	pRing->uCount -= uBytes;
+}
+
+//Doubles a ring. If there is no memory for that, it stays as it is, and works, too.
+static void DoubleRing(TCPRING *pRing)
+{
+	const uint uOld = pRing->uSize;
+	const ui64 uShare = (ui64)(Mem->Pages.uCount - Mem->Pages.uHardware) * MEMORY_PAGE_SIZE / TCP_GROW_SHARE;
+	const ui64 uLimit = (uShare > TCP_GROW_MOST) ? TCP_GROW_MOST : uShare;
+	byte *pNew = ((ui64)AtomicAdd(&gGrown, uOld) + uOld <= uLimit) ? (byte *)malloc(uOld * 2) : NULL;
+	if(!pNew)
+	{
+		(void)AtomicAdd(&gGrown, (uint)-uOld);
+		return;
+	}
+	CopyOut(pRing, 0, pNew, uOld); //All of it: there can be something after uCount, see TCPSOCKET.Early.
+	free(pRing->pData);
+	pRing->pData = pNew;
+	pRing->uSize = uOld * 2;
+	pRing->uHead = 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Lists of ranges.
+
+//Adds a range. Joins it with those that it touches. False if there are too many.
+static bool AddRange(TCPRANGELIST *pList, uint uStart, uint uEnd)
+{
+	TCPRANGE *pRanges = pList->Ranges;
+	uint uFirst = 0;
+	while(uFirst < pList->uCount && Before(pRanges[uFirst].uEnd, uStart))
+	{
+		uFirst++;
+	}
+	uint uAfter = uFirst; //After the last one that it touches.
+	pList->uLast = uStart;
+	while(uAfter < pList->uCount && !Before(uEnd, pRanges[uAfter].uStart))
+	{
+		uStart = Before(pRanges[uAfter].uStart, uStart) ? pRanges[uAfter].uStart : uStart;
+		uEnd = Before(uEnd, pRanges[uAfter].uEnd) ? pRanges[uAfter].uEnd : uEnd;
+		uAfter++;
+	}
+	if(uAfter == uFirst && pList->uCount == TCP_MAX_RANGES)
+	{
+		return false;
+	}
+	memmove(&pRanges[uFirst + 1], &pRanges[uAfter], (pList->uCount - uAfter) * sizeof(TCPRANGE));
+	pList->uCount = pList->uCount - (uAfter - uFirst) + 1;
+	pRanges[uFirst].uStart = uStart;
+	pRanges[uFirst].uEnd = uEnd;
+	return true;
+}
+
+//Everything before uNext is there now. Removes the ranges that are no longer after a gap. Returns the end of the last one of them, or uNext.
+static uint DropRanges(TCPRANGELIST *pList, uint uNext)
+{
+	uint uDone = 0;
+	while(uDone < pList->uCount && !Before(uNext, pList->Ranges[uDone].uStart))
+	{
+		uNext = Before(uNext, pList->Ranges[uDone].uEnd) ? pList->Ranges[uDone].uEnd : uNext;
+		uDone++;
+	}
+	pList->uCount -= uDone;
+	memmove(pList->Ranges, &pList->Ranges[uDone], pList->uCount * sizeof(TCPRANGE));
+	return uNext;
+}
+
+//How many bytes from uStart to uEnd are in no range.
+static uint MissingBytes(const TCPRANGELIST *pList, uint uStart, uint uEnd)
+{
+	if(!Before(uStart, uEnd))
+	{
+		return 0;
+	}
+	uint uMissing = uEnd - uStart;
+	for(uint uRange = 0; uRange < pList->uCount; uRange++)
+	{
+		const uint uFrom = Before(pList->Ranges[uRange].uStart, uStart) ? uStart : pList->Ranges[uRange].uStart;
+		const uint uTo = Before(uEnd, pList->Ranges[uRange].uEnd) ? uEnd : pList->Ranges[uRange].uEnd;
+		uMissing -= Before(uFrom, uTo) ? uTo - uFrom : 0;
+	}
+	return uMissing;
+}
+
+//The first byte from uNext on that is in no range. *pEnd is where the range after it starts, unless that is after *pEnd.
+static uint NextMissing(const TCPRANGELIST *pList, uint uNext, uint *pEnd)
+{
+	for(uint uRange = 0; uRange < pList->uCount; uRange++)
+	{
+		const TCPRANGE *pRange = &pList->Ranges[uRange];
+		if(Before(uNext, pRange->uStart))
+		{
+			*pEnd = Before(pRange->uStart, *pEnd) ? pRange->uStart : *pEnd;
+			break;
+		}
+		uNext = Before(uNext, pRange->uEnd) ? pRange->uEnd : uNext;
+	}
+	return uNext;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static uint NewIss(void)
 {
@@ -365,12 +557,12 @@ static TCPSOCKET *FindSocket(NETLANE *pLane, uint uRemoteIp, uint uRemotePort, u
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static void SendRaw(NETLANE *pLane, uint uTo, uint uFromPort, uint uToPort, uint uSequence, uint uAck, byte uFlags, uint uWindow,
-	const byte *pData, uint uBytes, bool bMssOption)
+	const byte *pData, uint uBytes, const byte *pOptions, uint uOptions)
 {
 	byte *pFrame = pLane->TxFrame;
 	const uint uFrom = uIp;
 	TCPHEADER *pTcp = (TCPHEADER *)(pFrame + IP_DATA_OFFSET);
-	const uint uHeader = sizeof(TCPHEADER) + (bMssOption ? 4 : 0);
+	const uint uHeader = sizeof(TCPHEADER) + uOptions; //A multiple of 4.
 
 	pTcp->uFromPort = Swap16(uFromPort);
 	pTcp->uToPort = Swap16(uToPort);
@@ -381,15 +573,11 @@ static void SendRaw(NETLANE *pLane, uint uTo, uint uFromPort, uint uToPort, uint
 	pTcp->uWindow = Swap16(uWindow > 65535 ? 65535 : uWindow);
 	pTcp->uChecksum = 0;
 	pTcp->uUrgent = 0;
-	if(bMssOption)
+	if(uOptions)
 	{
-		byte *pOption = (byte *)pTcp + sizeof(TCPHEADER);
-		pOption[0] = 2;
-		pOption[1] = 4;
-		pOption[2] = TCP_MSS >> 8;
-		pOption[3] = TCP_MSS & 0xFF;
+		memcpy((byte *)pTcp + sizeof(TCPHEADER), pOptions, uOptions);
 	}
-	if(uBytes)
+	if(uBytes && pData != (byte *)pTcp + uHeader) //SendData() has it there already.
 	{
 		memcpy((byte *)pTcp + uHeader, pData, uBytes);
 	}
@@ -402,10 +590,95 @@ static void SendRaw(NETLANE *pLane, uint uTo, uint uFromPort, uint uToPort, uint
 	SendIp(pFrame, uFrom, uTo, IPPROTO_TCP, uHeader + uBytes, pLane->uIndex);
 }
 
+//The options of a SYN: the segment size, and what else we can do. An answer only has what the other side can do, too.
+static uint SynOptions(const TCPSOCKET *pSocket, bool bAnswer, byte *pOut)
+{
+	uint uBytes = 0;
+	pOut[uBytes++] = 2;
+	pOut[uBytes++] = 4;
+	pOut[uBytes++] = TCP_MSS >> 8;
+	pOut[uBytes++] = TCP_MSS & 0xFF;
+	if(!bAnswer || pSocket->bScaled)
+	{
+		pOut[uBytes++] = 1; //Only fills up to 4 bytes.
+		pOut[uBytes++] = 3;
+		pOut[uBytes++] = 3;
+		pOut[uBytes++] = TCP_RX_SHIFT;
+	}
+	if(!bAnswer || pSocket->bSack)
+	{
+		pOut[uBytes++] = 1;
+		pOut[uBytes++] = 1;
+		pOut[uBytes++] = 4;
+		pOut[uBytes++] = 2;
+	}
+	return uBytes;
+}
+
+//Adds a range to the option SACK. A FIN counts as a byte.
+static uint AddSack(const TCPSOCKET *pSocket, const TCPRANGE *pRange, byte *pOut)
+{
+	const bool bFin = pSocket->bFinSeen && pRange->uEnd == pSocket->uFinSequence;
+	const uint uNumbers[2] = { Swap32(pRange->uStart), Swap32(pRange->uEnd + (bFin ? 1 : 0)) };
+	memcpy(pOut, uNumbers, sizeof(uNumbers));
+	return sizeof(uNumbers);
+}
+
+//The option that says what arrived after a gap: the range that changed last, then the others from the first one on.
+static uint SackOptions(const TCPSOCKET *pSocket, byte *pOut)
+{
+	if(!pSocket->bSack || !pSocket->Early.uCount)
+	{
+		return 0;
+	}
+	uint uLast = 0;
+	for(uint uRange = 0; uRange < pSocket->Early.uCount; uRange++)
+	{
+		uLast = !Before(pSocket->Early.uLast, pSocket->Early.Ranges[uRange].uStart) ? uRange : uLast;
+	}
+	uint uBytes = 4 + AddSack(pSocket, &pSocket->Early.Ranges[uLast], pOut + 4);
+	for(uint uRange = 0; uRange < pSocket->Early.uCount && uBytes < 4 + TCP_MAX_SACKS * sizeof(TCPRANGE); uRange++)
+	{
+		if(uRange != uLast)
+		{
+			uBytes += AddSack(pSocket, &pSocket->Early.Ranges[uRange], pOut + uBytes);
+		}
+	}
+	pOut[0] = 1;
+	pOut[1] = 1;
+	pOut[2] = 5;
+	pOut[3] = uBytes - 2;
+	return uBytes;
+}
+
+//The window for the next segment, in bytes. Without SACKs, its end stays where it is while something is missing: an ACK then only counts as a
+//	question for the missing segment if the window is the same as before.
+static uint ReceiveWindow(const TCPSOCKET *pSocket)
+{
+	const uint uFree = pSocket->Rx.uSize - pSocket->Rx.uCount;
+	const uint uKnown = pSocket->uRecvEdge - pSocket->uRecvNext;
+	return (pSocket->Early.uCount && !pSocket->bSack && uKnown < uFree) ? uKnown : uFree;
+}
+
 static void SendSegment(TCPSOCKET *pSocket, byte uFlags, uint uSequence, const byte *pData, uint uBytes)
 {
+	byte Options[TCP_MAX_OPTIONS];
+	uint uOptions = 0;
+	uint uShift = pSocket->bScaled ? TCP_RX_SHIFT : 0;
+	if(uFlags & TCP_SYN)
+	{
+		uOptions = SynOptions(pSocket, (uFlags & TCP_ACK) != 0, Options);
+		uShift = 0; //The window of a SYN is never scaled.
+	}
+	else if(!uBytes && !(uFlags & TCP_RST)) //With data there may be no room. There is always an ACK without data, too.
+	{
+		uOptions = SackOptions(pSocket, Options);
+	}
+	uint uWindow = ReceiveWindow(pSocket) >> uShift;
+	uWindow = (uWindow > 65535) ? 65535 : uWindow;
+	pSocket->uRecvEdge = pSocket->uRecvNext + (uWindow << uShift);
 	SendRaw(pSocket->pLane, pSocket->uRemoteIp, pSocket->uLocalPort, pSocket->uRemotePort, uSequence, pSocket->uRecvNext, uFlags,
-		TCP_RX_SIZE - pSocket->uRxCount, pData, uBytes, (uFlags & TCP_SYN) != 0);
+		uWindow, pData, uBytes, Options, uOptions);
 }
 
 static void SendAck(TCPSOCKET *pSocket)
@@ -424,7 +697,68 @@ static void SentUpTo(TCPSOCKET *pSocket, uint uNext)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Sends the data that the window allows, then the FIN if the process closed the connection.
+//Sending data.
+
+//Sends uBytes of the buffer, whether they were sent before or not.
+static void SendData(TCPSOCKET *pSocket, uint uSequence, uint uBytes)
+{
+	byte *pData = pSocket->pLane->TxFrame + IP_DATA_OFFSET + sizeof(TCPHEADER); //It has no options, so this is the place.
+	CopyOut(&pSocket->Tx, uSequence - pSocket->uSendUnacked, pData, uBytes);
+	SendSegment(pSocket, TCP_ACK | TCP_PSH, uSequence, pData, uBytes);
+	pSocket->uLastSend = Now();
+}
+
+//How much is on the way, in bytes: what was sent and did not arrive, without what got lost.
+static uint OnTheWay(const TCPSOCKET *pSocket)
+{
+	const uint uSent = pSocket->uSendNext - pSocket->uSendUnacked;
+	if(!pSocket->bSack)
+	{
+		const uint uArrived = pSocket->uDuplicates * pSocket->uMss; //Each of these ACKs is the answer to a segment.
+		return (uArrived < uSent) ? uSent - uArrived : 0;
+	}
+	const uint uMissing = MissingBytes(&pSocket->Sacked, pSocket->uSendUnacked, pSocket->uSendNext);
+	return pSocket->bRecovering ? uMissing - MissingBytes(&pSocket->Sacked, pSocket->uResent, pSocket->uLostEdge) : uMissing;
+}
+
+//Sends the first segment that is not confirmed again, or the FIN. Returns how many bytes of data that were.
+static uint ResendFirst(TCPSOCKET *pSocket)
+{
+	pSocket->bMeasuring = false; //The ACK could be for either of them.
+	if(!pSocket->Tx.uCount)
+	{
+		SendSegment(pSocket, TCP_ACK | TCP_FIN, pSocket->uSendUnacked, NULL, 0);
+		return 0;
+	}
+	uint uBytes = (pSocket->Tx.uCount > pSocket->uMss) ? pSocket->uMss : pSocket->Tx.uCount;
+	const uint uSent = pSocket->uSendMax - pSocket->uSendUnacked;
+	uBytes = (uSent && uBytes > uSent) ? uSent : uBytes;
+	uBytes = (uBytes > pSocket->uSendWindow) ? pSocket->uSendWindow : uBytes;
+	uBytes = uBytes ? uBytes : 1; //If the window is closed: the answer says if it still is.
+	SendData(pSocket, pSocket->uSendUnacked, uBytes);
+	return uBytes;
+}
+
+//While recovering: sends what is lost again, as much as the line can take.
+static void ResendLost(TCPSOCKET *pSocket)
+{
+	uint uOnTheWay = OnTheWay(pSocket);
+	while(uOnTheWay + pSocket->uMss <= pSocket->uCongestion)
+	{
+		uint uEnd = pSocket->uLostEdge;
+		const uint uStart = NextMissing(&pSocket->Sacked, pSocket->uResent, &uEnd);
+		if(!Before(uStart, uEnd))
+		{
+			return;
+		}
+		const uint uBytes = (uEnd - uStart > pSocket->uMss) ? pSocket->uMss : uEnd - uStart;
+		SendData(pSocket, uStart, uBytes);
+		pSocket->uResent = uStart + uBytes;
+		uOnTheWay += uBytes;
+	}
+}
+
+//Sends what the window of the other side and the line allow, then the FIN if the process closed the connection.
 static void Output(TCPSOCKET *pSocket)
 {
 	if(pSocket->uState != TCP_ESTABLISHED && pSocket->uState != TCP_CLOSE_WAIT
@@ -432,20 +766,55 @@ static void Output(TCPSOCKET *pSocket)
 	{
 		return;
 	}
-
-	uint uOffset = pSocket->uSendNext - pSocket->uSendUnacked; //Sent and not confirmed.
+	if(pSocket->bRecovering && pSocket->bSack)
+	{
+		ResendLost(pSocket);
+	}
 	if(pSocket->bFinSent)
 	{
 		return; //Everything was sent.
 	}
-	while(uOffset < pSocket->uTxCount && uOffset < pSocket->uSendWindow)
+	if(pSocket->uSendNext == pSocket->uSendUnacked && Now() - pSocket->uLastSend > pSocket->uRto && pSocket->uCongestion > TCP_FIRST_WINDOW)
 	{
-		uint uBytes = pSocket->uTxCount - uOffset;
+		pSocket->uCongestion = TCP_FIRST_WINDOW; //After a pause, nobody knows anymore what the line can take.
+	}
+
+	uint uOnTheWay = OnTheWay(pSocket);
+	const uint uDataEnd = pSocket->uSendUnacked + pSocket->Tx.uCount;
+	const uint uWindowEnd = pSocket->uSendUnacked + pSocket->uSendWindow;
+	while(Before(pSocket->uSendNext, uDataEnd) && Before(pSocket->uSendNext, uWindowEnd))
+	{
+		uint uEnd = uDataEnd;
+		if(Before(pSocket->uSendNext, pSocket->uSendMax)) //It went back: the other side can have some of this.
+		{
+			SentUpTo(pSocket, NextMissing(&pSocket->Sacked, pSocket->uSendNext, &uEnd));
+			if(!Before(pSocket->uSendNext, uDataEnd))
+			{
+				pSocket->uSendNext = uDataEnd; //It even had the FIN.
+				break;
+			}
+		}
+		uint uBytes = uEnd - pSocket->uSendNext;
 		uBytes = (uBytes > pSocket->uMss) ? pSocket->uMss : uBytes;
-		uBytes = (uBytes > pSocket->uSendWindow - uOffset) ? pSocket->uSendWindow - uOffset : uBytes;
-		SendSegment(pSocket, TCP_ACK | TCP_PSH, pSocket->uSendNext, pSocket->pTx + uOffset, uBytes);
+		if(uOnTheWay && (uOnTheWay + uBytes > pSocket->uCongestion || Before(uWindowEnd, pSocket->uSendNext + uBytes)))
+		{
+			break; //The next ACK makes room. That is better than many small segments.
+		}
+		const uint uRoom = Before(pSocket->uSendNext, uWindowEnd) ? uWindowEnd - pSocket->uSendNext : 0;
+		if(!uRoom)
+		{
+			break;
+		}
+		uBytes = (uBytes > uRoom) ? uRoom : uBytes;
+		if(!pSocket->bMeasuring && pSocket->uSendNext == pSocket->uSendMax)
+		{
+			pSocket->bMeasuring = true;
+			pSocket->uMeasureEnd = pSocket->uSendNext + uBytes;
+			pSocket->uMeasureStart = Now();
+		}
+		SendData(pSocket, pSocket->uSendNext, uBytes);
 		SentUpTo(pSocket, pSocket->uSendNext + uBytes);
-		uOffset += uBytes;
+		uOnTheWay += uBytes;
 		if(!pSocket->bTimer)
 		{
 			StartTimer(pSocket);
@@ -453,12 +822,12 @@ static void Output(TCPSOCKET *pSocket)
 	}
 
 	//The window is closed and nothing is on the way. The ACK that opens it could get lost, so Retransmit() asks.
-	if(uOffset == 0 && pSocket->uTxCount && !pSocket->bTimer)
+	if(pSocket->uSendNext == pSocket->uSendUnacked && pSocket->Tx.uCount && !pSocket->bTimer)
 	{
 		StartTimer(pSocket);
 	}
 
-	if(pSocket->bFinQueued && uOffset == pSocket->uTxCount)
+	if(pSocket->bFinQueued && pSocket->uSendNext == uDataEnd)
 	{
 		SendSegment(pSocket, TCP_ACK | TCP_FIN, pSocket->uSendNext, NULL, 0);
 		SentUpTo(pSocket, pSocket->uSendNext + 1);
@@ -476,6 +845,98 @@ static void Output(TCPSOCKET *pSocket)
 			StartTimer(pSocket);
 		}
 	}
+}
+
+//The process has more to send than there is room for. The buffer must have everything that is on the way, and what is sent next: it doubles when
+//	that is more than it can have.
+static void GrowSendBuffer(TCPSOCKET *pSocket)
+{
+	const uint uUseful = (pSocket->uCongestion < pSocket->uSendWindow) ? pSocket->uCongestion : pSocket->uSendWindow;
+	if(pSocket->Tx.uSize < TCP_TX_MAX && uUseful > pSocket->Tx.uSize / 2 && pSocket->uRemoteIp != uIp) //To itself it is fast enough.
+	{
+		DoubleRing(&pSocket->Tx);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//What the ACKs say about the line.
+
+//A round trip took uTime milliseconds. RFC 6298.
+static void MeasuredRoundTrip(TCPSOCKET *pSocket, uint uTime)
+{
+	pSocket->bMeasuring = false;
+	if(!pSocket->uRoundTrip)
+	{
+		pSocket->uRoundTrip = uTime * 8;
+		pSocket->uVariation = uTime * 2;
+	}
+	else{
+		const uint uOld = pSocket->uRoundTrip / 8;
+		pSocket->uVariation += ((uTime > uOld) ? uTime - uOld : uOld - uTime) - pSocket->uVariation / 4;
+		pSocket->uRoundTrip += uTime - uOld;
+	}
+	pSocket->uRoundTrip = pSocket->uRoundTrip ? pSocket->uRoundTrip : 1; //Less than a millisecond, but measured.
+}
+
+//Something arrived: the time until something is sent again starts from the measured one again.
+static void ResetRto(TCPSOCKET *pSocket)
+{
+	const uint uTime = pSocket->uRoundTrip / 8 + pSocket->uVariation;
+	pSocket->uRetries = 0;
+	pSocket->uRto = !pSocket->uRoundTrip ? TCP_FIRST_RTO : (uTime < TCP_MIN_RTO) ? TCP_MIN_RTO : (uTime > TCP_MAX_RTO) ? TCP_MAX_RTO : uTime;
+}
+
+//uAcked more bytes were confirmed, uOnTheWay were on the way before that: the line can take more.
+static void GrowCongestion(TCPSOCKET *pSocket, uint uAcked, uint uOnTheWay)
+{
+	const bool bSlowStart = pSocket->uCongestion < pSocket->uSlowStart;
+	if(pSocket->uCongestion >= TCP_TX_MAX || (bSlowStart ? uOnTheWay * 2 : uOnTheWay + 3 * pSocket->uMss) < pSocket->uCongestion)
+	{
+		return; //It is not what limits us, so this says nothing.
+	}
+	if(bSlowStart)
+	{
+		pSocket->uCongestion += (uAcked > 2 * pSocket->uMss) ? 2 * pSocket->uMss : uAcked;
+		return;
+	}
+	pSocket->uGrowBytes += uAcked;
+	if(pSocket->uGrowBytes >= pSocket->uCongestion)
+	{
+		pSocket->uGrowBytes -= pSocket->uCongestion;
+		pSocket->uCongestion += pSocket->uMss;
+	}
+}
+
+//Something got lost: the line can not take what was on the way, so from now on half of that.
+static void HalveCongestion(TCPSOCKET *pSocket)
+{
+	const uint uSent = pSocket->uSendMax - pSocket->uSendUnacked;
+	const uint uHalf = ((uSent < pSocket->uCongestion) ? uSent : pSocket->uCongestion) / 2;
+	pSocket->uSlowStart = (uHalf > 2 * pSocket->uMss) ? uHalf : 2 * pSocket->uMss;
+	pSocket->uGrowBytes = 0;
+}
+
+//The other side has our SYN.
+static void SynConfirmed(TCPSOCKET *pSocket)
+{
+	if(pSocket->bMeasuring)
+	{
+		MeasuredRoundTrip(pSocket, Now() - pSocket->uMeasureStart);
+	}
+	pSocket->bMeasuring = false;
+	pSocket->uLostEdge = pSocket->uSendUnacked;
+	ResetRto(pSocket);
+}
+
+//A segment is missing, although later ones arrived: sends it again at once, and Output() the others that are missing.
+static void StartRecovery(TCPSOCKET *pSocket)
+{
+	HalveCongestion(pSocket);
+	pSocket->uCongestion = pSocket->uSlowStart;
+	pSocket->bRecovering = true;
+	pSocket->uRecover = pSocket->uSendMax;
+	pSocket->uResent = pSocket->uSendUnacked + ResendFirst(pSocket);
+	StartTimer(pSocket);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -499,6 +960,7 @@ static void Reset(TCPSOCKET *pSocket, bool bSendReset)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//No ACK came in time.
 static void Retransmit(TCPSOCKET *pSocket)
 {
 	if(++pSocket->uRetries > TCP_MAX_RETRIES)
@@ -512,27 +974,38 @@ static void Retransmit(TCPSOCKET *pSocket)
 	switch(pSocket->uState)
 	{
 		case TCP_SYN_SENT:
+			pSocket->bMeasuring = false;
 			SendSegment(pSocket, TCP_SYN, pSocket->uSendUnacked, NULL, 0);
 			return;
 		case TCP_SYN_RECEIVED:
+			pSocket->bMeasuring = false;
 			SendSegment(pSocket, TCP_SYN | TCP_ACK, pSocket->uSendUnacked, NULL, 0);
 			return;
 	}
 
-	if(pSocket->uTxCount)
+	if(pSocket->uSendWindow && pSocket->uSendMax != pSocket->uSendUnacked) //Else it only asks if the window is still closed.
 	{
-		//Go back: send the first unconfirmed segment again, the rest follows when it is confirmed. One byte if the window is closed: the answer
-		//	says if it still is.
-		uint uBytes = (pSocket->uTxCount > pSocket->uMss) ? pSocket->uMss : pSocket->uTxCount;
-		uBytes = (uBytes > pSocket->uSendWindow) ? pSocket->uSendWindow : uBytes;
-		uBytes = uBytes ? uBytes : 1;
-		SendSegment(pSocket, TCP_ACK | TCP_PSH, pSocket->uSendUnacked, pSocket->pTx, uBytes);
-		SentUpTo(pSocket, pSocket->uSendUnacked + uBytes);
+		if(pSocket->uRetries == 1)
+		{
+			HalveCongestion(pSocket);
+		}
+		pSocket->uCongestion = pSocket->uMss;
+	}
+	pSocket->bRecovering = false;
+	pSocket->uRecover = pSocket->uSendMax;
+	pSocket->uDuplicates = 0;
+	pSocket->Sacked.uCount = 0; //It could have changed its mind, that is allowed. The next ACKs say it again.
+	pSocket->uLostEdge = pSocket->uSendUnacked;
+	if(pSocket->Tx.uCount)
+	{
+		//Go back: the rest follows when this one is confirmed.
+		pSocket->uSendNext = pSocket->uSendUnacked;
+		SentUpTo(pSocket, pSocket->uSendUnacked + ResendFirst(pSocket));
 		pSocket->bFinSent = false; //Output() sends it again after the data.
 	}
 	else if(pSocket->bFinSent)
 	{
-		SendSegment(pSocket, TCP_ACK | TCP_FIN, pSocket->uSendUnacked, NULL, 0);
+		(void)ResendFirst(pSocket);
 	}
 	else{
 		pSocket->bTimer = false; //Nothing waits for an ACK.
@@ -575,8 +1048,12 @@ void NetStack::TcpTimers(NETLANE *pLane)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint ParseMss(const TCPHEADER *pTcp, uint uHeader)
+//What the other side can do, from its SYN.
+static void ParseOptions(const TCPHEADER *pTcp, uint uHeader, TCPOPTIONS *pOut)
 {
+	pOut->uMss = 536;
+	pOut->iShift = -1;
+	pOut->bSack = false;
 	const byte *pOption = (const byte *)pTcp + sizeof(TCPHEADER);
 	const byte *pEnd = (const byte *)pTcp + uHeader;
 	while(pOption < pEnd && *pOption != 0)
@@ -586,38 +1063,148 @@ static uint ParseMss(const TCPHEADER *pTcp, uint uHeader)
 			pOption++;
 			continue;
 		}
-		if(pOption + 1 >= pEnd || pOption[1] < 2)
+		if(pOption + 1 >= pEnd || pOption[1] < 2 || pOption + pOption[1] > pEnd)
 		{
 			break;
 		}
-		if(pOption[0] == 2 && pOption[1] == 4 && pOption + 4 <= pEnd)
+		if(pOption[0] == 2 && pOption[1] == 4)
 		{
 			const uint uMss = (pOption[2] << 8) | pOption[3];
-			return (uMss < 64) ? 64 : (uMss > TCP_MSS) ? TCP_MSS : uMss;
+			pOut->uMss = (uMss < 64) ? 64 : (uMss > TCP_MSS) ? TCP_MSS : uMss;
+		}
+		else if(pOption[0] == 3 && pOption[1] == 3)
+		{
+			pOut->iShift = (pOption[2] > 14) ? 14 : pOption[2]; //The standard allows no more.
+		}
+		else if(pOption[0] == 4 && pOption[1] == 2)
+		{
+			pOut->bSack = true;
 		}
 		pOption += pOption[1];
 	}
-	return 536;
+}
+
+//Remembers what the other side has after a gap. Returns true if it said so: then something is missing.
+static bool TakeSacks(TCPSOCKET *pSocket, const TCPHEADER *pTcp, uint uHeader)
+{
+	const byte *pOption = (const byte *)pTcp + sizeof(TCPHEADER);
+	const byte *pEnd = (const byte *)pTcp + uHeader;
+	bool bAny = false;
+	while(pOption < pEnd && *pOption != 0)
+	{
+		if(*pOption == 1)
+		{
+			pOption++;
+			continue;
+		}
+		if(pOption + 1 >= pEnd || pOption[1] < 2 || pOption + pOption[1] > pEnd)
+		{
+			break;
+		}
+		for(uint uByte = 2; pOption[0] == 5 && uByte + sizeof(TCPRANGE) <= pOption[1]; uByte += sizeof(TCPRANGE))
+		{
+			TCPRANGE Range;
+			memcpy(&Range, pOption + uByte, sizeof(Range));
+			const uint uStart = Swap32(Range.uStart), uEnd = Swap32(Range.uEnd);
+			if(Before(pSocket->uSendUnacked, uStart) && Before(uStart, uEnd) && !Before(pSocket->uSendMax, uEnd)) //One before it arrived twice.
+			{
+				(void)AddRange(&pSocket->Sacked, uStart, uEnd);
+				bAny = true;
+			}
+		}
+		pOption += pOption[1];
+	}
+	if(!bAny)
+	{
+		return false;
+	}
+
+	//Something is lost if more than two segments after it arrived. Else it can still be on the way.
+	uint uAfter = 0;
+	const uint uEnough = 2 * pSocket->uMss + 1;
+	for(uint uRange = pSocket->Sacked.uCount; uRange > 0; uRange--)
+	{
+		const TCPRANGE *pRange = &pSocket->Sacked.Ranges[uRange - 1];
+		uAfter += pRange->uEnd - pRange->uStart;
+		if(uAfter >= uEnough)
+		{
+			pSocket->uLostEdge = Before(pSocket->uLostEdge, pRange->uStart) ? pRange->uStart : pSocket->uLostEdge;
+			break;
+		}
+	}
+	return true;
+}
+
+//The SYN of the other side arrived.
+static void TakeOptions(TCPSOCKET *pSocket, const TCPHEADER *pTcp, uint uHeader)
+{
+	TCPOPTIONS Options;
+	ParseOptions(pTcp, uHeader, &Options);
+	pSocket->uMss = Options.uMss;
+	pSocket->bSack = Options.bSack;
+	pSocket->bScaled = Options.iShift >= 0;
+	pSocket->uSendShift = pSocket->bScaled ? Options.iShift : 0;
+	pSocket->uCongestion = 10 * pSocket->uMss;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Stores received data. Returns false if there was no room for all of it.
-static bool StoreData(TCPSOCKET *pSocket, const byte *pData, uint uBytes)
+//The receive buffer.
+
+//The process read uTaken bytes. If it reads fast, the buffer doubles: the other side can only send one buffer in the time that a packet and its
+//	ACK take, so a small one limits the speed. The first segments of a connection come slowly anyway, so it grows as fast as is useful.
+static void GrowReceiveBuffer(TCPSOCKET *pSocket, uint uTaken)
 {
-	if(!pSocket->bOpen && pSocket->bAccepted)
+	if(pSocket->Rx.uSize >= (pSocket->bScaled ? TCP_RX_MAX : TCP_RX_UNSCALED) || pSocket->uRemoteIp == uIp)
 	{
-		pSocket->uRecvNext += uBytes; //The process closed it, nobody will read this.
-		return true;
+		return; //This system itself never sends more than TCP_TX_SIZE at once to itself, see GrowSendBuffer().
 	}
-	const uint uFree = TCP_RX_SIZE - pSocket->uRxCount;
-	const uint uTake = (uBytes > uFree) ? uFree : uBytes;
-	for(uint uByte = 0; uByte < uTake; uByte++)
+	if(Now() - pSocket->uReadStart > TCP_GROW_TIME)
 	{
-		pSocket->pRx[(pSocket->uRxHead + pSocket->uRxCount + uByte) % TCP_RX_SIZE] = pData[uByte];
+		pSocket->uReadStart = Now();
+		pSocket->uReadBytes = 0;
 	}
-	pSocket->uRxCount += uTake;
-	pSocket->uRecvNext += uTake;
-	return uTake == uBytes;
+	pSocket->uReadBytes += uTaken;
+	if(pSocket->uReadBytes < pSocket->Rx.uSize / 2)
+	{
+		return;
+	}
+	pSocket->uReadStart = Now();
+	pSocket->uReadBytes = 0;
+	DoubleRing(&pSocket->Rx);
+}
+
+//The next uBytes are there. If they fill a gap, so are the ranges after it.
+static void Advance(TCPSOCKET *pSocket, uint uBytes, bool bStored)
+{
+	const uint uBefore = pSocket->uRecvNext;
+	pSocket->uRecvNext = DropRanges(&pSocket->Early, uBefore + uBytes);
+	pSocket->Rx.uCount += bStored ? pSocket->uRecvNext - uBefore : 0;
+}
+
+//Stores received data, as much as there is room for. uSequence is uRecvNext, or after it if something before it is missing.
+static void StoreData(TCPSOCKET *pSocket, uint uSequence, const byte *pData, uint uBytes)
+{
+	const uint uOffset = uSequence - pSocket->uRecvNext;
+	if(!uOffset && !pSocket->bOpen && pSocket->bAccepted)
+	{
+		Advance(pSocket, uBytes, false); //The process closed it, nobody will read this.
+		return;
+	}
+	const uint uFree = pSocket->Rx.uSize - pSocket->Rx.uCount;
+	if(!uBytes || uOffset >= uFree)
+	{
+		return;
+	}
+	const uint uTake = (uBytes > uFree - uOffset) ? uFree - uOffset : uBytes;
+	if(uOffset && !AddRange(&pSocket->Early, uSequence, uSequence + uTake))
+	{
+		return;
+	}
+	CopyIn(&pSocket->Rx, pSocket->Rx.uCount + uOffset, pData, uTake);
+	if(!uOffset)
+	{
+		Advance(pSocket, uTake, true);
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -648,7 +1235,11 @@ static bool AnswerSyn(NETLANE *pLane, const IPHEADER *pIp, const TCPHEADER *pTcp
 	pSocket->uSendNext = pSocket->uSendUnacked + 1;
 	pSocket->uSendMax = pSocket->uSendNext;
 	pSocket->uSendWindow = Swap16(pTcp->uWindow);
-	pSocket->uMss = ParseMss(pTcp, uHeader);
+	pSocket->uRecover = pSocket->uSendUnacked;
+	pSocket->uLostEdge = pSocket->uSendUnacked;
+	pSocket->bMeasuring = true; //The SYN is the first round trip.
+	pSocket->uMeasureStart = Now();
+	TakeOptions(pSocket, pTcp, uHeader);
 	SetState(pSocket, TCP_SYN_RECEIVED);
 	SendSegment(pSocket, TCP_SYN | TCP_ACK, pSocket->uSendUnacked, NULL, 0);
 	StartTimer(pSocket);
@@ -702,7 +1293,7 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 	uint uSequence = Swap32(pTcp->uSequence);
 	const uint uAck = Swap32(pTcp->uAck);
 	const byte uFlags = pTcp->uFlags;
-	const uint uWindow = Swap16(pTcp->uWindow);
+	uint uWindow = Swap16(pTcp->uWindow);
 	const byte *pPayload = pData + uHeader;
 	uint uPayload = uBytes - uHeader;
 
@@ -717,16 +1308,17 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 		{
 			if(uFlags & TCP_ACK)
 			{
-				SendRaw(pLane, pIp->uFrom, uToPort, uFromPort, uAck, 0, TCP_RST, 0, NULL, 0, false);
+				SendRaw(pLane, pIp->uFrom, uToPort, uFromPort, uAck, 0, TCP_RST, 0, NULL, 0, NULL, 0);
 			}
 			else{
 				const uint uLength = uPayload + ((uFlags & TCP_SYN) ? 1 : 0) + ((uFlags & TCP_FIN) ? 1 : 0);
-				SendRaw(pLane, pIp->uFrom, uToPort, uFromPort, 0, uSequence + uLength, TCP_RST | TCP_ACK, 0, NULL, 0, false);
+				SendRaw(pLane, pIp->uFrom, uToPort, uFromPort, 0, uSequence + uLength, TCP_RST | TCP_ACK, 0, NULL, 0, NULL, 0);
 			}
 		}
 		return;
 	}
 	Touch(pSocket);
+	uWindow <<= (uFlags & TCP_SYN) ? 0 : pSocket->uSendShift;
 
 	if(pSocket->uState == TCP_SYN_SENT)
 	{
@@ -734,7 +1326,7 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 		{
 			if(!(uFlags & TCP_RST))
 			{
-				SendRaw(pLane, pIp->uFrom, uToPort, uFromPort, uAck, 0, TCP_RST, 0, NULL, 0, false);
+				SendRaw(pLane, pIp->uFrom, uToPort, uFromPort, uAck, 0, TCP_RST, 0, NULL, 0, NULL, 0);
 			}
 			return;
 		}
@@ -751,10 +1343,9 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 			pSocket->uRecvNext = uSequence + 1;
 			pSocket->uSendUnacked = uAck;
 			pSocket->uSendWindow = uWindow;
-			pSocket->uMss = ParseMss(pTcp, uHeader);
+			TakeOptions(pSocket, pTcp, uHeader);
 			pSocket->bTimer = false;
-			pSocket->uRetries = 0;
-			pSocket->uRto = TCP_FIRST_RTO;
+			SynConfirmed(pSocket);
 			SetState(pSocket, TCP_ESTABLISHED);
 			SendAck(pSocket);
 		}
@@ -764,7 +1355,7 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 	if(uFlags & TCP_RST)
 	{
 		//Only from the other side of this connection: the sequence must be in our window.
-		if(!Before(uSequence, pSocket->uRecvNext) && Before(uSequence, pSocket->uRecvNext + TCP_RX_SIZE + 1))
+		if(!Before(uSequence, pSocket->uRecvNext) && Before(uSequence, pSocket->uRecvNext + pSocket->Rx.uSize + 1))
 		{
 			Reset(pSocket, false);
 		}
@@ -793,44 +1384,65 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 	{
 		if(uAck != pSocket->uSendNext)
 		{
-			SendRaw(pLane, pIp->uFrom, uToPort, uFromPort, uAck, 0, TCP_RST, 0, NULL, 0, false);
+			SendRaw(pLane, pIp->uFrom, uToPort, uFromPort, uAck, 0, TCP_RST, 0, NULL, 0, NULL, 0);
 			return;
 		}
 		pSocket->uSendUnacked = uAck;
 		pSocket->bTimer = false;
-		pSocket->uRetries = 0;
-		pSocket->uRto = TCP_FIRST_RTO;
+		SynConfirmed(pSocket);
 		SetState(pSocket, TCP_ESTABLISHED);
 		QueueReady(pSocket);
 	}
 
 	//What the other side confirms.
+	const bool bSacks = pSocket->bSack && TakeSacks(pSocket, pTcp, uHeader);
 	if(Before(pSocket->uSendUnacked, uAck) && !Before(pSocket->uSendMax, uAck))
 	{
 		uint uAcked = uAck - pSocket->uSendUnacked;
-		const bool bFinAcked = pSocket->bFinQueued && uAcked == pSocket->uTxCount + 1;
+		const uint uOnTheWay = pSocket->uSendMax - pSocket->uSendUnacked;
+		const bool bFinAcked = pSocket->bFinQueued && uAcked == pSocket->Tx.uCount + 1;
 		if(bFinAcked)
 		{
 			uAcked--;
 		}
-		uAcked = (uAcked > pSocket->uTxCount) ? pSocket->uTxCount : uAcked;
-		memmove(pSocket->pTx, pSocket->pTx + uAcked, pSocket->uTxCount - uAcked);
-		pSocket->uTxCount -= uAcked;
+		uAcked = (uAcked > pSocket->Tx.uCount) ? pSocket->Tx.uCount : uAcked;
+		DropBytes(&pSocket->Tx, uAcked);
 		pSocket->uSendUnacked = uAck;
 		if(Before(pSocket->uSendNext, uAck)) //It had more than we thought.
 		{
 			pSocket->uSendNext = uAck;
 		}
 		pSocket->bFinSent = pSocket->bFinSent || bFinAcked;
+		(void)DropRanges(&pSocket->Sacked, uAck);
+		pSocket->uLostEdge = Before(pSocket->uLostEdge, uAck) ? uAck : pSocket->uLostEdge;
 		pSocket->uDuplicates = 0;
-		pSocket->uRetries = 0;
-		pSocket->uRto = TCP_FIRST_RTO;
-		if(pSocket->uSendUnacked == pSocket->uSendNext)
+		if(pSocket->bMeasuring && !Before(uAck, pSocket->uMeasureEnd))
+		{
+			MeasuredRoundTrip(pSocket, Now() - pSocket->uMeasureStart);
+		}
+		ResetRto(pSocket);
+		if(pSocket->uSendUnacked == pSocket->uSendMax)
 		{
 			pSocket->bTimer = false;
 		}
 		else{
 			StartTimer(pSocket);
+		}
+
+		if(pSocket->bRecovering && Before(uAck, pSocket->uRecover))
+		{
+			if(!Before(uAck, pSocket->uResent)) //Not sent again yet, but older than what was: it is lost, too.
+			{
+				pSocket->uResent = uAck + ResendFirst(pSocket);
+			}
+		}
+		else{
+			if(!pSocket->bRecovering)
+			{
+				GrowCongestion(pSocket, uAcked, uOnTheWay);
+			}
+			pSocket->bRecovering = false;
+			pSocket->uRecover = Before(pSocket->uRecover, uAck) ? uAck - 1 : pSocket->uRecover; //It must not stay behind by half of all numbers.
 		}
 
 		if(bFinAcked)
@@ -851,26 +1463,39 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 			}
 		}
 	}
-	else if(uAck == pSocket->uSendUnacked && pSocket->uTxCount)
+	else if(uAck == pSocket->uSendUnacked && pSocket->Tx.uCount)
 	{
 		if(uWindow == 0)
 		{
 			pSocket->uRetries = 0; //It is there, only its process does not read.
 		}
-		else if(uPayload == 0 && !(uFlags & TCP_FIN) && uWindow == pSocket->uSendWindow && pSocket->uSendNext != uAck
-			&& ++pSocket->uDuplicates == TCP_DUPLICATES)
+		else if(uPayload == 0 && !(uFlags & TCP_FIN) && pSocket->uSendMax != uAck
+			&& (pSocket->bSack ? bSacks : uWindow == pSocket->uSendWindow)) //It asks for the segment at uAck.
 		{
-			pSocket->uSendNext = uAck; //Output() sends all of it again.
-			pSocket->bFinSent = false;
-			StartTimer(pSocket);
+			pSocket->uDuplicates++;
+			const bool bLost = pSocket->uDuplicates >= TCP_DUPLICATES || (pSocket->bSack && Before(uAck, pSocket->uLostEdge));
+			//Up to uRecover it can be the answer to something that was sent twice. SACKs only leave that open before it.
+			if(bLost && !pSocket->bRecovering && (pSocket->bSack ? !Before(uAck, pSocket->uRecover) : Before(pSocket->uRecover, uAck)))
+			{
+				StartRecovery(pSocket);
+			}
 		}
 	}
 	if(!Before(uAck, pSocket->uSendUnacked))
 	{
+		if(!pSocket->uSendWindow && uWindow && pSocket->Tx.uCount)
+		{
+			//The window is open again. What was sent into the closed one was probably thrown away, but not because of the line.
+			pSocket->uSendNext = pSocket->uSendUnacked;
+			pSocket->uRecover = pSocket->uSendMax;
+			pSocket->bRecovering = false;
+			pSocket->bMeasuring = false;
+			pSocket->bFinSent = false;
+		}
 		pSocket->uSendWindow = uWindow;
 	}
 
-	//The data, only in order. A part that we already have is cut off.
+	//The data. A part that we already have is cut off.
 	if(uPayload || (uFlags & TCP_FIN))
 	{
 		const uint uSkip = pSocket->uRecvNext - uSequence;
@@ -888,10 +1513,17 @@ void NetStack::ReceiveTcp(NETLANE *pLane, const IPHEADER *pIp, const byte *pData
 			Reset(pSocket, true); //Nobody will read it, so the other side can stop. It has everything from us.
 			return;
 		}
-		if(uSequence == pSocket->uRecvNext && bTakesData)
+		if(bTakesData && !Before(uSequence, pSocket->uRecvNext))
 		{
-			const bool bAll = StoreData(pSocket, pPayload, uPayload);
-			if(bAll && (uFlags & TCP_FIN))
+			const uint uEnd = uSequence + uPayload;
+			if((uFlags & TCP_FIN) && (uSequence == pSocket->uRecvNext
+				|| uEnd - pSocket->uRecvNext <= pSocket->Rx.uSize - pSocket->Rx.uCount))
+			{
+				pSocket->bFinSeen = true;
+				pSocket->uFinSequence = uEnd;
+			}
+			StoreData(pSocket, uSequence, pPayload, uPayload);
+			if(pSocket->bFinSeen && pSocket->uRecvNext == pSocket->uFinSequence) //Everything before it is there.
 			{
 				pSocket->uRecvNext++;
 				pSocket->bFinReceived = true;
@@ -976,6 +1608,10 @@ static uint ConnectFrom(uint uLocalPort, uint uAddress, uint uPort, uint uStart,
 	pSocket->uSendUnacked = NewIss();
 	pSocket->uSendNext = pSocket->uSendUnacked + 1;
 	pSocket->uSendMax = pSocket->uSendNext;
+	pSocket->uRecover = pSocket->uSendUnacked;
+	pSocket->uLostEdge = pSocket->uSendUnacked;
+	pSocket->bMeasuring = true; //The SYN is the first round trip.
+	pSocket->uMeasureStart = Now();
 	SetState(pSocket, TCP_SYN_SENT);
 	SendSegment(pSocket, TCP_SYN, pSocket->uSendUnacked, NULL, 0);
 	StartTimer(pSocket);
@@ -1153,12 +1789,16 @@ uint Network::Send(uint uHandle, const void *pIn, uint uBytes, uint uProcess)
 		{
 			return NET_ERROR;
 		}
-		uint uRoom = TCP_TX_SIZE - pSocket->uTxCount;
+		if(pSocket->Tx.uCount == pSocket->Tx.uSize)
+		{
+			GrowSendBuffer(pSocket);
+		}
+		uint uRoom = pSocket->Tx.uSize - pSocket->Tx.uCount;
 		uRoom = (uRoom > uBytes - uSent) ? uBytes - uSent : uRoom;
 		if(uRoom)
 		{
-			memcpy(pSocket->pTx + pSocket->uTxCount, pData + uSent, uRoom);
-			pSocket->uTxCount += uRoom;
+			CopyIn(&pSocket->Tx, pSocket->Tx.uCount, pData + uSent, uRoom);
+			pSocket->Tx.uCount += uRoom;
 			uSent += uRoom;
 			uStart = Now();
 			Output(pSocket);
@@ -1192,20 +1832,21 @@ uint Network::Receive(uint uHandle, void *pOut, uint uBytes, uint uTimeout, uint
 	const uint uUse = pSocket->uUse;
 	while(true)
 	{
-		if(pSocket->uRxCount)
+		if(pSocket->Rx.uCount)
 		{
-			const bool bWasFull = (TCP_RX_SIZE - pSocket->uRxCount) < pSocket->uMss * 2;
-			const uint uTake = (uBytes > pSocket->uRxCount) ? pSocket->uRxCount : uBytes;
-			byte *pByte = (byte *)pOut;
-			for(uint uByte = 0; uByte < uTake; uByte++)
+			const uint uTake = (uBytes > pSocket->Rx.uCount) ? pSocket->Rx.uCount : uBytes;
+			CopyOut(&pSocket->Rx, 0, (byte *)pOut, uTake);
+			DropBytes(&pSocket->Rx, uTake);
+			if(!pSocket->bFinReceived && !pSocket->bReset)
 			{
-				pByte[uByte] = pSocket->pRx[(pSocket->uRxHead + uByte) % TCP_RX_SIZE];
-			}
-			pSocket->uRxHead = (pSocket->uRxHead + uTake) % TCP_RX_SIZE;
-			pSocket->uRxCount -= uTake;
-			if(bWasFull && !pSocket->bFinReceived && !pSocket->bReset)
-			{
-				SendAck(pSocket); //Tells the other side that it can send again.
+				GrowReceiveBuffer(pSocket, uTake);
+				//Tells the other side that it can send again, if it knows of less than half of the room.
+				const uint uWindow = ReceiveWindow(pSocket);
+				const uint uKnown = pSocket->uRecvEdge - pSocket->uRecvNext;
+				if(uWindow >= uKnown + pSocket->uMss && uWindow / 2 >= uKnown)
+				{
+					SendAck(pSocket);
+				}
 			}
 			return uTake;
 		}
