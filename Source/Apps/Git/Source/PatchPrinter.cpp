@@ -80,7 +80,7 @@ static bool ReadContents(Repository *pRepository, const FILEENTRY *pEntry, bool 
 //The lines "diff --git" to "+++".
 static void PrintHeader(const FILEENTRY *pOld, const FILEENTRY *pNew, bool bSameContents, bool bBinary)
 {
-	char sOld[ID_TEXT_SIZE], sNew[ID_TEXT_SIZE];
+	char sOld[ID_TEXT_SIZE], sNew[ID_TEXT_SIZE], sMode[8], sNewMode[8];
 	const char *sPath = pOld ? pOld->sPath : pNew->sPath;
 	OBJECTID Zero;
 	memset(&Zero, 0, sizeof(Zero));
@@ -94,18 +94,18 @@ static void PrintHeader(const FILEENTRY *pOld, const FILEENTRY *pNew, bool bSame
 	Output::Print("\n");
 	if(!pOld || !pNew)
 	{
-		Output::Print(pOld ? "deleted file mode %06o\n" : "new file mode %06o\n", (pOld ? pOld : pNew)->uMode);
+		Output::Print(pOld ? "deleted file mode %s\n" : "new file mode %s\n", FormatMode((pOld ? pOld : pNew)->uMode, sMode));
 	}
 	else if(pOld->uMode != pNew->uMode)
 	{
-		Output::Print("old mode %06o\nnew mode %06o\n", pOld->uMode, pNew->uMode);
+		Output::Print("old mode %s\nnew mode %s\n", FormatMode(pOld->uMode, sMode), FormatMode(pNew->uMode, sNewMode));
 	}
 	if(!bSameContents)
 	{
 		Output::Print("index %s..%s", sOld, sNew);
 		if(pOld && pNew && pOld->uMode == pNew->uMode)
 		{
-			Output::Print(" %06o", pOld->uMode);
+			Output::Print(" %s", FormatMode(pOld->uMode, sMode));
 		}
 		Output::Print("\n");
 		if(bBinary)

@@ -184,6 +184,16 @@ bool IsTree(uint uMode)
 	return (uMode & MODE_KIND) == MODE_TREE;
 }
 
+char *FormatMode(uint uMode, char *sOut)
+{
+	for(uint uDigit = 0; uDigit < 6; uDigit++)
+	{
+		sOut[uDigit] = (char)('0' + ((uMode >> (15 - uDigit * 3)) & 7));
+	}
+	sOut[6] = '\0';
+	return sOut;
+}
+
 uint GetBig32(const byte *pFrom)
 {
 	return ((uint)pFrom[0] << 24) | ((uint)pFrom[1] << 16) | ((uint)pFrom[2] << 8) | pFrom[3];

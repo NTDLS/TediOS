@@ -70,6 +70,7 @@ uint TypeOf(const char *sName);			//OBJECT_* of "commit".
 const char *TypeName(uint uType);
 bool IsModule(uint uMode);
 bool IsTree(uint uMode);
+char *FormatMode(uint uMode, char *sOut);	//Six octal digits, like "100644". Room for 8. Returns sOut.
 
 //Numbers in files and packs of Git have their highest byte first.
 uint GetBig32(const byte *pFrom);

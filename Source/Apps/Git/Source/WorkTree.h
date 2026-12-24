@@ -13,6 +13,11 @@
 
 //LINE
 
+//How Checkout() handles changes that are not in a commit.
+#define CHECKOUT_SAFE	0		//It does nothing at all if one would be lost.
+#define CHECKOUT_ABORT	1		//They are lost in files that were added to the index, and stay in all others.
+#define CHECKOUT_FORCE	2		//They are lost.
+
 #define FILE_SAME		0
 #define FILE_CHANGED	1
 #define FILE_MISSING	2
@@ -49,9 +54,8 @@ public:
 	//One file now. pInfo is NULL if it does not exist. When it is the same, the index gets its time.
 	uint Check(uint uEntry, const SYSFILEINFO *pInfo);
 
-	//Replaces the files of pOld (the current commit) with those of pNew, also in the index. When that would lose a change that is not in a
-	//	commit, it does nothing. bForce: changes are lost, for "reset --hard".
-	bool Checkout(const FileList *pOld, const FileList *pNew, bool bForce, bool bQuiet);
+	//Replaces the files of pOld (the current commit) with those of pNew, also in the index. uHow is a CHECKOUT_*.
+	bool Checkout(const FileList *pOld, const FileList *pNew, uint uHow, bool bQuiet);
 	//Writes the file of one entry of the index.
 	bool WriteEntry(uint uEntry);
 
@@ -65,6 +69,7 @@ private:
 	bool WriteBlob(const char *sPath, const OBJECTID *pId, uint *pSize, uint *pTime);
 	void RemoveEmptyDirectories(const char *sPath);
 	bool SkipBadNames(FileList *pFiles);
+	bool IsInTheWay(const char *sPath, const TextList *pRemove);
 
 	Repository *pRepository;
 	GitIndex *pIndex;

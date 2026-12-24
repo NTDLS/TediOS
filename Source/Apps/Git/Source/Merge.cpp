@@ -193,7 +193,7 @@ uint MergeCommit(Repository *pRepository, const OBJECTID *pTheirs, const char *s
 	if(!pRepository->Head(&Head))
 	{
 		//There is no commit yet, so this is the first one.
-		return (Work.Checkout(&OldFiles, &TheirFiles, false, false) && pRepository->MoveHead(pTheirs)) ? MERGE_DONE : MERGE_ERROR;
+		return (Work.Checkout(&OldFiles, &TheirFiles, CHECKOUT_SAFE, false) && pRepository->MoveHead(pTheirs)) ? MERGE_DONE : MERGE_ERROR;
 	}
 	if(!pRepository->MergeBase(&Head, pTheirs, &Base) || !pRepository->ReadCommitFiles(&Head, &OldFiles))
 	{
@@ -207,7 +207,7 @@ uint MergeCommit(Repository *pRepository, const OBJECTID *pTheirs, const char *s
 	if(SameId(&Base, &Head))
 	{
 		Output::Print("Updating %s..%s\n", FormatShortId(&Head, sOld), FormatShortId(pTheirs, sNew));
-		if(!Work.Checkout(&OldFiles, &TheirFiles, false, false) || !pRepository->Refs.Write("ORIG_HEAD", &Head) || !pRepository->MoveHead(pTheirs))
+		if(!Work.Checkout(&OldFiles, &TheirFiles, CHECKOUT_SAFE, false) || !pRepository->Refs.Write("ORIG_HEAD", &Head) || !pRepository->MoveHead(pTheirs))
 		{
 			return MERGE_ERROR;
 		}
@@ -240,7 +240,7 @@ uint MergeCommit(Repository *pRepository, const OBJECTID *pTheirs, const char *s
 	FileList BaseFiles, Result;
 	PodList<CONFLICT> Conflicts;
 	bool bOk = pRepository->ReadCommitFiles(&Base, &BaseFiles) && MergeLists(pRepository, &BaseFiles, &OldFiles, &TheirFiles, sName, &Result, &Conflicts)
-		&& CheckDirectories(&Result) && Work.Checkout(&OldFiles, &Result, false, false) && pRepository->Refs.Write("ORIG_HEAD", &Head);
+		&& CheckDirectories(&Result) && Work.Checkout(&OldFiles, &Result, CHECKOUT_SAFE, false) && pRepository->Refs.Write("ORIG_HEAD", &Head);
 	if(bOk && (Conflicts.Count() || !bCommit))
 	{
 		for(uint uConflict = 0; uConflict < Conflicts.Count(); uConflict++)
