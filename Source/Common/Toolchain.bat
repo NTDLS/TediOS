@@ -23,11 +23,11 @@ REM The kernel must not use the registers of the FPU and SSE, they belong to the
 REM the stack right below the function that it interrupts, so that function can not keep anything there (the red zone).
 SET KERNEL_CFLAGS=%CFLAGS% -mno-red-zone -mgeneral-regs-only -DKERNEL
 
-REM The code of applications and libraries works at any address: the kernel decides where a library goes.
-SET CFLAGS=%CFLAGS% -fpie
+REM The code of applications and libraries works at any address: the kernel decides where a library goes. The address of everything that can be in a
+REM library comes from a table, which the kernel fills in. The linker takes the table out again for what is in the same file.
+SET LIBRARY_FLAGS=-fpie -fno-plt -mno-direct-extern-access
+SET CFLAGS=%CFLAGS% %LIBRARY_FLAGS%
 
 REM C files are from others: zlib, SQLite and mbedTLS. Z_SOLO is for zlib without a C library. ApplicationBuilder adds where
 REM the headers of the C library are: in CRuntime, or in Newlib for what uses that.
-REM -maccumulate-outgoing-args: without it, GCC pushes the address of a function from a table, which the linker can not change into a push of
-REM the address itself, because the applications are above 4 GB.
-SET C_FLAGS=-m64 -O2 -fpie -maccumulate-outgoing-args -ffreestanding -nostdlib -fno-builtin -DZ_SOLO -DNO_GZIP
+SET C_FLAGS=-m64 -O2 %LIBRARY_FLAGS% -ffreestanding -nostdlib -fno-builtin -DZ_SOLO -DNO_GZIP

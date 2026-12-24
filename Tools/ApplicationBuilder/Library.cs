@@ -43,13 +43,11 @@ namespace ApplicationBuilder
         /// <summary>The libraries that it uses itself.</summary>
         public List<Library> Libraries { get; } = [];
 
-        /// <summary>Its functions and variables, and where they are from its start. Known once it is linked.</summary>
-        public Dictionary<string, uint> Exports { get; set; } = [];
-
         /// <summary>
-        /// Changes with every change in a header, also in those of the libraries that it uses. A class can have another size then, so
-        /// the kernel does not let an application use a library with another number than the one it was built with.
+        /// Changes with every change in a header, also in those of the libraries that it uses. A class can have another size then. It is the
+        /// version of the library for the linker, which puts it in everything that uses the library: the kernel does not let an application
+        /// use a library with another version than the one it was built with.
         /// </summary>
-        public ulong Interface { get; set; }
+        public string Interface { get; set; } = "";
     }
 }
