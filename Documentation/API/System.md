@@ -17,6 +17,13 @@ Use `malloc()` when the size comes from outside, like a file, and tell the user 
 Every address is a multiple of 16 (`BLOCK_ALIGNMENT` in `Heap.cpp`). The heap grows by at least 64 KB (`MIN_GROW_PAGES`, 16 pages) and does
 not give memory back to the kernel until the process exits. It can use all the memory that the PC has, and one block can be as large as that.
 
+It is as fast with a hundred thousand blocks in use as with none: free blocks are in lists by size, and only those are searched. All threads
+share one lock, which is held for a moment only.
+
+The heap ends the process with a message when it sees that an application damaged it: when memory is freed twice, when something wrote past the
+end of a block that is then freed, or wrote to memory after freeing it. It only looks at the blocks that it needs, so it can notice this later
+than it happened.
+
 ## Ending
 
 `API/System.h`.

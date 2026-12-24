@@ -159,7 +159,7 @@ bytes. `Tools/FileTransfer/Protocol/Packet.cs` reads and writes the same format 
 ## TCP in the kernel
 
 Sockets are made when they are first needed, up to 16,384 for the whole system, and kept for reuse. Each one in use has
-a receive and a send buffer of 16 KB, which are freed when it closes; without the memory for them, a connection is
+a send and a receive buffer of 16 to 256 KB, which are freed when it closes; without the memory for them, a connection is
 refused. Up to 16 connections can wait for `Accept()` on a listening port. `Send()` sends everything or fails, and
 `Receive()` returns whatever has arrived, which can be less than asked: `TcpConnection::ReceiveExact()` waits for all of
 it, and `ReceiveLine()` reads up to a line feed.

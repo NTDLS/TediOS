@@ -4,7 +4,7 @@
 home: Start.html
 
 # Words in the address box that are not an address are looked up here. %s is where they go. "" for no search.
-search: "http://frogfind.com/?q=%s"
+search: "https://frogfind.com/?q=%s"
 
 pictures: true      # Load the pictures of a page: PNG and BMP.
 styles: true        # Use the style sheets of a page.

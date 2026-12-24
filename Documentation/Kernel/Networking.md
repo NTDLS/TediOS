@@ -133,10 +133,31 @@ Scroll Lock writes to the log how many frames and interrupts each lane had, and 
 
 ## TCP
 
-Sockets are made when they are first needed, up to 16,384 for the whole system, and used again. Each one in use has a receive and a send buffer of
-16 KB. They are freed as soon as the connection is closed on both sides, before the time that it is remembered. Without memory for them, a connection is refused. Up to 16 connections can wait for `Accept()` on a port.
+Sockets are made when they are first needed, up to 16,384 for the whole system, and used again. Each one in use has a send and a receive
+buffer, which start with 16 KB. They are freed as soon as the connection is closed on both sides, before the time that it is remembered. Without memory for them, a connection is refused. Up to 16 connections can wait for `Accept()` on a port.
 
-A segment that is not confirmed in time is sent again, and at once after three ACKs that ask for it. When the other side has no room, one byte is sent from time to time: the answer says if there
+**Receiving.** The other side can only send as much as fits in the receive buffer in the time that a packet and its ACK take. With 16 KB and 40 ms that is
+400 KB/s, however fast the line is. So the buffer doubles while the process reads fast (`GrowReceiveBuffer()`), up to 256 KB. It stays that large until the connection
+ends. All buffers together get at most 1/16 of the memory for growing; after that, connections keep what they have. Connections of the system to
+itself don't grow: they are fast enough with 16 KB.
+
+A window above 64 KB needs the option "window scale" (RFC 7323), which both sides must have. Without it the buffer grows to 64 KB.
+
+Segments that arrive after a lost one are kept in the buffer, at the place where they belong, and `Ranges` says which parts are there. The ACKs tell the
+other side ("SACK", RFC 2018), so it only has to send the lost one again. A connection remembers up to 32 such parts.
+
+**Sending.** The send buffer has everything that is on the way, so it grows like the receive buffer: it doubles when it is full and the connection could have more on the
+way (`GrowSendBuffer()`), up to 256 KB.
+
+How much is on the way at once is limited by the window of the other side, and by the congestion window (RFC 5681), which guesses what the line can take. It starts with 10
+segments and doubles with every round trip. When something gets lost it is halved, and from then on grows by one segment per round trip. After a pause it starts with 10
+segments again.
+
+The SACKs of the other side say what is missing. A segment counts as lost when more than two segments after it arrived, and only the lost ones are sent again (RFC 6675). If the
+other side has no SACK, three ACKs for the same byte mean that the segment there is lost, and one lost segment is sent again per round trip.
+
+When no ACK comes in time, everything after the last confirmed byte is sent again, starting with one segment. That time comes from the measured round trips (RFC 6298): at least
+300 ms, 1 second until one was measured, and twice as long after each try. When the other side has no room, one byte is sent from time to time: the answer says if there
 is room again, in case the message about that got lost.
 
 [`netstress`](../Guide/Running.md#applications-that-test-tedios) tests all of this. Run it after every change.
@@ -145,19 +166,23 @@ is room again, in case the message about that got lost.
 
 - IPv6, and IP fragments: they are dropped, and packets that are sent have "don't fragment".
 - A routing table: there is one gateway.
-- Congestion control, and keeping TCP segments that arrive out of order: they are dropped, and the other side sends them again. That is fine in a
-  local network.
-- TCP options except the segment size, so no window larger than 64 KB.
+- TCP options except the segment size, window scale and SACK.
 
 ## Constants
 
 | Constant | Where | Value | Meaning |
 |---|---|---|---|
 | `TCP_SOCKETS` | `TCP.cpp` | 16384 | The most connections |
-| `TCP_RX_SIZE`, `TCP_TX_SIZE` | `TCP.cpp` | 16384 | The buffers of a connection, in bytes |
+| `TCP_RX_SIZE`, `TCP_TX_SIZE` | `TCP.cpp` | 16384 | The buffers of a connection at first, in bytes |
+| `TCP_RX_MAX`, `TCP_RX_UNSCALED` | `TCP.cpp` | 262144, 65536 | How large the receive buffer gets, with and without window scale |
+| `TCP_TX_MAX` | `TCP.cpp` | 262144 | How large the send buffer and the congestion window get |
+| `TCP_FIRST_WINDOW` | `TCP.cpp` | 14600 | The congestion window of a new connection, 10 segments |
+| `TCP_GROW_TIME` | `TCP.cpp` | 500 | The receive buffer doubles when half of its size is read within so many milliseconds |
+| `TCP_GROW_SHARE`, `TCP_GROW_MOST` | `TCP.cpp` | 16, 1 GB | All buffers together grow by at most this part of the memory, and never by more than 1 GB |
+| `TCP_MAX_RANGES` | `TCP.cpp` | 32 | Parts of a connection that can wait for something missing before them |
 | `TCP_MAX_PENDING` | `TCP.cpp` | 16 | Connections that wait for `Accept()` |
 | `TCP_MSS` | `TCP.cpp` | 1460 | The most data in one packet |
-| `TCP_FIRST_RTO`, `TCP_MAX_RTO`, `TCP_MAX_RETRIES` | `TCP.cpp` | 1000, 8000, 8 | Milliseconds before something is sent again, at first and at most, and how often |
+| `TCP_FIRST_RTO`, `TCP_MIN_RTO`, `TCP_MAX_RTO`, `TCP_MAX_RETRIES` | `TCP.cpp` | 1000, 300, 8000, 10 | Milliseconds before something is sent again: before a round trip was measured, at least, and at most. And how often |
 | `TCP_DUPLICATES` | `TCP.cpp` | 3 | ACKs for the same byte until it is sent again at once |
 | `TCP_TIME_WAIT` | `TCP.cpp` | 2000 | Milliseconds that a closed connection is remembered. Much shorter than the standard |
 | `TCP_ORPHAN_LIMIT` | `TCP.cpp` | 30000 | Milliseconds until a closed connection that the other side does not finish is reset |

@@ -3,8 +3,8 @@
 #define _BROWSER_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Browser: displays web pages, over HTTP and from the disk. HTML with tables, forms, pictures (PNG and BMP) and simple
-        style sheets. No scripts, and no HTTPS yet.
+    Browser: displays web pages, over HTTP and HTTPS, and from the disk. HTML with tables, forms, pictures (PNG and BMP) and
+        simple style sheets. No scripts.
         BROWSER            Displays the home page.
         BROWSER <address>  Displays this page: "example.com", "http://10.0.0.5:8080/a.html" or the path of a file.
     Its settings, bookmarks, history and downloads are in AppData\Browser.

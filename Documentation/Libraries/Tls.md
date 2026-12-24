@@ -3,7 +3,7 @@
 Encrypted connections, like for HTTPS: TLS 1.3, and 1.2 for servers that have no 1.3. `TLS.BXL` is [Mbed TLS](https://github.com/Mbed-TLS/mbedtls)
 4.1.2, unchanged, with `TlsConnection` and what it needs from TediOS around it.
 
-`fetch https://example.com/` uses it. The browser does not yet.
+The [browser](../Guide/Applications.md#browser) and `fetch https://example.com/` use it.
 
 ## In an application
 

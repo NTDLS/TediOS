@@ -52,8 +52,13 @@ the other applications for a file.
 
 ### browser
 
-Displays web pages over HTTP, and `html` files from the disk. Type an address, or words to search for. **There is no HTTPS yet**: most large sites
-need it, and the browser says so when one does.
+Displays web pages over HTTP and [HTTPS](../Libraries/Tls.md), and `html` files from the disk. Type an address, or words to search for. An address
+without `https://` is asked for over HTTP: most sites then send the browser on to HTTPS.
+
+If the certificate of a server is not right, the page is not displayed, and the browser says why. Often the clock or its
+[time zone](../API/Preferences.md) is wrong. On an HTTPS page, the pictures and style sheets are also only loaded over HTTPS.
+
+It loads four things at a time. Connections stay open for 15 seconds after an answer, and the next thing from the same server uses them again.
 
 It displays headings, lists, tables, links, forms (`GET` and `POST`), PNG and BMP pictures, and simple style sheets: colors, sizes, margins,
 borders and alignment. There are no scripts, no cookies, no JPEG or GIF pictures, and only the one font of TediOS. Other files are saved, in
@@ -73,7 +78,7 @@ Everything is in `AppData\Browser`: `Settings.yaml`, `Bookmarks.yaml`, `History.
 | Setting | Default | Meaning |
 |---|---|---|
 | `home` | `Start.html` | A file in that directory, or an address |
-| `search` | `http://frogfind.com/?q=%s` | Where words are looked up. `%s` is replaced by them, `""` turns it off |
+| `search` | `https://frogfind.com/?q=%s` | Where words are looked up. `%s` is replaced by them, `""` turns it off |
 | `pictures`, `styles` | `true` | What it loads. The *View* menu changes it until the browser is closed |
 | `history` | 200 | How many pages it remembers, 0 for none |
 | `downloads` | `Downloads` | A directory in that directory, or a complete path |
@@ -221,7 +226,7 @@ there are changes. F1 lists the keys.
 | `cpuinfo [/move irq cpu \| /shuffle seconds]` | Displays how busy the CPUs are, and which one gets the interrupts of which device. `/move` gives them to another CPU, and `/shuffle` moves all of them again and again, as a test | [Interrupts](../Kernel/Scheduler-Design.md) |
 | `iocache [/reload \| /on \| /off \| /sync]` | Displays and sets the write cache of the disks | [Write cache](../Kernel/DiskCache.md) |
 | `sqlstress [seconds]` | Uses SQLite from many processes and threads at once, kills them, fuzzes it, and checks that nothing gets lost | [SQLite](../Libraries/SQLite.md#stress-tests) |
-| `datatest [file] [path]` | Tests the JSON, YAML and XML readers, `setjmp()`, and copying and deleting directories, or displays what is in a file | [The Text library](../Libraries/Text.md) |
+| `datatest [file] [path]` | Tests the JSON, YAML and XML readers, `setjmp()`, the heap, and copying and deleting directories, or displays what is in a file | [The Text library](../Libraries/Text.md) |
 
 ### scandisk
 

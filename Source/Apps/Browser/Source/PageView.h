@@ -104,6 +104,7 @@ private:
 	void AddSheet(const char *sText, const char *sUrl);	//One of them is NULL.
 	int AddPicture(const char *sLink);			//Its index, -1 if it can not have one.
 	bool ResolveLink(const char *sLink, char *sOut);
+	bool ResolveResource(const char *sLink, char *sOut);	//Of a picture or a style. False if the page may not have it.
 	void ApplyStyles(void);
 	void LayOut(void);							//Gives everything its place again.
 	void PlaceFields(void);

@@ -156,7 +156,7 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 | `formtest` | Every control and dialog of the Forms library |
 | `wintest` | The desktops of the kernel, without the library |
 | `vidtest` | Graphics, the keyboard and the mouse |
-| `datatest` | The readers for JSON, YAML and XML, `setjmp()`, and copying, moving and deleting in a directory on `C:` |
+| `datatest` | The readers for JSON, YAML and XML, `setjmp()`, the heap with several threads, and copying, moving and deleting in a directory on `C:` |
 | `sqltest` | SQLite, the C functions under it, a process that exits in a transaction, and a stack that grows |
 | `iostress` | The speed of files, without and with the write cache |
 | `sqlstress` | SQLite under load: many processes and threads, killed processes, random statements, and leaks |
