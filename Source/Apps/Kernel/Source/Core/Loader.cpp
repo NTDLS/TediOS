@@ -5,9 +5,8 @@
 /*
     Loads and runs applications, each in a process of its own. See Loader.H.
 
-    CreateProcess() checks the application, and creates its address space and its first thread. The new thread loads the
-        application itself, because only then is its address space in use, and drops to user mode. A process can make more
-        threads (SYS_THREAD_CREATE), which share all of it.
+    CreateProcess() loads the application and its libraries, and creates its address space and its first thread. The new thread only drops to user
+        mode. A process can make more threads (SYS_THREAD_CREATE), which share all of it.
     When a thread terminates the process (it returns from ApplicationMain(), crashes or is killed), the other threads are marked
         and end on their way back to the process, or when their wait is interrupted: never in the middle of a system
         call. The last thread to end wakes those that wait for the process. Then FreeProcess() closes what the process
@@ -76,14 +75,12 @@ uint CurrentProcessId(void)
 
 uint CheckApplication(const char *sPath)
 {
-	uint uHandle;
-	BINARYHEADER Header;
-
+	ELFFILE File;
 	MutexGuard Guard(&gStorageLock);
-	const uint uResult = OpenBinary(sPath, 0, &uHandle, &Header);
+	const uint uResult = OpenElf(sPath, ELFTYPE_APPLICATION, &File);
 	if(uResult == PROCESS_EXITED)
 	{
-		Files->CloseFile(uHandle);
+		Files->CloseFile(File.uHandle);
 	}
 	return uResult;
 }
@@ -98,40 +95,10 @@ static void CopyText(char *sOut, const char *sIn, uint uSize)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The first code of the thread of a new process, in its own address space: loads the application and starts it.
+//The first code of the thread of a new process, in its own address space.
 static void ProcessThread(void *pArgument)
 {
-	PROCESS *pProcess = (PROCESS *)pArgument;
-
-	uint uHandle;
-	BINARYHEADER Header;
-	uint uResult;
-	{
-		MutexGuard Guard(&gStorageLock);
-		uResult = OpenBinary(pProcess->sPath, 0, &uHandle, &Header);
-		if(uResult == PROCESS_EXITED)
-		{
-			//The file could have changed since CreateProcess() looked at it.
-			const bool bLoaded = memcmp((void *)&Header, (void *)&pProcess->Image.Header, sizeof(Header)) == 0
-				&& ReadBinaryMemory(uHandle, &Header, (void *)PROCESS_IMAGE_ADDRESS);
-			Files->CloseFile(uHandle);
-			if(bLoaded)
-			{
-				BindBinary(&pProcess->Image, (byte *)PROCESS_IMAGE_ADDRESS, PROCESS_IMAGE_ADDRESS, &pProcess->Libraries);
-			}
-			uResult = bLoaded ? PROCESS_EXITED : PROCESS_FILE_ERROR;
-		}
-		FreeBinaryTables(&pProcess->Image);
-	}
-
-	if(uResult != PROCESS_EXITED)
-	{
-		pProcess->bEnding = true;
-		pProcess->uResult = uResult;
-		ExitProcessThread(0);
-	}
-
-	StartUserMode(PROCESS_IMAGE_ADDRESS + Header.uEntry, PROCESS_LIMIT_ADDRESS, 0);
+	StartUserMode(((PROCESS *)pArgument)->uEntry, PROCESS_LIMIT_ADDRESS, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -286,30 +253,38 @@ void EndIfKilled(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Loads the libraries of a new process and makes its address space. The application itself is only loaded by its own thread, then the file
-//	belongs to the process. After an error, FreeMemory() frees what there is.
+//Loads the application of a new process and its libraries, and makes its address space with them. After an error, FreeMemory() frees what there is.
 static uint PrepareMemory(PROCESS *pProcess)
 {
+	ELFFILE File;
+	ELFIMAGE Image;
 	MutexGuard Guard(&gStorageLock);
-	uint uHandle;
-	BINARYHEADER Header;
-	uint uResult = OpenBinary(pProcess->sPath, 0, &uHandle, &Header);
+	uint uResult = OpenElf(pProcess->sPath, ELFTYPE_APPLICATION, &File);
 	if(uResult != PROCESS_EXITED)
 	{
 		return uResult;
 	}
-	uResult = ReadBinaryTables(uHandle, &Header, &pProcess->Image);
-	Files->CloseFile(uHandle);
+	uResult = ReadElfImage(&File, &Image);
+	Files->CloseFile(File.uHandle);
+	if(uResult != PROCESS_EXITED)
+	{
+		return uResult;
+	}
+
+	pProcess->uImageBytes = Image.uMemoryBytes;
+	pProcess->uEntry = PROCESS_IMAGE_ADDRESS + Image.uEntry;
+	uResult = Libraries::Attach(pProcess->sPath, &Image, &pProcess->Libraries);
 	if(uResult == PROCESS_EXITED)
 	{
-		uResult = Libraries::Attach(pProcess->sPath, &pProcess->Image, &pProcess->Libraries);
+		pProcess->pDirectory = Paging_CreateSpace((Image.uMemoryBytes - Image.uDataBytes) + Libraries::PrivateBytes(&pProcess->Libraries));
+		if(pProcess->pDirectory && Paging_MapApplication(pProcess->pDirectory, Image.pMemory, Image.uSharedBytes, Image.uDataBytes, Image.uMemoryBytes))
+		{
+			return Libraries::Map(pProcess->pDirectory, &pProcess->Libraries) ? PROCESS_EXITED : PROCESS_NO_MEMORY;
+		}
+		uResult = PROCESS_NO_MEMORY;
 	}
-	if(uResult != PROCESS_EXITED)
-	{
-		return uResult;
-	}
-	pProcess->pDirectory = Paging_CreateSpace(Header.uMemoryBytes, Libraries::PrivateBytes(&pProcess->Libraries));
-	return (pProcess->pDirectory && Libraries::Map(pProcess->pDirectory, &pProcess->Libraries)) ? PROCESS_EXITED : PROCESS_NO_MEMORY;
+	FreeElfImage(&Image);
+	return uResult;
 }
 
 static void FreeMemory(PROCESS *pProcess)
@@ -319,7 +294,6 @@ static void FreeMemory(PROCESS *pProcess)
 		Paging_FreeSpace(pProcess->pDirectory);
 	}
 	MutexGuard Guard(&gStorageLock); //Another process can be looking for its libraries.
-	FreeBinaryTables(&pProcess->Image);
 	Libraries::Release(&pProcess->Libraries);
 }
 
@@ -786,7 +760,7 @@ uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 			}
 		}
 		pInfo->uCpuTime = (uint)(uMicroseconds / 1000);
-		pInfo->uMemory = pProcess->Image.Header.uMemoryBytes + Libraries::PrivateBytes(&pProcess->Libraries)
+		pInfo->uMemory = pProcess->uImageBytes + Libraries::PrivateBytes(&pProcess->Libraries)
 			+ (PROCESS_LIMIT_ADDRESS - pProcess->uStackStart)
 			+ (pProcess->uHeapEnd - PROCESS_HEAP_ADDRESS) + pProcess->uWindowBytes;
 		CopyText(pInfo->sPath, pProcess->sPath, PROCESSINFO_PATH);
@@ -1052,7 +1026,7 @@ void CrashProcess(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 	const char *sLibrary = Libraries::Find(&CurrentProcess()->Libraries, r->rip, &uOffset);
 	if(sLibrary)
 	{
-		printf("\tThat is in the library %s" LIBRARY_EXTENSION ", at 0x%X\n", sLibrary, uOffset);
+		printf("\tThat is in the library %s, at 0x%X\n", sLibrary, uOffset);
 	}
 	printf("\tRAX: %p  RBX: %p  RCX: %p  RDX: %p\n", (void *)r->rax, (void *)r->rbx, (void *)r->rcx, (void *)r->rdx);
 	printf("\tRSI: %p  RDI: %p  RBP: %p  R8:  %p\n", (void *)r->rsi, (void *)r->rdi, (void *)r->rbp, (void *)r->r8);

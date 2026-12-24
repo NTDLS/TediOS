@@ -138,7 +138,7 @@ namespace ApplicationBuilder
                     UserOptions = file.UserOptions,
                     UserDirectories = file.UserSourceDirectories
                 };
-                if (Directory.GetFiles(path).Any(IsSource))
+                if (name != "Application" && Directory.GetFiles(path).Any(IsSource))    //That one has what goes into each file, see Build().
                 {
                     AddLibrary(library);
                 }

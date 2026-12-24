@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			47
+#define SYSCALL_VERSION			48
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -338,65 +338,9 @@ enum SYSCALLNUMBER {
 #define PROCESS_WINDOWS_LIMIT	0x10000000000ull
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-/*
-    The files of applications (.BXE) and libraries (.BXL). Tools\ApplicationBuilder makes them, see BinaryFile.cs.
-
-    The header, then these tables, and then the memory as it is when it starts:
-        BINARYLIBRARY   The libraries that it uses.
-        BINARYIMPORT    What it uses from them. Sorted by name, which is no text but a number that is calculated from it.
-        BINARYEXPORT    What others can use from this library, sorted by uName.
-        uint            The places of all imports, one import after the other: where the kernel puts the address. BINARYSITE_*.
-        uint            The places in a library that have an address in the library itself, counted from its start.
-*/
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-#define BINARY_MAGIC			0x49444554u	//"TEDI"
-#define BINARYFLAG_WINDOWS		0x0001		//It uses the Forms library: it has windows on a desktop, and no text to display.
-#define BINARYFLAG_LIBRARY		0x0002
+//The files of applications and libraries are ELF files, see Elf.h.
 #define BINARY_MAX_LIBRARIES	32			//In one process.
 #define LIBRARY_NAME_SIZE		32			//Including the terminating null.
-
-typedef struct _tag_Binary_Header {
-	uint uMagic;				//BINARY_MAGIC. This and the version stay at the start, also when the rest changes.
-	uint uVersion;				//SYSCALL_VERSION it was built with.
-	uint uFlags;				//BINARYFLAG_*
-	uint uFileOffset;			//Where the memory starts in the file.
-	ui64 uInterface;			//Of a library: another number when one of its headers changed.
-	ui64 uBuild;				//Two files with the same number are the same.
-	uint uSharedBytes;			//Of a library: the code and what else never changes, all processes have the same memory. Whole pages.
-	uint uDataBytes;			//In the file, with uSharedBytes. The rest of the memory starts as zeros.
-	uint uMemoryBytes;
-	uint uEntry;				//Of an application: void Entry(void), from its start. Must end with SYS_EXIT.
-	uint uLibraries;			//How many there are of each table.
-	uint uImports;
-	uint uExports;
-	uint uSites;
-	uint uRebases;
-	uint uReserved;				//0. The tables are at a multiple of 8.
-} BINARYHEADER, *LPBINARYHEADER;
-
-typedef struct _tag_Binary_Library {
-	char sName[LIBRARY_NAME_SIZE];	//Like "FORMS", without the extension.
-	ui64 uInterface;			//The uInterface that it had.
-} BINARYLIBRARY, *LPBINARYLIBRARY;
-
-typedef struct _tag_Binary_Import {
-	ui64 uName;
-	uint uLibrary;				//In the table of libraries.
-	uint uSites;
-} BINARYIMPORT, *LPBINARYIMPORT;
-
-typedef struct _tag_Binary_Export {
-	ui64 uName;
-	uint uAddress;				//From the start of the library.
-	uint uReserved;
-} BINARYEXPORT, *LPBINARYEXPORT;
-
-//A place from the start of the memory. It has what must be added to the address.
-#define BINARYSITE_ABSOLUTE		0x80000000u	//It gets the address, with 64 bits. Otherwise the distance from the place itself, with 32 bits.
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
 #define APPLICATION_EXTENSION	".BXE" //Binary executable: the applications of TediOS.
 #define LIBRARY_EXTENSION		".BXL" //Binary executable library.
 #define LIBRARY_DIRECTORY		"System\\Libraries"
@@ -431,7 +375,7 @@ enum WAITONRESULT {
 #define PROCESSINFO_PATH		128	//The path is cut off at this size, including the terminating null.
 
 typedef struct _tag_Library_Info {
-	char sName[LIBRARY_NAME_SIZE];	//Like "FORMS". There can be two with one name, after the file was replaced.
+	char sName[LIBRARY_NAME_SIZE];	//The name of its file, like "FORMS.BXL". There can be two with one name, after the file was replaced.
 	uintptr_t uAddress;			//The same in every process.
 	uint uSharedBytes;			//In memory once, for all processes.
 	uint uPrivateBytes;			//In memory for each process.

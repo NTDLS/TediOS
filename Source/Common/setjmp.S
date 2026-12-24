@@ -2,6 +2,8 @@
 	.text
 	.globl	setjmp
 	.globl	longjmp
+	.type	setjmp, @function
+	.type	longjmp, @function
 
 # int setjmp(jmp_buf Place (%rdi))
 setjmp:

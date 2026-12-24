@@ -37,7 +37,8 @@ typedef struct _tag_Process {
 	uintptr_t uHeapEnd;
 	uintptr_t uStackStart;				//The lowest address of the stack of the first thread, see Paging_GrowStack().
 	uint uWindowBytes;			//Of the pixels of its windows, see Desktops.cpp.
-	BINARYTABLES Image;					//Of the application. The tables are freed once it is loaded.
+	uint uImageBytes;					//Of the application, without its libraries.
+	uintptr_t uEntry;
 	LIBRARYSET Libraries;				//That it uses.
 	char sFailedLibrary[LIBRARY_NAME_SIZE];	//See SYS_LIBRARY_GETFAILED.
 	char sPath[APPLICATION_MAX_PATH];

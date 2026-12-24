@@ -3,10 +3,7 @@
 #define _LIBRARIES_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The files of applications and libraries, and the libraries that processes share. See Libraries.h.
-
-    Nothing in a file is trusted: every number is checked before it is used, so that a damaged file can only harm the process
-        that uses it.
+    The libraries that processes share. See Libraries.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -23,18 +20,15 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define BINARY_MAX_MEMORY	(64u * ONEMEGABYTE)
-#define BINARY_MAX_TABLES	(8u * ONEMEGABYTE)
 #define LIBRARY_MAX_DEPTH	16		//Libraries that use each other, one after the other.
 
 struct _tag_Library {
 	LIBRARY *pNext;					//All of them, sorted by address.
 	char sName[LIBRARY_NAME_SIZE];
-	BINARYHEADER Header;
+	byte BuildId[BUILD_ID_SIZE];
 	uintptr_t uAddress;				//In every process.
-	byte *pMemory;					//uDataBytes as they start, in whole pages. Processes use the pages of uSharedBytes, and get a copy of the rest.
-	BINARYEXPORT *pExports;
-	LIBRARY *pUsed[BINARY_MAX_LIBRARIES];	//The libraries that it uses, Header.uLibraries of them.
+	ELFIMAGE Image;					//Processes use the pages of uSharedBytes, and get a copy of the rest.
+	LIBRARY *pUsed[BINARY_MAX_LIBRARIES];	//The libraries that it uses, in the order of Image.Libraries.
 	uint uProcesses;				//That use it. These also have those of pUsed in their set.
 };
 
@@ -45,227 +39,6 @@ static LIBRARY *gLibraries;
 static uint WholePages(uint uBytes)
 {
 	return (uBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-uint OpenBinary(const char *sPath, uint uLibraryFlag, uint *pHandle, BINARYHEADER *pHeader)
-{
-	SYSFILEINFO Info;
-	if(!Files->GetFileInfo(sPath, &Info) || !(*pHandle = Files->OpenFile(sPath, FILE_READ)))
-	{
-		return PROCESS_FILE_ERROR;
-	}
-
-	uint uResult = PROCESS_EXITED;
-	memset(pHeader, 0, sizeof(BINARYHEADER));
-	const uint uBytes = Files->ReadFile(*pHandle, pHeader, sizeof(BINARYHEADER));
-	if(uBytes == FILE_ERROR)
-	{
-		uResult = PROCESS_FILE_ERROR;
-	}
-	else if(uBytes < 2 * sizeof(uint) || pHeader->uMagic != BINARY_MAGIC)
-	{
-		uResult = PROCESS_INVALID;
-	}
-	else if(pHeader->uVersion != SYSCALL_VERSION) //The rest of the header can be different then.
-	{
-		uResult = PROCESS_WRONG_VERSION;
-	}
-	else if(uBytes < sizeof(BINARYHEADER)
-		|| (pHeader->uFlags & BINARYFLAG_LIBRARY) != uLibraryFlag
-		|| pHeader->uMemoryBytes > BINARY_MAX_MEMORY
-		|| pHeader->uDataBytes > pHeader->uMemoryBytes || pHeader->uDataBytes == 0
-		|| pHeader->uSharedBytes > pHeader->uDataBytes || pHeader->uSharedBytes % MEMORY_PAGE_SIZE != 0
-		|| (uLibraryFlag ? pHeader->uSharedBytes == 0 : pHeader->uSharedBytes != 0 || pHeader->uEntry >= pHeader->uDataBytes)
-		|| pHeader->uFileOffset < sizeof(BINARYHEADER) || pHeader->uFileOffset > Info.uSize
-		|| pHeader->uDataBytes > Info.uSize - pHeader->uFileOffset
-		|| pHeader->uLibraries > BINARY_MAX_LIBRARIES)
-	{
-		uResult = PROCESS_INVALID;
-	}
-
-	if(uResult != PROCESS_EXITED)
-	{
-		Files->CloseFile(*pHandle);
-	}
-	return uResult;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//Is a place of uBytes in the part of the memory that comes from the file?
-static bool IsInside(const BINARYHEADER *pHeader, uint uPlace, uint uBytes)
-{
-	return uPlace <= pHeader->uDataBytes && uBytes <= pHeader->uDataBytes - uPlace;
-}
-
-static bool CheckTables(const BINARYTABLES *pTables)
-{
-	const BINARYHEADER *pHeader = &pTables->Header;
-	for(uint uLibrary = 0; uLibrary < pHeader->uLibraries; uLibrary++)
-	{
-		const char *sName = pTables->pLibraries[uLibrary].sName;
-		if(sName[0] == '\0' || sName[LIBRARY_NAME_SIZE - 1] != '\0')
-		{
-			return false;
-		}
-	}
-
-	uint uSites = 0;
-	for(uint uImport = 0; uImport < pHeader->uImports; uImport++)
-	{
-		const BINARYIMPORT *pImport = &pTables->pImports[uImport];
-		if(pImport->uLibrary >= pHeader->uLibraries || pImport->uSites > pHeader->uSites - uSites)
-		{
-			return false;
-		}
-		uSites += pImport->uSites;
-	}
-	if(uSites != pHeader->uSites)
-	{
-		return false;
-	}
-
-	for(uint uSite = 0; uSite < pHeader->uSites; uSite++)
-	{
-		const uint uValue = pTables->pSites[uSite];
-		const bool bAbsolute = (uValue & BINARYSITE_ABSOLUTE) != 0;
-		if(!IsInside(pHeader, uValue & ~BINARYSITE_ABSOLUTE, bAbsolute ? sizeof(ui64) : sizeof(uint)))
-		{
-			return false;
-		}
-	}
-	for(uint uRebase = 0; uRebase < pHeader->uRebases; uRebase++)
-	{
-		if(!IsInside(pHeader, pTables->pRebases[uRebase], sizeof(ui64)))
-		{
-			return false;
-		}
-	}
-	for(uint uExport = 0; uExport < pHeader->uExports; uExport++)
-	{
-		if(pTables->pExports[uExport].uAddress > pHeader->uMemoryBytes)
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
-uint ReadBinaryTables(uint uHandle, const BINARYHEADER *pHeader, BINARYTABLES *pTables)
-{
-	memset(pTables, 0, sizeof(BINARYTABLES));
-	memcpy(&pTables->Header, pHeader, sizeof(BINARYHEADER));
-
-	const ui64 uLibraries = (ui64)pHeader->uLibraries * sizeof(BINARYLIBRARY);
-	const ui64 uImports = (ui64)pHeader->uImports * sizeof(BINARYIMPORT);
-	const ui64 uExports = (ui64)pHeader->uExports * sizeof(BINARYEXPORT);
-	const ui64 uSites = (ui64)pHeader->uSites * sizeof(uint);
-	const ui64 uRebases = (ui64)pHeader->uRebases * sizeof(uint);
-	const ui64 uBytes = uLibraries + uImports + uExports + uSites + uRebases;
-	if(uBytes != pHeader->uFileOffset - sizeof(BINARYHEADER) || uBytes > BINARY_MAX_TABLES)
-	{
-		return PROCESS_INVALID;
-	}
-	if(uBytes == 0)
-	{
-		return PROCESS_EXITED;
-	}
-	if(!(pTables->pMemory = (byte *)malloc(uBytes)))
-	{
-		return PROCESS_NO_MEMORY;
-	}
-	pTables->pLibraries = (const BINARYLIBRARY *)pTables->pMemory;
-	pTables->pImports = (const BINARYIMPORT *)(pTables->pMemory + uLibraries);
-	pTables->pExports = (const BINARYEXPORT *)(pTables->pMemory + uLibraries + uImports);
-	pTables->pSites = (const uint *)(pTables->pMemory + uLibraries + uImports + uExports);
-	pTables->pRebases = pTables->pSites + pHeader->uSites;
-
-	const bool bRead = Files->SeekFile(uHandle, sizeof(BINARYHEADER)) && Files->ReadFile(uHandle, pTables->pMemory, (uint)uBytes) == uBytes;
-	if(!bRead || !CheckTables(pTables))
-	{
-		FreeBinaryTables(pTables);
-		return bRead ? PROCESS_INVALID : PROCESS_FILE_ERROR;
-	}
-	return PROCESS_EXITED;
-}
-
-void FreeBinaryTables(BINARYTABLES *pTables)
-{
-	if(pTables->pMemory)
-	{
-		free(pTables->pMemory);
-		pTables->pMemory = NULL;
-	}
-}
-
-bool ReadBinaryMemory(uint uHandle, const BINARYHEADER *pHeader, void *pOut)
-{
-	return Files->SeekFile(uHandle, pHeader->uFileOffset) && Files->ReadFile(uHandle, pOut, pHeader->uDataBytes) == pHeader->uDataBytes;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//The address of something in a library, 0 if it does not have it.
-static uintptr_t FindExport(const LIBRARY *pLibrary, ui64 uName)
-{
-	uint uLow = 0;
-	uint uHigh = pLibrary->Header.uExports;
-	while(uLow < uHigh)
-	{
-		const uint uMiddle = (uLow + uHigh) / 2;
-		const BINARYEXPORT *pExport = &pLibrary->pExports[uMiddle];
-		if(pExport->uName == uName)
-		{
-			return pLibrary->uAddress + pExport->uAddress;
-		}
-		if(pExport->uName < uName)
-		{
-			uLow = uMiddle + 1;
-		}
-		else{
-			uHigh = uMiddle;
-		}
-	}
-	return 0;
-}
-
-//Returns the first library that does not have what the binary uses from it, or NULL. pUsed has the libraries in the order of the table.
-static const LIBRARY *FindIncomplete(const BINARYTABLES *pTables, LIBRARY *const *pUsed)
-{
-	for(uint uImport = 0; uImport < pTables->Header.uImports; uImport++)
-	{
-		const BINARYIMPORT *pImport = &pTables->pImports[uImport];
-		if(!FindExport(pUsed[pImport->uLibrary], pImport->uName))
-		{
-			return pUsed[pImport->uLibrary];
-		}
-	}
-	return NULL;
-}
-
-//FindIncomplete() was used first, so everything is there.
-static void Bind(const BINARYTABLES *pTables, byte *pMemory, uintptr_t uAddress, LIBRARY *const *pUsed)
-{
-	const uint *pSite = pTables->pSites;
-	for(uint uImport = 0; uImport < pTables->Header.uImports; uImport++)
-	{
-		const BINARYIMPORT *pImport = &pTables->pImports[uImport];
-		const uintptr_t uTarget = FindExport(pUsed[pImport->uLibrary], pImport->uName);
-		for(uint uSite = 0; uSite < pImport->uSites; uSite++, pSite++)
-		{
-			const uint uPlace = *pSite & ~BINARYSITE_ABSOLUTE;
-			if(*pSite & BINARYSITE_ABSOLUTE)
-			{
-				*(ui64 *)(pMemory + uPlace) += uTarget;
-			}
-			else{
-				//All images are near enough for 32 bits, see PROCESS_LIBRARY_LIMIT.
-				*(uint *)(pMemory + uPlace) += (uint)(uTarget - (uAddress + uPlace));
-			}
-		}
-	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -282,20 +55,26 @@ static LIBRARY *FindInSet(const LIBRARYSET *pSet, const char *sName)
 	return NULL;
 }
 
-//The libraries in the order of the table. They are all in the set.
-static void GetUsed(const BINARYTABLES *pTables, const LIBRARYSET *pSet, LIBRARY **ppOut)
+//Puts the addresses in an image. Sets the failed library if something is missing.
+static bool Bind(ELFIMAGE *pImage, uintptr_t uAddress, LIBRARY *const *pUsed, LIBRARYSET *pSet)
 {
-	for(uint uLibrary = 0; uLibrary < pTables->Header.uLibraries; uLibrary++)
+	const ELFIMAGE *pImages[BINARY_MAX_LIBRARIES];
+	uintptr_t uAddresses[BINARY_MAX_LIBRARIES];
+	for(uint uLibrary = 0; uLibrary < pImage->uLibraries; uLibrary++)
 	{
-		ppOut[uLibrary] = FindInSet(pSet, pTables->pLibraries[uLibrary].sName);
+		pImages[uLibrary] = &pUsed[uLibrary]->Image;
+		uAddresses[uLibrary] = pUsed[uLibrary]->uAddress;
 	}
-}
-
-void BindBinary(const BINARYTABLES *pTables, byte *pMemory, uintptr_t uAddress, const LIBRARYSET *pSet)
-{
-	LIBRARY *pUsed[BINARY_MAX_LIBRARIES];
-	GetUsed(pTables, pSet, pUsed);
-	Bind(pTables, pMemory, uAddress, pUsed);
+	uint uFailed;
+	if(!BindElfImage(pImage, uAddress, pImages, uAddresses, &uFailed))
+	{
+		if(uFailed < pImage->uLibraries && !pSet->sFailed[0])
+		{
+			strcpy(pSet->sFailed, pUsed[uFailed]->sName);
+		}
+		return false;
+	}
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -310,29 +89,19 @@ static void FreeLibrary(LIBRARY *pLibrary)
 			break;
 		}
 	}
-	if(pLibrary->pMemory)
-	{
-		for(uint uPage = 0; uPage < WholePages(pLibrary->Header.uDataBytes); uPage++)
-		{
-			Mem->Free(pLibrary->pMemory + (uPage * MEMORY_PAGE_SIZE));
-		}
-	}
-	if(pLibrary->pExports)
-	{
-		free(pLibrary->pExports);
-	}
+	FreeElfImage(&pLibrary->Image);
 	free(pLibrary);
 }
 
 //Gives a library the first addresses that are free, and puts it in the list. One page stays free between two.
 static bool Place(LIBRARY *pLibrary)
 {
-	const uintptr_t uBytes = (uintptr_t)(WholePages(pLibrary->Header.uMemoryBytes) + 1) * MEMORY_PAGE_SIZE;
+	const uintptr_t uBytes = (uintptr_t)(WholePages(pLibrary->Image.uMemoryBytes) + 1) * MEMORY_PAGE_SIZE;
 	uintptr_t uAddress = PROCESS_LIBRARY_ADDRESS;
 	LIBRARY **ppLink = &gLibraries;
 	while(*ppLink && (*ppLink)->uAddress - uAddress < uBytes)
 	{
-		uAddress = (*ppLink)->uAddress + (uintptr_t)(WholePages((*ppLink)->Header.uMemoryBytes) + 1) * MEMORY_PAGE_SIZE;
+		uAddress = (*ppLink)->uAddress + (uintptr_t)(WholePages((*ppLink)->Image.uMemoryBytes) + 1) * MEMORY_PAGE_SIZE;
 		ppLink = &(*ppLink)->pNext;
 	}
 	if(uBytes > PROCESS_LIBRARY_LIMIT - uAddress)
@@ -345,59 +114,42 @@ static bool Place(LIBRARY *pLibrary)
 	return true;
 }
 
-//Reads a library from its open file. The libraries that it uses are in the set.
-static uint Load(uint uHandle, const char *sName, const BINARYTABLES *pTables, const LIBRARYSET *pSet, LIBRARY **ppOut)
+//Adds a library that has been read. Its image belongs to the list then, also when this fails. pUsed is what it uses.
+static uint Add(const char *sName, const byte *pBuildId, ELFIMAGE *pImage, LIBRARY *const *pUsed, LIBRARYSET *pSet, LIBRARY **ppOut)
 {
-	const BINARYHEADER *pHeader = &pTables->Header;
 	LIBRARY *pLibrary = (LIBRARY *)calloc(1, sizeof(LIBRARY));
 	if(!pLibrary)
 	{
+		FreeElfImage(pImage);
 		return PROCESS_NO_MEMORY;
 	}
 	strcpy(pLibrary->sName, sName);
-	memcpy(&pLibrary->Header, pHeader, sizeof(BINARYHEADER));
-	GetUsed(pTables, pSet, pLibrary->pUsed);
+	memcpy(pLibrary->BuildId, pBuildId, BUILD_ID_SIZE);
+	memcpy(&pLibrary->Image, pImage, sizeof(ELFIMAGE));
+	memcpy(pLibrary->pUsed, pUsed, sizeof(pLibrary->pUsed));
+	pImage->pMemory = NULL;
 
-	const uint uExportBytes = pHeader->uExports * sizeof(BINARYEXPORT);
-	pLibrary->pMemory = (byte *)Mem->AllocPages(WholePages(pHeader->uDataBytes), 0);
-	pLibrary->pExports = (BINARYEXPORT *)malloc(uExportBytes + 1); //Not 0 bytes.
-	if(!pLibrary->pMemory || !pLibrary->pExports || !Place(pLibrary))
+	const bool bPlaced = Place(pLibrary);
+	if(!bPlaced || !Bind(&pLibrary->Image, pLibrary->uAddress, pUsed, pSet))
 	{
 		FreeLibrary(pLibrary);
-		return PROCESS_NO_MEMORY;
+		return bPlaced ? PROCESS_WRONG_LIBRARY : PROCESS_NO_MEMORY;
 	}
-	memcpy(pLibrary->pExports, pTables->pExports, uExportBytes);
-
-	if(!ReadBinaryMemory(uHandle, pHeader, pLibrary->pMemory))
-	{
-		FreeLibrary(pLibrary);
-		return PROCESS_FILE_ERROR;
-	}
-	for(uint uRebase = 0; uRebase < pHeader->uRebases; uRebase++)
-	{
-		*(ui64 *)(pLibrary->pMemory + pTables->pRebases[uRebase]) += pLibrary->uAddress;
-	}
-	Bind(pTables, pLibrary->pMemory, pLibrary->uAddress, pLibrary->pUsed);
-
-	Serial->Log("Library %s at 0x%p, %u KB", sName, (void *)pLibrary->uAddress, pHeader->uMemoryBytes / 1024);
+	Serial->Log("Library %s at 0x%p, %u KB", sName, (void *)pLibrary->uAddress, pLibrary->Image.uMemoryBytes / 1024);
 	*ppOut = pLibrary;
 	return PROCESS_EXITED;
 }
 
-//The same library, that uses the same libraries: a process can not have two versions of one.
-static LIBRARY *FindLoaded(const char *sName, const BINARYTABLES *pTables, const LIBRARYSET *pSet)
+//The same library in memory. With pUsed, only one that uses the same libraries: a process can not have two versions of one.
+static LIBRARY *FindLoaded(const char *sName, const byte *pBuildId, LIBRARY *const *pUsed)
 {
-	LIBRARY *pUsed[BINARY_MAX_LIBRARIES];
-	GetUsed(pTables, pSet, pUsed);
-	for(LIBRARY *pLibrary = gLibraries; pLibrary; pLibrary = pLibrary->pNext)
+	LIBRARY *pLibrary = gLibraries;
+	while(pLibrary && (strcmpi(pLibrary->sName, sName) != 0 || memcmp(pLibrary->BuildId, (void *)pBuildId, BUILD_ID_SIZE) != 0
+		|| (pUsed && memcmp(pLibrary->pUsed, (void *)pUsed, sizeof(pLibrary->pUsed)) != 0)))
 	{
-		if(strcmpi(pLibrary->sName, sName) == 0 && memcmp((void *)&pLibrary->Header, (void *)&pTables->Header, sizeof(BINARYHEADER)) == 0
-			&& memcmp((void *)pLibrary->pUsed, pUsed, pTables->Header.uLibraries * sizeof(LIBRARY *)) == 0)
-		{
-			return pLibrary;
-		}
+		pLibrary = pLibrary->pNext;
 	}
-	return NULL;
+	return pLibrary;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -424,7 +176,7 @@ static bool FindFile(const char *sApplication, const char *sName, char *sOut)
 			break;
 		}
 		memcpy(sOut, sApplication, iLength);
-		snprintf(sOut + iLength, APPLICATION_MAX_PATH - iLength, "%s%s" LIBRARY_EXTENSION, uTry ? LIBRARY_DIRECTORY "\\" : "", sName);
+		snprintf(sOut + iLength, APPLICATION_MAX_PATH - iLength, "%s%s", uTry ? LIBRARY_DIRECTORY "\\" : "", sName);
 		if(FileExists(sOut))
 		{
 			return true;
@@ -435,7 +187,7 @@ static bool FindFile(const char *sApplication, const char *sName, char *sOut)
 	const char cDisks[] = { 'C', CD_DISK_LETTER, BOOT_DISK_LETTER };
 	for(uint uDisk = 0; uDisk < sizeof(cDisks); uDisk++)
 	{
-		snprintf(sOut, APPLICATION_MAX_PATH, "%c:\\" LIBRARY_DIRECTORY "\\%s" LIBRARY_EXTENSION, cDisks[uDisk], sName);
+		snprintf(sOut, APPLICATION_MAX_PATH, "%c:\\" LIBRARY_DIRECTORY "\\%s", cDisks[uDisk], sName);
 		if(FileExists(sOut))
 		{
 			return true;
@@ -446,95 +198,128 @@ static bool FindFile(const char *sApplication, const char *sName, char *sOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint AttachAll(const char *sApplication, const BINARYTABLES *pTables, LIBRARYSET *pSet, uint uDepth);
+//What AttachOne() needs while it reads a library. Too much for the stack, because libraries can use each other.
+typedef struct _tag_Attach_State {
+	char sPath[APPLICATION_MAX_PATH];
+	ELFFILE File;
+	ELFIMAGE Image;
+	LIBRARY *pUsed[BINARY_MAX_LIBRARIES];
+} ATTACHSTATE;
 
-//Adds one library to the set, after those that it uses.
-static uint AttachOne(const char *sApplication, const BINARYLIBRARY *pNeeded, LIBRARYSET *pSet, uint uDepth)
+static uint AttachAll(const char *sApplication, const ELFIMAGE *pImage, LIBRARYSET *pSet, uint uDepth, LIBRARY **pUsed);
+
+//Is it the version that the file was linked with?
+static bool IsVersion(const ELFIMAGE *pImage, const ELFLIBRARY *pNeeded)
 {
-	LIBRARY *pLibrary = FindInSet(pSet, pNeeded->sName);
-	if(pLibrary)
-	{
-		return (pLibrary->Header.uInterface == pNeeded->uInterface) ? PROCESS_EXITED : PROCESS_WRONG_LIBRARY;
-	}
+	return !pNeeded->sVersion || (pImage->sVersion && strcmp(pImage->sVersion, pNeeded->sVersion) == 0);
+}
 
-	char *sPath = (char *)malloc(APPLICATION_MAX_PATH);
-	if(!sPath)
-	{
-		return PROCESS_NO_MEMORY;
-	}
-	uint uHandle;
-	BINARYHEADER Header;
-	uint uResult = PROCESS_NO_LIBRARY;
-	if(FindFile(sApplication, pNeeded->sName, sPath))
-	{
-		uResult = OpenBinary(sPath, BINARYFLAG_LIBRARY, &uHandle, &Header);
-		uResult = (uResult == PROCESS_WRONG_VERSION) ? (uint)PROCESS_WRONG_LIBRARY : uResult;
-	}
-	free(sPath);
+//Finds or loads a library whose file is open. Those that it uses go into the set first.
+static uint AttachFile(const char *sApplication, const ELFLIBRARY *pNeeded, ATTACHSTATE *pState, LIBRARYSET *pSet, uint uDepth, LIBRARY **ppOut)
+{
+	//One that is in memory already says what it uses too, so the file is only read if that is not the same anymore.
+	const byte *pBuildId = pState->File.BuildId;
+	const LIBRARY *pSame = FindLoaded(pNeeded->sName, pBuildId, NULL);
+	uint uResult = pSame ? (uint)PROCESS_EXITED : ReadElfImage(&pState->File, &pState->Image);
 	if(uResult != PROCESS_EXITED)
 	{
 		return uResult;
 	}
-
-	BINARYTABLES Tables;
-	memset(&Tables, 0, sizeof(Tables));
-	uResult = (Header.uInterface == pNeeded->uInterface) ? ReadBinaryTables(uHandle, &Header, &Tables) : (uint)PROCESS_WRONG_LIBRARY;
-	if(uResult == PROCESS_EXITED)
+	const ELFIMAGE *pImage = pSame ? &pSame->Image : &pState->Image;
+	if(!IsVersion(pImage, pNeeded))
 	{
-		uResult = AttachAll(sApplication, &Tables, pSet, uDepth + 1);
+		return PROCESS_WRONG_LIBRARY;
+	}
+	uResult = AttachAll(sApplication, pImage, pSet, uDepth + 1, pState->pUsed);
+	if(uResult != PROCESS_EXITED || (*ppOut = FindLoaded(pNeeded->sName, pBuildId, pState->pUsed)))
+	{
+		return uResult;
+	}
+	if(pSame && (uResult = ReadElfImage(&pState->File, &pState->Image)) != PROCESS_EXITED)
+	{
+		return uResult;
+	}
+	return Add(pNeeded->sName, pBuildId, &pState->Image, pState->pUsed, pSet, ppOut);
+}
+
+//Adds one library to the set, after those that it uses.
+static uint AttachOne(const char *sApplication, const ELFLIBRARY *pNeeded, LIBRARYSET *pSet, uint uDepth, LIBRARY **ppOut)
+{
+	if((*ppOut = FindInSet(pSet, pNeeded->sName)))
+	{
+		return IsVersion(&(*ppOut)->Image, pNeeded) ? PROCESS_EXITED : PROCESS_WRONG_LIBRARY;
+	}
+
+	ATTACHSTATE *pState = (ATTACHSTATE *)calloc(1, sizeof(ATTACHSTATE));
+	if(!pState)
+	{
+		return PROCESS_NO_MEMORY;
+	}
+	uint uResult = PROCESS_NO_LIBRARY;
+	if(FindFile(sApplication, pNeeded->sName, pState->sPath))
+	{
+		uResult = OpenElf(pState->sPath, ELFTYPE_LIBRARY, &pState->File);
+		if(uResult == PROCESS_EXITED)
+		{
+			uResult = AttachFile(sApplication, pNeeded, pState, pSet, uDepth, ppOut);
+			Files->CloseFile(pState->File.uHandle);
+		}
+		uResult = (uResult == PROCESS_WRONG_VERSION || uResult == PROCESS_INVALID) ? (uint)PROCESS_WRONG_LIBRARY : uResult;
 	}
 	if(uResult == PROCESS_EXITED && pSet->uCount >= BINARY_MAX_LIBRARIES)
 	{
 		uResult = PROCESS_INVALID;
-	}
-	if(uResult == PROCESS_EXITED && !(pLibrary = FindLoaded(pNeeded->sName, &Tables, pSet)))
-	{
-		uResult = Load(uHandle, pNeeded->sName, &Tables, pSet, &pLibrary);
+		if((*ppOut)->uProcesses == 0)
+		{
+			FreeLibrary(*ppOut); //Release() does not know it.
+		}
 	}
 	if(uResult == PROCESS_EXITED)
 	{
-		pLibrary->uProcesses++;
-		pSet->pLibraries[pSet->uCount++] = pLibrary;
+		(*ppOut)->uProcesses++;
+		pSet->pLibraries[pSet->uCount++] = *ppOut;
 	}
-	FreeBinaryTables(&Tables);
-	Files->CloseFile(uHandle);
+	FreeElfImage(&pState->Image);
+	free(pState);
 	return uResult;
 }
 
-static uint AttachAll(const char *sApplication, const BINARYTABLES *pTables, LIBRARYSET *pSet, uint uDepth)
+//Adds all libraries that an image uses. pUsed gets them in the order of the image, and NULL after that.
+static uint AttachAll(const char *sApplication, const ELFIMAGE *pImage, LIBRARYSET *pSet, uint uDepth, LIBRARY **pUsed)
 {
 	if(uDepth > LIBRARY_MAX_DEPTH)
 	{
 		return PROCESS_INVALID; //They use each other in a circle. ApplicationBuilder does not make that.
 	}
-	for(uint uLibrary = 0; uLibrary < pTables->Header.uLibraries; uLibrary++)
+	memset(pUsed, 0, BINARY_MAX_LIBRARIES * sizeof(LIBRARY *));
+	for(uint uLibrary = 0; uLibrary < pImage->uLibraries; uLibrary++)
 	{
-		const BINARYLIBRARY *pNeeded = &pTables->pLibraries[uLibrary];
-		const uint uResult = AttachOne(sApplication, pNeeded, pSet, uDepth);
+		const uint uResult = AttachOne(sApplication, &pImage->Libraries[uLibrary], pSet, uDepth, &pUsed[uLibrary]);
 		if(uResult != PROCESS_EXITED)
 		{
 			if(!pSet->sFailed[0])
 			{
-				strcpy(pSet->sFailed, pNeeded->sName);
+				strcpy(pSet->sFailed, pImage->Libraries[uLibrary].sName);
 			}
 			return uResult;
 		}
 	}
-
-	LIBRARY *pUsed[BINARY_MAX_LIBRARIES];
-	GetUsed(pTables, pSet, pUsed);
-	const LIBRARY *pIncomplete = FindIncomplete(pTables, pUsed);
-	if(pIncomplete)
-	{
-		strcpy(pSet->sFailed, pIncomplete->sName);
-		return PROCESS_WRONG_LIBRARY;
-	}
 	return PROCESS_EXITED;
 }
 
-uint Libraries::Attach(const char *sApplication, const BINARYTABLES *pTables, LIBRARYSET *pSet)
+uint Libraries::Attach(const char *sApplication, ELFIMAGE *pImage, LIBRARYSET *pSet)
 {
-	return AttachAll(sApplication, pTables, pSet, 1);
+	LIBRARY *pUsed[BINARY_MAX_LIBRARIES];
+	const uint uResult = AttachAll(sApplication, pImage, pSet, 1, pUsed);
+	if(uResult != PROCESS_EXITED)
+	{
+		return uResult;
+	}
+	if(Bind(pImage, PROCESS_IMAGE_ADDRESS, pUsed, pSet))
+	{
+		return PROCESS_EXITED;
+	}
+	return pSet->sFailed[0] ? PROCESS_WRONG_LIBRARY : PROCESS_INVALID;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -544,8 +329,8 @@ bool Libraries::Map(PAGEENTRY *pSpace, const LIBRARYSET *pSet)
 	for(uint uLibrary = 0; uLibrary < pSet->uCount; uLibrary++)
 	{
 		const LIBRARY *pLibrary = pSet->pLibraries[uLibrary];
-		if(!Paging_MapLibrary(pSpace, pLibrary->uAddress, pLibrary->pMemory, pLibrary->Header.uSharedBytes, pLibrary->Header.uDataBytes,
-			pLibrary->Header.uMemoryBytes))
+		if(!Paging_MapLibrary(pSpace, pLibrary->uAddress, pLibrary->Image.pMemory, pLibrary->Image.uSharedBytes,
+			pLibrary->Image.uDataBytes, pLibrary->Image.uMemoryBytes))
 		{
 			return false;
 		}
@@ -571,7 +356,7 @@ void Libraries::Release(LIBRARYSET *pSet)
 
 static uint PrivateBytesOf(const LIBRARY *pLibrary)
 {
-	return WholePages(pLibrary->Header.uMemoryBytes - pLibrary->Header.uSharedBytes) * MEMORY_PAGE_SIZE;
+	return WholePages(pLibrary->Image.uMemoryBytes - pLibrary->Image.uSharedBytes) * MEMORY_PAGE_SIZE;
 }
 
 uint Libraries::PrivateBytes(const LIBRARYSET *pSet)
@@ -594,7 +379,7 @@ uint Libraries::List(LIBRARYINFO *pOut, uint uMaxCount)
 			LIBRARYINFO *pInfo = &pOut[uCount];
 			strcpy(pInfo->sName, pLibrary->sName);
 			pInfo->uAddress = pLibrary->uAddress;
-			pInfo->uSharedBytes = pLibrary->Header.uSharedBytes;
+			pInfo->uSharedBytes = pLibrary->Image.uSharedBytes;
 			pInfo->uPrivateBytes = PrivateBytesOf(pLibrary);
 			pInfo->uProcesses = pLibrary->uProcesses;
 		}
@@ -607,7 +392,7 @@ const char *Libraries::Find(const LIBRARYSET *pSet, uintptr_t uAddress, uint *pO
 	for(uint uLibrary = 0; uLibrary < pSet->uCount; uLibrary++)
 	{
 		const LIBRARY *pLibrary = pSet->pLibraries[uLibrary];
-		if(uAddress >= pLibrary->uAddress && uAddress - pLibrary->uAddress < pLibrary->Header.uMemoryBytes)
+		if(uAddress >= pLibrary->uAddress && uAddress - pLibrary->uAddress < pLibrary->Image.uMemoryBytes)
 		{
 			*pOffset = (uint)(uAddress - pLibrary->uAddress);
 			return pLibrary->sName;

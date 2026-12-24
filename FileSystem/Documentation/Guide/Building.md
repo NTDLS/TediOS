@@ -122,7 +122,7 @@ and `.S` files in the directory `Source` of the application are compiled, so a n
 The application only has its own code. The libraries are [shared](../Kernel/Libraries.md): each is a file in `FileSystem\System\Libraries`, like
 `FORMS.BXL`, that the kernel loads once for all processes.
 
-Naming `Forms` also sets a flag in the application, `BINARYFLAG_WINDOWS`: the shell then does not wait for it when it is on the desktop.
+The shell does not wait for an application that uses `Forms` when it is on the desktop.
 
 ## How it works
 
@@ -135,10 +135,9 @@ command that made it. It is compiled again when one of them has changed.
 Every directory of `Source\Common` with sources is a library, and the build always makes all of them. Which library uses which comes from what
 their objects need and have, so they are linked in the right order. Two libraries that use each other are an error.
 
-Applications and libraries are linked with `Source\Common\Application\link.ld`, at the address 0x8000000000, with the ELF of each library that they
-use (`Obj\Libraries`): the linker takes only the addresses from it. An application starts with the code in `Source\Common\Application\Start.asm`,
-which calls `ApplicationMain()`. `ApplicationBuilder` then makes the `.BXE` or `.BXL` of the result: see `BinaryFile.cs`, and
-[Libraries](../Kernel/Libraries.md) for the format.
+Applications and libraries are linked with `Source\Common\Application\link.ld`. The linker writes the finished ELF file, `.BXE` or `.BXL`: see
+[Libraries](../Kernel/Libraries.md) for what is in it. An application starts with the code in `Source\Common\Application\Start.asm`, which calls
+`ApplicationMain()`.
 
 The compiler settings are in `Source\Common\Toolchain.bat`:
 
@@ -150,7 +149,7 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-finline` | Only for files with `#pragma GCC optimize`. Without it, they still call every small function |
 | `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite, Mbed TLS and newlib. They find the headers of [CRuntime](../Libraries/CRuntime.md), or those of [Newlib](../Libraries/Newlib.md) if they use that |
 | `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the applications |
-| `-fpie` | Only for applications and libraries: code that works at every address, because the kernel decides where a library goes |
+| `LIBRARY_FLAGS` | Only for applications and libraries. `-fpie`: code that works at every address, because the kernel decides where a library goes. `-fno-plt -mno-direct-extern-access`: what is in a library is found through a [table](../Kernel/Libraries.md) |
 | `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the applications |
 
 The kernel has its own objects of `Source\Common`, in `Obj\KernelCommon`. `KERNEL` is defined in them: `float` and `double` do not work there.

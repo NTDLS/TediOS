@@ -10,9 +10,14 @@
 #include "../../STDLib.H"
 #include "../../String.H"
 #include "../../sprintf.H"
+#include "../../Elf.h"
 #include "Applications.h"
 #include "FileSystem.h"
 #include "File.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define WINDOWS_LIBRARY	"FORMS.BXL"	//Every application with windows uses it.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -78,10 +83,10 @@ const char *StartErrorText(uint uResult)
 		case PROCESS_NO_MEMORY:
 			return "needs more memory than there is";
 		case PROCESS_NO_LIBRARY:
-			snprintf(sText, sizeof(sText), "needs the library %s" LIBRARY_EXTENSION ", which is missing", sLibrary);
+			snprintf(sText, sizeof(sText), "needs the library %s, which is missing", sLibrary);
 			return sText;
 		case PROCESS_WRONG_LIBRARY:
-			snprintf(sText, sizeof(sText), "needs another version of the library %s" LIBRARY_EXTENSION, sLibrary);
+			snprintf(sText, sizeof(sText), "needs another version of the library %s", sLibrary);
 			return sText;
 		default:
 			return "could not be started";
@@ -95,12 +100,71 @@ uint ListLibraries(LIBRARYINFO *pOut, uint uMaxCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static bool ReadAt(File *pInput, ui64 uPosition, void *pOut, uint uBytes)
+{
+	return pInput->Seek(uPosition) && pInput->Read(pOut, uBytes) == uBytes;
+}
+
+//Finds a segment of an application, and with ELFSEGMENT_LOAD the one that has an address.
+static bool FindSegment(File *pInput, const ELFHEADER *pHeader, uint uType, ui64 uAddress, ELFSEGMENT *pOut)
+{
+	for(uint uSegment = 0; uSegment < pHeader->uSegments; uSegment++)
+	{
+		if(!ReadAt(pInput, pHeader->uSegmentOffset + (uSegment * sizeof(ELFSEGMENT)), pOut, sizeof(ELFSEGMENT)))
+		{
+			return false;
+		}
+		if(pOut->uType == uType && (uType != ELFSEGMENT_LOAD || uAddress - pOut->uAddress < pOut->uFileBytes))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool IsWindowApplication(const char *sPath)
 {
-	BINARYHEADER Header;
 	File Input;
-	return Input.Open(sPath, FILE_READ) && Input.Read(&Header, sizeof(Header)) == sizeof(Header)
-		&& Header.uMagic == BINARY_MAGIC && (Header.uFlags & BINARYFLAG_WINDOWS);
+	ELFHEADER Header;
+	ELFSEGMENT Dynamic;
+	if(!Input.Open(sPath, FILE_READ) || !ReadAt(&Input, 0, &Header, sizeof(Header)) || memcmp(Header.Magic, (void *)ELF_MAGIC, sizeof(Header.Magic)) != 0
+		|| Header.uType != ELFTYPE_APPLICATION || !FindSegment(&Input, &Header, ELFSEGMENT_DYNAMIC, 0, &Dynamic))
+	{
+		return false;
+	}
+
+	//The names of the libraries are in the strings, and where those are comes after the libraries.
+	ui64 uNames[BINARY_MAX_LIBRARIES];
+	uint uCount = 0;
+	ui64 uStrings = 0;
+	ELFDYNAMIC Entry;
+	for(ui64 uPlace = 0; uPlace < Dynamic.uFileBytes && ReadAt(&Input, Dynamic.uOffset + uPlace, &Entry, sizeof(Entry)) && Entry.uType != ELFDYNAMIC_END;
+		uPlace += sizeof(Entry))
+	{
+		if(Entry.uType == ELFDYNAMIC_LIBRARY && uCount < BINARY_MAX_LIBRARIES)
+		{
+			uNames[uCount++] = Entry.uValue;
+		}
+		else if(Entry.uType == ELFDYNAMIC_STRINGS)
+		{
+			uStrings = Entry.uValue;
+		}
+	}
+	ELFSEGMENT Strings;
+	if(!FindSegment(&Input, &Header, ELFSEGMENT_LOAD, uStrings, &Strings))
+	{
+		return false;
+	}
+	for(uint uName = 0; uName < uCount; uName++)
+	{
+		char sName[sizeof(WINDOWS_LIBRARY)];
+		if(ReadAt(&Input, Strings.uOffset + (uStrings - Strings.uAddress) + uNames[uName], sName, sizeof(sName))
+			&& memcmp(sName, (void *)WINDOWS_LIBRARY, sizeof(sName)) == 0)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

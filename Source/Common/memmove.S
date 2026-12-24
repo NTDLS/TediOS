@@ -2,6 +2,7 @@
 	.text
 	.balign	16,,7
 	.globl	memmove
+	.type	memmove, @function
 
 # void *memmove(void *pTo (%rdi), const void *pFrom (%rsi), size_t uBytes (%rdx))
 # Copies from the end if the start of the target is in the source, otherwise it is memcpy(). That one also does the blocks of less

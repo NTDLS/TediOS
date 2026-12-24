@@ -2,6 +2,7 @@
 	.text
 	.balign	16,,7
 	.globl	memcpy
+	.type	memcpy, @function
 
 # void *memcpy(void *pTo (%rdi), const void *pFrom (%rsi), size_t uBytes (%rdx))
 # The CPU needs a long time to start a "rep", so only large blocks use it. The kernel uses this too, so there is no SSE here.

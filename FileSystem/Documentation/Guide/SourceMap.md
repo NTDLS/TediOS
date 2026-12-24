@@ -44,6 +44,7 @@ See [Kernel](../Kernel/README.md).
 
 | File | What is in it | Page |
 |---|---|---|
+| `Elf.h` | The files of applications and libraries | [Libraries](../Kernel/Libraries.md) |
 | `SysCall.H` | The contract between the kernel and the applications: every system call, structure and constant | [System calls](../API/SystemCalls.md) |
 | `SFSFormat.H` | What is on a disk, for the kernel, `scandisk` and `defrag` | [Simple File System](../Kernel/SFS-Format.md) |
 | `STDLib`, `String`, `sprintf`, `float`, `Math`, `VAList.H`, `Types.h` | What a standard library would have | [Text and numbers](../API/Text.md) |
@@ -57,7 +58,7 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 
 | Directory | What is in it | Page |
 |---|---|---|
-| `Application` | `Start.asm` and `link.ld` of every application, and `API`, which is in `TEDIOS.BXL`. Always there, not named | [API](../API/README.md) |
+| `Application` | `Start.asm`, `Note.cpp` and `link.ld` of every application, and `API`, which is in `TEDIOS.BXL`. Always there, not named | [API](../API/README.md) |
 | `Forms` | Forms and controls | [Forms](../Forms/README.md) |
 | `Imaging` | PNG and BMP pictures, icons | [Imaging](../Libraries/Imaging.md) |
 | `ImageWriter` | Saving pictures | [Imaging](../Libraries/Imaging.md#saving) |

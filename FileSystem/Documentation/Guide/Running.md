@@ -92,13 +92,15 @@ The log stops while an application uses COM1, like `comrecv` does.
 The kernel terminates the process, and goes on. The screen of the application and the log say why: the kind of error, the address of the
 instruction, the registers, and for a page fault the address that it tried to read or write.
 
-To find the line, look the address up in the application. It starts at 0x8000000000. For an address in a library, the kernel also displays
-which one, and where in it, like `FORMS.BXL, at 0x1234`: the ELF of the library in `Obj\Libraries` has it at 0x8000001234. The linker can list
-all functions with their addresses. Run this in the directory `Obj`, with the same objects that the application is linked from:
+To find the function, look the address up in the file of the application. For an address in a library, the kernel also displays which one, and where in
+it, like `FORMS.BXL, at 0x1234`: look for 0x1234 in the file of the library. Run this in the directory of TediOS:
 
 ```bat
-x86_64-elf-objdump -d -C NOTEPAD\NotepadForm.o
+x86_64-elf-addr2line -f -C -e FileSystem\System\Libraries\FORMS.BXL 0x1234
+x86_64-elf-objdump -d -C FileSystem\Apps\NOTEPAD.BXE
 ```
+
+The first displays the name of the function, and the second all code with its addresses.
 
 Often, a few lines of `printf()` are faster. The most common causes:
 

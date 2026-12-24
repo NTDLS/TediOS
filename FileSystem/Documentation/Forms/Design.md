@@ -85,7 +85,7 @@ after the host has looked. The applications on that console do not notice. One t
 
 ## Applications with windows
 
-They have `BINARYFLAG_WINDOWS` in their header, which the build sets for those that name `Forms`. The shell does not wait for them when it is on a
+They use the library `FORMS.BXL`, which is how others know it (`IsWindowApplication()`). The shell does not wait for them when it is on a
 desktop.
 
 ## What is missing

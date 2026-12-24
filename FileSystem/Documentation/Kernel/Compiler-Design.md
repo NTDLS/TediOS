@@ -51,7 +51,6 @@ instead. So no `fork()` is needed.
 | Longer arguments | 512 bytes at most, and no `"` in one. `ld` for an application of TediOS gets several KB | `as`, `ld` and GCC read `@file`, so `cc` can write one. The start of an application with newlib could read a longer line from somewhere too |
 | The C++ library, for GCC itself | GCC uses parts of `libstdc++` | Built together with GCC, and linked into it |
 | GMP, MPFR and MPC | GCC calculates constants with them | Plain C. Built with newlib too |
-| ELF to BXE | `ApplicationBuilder` does it, in C# | The same in C++, as a library for the build in TediOS. It is about 1,200 lines in all |
 | NASM | A few files of the kernel | Plain C, BSD license |
 
 ## The steps
@@ -59,8 +58,8 @@ instead. So no `fork()` is needed.
 Each step is useful by itself, and can be tested before the next one.
 
 1. **Done: [newlib](../Libraries/Newlib.md)** as a library for code from others, with its functions of the system, and constructors of global objects. `clibtest` tests it.
-2. **`as` and `ld`** of binutils, and **ELF to BXE** in C++. TediOS can now build an application from assembly. The result must be the same, byte for byte,
-   as that of Windows.
+2. **`as` and `ld`** of binutils. TediOS can now build an application from assembly: [applications and libraries](Libraries.md) are ELF files, so what `ld`
+   writes can run at once. The result must be the same, byte for byte, as that of Windows.
 3. **TinyCC** as `tcc`: C in TediOS. Small enough to find the mistakes of the first two steps with it.
 4. **`cc1` and `cc1plus`**, and `cc`, an application that runs the parts for `cc hello.cpp`. The headers of TediOS and of GCC go in `\System\Include`.
    This is the large step.

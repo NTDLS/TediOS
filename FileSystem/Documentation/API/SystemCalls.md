@@ -315,26 +315,8 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 
 ## Applications and libraries
 
-The files of applications (`.BXE`) and libraries (`.BXL`) start with a `BINARYHEADER`. `Tools\ApplicationBuilder` makes them, see
-[Libraries](../Kernel/Libraries.md) for what the kernel does with them.
-
-| Member | Meaning |
-|---|---|
-| `uMagic` | `BINARY_MAGIC` (0x49444554, the letters `TEDI`) |
-| `uVersion` | The `SYSCALL_VERSION` that it was built with |
-| `uFlags` | `BINARYFLAG_WINDOWS` (1): it uses forms, and has no text to display. `BINARYFLAG_LIBRARY` (2): a library |
-| `uFileOffset` | Where its memory starts in the file, after the tables |
-| `uInterface` | Of a library: changes when one of its headers changes |
-| `uBuild` | Two files with the same number are the same |
-| `uSharedBytes` | Of a library: the memory that all processes share, its code and constants. Whole pages |
-| `uDataBytes` | The memory in the file. The rest starts as zeros |
-| `uMemoryBytes` | All of its memory |
-| `uEntry` | Of an application: where it starts, from the start of its memory |
-| `uLibraries`, `uImports`, `uExports`, `uSites`, `uRebases` | How many there are in each table |
-
-The tables follow in this order: the libraries that it uses (`BINARYLIBRARY`, a name and the `uInterface` that it was built with), what it uses of
-them (`BINARYIMPORT`), what a library has for others (`BINARYEXPORT`), the places in its memory where the kernel puts those addresses, and the
-places in a library that have an address in the library itself.
+The files of applications (`.BXE`) and libraries (`.BXL`) are ELF files. See [Libraries](../Kernel/Libraries.md) for what is in them and what the
+kernel does with them, and `Source/Common/Elf.h` for the structures.
 
 | Constant | Value | Meaning |
 |---|---|---|

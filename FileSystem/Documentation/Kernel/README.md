@@ -27,7 +27,8 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | | `Entry.cpp` | `main()`: starts all parts |
 | | `Scheduler`, `Smp`, `ApStart.asm` | Threads and waiting, and the other CPUs |
 | | `Loader` | Loads and runs applications: processes and their threads |
-| | `Libraries` | Reads the files of applications and libraries, and keeps the libraries that processes share |
+| | `ElfImage` | Reads the files of applications and libraries, and puts the addresses in them |
+| | `Libraries` | Keeps the libraries that processes share |
 | | `Pipes` | The text of a process, for the process that started it |
 | | `Random` | [Random numbers](../API/System.md#random-numbers) that nobody can guess |
 | | `SysCall` | Every system call |
