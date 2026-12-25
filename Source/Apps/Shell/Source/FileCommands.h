@@ -18,11 +18,16 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//What the shell prints starts on a line of its own. After Enter the cursor is still behind the command, but not in a batch file or a pipe.
+void StartLine(void);
+void StartResult(const char *sBetween);	//The same for a short answer that stays on the line of the command: sBetween is only for behind it.
+
 class FileCommands {
 public:
 	FileCommands(void);
 
 	void PrintPrompt(void);
+	void RefreshDirectory(void);				//Something else has changed the current directory.
 	static bool IsCommand(const char *sCommand);	//Would Execute() know it?
 	bool Execute(const char *sCommand);			//False if it is not one of the commands here.
 	bool Failed(void) const { return this->bFailed; }	//The last one.

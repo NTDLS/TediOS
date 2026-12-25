@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			49
+#define SYSCALL_VERSION			50
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -247,10 +247,10 @@ enum SYSCALLNUMBER {
 
 	//Environment variables, like PATH. Each process has its own, and starts with a copy of those of the process that
 	//	started it. Names are not case sensitive.
-	SYS_ENV_GET,				//(const char *sName, char *sOut, uint uMaxSize) -> bool, false if there is no such variable
+	SYS_ENV_GET,				//(const char *sName, char *sOut, uint uMaxSize) -> the length of the value, also if it did not fit. 0 if there is no such variable
 	SYS_ENV_SET,				//(const char *sName, const char *sValue) -> bool, an empty value removes it
 								//	False if the name is not valid (letters, digits and _) or there is no room.
-	SYS_ENV_ENUM,				//(uint uIndex, char *sOut, uint uMaxSize) -> bool, "NAME=value" of each, false after the last
+	SYS_ENV_ENUM,				//(uint uIndex, char *sOut, uint uMaxSize) -> the length of "NAME=value" of each, also if it did not fit. 0 after the last
 
 	//Network: TCP/IP over the first network card that is found. An IP address is a uint with its 4 numbers as the bytes
 	//	in memory order, so 10.0.0.1 is 0x0100000A. Ports are normal numbers. A timeout is in milliseconds, and every
@@ -343,11 +343,12 @@ enum SYSCALLNUMBER {
 #define BINARY_MAX_LIBRARIES	32			//In one process.
 #define LIBRARY_NAME_SIZE		32			//Including the terminating null.
 #define APPLICATION_EXTENSION	".BXE" //Binary executable: the applications of TediOS.
+#define BATCH_EXTENSION			".BAT" //Commands for the shell.
 #define LIBRARY_EXTENSION		".BXL" //Binary executable library.
 #define LIBRARY_DIRECTORY		"System\\Libraries"
 #define PROCESS_MAX_ARGUMENTS	(1024 * 1024)	//Including the terminating null. Too much for a stack: GetArguments() returns as much as there is.
 #define APPLICATION_MAX_PATH	512	//Including the terminating null, for paths and the current directory.
-#define ENV_MAX_SIZE			2048	//All the variables of a process together, as "NAME=value" and a null for each.
+#define ENV_MAX_SIZE			(32 * 1024)	//All the variables of a process together, as "NAME=value" and a null for each. Rather large for a stack: see GetEnv().
 #define ENV_MAX_NAME			32		//Including the terminating null.
 
 enum PROCESSRESULT {
@@ -773,7 +774,7 @@ typedef struct _tag_Sys_SFS_Disk_Info {
 
 typedef struct _tag_IO_Cache_Settings {
 	bool bEnabled;
-	uint uMegabytes;			//Memory for it, 1 to IOCACHE_MAX_MB.
+	uint uMegabytes;			//Memory for it, 1 to IOCACHE_MAX_MB. With 0 the kernel chooses it.
 	uint uFlushAfter;			//Milliseconds that something written may wait before it goes to the disk anyway.
 	char sExclude[IOCACHE_LETTERS];	//Like "DE": what is written there goes to the disk at once.
 } SYSIOCACHESETTINGS;

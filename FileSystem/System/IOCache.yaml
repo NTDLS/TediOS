@@ -1,12 +1,12 @@
-# The write cache of the disks. It is read when TediOS starts, and by "iocache /reload".
-# What is written to a disk waits in memory, and goes to the disk many pieces at once: that is many times faster. Applications
+# The cache of the disks. This is read when TediOS starts, and by "iocache /reload".
+# What was read from a disk stays in memory, so it is there at once the next time. What is written waits in memory, and goes to the disk many pieces at once: that is many times faster. Applications
 # that must know that something is on the disk, like SQLite at the end of a transaction, ask for it with a sync.
 
 # false: everything goes to the disk at once, as before.
 enabled: true
 
-# Memory for the cache, in MB, from 1 to 1024.
-size: 16
+# The most memory for the cache, in MB, from 1 to 1024. auto: 1/16 of the memory of the system, from 16 to 512 MB.
+size: auto
 
 # What was written goes to the disk after this many seconds at the latest, also like 0.5. 0: only on a sync or a full cache.
 flushAfter: 2

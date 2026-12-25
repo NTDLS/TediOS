@@ -46,16 +46,16 @@ static char **GetArgumentList(int *pCount)
 //The environment of the process as C has it: a list of "NAME=value".
 static void LoadEnvironment(void)
 {
-	char sVariable[ENV_MAX_SIZE];
 	uint uCount = 0;
-	while(GetEnvAt(uCount, sVariable, sizeof(sVariable)))
+	while(char *sVariable = GetEnvAt(uCount))
 	{
+		free(sVariable);
 		uCount++;
 	}
 	char **psList = (char **)calloc(uCount + 1, sizeof(char *));
-	for(uint uIndex = 0; psList && uIndex < uCount && GetEnvAt(uIndex, sVariable, sizeof(sVariable)); uIndex++)
+	for(uint uIndex = 0; psList && uIndex < uCount; uIndex++)
 	{
-		psList[uIndex] = strdup(sVariable);
+		psList[uIndex] = GetEnvAt(uIndex);
 	}
 	if(psList)
 	{
@@ -66,19 +66,19 @@ static void LoadEnvironment(void)
 //Gives the kernel the environment that setenv() and the others have changed: another process gets a copy of what the kernel has.
 static void SaveEnvironment(void)
 {
-	char sVariable[ENV_MAX_SIZE];
-	for(uint uIndex = 0; GetEnvAt(uIndex, sVariable, sizeof(sVariable)); )
+	uint uIndex = 0;
+	while(char *sVariable = GetEnvAt(uIndex))
 	{
 		char *sEquals = strchr(sVariable, '=');
 		if(sEquals)
 		{
 			*sEquals = '\0';
 		}
-		if(!getenv(sVariable) && SetEnv(sVariable, ""))
+		if(getenv(sVariable) || !SetEnv(sVariable, ""))
 		{
-			continue; //The next one has this index now.
+			uIndex++; //Otherwise the next one has this index now.
 		}
-		uIndex++;
+		free(sVariable);
 	}
 	for(char **ps = environ; ps && *ps; ps++)
 	{

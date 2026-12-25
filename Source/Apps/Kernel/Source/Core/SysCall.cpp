@@ -553,6 +553,10 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_SCREEN_GETINFO:
 			RequireOutput(r, uP1, sizeof(SYSSCREENINFO));
 			Console->GetInfo((SYSSCREENINFO *)uP1);
+			if(Pipes::Current())
+			{
+				((SYSSCREENINFO *)uP1)->uX = Pipes::IsLineStart(Pipes::Current()) ? 0 : 1; //It has no screen, but there are lines.
+			}
 			break;
 		case SYS_SCREEN_READ:
 			RequireOutput(r, uP1, uP2);
@@ -920,7 +924,10 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_ENV_GET:
 			RequireText(r, uP1);
-			RequireOutput(r, uP2, uP3);
+			if(uP3) //Otherwise only the length is asked for.
+			{
+				RequireOutput(r, uP2, uP3);
+			}
 			uResult = GetProcessEnv((const char *)uP1, (char *)uP2, uP3);
 			break;
 		case SYS_ENV_SET:
@@ -929,7 +936,10 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = SetProcessEnv((const char *)uP1, (const char *)uP2);
 			break;
 		case SYS_ENV_ENUM:
-			RequireOutput(r, uP2, uP3);
+			if(uP3)
+			{
+				RequireOutput(r, uP2, uP3);
+			}
 			uResult = EnumProcessEnv(uP1, (char *)uP2, uP3);
 			break;
 		//Network:

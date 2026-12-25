@@ -29,7 +29,8 @@ struct _tag_Library {
 	uintptr_t uAddress;				//In every process.
 	ELFIMAGE Image;					//Processes use the pages of uSharedBytes, and get a copy of the rest.
 	LIBRARY *pUsed[BINARY_MAX_LIBRARIES];	//The libraries that it uses, in the order of Image.Libraries.
-	uint uProcesses;				//That use it. These also have those of pUsed in their set.
+	uint uUsers;					//The applications in memory that use it. These also have those of pUsed in their set.
+	uint uProcesses;				//That run those.
 };
 
 static LIBRARY *gLibraries;
@@ -269,14 +270,14 @@ static uint AttachOne(const char *sApplication, const ELFLIBRARY *pNeeded, LIBRA
 	if(uResult == PROCESS_EXITED && pSet->uCount >= BINARY_MAX_LIBRARIES)
 	{
 		uResult = PROCESS_INVALID;
-		if((*ppOut)->uProcesses == 0)
+		if((*ppOut)->uUsers == 0)
 		{
 			FreeLibrary(*ppOut); //Release() does not know it.
 		}
 	}
 	if(uResult == PROCESS_EXITED)
 	{
-		(*ppOut)->uProcesses++;
+		(*ppOut)->uUsers++;
 		pSet->pLibraries[pSet->uCount++] = *ppOut;
 	}
 	FreeElfImage(&pState->Image);
@@ -324,12 +325,40 @@ uint Libraries::Attach(const char *sApplication, ELFIMAGE *pImage, LIBRARYSET *p
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool Libraries::AreCurrent(const char *sApplication, const LIBRARYSET *pSet)
+{
+	bool bSame = true;
+	for(uint uLibrary = 0; uLibrary < pSet->uCount && bSame; uLibrary++)
+	{
+		const LIBRARY *pLibrary = pSet->pLibraries[uLibrary];
+		char sPath[APPLICATION_MAX_PATH];
+		ELFFILE File;
+		bSame = FindFile(sApplication, pLibrary->sName, sPath) && OpenElf(sPath, ELFTYPE_LIBRARY, &File) == PROCESS_EXITED;
+		if(bSame)
+		{
+			bSame = memcmp(File.BuildId, (void *)pLibrary->BuildId, BUILD_ID_SIZE) == 0;
+			Files->CloseFile(File.uHandle);
+		}
+	}
+	return bSame;
+}
+
+void Libraries::CountProcess(const LIBRARYSET *pSet, bool bStarts)
+{
+	for(uint uLibrary = 0; uLibrary < pSet->uCount; uLibrary++)
+	{
+		pSet->pLibraries[uLibrary]->uProcesses += bStarts ? 1 : -1;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool Libraries::Map(PAGEENTRY *pSpace, const LIBRARYSET *pSet)
 {
 	for(uint uLibrary = 0; uLibrary < pSet->uCount; uLibrary++)
 	{
 		const LIBRARY *pLibrary = pSet->pLibraries[uLibrary];
-		if(!Paging_MapLibrary(pSpace, pLibrary->uAddress, pLibrary->Image.pMemory, pLibrary->Image.uSharedBytes,
+		if(!Paging_MapImage(pSpace, pLibrary->uAddress, pLibrary->Image.pMemory, pLibrary->Image.uSharedBytes,
 			pLibrary->Image.uDataBytes, pLibrary->Image.uMemoryBytes))
 		{
 			return false;
@@ -344,7 +373,7 @@ void Libraries::Release(LIBRARYSET *pSet)
 	while(pSet->uCount > 0)
 	{
 		LIBRARY *pLibrary = pSet->pLibraries[--pSet->uCount];
-		if(--pLibrary->uProcesses == 0)
+		if(--pLibrary->uUsers == 0)
 		{
 			Serial->Log("Library %s is not used anymore", pLibrary->sName);
 			FreeLibrary(pLibrary);

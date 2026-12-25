@@ -4,7 +4,7 @@
 and do not need this page. [How it works](../Forms/Design.md) explains the design.
 
 A desktop is a console in graphics mode with the windows of several applications. An application is on the desktop of the application that started it.
-One that was started elsewhere, like by a service from `Startup.sh`, can get on it with `Desktop::Join()`. Forms applications do that by themselves.
+One that was started elsewhere, like by a service from `Startup.bat`, can get on it with `Desktop::Join()`. Forms applications do that by themselves.
 The kernel keeps the windows, puts them on the screen, and sends the events. The application draws its own windows, all of them.
 
 ## Example

@@ -1,0 +1,18 @@
+# See Tools/ApplicationBuilder/SourcesFile.cs for what can be here, and Common/Binutils/README.txt for where the files are from.
+source ..\..\Common\Binutils\Original\binutils\arlex.c
+source ..\..\Common\Binutils\Original\binutils\arparse.c
+source ..\..\Common\Binutils\Original\binutils\arsup.c
+source ..\..\Common\Binutils\Original\binutils\binemul.c
+source ..\..\Common\Binutils\Original\binutils\bucomm.c
+source ..\..\Common\Binutils\Original\binutils\emul_vanilla.c
+source ..\..\Common\Binutils\Original\binutils\filemode.c
+source ..\..\Common\Binutils\Original\binutils\not-ranlib.c
+source ..\..\Common\Binutils\Original\binutils\rename.c
+source ..\..\Common\Binutils\Original\binutils\version.c
+
+include ..\..\Common\Binutils\Config\binutils
+include ..\..\Common\Binutils\Original\binutils
+
+define HAVE_CONFIG_H
+define LOCALEDIR="/System"
+define bin_dummy_emulation=bin_vanilla_emulation

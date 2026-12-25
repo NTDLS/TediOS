@@ -190,7 +190,8 @@ if(Input.Create() && Process.StartWithInput(sPath, "", Input.Id()) == PROCESS_EX
 | `GetCurrentDirectory()` | The current directory. Empty if there is none |
 | `SetCurrentDirectory(sPath)` | Changes it, for this application only. A complete path |
 | `FullPath(sPath, sOut)` | Makes a complete path of one that can be relative to the current directory, with `.` and `..`. Does not look if it exists |
-| `FindApplication(sName, sOut)` | Finds an application like the shell: a path, or a name in the current directory and in the `PATH`. Adds `.BXE` |
+| `FindApplication(sName, sOut)` | Finds an application like the shell: a path, or a name in the current directory and in the `PATH`. Adds `.BXE`. `x86_64-elf-ld.exe` finds `ld`, see [Batch files](../Guide/BatchFiles.md#different-from-windows) |
+| `FindBatchFile(sName, sOut)` | The same for a [batch file](../Guide/BatchFiles.md). Only the shell can run it |
 | `FindInstalledApplication(sName, sOut)` | The same, and then next to this application: for one that comes with TediOS |
 | `FindSystemFile(sName, sOut)` | A file or directory that comes with TediOS, like `System\Icons`: on the disk of this application, or else on `C:`, the CD or `X:` |
 
@@ -203,8 +204,9 @@ if(Input.Create() && Process.StartWithInput(sPath, "", Input.Id()) == PROCESS_EX
 | Function | What it does |
 |---|---|
 | `GetEnv(sName, sOut, uMaxSize)` | The value. `false` if there is no such variable |
+| `GetEnv(sName)` | The same, of any length, for `free()`. `NULL` if there is none |
 | `SetEnv(sName, sValue)` | Sets it, and an empty value removes it. `false` if the name is not valid, or there is no room |
 | `GetEnvAt(uIndex, sOut, uMaxSize)` | `NAME=value` of each, from 0. `false` after the last |
+| `GetEnvAt(uIndex)` | The same, of any length, for `free()`. `NULL` after the last |
 
-Names are letters, digits and `_`, up to `ENV_MAX_NAME` (32) with the 0. Capitals do not matter. All together can be `ENV_MAX_SIZE` (2048)
-characters. An application has its own copy: changes are only seen by applications that it starts afterwards.
+Names are letters, digits and `_`, up to `ENV_MAX_NAME` (32) with the 0. Capitals do not matter. All together can be `ENV_MAX_SIZE` (32 KB). An application has its own copy: changes are only seen by applications that it starts afterwards.

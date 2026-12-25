@@ -15,7 +15,7 @@
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
 
-#include "Libraries.h"
+#include "Images.h"
 #include "Scheduler.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -37,14 +37,13 @@ typedef struct _tag_Process {
 	uintptr_t uHeapEnd;
 	uintptr_t uStackStart;				//The lowest address of the stack of the first thread, see Paging_GrowStack().
 	uint uWindowBytes;			//Of the pixels of its windows, see Desktops.cpp.
-	uint uImageBytes;					//Of the application, without its libraries.
-	uintptr_t uEntry;
-	LIBRARYSET Libraries;				//That it uses.
+	APPLICATIONIMAGE *pImage;			//The application, with its libraries. NULL for the kernel.
 	char sFailedLibrary[LIBRARY_NAME_SIZE];	//See SYS_LIBRARY_GETFAILED.
 	char sPath[APPLICATION_MAX_PATH];
 	char *sArguments;					//Allocated.
 	char sDirectory[APPLICATION_MAX_PATH];	//A process starts in the directory of the one that started it.
-	char sEnvironment[ENV_MAX_SIZE];	//"NAME=value" with a null after each, and an empty one at the end.
+	char *sEnvironment;					//Allocated: "NAME=value" with a null after each, and an empty one at the end. NULL without variables.
+	uint uEnvironment;					//Its bytes.
 	uint uResult;						//PROCESSRESULT, once it ended.
 	int iExitCode;
 	volatile bool bExited;
@@ -103,9 +102,9 @@ void WakeAddress(uintptr_t uAddress);
 uint GetProcessArguments(char *sOut, uint uMaxSize);	//Returns the length of all of them.
 
 //The environment variables of the process, see SYS_ENV_GET.
-bool GetProcessEnv(const char *sName, char *sOut, uint uMaxSize);
+uint GetProcessEnv(const char *sName, char *sOut, uint uMaxSize);
 bool SetProcessEnv(const char *sName, const char *sValue);
-bool EnumProcessEnv(uint uIndex, char *sOut, uint uMaxSize);
+uint EnumProcessEnv(uint uIndex, char *sOut, uint uMaxSize);
 
 //The file that the process was loaded from.
 void GetProcessPath(char *sOut, uint uMaxSize);

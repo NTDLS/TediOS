@@ -29,6 +29,7 @@ typedef struct _tag_Pipe {
 	WAITQUEUE Changed;
 	uint uFirst;			//In Text, which starts again at its end.
 	uint uCount;
+	char cLast;				//The last character that was written.
 	struct _tag_Pipe *pNext;
 	char Text[PIPE_SIZE];
 } PIPE;
@@ -58,6 +59,7 @@ namespace Pipes {
 	//For the process at the other end:
 	PIPE *Current(void);						//NULL if its text goes to the screen.
 	void Write(PIPE *pPipe, const char *pText, uint uBytes);
+	bool IsLineStart(PIPE *pPipe);				//What is written next is at the start of a line.
 	uint GetInput(void *pOut, uint uBytes);		//See SYS_PIPE_GETINPUT.
 	uint GetState(void);						//PIPESTATE_*
 

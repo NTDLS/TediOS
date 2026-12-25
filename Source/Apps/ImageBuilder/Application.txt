@@ -1,0 +1,3 @@
+# See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+source ..\ApplicationBuilder\Source\Files.cpp
+source ..\ApplicationBuilder\Source\Strings.cpp

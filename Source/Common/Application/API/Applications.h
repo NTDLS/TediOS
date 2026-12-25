@@ -43,8 +43,9 @@ bool SetCurrentDirectory(const char *sPath);	//Must be a complete path of a dire
 //Environment variables, like PATH. An application starts with a copy of those of the application that started it, changes only
 //	change its own copy. Names are letters, digits and _, and are not case sensitive. An empty value removes it.
 bool GetEnv(const char *sName, char *sOut, uint uMaxSize);	//False if there is no such variable.
+char *GetEnv(const char *sName);							//The same, for free(). NULL if there is none, or not enough memory.
 bool SetEnv(const char *sName, const char *sValue);			//False if the name is not valid, or there is no room.
-bool GetEnvAt(uint uIndex, char *sOut, uint uMaxSize);		//"NAME=value" of each, by index. False after the last.
+char *GetEnvAt(uint uIndex);								//"NAME=value" of each, by index, for free(). NULL after the last, or without memory.
 
 //The arguments of an application are one text, of any length up to PROCESS_MAX_ARGUMENTS. Words are separated by spaces or tabs. A word in double quotes
 //	can contain spaces, and "" in there is one quote: "say ""hi""" is the word say "hi".
@@ -66,7 +67,11 @@ bool GetFileArgument(char *sOut);
 
 //Finds an application: sName as a path, or the name in the current directory and then in each directory of PATH, separated by
 //	";". APPLICATION_EXTENSION (".BXE") is added if the name has no extension. sOut must have room for APPLICATION_MAX_PATH characters.
+//	The name of an application of Windows, like "C:\Tools\nasm.exe", is that of the same application here: "nasm".
 bool FindApplication(const char *sName, char *sOut);
+
+//The same for a batch file, which the shell runs. BATCH_EXTENSION (".BAT") is added if the name has no extension.
+bool FindBatchFile(const char *sName, char *sOut);
 
 //Finds a file or directory that comes with TediOS, like "System\Icons": next to the directory of this application ("D:\Apps\EDIT.BXE"
 //	gives "D:\System\Icons"), or else on C:, the CD or the boot disk. sOut must have room for APPLICATION_MAX_PATH characters.

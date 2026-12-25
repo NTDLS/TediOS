@@ -3,6 +3,11 @@
 The assembler `as` and the linker `ld` of [GNU binutils](https://www.gnu.org/software/binutils/) 2.45, the same version that builds TediOS on the PC. They make
 applications inside of TediOS, from assembly and from the object files of the compilers, [`tcc`](TinyCC.md) and [`gcc`](GCC.md).
 
+There are also `ar` for archives like `libx.a` (`ar rcs libx.a a.o b.o`), `strip`, which removes the names of functions and the debug information from a file, and `objcopy`,
+which changes object files or takes the bytes out of them (`objcopy -O binary a.elf a.bin`).
+
+For assembly in the syntax of Intel there is [NASM](Nasm.md).
+
 ## An application in assembly
 
 `hello.s`, with the functions of [Newlib](Newlib.md):
@@ -29,7 +34,7 @@ hello
 
 - `call printf` finds a function of a library too. `call *printf@GOTPCREL(%rip)` is what the C++ compiler makes: it saves a jump, by reading the address from
   the [table](../Kernel/Libraries.md) itself.
-- This is the syntax of GNU, where the source comes first: `movq from, to`. `.intel_syntax noprefix` at the start changes that. It is not the syntax of NASM.
+- This is the syntax of GNU, where the source comes first: `movq from, to`. `.intel_syntax noprefix` at the start changes that. [NASM](Nasm.md) has another one.
 
 ## The files for linking
 
@@ -62,6 +67,7 @@ another way, with the same meaning. `as` decides that at the end of a block of i
 | `Common/Binutils/Include` | Headers that its `make` would make |
 | `Common/Binutils/Config` | What its `configure` found |
 | `Apps/As`, `Apps/Ld` | The applications. `Original` came with binutils. `Source` has what `configure` and `make` made |
+| `Apps/Ar`, `Apps/Strip`, `Apps/Objcopy` | Only the lists of their files, which are in `Common/Binutils/Original/binutils` |
 
 `README.txt` in `Common/Binutils` says what was changed, and how to update it. An application that uses the library names both in its `Build.bat`:
 `Binutils Newlib`.
@@ -70,6 +76,6 @@ another way, with the same meaning. `as` decides that at the end of a block of i
 
 - Plugins, `zstd` and the CTF debug format.
 - `--error-handling-script` of `ld`, which starts another process.
-- The other applications of binutils, like `objdump` and `readelf`. [`tcc -ar`](TinyCC.md) makes archives.
+- The other applications of binutils, like `objdump` and `readelf`.
 
 The license is GPL 3, see `Source/Common/Binutils/Original/COPYING3`. It does not apply to what `as` and `ld` make.

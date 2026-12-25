@@ -13,6 +13,7 @@
 
 #include "Pipeline.h"
 #include "CommandShell.h"
+#include "BatchFile.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -53,43 +54,24 @@ Pipeline::~Pipeline(void)
 
 static bool FailMemory(void)
 {
-	printf("\nThere is not enough memory for the command.");
+	StartLine();
+	printf("There is not enough memory for the command.");
 	return false;
 }
 
-bool Pipeline::IsNeeded(const char *sLine)
-{
-	bool bQuotes = false;
-	for(; *sLine; sLine++)
-	{
-		bQuotes = (*sLine == '"') ? !bQuotes : bQuotes;
-		if(!bQuotes && (*sLine == '|' || *sLine == '<' || *sLine == '>'))
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//Replaces the variables in the command, and finds what runs it. Does nothing yet, so that an error in one stage stops all of them.
+//Finds what runs the command. Does nothing yet, so that an error in one stage stops all of them.
 bool Pipeline::AddStage(const char *sText)
 {
-	if(this->uStages == PIPELINE_STAGES)
-	{
-		printf("\nAt most %u commands can be connected.", PIPELINE_STAGES);
-		return false;
-	}
 	STAGE *pStage = &this->Stages[this->uStages];
-	pStage->sCommand = CommandShell::ExpandVariables(sText);
+	pStage->sCommand = DuplicateText(sText);
 	if(!pStage->sCommand)
 	{
 		return FailMemory();
 	}
 	if(Trim(pStage->sCommand) == 0)
 	{
-		printf("\nThere is no command %s.", this->uStages ? "after the |" : "for that");
+		StartLine();
+		printf("There is no command %s.", this->uStages ? "after the |" : "for that");
 		return false;
 	}
 	this->uStages++;
@@ -100,7 +82,9 @@ bool Pipeline::Prepare(STAGE *pStage)
 {
 	pStage->uResult = PROCESS_EXITED;
 	pStage->iExitCode = 0;
-	pStage->bShell = CommandShell::IsShellCommand(pStage->sCommand);
+	const bool bApplication = !CommandShell::IsShellCommand(pStage->sCommand) && this->pFiles->FindInCommand(pStage->sCommand, pStage->sPath, &pStage->sArguments);
+	char sBatch[APPLICATION_MAX_PATH];
+	pStage->bShell = !bApplication && (CommandShell::IsShellCommand(pStage->sCommand) || CommandShell::FindBatchFile(pStage->sCommand, sBatch, NULL));
 	if(pStage->bShell)
 	{
 		const uint uSize = strlen(RAW_COMMAND) + strlen(pStage->sCommand) + 1;
@@ -116,137 +100,60 @@ bool Pipeline::Prepare(STAGE *pStage)
 		strcpy(pStage->sPath, GetApplicationPath());
 		return true;
 	}
-	if(!this->pFiles->FindInCommand(pStage->sCommand, pStage->sPath, &pStage->sArguments))
+	if(!bApplication)
 	{
-		printf(" - [%s] is an unknown command.", pStage->sCommand);
+		StartResult(" - ");
+		printf("[%s] is an unknown command.", pStage->sCommand);
 		return false;
 	}
 	return true;
 }
 
-//The name after "<" or ">", which can be between quotes.
-bool Pipeline::ReadFileName(const char **ppPos, char *sOut)
+//The name after "<" or ">". Nothing if there is none.
+bool Pipeline::SetFileName(const char *sName, char *sOut)
 {
-	const char *sPos = *ppPos;
-	char *sWord = (char *)malloc(strlen(sPos) + 1);
-	if(!sWord)
-	{
-		return FailMemory();
-	}
-	bool bQuotes = false;
-	uint uLength = 0;
-	while(*sPos == ' ' || *sPos == '\t')
-	{
-		sPos++;
-	}
-	while(*sPos && (bQuotes || !(*sPos == ' ' || *sPos == '\t' || *sPos == '|' || *sPos == '<' || *sPos == '>')))
-	{
-		if(*sPos == '"')
-		{
-			bQuotes = !bQuotes;
-		}
-		else{
-			sWord[uLength++] = *sPos;
-		}
-		sPos++;
-	}
-	sWord[uLength] = '\0';
-	*ppPos = sPos;
-	char *sName = CommandShell::ExpandVariables(sWord);
-	free(sWord);
+	sOut[0] = '\0';
 	if(!sName)
 	{
+		return true;
+	}
+	char *sPlain = DuplicateText(sName);
+	if(!sPlain)
+	{
 		return FailMemory();
 	}
-	const bool bName = sName[0] != '\0';
-	const bool bGood = bName && FullPath(sName, sOut);
-	free(sName);
+	Variables::Unquote(sPlain);
+	const bool bName = sPlain[0] != '\0';
+	const bool bGood = bName && FullPath(sPlain, sOut);
+	free(sPlain);
 	if(!bGood)
 	{
-		printf(bName ? "\nThe path is too long." : "\nThe name of a file is missing.");
+		StartLine();
+		printf(bName ? "The path is too long." : "The name of a file is missing.");
 	}
 	return bGood;
 }
 
-//Splits the line before the variables are replaced, so that their values can not add a "|" or a ">".
-bool Pipeline::Parse(const char *sLine)
+bool Pipeline::Set(char *const *psTexts, uint uTexts, const char *sInputName, const char *sOutputName, bool bAppend)
 {
-	char *sText = (char *)malloc(strlen(sLine) + 1);
-	if(!sText)
+	if(!this->SetFileName(sInputName, this->sInput) || !this->SetFileName(sOutputName, this->sOutput))
 	{
-		return FailMemory();
+		return false;
 	}
-	const bool bGood = this->ParseText(sLine, sText);
-	free(sText);
-	return bGood;
-}
-
-//sText has room for the whole line, one stage after the other is put together in it.
-bool Pipeline::ParseText(const char *sLine, char *sText)
-{
-	uint uLength = 0;
-	bool bQuotes = false;
-	for(;;)
+	this->bAppend = bAppend;
+	if(strcmpi(this->sOutput + LastIndexOf(this->sOutput, '\\') + 1, NO_FILE) == 0)
 	{
-		const char cChar = *sLine;
-		if(!cChar || (cChar == '|' && !bQuotes))
+		this->bDiscard = true;
+		this->sOutput[0] = '\0';
+	}
+	for(uint uText = 0; uText < uTexts; uText++)
+	{
+		if(!this->AddStage(psTexts[uText]))
 		{
-			sText[uLength] = '\0';
-			if(!this->AddStage(sText))
-			{
-				return false;
-			}
-			if(!cChar)
-			{
-				return true;
-			}
-			if(this->sOutput[0] || this->bDiscard)
-			{
-				printf("\nOnly the last command can have a >.");
-				return false;
-			}
-			uLength = 0;
-			sLine++;
-		}
-		else if(cChar == '<' && !bQuotes)
-		{
-			sLine++;
-			if(this->uStages || this->sInput[0])
-			{
-				printf("\nOnly the first command can have a <, and only one.");
-				return false;
-			}
-			if(!this->ReadFileName(&sLine, this->sInput))
-			{
-				return false;
-			}
-		}
-		else if(cChar == '>' && !bQuotes)
-		{
-			sLine++;
-			if(this->sOutput[0] || this->bDiscard)
-			{
-				printf("\nThe text can only go to one file.");
-				return false;
-			}
-			this->bAppend = *sLine == '>';
-			sLine += this->bAppend ? 1 : 0;
-			if(!this->ReadFileName(&sLine, this->sOutput))
-			{
-				return false;
-			}
-			if(strcmpi(this->sOutput + LastIndexOf(this->sOutput, '\\') + 1, NO_FILE) == 0)
-			{
-				this->bDiscard = true;
-				this->sOutput[0] = '\0';
-			}
-		}
-		else{
-			bQuotes = (cChar == '"') ? !bQuotes : bQuotes;
-			sText[uLength++] = cChar;
-			sLine++;
+			return false;
 		}
 	}
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -261,18 +168,15 @@ bool Pipeline::CheckOutput(void)
 	}
 	if(!Output.Open(this->sOutput, FILE_WRITE | FILE_CREATE))
 	{
-		printf("\n%s: %s", FileSystem::LastErrorText(), this->sOutput);
+		StartLine();
+		printf("%s: %s", FileSystem::LastErrorText(), this->sOutput);
 		return false;
 	}
 	return true;
 }
 
-/*
-	The next text of a stage. 0 at the end, or when CTRL+C came or the process is gone.
-	A command of the shell begins with the end of the line that it was typed on, or with a space, and leaves the end of its last line to the
-		prompt. In a file or for another application, neither belongs there.
-*/
-static uint ReadStage(STAGE *pStage, char *pOut, char *pLast)
+//The next text of a stage. 0 at the end, or when CTRL+C came or the process is gone.
+static uint ReadStage(STAGE *pStage, char *pOut)
 {
 	for(;;)
 	{
@@ -285,28 +189,7 @@ static uint ReadStage(STAGE *pStage, char *pOut, char *pLast)
 			}
 			return 0;
 		}
-		if(uGot == 0 && pStage->bShell && *pLast && *pLast != '\n')
-		{
-			*pLast = pOut[0] = '\n';
-			return 1;
-		}
-		if(uGot == 0 || uGot == PIPE_ERROR)
-		{
-			return 0;
-		}
-		if(pStage->bShell && !*pLast && (pOut[0] == '\n' || pOut[0] == ' '))
-		{
-			*pLast = '\n';
-			memmove(pOut, pOut + 1, uGot - 1);
-			if(uGot == 1)
-			{
-				continue;
-			}
-			*pLast = pOut[uGot - 2];
-			return uGot - 1;
-		}
-		*pLast = pOut[uGot - 1];
-		return uGot;
+		return (uGot == PIPE_ERROR) ? 0 : uGot;
 	}
 }
 
@@ -315,9 +198,8 @@ static int Carry(void *pArgument)
 {
 	CARRIER *pCarrier = (CARRIER *)pArgument;
 	char Part[PART_SIZE];
-	char cLast = '\0';
 	uint uGot;
-	while((uGot = pCarrier->pFrom ? ReadStage(pCarrier->pFrom, Part, &cLast) : pCarrier->pFile->Read(Part, sizeof(Part))) != 0)
+	while((uGot = pCarrier->pFrom ? ReadStage(pCarrier->pFrom, Part) : pCarrier->pFile->Read(Part, sizeof(Part))) != 0)
 	{
 		if(uGot == FILE_ERROR || !pCarrier->pTo->Write(Part, uGot))
 		{
@@ -341,11 +223,10 @@ void Pipeline::SaveOutput(STAGE *pStage)
 {
 	const uint uMode = FILE_WRITE | FILE_CREATE | (this->bAppend ? FILE_APPEND : FILE_TRUNCATE);
 	char Part[PART_SIZE];
-	char cLast = '\0';
 	File Output;
 	uint uGot;
 	bool bGood = true;
-	while(bGood && (uGot = ReadStage(pStage, Part, &cLast)) != 0)
+	while(bGood && (uGot = ReadStage(pStage, Part)) != 0)
 	{
 		bGood = this->bDiscard || ((Output.IsOpen() || Output.Open(this->sOutput, uMode)) && Output.Write(Part, uGot) == uGot);
 	}
@@ -355,7 +236,8 @@ void Pipeline::SaveOutput(STAGE *pStage)
 	}
 	if(!bGood)
 	{
-		printf("\n%s: %s", FileSystem::LastErrorText(), this->sOutput);
+		StartLine();
+		printf("%s: %s", FileSystem::LastErrorText(), this->sOutput);
 	}
 	pStage->uResult = pStage->Process.Close(&pStage->iExitCode);
 	if(!bGood)
@@ -443,11 +325,13 @@ void Pipeline::PrintResults(void)
 		const bool bHidden = bSave || uStage + 1 < this->uStages;
 		if(bHidden && pStage->uResult == PROCESS_CRASHED)
 		{
-			printf("\n%s has crashed.", pStage->sPath);
+			StartLine();
+			printf("%s has crashed.", pStage->sPath);
 		}
-		else if(bSave && uStage + 1 == this->uStages && pStage->bShell && pStage->uResult == PROCESS_EXITED && pStage->iExitCode)
+		else if(this->sOutput[0] && uStage + 1 == this->uStages && pStage->bShell && pStage->uResult == PROCESS_EXITED && pStage->iExitCode)
 		{
-			printf("\nThat did not work%s%s.", this->sOutput[0] ? ", the reason is in " : "", this->sOutput);
+			StartLine();
+			printf("That did not work, the reason is in %s.", this->sOutput);
 		}
 		//When the next stage did not read all of it, or after CTRL+C, it was still running.
 		else if(pStage->uResult != PROCESS_RUNNING && pStage->uResult != PROCESS_NOT_FOUND)
@@ -457,15 +341,16 @@ void Pipeline::PrintResults(void)
 	}
 }
 
-int Pipeline::Run(const char *sLine)
+int Pipeline::Run(char *const *psTexts, uint uTexts, const char *sInputName, const char *sOutputName, bool bAppend)
 {
-	if(!this->Parse(sLine))
+	if(!this->Set(psTexts, uTexts, sInputName, sOutputName, bAppend))
 	{
 		return EXIT_UNKNOWN;
 	}
 	if(this->sInput[0] && !this->InputFile.Open(this->sInput, FILE_READ))
 	{
-		printf("\n%s: %s", FileSystem::LastErrorText(), this->sInput);
+		StartLine();
+		printf("%s: %s", FileSystem::LastErrorText(), this->sInput);
 		return EXIT_FAILED;
 	}
 	if(!this->CheckOutput())

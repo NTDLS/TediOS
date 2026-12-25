@@ -294,7 +294,7 @@ These read files, or what another application prints: [Pipes and files](Shell.md
 | `netstress [seconds] [connections] \| /server` | Sends, receives and makes TCP connections to itself from many threads at once, checks everything that arrives, and displays how fast it was. `/server` waits on port 5201 for another system instead | [Networking](../Kernel/Networking.md#lanes) |
 | `procstress [seconds] [threads] [nowindows]` | Starts, kills and crashes processes from many threads at once, with pipes, consoles, Ctrl+C and windows, and checks that nothing is left over. On a desktop, `nowindows` leaves the windows out, which take the keys | [Testing the kernel](../Kernel/Extending.md#testing) |
 | `cpuinfo [/move irq cpu \| /shuffle seconds]` | Displays how busy the CPUs are, and which one gets the interrupts of which device. `/move` gives them to another CPU, and `/shuffle` moves all of them again and again, as a test | [Interrupts](../Kernel/Scheduler-Design.md) |
-| `iocache [/reload \| /on \| /off \| /sync]` | Displays and sets the write cache of the disks | [Write cache](../Kernel/DiskCache.md) |
+| `iocache [/reload \| /on \| /off \| /sync]` | Displays and sets the cache of the disks | [Disk cache](../Kernel/DiskCache.md) |
 | `sqlstress [seconds]` | Uses SQLite from many processes and threads at once, kills them, fuzzes it, and checks that nothing gets lost | [SQLite](../Libraries/SQLite.md#stress-tests) |
 | `datatest [file] [path]` | Tests the JSON, YAML and XML readers, `setjmp()`, the heap, and copying and deleting directories, or displays what is in a file | [The Text library](../Libraries/Text.md) |
 
@@ -381,6 +381,9 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `ld <objects> @\System\Development\Main.rsp -o <application>` | The GNU linker: makes an application from object files | [Binutils](../Libraries/Binutils.md#an-application-in-assembly) |
 | `tcc <file> -o <application>`, `tcc -run <file>` | A C compiler: makes an application, or runs a source at once | [TinyCC](../Libraries/TinyCC.md) |
 | `gcc <file> -o <application>`, `g++ <file> -o <application>` | The C and C++ compiler of GNU, with the C++ library | [GCC](../Libraries/GCC.md) |
+| `nasm -f elf64 <file> -o <object>` | The assembler for the syntax of Intel | [NASM](../Libraries/Nasm.md) |
+| `ar rcs <archive> <objects>`, `strip <file>`, `objcopy <from> <to>` | Work with object files and archives | [Binutils](../Libraries/Binutils.md) |
+| `applicationbuilder`, `imagebuilder` | Build TediOS. The [batch files](Building.md#in-tedios) of the source start them | A process on every CPU, reading ELF files, writing file systems |
 | `clibtest` | Tests the C library | [Newlib](../Libraries/Newlib.md): an application with a `main()`, files, regular expressions, C++ and threads |
 | `guestbook` | The guest book of the web server. Only `webserv` starts it | [A page made by an application](../Libraries/Web.md) |
 | `comrecv [name]` | Receives a file over a serial port | [Serial ports](../API/SerialPort.md), see the [protocol](../Protocols/Serial-Transfer.md) |
@@ -440,7 +443,7 @@ deleted and a new one, and the line breaks of files are never changed.
 
 ### scheduler
 
-Runs applications at the times in `AppData\Scheduler\Tasks.yaml`. [Startup.sh](Shell.md#startupsh) starts it in the background with
+Runs applications at the times in `AppData\Scheduler\Tasks.yaml`. [Startup.bat](Shell.md#startupbat) starts it in the background with
 `start scheduler`. The tasks that come with TediOS are examples, and off.
 
 ```yaml
@@ -485,7 +488,7 @@ sshserv password
 start sshserv
 ```
 
-To have it always, remove the `#` before `start sshserv` in [Startup.sh](Shell.md#startupsh). On the other system:
+To have it always, remove the `#` before `start sshserv` in [Startup.bat](Shell.md#startupbat). On the other system:
 
 | Command | What it does |
 |---|---|
@@ -563,7 +566,7 @@ In the source, `Source\Apps\SshServ\Source`:
 ### webserv
 
 Serves the files of a directory to browsers, until Ctrl+C. With `start webserv` it runs in the background, also from
-[Startup.sh](Shell.md#startupsh): there it comes with TediOS, behind a `#`. It waits for an address when the network is not ready yet.
+[Startup.bat](Shell.md#startupbat): there it comes with TediOS, behind a `#`. It waits for an address when the network is not ready yet.
 
 The site is in `AppData\WebServ\Site`, and the settings are in `AppData\WebServ\Settings.yaml`. They are read at the start: end it with
 `kill` and start it again after a change. Changed files of the site appear at once.

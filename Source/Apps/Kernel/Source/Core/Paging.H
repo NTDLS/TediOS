@@ -70,16 +70,13 @@ bool Paging_Install(BootStatusMsg bootStatusMsg);
 PAGEENTRY *Paging_KernelSpace(void);	//For the kernel threads.
 
 //Creates the address space of a new process, with zeroed memory for the stack. The heap starts out empty. Returns NULL if there is not
-//	enough memory. uBytes is what Paging_MapApplication() and Paging_MapLibrary() will take.
+//	enough memory. uBytes is what Paging_MapImage() will take, without the shared ones.
 PAGEENTRY *Paging_CreateSpace(uint uBytes);
 
-//Adds the application, with the first uDataBytes of its memory in pMemory, and zeros up to uMemoryBytes. The process can not write to the first
-//	uSharedBytes. The pages of pMemory belong to the address space then, unless this returns false: there is not enough memory.
-bool Paging_MapApplication(PAGEENTRY *pSpace, byte *pMemory, uint uSharedBytes, uint uDataBytes, uint uMemoryBytes);
-
-//Adds a library. The first uSharedBytes of pMemory are used as they are. The process gets a copy of the rest up to uDataBytes, and zeros
-//	up to uMemoryBytes. All pages of pMemory must stay until the address space is gone. False if there is not enough memory.
-bool Paging_MapLibrary(PAGEENTRY *pSpace, uintptr_t uAddress, const byte *pMemory, uint uSharedBytes, uint uDataBytes, uint uMemoryBytes);
+//Adds an application or a library. The first uSharedBytes of pMemory are used as they are, and the process can not write to them. It gets a copy of the
+//	rest up to uDataBytes, and zeros up to uMemoryBytes. All pages of pMemory must stay until the address space is gone. False if there is not enough
+//	memory.
+bool Paging_MapImage(PAGEENTRY *pSpace, uintptr_t uAddress, const byte *pMemory, uint uSharedBytes, uint uDataBytes, uint uMemoryBytes);
 
 //Frees an address space and all memory in it. It must not be the one in use.
 void Paging_FreeSpace(PAGEENTRY *pSpace);

@@ -29,7 +29,8 @@ Everything about the kernel can be skipped when writing an application.
 | [Your first app](FirstApp.md) | Step by step: an application with a form, and one for the command line |
 | [Programming for TediOS](Programming.md) | What every application has to know: the compiler, memory, limits, paths |
 | [Code style](CodeStyle.md) | Names, files and comments |
-| [The shell](Shell.md) | All commands, variables, `Startup.sh` |
+| [The shell](Shell.md) | All commands, variables, `Startup.bat` |
+| [Batch files](BatchFiles.md) | `.bat` files: `if`, `for`, `call`, and what is different from Windows |
 | [Setting up the network](Network.md) | A fixed address, the gateway and the DNS servers |
 | [Desktop](Desktop.md) | The desktop, its shortcuts and its menu |
 | [Applications](Applications.md) | Every application that comes with TediOS, and what its source displays |
@@ -113,5 +114,5 @@ Everything about the kernel can be skipped when writing an application.
 
 ## License
 
-MIT, see the file `LICENSE`. Code from others has its own license, in its directory. That of [`as`, `ld`](../Libraries/Binutils.md) and [GCC](../Libraries/GCC.md) is GPL 3, that of
-[`tcc`](../Libraries/TinyCC.md) is LGPL 2.1.
+MIT, see the file `LICENSE`. Code from others has its own license, in its directory. That of [`as`, `ld`, `ar`, `strip`, `objcopy`](../Libraries/Binutils.md) and [GCC](../Libraries/GCC.md) is GPL 3, that of
+[`tcc`](../Libraries/TinyCC.md) is LGPL 2.1, and that of [`nasm`](../Libraries/Nasm.md) is BSD.

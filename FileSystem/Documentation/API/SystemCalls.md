@@ -279,9 +279,9 @@ Like PATH. Each process has its own, and starts with a copy of those of the proc
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 114 | `SYS_ENV_GET` | `(const char *sName, char *sOut, uint uMaxSize)` -> bool, false if there is no such variable |
+| 114 | `SYS_ENV_GET` | `(const char *sName, char *sOut, uint uMaxSize)` -> the length of the value, also if it did not fit. 0 if there is no such variable. With `uMaxSize` 0, `sOut` is not used |
 | 115 | `SYS_ENV_SET` | `(const char *sName, const char *sValue)` -> bool, an empty value removes it. False if the name is not valid (letters, digits and _) or there is no room. |
-| 116 | `SYS_ENV_ENUM` | `(uint uIndex, char *sOut, uint uMaxSize)` -> bool, "NAME=value" of each, false after the last |
+| 116 | `SYS_ENV_ENUM` | `(uint uIndex, char *sOut, uint uMaxSize)` -> the same for "NAME=value" of each, 0 after the last |
 
 ### Network
 

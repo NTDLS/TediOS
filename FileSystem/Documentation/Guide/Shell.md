@@ -90,8 +90,9 @@ unless it is in front: then it stays until Alt+F1. The log has the text, also wh
 | `set NAME=value` | Sets one. `set NAME=` removes it |
 | `path` | Displays the `PATH` |
 | `path C:\Tools;%PATH%` | Adds a directory to it. `path ;` clears it |
+| `where <name>` | Displays which application or batch file a name would start |
 
-`%NAME%` in a line is replaced by the value, and `%%` is a `%`. An application gets a copy of the variables of the application that started it.
+`%NAME%` in a line is replaced by the value. An application gets a copy of the variables of the application that started it.
 What it changes does not come back.
 
 ## The system
@@ -117,17 +118,17 @@ For tests: `@crash` and `@crash2` crash the shell, `prints` prints a lot, and `@
 | Ctrl+V, Shift+Insert | Types what is in [the clipboard](../API/Clipboard.md). Several lines run one after the other |
 | Alt+F1 | Goes to the first shell, from any console |
 
-## Startup.sh
+## Startup.bat
 
-When the shell starts, it runs the commands in `System\Startup.sh` of the disk that TediOS started from (the CD, the USB stick or the
-hard disk), one for each line. Lines that start with `#` are skipped,
-and so are those with `REM` or `::`. This is what comes with TediOS:
+When the shell starts, it runs the commands in `System\Startup.bat` of the disk that TediOS started from (the CD, the USB stick or the
+hard disk). It is a [batch file](BatchFiles.md). This is what comes with TediOS:
 
-```sh
-# Commands that run when TediOS starts. Remove the # from a line to use it.
-path C:\Tools;%PATH%
-#start webserv
-#start sshserv
+```bat
+@ECHO OFF
+REM Commands that run when TediOS starts. Remove the REM from a line to use it.
+PATH C:\Tools;%PATH%
+REM start webserv
+REM start sshserv
 install /StartIfNotInstalled
 start scheduler
 desktop
@@ -147,19 +148,20 @@ and the `PATH` is `C:\Apps;D:\Apps;X:\Apps`. The shell in *Cmd* does not run it 
 `shell /C <command>` runs one command and ends, with the exit code of the application. It is 127 for an unknown command, and 126 if the application
 could not be started or crashed. `sshserv` uses this.
 
-There are no scripts otherwise: no `if`, no `goto`, and another `.sh` file can not be started.
+Everything else about `.bat` files is in [Batch files](BatchFiles.md).
 
 ## In the source
 
-`Source\Apps\Shell\Source`. `CommandShell.cpp` has the commands, `FileCommands.cpp` those for files, and `Pipeline.cpp` does `|`, `<` and `>`.
+`Source\Apps\Shell\Source`. `CommandShell.cpp` has the commands, `FileCommands.cpp` those for files, and `Pipeline.cpp` does `|`, `<` and `>`. `Command.cpp`,
+`Statements.cpp` and `BatchFile.cpp` are for [batch files](BatchFiles.md#in-the-source).
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `STARTUP_FILE` | `System\Startup.sh` | What runs at the start, on the disk that TediOS started from or else on `C:` |
+| `STARTUP_FILE` | `System\Startup.bat` | What runs at the start, on the disk that TediOS started from or else on `C:` |
 | `NO_STARTUP_FILE` | `NOSTARTUP` | The argument that leaves it out |
 | `ONE_COMMAND` | `/C ` | The argument to run one command |
 | `DEFAULT_PATH` | `C:\Apps;D:\Apps;X:\Apps` | The `PATH` before the startup file |
 | `DIR_ENTRIES_PER_CALL` | 16 | How many files `dir` asks for at once |
 | `COPY_BUFFER_SIZE` | 32768 | How much `copy` reads at once |
 
-To add a command, add it to `CommandShell::Execute()` and to `DisplayHelp()`. An application of its own is nearly always better.
+To add a command, add it to `CommandShell::ExecuteCommand()`, `IsShellCommand()` and `DisplayHelp()`. An application of its own is nearly always better.

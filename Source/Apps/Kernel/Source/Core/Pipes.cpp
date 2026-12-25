@@ -207,6 +207,7 @@ PIPE *Pipes::Current(void)
 void Pipes::Write(PIPE *pPipe, const char *pText, uint uBytes)
 {
 	MutexGuard Guard(&gPipesLock);
+	pPipe->cLast = uBytes ? pText[uBytes - 1] : pPipe->cLast;
 	while(uBytes && pPipe->uReaderId)
 	{
 		const uint uSeen = pPipe->Changed.uGeneration;
@@ -230,6 +231,11 @@ void Pipes::Write(PIPE *pPipe, const char *pText, uint uBytes)
 		uBytes -= uPart;
 		Scheduler::WakeAll(&pPipe->Changed);
 	}
+}
+
+bool Pipes::IsLineStart(PIPE *pPipe)
+{
+	return pPipe->cLast == '\0' || pPipe->cLast == '\n';
 }
 
 uint Pipes::GetState(void)

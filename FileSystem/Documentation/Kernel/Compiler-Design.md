@@ -1,6 +1,6 @@
 # A C and C++ compiler in TediOS: design
 
-**Steps 1 to 4 are done: [newlib](../Libraries/Newlib.md), [`as` and `ld`](../Libraries/Binutils.md), [`tcc`](../Libraries/TinyCC.md), and [`gcc` and `g++`](../Libraries/GCC.md).** The rest is not built yet. This is what was found out about compilers that could run inside of TediOS, and the plan that follows from it. The
+**Steps 1 to 5 are done: [newlib](../Libraries/Newlib.md), [`as` and `ld`](../Libraries/Binutils.md), [`tcc`](../Libraries/TinyCC.md), [`gcc` and `g++`](../Libraries/GCC.md), and TediOS [builds itself](../Guide/Building.md#in-tedios).** This is what was found out about compilers that could run inside of TediOS, and the plan that follows from it. The
 measurements are of 2026-12-24.
 
 ## The short answer
@@ -50,7 +50,9 @@ Each part is one process that reads files and writes a file. Only the small `gcc
 | Longer arguments | They were 512 bytes at most, without a `"`. `ld` for an application of TediOS gets several KB | Done: up to 1 MB, and `""` in quotes is a `"`, see [Applications](../API/Applications.md#arguments) |
 | The C++ library, for GCC itself | GCC uses parts of `libstdc++` | Built together with GCC, and linked into it |
 | GMP, MPFR and MPC | GCC calculates constants with them | Plain C. Built with newlib too |
-| NASM | A few files of the kernel | Plain C, BSD license |
+| NASM | A few files of the kernel | Done: [`nasm`](../Libraries/Nasm.md) |
+| Batch files | The build on Windows is made of them, and stays as it is | Done: the [shell runs them](../Guide/BatchFiles.md) |
+| Starting large applications quickly | `cc1plus` has 44 MB, and runs once for each file | Done: applications [stay in memory](Libraries.md), and so does [what was read](DiskCache.md) |
 
 ## The steps
 
@@ -62,7 +64,8 @@ Each step is useful by itself, and can be tested before the next one.
 3. **Done: [TinyCC](../Libraries/TinyCC.md)** as `tcc`: C in TediOS. It compiles itself and SQLite. It found that functions with the attribute `destructor` never ran.
 4. **Done: [GCC](../Libraries/GCC.md)** as `gcc` and `g++`, with the C++ library and exceptions. It is built from source with everything else. It has its own command, not a
    `cc` of TediOS. The object files of the kernel are the same as those of the PC, byte for byte.
-5. **A build application** that does what `ApplicationBuilder` does for a directory, on all CPUs. Then TediOS builds its applications, its libraries and its kernel.
+5. **Done: [`applicationbuilder` and `imagebuilder`](../Guide/Building.md#in-tedios)**, which do what the tools for Windows do, on all CPUs. TediOS builds its kernel, applications,
+   libraries and images from the same batch files.
 6. Later, if wanted: the compiler in an editor, and `gdb` or something like it.
 
 ## Decisions

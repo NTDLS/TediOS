@@ -26,6 +26,7 @@
 #define SFS_NO_CHANNEL			0xFFFD			//SFSENUMDISK.uChannel of a disk that was taken out. The next one takes its place.
 
 #define SFS_NO_BLOCK			0xFFFFFFFFu	//Nothing is cached.
+#define SFS_KNOWN_NAMES			4096		//See SFSKNOWNNAME, a power of 2.
 #define SFS_CACHE_BLOCKS		32			//Blocks of directories and of the map that stay in memory, at most 256 KB.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -60,6 +61,15 @@ typedef struct _tag_Entry_Location {
 	uint uBlock;	//Block of the directory that contains the entry.
 	uint uIndex;	//Index of the entry in that block.
 } SFSLOCATION, *LPSFSLOCATION;
+
+//Where a name was found, or that it is not there, so that FindEntry() does not have to go through the directory each time. A compiler looks for each
+//	header in several directories, and most of them do not have it.
+typedef struct _tag_Known_Name {
+	SFSENUMDISK *pDisk;			//NULL if there is nothing in it.
+	uint uDirectory;			//Its first block.
+	SFSLOCATION Location;		//uBlock is 0 if the directory does not have the name.
+	char sName[FILE_MAX_NAME];
+} SFSKNOWNNAME;
 
 typedef struct _tag_File_Lock {
 	ui64 uStart;
@@ -193,6 +203,9 @@ private:
 	bool WriteEntry(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, const INDEXENTRY *pEntry);
 	bool ReadEntry(SFSENUMDISK *pDisk, SFSLOCATION *pLocation, INDEXENTRY *pOut);
 	bool FindEntry(SFSENUMDISK *pDisk, uint uDirectory, const char *sName, SFSLOCATION *pLocation, INDEXENTRY *pOut);
+	SFSKNOWNNAME *KnownName(SFSENUMDISK *pDisk, uint uDirectory, const char *sName);
+	bool IsKnown(const SFSKNOWNNAME *pKnown, SFSENUMDISK *pDisk, uint uDirectory, const char *sName);
+	void ForgetNames(SFSENUMDISK *pDisk);
 	bool AddEntry(SFSENUMDISK *pDisk, uint uDirectory, const INDEXENTRY *pEntry, SFSLOCATION *pLocation);
 	bool FindParent(const char *sPath, SFSENUMDISK **pDisk, uint *uDirectory, char *sName, uint uAvoidDirectory = SFS_NO_BLOCK);
 	bool FindPath(const char *sPath, SFSENUMDISK **pDisk, SFSLOCATION *pLocation, INDEXENTRY *pOut);
@@ -227,6 +240,7 @@ private:
 	SFSENUMDISK *pDirectoryDisk;	//Where it came from, or NULL.
 	uint uDirectoryBlock;
 
+	SFSKNOWNNAME *pNames;		//SFS_KNOWN_NAMES of them, each name has one place where it can be. NULL if there was no memory.
 	SFSCACHEDBLOCK Cache[SFS_CACHE_BLOCKS];
 	uint uCacheUses;			//Counts up, for uLastUsed.
 };

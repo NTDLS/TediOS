@@ -401,6 +401,26 @@ bool GetEnv(const char *sName, char *sOut, uint uMaxSize)
 	return SysCall(SYS_ENV_GET, (uintptr_t)sName, (uintptr_t)sOut, uMaxSize) != 0;
 }
 
+char *GetEnv(const char *sName)
+{
+	//Another thread can change it in between.
+	uint uSize = 0;
+	uint uLength = SysCall(SYS_ENV_GET, (uintptr_t)sName, 0, 0);
+	char *sValue = NULL;
+	while(uLength >= uSize)
+	{
+		free(sValue);
+		uSize = uLength + 1;
+		sValue = uLength ? (char *)malloc(uSize) : NULL;
+		if(!sValue)
+		{
+			return NULL;
+		}
+		uLength = SysCall(SYS_ENV_GET, (uintptr_t)sName, (uintptr_t)sValue, uSize);
+	}
+	return sValue;
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool SetEnv(const char *sName, const char *sValue)
@@ -410,96 +430,130 @@ bool SetEnv(const char *sName, const char *sValue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool GetEnvAt(uint uIndex, char *sOut, uint uMaxSize)
+char *GetEnvAt(uint uIndex)
 {
-	return SysCall(SYS_ENV_ENUM, uIndex, (uintptr_t)sOut, uMaxSize) != 0;
+	const uint uLength = SysCall(SYS_ENV_ENUM, uIndex, 0, 0);
+	char *sOut = uLength ? (char *)malloc(uLength + 1) : NULL;
+	if(sOut)
+	{
+		sOut[0] = '\0';
+		(void)SysCall(SYS_ENV_ENUM, uIndex, (uintptr_t)sOut, uLength + 1);
+	}
+	return sOut;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Is it a file that exists? Adds APPLICATION_EXTENSION (".BXE") first if the name has no extension.
-static bool IsApplicationFile(char *sPath)
+//Is it a file that exists? Adds the extension first if the name has none.
+static bool IsCommandFile(char *sPath, const char *sExtension)
 {
-	int iSlash = -1;
-	int iDot = -1;
-	for(int iChar = 0; sPath[iChar]; iChar++)
+	if(LastIndexOf(sPath, '.') < LastIndexOf(sPath, '\\'))
 	{
-		iSlash = (sPath[iChar] == '\\') ? iChar : iSlash;
-		iDot = (sPath[iChar] == '.') ? iChar : iDot;
-	}
-	if(iDot < iSlash)
-	{
-		if(strlen(sPath) + strlen(APPLICATION_EXTENSION) >= APPLICATION_MAX_PATH)
+		if(strlen(sPath) + strlen(sExtension) >= APPLICATION_MAX_PATH)
 		{
 			return false;
 		}
-		strcat(sPath, APPLICATION_EXTENSION);
+		strcat(sPath, sExtension);
 	}
 
 	SYSFILEINFO Info;
 	return FileSystem::GetFileInfo(sPath, &Info) && !(Info.uAttributes & FILEATTRIB_DIRECTORY);
 }
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool FindApplication(const char *sName, char *sOut)
+//The file in the first directory of sDirectories, which are separated by ";". sOut has room for APPLICATION_MAX_PATH characters.
+static bool FindInDirectories(const char *sDirectories, const char *sName, const char *sExtension, char *sOut)
 {
-	if(sName[0] == '\0' || !FullPath(sName, sOut))
-	{
-		return false;
-	}
-	if(IsApplicationFile(sOut))
-	{
-		return true;
-	}
-
-	//Only a name without a path is looked for in PATH.
-	for(const char *sChar = sName; *sChar; sChar++)
-	{
-		if(*sChar == '\\' || *sChar == '/' || *sChar == ':')
-		{
-			return false;
-		}
-	}
-
-	char sPath[ENV_MAX_SIZE];
-	if(!GetEnv("PATH", sPath, sizeof(sPath)))
-	{
-		return false;
-	}
-
-	const char *sDirectory = sPath;
+	const char *sDirectory = sDirectories;
 	while(*sDirectory)
 	{
-		int iLength = 0;
-		while(sDirectory[iLength] && sDirectory[iLength] != ';')
+		uint uLength = 0;
+		while(sDirectory[uLength] && sDirectory[uLength] != ';')
 		{
-			iLength++;
+			uLength++;
 		}
 
-		//The directory must be complete, like "C:\Programs". Others are skipped.
-		if(iLength >= 3 && sDirectory[1] == ':' && sDirectory[2] == '\\' && iLength + 1 + (int)strlen(sName) < APPLICATION_MAX_PATH)
+		//The directory must be complete, like "C:\Tools". Others are skipped.
+		if(uLength >= 3 && sDirectory[1] == ':' && sDirectory[2] == '\\' && uLength + 1 + strlen(sName) < APPLICATION_MAX_PATH)
 		{
-			int iOut = iLength;
-			memcpy(sOut, sDirectory, iLength);
-			if(sOut[iOut - 1] != '\\')
+			uint uOut = uLength;
+			memcpy(sOut, sDirectory, uLength);
+			if(sOut[uOut - 1] != '\\')
 			{
-				sOut[iOut++] = '\\';
+				sOut[uOut++] = '\\';
 			}
-			strcpy(sOut + iOut, sName);
-			if(IsApplicationFile(sOut))
+			strcpy(sOut + uOut, sName);
+			if(IsCommandFile(sOut, sExtension))
 			{
 				return true;
 			}
 		}
 
-		sDirectory += iLength + ((sDirectory[iLength] == ';') ? 1 : 0);
+		sDirectory += uLength + ((sDirectory[uLength] == ';') ? 1 : 0);
 		while(*sDirectory == ' ')
 		{
 			sDirectory++;
 		}
 	}
 	return false;
+}
+
+//A path, or a name in the current directory and then in those of PATH.
+static bool FindCommandFile(const char *sName, const char *sExtension, char *sOut)
+{
+	if(sName[0] == '\0' || !FullPath(sName, sOut))
+	{
+		return false;
+	}
+	if(IsCommandFile(sOut, sExtension))
+	{
+		return true;
+	}
+	if(IndexOf(sName, '\\') >= 0 || IndexOf(sName, '/') >= 0 || IndexOf(sName, ':') >= 0)
+	{
+		return false;
+	}
+	char *sPath = GetEnv("PATH");
+	const bool bFound = sPath && FindInDirectories(sPath, sName, sExtension, sOut);
+	free(sPath);
+	return bFound;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//A batch file that also runs on Windows has names like "C:\Tools\bin\x86_64-elf-g++.exe". TediOS can not start such a file, but can have the same application: "g++".
+//	Returns false if it is not one of those names.
+static bool TakeWindowsName(const char *sName, char *sOut)
+{
+	static const char sWindowsExtension[] = ".exe";
+	static const char sTarget[] = "x86_64-elf-";	//In front of the compilers that make files for TediOS on another system.
+	for(const char *sChar = sName; *sChar; sChar++)
+	{
+		sName = (*sChar == '\\' || *sChar == '/' || *sChar == ':') ? sChar + 1 : sName;
+	}
+	const uint uLength = strlen(sName);
+	const uint uExtension = sizeof(sWindowsExtension) - 1;
+	if(uLength <= uExtension || uLength >= APPLICATION_MAX_PATH || strcmpi(sName + uLength - uExtension, sWindowsExtension) != 0)
+	{
+		return false;
+	}
+	if(strnicmp(sName, sTarget, sizeof(sTarget) - 1) == 0)
+	{
+		sName += sizeof(sTarget) - 1;
+	}
+	strcpy(sOut, sName);
+	sOut[strlen(sOut) - uExtension] = '\0';
+	return true;
+}
+
+bool FindApplication(const char *sName, char *sOut)
+{
+	char sWindows[APPLICATION_MAX_PATH];
+	return FindCommandFile(TakeWindowsName(sName, sWindows) ? sWindows : sName, APPLICATION_EXTENSION, sOut);
+}
+
+bool FindBatchFile(const char *sName, char *sOut)
+{
+	return FindCommandFile(sName, BATCH_EXTENSION, sOut) && strcmpi(sOut + LastIndexOf(sOut, '.'), BATCH_EXTENSION) == 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -1,4 +1,4 @@
-# newlib is in many directories. See Tools/ApplicationBuilder/LibraryFile.cs for what can be here.
+# newlib is in many directories. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
 separate
 
 # In this order: the headers for TediOS come before those of newlib, and those for x86-64 before the common ones.
@@ -66,3 +66,4 @@ define MALLOC_PROVIDED
 define HAVE_RENAME
 define HAVE_OPENDIR
 define HAVE_FCNTL
+define HAVE_MKDIR

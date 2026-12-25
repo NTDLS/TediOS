@@ -43,6 +43,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define MAX_LOG_PATH		128		//Longer paths are cut off in the log.
+#define MAX_LOG_ARGUMENTS	100		//The same. Those of a compiler are long, and a serial port only sends 11 KB per second.
 #define KERNEL_STACK_SIZE	32768	//For the system calls and interrupts of a process.
 #define REAPER_STACK_SIZE	16384
 #define REAPERS				2
@@ -98,7 +99,7 @@ static void CopyText(char *sOut, const char *sIn, uint uSize)
 //The first code of the thread of a new process, in its own address space.
 static void ProcessThread(void *pArgument)
 {
-	StartUserMode(((PROCESS *)pArgument)->uEntry, PROCESS_LIMIT_ADDRESS, 0);
+	StartUserMode(Images::Entry(((PROCESS *)pArgument)->pImage), PROCESS_LIMIT_ADDRESS, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -253,38 +254,28 @@ void EndIfKilled(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Loads the application of a new process and its libraries, and makes its address space with them. After an error, FreeMemory() frees what there is.
-static uint PrepareMemory(PROCESS *pProcess)
+//Makes the address space of a new process, with its application and the libraries of that. sFailed is as in Images::Attach(). After an error, FreeMemory()
+//	frees what there is.
+static uint PrepareMemory(PROCESS *pProcess, char *sFailed)
 {
-	ELFFILE File;
-	ELFIMAGE Image;
-	MutexGuard Guard(&gStorageLock);
-	uint uResult = OpenElf(pProcess->sPath, ELFTYPE_APPLICATION, &File);
-	if(uResult != PROCESS_EXITED)
 	{
-		return uResult;
-	}
-	uResult = ReadElfImage(&File, &Image);
-	Files->CloseFile(File.uHandle);
-	if(uResult != PROCESS_EXITED)
-	{
-		return uResult;
-	}
-
-	pProcess->uImageBytes = Image.uMemoryBytes;
-	pProcess->uEntry = PROCESS_IMAGE_ADDRESS + Image.uEntry;
-	uResult = Libraries::Attach(pProcess->sPath, &Image, &pProcess->Libraries);
-	if(uResult == PROCESS_EXITED)
-	{
-		pProcess->pDirectory = Paging_CreateSpace((Image.uMemoryBytes - Image.uDataBytes) + Libraries::PrivateBytes(&pProcess->Libraries));
-		if(pProcess->pDirectory && Paging_MapApplication(pProcess->pDirectory, Image.pMemory, Image.uSharedBytes, Image.uDataBytes, Image.uMemoryBytes))
+		MutexGuard Guard(&gStorageLock);
+		const uint uResult = Images::Attach(pProcess->sPath, &pProcess->pImage, sFailed);
+		if(uResult != PROCESS_EXITED)
 		{
-			return Libraries::Map(pProcess->pDirectory, &pProcess->Libraries) ? PROCESS_EXITED : PROCESS_NO_MEMORY;
+			return uResult;
 		}
-		uResult = PROCESS_NO_MEMORY;
 	}
-	FreeElfImage(&Image);
-	return uResult;
+	pProcess->pDirectory = Images::Map(pProcess->pImage);
+	if(!pProcess->pDirectory)
+	{
+		{
+			MutexGuard Guard(&gStorageLock);
+			(void)Images::FreeUnused();
+		}
+		pProcess->pDirectory = Images::Map(pProcess->pImage);
+	}
+	return pProcess->pDirectory ? PROCESS_EXITED : PROCESS_NO_MEMORY;
 }
 
 static void FreeMemory(PROCESS *pProcess)
@@ -293,8 +284,23 @@ static void FreeMemory(PROCESS *pProcess)
 	{
 		Paging_FreeSpace(pProcess->pDirectory);
 	}
-	MutexGuard Guard(&gStorageLock); //Another process can be looking for its libraries.
-	Libraries::Release(&pProcess->Libraries);
+	if(pProcess->pImage)
+	{
+		MutexGuard Guard(&gStorageLock); //Another process can be looking for its application or its libraries.
+		Images::Release(pProcess->pImage);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The process itself, when nothing else is left of it.
+static void FreeRecord(PROCESS *pProcess)
+{
+	if(pProcess->sEnvironment)
+	{
+		free(pProcess->sEnvironment);
+	}
+	free(pProcess->sArguments);
+	free(pProcess);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -331,20 +337,35 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	CopyText(pProcess->sPath, sPath, APPLICATION_MAX_PATH);
 	Scheduler::Lock(&pCreator->Lock);
 	strcpy(pProcess->sDirectory, pCreator->sDirectory);
-	memcpy(pProcess->sEnvironment, pCreator->sEnvironment, ENV_MAX_SIZE);
+	bool bEnvironment = true;
+	if(pCreator->sEnvironment)
+	{
+		pProcess->sEnvironment = (char *)malloc(pCreator->uEnvironment);
+		bEnvironment = pProcess->sEnvironment != NULL;
+	}
+	if(pProcess->sEnvironment)
+	{
+		memcpy(pProcess->sEnvironment, pCreator->sEnvironment, pCreator->uEnvironment);
+		pProcess->uEnvironment = pCreator->uEnvironment;
+	}
 	Scheduler::Unlock(&pCreator->Lock);
+	if(!bEnvironment)
+	{
+		FreeRecord(pProcess);
+		return PROCESS_NO_MEMORY;
+	}
 	pProcess->uHeapEnd = PROCESS_HEAP_ADDRESS;
 	pProcess->uStackStart = PROCESS_LIMIT_ADDRESS - PROCESS_STACK_SIZE;
 
-	const uint uResult = PrepareMemory(pProcess);
+	char sFailed[LIBRARY_NAME_SIZE];
+	const uint uResult = PrepareMemory(pProcess, sFailed);
 	if(uResult != PROCESS_EXITED)
 	{
 		Scheduler::Lock(&pCreator->Lock);
-		strcpy(pCreator->sFailedLibrary, pProcess->Libraries.sFailed);
+		strcpy(pCreator->sFailedLibrary, sFailed);
 		Scheduler::Unlock(&pCreator->Lock);
 		FreeMemory(pProcess);
-		free(pProcess->sArguments);
-		free(pProcess);
+		FreeRecord(pProcess);
 		return uResult;
 	}
 
@@ -354,8 +375,7 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	if(!pProcess->pThreads)
 	{
 		FreeMemory(pProcess);
-		free(pProcess->sArguments);
-		free(pProcess);
+		FreeRecord(pProcess);
 		return PROCESS_NO_MEMORY;
 	}
 	pProcess->pInput = Pipes::Attach(uInputId);
@@ -369,7 +389,9 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	pConsole->pForeground = pProcess; //It gets CTRL+C.
 	KLock_Release(&gProcessLock, uFlags);
 
-	Serial->Log("Starting %u: %s %s", pProcess->uId, pProcess->sPath, pProcess->sArguments);
+	char sStart[MAX_LOG_ARGUMENTS];
+	CopyText(sStart, pProcess->sArguments, sizeof(sStart));
+	Serial->Log("Starting %u: %s %s", pProcess->uId, pProcess->sPath, sStart);
 	*ppOut = pProcess;
 	return PROCESS_EXITED;
 }
@@ -430,8 +452,7 @@ static void FreeProcess(PROCESS *pProcess)
 
 	const char *sHow = (pProcess->uResult == PROCESS_CRASHED) ? "crashed" : (pProcess->uResult == PROCESS_KILLED) ? "been killed" : "exited";
 	Serial->Log("%u: %s has %s", pProcess->uId, pProcess->sPath, sHow);
-	free(pProcess->sArguments);
-	free(pProcess);
+	FreeRecord(pProcess);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -774,7 +795,7 @@ uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 			}
 		}
 		pInfo->uCpuTime = (uint)(uMicroseconds / 1000);
-		pInfo->uMemory = pProcess->uImageBytes + Libraries::PrivateBytes(&pProcess->Libraries)
+		pInfo->uMemory = Images::PrivateBytes(pProcess->pImage)
 			+ (PROCESS_LIMIT_ADDRESS - pProcess->uStackStart)
 			+ (pProcess->uHeapEnd - PROCESS_HEAP_ADDRESS) + pProcess->uWindowBytes;
 		CopyText(pInfo->sPath, pProcess->sPath, PROCESSINFO_PATH);
@@ -816,38 +837,39 @@ static uint EnvNameLength(const char *sName)
 	return (uLength < ENV_MAX_NAME) ? uLength : 0;
 }
 
-//The entry "NAME=value" of the name, or NULL. *pEnd is set to the empty entry at the end.
-static char *FindEnv(const char *sName, uint uNameLength, char **pEnd)
+//The entry "NAME=value" of the name, or NULL.
+static char *FindEnv(const char *sName, uint uNameLength)
 {
-	char *sFound = NULL;
 	char *sEntry = CurrentProcess()->sEnvironment;
-	while(*sEntry)
+	while(sEntry && *sEntry)
 	{
-		if(!sFound && strnicmp(sEntry, sName, uNameLength) == 0 && sEntry[uNameLength] == '=')
+		if(strnicmp(sEntry, sName, uNameLength) == 0 && sEntry[uNameLength] == '=')
 		{
-			sFound = sEntry;
+			return sEntry;
 		}
 		sEntry += strlen(sEntry) + 1;
 	}
-	*pEnd = sEntry;
-	return sFound;
+	return NULL;
+}
+
+//Copies as much as there is room for. Returns the length of all of it.
+static uint CopyEnv(const char *sText, char *sOut, uint uMaxSize)
+{
+	if(uMaxSize > 0)
+	{
+		CopyText(sOut, sText, uMaxSize);
+	}
+	return strlen(sText);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool GetProcessEnv(const char *sName, char *sOut, uint uMaxSize)
+uint GetProcessEnv(const char *sName, char *sOut, uint uMaxSize)
 {
 	MutexGuard Guard(&CurrentProcess()->Lock);
-	char *sEnd;
 	const uint uNameLength = EnvNameLength(sName);
-	const char *sEntry = uNameLength ? FindEnv(sName, uNameLength, &sEnd) : NULL;
-	if(!sEntry || uMaxSize == 0)
-	{
-		return false;
-	}
-	strncpy(sOut, sEntry + uNameLength + 1, uMaxSize - 1);
-	sOut[uMaxSize - 1] = '\0';
-	return true;
+	const char *sEntry = uNameLength ? FindEnv(sName, uNameLength) : NULL;
+	return sEntry ? CopyEnv(sEntry + uNameLength + 1, sOut, uMaxSize) : 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -862,60 +884,62 @@ bool SetProcessEnv(const char *sNameIn, const char *sValueIn)
 	CopyText(sName, sNameIn, sizeof(sName));
 	CopyText(sValue, sValueIn, sizeof(sValue)); //One that is cut off does not fit anyway.
 
-	MutexGuard Guard(&CurrentProcess()->Lock);
-	char *sEnd;
+	PROCESS *pProcess = CurrentProcess();
+	MutexGuard Guard(&pProcess->Lock);
 	const uint uNameLength = EnvNameLength(sName);
 	if(!uNameLength)
 	{
 		return false;
 	}
 
-	//Take the old one out, the rest moves up.
-	char *sOld = FindEnv(sName, uNameLength, &sEnd);
-	if(sOld)
-	{
-		const uint uOldSize = strlen(sOld) + 1;
-		memmove(sOld, sOld + uOldSize, (sEnd + 1) - (sOld + uOldSize));
-		sEnd -= uOldSize;
-	}
-	if(sValue[0] == '\0')
-	{
-		return true;
-	}
-
-	//The new one goes at the end, with an empty entry after it.
-	const uint uSize = uNameLength + 1 + strlen(sValue) + 1;
-	if(sEnd + uSize + 1 > CurrentProcess()->sEnvironment + ENV_MAX_SIZE)
+	//All others in the same order, and then the new one.
+	char *sOld = FindEnv(sName, uNameLength);
+	const uint uOldSize = sOld ? strlen(sOld) + 1 : 0;
+	const uint uNewSize = sValue[0] ? uNameLength + 1 + strlen(sValue) + 1 : 0;
+	const uint uOthers = pProcess->uEnvironment ? pProcess->uEnvironment - 1 - uOldSize : 0;	//Without the empty one at the end.
+	const uint uSize = uOthers + uNewSize + 1;
+	if(uNewSize && uSize > ENV_MAX_SIZE)
 	{
 		return false;
 	}
-	for(uint uChar = 0; uChar < uNameLength; uChar++)
+	char *sNew = (char *)malloc(uSize);
+	if(!sNew)
 	{
-		sEnd[uChar] = ToUpper(sName[uChar]);
+		return false;
 	}
-	sEnd[uNameLength] = '=';
-	strcpy(sEnd + uNameLength + 1, sValue);
-	sEnd[uSize] = '\0';
+	const uint uBefore = sOld ? (uint)(sOld - pProcess->sEnvironment) : uOthers;
+	memcpy(sNew, pProcess->sEnvironment, uBefore);
+	memcpy(sNew + uBefore, pProcess->sEnvironment + uBefore + uOldSize, uOthers - uBefore);
+	if(uNewSize)
+	{
+		for(uint uChar = 0; uChar < uNameLength; uChar++)
+		{
+			sNew[uOthers + uChar] = ToUpper(sName[uChar]);
+		}
+		sNew[uOthers + uNameLength] = '=';
+		strcpy(sNew + uOthers + uNameLength + 1, sValue);
+	}
+	sNew[uSize - 1] = '\0';
+	if(pProcess->sEnvironment)
+	{
+		free(pProcess->sEnvironment);
+	}
+	pProcess->sEnvironment = sNew;
+	pProcess->uEnvironment = uSize;
 	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool EnumProcessEnv(uint uIndex, char *sOut, uint uMaxSize)
+uint EnumProcessEnv(uint uIndex, char *sOut, uint uMaxSize)
 {
 	MutexGuard Guard(&CurrentProcess()->Lock);
 	const char *sEntry = CurrentProcess()->sEnvironment;
-	for(; *sEntry && uIndex > 0; uIndex--)
+	for(; sEntry && *sEntry && uIndex > 0; uIndex--)
 	{
 		sEntry += strlen(sEntry) + 1;
 	}
-	if(!*sEntry || uMaxSize == 0)
-	{
-		return false;
-	}
-	strncpy(sOut, sEntry, uMaxSize - 1);
-	sOut[uMaxSize - 1] = '\0';
-	return true;
+	return (sEntry && *sEntry) ? CopyEnv(sEntry, sOut, uMaxSize) : 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -923,8 +947,26 @@ bool EnumProcessEnv(uint uIndex, char *sOut, uint uMaxSize)
 uintptr_t GrowProcessHeap(uint uPages)
 {
 	PROCESS *pProcess = CurrentProcess();
-	MutexGuard Guard(&pProcess->Lock);
-	return (pProcess == &gKernelProcess) ? 0 : Paging_GrowHeap(pProcess->pDirectory, &pProcess->uHeapEnd, uPages);
+	if(pProcess == &gKernelProcess)
+	{
+		return 0;
+	}
+	bool bAgain;
+	uintptr_t uAddress;
+	do
+	{
+		{
+			MutexGuard Guard(&pProcess->Lock);
+			uAddress = Paging_GrowHeap(pProcess->pDirectory, &pProcess->uHeapEnd, uPages);
+		}
+		bAgain = false;
+		if(!uAddress)
+		{
+			MutexGuard Guard(&gStorageLock); //Without the other lock: reading a file takes that one after this.
+			bAgain = Images::FreeUnused();
+		}
+	} while(bAgain);
+	return uAddress;
 }
 
 bool GrowProcessStack(uintptr_t uAddress)
@@ -1035,7 +1077,7 @@ void CrashProcess(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 	}
 	printf("\tAddress: 0x%p, Error code: 0x%X, Stack: 0x%p\n", (void *)r->rip, (uint)r->err_code, (void *)r->rsp);
 	uint uOffset;
-	const char *sLibrary = Libraries::Find(&CurrentProcess()->Libraries, r->rip, &uOffset);
+	const char *sLibrary = Libraries::Find(Images::LibrariesOf(CurrentProcess()->pImage), r->rip, &uOffset);
 	if(sLibrary)
 	{
 		printf("\tThat is in the library %s, at 0x%X\n", sLibrary, uOffset);

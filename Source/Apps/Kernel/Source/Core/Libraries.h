@@ -9,7 +9,7 @@
         other libraries in it, and is still the same for everyone. Only what it changes, its variables, is copied for each process.
     An application has a table with the addresses of what it uses from libraries, and so has each library. BindElfImage() fills it in.
 
-    A library is loaded for the first process that uses it, and freed with the last one. When its file is replaced meanwhile,
+    A library is loaded for the first application that uses it, and freed with the last one, see Images.h. When its file is replaced meanwhile,
         new processes get the new one, next to the old one. So TediOS can be updated while it runs.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -40,10 +40,15 @@ namespace Libraries {
 	//	Release() for that too.
 	uint Attach(const char *sApplication, ELFIMAGE *pImage, LIBRARYSET *pSet);
 
+	//Would the application get the same ones, if it was loaded now? Not after a file was replaced.
+	bool AreCurrent(const char *sApplication, const LIBRARYSET *pSet);
+
 	//Makes them part of an address space. False if there is not enough memory.
 	bool Map(PAGEENTRY *pSpace, const LIBRARYSET *pSet);
 
-	//After the address space is gone.
+	void CountProcess(const LIBRARYSET *pSet, bool bStarts);	//For List(): a process uses them from now on, or not anymore.
+
+	//When the application is freed, after the address spaces of its processes are gone.
 	void Release(LIBRARYSET *pSet);
 
 	uint PrivateBytes(const LIBRARYSET *pSet);	//What a process needs for them, in whole pages.

@@ -72,6 +72,28 @@ void FileCommands::CheckDirectory(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void StartLine(void)
+{
+	StartResult("\n");
+}
+
+void StartResult(const char *sBetween)
+{
+	ushort uX, uY;
+	Console::GetXY(&uX, &uY);
+	if(uX > 0)
+	{
+		Console::PutS(sBetween);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void FileCommands::RefreshDirectory(void)
+{
+	snprintf(this->sDirectory, sizeof(this->sDirectory), "%s", GetCurrentDirectory());
+}
+
 void FileCommands::PrintPrompt(void)
 {
 	this->CheckDirectory();
@@ -104,7 +126,8 @@ bool FileCommands::NextWord(const char **sText, char *sOut)
 void FileCommands::PrintError(const char *sPath)
 {
 	this->bFailed = true;
-	printf("\n%s: ", FileSystem::LastErrorText());
+	StartLine();
+	printf("%s: ", FileSystem::LastErrorText());
 	Console::PutS(sPath);
 }
 
@@ -113,10 +136,12 @@ void FileCommands::PrintError(const FILEOPERATION *pOperation)
 	this->bFailed = true;
 	if(pOperation->uError == SFSERROR_CANCELED)
 	{
-		printf("\nCanceled.");
+		StartLine();
+		printf("Canceled.");
 		return;
 	}
-	printf("\n%s: ", FileSystem::ErrorText(pOperation->uError));
+	StartLine();
+	printf("%s: ", FileSystem::ErrorText(pOperation->uError));
 	Console::PutS(pOperation->sPath);
 }
 
@@ -124,7 +149,8 @@ void FileCommands::PrintError(const FILEOPERATION *pOperation)
 void FileCommands::Fail(const char *sText, const char *sPath)
 {
 	this->bFailed = true;
-	printf("\n%s", sText);
+	StartLine();
+	printf("%s", sText);
 	Console::PutS(sPath);
 }
 
@@ -155,7 +181,8 @@ bool FileCommands::Confirm(const char *sQuestion, const char *sPath, bool bMore)
 		this->Fail("Not done, because nobody can answer the question for it: ", sPath);
 		return false;
 	}
-	printf("\n%s ", sQuestion);
+	StartLine();
+	printf("%s ", sQuestion);
 	Console::PutS(sPath);
 	Console::PutS(bMore ? "? (Yes, No, All) " : "? (Y/N) ");
 	const char cKey = Keyboard::GetAnswer(bMore ? "YNA" : "YN"); //0 for CTRL+C.
@@ -168,7 +195,7 @@ bool FileCommands::Confirm(const char *sQuestion, const char *sPath, bool bMore)
 static const FILECOMMAND gFileCommands[] = {
 	{ "Dir", 0, 1, OPTION('B'), &FileCommands::List, "Dir [directory or *.txt] [/B only the names]" },
 	{ "Tree", 0, 1, OPTION('F'), &FileCommands::Tree, "Tree [directory] [/F also the files]" },
-	{ "Cd", 0, 1, 0, &FileCommands::ChangeDirectory, "Cd [directory]" },
+	{ "Cd", 0, 1, OPTION('D'), &FileCommands::ChangeDirectory, "Cd [directory] [/D means nothing here: this also goes to another disk]" },
 	{ "Md", 1, MAX_WORDS, 0, &FileCommands::MakeDirectory, "Md <directory>" },
 	{ "Rd", 1, 1, OPTION('S') | OPTION('Q'), &FileCommands::RemoveDirectory, "Rd <directory> [/S with everything in it] [/Q no question]" },
 	{ "Type", 1, MAX_WORDS, 0, &FileCommands::Type, "Type <files>" },
@@ -276,7 +303,8 @@ bool FileCommands::Execute(const char *sCommand)
 	if(this->uWords < pCommand->uMinWords || this->uWords > pCommand->uMaxWords)
 	{
 		this->Fail("Usage: ", pCommand->sUsage);
-		printf("\nPlace a name that contains spaces between quotes.");
+		StartLine();
+		printf("Place a name that contains spaces between quotes.");
 		return true;
 	}
 	this->bAll = (this->uOptions & (OPTION('Y') | OPTION('Q'))) != 0;
@@ -293,9 +321,9 @@ bool FileCommands::Execute(const char *sCommand)
 bool FileCommands::FindInCommand(const char *sCommand, char *sPath, const char **sArguments)
 {
 	char sName[MAX_PATH_SIZE];
-	if(!this->NextWord(&sCommand, sName) || !FindApplication(sName, sPath))
+	if(!this->NextWord(&sCommand, sName) || !FindApplication(sName, sPath) || strcmpi(sPath + LastIndexOf(sPath, '.'), BATCH_EXTENSION) == 0)
 	{
-		return false;
+		return false; //A batch file is not an application, also with its whole name.
 	}
 	while(*sCommand == ' ' || *sCommand == '\t')
 	{
@@ -319,10 +347,12 @@ void FileCommands::PrintStartError(const char *sPath, uint uResult)
 			break;
 		case PROCESS_WRONG_VERSION:
 		case PROCESS_WRONG_LIBRARY:
-			printf("\n%s %s. Run Install from the CD or the USB stick to update the applications.", sPath, StartErrorText(uResult));
+			StartLine();
+			printf("%s %s. Run Install from the CD or the USB stick to update the applications.", sPath, StartErrorText(uResult));
 			break;
 		default:
-			printf("\n%s %s.", sPath, StartErrorText(uResult));
+			StartLine();
+			printf("%s %s.", sPath, StartErrorText(uResult));
 			break;
 	}
 }
@@ -355,7 +385,8 @@ bool FileCommands::RunApplication(const char *sCommand, bool bStart, int *pExitC
 	}
 	else if(bStart && !bWindows)
 	{
-		printf("\nStarted process with PID %u. Switch %u, Alt+F1 to switch back.", uId, uId);
+		StartLine();
+		printf("Started process with PID %u. Switch %u, Alt+F1 to switch back.", uId, uId);
 	}
 	return true;
 }
@@ -397,7 +428,7 @@ void FileCommands::List(void)
 	const uint uTimeWidth = Prefs.FileTimeWidth();
 	bool bCancel = false;
 
-	printf("\n");
+	StartLine();
 
 	while(!bCancel && (uCount = FileSystem::ReadDirectory(sPath, &uPosition, pInfo, DIR_ENTRIES_PER_CALL)) != 0)
 	{
@@ -542,7 +573,7 @@ void FileCommands::Tree(void)
 		return;
 	}
 	sPrefix[0] = '\0';
-	printf("\n");
+	StartLine();
 	Console::PutS(sPath);
 	printf("\n");
 	this->PrintTree(sPath, sPrefix, &uDirectories, &uFiles);
@@ -561,7 +592,7 @@ void FileCommands::ChangeDirectory(void)
 	SYSFILEINFO Info;
 	if(!this->uWords)
 	{
-		printf("\n");
+		StartLine();
 		Console::PutS(this->sDirectory);
 		return;
 	}
@@ -590,6 +621,20 @@ void FileCommands::MakeDirectory(void)
 	char sPath[MAX_PATH_SIZE];
 	for(uint uWord = 0; uWord < this->uWords && this->FullPath(this->pWords[uWord], sPath); uWord++)
 	{
+		//First those that it is in, which can be there already. The last one gives the error.
+		for(char *sChar = sPath + 3; *sChar; sChar++)
+		{
+			SYSFILEINFO Info;
+			if(*sChar == '\\')
+			{
+				*sChar = '\0';
+				if(!FileSystem::GetFileInfo(sPath, &Info))
+				{
+					(void)FileSystem::CreateDirectory(sPath);
+				}
+				*sChar = '\\';
+			}
+		}
 		if(!FileSystem::CreateDirectory(sPath))
 		{
 			this->PrintError(sPath);
@@ -737,7 +782,8 @@ void FileCommands::Delete(void)
 		}
 		if(bPattern && uDeleted)
 		{
-			printf("\n%u file%s deleted.", uDeleted, uDeleted == 1 ? "" : "s");
+			StartLine();
+			printf("%u file%s deleted.", uDeleted, uDeleted == 1 ? "" : "s");
 		}
 		free(pItems);
 	}
@@ -793,7 +839,7 @@ void FileCommands::Type(void)
 		}
 		if(bFirst)
 		{
-			printf("\n");
+			StartLine();
 			bFirst = false;
 		}
 		const bool bPattern = FileSystem::HasPattern(sPath);
@@ -851,7 +897,8 @@ void FileCommands::Write(void)
 	const bool bInput = HasPipeInput();
 	if(!bInput)
 	{
-		printf("\nType the text, and an empty line or Ctrl+C to stop.\n");
+		StartLine();
+		printf("Type the text, and an empty line or Ctrl+C to stop.\n");
 	}
 
 	uint uLength;
@@ -977,7 +1024,8 @@ void FileCommands::CopyOrMove(bool bMove)
 	free(pItems);
 	if(bPattern && uDone)
 	{
-		printf("\n%u %s.", uDone, bMove ? "moved" : "copied");
+		StartLine();
+		printf("%u %s.", uDone, bMove ? "moved" : "copied");
 	}
 	if(uLeftOut)
 	{
@@ -986,7 +1034,8 @@ void FileCommands::CopyOrMove(bool bMove)
 			this->Fail("That is a directory. Copy /S copies it with everything in it.");
 		}
 		else{
-			printf("\n%u director%s left out, use /S for those too.", uLeftOut, uLeftOut == 1 ? "y" : "ies");
+			StartLine();
+			printf("%u director%s left out, use /S for those too.", uLeftOut, uLeftOut == 1 ? "y" : "ies");
 		}
 	}
 	this->CheckDirectory(); //The current directory may have been moved.

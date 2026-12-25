@@ -3,41 +3,82 @@
 #define _SHELL_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Console Shell Functions.
+    The shell: reads commands and runs them. CommandShell.cpp has the commands, Statements.cpp what puts them together: blocks, if, for, and batch files.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define STARTUP_FILE	"System\\Startup.sh"	//On the disk that TediOS started from, or else on C:.
-#define STARTUP_MAX_SIZE	(1024 * 1024)
+#define STARTUP_FILE	"System\\Startup.bat"	//On the disk that TediOS started from, or else on C:.
 #define NO_STARTUP_FILE	"NOSTARTUP"	//The argument that leaves it out, for a shell that another application starts, like Cmd.
 #define ONE_COMMAND		"/C "		//Before a command: the shell only runs that, and returns its exit code. Like for SshServ.
 #define EXIT_UNKNOWN	127			//The exit code for a command that does not exist, as elsewhere.
 #define DEFAULT_PATH	"C:\\Apps;D:\\Apps;X:\\Apps" //Until the startup file sets it: installed, CD, boot disk.
 
+#include "BatchFile.h"
+#include "Command.h"
 #include "FileCommands.h"
+
+//What runs after a command.
+enum FLOW {
+	FLOW_NEXT = 0,		//The next one.
+	FLOW_GOTO,			//The batch file goes on at its sPos.
+	FLOW_RETURN,		//The batch file has ended, or the label that was called.
+	FLOW_STOP,			//All batch files have: CTRL+C, or an error in one.
+	FLOW_EXIT			//The shell has.
+};
 
 class CommandShell {
 public:
+	CommandShell(void);
 	int Run(void);
 
 	static bool IsShellCommand(const char *sCommand);	//Does the shell know it itself, or would it be an application?
-	//Replaces %NAME% with the value of the variable, and %% with %. A variable that does not exist becomes nothing.
-	//	The result is for free(), NULL if there is not enough memory.
-	static char *ExpandVariables(const char *sIn);
+	//The batch file in the first word of a command, also without its extension. psArguments becomes what follows, it can be NULL.
+	static bool FindBatchFile(const char *sCommand, char *sPath, const char **psArguments);
 
 private:
 	void DisplayHelp(void);
+	void SetDefaultPath(void);
 	void RunStartupFile(void);
 	static bool FindStartupFile(char *sOut, uint uMaxSize);
-	bool Execute(const char *sLine);	//False for Exit. Sets iExitCode.
-	bool ExecuteCommand(char *sCommand);	//One, with the variables replaced.
+	uint ExecuteCommand(char *sCommand);	//One, with the variables replaced. Sets iResult.
 	void EchoCommand(const char *sText);
+	void EchoState(const char *sText);
 	void SetCommand(const char *sArguments);
 	void PathCommand(const char *sArguments);
+	void WhereCommand(const char *sArguments);
+	void PauseCommand(void);
+	uint ExitCommand(const char *sArguments);
+	void ChangeBatch(const char *sCommand);
+
+	//In Statements.cpp. They return a FLOW:
+	uint Execute(const char *sText);			//What was typed.
+	uint RunCommand(Command *pCommand);
+	uint RunBlock(Command *pCommand);
+	uint RunSimple(Command *pCommand);
+	uint RunIf(Command *pCommand);
+	uint RunFor(Command *pCommand);
+	uint RunForItems(Command *pCommand, const char *sSet);
+	uint RunForNumbers(Command *pCommand, const char *sSet);
+	uint RunForLines(Command *pCommand, const char *sSet);
+	uint RunForText(Command *pCommand, char *sText, struct _tag_Line_Options *pOptions);
+	uint RunWithValue(Command *pCommand, char cVariable, const char *sValue);
+	uint RunBatchFile(const char *sPath, const char *sName, const char *sArguments);
+	uint RunLines(BatchFile *pFile);
+	uint GotoCommand(const char *sLabel);
+	uint CallCommand(const char *sArguments);
+	uint FailBatch(const char *sText, const char *sName);
+	bool Test(Command *pCommand);
+	bool Expand(Command *pCommand);
+	char *ReadForSet(const char *sName, bool bCommand);
 
 	FileCommands Files;
 	bool bRaw;							//Started by a Pipeline.
-	int iExitCode;						//Of the last application, or 1 if a command here failed.
+	bool bEcho;							//A batch file displays its commands.
+	bool bStartup;						//The startup file runs.
+	int iResult;						//Of the last command, for "&&" and "||": 0 is good.
+	int iErrorLevel;					//The same, but only of applications and commands that can fail.
+	BatchFile *pBatch;					//That runs now, or NULL.
+	LOOPVALUES Loops;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

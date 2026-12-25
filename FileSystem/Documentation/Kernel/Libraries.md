@@ -12,6 +12,7 @@ Both are ordinary ELF files. `ld` makes them, and `readelf`, `objdump` and other
 | How they are linked | `Source/Common/Application/link.ld`, `Tools/ApplicationBuilder/Builder.cs` |
 | Reading a file and putting the addresses in it | `Source/Apps/Kernel/Source/Core/ElfImage.cpp` |
 | Finding, sharing and freeing libraries | `Source/Apps/Kernel/Source/Core/Libraries.cpp` |
+| The same for applications | `Source/Apps/Kernel/Source/Core/Images.cpp` |
 
 ## The idea
 
@@ -19,7 +20,7 @@ Both are ordinary ELF files. `ld` makes them, and `readelf`, `objdump` and other
 |---|---|
 | One address | A library is at the same address in every process, from 0x8010000000. Its tables can then have the addresses of other libraries in them, and still be the same for all processes |
 | A table | Code finds what is in a library through a table of addresses (the GOT). The kernel fills it in when it loads the file, before anything runs. A call into a library reads the address from there, which takes about 1 ns more than a direct call. Calls inside a file are direct |
-| Shared and private | The code, the constants and the tables of a library are in memory once. Each process gets its own copy of the variables |
+| Shared and private | The code, the constants and the tables of a library or an application are in memory once. Each process gets its own copy of the variables |
 | Read-only | A process can not write to the shared pages, nor to the code of its application, and neither can the kernel for it: system calls that write check for it |
 | Versions | A library gets another version when one of its headers changes. An application that was linked with another one does not start |
 
@@ -50,7 +51,8 @@ The files also have the names of all functions, for tools. The kernel does not r
 
 ## Loading
 
-When a process starts, the kernel reads the application, and finds each library that it uses, and those that they use:
+When a process starts, the kernel opens its application. If that is in memory already, with the same build ID, and would still get the same libraries, only step 5
+is left. Otherwise the kernel reads it, and finds each library that it uses, and those that they use:
 
 1. Next to the application, then in `System\Libraries` next to the directory of the application (`C:\Apps\CALC.BXE` gives
    `C:\System\Libraries`), then in `\System\Libraries` of `C:`, the CD (`D:`) and `X:`.
@@ -59,7 +61,7 @@ When a process starts, the kernel reads the application, and finds each library 
 3. A library that is already in memory, with the same build ID and the same libraries under it, is used again. Otherwise it is loaded: at the first
    free addresses, with an empty page after it, and its tables are filled in.
 4. Then the tables of the application are filled in. Everything that it uses must be there.
-5. The address space gets the pages of the application, the shared pages of each library, and a copy of the rest.
+5. The address space gets the shared pages of the application and of each library, and a copy of the rest.
 
 All of this happens before the process starts, so `RunApplication()` and `StartApplication()` return the error. Nothing in a file is trusted: every
 number is checked before it is used, so a damaged file only makes that process fail.
@@ -67,7 +69,9 @@ number is checked before it is used, so a damaged file only makes that process f
 The kernel only knows what the linker makes with these options: the hash table `DT_HASH`, and four kinds of relocations (`R_X86_64_64`, `GLOB_DAT`,
 `JUMP_SLOT` and `RELATIVE`). It refuses anything else, and also an ELF file of another system, which does not have the note.
 
-When the last process that uses a library exits, the library is freed. `libs` in the shell displays what is in memory.
+An application stays in memory after its last process, with its libraries: the C++ compiler has 44 MB and runs once for each file, and this makes a small compile 15 times
+faster. Those that no process runs can have 1/8 of the memory, and the ones that were not used for the longest time go first. They all go when memory is needed. A library is
+freed with the last application that uses it. `libs` in the shell displays the libraries in memory, also those that no process uses.
 
 ## Replacing a library
 

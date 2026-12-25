@@ -9,9 +9,9 @@
                                    chooses a hard disk and confirms. The disk is formatted, TediOS is copied to it with a progress
                                    bar, and then the user can restart, or exit.
         Install /StartIfNotInstalled
-                                   The same, but it ends at once when a disk has TediOS installed on it. Startup.sh of the
+                                   The same, but it ends at once when a disk has TediOS installed on it. Startup.bat of the
                                    CD and of the USB stick has this line, so that they offer to install each time. After an
-                                   installation, Startup.sh of the disk has it too, and it does nothing there.
+                                   installation, Startup.bat of the disk has it too, and it does nothing there.
         Install C:                 Without the screen, copies TediOS to the formatted disk C:. The disk is not formatted. For a
                                    disk that has TediOS already this is an update. See Installer.h for what is copied.
 

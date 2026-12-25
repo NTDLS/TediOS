@@ -1,0 +1,27 @@
+# See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+sources Original\asm
+sources Original\common
+sources Original\macros
+sources Original\nasmlib
+sources Original\output
+sources Original\stdlib
+sources Original\x86
+sources Original\zlib
+
+include Source
+include Original
+include Original\include
+include Original\x86
+include Original\asm
+include Original\output
+include Original\zlib
+
+define HAVE_CONFIG_H
+# With drive letters and both separators.
+define PATHSTYLE=PATH_MSDOS
+
+# As its Makefile has them.
+option -std=c23
+option -U__STRICT_ANSI__
+option -fwrapv
+option -w

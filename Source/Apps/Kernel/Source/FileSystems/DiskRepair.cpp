@@ -30,6 +30,8 @@ bool SimpleFileSystem::BeforeRepair(SFSENUMDISK *pDisk, uint uChanges)
 	{
 		return this->Fail(SFSERROR_CHANGED);
 	}
+	this->ForgetNames(pDisk); //Repairs and moves change directories too.
+
 	//An open file remembers where its blocks and its entry are.
 	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{

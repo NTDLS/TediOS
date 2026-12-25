@@ -1,6 +1,6 @@
 # Building
 
-TediOS is built on Windows 11, with native Windows tools.
+TediOS is built on Windows 11, with native Windows tools, or [in TediOS](#in-tedios) itself. The same batch files do both.
 
 ## What you need
 
@@ -79,7 +79,7 @@ the next build.
 | `System\TrustedRoots.pem` | `\System\TrustedRoots.pem` | [Who may sign certificates](../Libraries/Tls.md#the-trusted-roots) |
 | `System\Development` | `\System\Development` | What [`ld`](../Libraries/Binutils.md), [`tcc`](../Libraries/TinyCC.md) and [`gcc`](../Libraries/GCC.md) in TediOS need to link an application, their headers, and the compilers of `gcc`. Built, not in git |
 | `System\Include` | `\System\Include` | The headers of [Newlib](../Libraries/Newlib.md) and of the C++ library, for `tcc` and `gcc` in TediOS. Built, not in git |
-| `System\Startup.sh` | `\System\Startup.sh` | [What runs at the start](Shell.md#startupsh) |
+| `System\Startup.bat` | `\System\Startup.bat` | [What runs at the start](Shell.md#startupbat) |
 | `AppData` | `\AppData` | What applications start with, like the [shortcuts of Desktop](Desktop.md) |
 
 Names are letters, digits, `_`, `-`, `+` and dots, up to 95 characters.
@@ -168,12 +168,51 @@ In C#, in `Tools\TOSTools.slnx`:
 | `ApplicationBuilder <directory> <list> [--all] [--clean]` | Compiles and links the applications in the list, and all libraries |
 | `ImageBuilder cd <iso> <directory>...` | Makes the CD |
 | `ImageBuilder usb <img> <MB> <directory>...` | Makes the USB image, with the [Simple File System](../Kernel/SFS-Format.md) |
+| `ImageBuilder efi <file> <loader>` | Makes the partition for UEFI, `efiboot.bin` |
 | `ImageBuilder bochs <img> <cylinders> <heads> <sectors>` | Makes an empty disk for Bochs |
 | `RunHyperV <directory> [options]` | Starts the virtual machine, see [Running](Running.md#hyper-v) |
 | `RunVirtualBox <directory> [options]` | The same in VirtualBox, see [Running](Running.md#virtualbox) |
 | `SendFile <file> [port]` | Sends a file over a serial port |
 | `tft [options] <command>` | Files over the network, from the command line |
 | `FileTransfer` | The same, with windows |
+
+## In TediOS
+
+TediOS builds itself: the kernel, all applications and libraries, the boot loaders and both images. The shell runs the same
+[batch files](BatchFiles.md), and everything they need is on the disk already: `gcc`, `ld`, `nasm`, `applicationbuilder` and `imagebuilder`.
+
+1. [Install](Installing.md#on-a-hard-disk) TediOS on a hard disk with 2.5 GB or more. The USB image has no room for the source.
+2. Get the source, with [`git clone`](Applications.md#git), or with [`tft`](Applications.md#the-network) from the PC.
+3. Build it:
+
+```bat
+cd \TediOS
+Build.bat
+```
+
+`Source\Apps\<Name>\Build.bat` builds one application here too. The results are in the `FileSystem` of the source, not on the disk that TediOS runs from.
+To use an application, copy it to `\Apps`. An application only starts with the version of a library that it was linked with, so if a library has changed,
+[install](Installing.md) from the new image instead.
+
+| Measured in a virtual machine with 12 CPUs and 8 GB | Time |
+|---|---|
+| Everything, for the first time | 8 minutes. Most of it is GCC |
+| Everything again, when nothing has changed: it links all files each time | 33 s |
+| The shell with the libraries, from a source without GCC, binutils and the C++ library | 65 s |
+| The shell again | 1.6 s |
+| The kernel | 2.4 s |
+
+One process compiles on each CPU, and the largest files of GCC need several hundred MB each: with less memory, use fewer CPUs.
+
+The files are the same as those of the PC, byte for byte, with these exceptions:
+
+| File | Difference |
+|---|---|
+| `NEWLIB.BXL`, `CLIBTEST.BXE` | The compiler in TediOS knows that all functions of C99 are there. It uses an instruction for `lrintl()` and `llrintl()`, and calculates `cargl()` of a constant itself. The results are the same |
+| These, `GCC.BXE` and `G++.BXE` | They have no debug information of `libgcc.a`, because the one in `\System\Development` has none |
+
+The tools for Windows are in C#, so `Tools` and the batch files that start an emulator are only for Windows. `Source\Apps\ApplicationBuilder` and `Source\Apps\ImageBuilder`
+are the same two tools for TediOS, in C++. **A change of one belongs in the other too.**
 
 ## Settings
 

@@ -6,9 +6,8 @@
     The command prompt. Reads the commands that the user types and executes them. A command that the shell does not know
         itself is started as a process, from the current directory or a directory in PATH.
 
-    At the start it runs the commands in System\Startup.sh of the disk that TediOS started from, like "path C:\Tools;%PATH%". That is
-        the CD, the USB stick or the hard disk, so the CD can start the installer. Without one there, C: is used. "shell nostartup"
-        does not, which is what Cmd starts in its window: that happened already when TediOS started.
+    At the start it runs the batch file System\Startup.bat of the disk that TediOS started from. That is the CD, the USB stick or the hard disk, so the CD can start the
+        installer. Without one there, C: is used. "shell nostartup" does not, which is what Cmd starts in its window: that happened already when TediOS started.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -51,6 +50,7 @@ void CommandShell::DisplayHelp(void)
     printf("\t Del         : Deletes files. /Q without a question.\n");
 
     printf("\t Set         : Displays, sets, or removes shell environment variables.\n");
+    printf("\t Where       : Displays which file a command would start.\n");
     printf("\t Path        : Displays or sets a search path for executable files.\n");
 
     printf("\t Start       : Starts a process with its own console.\n");
@@ -66,7 +66,10 @@ void CommandShell::DisplayHelp(void)
     //printf("\t @Crash      : Crashes the shell, to test that the kernel survives.\n");
     //printf("\t @Crash2     : Calculates for a moment, so it runs on another CPU, then crashes the shell.\n");
 
-    printf("Anything else starts the application with that name in the current directory or in PATH.\n");
+    printf("\nFor batch files, .bat: Call, Goto, If, For, Setlocal, Endlocal, Shift, Pause, Rem, Exit /B.\n");
+    printf("a & b runs both, a && b runs b if a worked, and a || b if it did not.\n");
+
+    printf("Anything else starts the application or batch file with that name in the current directory or in PATH.\n");
     printf("%%NAME%% is replaced by the value of the variable.\n");
     printf("Names can have * and ?, like *.txt, for Dir, Type, Copy, Move and Del.\n");
     printf("command > file writes the text of a command to a file, >> adds it, < file gives it one, and one | other gives it to the other one.\n");
@@ -76,47 +79,63 @@ void CommandShell::DisplayHelp(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+CommandShell::CommandShell(void)
+{
+	this->bRaw = false;
+	this->bEcho = false;
+	this->bStartup = false;
+	this->iResult = 0;
+	this->iErrorLevel = 0;
+	this->pBatch = NULL;
+	memset(&this->Loops, 0, sizeof(this->Loops));
+}
+
+//Where Install puts the applications, then those on the CD and the boot disk, until Startup.bat says otherwise. First those of the disk that TediOS
+//	started from, when that is not one of these.
+void CommandShell::SetDefaultPath(void)
+{
+	char sPath[8];
+	if(GetEnv("PATH", sPath, sizeof(sPath)))
+	{
+		return;
+	}
+	char sDefault[sizeof(DEFAULT_PATH) + 16];
+	const char cBoot = FileSystem::GetBootDisk();
+	if(cBoot && cBoot != 'C' && cBoot != CD_DISK_LETTER && cBoot != BOOT_DISK_LETTER)
+	{
+		snprintf(sDefault, sizeof(sDefault), "%c:\\Apps;%s", cBoot, DEFAULT_PATH);
+	}
+	else{
+		strcpy(sDefault, DEFAULT_PATH);
+	}
+	SetEnv("PATH", sDefault);
+}
+
 int CommandShell::Run(void)
 {
-	//Where Install puts the applications, then those on the CD and the boot disk, until Startup.sh says otherwise. First those of the
-	//	disk that TediOS started from, when that is not one of these.
-	char sPath[8];
-	if(!GetEnv("PATH", sPath, sizeof(sPath)))
-	{
-		char sDefault[sizeof(DEFAULT_PATH) + 16];
-		const char cBoot = FileSystem::GetBootDisk();
-		if(cBoot && cBoot != 'C' && cBoot != CD_DISK_LETTER && cBoot != BOOT_DISK_LETTER)
-		{
-			snprintf(sDefault, sizeof(sDefault), "%c:\\Apps;%s", cBoot, DEFAULT_PATH);
-		}
-		else{
-			strcpy(sDefault, DEFAULT_PATH);
-		}
-		SetEnv("PATH", sDefault);
-	}
-
+	this->SetDefaultPath();
 	this->bRaw = strnicmp(GetArguments(), RAW_COMMAND, strlen(RAW_COMMAND)) == 0;
 	if(this->bRaw)
 	{
 		char *sCommand = DuplicateText(GetArguments() + strlen(RAW_COMMAND));
 		if(!sCommand)
 		{
-			printf("\nThere is not enough memory for the command.\n");
+			printf("There is not enough memory for the command.\n");
 			return EXIT_FAILED;
 		}
-		this->iExitCode = 0;
 		(void)this->ExecuteCommand(sCommand);
 		free(sCommand);
-		return this->iExitCode;
+		StartLine();
+		return this->iResult;
 	}
 	if(strnicmp(GetArguments(), ONE_COMMAND, strlen(ONE_COMMAND)) == 0)
 	{
 		(void)this->Execute(GetArguments() + strlen(ONE_COMMAND));
-		printf("\n");
-		return this->iExitCode;
+		StartLine();
+		return this->iResult;
 	}
 
-	printf("\n");
+	StartLine();
 	if(strcmpi(GetArguments(), NO_STARTUP_FILE) != 0)
 	{
 		this->RunStartupFile();
@@ -124,16 +143,17 @@ int CommandShell::Run(void)
 
 	while(true)
 	{
+		StartLine();
 		this->Files.PrintPrompt();
 		char *sLine = Keyboard::GetLine();
 		if(sLine)
 		{
-			const bool bExit = !this->Execute(sLine);
+			const bool bExit = this->Execute(sLine) == FLOW_EXIT;
 			free(sLine);
 			printf("\n");
 			if(bExit)
 			{
-				break;
+				return this->iResult;
 			}
 		}
 		else if(HasPipeInput())
@@ -168,140 +188,56 @@ bool CommandShell::FindStartupFile(char *sOut, uint uMaxSize)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Runs each line of the startup file as a command. Empty lines and lines that start with #, REM or :: are skipped.
 void CommandShell::RunStartupFile(void)
 {
 	char sStartup[32];
-	SYSFILEINFO Info;
-	if(!FindStartupFile(sStartup, sizeof(sStartup)) || !FileSystem::GetFileInfo(sStartup, &Info) || (Info.uAttributes & FILEATTRIB_DIRECTORY) || Info.uSize == 0)
+	if(FindStartupFile(sStartup, sizeof(sStartup)))
 	{
-		return;
+		this->bStartup = true;
+		(void)this->RunBatchFile(sStartup, sStartup, "");
+		this->bStartup = false;
 	}
-	if(Info.uSize > STARTUP_MAX_SIZE)
-	{
-		printf("%s is too large: at most %u KB.\n", sStartup, STARTUP_MAX_SIZE / 1024);
-		return;
-	}
-
-	char *pText = (char *)calloc(Info.uSize + 1, 1);
-	File Input;
-	if(!pText || !Input.Open(sStartup, FILE_READ))
-	{
-		printf("%s could not be read: %s\n", sStartup, FileSystem::LastErrorText());
-		if(pText)
-		{
-			free(pText);
-		}
-		return;
-	}
-	const uint uRead = Input.Read(pText, (uint)Info.uSize);
-	Input.Close();
-	pText[(uRead == FILE_ERROR) ? 0 : uRead] = '\0';
-
-	char *sPos = pText;
-	while(*sPos)
-	{
-		char *sLine = sPos;
-		while(*sPos && *sPos != '\n' && *sPos != '\r')
-		{
-			sPos++;
-		}
-		const bool bMore = *sPos != '\0';
-		*sPos = '\0';
-		sPos += bMore ? 1 : 0;
-		Trim(sLine);
-
-		const bool bComment = sLine[0] == '#' || (strnicmp(sLine, "REM", 3) == 0 && (sLine[3] == ' ' || sLine[3] == '\0'))
-			|| (sLine[0] == ':' && sLine[1] == ':');
-		if(sLine[0] && !bComment)
-		{
-			if(!this->Execute(sLine))
-			{
-				break;
-			}
-			printf("\n");
-		}
-	}
-	free(pText);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//Writes the text with the values to sOut, or only returns its length if that is NULL.
-static uint WriteExpanded(const char *sIn, char *sOut)
-{
-	uint uOut = 0;
-	while(*sIn)
-	{
-		uint uName = 0;
-		if(*sIn == '%' && sIn[1] != '%')
-		{
-			for(uName = 1; uName < ENV_MAX_NAME && sIn[uName] && sIn[uName] != '%'; uName++) { }
-			uName = (uName < ENV_MAX_NAME && sIn[uName] == '%') ? uName - 1 : 0;
-		}
-		if(!uName)
-		{
-			//Just a character. "%%" is one %.
-			if(sOut)
-			{
-				sOut[uOut] = *sIn;
-			}
-			uOut++;
-			sIn += (*sIn == '%' && sIn[1] == '%') ? 2 : 1;
-			continue;
-		}
-
-		char sName[ENV_MAX_NAME];
-		char sValue[ENV_MAX_SIZE];
-		memcpy(sName, sIn + 1, uName);
-		sName[uName] = '\0';
-		if(GetEnv(sName, sValue, sizeof(sValue)))
-		{
-			const uint uValue = strlen(sValue);
-			if(sOut)
-			{
-				memcpy(sOut + uOut, sValue, uValue);
-			}
-			uOut += uValue;
-		}
-		sIn += uName + 2;
-	}
-	if(sOut)
-	{
-		sOut[uOut] = '\0';
-	}
-	return uOut;
-}
-
-char *CommandShell::ExpandVariables(const char *sIn)
-{
-	char *sOut = (char *)malloc(WriteExpanded(sIn, NULL) + 1);
-	if(sOut)
-	{
-		(void)WriteExpanded(sIn, sOut);
-	}
-	return sOut;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Set, Set NAME, Set NAME=value.
 void CommandShell::SetCommand(const char *sArguments)
 {
-	char sText[ENV_MAX_SIZE];
-
 	if(sArguments[0] == '\0')
 	{
-		bool bAny = false;
-		for(uint uIndex = 0; GetEnvAt(uIndex, sText, sizeof(sText)); uIndex++)
+		uint uIndex = 0;
+		for(; char *sVariable = GetEnvAt(uIndex); uIndex++)
 		{
-			printf("\n");
-			Console::PutS(sText);
-			bAny = true;
+			StartLine();
+			Console::PutS(sVariable);
+			free(sVariable);
 		}
-		if(!bAny)
+		if(!uIndex)
 		{
-			printf("\nThere are no variables.");
+			StartLine();
+			printf("There are no variables.");
 		}
+		return;
+	}
+
+	//Set "NAME=value", with everything between the quotes.
+	if(sArguments[0] == '"')
+	{
+		char *sInner = DuplicateText(sArguments + 1);
+		if(sInner)
+		{
+			const int iQuote = LastIndexOf(sInner, '"');
+			sInner[(iQuote >= 0) ? iQuote : (int)strlen(sInner)] = '\0';
+			this->SetCommand((sInner[0] == '"') ? "" : sInner);
+			free(sInner);
+		}
+		return;
+	}
+	if(sArguments[0] == '/')
+	{
+		StartLine();
+		printf("Set has no options here.");
+		this->iResult = 1;
 		return;
 	}
 
@@ -310,7 +246,9 @@ void CommandShell::SetCommand(const char *sArguments)
 	const int iNameLength = (iEquals >= 0) ? iEquals : (int)strlen(sArguments);
 	if(iNameLength >= ENV_MAX_NAME)
 	{
-		printf("\nThe name is too long.");
+		StartLine();
+		printf("The name is too long.");
+		this->iResult = 1;
 		return;
 	}
 	memcpy(sName, sArguments, iNameLength);
@@ -323,21 +261,27 @@ void CommandShell::SetCommand(const char *sArguments)
 		{
 			*sChar = ToUpper(*sChar); //As the names are kept.
 		}
-		if(GetEnv(sName, sText, sizeof(sText)))
+		char *sValue = GetEnv(sName);
+		StartLine();
+		if(sValue)
 		{
-			printf("\n%s=", sName);
-			Console::PutS(sText);
+			printf("%s=", sName);
+			Console::PutS(sValue);
+			free(sValue);
 		}
 		else{
-			printf("\nThere is no variable %s.", sName);
+			printf("There is no variable %s.", sName);
+			this->iResult = 1;
 		}
 		return;
 	}
 
 	if(!SetEnv(sName, sArguments + iEquals + 1))
 	{
-		printf("\nThat could not be set: a name has only letters, digits and _, and all variables together can have %d characters.",
+		StartLine();
+		printf("That could not be set: a name has only letters, digits and _, and all variables together can have %d characters.",
 			ENV_MAX_SIZE);
+		this->iResult = 1;
 	}
 }
 
@@ -347,22 +291,88 @@ void CommandShell::PathCommand(const char *sArguments)
 {
 	if(sArguments[0] == '\0')
 	{
-		char sPath[ENV_MAX_SIZE];
-		if(GetEnv("PATH", sPath, sizeof(sPath)))
+		char *sPath = GetEnv("PATH");
+		StartLine();
+		if(sPath)
 		{
-			printf("\nPATH=");
+			printf("PATH=");
 			Console::PutS(sPath);
+			free(sPath);
 		}
 		else{
-			printf("\nThere is no PATH, applications are only found in the current directory.");
+			printf("There is no PATH, applications are only found in the current directory.");
 		}
 		return;
 	}
 
 	if(!SetEnv("PATH", (strcmp(sArguments, ";") == 0) ? "" : sArguments))
 	{
-		printf("\nThe PATH is too long.");
+		StartLine();
+		printf("The PATH is too long.");
+		this->iResult = 1;
 	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//What each name would start. A batch file uses it to see if something is there.
+void CommandShell::WhereCommand(const char *sArguments)
+{
+	char sName[APPLICATION_MAX_PATH];
+	char sPath[APPLICATION_MAX_PATH];
+	uint uNames = 0;
+	while(NextArgument(&sArguments, sName, sizeof(sName)))
+	{
+		uNames++;
+		StartLine();
+		if(IsShellCommand(sName))
+		{
+			printf("%s is a command of the shell.", sName);
+		}
+		else if(FindApplication(sName, sPath) || ::FindBatchFile(sName, sPath))
+		{
+			Console::PutS(sPath);
+		}
+		else{
+			printf("There is no application %s.", sName);
+			this->iResult = 1;
+		}
+	}
+	if(!uNames)
+	{
+		StartLine();
+		printf("Usage: Where <name>");
+		this->iResult = 1;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void CommandShell::PauseCommand(void)
+{
+	StartLine();
+	printf("Press any key to continue . . . ");
+	if(!IsOutputPiped()) //Nobody would see that it waits.
+	{
+		(void)Keyboard::GetKey();
+	}
+	printf("\n");
+}
+
+//Exit [code] ends the shell, and Exit /B [code] only the batch file, or the label that was called.
+uint CommandShell::ExitCommand(const char *sArguments)
+{
+	const bool bBatch = strnicmp(sArguments, "/B", 2) == 0;
+	sArguments += bBatch ? 2 : 0;
+	while(*sArguments == ' ')
+	{
+		sArguments++;
+	}
+	if(*sArguments)
+	{
+		this->iErrorLevel = atoi(sArguments);
+	}
+	this->iResult = this->iErrorLevel;
+	return (bBatch && this->pBatch) ? FLOW_RETURN : FLOW_EXIT;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -419,7 +429,8 @@ static void ListCommand(void)
 		Processes[uAt] = Next;
 	}
 
-	printf("\n   Id  Parent  State    Cpu  Thr      Time     Memory  Application\n");
+	StartLine();
+	printf("   Id  Parent  State    Cpu  Thr      Time     Memory  Application\n");
 	for(uint uProcess = 0; uProcess < uShown; uProcess++)
 	{
 		const PROCESSINFO *pInfo = &Processes[uProcess];
@@ -454,7 +465,8 @@ static void ListLibrariesCommand(void)
 	uint uShared = 0;
 	uint uSaved = 0;
 
-	printf("\n  Processes     Shared  Each process  Address       Library\n");
+	StartLine();
+	printf("  Processes     Shared  Each process  Address       Library\n");
 	for(uint uLibrary = 0; uLibrary < uCount && uLibrary < 64; uLibrary++)
 	{
 		const LIBRARYINFO *pInfo = &Infos[uLibrary];
@@ -488,14 +500,17 @@ static void KillCommand(const char *sArguments)
 	const uint uId = ReadId(sArguments);
 	if(uId == 0)
 	{
-		printf("\nUsage: Kill <processId>");
+		StartLine();
+		printf("Usage: Kill <processId>");
 	}
 	else if(KillProcess(uId))
 	{
-		printf(" - Process %u terminated.", uId);
+		StartResult(" - ");
+		printf("Process %u terminated.", uId);
 	}
 	else{
-		printf("\nInvalid process %u.", uId);
+		StartLine();
+		printf("Invalid process %u.", uId);
 	}
 }
 
@@ -506,11 +521,13 @@ static void SwitchCommand(const char *sArguments)
 	const uint uId = ReadId(sArguments);
 	if(uId == 0)
 	{
-		printf("\nUsage: Switch <processId>.");
+		StartLine();
+		printf("Usage: Switch <processId>.");
 	}
 	else if(!ShowProcess(uId))
 	{
-	    printf("\nInvalid process %u.", uId);
+		StartLine();
+		printf("Invalid process %u.", uId);
 	}
 }
 
@@ -521,7 +538,8 @@ static void WaitCommand(const char *sArguments)
 	const uint uId = ReadId(sArguments);
 	if(uId == 0)
 	{
-	    printf("\nUsage: Wait <processId>");
+		StartLine();
+		printf("Usage: Wait <processId>");
 		return;
 	}
 
@@ -530,19 +548,24 @@ static void WaitCommand(const char *sArguments)
 	switch(WaitProcess(uId, WAIT_FOREVER, &iExitCode))
 	{
 		case PROCESS_EXITED:
-			printf("\nProcess %u exited with code %d.", uId, iExitCode);
+			StartLine();
+			printf("Process %u exited with code %d.", uId, iExitCode);
 			break;
 		case PROCESS_CRASHED:
-			printf("\nProcess %u has terminated unexpectedly.", uId);
+			StartLine();
+			printf("Process %u has terminated unexpectedly.", uId);
 			break;
 		case PROCESS_KILLED:
-			printf("\nProcess %u has been killed.", uId);
+			StartLine();
+			printf("Process %u has been killed.", uId);
 			break;
 		case PROCESS_RUNNING:
-			printf("\nStopped waiting, process %u is still running.", uId);
+			StartLine();
+			printf("Stopped waiting, process %u is still running.", uId);
 			break;
 		default:
-            printf("\nInvalid process %u.", uId);
+			StartLine();
+			printf("Invalid process %u.", uId);
 			break;
 	}
 }
@@ -564,12 +587,35 @@ static bool IsCommand(const char *sLine, const char *sCommand, const char **sArg
 	return true;
 }
 
+//The same for a command that can have a : right behind it: "goto:eof".
+static bool IsWithColon(const char *sLine, const char *sCommand, const char **sArguments)
+{
+	const uint uLength = strlen(sCommand);
+	if(strnicmp(sLine, sCommand, uLength) == 0 && sLine[uLength] == ':')
+	{
+		*sArguments = sLine + uLength;
+		return true;
+	}
+	return IsCommand(sLine, sCommand, sArguments);
+}
+
+//"echo text", or "echo.text": then there is a text, also when it is empty. sText is all of it, with its spaces.
+static bool IsEcho(const char *sLine, const char **sText)
+{
+	if(strnicmp(sLine, "Echo", 4) != 0 || !(sLine[4] == '\0' || IndexOf(" .:(", sLine[4]) >= 0))
+	{
+		return false;
+	}
+	*sText = sLine + (sLine[4] ? 5 : 4);
+	return true;
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool CommandShell::IsShellCommand(const char *sCommand)
 {
 	static const char *sNames[] = { "Now", "Date", "Time", "Memory", "@Crash", "@Crash2", "prints", "@CreateFiles", "Ver", "Cls", "Reboot", "TickCount", "Exit",
-		"Set", "Path", "Libs", "Ps", "Kill", "Switch", "Wait", "Start", "Help", "Echo", "Echo." };
+		"Setlocal", "Endlocal", "Shift", "Pause", "Where", "Set", "Path", "Libs", "Ps", "Kill", "Switch", "Wait", "Start", "Help" };
 	const char *sArguments;
 	for(uint uName = 0; uName < sizeof(sNames) / sizeof(sNames[0]); uName++)
 	{
@@ -578,61 +624,51 @@ bool CommandShell::IsShellCommand(const char *sCommand)
 			return true;
 		}
 	}
-	return FileCommands::IsCommand(sCommand);
+	return IsWithColon(sCommand, "Goto", &sArguments) || IsWithColon(sCommand, "Call", &sArguments) || IsEcho(sCommand, &sArguments) || FileCommands::IsCommand(sCommand);
 }
 
 //Displays the text as it was typed, also the quotes.
 void CommandShell::EchoCommand(const char *sText)
 {
-	printf("\n");
+	StartLine();
 	Console::PutS(sText);
-	if(this->bRaw)
+	if(this->bRaw || this->pBatch)
 	{
-		printf("\n"); //Without a text, this is an empty line.
+		printf("\n"); //Otherwise the prompt starts a new line.
 	}
 }
 
-//Returns false for Exit.
-bool CommandShell::Execute(const char *sLine)
+//"echo on", "echo off", and "echo" alone.
+void CommandShell::EchoState(const char *sText)
 {
-	this->iExitCode = 0;
-	if(Pipeline::IsNeeded(sLine))
+	if(sText[0])
 	{
-		Pipeline *pPipeline = new Pipeline(&this->Files); //Too large for the stack.
-		this->iExitCode = pPipeline ? pPipeline->Run(sLine) : EXIT_FAILED;
-		delete pPipeline;
-		return true;
+		this->bEcho = strcmpi(sText, "ON") == 0;
 	}
-	char *sCommand = ExpandVariables(sLine);
-	if(!sCommand)
-	{
-		printf("\nThere is not enough memory for the command.");
-		this->iExitCode = EXIT_FAILED;
-		return true;
+	else{
+		this->EchoCommand(this->bEcho ? "Echo is on." : "Echo is off.");
 	}
-	const bool bResult = Trim(sCommand) == 0 || this->ExecuteCommand(sCommand);
-	free(sCommand);
-	return bResult;
 }
 
-bool CommandShell::ExecuteCommand(char *sCommand)
+uint CommandShell::ExecuteCommand(char *sCommand)
 {
+	this->iResult = 0;
 	const char *sArguments;
 	if(strcmpi(sCommand, "Now") == 0)
 	{
-		printf(" ");
+		StartResult(" ");
 		PrintDate();
 		printf(" - ");
 		PrintTime();
 	}
 	else if(strcmpi(sCommand, "Date") == 0)
 	{
-		Console::PutCh(' ');
+		StartResult(" ");
 		PrintDate();
 	}
 	else if(strcmpi(sCommand, "Time") == 0)
 	{
-		Console::PutCh(' ');
+		StartResult(" ");
 		PrintTime();
 	}
 	else if(strcmpi(sCommand, "Memory") == 0)
@@ -641,7 +677,8 @@ bool CommandShell::ExecuteCommand(char *sCommand)
 		SYSMEMORYINFO SMI;
 		GetMemoryInfo(&SMI);
 
-		printf("\nPhysical Information:\n");
+		StartLine();
+		printf("Physical Information:\n");
 		printf("\tBase:            %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Physical.uBase, 2));
 		printf("\tShadow:          %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Physical.uShadow, 2));
 		printf("\tExtended:        %s\n", FriendlySize(sSize, sizeof(sSize), SMI.Physical.uExtended, 2));
@@ -677,7 +714,7 @@ bool CommandShell::ExecuteCommand(char *sCommand)
 	}
 	else if(strcmpi(sCommand, "@CreateFiles") == 0)
 	{
-		printf("\n");
+		StartLine();
 		char sFileName[255];
 		for(uint uFile = 0; uFile < 300; uFile++)
 		{
@@ -689,7 +726,8 @@ bool CommandShell::ExecuteCommand(char *sCommand)
 				printf("Files: %u\r", uFile);
 			}
 			else {
-				printf("\nFailed to create file: %s", FileSystem::LastErrorText());
+				StartLine();
+				printf("Failed to create file: %s", FileSystem::LastErrorText());
 				break;
 			}
 		}
@@ -708,24 +746,59 @@ bool CommandShell::ExecuteCommand(char *sCommand)
 	}
 	else if(strcmpi(sCommand, "Reboot") == 0)
 	{
-		printf(" - Please wait...\n");
+		StartResult(" - ");
+		printf("Please wait...\n");
 		Reboot();
 	}
 	else if(strcmpi(sCommand, "TickCount") == 0)
 	{
 		printf(" is %d", GetTickCount());
 	}
-	else if(strcmpi(sCommand, "Exit") == 0)
+	else if(IsCommand(sCommand, "Exit", &sArguments))
 	{
-		return false;
+		return this->ExitCommand(sArguments);
 	}
-	else if(IsCommand(sCommand, "Echo", &sArguments) || IsCommand(sCommand, "Echo.", &sArguments)) //"echo." is an empty line, as in DOS.
+	else if(IsEcho(sCommand, &sArguments))
 	{
-		this->EchoCommand(sArguments);
+		if(sCommand[4] != '.' && sCommand[4] != ':' && sCommand[4] != '(' && (!sArguments[0] || strcmpi(sArguments, "ON") == 0 || strcmpi(sArguments, "OFF") == 0))
+		{
+			this->EchoState(sArguments);
+		}
+		else{
+			this->EchoCommand(sArguments);
+		}
+		return FLOW_NEXT;
+	}
+	else if(IsWithColon(sCommand, "Goto", &sArguments))
+	{
+		return this->GotoCommand(sArguments);
+	}
+	else if(IsWithColon(sCommand, "Call", &sArguments))
+	{
+		return this->CallCommand(sArguments);
+	}
+	else if(IsCommand(sCommand, "Setlocal", &sArguments) || IsCommand(sCommand, "Endlocal", &sArguments) || IsCommand(sCommand, "Shift", &sArguments))
+	{
+		if(this->pBatch)
+		{
+			this->ChangeBatch(sCommand);
+		}
+		return FLOW_NEXT;
+	}
+	else if(strcmpi(sCommand, "Pause") == 0)
+	{
+		this->PauseCommand();
+		return FLOW_NEXT;
+	}
+	else if(IsCommand(sCommand, "Where", &sArguments))
+	{
+		this->WhereCommand(sArguments);
 	}
 	else if(IsCommand(sCommand, "Set", &sArguments))
 	{
 		this->SetCommand(sArguments);
+		this->iErrorLevel = this->iResult ? this->iResult : this->iErrorLevel; //When it works, that of the command before it is still there.
+		return FLOW_NEXT;
 	}
 	else if(IsCommand(sCommand, "Path", &sArguments))
 	{
@@ -755,11 +828,14 @@ bool CommandShell::ExecuteCommand(char *sCommand)
 	{
 		if(sArguments[0] == '\0')
 		{
-		    printf("\nUsage: Start <applicationName> <arguments>");
+			StartLine();
+			printf("Usage: Start <applicationName> <arguments>");
 		}
-		else if(!this->Files.RunApplication(sArguments, true, &this->iExitCode))
+		else if(!this->Files.RunApplication(sArguments, true, &this->iResult))
 		{
-			printf(" - [%s] is not an application.", sArguments);
+			StartResult(" - ");
+			printf("[%s] is not an application.", sArguments);
+			this->iResult = EXIT_UNKNOWN;
 		}
 	}
 	else if(strcmpi(sCommand, "Help") == 0)
@@ -768,15 +844,43 @@ bool CommandShell::ExecuteCommand(char *sCommand)
 	}
 	else if(this->Files.Execute(sCommand))
 	{
-		this->iExitCode = this->Files.Failed() ? 1 : 0;
+		this->iResult = this->Files.Failed() ? 1 : 0;
 	}
-	else if(!this->Files.RunApplication(sCommand, false, &this->iExitCode))
+	else if(!this->Files.RunApplication(sCommand, false, &this->iResult))
 	{
-		this->iExitCode = EXIT_UNKNOWN;
-		printf(" - [%s] is an unknown command.", sCommand);
+		char sPath[APPLICATION_MAX_PATH];
+		if(FindBatchFile(sCommand, sPath, &sArguments))
+		{
+			//Without call, a batch file does not come back to the one that started it.
+			char sName[APPLICATION_MAX_PATH];
+			const char *sPos = sCommand;
+			(void)NextArgument(&sPos, sName, sizeof(sName));
+			const uint uFlow = this->RunBatchFile(sPath, sName, sArguments);
+			return (uFlow == FLOW_NEXT && this->pBatch) ? FLOW_RETURN : uFlow;
+		}
+		this->iResult = EXIT_UNKNOWN;
+		StartResult(" - ");
+		printf("[%s] is an unknown command.", sCommand);
 	}
+	this->iErrorLevel = this->iResult;
+	return FLOW_NEXT;
+}
 
-	return true;
+//For setlocal, endlocal and shift.
+void CommandShell::ChangeBatch(const char *sCommand)
+{
+	if(ToUpper(sCommand[0]) == 'E')
+	{
+		(void)this->pBatch->RestoreVariables();
+		this->Files.RefreshDirectory();
+	}
+	else if(ToUpper(sCommand[1]) == 'H')
+	{
+		this->pBatch->Shift();
+	}
+	else{
+		this->pBatch->SaveVariables();
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

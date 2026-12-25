@@ -27,5 +27,5 @@ associations:
     applications: [MarkDown, Notepad]
 
   # Text files
-  - extensions: [txt, log, ini, csv, json, yaml, xml, sh, lnk]
+  - extensions: [txt, log, ini, csv, json, yaml, xml, bat, lnk]
     applications: [Notepad]

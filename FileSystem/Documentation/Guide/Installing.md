@@ -52,15 +52,15 @@ TediOS has drivers for [a few cards](../Kernel/Networking.md#cards), and they ha
 
 ## On a hard disk
 
-1. Start TediOS from the CD or the USB stick. The installer starts at once, white on blue: it is a line of `System\Startup.sh`, see below.
+1. Start TediOS from the CD or the USB stick. The installer starts at once, white on blue: it is a line of `System\Startup.bat`, see below.
 2. Choose *Install*, then the disk, and confirm. **This erases the disk.** The disk that TediOS started from is not offered.
 3. The disk is formatted and TediOS copied to it, with a progress bar.
 4. Choose *Restart* to start from the hard disk: take out the CD, or unplug the USB stick first, the installer tells you when. *Exit* goes on with this session.
 
-*Exit (Run Live)* on the first screen closes the installer and goes on with the rest of `Startup.sh`: the desktop, without installing.
+*Exit (Run Live)* on the first screen closes the installer and goes on with the rest of `Startup.bat`: the desktop, without installing.
 Typing `install` starts the screen again.
 
-`install /StartIfNotInstalled` is the line of `Startup.sh` that does this. It ends at once when a disk has TediOS installed on it: a disk with a
+`install /StartIfNotInstalled` is the line of `Startup.bat` that does this. It ends at once when a disk has TediOS installed on it: a disk with a
 file system, `KERNEL.BIN`, the boot loader and the marker `AppData\Install\Install.yaml`, which the installer writes when it is done, with the date and time, the drive letter and the version.
 Only that it exists is checked. The CD and
 the USB stick have no marker, so they start the installer, until there is an installed disk. The line is on the installed disk too, and does nothing there.
@@ -72,7 +72,7 @@ Without the screen, `install E:` copies TediOS to a disk that is formatted alrea
 | What | To | When it is there already |
 |---|---|---|
 | `Apps`, `System` and `Documentation` | The same directories | Replaced |
-| `Startup.sh`, `Associations.yaml`, `Network.yaml` and `Preferences.yaml` | `\System` | Kept: they are yours |
+| `Startup.bat`, `Associations.yaml`, `Network.yaml` and `Preferences.yaml` | `\System` | Kept: they are yours |
 | `AppData`, and all other directories and files of the disk | The same places | Each file that is there is kept: they are yours |
 | The kernel | `\KERNEL.BIN` | Replaced |
 | The boot loaders, for a BIOS and for UEFI | The space that the disk reserves for them | Replaced. After the files, so the disk only starts TediOS when everything is there |
@@ -86,7 +86,7 @@ A disk that was formatted before TediOS could start with UEFI has no space for t
 
 With TediOS on another disk than `C:`, add its directory to the `PATH`: `path E:\Apps;%PATH%`.
 
-The shell runs `System\Startup.sh` of the disk that TediOS started from, so the CD and the USB stick use their own.
+The shell runs `System\Startup.bat` of the disk that TediOS started from, so the CD and the USB stick use their own.
 
 ## Drive letters
 
@@ -105,7 +105,7 @@ Applications are in a directory `Apps` on each disk. The `PATH` starts as `C:\Ap
 
 | File | What you can change |
 |---|---|
-| `C:\System\Startup.sh` | [What runs at the start](Shell.md#startupsh). It starts `desktop`: remove that line to get the shell. Do not remove `install /StartIfNotInstalled`, it only does something on a PC that has no installed disk |
+| `C:\System\Startup.bat` | [What runs at the start](Shell.md#startupbat). It starts `desktop`: remove that line to get the shell. Do not remove `install /StartIfNotInstalled`, it only does something on a PC that has no installed disk |
 | `C:\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
 | `C:\System\Preferences.yaml` | [What all applications share](../API/Preferences.md), like how the date and time are displayed, the time zone and the mouse |
 | `C:\System\Network.yaml` | [The address of the system](Network.md), the gateway and the DNS servers |

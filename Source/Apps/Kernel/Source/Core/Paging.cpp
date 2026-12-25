@@ -244,37 +244,7 @@ PAGEENTRY *Paging_CreateSpace(uint uBytes)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Paging_MapApplication(PAGEENTRY *pSpace, byte *pMemory, uint uSharedBytes, uint uDataBytes, uint uMemoryBytes)
-{
-	const uint uPages = (uDataBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
-	if(uMemoryBytes > PROCESS_LIMIT_ADDRESS - PROCESS_IMAGE_ADDRESS - PROCESS_STACK_MAX)
-	{
-		return false;
-	}
-	//First what can fail: once the pages are in the tables, they are freed with them.
-	for(uint uPage = 0; uPage < uPages; uPage++)
-	{
-		if(!GetEntry(pSpace, PROCESS_IMAGE_ADDRESS + (uPage * MEMORY_PAGE_SIZE), true))
-		{
-			return false;
-		}
-	}
-	if(!MapProcessPages(pSpace, PROCESS_IMAGE_ADDRESS + (uPages * MEMORY_PAGE_SIZE), PROCESS_IMAGE_ADDRESS + uMemoryBytes))
-	{
-		return false;
-	}
-	for(uint uPage = 0; uPage < uPages; uPage++)
-	{
-		const uint uOffset = uPage * MEMORY_PAGE_SIZE;
-		*GetEntry(pSpace, PROCESS_IMAGE_ADDRESS + uOffset, false) = PointerToPhysical(pMemory + uOffset) | PAGE_PRESENT | PAGE_USER
-			| (uOffset >= uSharedBytes ? PAGE_WRITABLE : 0);
-	}
-	return true;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool Paging_MapLibrary(PAGEENTRY *pSpace, uintptr_t uAddress, const byte *pMemory, uint uSharedBytes, uint uDataBytes, uint uMemoryBytes)
+bool Paging_MapImage(PAGEENTRY *pSpace, uintptr_t uAddress, const byte *pMemory, uint uSharedBytes, uint uDataBytes, uint uMemoryBytes)
 {
 	for(uint uOffset = 0; uOffset < uSharedBytes; uOffset += MEMORY_PAGE_SIZE)
 	{

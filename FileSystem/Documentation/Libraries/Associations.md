@@ -64,7 +64,7 @@ public:
 		this->SetText("Files");
 		this->SetClientSize(300, 160);
 		this->Files.SetBounds(12, 12, 276, 136);
-		this->Files.Add("C:\\System\\Startup.sh");
+		this->Files.Add("C:\\System\\Startup.bat");
 		this->Files.Add("C:\\System\\Icons\\Computer_32.png");
 		this->Files.ItemActivated.Add(this, &FilesForm::OnActivated);
 		this->Files.SetContextMenu(&this->FileMenu);
