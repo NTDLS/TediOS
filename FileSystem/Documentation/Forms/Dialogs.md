@@ -94,7 +94,7 @@ Both derive from `FileDialog`:
 |---|---|
 | `SetDirectory(sDirectory)`, `Directory()` | Where it starts. A relative path is from the current directory, which is also the default |
 | `SetFileName(sName)` | The name it suggests |
-| `SetExtension(sExtension)` | Only displays files that end in this, like `".BXE"`. `NULL`, the default, displays all. The text is not copied: use a literal |
+| `SetExtension(sExtension)` | Only displays files that end in this, like `".bxe"`. `NULL`, the default, displays all. The text is not copied: use a literal |
 | `FileName()` | After `DIALOG_OK`: the complete path of the file |
 | `SetText(sText)` | Another title |
 

@@ -24,7 +24,7 @@ How the source is written. New code that looks the same is easier to read.
 | Handlers | `OnOk()` |
 | Constants | `MAX_PATH_SIZE` |
 | Structures | `SYSFILEINFO` |
-| Applications | The name of the directory, `Notepad`, and in capitals as a file, `NOTEPAD.BXE` |
+| Applications | The name of the directory, `Notepad`, also as a file: `Notepad.bxe` |
 
 Members are used with `this->`.
 

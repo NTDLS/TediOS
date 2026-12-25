@@ -279,7 +279,7 @@ static char *default_outputfile(TCCState *s, const char *first_file)
         strcpy(ext, ".o");
 #ifdef TARGETOS_TediOS
     else if (s->output_type != TCC_OUTPUT_OBJ)
-        strcpy(ext, s->output_type == TCC_OUTPUT_DLL ? ".BXL" : ".BXE");
+        strcpy(ext, s->output_type == TCC_OUTPUT_DLL ? ".BXL" : ".bxe");
 #endif
     else
         strcpy(buf, "a.out");

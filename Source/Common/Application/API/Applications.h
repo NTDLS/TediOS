@@ -32,7 +32,7 @@ const char *StartErrorText(uint uResult);
 
 uint ListLibraries(LIBRARYINFO *pOut, uint uMaxCount);	//The libraries in memory. Returns how many, also those that did not fit.
 
-//The file that this application was loaded from, like "C:\APPS\FILEMAN.BXE".
+//The file that this application was loaded from, like "C:\Apps\FileMan.bxe".
 const char *GetApplicationPath(void);
 
 //The current directory, like "C:\Folder". An application starts in the directory of the application that started it, which for the
@@ -66,15 +66,15 @@ char *JoinArguments(uint uCount, const char *const *psWords);	//All of them in o
 bool GetFileArgument(char *sOut);
 
 //Finds an application: sName as a path, or the name in the current directory and then in each directory of PATH, separated by
-//	";". APPLICATION_EXTENSION (".BXE") is added if the name has no extension. sOut must have room for APPLICATION_MAX_PATH characters.
+//	";". APPLICATION_EXTENSION (".bxe") is added if the name has no extension. sOut must have room for APPLICATION_MAX_PATH characters.
 //	The name of an application of Windows, like "C:\Tools\nasm.exe", is that of the same application here: "nasm".
 bool FindApplication(const char *sName, char *sOut);
 
 //The same for a batch file, which the shell runs. BATCH_EXTENSION (".BAT") is added if the name has no extension.
 bool FindBatchFile(const char *sName, char *sOut);
 
-//Finds a file or directory that comes with TediOS, like "System\Icons": next to the directory of this application ("D:\Apps\EDIT.BXE"
-//	gives "D:\System\Icons"), or next to one that it is in ("D:\Apps\VisualDev\IDE\VISUALDEV.BXE" gives the same), or else on C:, the CD or the
+//Finds a file or directory that comes with TediOS, like "System\Icons": next to the directory of this application ("D:\Apps\Edit.bxe"
+//	gives "D:\System\Icons"), or next to one that it is in ("D:\Apps\VisualDev\IDE\VisualDev.bxe" gives the same), or else on C:, the CD or the
 //	boot disk. sOut must have room for APPLICATION_MAX_PATH characters.
 bool FindSystemFile(const char *sName, char *sOut);
 

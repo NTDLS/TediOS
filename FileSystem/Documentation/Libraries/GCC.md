@@ -17,7 +17,7 @@ g++ -O2 -Wall list.cpp -o list
 
 | Command | What it does |
 |---|---|
-| `gcc a.c b.c -o app` | Makes `app.BXE`, with the functions of [Newlib](Newlib.md). Without `-o` it is `a.BXE` |
+| `gcc a.c b.c -o app` | Makes `app.bxe`, with the functions of [Newlib](Newlib.md). Without `-o` it is `a.out` |
 | `g++ a.cpp -o app` | The same for C++, with `libstdc++`. C++17 if there is no `-std` |
 | `gcc -c a.c` | Makes the object file `a.o` |
 | `gcc -S a.c` | Makes the assembly `a.s` |
@@ -65,7 +65,7 @@ The tests of GCC that run what was compiled also pass: 140 in C and 170 in C++. 
 
 | In TediOS | What it is |
 |---|---|
-| `\Apps\GCC.BXE`, `\Apps\G++.BXE` | The commands |
+| `\Apps\Gcc.bxe`, `\Apps\G++.bxe` | The commands |
 | `\Development\Compilers\gcc\x86_64-tedios\15` | `cc1`, `cc1plus`, and headers like `stdarg.h` |
 | `\Development\Libraries` | [What starts an application](Binutils.md#the-files-for-linking), `libstdc++.a`, and `libgcc.a`: functions that the compiler calls |
 | `\Development\Includes\c++` | The headers of the C++ library |
@@ -88,7 +88,7 @@ was changed in GCC, and how to update it.
 An application of `Source\Apps` can use it too, with exceptions. It then has a `main()`:
 
 ```bat
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP LibStdCxx Newlib
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MyApp LibStdCxx Newlib
 ```
 
 It is not in a library file: each application has its own copy of what it uses. A small one is about 400 KB.

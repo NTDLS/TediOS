@@ -18,8 +18,8 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define BUILDER			"Apps\\VisualDev\\Compiler\\VDBUILD" APPLICATION_EXTENSION
-#define CONSOLE			"Apps\\CMD" APPLICATION_EXTENSION
+#define BUILDER			"Apps\\VisualDev\\Compiler\\VdBuild" APPLICATION_EXTENSION
+#define CONSOLE			"Apps\\Cmd" APPLICATION_EXTENSION
 #define READ_SIZE		4096
 #define MAX_READS		16		//In one tick, so that the form also does something else.
 #define SEARCH_TIME		20		//Milliseconds in one tick.

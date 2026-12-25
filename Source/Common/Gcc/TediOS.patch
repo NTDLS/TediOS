@@ -16,7 +16,7 @@
  ${CC} -o conftest ${CFLAGS} ${CPPFLAGS} ${LDFLAGS} conftest.c
  if test $? = 0 ; then
 -  if test -s conftest || test -s conftest.exe ; then
-+  if test -s conftest || test -s conftest.exe || test -s conftest.BXE ; then
++  if test -s conftest || test -s conftest.exe || test -s conftest.bxe ; then
      we_are_ok=yes
    fi
  fi
@@ -25,7 +25,7 @@
      ${CC} -m32 -o conftest ${CFLAGS} ${CPPFLAGS} ${LDFLAGS} conftest.c
      if test $? = 0 ; then
 -      if test -s conftest || test -s conftest.exe ; then
-+      if test -s conftest || test -s conftest.exe || test -s conftest.BXE ; then
++      if test -s conftest || test -s conftest.exe || test -s conftest.bxe ; then
  	dev64=yes
        fi
      fi
@@ -52,7 +52,7 @@
      ;;
 +  x86_64-*-tedios*)
 +    host_xm_file=i386/xm-tedios.h
-+    host_exeext=.BXE
++    host_exeext=.bxe
 +    ;;
    i[34567]86-pc-msdosdjgpp*)
      host_xm_file=i386/xm-djgpp.h
@@ -422,7 +422,7 @@
 +#define LINKER_NAME "ld"
 +
 +#undef TARGET_EXECUTABLE_SUFFIX
-+#define TARGET_EXECUTABLE_SUFFIX ".BXE"
++#define TARGET_EXECUTABLE_SUFFIX ".bxe"
 +
 +#undef MD_STARTFILE_PREFIX
 +#define MD_STARTFILE_PREFIX "/Development/Libraries/"
@@ -461,7 +461,7 @@
 +along with GCC; see the file COPYING3.  If not see
 +<http://www.gnu.org/licenses/>.  */
 +
-+#define HOST_EXECUTABLE_SUFFIX ".BXE"
++#define HOST_EXECUTABLE_SUFFIX ".bxe"
 +
 +/* A path has a drive, like "C:/System".  */
 +#define PATH_SEPARATOR ';'

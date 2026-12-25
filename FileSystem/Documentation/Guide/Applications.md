@@ -540,7 +540,7 @@ The settings are in `AppData\SshServ\Settings.yaml`, and are read at the start:
 
 **Files.** `scp` and `sftp` use SFTP, and so do applications with windows, like WinSCP. What to know about it:
 
-- Paths are like `C:/Apps/EDIT.BXE` or `/C:/Apps/EDIT.BXE`. `/` has the disks as its directories, and a path without a disk is on `C:`.
+- Paths are like `C:/Apps/Edit.bxe` or `/C:/Apps/Edit.bxe`. `/` has the disks as its directories, and a path without a disk is on `C:`.
 - `scp` has to be of OpenSSH 9.0 or later, from 2022. `scp -s` does the same with 8.7 and later. The old protocol (`scp -O`) does not work.
 - Times are converted with the [time zone](../API/Preferences.md) of TediOS. If that is not set, they are taken as UTC.
 - An upload that is cut off leaves what has arrived. `reput` in `sftp` goes on with it.
@@ -729,5 +729,5 @@ The guest book keeps its messages in `AppData\GuestBook\Messages.txt`, one in ea
 
 ## Names
 
-An application has the name of its directory. `.BXE` (binary executable) is the extension of TediOS applications. Only the kernel is `KERNEL.BIN`,
+An application has the name of its directory. `.bxe` (binary executable) is the extension of TediOS applications. Only the kernel is `KERNEL.BIN`,
 since the boot loader loads it and it is not an application.

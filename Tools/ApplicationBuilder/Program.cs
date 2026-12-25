@@ -12,7 +12,7 @@ namespace ApplicationBuilder
             Usage: ApplicationBuilder <directory of TediOS> <list> [--all] [--clean]
 
             The list is a text file with a line for each application: "directory" NAME [directories in Common that it also uses].
-            KERNEL is the kernel. The list is deleted.
+            Kernel is the kernel. The list is deleted.
             Every directory in Common with sources is a library, all of them are always built.
 
               --all      The list has every application. Others in FileSystem do not exist anymore, and are deleted.

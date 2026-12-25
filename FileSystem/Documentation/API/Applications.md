@@ -187,16 +187,16 @@ if(Input.Create() && Process.StartWithInput(sPath, "", Input.Id()) == PROCESS_EX
 
 | Function | What it does |
 |---|---|
-| `GetApplicationPath()` | The file of this application, like `C:\APPS\EDIT.BXE` |
+| `GetApplicationPath()` | The file of this application, like `C:\Apps\Edit.bxe` |
 | `GetCurrentDirectory()` | The current directory. Empty if there is none |
 | `SetCurrentDirectory(sPath)` | Changes it, for this application only. A complete path |
 | `FullPath(sPath, sOut)` | Makes a complete path of one that can be relative to the current directory, with `.` and `..`. Does not look if it exists |
-| `FindApplication(sName, sOut)` | Finds an application like the shell: a path, or a name in the current directory and in the `PATH`. Adds `.BXE`. `x86_64-elf-ld.exe` finds `ld`, see [Batch files](../Guide/BatchFiles.md#different-from-windows) |
+| `FindApplication(sName, sOut)` | Finds an application like the shell: a path, or a name in the current directory and in the `PATH`. Adds `.bxe`. `x86_64-elf-ld.exe` finds `ld`, see [Batch files](../Guide/BatchFiles.md#different-from-windows) |
 | `FindBatchFile(sName, sOut)` | The same for a [batch file](../Guide/BatchFiles.md). Only the shell can run it |
 | `FindInstalledApplication(sName, sOut)` | The same, and then next to this application: for one that comes with TediOS |
 | `FindSystemFile(sName, sOut)` | A file or directory that comes with TediOS, like `System\Icons`: on the disk of this application, next to one of the directories that it is in, or else on `C:`, the CD or `X:` |
 
-`sOut` needs room for `APPLICATION_MAX_PATH` (512) characters. `APPLICATION_EXTENSION` is `".BXE"`.
+`sOut` needs room for `APPLICATION_MAX_PATH` (512) characters. `APPLICATION_EXTENSION` is `".bxe"`.
 
 `GetArguments()`, `GetApplicationPath()` and `GetCurrentDirectory()` return the same memory every time: copy it to keep it.
 

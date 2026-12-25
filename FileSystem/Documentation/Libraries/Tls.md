@@ -10,7 +10,7 @@ The [browser](../Guide/Applications.md#browser) and `fetch https://example.com/`
 Name `Tls` in the `Build.bat` of the application. It uses [CRuntime](CRuntime.md) by itself.
 
 ```bat
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Tls
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MyApp Tls
 ```
 
 ```cpp

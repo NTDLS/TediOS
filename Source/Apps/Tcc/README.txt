@@ -5,7 +5,7 @@ Original has the files of it for x86-64, and its headers. What its directory lib
 
 Changed, all marked with TARGETOS_TediOS or __TediOS__:
   tcc.h               Paths with a drive and with both separators, -run without code in the own memory, what TediOS.cpp has.
-  tcc.c               -run makes an application and runs it. The names .BXE and .BXL. The help does not have what is missing.
+  tcc.c               -run makes an application and runs it. The names .bxe and .BXL. The help does not have what is missing.
   libtcc.c            -lNAME is NAME.BXL, -lc and -lm are NEWLIB.BXL. No unwind tables.
   tccpp.c             The macros __TediOS__ and __ELF__, and not __unix__.
   tccelf.c            What starts an application and which libraries it gets, only those that it uses, its address, no interpreter, the build ID of

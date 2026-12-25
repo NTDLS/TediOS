@@ -1,2 +1,2 @@
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" DISKMAN DiskTools
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" DiskMan DiskTools

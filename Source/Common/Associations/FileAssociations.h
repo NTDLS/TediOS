@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Which applications open a file, from System\Associations.yaml, see Documentation/Libraries/Associations.md. It is read again each
-        time, so a change works at once. Applications themselves (.BXE) and directories are not in it.
+        time, so a change works at once. Applications themselves (.bxe) and directories are not in it.
 
     Most applications only need OpenWith.h, which also asks the user when there is no application for a file.
 
@@ -37,7 +37,7 @@ namespace FileAssociations {
 	//	sWhy then has what is wrong, or is empty if there is just no application for this kind of file.
 	bool Find(const char *sFile, char *sOut, char *sWhy);
 
-	//The two names are the same application: "Paint" and "C:\Apps\PAINT.BXE".
+	//The two names are the same application: "Paint" and "C:\Apps\Paint.bxe".
 	bool SameApplication(const char *sOne, const char *sOther);
 
 	//From now on all files with the extension of sFile open with sApplication, a name or a complete path. The applications that they had stay in

@@ -224,13 +224,13 @@ void FileManager::EditFile(const char *sPath)
 	char sArguments[PATH_ARGUMENT_SIZE] = "";
 	SYSFILEINFO Info;
 
-	if(!FindApplication("EDIT", sEdit))
+	if(!FindApplication("Edit", sEdit))
 	{
 		ParentOf(GetApplicationPath(), sDirectory);
-		JoinPath(sEdit, sDirectory, "EDIT" APPLICATION_EXTENSION);
+		JoinPath(sEdit, sDirectory, "Edit" APPLICATION_EXTENSION);
 		if(!FileSystem::GetFileInfo(sEdit, &Info))
 		{
-			this->Message("Open", "Files open in Edit, but EDIT" APPLICATION_EXTENSION " is not in PATH or next to File Manager.");
+			this->Message("Open", "Files open in Edit, but Edit" APPLICATION_EXTENSION " is not in PATH or next to File Manager.");
 			return;
 		}
 	}

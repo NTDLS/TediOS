@@ -68,7 +68,7 @@ private:
 
 #define ENTRY_SHORTCUT		0
 #define ENTRY_DIRECTORY		1
-#define ENTRY_APPLICATION	2	//A .BXE
+#define ENTRY_APPLICATION	2	//A .bxe
 #define ENTRY_FILE			3	//Anything else: System\Associations.yaml says what opens it.
 
 //A file or a directory of Contents, Menu or Taskbar, as Desktop displays it.

@@ -1,6 +1,6 @@
 # The shell
 
-The shell is the command line of TediOS. It is an ordinary application, `SHELL.BXE`, that the kernel starts first. On the desktop, *Cmd* displays
+The shell is the command line of TediOS. It is an ordinary application, `Shell.bxe`, that the kernel starts first. On the desktop, *Cmd* displays
 it in a window.
 
 A line is one of the commands below, or starts the application with that name, with the rest as its arguments: `sha1 abc`. Capitals do not
@@ -11,7 +11,7 @@ A line that is typed has at most 1,535 characters. In a file or from a pipe it c
 
 ## Finding an application
 
-A name without a path is looked for in the current directory, and then in each directory of the `PATH`. `.BXE` is added. Use a path for a
+A name without a path is looked for in the current directory, and then in each directory of the `PATH`. `.bxe` is added. Use a path for a
 application somewhere else: `d:\apps\hashcol abc`. An application starts in the current directory of the shell.
 
 ## Files

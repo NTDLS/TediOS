@@ -379,7 +379,7 @@ void SshChannel::RunCommand(void)
 		return;
 	}
 	PipedProcess Process;
-	if(!FindInstalledApplication("SHELL", sPath) || Process.Start(sPath, this->sArguments) != PROCESS_EXITED)
+	if(!FindInstalledApplication("Shell", sPath) || Process.Start(sPath, this->sArguments) != PROCESS_EXITED)
 	{
 		this->SendError("The shell could not be started.\r\n");
 		this->Finish(EXIT_NOT_STARTED);
@@ -487,7 +487,7 @@ void SshChannel::RunTerminal(void)
 	Options.bTextOnly = true;
 
 	uint uId = 0;
-	if(!pScreen->SetSize(this->uColumns, this->uRows) || !FindInstalledApplication("SHELL", sPath)
+	if(!pScreen->SetSize(this->uColumns, this->uRows) || !FindInstalledApplication("Shell", sPath)
 		|| HostedConsole::Start(sPath, this->sArguments ? this->sArguments : "NOSTARTUP", &uId, &Options) != PROCESS_EXITED)
 	{
 		this->SendError("The shell could not be started.\r\n");

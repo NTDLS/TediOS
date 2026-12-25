@@ -22,7 +22,7 @@ public:
 		this->List.Add("Games", NULL, ICON_DIRECTORY);
 		int iItem = this->List.Add("Readme.txt", NULL, ICON_FILE);
 		this->List.SetItemDetail(iItem, "12 KB");
-		iItem = this->List.Add("CALC.BXE", NULL, ICON_APPLICATION);
+		iItem = this->List.Add("Calc.bxe", NULL, ICON_APPLICATION);
 		this->List.SetItemDetail(iItem, "96 KB");
 		this->List.SelectedIndexChanged.Add(this, &ListForm::OnSelected);
 		this->List.ItemActivated.Add(this, &ListForm::OnOpen);		//A double click, or Enter.

@@ -4,8 +4,8 @@ Visual Dev writes, builds and runs applications for TediOS, in TediOS. It is in 
 
 | Part | What it is |
 |---|---|
-| `\Apps\VisualDev\IDE\VISUALDEV.BXE` | The window: the project at the left, the files in tabs, and the output at the bottom |
-| `\Apps\VisualDev\Compiler\VDBUILD.BXE` | [`vdbuild`](#vdbuild): builds a project. Visual Dev starts it, and a batch file can too |
+| `\Apps\VisualDev\IDE\VisualDev.bxe` | The window: the project at the left, the files in tabs, and the output at the bottom |
+| `\Apps\VisualDev\Compiler\VdBuild.bxe` | [`vdbuild`](#vdbuild): builds a project. Visual Dev starts it, and a batch file can too |
 
 The compilers are [`gcc` and `g++`](../Libraries/GCC.md), and [`nasm`](../Libraries/Nasm.md) for assembly. The headers and libraries are those of [the SDK](SDK.md), in `\Development`, without any settings.
 Compiling C++ needs memory: give a virtual machine 1 GB or more.

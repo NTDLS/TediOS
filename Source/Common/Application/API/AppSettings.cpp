@@ -34,7 +34,7 @@ AppSettings::AppSettings(const char *sApplicationName)
 //The complete path of a file in AppData\<application>, on the disk that the application was started from. The file does not have to exist.
 void AppSettings::GetPath(const char *sApplicationName, const char *sFile, char *sOut)
 {
-	//The disk is the one of the application: "C:" of "C:\Apps\SNAKE.BXE".
+	//The disk is the one of the application: "C:" of "C:\Apps\Snake.bxe".
 	const char *sApplication = GetApplicationPath();
 	const char cDisk = (sApplication && sApplication[0] && sApplication[1] == ':') ? sApplication[0] : 'C';
 	snprintf(sOut, APPLICATION_MAX_PATH, "%c:\\AppData\\%s\\%s", cDisk, sApplicationName, sFile);

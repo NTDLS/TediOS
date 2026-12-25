@@ -1,2 +1,2 @@
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NASM Newlib
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" Nasm Newlib

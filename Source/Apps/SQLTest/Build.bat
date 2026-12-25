@@ -1,2 +1,2 @@
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" SQLTEST SQLite
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" SQLTest SQLite

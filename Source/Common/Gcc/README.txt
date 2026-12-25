@@ -23,7 +23,7 @@ TediOS.patch has all changes in Original, and those that configure and make need
                                 -ffreestanding, as TediOS is built, only the options count. So the result is the same as on the PC.
   gcc/config/i386/xm-tedios.h   For GCC in TediOS: its files are on the disk that it is on itself.
   libiberty/pex-tedios.c        Starts cc1, as and ld with spawnv() of Newlib.
-  The others                    The name tedios, drive letters, ".BXE", and /tmp with its whole path, as each application has its own.
+  The others                    The name tedios, drive letters, ".bxe", and /tmp with its whole path, as each application has its own.
 
 Generated is made in the shell of MSYS2, with its packages make, gcc, m4, diffutils, patch, bison, flex and texinfo. "sysroot" is a directory with a copy of
 FileSystem/Development and FileSystem/System/Libraries.
@@ -47,8 +47,8 @@ FileSystem/Development and FileSystem/System/Libraries.
   --disable-werror --enable-__cxa_atexit --without-isl --without-zstd --enable-checking=release MAKEINFO=true
 
 Where the files go in TediOS:
-  Apps                                              gcc.BXE (xgcc), g++.BXE (xg++)
-  Development/Compilers/gcc/x86_64-tedios/15         cc1.BXE, cc1plus.BXE, include
+  Apps                                              Gcc.bxe (xgcc), G++.bxe (xg++)
+  Development/Compilers/gcc/x86_64-tedios/15         Cc1.bxe, Cc1plus.bxe, include
   Development/Libraries                             libgcc.a, libstdc++.a
   Development/Includes/c++                          The headers of libstdc++
 

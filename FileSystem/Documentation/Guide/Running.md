@@ -97,7 +97,7 @@ it, like `FORMS.BXL, at 0x1234`: look for 0x1234 in the file of the library. Run
 
 ```bat
 x86_64-elf-addr2line -f -C -e FileSystem\System\Libraries\FORMS.BXL 0x1234
-x86_64-elf-objdump -d -C FileSystem\Apps\NOTEPAD.BXE
+x86_64-elf-objdump -d -C FileSystem\Apps\Notepad.bxe
 ```
 
 The first displays the name of the function, and the second all code with its addresses.
@@ -122,7 +122,7 @@ Starting again after every change is not needed.
 **Over the network.** The fastest way. On TediOS, run `fileserv`: it displays its address, and runs until Ctrl+C. On Windows:
 
 ```bat
-Tools\Bin\tft -s 192.168.1.50 put -y FileSystem\Apps\MYAPP.BXE C:\Apps
+Tools\Bin\tft -s 192.168.1.50 put -y FileSystem\Apps\MyApp.bxe C:\Apps
 ```
 
 `Tools\Bin\FileTransfer.exe` does the same with windows. On the desktop, start *Cmd* from the Task menu and run `fileserv` there. See
@@ -131,7 +131,7 @@ Tools\Bin\tft -s 192.168.1.50 put -y FileSystem\Apps\MYAPP.BXE C:\Apps
 When [`sshserv`](Applications.md#sshserv) runs, the `scp` of Windows does it too, encrypted:
 
 ```bat
-scp FileSystem\Apps\MYAPP.BXE tedios@192.168.1.50:C:/Apps/
+scp FileSystem\Apps\MyApp.bxe tedios@192.168.1.50:C:/Apps/
 ```
 
 **From the CD**, in Hyper-V: run `BuildAndChangeCD.bat`. Then start the application with `d:\apps\myapp`, or copy all of them to the disk with
@@ -141,7 +141,7 @@ is empty.
 **Over a serial port**, also on a real PC without a network:
 
 1. On TediOS, run `comrecv myapp.bxe`. Without a path, the file goes to the current directory.
-2. On Windows, run `SendFile.bat FileSystem\Apps\MYAPP.BXE`. It uses COM2 of the running Hyper-V machine, or else the only serial port of
+2. On Windows, run `SendFile.bat FileSystem\Apps\MyApp.bxe`. It uses COM2 of the running Hyper-V machine, or else the only serial port of
    the system. `SendFile.bat <file> COM3` picks another one.
 
 A cable between two PCs has to be a null modem cable. It sends about 11 KB a second, and every part is checked. The file is only saved

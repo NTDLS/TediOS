@@ -1,2 +1,2 @@
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" SCANDISK DiskTools TextUI
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" ScanDisk DiskTools TextUI

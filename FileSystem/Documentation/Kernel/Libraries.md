@@ -4,7 +4,7 @@ The code that applications share is in libraries: `.BXL` files in `\System\Libra
 `TEDIOS.BXL` is `Source/Common` itself with the [API](../API/README.md), and every application uses it. A library is in memory once, for all
 processes that use it. Calculator is 20 KB this way, and with its libraries in it, it was 212 KB.
 
-Both are ordinary ELF files. `ld` makes them, and `readelf`, `objdump` and other tools can read them. `.BXE` and `.BXL` are only the names.
+Both are ordinary ELF files. `ld` makes them, and `readelf`, `objdump` and other tools can read them. `.bxe` and `.BXL` are only the names.
 
 | What | Where |
 |---|---|
@@ -41,7 +41,7 @@ table out again for what turns out to be in the same file. So the same options a
 To see what is in a file:
 
 ```bat
-x86_64-elf-readelf -lnVdW FileSystem\Apps\CALC.BXE
+x86_64-elf-readelf -lnVdW FileSystem\Apps\Calc.bxe
 ```
 
 A library uses its own functions, also when an application has one with the same name (`-Bsymbolic`). A global object with a constructor is not
@@ -54,7 +54,7 @@ The files also have the names of all functions, for tools. The kernel does not r
 When a process starts, the kernel opens its application. If that is in memory already, with the same build ID, and would still get the same libraries, only step 5
 is left. Otherwise the kernel reads it, and finds each library that it uses, and those that they use:
 
-1. Next to the application, then in `System\Libraries` next to the directory of the application (`C:\Apps\CALC.BXE` gives
+1. Next to the application, then in `System\Libraries` next to the directory of the application (`C:\Apps\Calc.bxe` gives
    `C:\System\Libraries`), then in `\System\Libraries` of `C:`, the CD (`D:`) and `X:`.
 2. It must have the version that the application was linked with, or the process does not start: `PROCESS_WRONG_LIBRARY`. A missing one gives
    `PROCESS_NO_LIBRARY`, and `SYS_LIBRARY_GETFAILED` gives its name.

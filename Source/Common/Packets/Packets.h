@@ -6,7 +6,7 @@
     The Packets library: messages over TCP, for applications that talk to each other over the network. An application names it in
         its Build.bat, with SHA1 if it uses PacketAuth:
 
-            CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" FILESERV Packets SHA1
+            CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" FileServ Packets SHA1
 
     Packet          One message: a type, an id and data, see Packet.h.
     PacketConnection Sends and receives whole packets over a TcpConnection.

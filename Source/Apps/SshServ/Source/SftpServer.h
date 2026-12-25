@@ -6,7 +6,7 @@
     SFTP: the files of TediOS for scp, sftp, WinSCP and others, on a channel of SSH. This is version 3 of the protocol, which is
         what all of them use (draft-ietf-secsh-filexfer-02), with the extensions of OpenSSH that are useful here.
 
-    Paths look like "/C:/Apps/EDIT.BXE": the root has the disks as its directories. "C:/Apps" and "C:\Apps" are good too, and one
+    Paths look like "/C:/Apps/Edit.bxe": the root has the disks as its directories. "C:/Apps" and "C:\Apps" are good too, and one
         that does not start with a disk is on SFTP_START.
 
     Every request has a number, and gets one answer with that number. A client sends many without waiting for the answers, which

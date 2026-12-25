@@ -2,7 +2,7 @@
 
 `desktop` starts the desktop: icons on the background, and a taskbar with the Task button, a button for each window,
 shortcuts and a clock. Its settings are files in `AppData\Desktop`, next to the directory `Apps` it was started from (`C:\AppData\Desktop`
-for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The directory `AppData` of the source goes to the CD and the USB stick, and
+for `C:\Apps\Desktop.bxe`), otherwise on `C:`. The directory `AppData` of the source goes to the CD and the USB stick, and
 `install` copies it, only the files that are not there yet: once installed they are yours to change.
 
 | | |
@@ -59,7 +59,7 @@ A shortcut is a text file with the extension `.lnk`, in YAML or JSON, that only 
 
 ```yaml
 name: Computer          # What is displayed. Without it: the name of the file, without .lnk.
-application: explore    # Needed. A name found like the shell finds it (PATH, .BXE added), or a complete path.
+application: explore    # Needed. A name found like the shell finds it (PATH, .bxe added), or a complete path.
 arguments: C:\Files     # For the application.
 directory: C:\Files     # Its current directory. Without it: the one of Desktop.
 icon: Computer          # An icon of System\Icons by its name, or the path of a PNG file.
@@ -79,7 +79,7 @@ These directories can have more than shortcuts:
 | | Icon | Opens |
 |---|---|---|
 | A directory | `Folder` | Explore, in that directory. In the menu it is a submenu. |
-| An application, `*.BXE` | `Window` | The application. |
+| An application, `*.bxe` | `Window` | The application. |
 | Any other file | `Document` | The application for its extension, see [Associations](../Libraries/Associations.md). |
 
 Directories come first, then everything by the name that is displayed.

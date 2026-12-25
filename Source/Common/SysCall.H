@@ -193,7 +193,7 @@ enum SYSCALLNUMBER {
 								//	when the process exits. The id is of SYS_INPUT_CREATE, INPUT_OWN or INPUT_NONE.
 	SYS_PROCESS_GETARGUMENTS,	//(char *sOut, uint uMaxSize) -> the length of the text that SYS_PROCESS_RUN was called with, also if
 								//	it did not fit
-	SYS_PROCESS_GETPATH,		//(char *sOut, uint uMaxSize), the file of the process, like "C:\APPS\FILEMAN.BXE".
+	SYS_PROCESS_GETPATH,		//(char *sOut, uint uMaxSize), the file of the process, like "C:\Apps\FileMan.bxe".
 	SYS_PROCESS_GETDIRECTORY,	//(char *sOut, uint uMaxSize), the current directory, like "C:\Folder". Empty if it has none.
 	SYS_PROCESS_SETDIRECTORY,	//(const char *sPath) -> bool, a complete path of a directory that exists.
 								//	A process starts in the current directory of the process that started it.
@@ -392,7 +392,7 @@ enum SYSCALLNUMBER {
 //The files of applications and libraries are ELF files, see Elf.h.
 #define BINARY_MAX_LIBRARIES	32			//In one process.
 #define LIBRARY_NAME_SIZE		32			//Including the terminating null.
-#define APPLICATION_EXTENSION	".BXE" //Binary executable: the applications of TediOS.
+#define APPLICATION_EXTENSION	".bxe" //Binary executable: the applications of TediOS.
 #define BATCH_EXTENSION			".BAT" //Commands for the shell.
 #define LIBRARY_EXTENSION		".BXL" //Binary executable library.
 #define LIBRARY_DIRECTORY		"System\\Libraries"

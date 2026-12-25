@@ -344,7 +344,7 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		//VisualSpin(250);
 
 		//On the disk that TediOS started from if it has the shell, otherwise on the memory disk, see Documentation/Kernel/Boot.md.
-		char sShell[] = "X:\\APPS\\SHELL" APPLICATION_EXTENSION;
+		char sShell[] = "X:\\Apps\\Shell" APPLICATION_EXTENSION;
 		if(SFS->BootDisk())
 		{
 			sShell[0] = SFS->BootDisk();

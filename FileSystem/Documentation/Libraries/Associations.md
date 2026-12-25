@@ -31,7 +31,7 @@ associations:
 ```
 
 - `extensions` are the ends of the names, without the dot. Capitals do not matter.
-- `applications` are names found like the shell finds them (`PATH`, `.BXE` added), or complete paths. The first one opens the file, so another
+- `applications` are names found like the shell finds them (`PATH`, `.bxe` added), or complete paths. The first one opens the file, so another
   order makes another one the default. They get the path of the file, in double quotes.
 - One extension or one application can be without a list: `extensions: png`.
 
@@ -47,7 +47,7 @@ The menu of the right button of Desktop and Explore, and the File menu of Explor
 
 - *Open with* is a submenu with the applications for this kind of file, in this order. An application that is not there is gray, and so is the item when
   there are none.
-- *Open with...* displays a form with the apps of all associations, those for this kind of file first. *Search for app* finds any other `.BXE` file.
+- *Open with...* displays a form with the apps of all associations, those for this kind of file first. *Search for app* finds any other `.bxe` file.
 
 A double click on a file that has no application displays the same form. So does one on a file whose application is not there, or when
 `Associations.yaml` has a mistake, after a message that says what is wrong and on which line.
@@ -157,7 +157,7 @@ Reads and changes the file, without asking anything. `FileAssociations.h` only n
 | `ApplicationsFor(&Document, sFile)` | The applications for a file, `NULL` if there are none |
 | `FirstValue(pNode)`, `NextValue(pNode, pValue)` | Goes through them, whether it is one value or a list |
 | `ExtensionOf(sFile)` | `txt` of `C:\Notes.txt` |
-| `SameApplication(s1, s2)` | `Paint` and `C:\Apps\PAINT.BXE` are the same |
+| `SameApplication(s1, s2)` | `Paint` and `C:\Apps\Paint.bxe` are the same |
 
 `sWhy` needs `ASSOCIATIONS_WHY_SIZE` (512) characters.
 

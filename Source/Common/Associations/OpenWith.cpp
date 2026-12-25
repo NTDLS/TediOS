@@ -26,7 +26,7 @@ static const char *NameOf(const char *sPath)
 	return sPath + LastIndexOf(sPath, '\\') + 1;
 }
 
-//"PAINT" of "C:\Apps\PAINT.BXE". sOut must have room for FILE_MAX_NAME characters.
+//"Paint" of "C:\Apps\Paint.bxe". sOut must have room for FILE_MAX_NAME characters.
 static void ShownName(const char *sApplication, char *sOut)
 {
 	snprintf(sOut, FILE_MAX_NAME, "%s", NameOf(sApplication));

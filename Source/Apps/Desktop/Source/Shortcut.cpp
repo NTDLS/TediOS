@@ -41,7 +41,7 @@ static void CopyText(char *sOut, uint uSize, const char *sText)
 	sOut[uSize - 1] = '\0';
 }
 
-//The directory that a path is in, without the \ at the end: "C:\Apps" of "C:\Apps\DESKTOP.BXE", "C:" of "C:\File".
+//The directory that a path is in, without the \ at the end: "C:\Apps" of "C:\Apps\Desktop.bxe", "C:" of "C:\File".
 static void ParentDirectory(const char *sPath, char *sOut, uint uSize)
 {
 	CopyText(sOut, uSize, sPath);
@@ -159,7 +159,7 @@ uint DesktopFiles::Color(void)
 
 void DesktopFiles::Directory(const char *sSub, char *sOut)
 {
-	//The disk and directory above the directory of Desktop: "C:" of "C:\Apps\DESKTOP.BXE".
+	//The disk and directory above the directory of Desktop: "C:" of "C:\Apps\Desktop.bxe".
 	char sApps[APPLICATION_MAX_PATH];
 	char sRoot[APPLICATION_MAX_PATH];
 	ParentDirectory(GetApplicationPath(), sApps, sizeof(sApps));
@@ -479,7 +479,7 @@ bool DesktopFiles::Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTask
 			return bStarted;
 		}
 		case ENTRY_DIRECTORY:
-			return OpenWith("EXPLORE", pEntry->sPath, pOwner, pTaskbar);
+			return OpenWith("Explore", pEntry->sPath, pOwner, pTaskbar);
 		case ENTRY_APPLICATION:
 			return StartIn(pEntry->sPath, "", "", pOwner, pTaskbar);
 	}
