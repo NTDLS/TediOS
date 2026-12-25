@@ -28,5 +28,4 @@ Emulators/VirtualBox/*
 
 /Obj/
 
-/FileSystem/System/Development/
-/FileSystem/System/Include/
+/FileSystem/Development/

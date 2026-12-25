@@ -5,6 +5,7 @@ REM   KERNEL.BIN     The kernel, from its Build.bat. The boot loader loads it, i
 REM   Apps           The applications, from the Build.bat of each.
 REM   System         The icons, where applications find them (Source\Common\Imaging\Icons.h), Startup.bat, and in Libraries the
 REM                  libraries that applications share, which are built together with the applications.
+REM   Development    The SDK: headers, compilers and what is linked into applications, for the compilers in TediOS.
 REM   AppData        What applications start with, like the shortcuts of Desktop.
 REM   boot           The boot loaders for hard disks, which install writes to a disk: diskboot.bin for a BIOS and efiboot.bin for UEFI.
 REM                  They are made here.

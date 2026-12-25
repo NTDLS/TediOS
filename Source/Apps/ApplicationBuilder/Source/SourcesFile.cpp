@@ -126,9 +126,9 @@ void SourcesFile::Add(const String &Keyword, const String &Value)
 		this->bArchive = true;
 		this->ArchivePath = Value;
 	}
-	else if(Keyword.Is("copy"))
+	else if(Keyword.Is("copy") || Keyword.Is("copy-headers"))
 	{
-		this->AddCopy(Value);
+		this->AddCopy(Value, Keyword.Is("copy-headers"));
 	}
 	else if(Keyword.Is("user-include"))
 	{
@@ -180,7 +180,7 @@ void SourcesFile::AddSourceFile(const String &Value)
 	this->SourceFiles.Add(Source);
 }
 
-void SourcesFile::AddCopy(const String &Value)
+void SourcesFile::AddCopy(const String &Value, bool bHeadersOnly)
 {
 	COPIEDDIRECTORY Copy;
 	String Name;
@@ -188,7 +188,12 @@ void SourcesFile::AddCopy(const String &Value)
 	{
 		FailBuild("%s does not say where to copy %s", this->Path.Text(), Value.Text());
 	}
-	Copy.Source = Files::Combine(this->Base, this->GetDirectory(Name));
+	Copy.Source = Files::Combine(this->Base, this->RelativePath(Name));
+	if(!Files::Exists(Copy.Source))
+	{
+		Copy.Source = Files::Combine(this->Base, this->GetDirectory(Name));
+	}
+	Copy.bHeadersOnly = bHeadersOnly;
 	this->CopiedDirectories.Add(Copy);
 }
 

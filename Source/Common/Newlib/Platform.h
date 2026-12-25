@@ -3,8 +3,7 @@
 #define _NEWLIB_PLATFORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    For the files here that connect newlib with TediOS: the headers of both, in the order that works. Do not include STDLib.H, String.H, sprintf.H
-        or Heap.h with it. TediOS has C++ functions with the same names as those of C, like malloc() and printf().
+    For the files here that connect newlib with TediOS: the headers of both. Those of newlib come first, see HAS_C_LIBRARY in Types.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -21,8 +20,6 @@
 #include <sys/time.h>
 #include <sys/types.h>
 
-#undef LITTLE_ENDIAN //Types.H has it without a value.
-#undef NULL
 #include "../Application/API/SystemCall.h"
 #include "../Application/API/Applications.h"
 #include "../Application/API/AppSettings.h"

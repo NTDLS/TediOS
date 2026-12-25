@@ -11,13 +11,14 @@ namespace ApplicationBuilder
     ///     define NAME=value              A macro.
     ///     option -O2                     An option for the compiler, after those of the libraries that it uses.
     ///     cpp-option -std=gnu++14        The same, but only for C++.
-    ///     copy Original\include System\X  What is in it also goes to that directory of TediOS, except files that an
-    ///                                    earlier line has put there.
+    ///     copy Original\include Development\X  What is in it also goes to that directory of TediOS, except files that an
+    ///                                    earlier line has put there. It can also be one file.
+    ///     copy-headers ..\Forms Development\X  The same, but only the headers, and not those of the directories in it.
     /// Only for an application:
-    ///     output System\X                Goes to that directory of TediOS instead of Apps.
+    ///     output Development\X           Goes to that directory of TediOS instead of Apps.
     /// Only for a library:
     ///     archive                        What uses it gets its own copy of the parts that it needs. There is no file for it in TediOS.
-    ///     archive System\X\libx.a        The same, and the linker in TediOS finds it there.
+    ///     archive Development\X\libx.a   The same, and the linker in TediOS finds it there.
     /// Only for a library that applications have to name, like a C library that they can use instead of CRuntime:
     ///     separate                       Only what names it uses it: its functions have the same names as those of CRuntime.
     ///     user-include Include           Where #include looks in the applications that use it. Also in the library itself.
@@ -156,9 +157,11 @@ namespace ApplicationBuilder
                     ArchivePath = value;
                     break;
                 case "copy":
-                    string[] directories = value.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                    CopiedDirectories.Add(new CopiedDirectory(Path.Combine(_baseDirectory, GetDirectory(directories[0])), directories.Length == 2 ? directories[1]
-                        : throw new BuildException($"{_path} does not say where to copy {value}")));
+                case "copy-headers":
+                    string[] paths = value.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    string source = Path.Combine(_baseDirectory, GetRelativePath(paths[0]));
+                    CopiedDirectories.Add(new CopiedDirectory(File.Exists(source) ? source : Path.Combine(_baseDirectory, GetDirectory(paths[0])),
+                        paths.Length == 2 ? paths[1] : throw new BuildException($"{_path} does not say where to copy {value}"), keyword == "copy-headers"));
                     break;
                 case "user-include":
                     string directory = GetDirectory(value);
@@ -220,7 +223,8 @@ namespace ApplicationBuilder
     /// <param name="Options">For the compiler, only for the files in it. Starts with a space, unless there are none.</param>
     internal sealed record SourceDirectory(string Path, string Options = "");
 
-    /// <param name="Source">The full path.</param>
+    /// <param name="Source">The full path. It can also be a file.</param>
     /// <param name="Target">From FileSystem.</param>
-    internal sealed record CopiedDirectory(string Source, string Target);
+    /// <param name="HeadersOnly">Only the headers, and not those of the directories in it.</param>
+    internal sealed record CopiedDirectory(string Source, string Target, bool HeadersOnly);
 }

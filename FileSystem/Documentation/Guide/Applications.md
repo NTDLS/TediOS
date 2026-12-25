@@ -378,7 +378,7 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another system | Cryptography, hosting a console without windows |
 | `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
 | `as <file> -o <object>` | The GNU assembler: makes an object file from assembly | [Binutils](../Libraries/Binutils.md) |
-| `ld <objects> @\System\Development\Main.rsp -o <application>` | The GNU linker: makes an application from object files | [Binutils](../Libraries/Binutils.md#an-application-in-assembly) |
+| `ld <objects> @\Development\Libraries\Main.rsp -o <application>` | The GNU linker: makes an application from object files | [Binutils](../Libraries/Binutils.md#an-application-in-assembly) |
 | `tcc <file> -o <application>`, `tcc -run <file>` | A C compiler: makes an application, or runs a source at once | [TinyCC](../Libraries/TinyCC.md) |
 | `gcc <file> -o <application>`, `g++ <file> -o <application>` | The C and C++ compiler of GNU, with the C++ library | [GCC](../Libraries/GCC.md) |
 | `nasm -f elf64 <file> -o <object>` | The assembler for the syntax of Intel | [NASM](../Libraries/Nasm.md) |

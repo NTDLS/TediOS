@@ -1,1 +1,1 @@
-#define LOCALEDIR "/System/share/locale"
+#define LOCALEDIR "/Development/share/locale"

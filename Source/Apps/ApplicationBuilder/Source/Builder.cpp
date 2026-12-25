@@ -38,7 +38,7 @@ Builder::Builder(const String &Root)
 	this->AppsDirectory = this->SystemDirectory + "\\Apps";
 	this->LibrariesDirectory = this->SystemDirectory + "\\System\\Libraries";
 	this->VersionsDirectory = this->ObjectsDirectory + "\\Libraries";
-	this->DevelopmentDirectory = this->SystemDirectory + "\\System\\Development";
+	this->DevelopmentDirectory = this->SystemDirectory + "\\Development\\Libraries";
 	this->StartObject = this->ObjectsDirectory + "\\start.obj";
 	this->LinkerScript = this->CommonDirectory + "\\Application\\link.ld";
 }
@@ -881,8 +881,9 @@ void Builder::CheckConstructors(const String &Name, const String &Path)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //What the linker in TediOS needs for an application:
 
-#define DEVELOPMENT	"/System/Development/"
+#define DEVELOPMENT	"/Development/Libraries/"
 #define LIBRARIES	"/System/Libraries"
+#define HEADERS_DIRECTORY	"Development\\Includes"	//From FileSystem.
 
 //Its start, the linker script, and the options. Main.rsp is for an application with a main(), which uses Newlib, and Application.rsp for one with an
 //	ApplicationMain(). The paths in them are on the current disk. The start of those with a main() is Start.o, like that of all: here it is Main.o.
@@ -944,7 +945,31 @@ void Builder::WriteDevelopmentFiles(void)
 	this->CopyDirectories();
 }
 
-//What Library.txt and Application.txt copy, like the headers for a compiler in TediOS. The first of two files with the same name counts.
+static List<String> GetCopiedFiles(const COPIEDDIRECTORY &Directory)
+{
+	List<String> Paths;
+	if(Files::Exists(Directory.Source))
+	{
+		Paths.Add(Directory.Source);
+		return Paths;
+	}
+	if(!Directory.bHeadersOnly)
+	{
+		return Files::InTree(Directory.Source);
+	}
+	const List<String> All = Files::InDirectory(Directory.Source);
+	for(uint uPath = 0; uPath < All.Count(); uPath++)
+	{
+		if(Files::Extension(All[uPath]).IsSameName(".h"))
+		{
+			Paths.Add(All[uPath]);
+		}
+	}
+	return Paths;
+}
+
+//What Library.txt and Application.txt copy, like the headers for a compiler in TediOS. The first of two files with the same name counts. All headers for
+//	it come from here, so others are of files that do not exist any more.
 void Builder::CopyDirectories(void)
 {
 	StringSet Copied(true);
@@ -952,15 +977,24 @@ void Builder::CopyDirectories(void)
 	{
 		const COPIEDDIRECTORY &Directory = this->CopiedDirectories[uDirectory];
 		const String TargetDirectory = Files::Combine(this->SystemDirectory, Directory.Target);
-		const List<String> Paths = Files::InTree(Directory.Source);
+		const List<String> Paths = GetCopiedFiles(Directory);
 		for(uint uPath = 0; uPath < Paths.Count(); uPath++)
 		{
-			const String Target = Files::Combine(TargetDirectory, Files::Relative(Directory.Source, Paths[uPath]));
+			const String Target = Files::Combine(TargetDirectory, Paths[uPath].IsSameName(Directory.Source.Text()) ? Files::Name(Paths[uPath])
+				: Files::Relative(Directory.Source, Paths[uPath]));
 			if(Copied.Add(Target.Text()))
 			{
 				Files::MakeDirectory(Files::Directory(Target));
 				Files::CopyIfChanged(Paths[uPath], Target);
 			}
+		}
+	}
+	const List<String> Headers = Files::InTree(Files::Combine(this->SystemDirectory, HEADERS_DIRECTORY));
+	for(uint uPath = 0; uPath < Headers.Count(); uPath++)
+	{
+		if(Copied.Add(Headers[uPath].Text()))
+		{
+			Files::Delete(Headers[uPath]);
 		}
 	}
 }

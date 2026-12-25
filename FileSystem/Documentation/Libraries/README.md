@@ -87,7 +87,8 @@ define MBEDTLS_CONFIG_FILE="TlsConfig.h"
 | `define <name>=<value>` | A macro |
 | `option <option>` | An option for the compiler, after those of the libraries that it uses |
 | `cpp-option <option>` | The same, but only for C++ |
-| `copy <directory> <directory of TediOS>` | Copies all its files to TediOS, like headers for `tcc`. A file that an earlier line copied stays |
+| `copy <directory or file> <directory of TediOS>` | Copies all its files to TediOS, like headers for `tcc`. A file that an earlier line copied stays |
+| `copy-headers <directory> <directory of TediOS>` | Only the headers, and not those of the directories in it. `SDK` has these lines for [the SDK](../Guide/SDK.md) |
 
 Except for `copy`, they are only for the files of this library, `.cpp` files too. An application can have the same lines in `Application.txt`, next to its `Build.bat`, like
 [`as` and `ld`](Binutils.md) or [`tcc`](TinyCC.md). There, `output <directory of TediOS>` puts it somewhere else than in `Apps`.

@@ -84,6 +84,7 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 | `ServiceLog` | The log of an application in the background | [ServiceLog](../Libraries/README.md#the-log-of-a-service) |
 | `Associations` | Which application opens a file | [Associations](../Libraries/Associations.md) |
 | `UI` | The whole screen, without forms | [UI](../Libraries/UI.md) |
+| `SDK` | Not a library: what goes in `\Development` of TediOS, for applications that are made there | [The SDK](SDK.md) |
 
 Each library is compiled in a directory of its own, so the names of its files never get in the way of those of an application.
 

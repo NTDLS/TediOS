@@ -8,10 +8,10 @@ user-include Original\libc\machine\x86_64
 user-include Original\libc\include
 
 # The same headers, for a compiler in TediOS. Those of Include use the others with #include_next.
-copy Include System\Include\TediOS
-copy Original\libc\machine\shared_x86 System\Include
-copy Original\libc\machine\x86_64 System\Include
-copy Original\libc\include System\Include
+copy Include Development\Includes\Newlib
+copy Original\libc\machine\shared_x86 Development\Includes
+copy Original\libc\machine\x86_64 Development\Includes
+copy Original\libc\include Development\Includes
 
 # The rest of the options for C code is for code without a C library.
 user-option -fno-freestanding

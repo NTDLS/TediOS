@@ -29,8 +29,9 @@ typedef struct _tag_Source_Path {
 } SOURCEPATH;
 
 typedef struct _tag_Copied_Directory {
-	String Source;		//The full path.
+	String Source;		//The full path. It can also be a file.
 	String Target;		//From FileSystem.
+	bool bHeadersOnly;	//Not those of the directories in it.
 } COPIEDDIRECTORY;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -58,7 +59,7 @@ public:
 private:
 	void Add(const String &Keyword, const String &Value);
 	void AddSourceFile(const String &Value);
-	void AddCopy(const String &Value);
+	void AddCopy(const String &Value, bool bHeadersOnly);
 	String IncludeOption(const String &Directory);
 	SOURCEPATH GetSourceDirectory(const String &Value);
 	String GetDirectory(const String &Name);

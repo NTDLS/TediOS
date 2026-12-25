@@ -28,7 +28,7 @@ Text:	.string	"Hello from TediOS\n"
 
 ```sh
 as hello.s -o hello.o
-ld hello.o @\System\Development\Main.rsp -o hello.bxe
+ld hello.o @\Development\Libraries\Main.rsp -o hello.bxe
 hello
 ```
 
@@ -38,7 +38,7 @@ hello
 
 ## The files for linking
 
-In `\System\Development`. The build makes them, they are not in git.
+In `\Development\Libraries`. The build makes them, they are not in git.
 
 | File | What it is |
 |---|---|
@@ -47,6 +47,7 @@ In `\System\Development`. The build makes them, they are not in git.
 | `start.obj`, `Main.o`, `Note.o` | The start of an application, what calls `main()`, and the version of the system calls |
 | `link.ld` | The linker script |
 | `libgcc.a` | Functions that code of GCC calls. Only needed when `ld` does not find one |
+| `libstdc++.a` | The C++ library. `g++` links it |
 
 `@file` stands for what is in that file. The paths in the two files are on the current disk. Put your own
 objects before them: `ld` only takes a library that something before it uses.

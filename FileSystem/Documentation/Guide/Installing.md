@@ -71,7 +71,7 @@ Without the screen, `install E:` copies TediOS to a disk that is formatted alrea
 
 | What | To | When it is there already |
 |---|---|---|
-| `Apps`, `System` and `Documentation` | The same directories | Replaced |
+| `Apps`, `System`, `Development` and `Documentation` | The same directories | Replaced. Files that do not come with TediOS stay |
 | `Startup.bat`, `Associations.yaml`, `Network.yaml` and `Preferences.yaml` | `\System` | Kept: they are yours |
 | `AppData`, and all other directories and files of the disk | The same places | Each file that is there is kept: they are yours |
 | The kernel | `\KERNEL.BIN` | Replaced |

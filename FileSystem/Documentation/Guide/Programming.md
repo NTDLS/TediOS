@@ -36,7 +36,7 @@ An application with a window displays them with *About*, the last item of its *H
 | `../../../Common/String.H` | `IndexOf()`, `Trim()`, `LCase()`, ... |
 | `../../../Common/Float.H` | `floor()`, `fabs()`, ... |
 
-Paths are from a file in `Source\Apps\<Name>\Source`.
+Paths are from a file in `Source\Apps\<Name>\Source`. In TediOS, with [the SDK](SDK.md), they are `<TediOS/API.h>` and `<TediOS/Forms/Forms.h>`.
 
 ## The compiler
 

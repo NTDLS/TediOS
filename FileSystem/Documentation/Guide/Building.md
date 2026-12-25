@@ -71,14 +71,13 @@ the next build.
 | `Apps` | `\Apps` | The applications. Built, not in git. `Build.bat` deletes applications that have no source any more |
 | `System\Libraries` | `\System\Libraries` | The [libraries](../Kernel/Libraries.md) that applications share. Built, not in git |
 | `boot` | `\boot` | The boot loaders for hard disks. Built, not in git |
+| `Development` | `\Development` | [The SDK](SDK.md): headers, compilers and what is linked into applications, for `gcc`, `tcc` and `ld` in TediOS. Built, not in git |
 | `System\Icons` | `\System\Icons` | [Icons](../Libraries/Imaging.md#icons) |
 | `System\Fonts` | `\System\Fonts` | [Fonts](../Libraries/Fonts.md) |
 | `System\Associations.yaml` | `\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
 | `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all applications share](../API/Preferences.md) |
 | `System\Network.yaml` | `\System\Network.yaml` | [Where the system gets its address](Network.md) |
 | `System\TrustedRoots.pem` | `\System\TrustedRoots.pem` | [Who may sign certificates](../Libraries/Tls.md#the-trusted-roots) |
-| `System\Development` | `\System\Development` | What [`ld`](../Libraries/Binutils.md), [`tcc`](../Libraries/TinyCC.md) and [`gcc`](../Libraries/GCC.md) in TediOS need to link an application, their headers, and the compilers of `gcc`. Built, not in git |
-| `System\Include` | `\System\Include` | The headers of [Newlib](../Libraries/Newlib.md) and of the C++ library, for `tcc` and `gcc` in TediOS. Built, not in git |
 | `System\Startup.bat` | `\System\Startup.bat` | [What runs at the start](Shell.md#startupbat) |
 | `AppData` | `\AppData` | What applications start with, like the [shortcuts of Desktop](Desktop.md) |
 
@@ -209,7 +208,7 @@ The files are the same as those of the PC, byte for byte, with these exceptions:
 | File | Difference |
 |---|---|
 | `NEWLIB.BXL`, `CLIBTEST.BXE` | The compiler in TediOS knows that all functions of C99 are there. It uses an instruction for `lrintl()` and `llrintl()`, and calculates `cargl()` of a constant itself. The results are the same |
-| These, `GCC.BXE` and `G++.BXE` | They have no debug information of `libgcc.a`, because the one in `\System\Development` has none |
+| These, `GCC.BXE` and `G++.BXE` | They have no debug information of `libgcc.a`, because the one in `\Development\Libraries` has none |
 
 The tools for Windows are in C#, so `Tools` and the batch files that start an emulator are only for Windows. `Source\Apps\ApplicationBuilder` and `Source\Apps\ImageBuilder`
 are the same two tools for TediOS, in C++. **A change of one belongs in the other too.**

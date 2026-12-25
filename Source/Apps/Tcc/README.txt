@@ -15,7 +15,7 @@ Changed, all marked with TARGETOS_TediOS or __TediOS__:
   include/tccdefs.h   The types and functions as on Linux.
 
 Ours:
-  Application.txt     Tells the build where the files are, and copies the headers to System/Development/Tcc.
+  Application.txt     Tells the build where the files are, and copies the headers to Development/Compilers/Tcc.
   Source/config.h     The settings, which its configure would make.
   Source/TediOS.cpp   Where its files are, and running an application for -run.
 

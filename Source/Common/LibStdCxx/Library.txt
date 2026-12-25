@@ -1,10 +1,10 @@
 # The C++ library of GCC. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
 separate
-archive System\Development\gcc\x86_64-tedios\15\libstdc++.a
+archive Development\Libraries\libstdc++.a
 uses Newlib
 
 # The same headers, for a compiler in TediOS.
-copy Include System\Include\c++\15
+copy Include Development\Includes\c++
 
 user-include Include
 user-include Include\x86_64-tedios

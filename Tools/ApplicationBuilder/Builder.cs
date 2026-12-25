@@ -15,6 +15,8 @@ namespace ApplicationBuilder
         private static readonly string[] KernelLibraries = ["", "Crypto"];
         private static readonly string[] KernelAssemblies = ["Start", "BIOS", "ApStart"];   //The start comes first: it has the header.
 
+        private const string HeadersDirectory = @"Development\Includes";                    //From FileSystem.
+
         private readonly Toolchain _applicationTools;
         private readonly Toolchain _kernelTools;
         private readonly string _commonDirectory;
@@ -23,7 +25,7 @@ namespace ApplicationBuilder
         private readonly string _appsDirectory;
         private readonly string _librariesDirectory;
         private readonly string _versionsDirectory;
-        private readonly string _developmentDirectory;
+        private readonly string _developmentDirectory;          //For the linker in TediOS.
         private readonly List<string> _noteObjects = [];
         private readonly List<CopiedDirectory> _copiedDirectories = [];
         private readonly List<Library> _libraries = [];
@@ -41,7 +43,7 @@ namespace ApplicationBuilder
             _appsDirectory = Path.Combine(_systemDirectory, "Apps");
             _librariesDirectory = Path.Combine(_systemDirectory, @"System\Libraries");
             _versionsDirectory = Path.Combine(_objectsDirectory, "Libraries");
-            _developmentDirectory = Path.Combine(_systemDirectory, @"System\Development");
+            _developmentDirectory = Path.Combine(_systemDirectory, @"Development\Libraries");
         }
 
         /// <param name="all">The targets are all applications that exist, others in FileSystem are deleted.</param>
@@ -118,7 +120,7 @@ namespace ApplicationBuilder
         /// </summary>
         private void WriteDevelopmentFiles()
         {
-            const string directory = "/System/Development";
+            const string directory = "/Development/Libraries";
             const string libraries = "/System/Libraries";
             const string cLibrary = "NEWLIB";
 
@@ -161,15 +163,19 @@ namespace ApplicationBuilder
             };
         }
 
-        /// <summary>What Library.txt and Application.txt copy, like the headers for a compiler in TediOS.</summary>
+        /// <summary>
+        /// What Library.txt and Application.txt copy, like the headers for a compiler in TediOS. All headers for it come from here, so others
+        /// are of files that do not exist any more.
+        /// </summary>
         private void CopyDirectories()
         {
             var copied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var directory in _copiedDirectories)
             {
-                foreach (string path in Directory.GetFiles(directory.Source, "*", SearchOption.AllDirectories))
+                foreach (string path in GetCopiedFiles(directory))
                 {
-                    string target = Path.Combine(_systemDirectory, directory.Target, Path.GetRelativePath(directory.Source, path));
+                    string name = path == directory.Source ? Path.GetFileName(path) : Path.GetRelativePath(directory.Source, path);
+                    string target = Path.Combine(_systemDirectory, directory.Target, name);
                     if (copied.Add(target))
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -177,6 +183,23 @@ namespace ApplicationBuilder
                     }
                 }
             }
+            string headers = Path.Combine(_systemDirectory, HeadersDirectory);
+            if (Directory.Exists(headers))
+            {
+                foreach (string path in Directory.GetFiles(headers, "*", SearchOption.AllDirectories).Where(path => !copied.Contains(path)))
+                {
+                    File.Delete(path);
+                }
+            }
+        }
+
+        private static string[] GetCopiedFiles(CopiedDirectory directory)
+        {
+            if (File.Exists(directory.Source))
+            {
+                return [directory.Source];
+            }
+            return directory.HeadersOnly ? Directory.GetFiles(directory.Source, "*.h") : Directory.GetFiles(directory.Source, "*", SearchOption.AllDirectories);
         }
 
         /// <summary>The start of all applications is start.obj, and that of those with a main() is Start.o. Here the last one is Main.o.</summary>

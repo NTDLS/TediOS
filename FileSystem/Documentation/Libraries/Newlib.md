@@ -29,7 +29,7 @@ Its `Build.bat` names the library:
 CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Newlib
 ```
 
-`clibtest` tests it, see [Source\Apps\CLibTest](../Guide/Applications.md). In TediOS, [`tcc`](TinyCC.md) and [`gcc`](GCC.md) compile for it: its headers are in `\System\Include`.
+`clibtest` tests it, see [Source\Apps\CLibTest](../Guide/Applications.md). In TediOS, [`tcc`](TinyCC.md) and [`gcc`](GCC.md) compile for it: its headers are in `\Development\Includes`.
 
 ## Which C library
 
@@ -93,12 +93,14 @@ is written as in the [shell](../Guide/Shell.md).
 
 ## Together with the API
 
-Some functions of TediOS have the names of C functions, with C++ names. So a `.cpp` file must not include `API.h` next to `<stdio.h>`. This header has both, without
-what clashes:
+The headers of TediOS and those of the C library work together, in any order:
 
 ```cpp
-#include "../../../Common/Newlib/Platform.h"
 #include <stdio.h>
+#include "../../../Common/Application/API.h"
 ```
+
+What both have, like `printf()` and `malloc()`, comes from the C library then: `HAS_C_LIBRARY` in `Source/Common/Types.h` does that. In TediOS, the header is
+`<TediOS/API.h>`, see [the SDK](../Guide/SDK.md).
 
 `Source/Common/Newlib/README.txt` says where newlib comes from, what is changed in it, and how to update it.

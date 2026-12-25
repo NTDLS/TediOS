@@ -1,0 +1,48 @@
+# The SDK: what a compiler in TediOS needs for applications that use the libraries of TediOS. See Documentation/Guide/SDK.md, and
+# Tools/ApplicationBuilder/SourcesFile.cs for what can be here. There is no code in this directory that belongs to a library.
+
+# The headers, in the same directories as in Source\Common, because they include each other. A new library also belongs in Options\SDK.rsp.
+copy Include Development\Includes\TediOS
+copy ..\Base64.h Development\Includes\TediOS
+copy ..\Crc32.h Development\Includes\TediOS
+copy ..\IOCacheSettings.h Development\Includes\TediOS
+copy ..\IpAddress.h Development\Includes\TediOS
+copy ..\NetworkSettings.h Development\Includes\TediOS
+copy ..\OS.h Development\Includes\TediOS
+copy ..\SFSFormat.H Development\Includes\TediOS
+copy ..\sprintf.H Development\Includes\TediOS
+copy ..\STDLib.H Development\Includes\TediOS
+copy ..\String.H Development\Includes\TediOS
+copy ..\SysCall.H Development\Includes\TediOS
+copy ..\Types.h Development\Includes\TediOS
+copy ..\VAList.H Development\Includes\TediOS
+copy-headers ..\Application Development\Includes\TediOS\Application
+copy-headers ..\Application\API Development\Includes\TediOS\Application\API
+copy-headers ..\Associations Development\Includes\TediOS\Associations
+copy-headers ..\Cards Development\Includes\TediOS\Cards
+copy-headers ..\Crypto Development\Includes\TediOS\Crypto
+copy-headers ..\DiskTools Development\Includes\TediOS\DiskTools
+copy-headers ..\Forms Development\Includes\TediOS\Forms
+copy-headers ..\Game Development\Includes\TediOS\Game
+copy-headers ..\Game3D Development\Includes\TediOS\Game3D
+copy-headers ..\ImageWriter Development\Includes\TediOS\ImageWriter
+copy-headers ..\Imaging Development\Includes\TediOS\Imaging
+copy-headers ..\Packets Development\Includes\TediOS\Packets
+copy-headers ..\ServiceLog Development\Includes\TediOS\ServiceLog
+copy-headers ..\SHA1 Development\Includes\TediOS\SHA1
+copy-headers ..\SQLite Development\Includes\TediOS\SQLite
+copy-headers ..\Text Development\Includes\TediOS\Text
+copy-headers ..\TextUI Development\Includes\TediOS\TextUI
+copy-headers ..\TweetNaCl Development\Includes\TediOS\TweetNaCl
+copy-headers ..\UI Development\Includes\TediOS\UI
+copy-headers ..\Web Development\Includes\TediOS\Web
+copy-headers ..\Zip Development\Includes\TediOS\Zip
+# Only these: the others there are for the library itself.
+copy ..\Fonts\Font.h Development\Includes\TediOS\Fonts
+copy ..\Tls\TlsConnection.h Development\Includes\TediOS\Tls
+copy ..\Zlib\zconf.h Development\Includes\TediOS\Zlib
+copy ..\Zlib\zlib.h Development\Includes\TediOS\Zlib
+
+# The options for g++, and examples.
+copy Options Development
+copy Examples Development\Examples

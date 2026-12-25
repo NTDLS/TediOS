@@ -47,10 +47,10 @@ The build makes them, they are not in git.
 
 | Directory | What it is |
 |---|---|
-| `\System\Development\Tcc` | The headers of the compiler itself, like `stdarg.h` |
-| `\System\Include\TediOS` | Headers that add to those of newlib. They come before them |
-| `\System\Include` | The headers of newlib |
-| `\System\Development` | [What starts an application](Binutils.md#the-files-for-linking) |
+| `\Development\Compilers\Tcc` | The headers of the compiler itself, like `stdarg.h` |
+| `\Development\Includes\Newlib` | Headers that add to those of newlib. They come before them |
+| `\Development\Includes` | The headers of newlib |
+| `\Development\Libraries` | [What starts an application](Binutils.md#the-files-for-linking) |
 | `\System\Libraries` | The libraries |
 
 `tcc` finds them on the disk that it is on itself.
@@ -65,7 +65,7 @@ The build makes them, they are not in git.
 ## What is missing
 
 - C++. That needs [GCC](GCC.md).
-- The [API](../API/README.md) of TediOS: it is C++. An application of `tcc` has the C library, and no windows.
+- The [API](../API/README.md) of TediOS: it is C++, so [the SDK](../Guide/SDK.md) is for `g++`. An application of `tcc` has the C library, and no windows.
 - Thread-local variables, `_Thread_local`: a link error. TediOS has none.
 - Assembly in the code with the absolute address of something, like `movl $variable, %eax`: a link error, because processes share the code. `leaq variable(%rip), %rax` works.
 - `-b` and `-bt`, which check memory and list the calls after a crash. They need signals that TediOS does not have.

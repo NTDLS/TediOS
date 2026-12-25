@@ -32,6 +32,14 @@ The other options are in the [manual of GCC](https://gcc.gnu.org/onlinedocs/gcc-
 
 With `-ffreestanding`, no option is added for TediOS. That is how [the build](../Guide/Building.md) compiles, so its options give the same object files here.
 
+## Windows, and the rest of TediOS
+
+```sh
+g++ hello.cpp @\Development\SDK.rsp -o hello.bxe
+```
+
+`<TediOS/API.h>` and `<TediOS/Forms/Forms.h>` have the whole API and the controls: see [the SDK](../Guide/SDK.md).
+
 ## The same as on the PC
 
 These were compiled in TediOS with the options of the build, and compared with those of the PC:
@@ -58,10 +66,10 @@ The tests of GCC that run what was compiled also pass: 140 in C and 170 in C++. 
 | In TediOS | What it is |
 |---|---|
 | `\Apps\GCC.BXE`, `\Apps\G++.BXE` | The commands |
-| `\System\Development\gcc\x86_64-tedios\15` | `cc1`, `cc1plus`, `libstdc++.a`, and headers like `stdarg.h` |
-| `\System\Development` | [What starts an application](Binutils.md#the-files-for-linking), and `libgcc.a`: functions that the compiler calls |
-| `\System\Include\c++\15` | The headers of the C++ library |
-| `\System\Include` | Those of Newlib |
+| `\Development\Compilers\gcc\x86_64-tedios\15` | `cc1`, `cc1plus`, and headers like `stdarg.h` |
+| `\Development\Libraries` | [What starts an application](Binutils.md#the-files-for-linking), `libstdc++.a`, and `libgcc.a`: functions that the compiler calls |
+| `\Development\Includes\c++` | The headers of the C++ library |
+| `\Development\Includes` | Those of Newlib, and in `TediOS` those of the [SDK](../Guide/SDK.md) |
 
 GCC finds them on the disk that it is on itself. All but the commands are made by the build and not in git.
 
@@ -87,7 +95,6 @@ It is not in a library file: each application has its own copy of what it uses. 
 
 ## What is missing
 
-- The [API](../API/README.md) of TediOS: its headers are not on the disk. An application has the C and C++ library, and no windows.
 - `std::thread`, `std::mutex` and `thread_local`. Exceptions only work in one thread at a time.
 - An exception can not leave a library (`.BXL`). It has to be caught in the same file.
 - LTO (`-flto`), plugins, sanitizers, OpenMP, and precompiled headers of the C++ library.

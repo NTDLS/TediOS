@@ -9,20 +9,16 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The directory "System", with "/" as tcc writes it.
+//The disk with the directory "Development", like "C:". Without a drive letter, tcc uses the current one.
 extern "C" const char *GetTccDirectory(void)
 {
 	static char sDirectory[APPLICATION_MAX_PATH];
-	if(!FindSystemFile("System", sDirectory))
+	if(!FindSystemFile("Development", sDirectory))
 	{
-		strcpy(sDirectory, "\\System");
+		sDirectory[0] = '\0';
 	}
-	for(char *s = sDirectory; *s; s++)
-	{
-		if(*s == '\\')
-		{
-			*s = '/';
-		}
+	else{
+		sDirectory[2] = '\0';
 	}
 	return sDirectory;
 }

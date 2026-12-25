@@ -18,9 +18,9 @@
 #define CONFIG_TCC_BACKTRACE	0
 #define CONFIG_TCC_BCHECK		0
 
-//{B} is the directory "System", on the disk that tcc is on. See TediOS.cpp.
+//{B} is the disk that tcc is on, like "C:". See TediOS.cpp.
 #define CONFIG_TCCDIR				GetTccDirectory()
-#define CONFIG_TCC_SYSINCLUDEPATHS	"{B}/Development/Tcc;{B}/Include/TediOS;{B}/Include"
-#define CONFIG_TCC_LIBPATHS			"{B}/Libraries"
-#define CONFIG_TCC_CRTPREFIX		"{B}/Development"
+#define CONFIG_TCC_SYSINCLUDEPATHS	"{B}/Development/Compilers/Tcc;{B}/Development/Includes/Newlib;{B}/Development/Includes"
+#define CONFIG_TCC_LIBPATHS			"{B}/System/Libraries;{B}/Development/Libraries"
+#define CONFIG_TCC_CRTPREFIX		"{B}/Development/Libraries"
 #define TCC_LIBTCC1					"TCCRUNTIME.BXL"

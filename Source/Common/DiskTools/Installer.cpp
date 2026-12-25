@@ -23,7 +23,8 @@ static const char * const gKeep[] = { "Startup.bat", "Associations.yaml", "Netwo
 
 //The directories that come with TediOS: an installation replaces their files, except those of gKeep. In all others, the files that are there
 //	already stay.
-static const char * const gReplaced[] = { INSTALL_APPS_DIRECTORY, INSTALL_SYSTEM_DIRECTORY, INSTALL_DOCUMENTATION_DIRECTORY };
+static const char * const gReplaced[] = { INSTALL_APPS_DIRECTORY, INSTALL_SYSTEM_DIRECTORY, INSTALL_DEVELOPMENT_DIRECTORY,
+	INSTALL_DOCUMENTATION_DIRECTORY };
 
 //What is going on while Install() runs.
 struct INSTALLRUN {

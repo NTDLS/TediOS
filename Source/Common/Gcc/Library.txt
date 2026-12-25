@@ -6,7 +6,7 @@ uses Gmp
 uses Newlib
 
 # The headers that a compiler has itself.
-copy Include System\Development\gcc\x86_64-tedios\15\include
+copy Include Development\Compilers\gcc\x86_64-tedios\15\include
 
 user-include Generated
 user-include Original\gcc
@@ -70,7 +70,7 @@ source Original\gcc\gcc.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
 source Original\gcc\intl.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
 source Original\gcc\lto-streamer-in.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
 source Original\gcc\optinfo-emit-json.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
-source Original\gcc\prefix.cc -IGcc\Config\gcc -DIN_GCC -DPREFIX=\"/System\" -include Gcc\Config\Names.h
+source Original\gcc\prefix.cc -IGcc\Config\gcc -DIN_GCC -DPREFIX=\"/Development\" -include Gcc\Config\Names.h
 source Original\gcc\toplev.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
 source Original\gcc\tree-diagnostic-client-data-hooks.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
 source Original\gcc\c-family\c-opts.cc -IGcc\Config\gcc -DIN_GCC -DIN_GCC_FRONTEND -include Gcc\Config\Names.h

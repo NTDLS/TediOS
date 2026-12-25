@@ -26,7 +26,7 @@ TediOS.patch has all changes in Original, and those that configure and make need
   The others                    The name tedios, drive letters, ".BXE", and /tmp with its whole path, as each application has its own.
 
 Generated is made in the shell of MSYS2, with its packages make, gcc, m4, diffutils, patch, bison, flex and texinfo. "sysroot" is a directory with a copy of
-FileSystem/System/Development, Include and Libraries.
+FileSystem/Development and FileSystem/System/Libraries.
 
 1. Binutils 2.45 for the PC, with the changes of ld/ldelf.c and bfd/elf64-x86-64.c that Source/Common/Binutils/README.txt lists:
      configure --target=x86_64-elf --program-prefix=x86_64-tedios- --prefix=<cross> --disable-nls --disable-werror --disable-plugins --without-zstd
@@ -35,21 +35,22 @@ FileSystem/System/Development, Include and Libraries.
      configure --build=x86_64-pc-cygwin --host=x86_64-pc-cygwin --target=x86_64-tedios --prefix=<cross> --with-sysroot=<sysroot> <options>
      CXX="g++ -std=gnu++14" CFLAGS=-O1 CXXFLAGS=-O1
 3. The compiler that runs in TediOS: make -k all-gcc, after
-     configure --build=x86_64-pc-cygwin --host=x86_64-tedios --target=x86_64-tedios --prefix=/System --bindir=/Apps --libdir=/System/Development
-     --libexecdir=/System/Development --with-sysroot=/ --with-build-sysroot=<sysroot> <options> CC="x86_64-tedios-gcc --sysroot=<sysroot>"
+     configure --build=x86_64-pc-cygwin --host=x86_64-tedios --target=x86_64-tedios --prefix=/Development --bindir=/Apps --libdir=/Development/Compilers
+     --libexecdir=/Development/Compilers --with-sysroot=/ --with-build-sysroot=<sysroot> <options> CC="x86_64-tedios-gcc --sysroot=<sysroot>"
      CXX="x86_64-tedios-g++ --sysroot=<sysroot>" CXX_FOR_BUILD="g++ -std=gnu++14" CFLAGS=-O2 CXXFLAGS=-O2 LDFLAGS=-s
    Before make, or after it has made gcc/Makefile: PICFLAG and NO_PIE_CFLAGS in there have to be empty instead of -fno-PIE. Only gcov-tool fails,
    it needs ftw().
 
-<options> are: --with-native-system-header-dir=/System/Include --with-newlib --enable-languages=c,c++ --with-gcc-major-version-only --with-gnu-as
+<options> are: --with-native-system-header-dir=/Development/Includes --with-gxx-include-dir=/Development/Includes/c++ --with-newlib --enable-languages=c,c++ --with-gcc-major-version-only --with-gnu-as
   --with-gnu-ld --disable-nls --disable-shared --disable-threads --disable-tls --disable-lto --disable-plugin --disable-multilib --disable-bootstrap
   --disable-libssp --disable-libquadmath --disable-libgomp --disable-libatomic --disable-libcc1 --disable-libstdcxx-pch --disable-fixincludes
   --disable-werror --enable-__cxa_atexit --without-isl --without-zstd --enable-checking=release MAKEINFO=true
 
 Where the files go in TediOS:
   Apps                                              gcc.BXE (xgcc), g++.BXE (xg++)
-  System/Development/gcc/x86_64-tedios/15           cc1.BXE, cc1plus.BXE, libgcc.a, libstdc++.a, libsupc++.a, include, include-fixed
-  System/Include/c++/15                             The headers of libstdc++
+  Development/Compilers/gcc/x86_64-tedios/15         cc1.BXE, cc1plus.BXE, include
+  Development/Libraries                             libgcc.a, libstdc++.a
+  Development/Includes/c++                          The headers of libstdc++
 
 To update: do these steps, and copy Original, Generated, Config and Include again. The lists of headers of the compiler (.deps) and a linker map
 (LDFLAGS=-Wl,-Map) say which files are used. Afterwards compile the same files in TediOS and on the PC: the results must be the same.

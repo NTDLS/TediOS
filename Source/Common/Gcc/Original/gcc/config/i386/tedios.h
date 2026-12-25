@@ -48,7 +48,7 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 #undef CC1_SPEC
 #define CC1_SPEC TEDIOS_PIE_SPEC
 
-/* As ApplicationBuilder links.  All of it is in System/Development.  */
+/* As ApplicationBuilder links.  All of it is in Development/Libraries.  */
 #undef STARTFILE_SPEC
 #define STARTFILE_SPEC "Note.o%s %{!shared:start.obj%s Main.o%s}"
 
@@ -73,16 +73,16 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 #define TARGET_EXECUTABLE_SUFFIX ".BXE"
 
 #undef MD_STARTFILE_PREFIX
-#define MD_STARTFILE_PREFIX "/System/Development/"
+#define MD_STARTFILE_PREFIX "/Development/Libraries/"
 
 #undef STANDARD_STARTFILE_PREFIX_1
-#define STANDARD_STARTFILE_PREFIX_1 "/System/Development/"
+#define STANDARD_STARTFILE_PREFIX_1 "/Development/Libraries/"
 #undef STANDARD_STARTFILE_PREFIX_2
 #define STANDARD_STARTFILE_PREFIX_2 ""
 
 /* Headers that add to those of newlib, and use them with #include_next.  */
 #undef LOCAL_INCLUDE_DIR
-#define LOCAL_INCLUDE_DIR "/System/Include/TediOS"
+#define LOCAL_INCLUDE_DIR "/Development/Includes/Newlib"
 
 /* The functions of the C library that newlib has.  */
 #undef TARGET_LIBC_HAS_FUNCTION

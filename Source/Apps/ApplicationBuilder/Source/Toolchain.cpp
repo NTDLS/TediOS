@@ -40,9 +40,9 @@ static String GetApplication(const char *sVariable)
 static String GetCompilerLibrary(void)
 {
 	char sPath[APPLICATION_MAX_PATH];
-	if(!FindSystemFile("System\\Development\\libgcc.a", sPath))
+	if(!FindSystemFile("Development\\Libraries\\libgcc.a", sPath))
 	{
-		FailBuild("There is no System\\Development\\libgcc.a.");
+		FailBuild("There is no Development\\Libraries\\libgcc.a.");
 	}
 	return String(sPath);
 }
