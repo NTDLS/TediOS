@@ -13,10 +13,10 @@
 
 #include "Paging.H"
 #include "Libraries.h"
+#include "LoadFiles.h"
 #include "MemoryManager.h"
 
 #include "../Drivers/SerialPort.h"
-#include "../FileSystems/FileManager.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -158,7 +158,7 @@ static LIBRARY *FindLoaded(const char *sName, const byte *pBuildId, LIBRARY *con
 static bool FileExists(const char *sPath)
 {
 	SYSFILEINFO Info;
-	return Files->GetFileInfo(sPath, &Info) && !(Info.uAttributes & FILEATTRIB_DIRECTORY);
+	return LoadFiles::GetInfo(sPath, &Info) && !(Info.uAttributes & FILEATTRIB_DIRECTORY);
 }
 
 //Looks next to the application, then in System\Libraries next to its directory ("C:\Apps\CALC.BXE" gives "C:\System\Libraries"), and then
@@ -263,7 +263,7 @@ static uint AttachOne(const char *sApplication, const ELFLIBRARY *pNeeded, LIBRA
 		if(uResult == PROCESS_EXITED)
 		{
 			uResult = AttachFile(sApplication, pNeeded, pState, pSet, uDepth, ppOut);
-			Files->CloseFile(pState->File.uHandle);
+			CloseElf(&pState->File);
 		}
 		uResult = (uResult == PROCESS_WRONG_VERSION || uResult == PROCESS_INVALID) ? (uint)PROCESS_WRONG_LIBRARY : uResult;
 	}
@@ -337,7 +337,7 @@ bool Libraries::AreCurrent(const char *sApplication, const LIBRARYSET *pSet)
 		if(bSame)
 		{
 			bSame = memcmp(File.BuildId, (void *)pLibrary->BuildId, BUILD_ID_SIZE) == 0;
-			Files->CloseFile(File.uHandle);
+			CloseElf(&File);
 		}
 	}
 	return bSame;

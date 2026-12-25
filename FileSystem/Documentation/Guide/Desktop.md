@@ -11,7 +11,7 @@ for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The directory `AppData` of the so
 | `AppData\Desktop\Menu` | Everything in it is an item of the Task menu, a directory is a submenu, also in directories (8 deep). |
 | `AppData\Desktop\Taskbar` | Everything in it is an icon on the taskbar, beside the clock. |
 | `AppData\Desktop\Layout.yaml` | Where each icon is. Desktop writes it. |
-| `AppData\Desktop\Settings.yaml` | The color and the size of the desktop. |
+| `AppData\Desktop\Settings.yaml` | The color and the size of the desktop, and the [volume](#volume). |
 
 The color is red, green and blue, each from `00` to `FF`, in quotes because `#` starts a comment. Desktop sees a change within two seconds:
 
@@ -121,18 +121,26 @@ A button is as wide as its title, up to 180 pixels. Without room for all of them
 
 The clock displays the time like `shortTime` in [`System\Preferences.yaml`](../API/Preferences.md), and follows a change within a second.
 
-At the left of the clock are the shortcuts of `AppData\Desktop\Taskbar`, up to 16, in the order of their names. One click opens one. Desktop looks at the
+At the left of the clock is the [volume](#volume), and then the shortcuts of `AppData\Desktop\Taskbar`, up to 16, in the order of their names. One click opens one. Desktop looks at the
 directory every second, so a shortcut that is copied there or deleted displays at once. Task Manager comes with TediOS.
+
+### Volume
+
+The loudspeaker on the taskbar has more waves when it is louder, and a cross when the sound is off. The wheel over it changes the volume. A click opens a slider and
+*Mute*, and another one, Esc or a click elsewhere closes them. Moving the slider turns the sound on again.
+
+This is the volume of the whole system, the one that `play volume` changes too. Desktop writes it to `Settings.yaml` when it has changed, as `volume` and `muted`, and sets it when
+it starts. Where the sound goes is in [Sound](../API/Sound.md).
 
 Ctrl+C does not end Desktop. Alt+F1 goes to the shell, and `switch` there comes back.
 
-What ships in `AppData\Desktop\Menu`, from `FileSystem\AppData` of the source: Cmd, Explore and Notepad, Task Manager, `Accessories` with Calculator, Clock, ImageView, [MarkDown](Applications.md#markdown), ModelView and Paint, `Games` with
+What ships in `AppData\Desktop\Menu`, from `FileSystem\AppData` of the source: Cmd, Explore and Notepad, Task Manager, `Accessories` with Calculator, Clock, ImageView, [MarkDown](Applications.md#markdown), ModelView, Paint and [Player](Applications.md#player), `Games` with
 all the [games](Applications.md#games) and Cube, `Tools` with [SQL Studio](Applications.md#sqlstudio) and [Visual Dev](VisualDev.md), and `Tests` with the form test and the 3D demo.
 
 ## The code
 
 `Source/Apps/Desktop/Source`: `Shortcut.cpp` reads shortcuts and the directories and opens what they are for,
-`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Display.cpp` the window for the size of the screen. The submenus and the pictures of
+`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Volume.cpp` the volume, `Display.cpp` the window for the size of the screen. The submenus and the pictures of
 menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::SetImage()`.
 
 | Constant | Where | Value | Meaning |

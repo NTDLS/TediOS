@@ -199,49 +199,9 @@ void ImageViewForm::UpdateStatus(void)
 
 void ImageViewForm::ShowOther(int iStep)
 {
-	const int iSlash = LastIndexOf(this->sPath, '\\');
-	SYSFILEINFO *pFiles = (iSlash >= 0) ? (SYSFILEINFO *)malloc(READ_AT_ONCE * sizeof(SYSFILEINFO)) : NULL;
-	if(!pFiles)
-	{
-		return;
-	}
-	char sDirectory[APPLICATION_MAX_PATH];
-	strcpy(sDirectory, this->sPath);
-	sDirectory[(iSlash == 2) ? 3 : iSlash] = '\0';
-
-	//By name: the closest one after (or before) this one, and the first (or last) of all for the end.
-	char sClosest[FILE_MAX_NAME];
-	char sFirst[FILE_MAX_NAME];
-	sClosest[0] = sFirst[0] = '\0';
-	uint uPosition = 0;
-	uint uRead;
-	while((uRead = FileSystem::ReadDirectory(sDirectory, &uPosition, pFiles, READ_AT_ONCE)) != 0 && uRead != FILE_ERROR)
-	{
-		for(uint uFile = 0; uFile < uRead; uFile++)
-		{
-			const char *sName = pFiles[uFile].sName;
-			if((pFiles[uFile].uAttributes & FILEATTRIB_DIRECTORY) || !IsPictureName(sName))
-			{
-				continue;
-			}
-			if(!sFirst[0] || strcmpi(sName, sFirst) * iStep < 0)
-			{
-				strcpy(sFirst, sName);
-			}
-			if(strcmpi(sName, NameOf(this->sPath)) * iStep > 0 && (!sClosest[0] || strcmpi(sName, sClosest) * iStep < 0))
-			{
-				strcpy(sClosest, sName);
-			}
-		}
-	}
-	free(pFiles);
-
-	const char *sNext = sClosest[0] ? sClosest : sFirst;
 	char sNew[APPLICATION_MAX_PATH];
-	if(sNext[0] && iSlash + 1 + strlen(sNext) < APPLICATION_MAX_PATH)
+	if(this->sPath[0] && FileSystem::OtherFile(this->sPath, IsPictureName, iStep, sNew))
 	{
-		memcpy(sNew, this->sPath, iSlash + 1);
-		strcpy(sNew + iSlash + 1, sNext);
 		this->Load(sNew);
 	}
 }

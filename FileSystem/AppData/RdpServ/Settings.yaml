@@ -1,0 +1,31 @@
+# The settings of RDPSERV, the Remote Desktop server. It reads them when it starts.
+#
+# Before the first start, choose a password: rdpserv password
+# The server also keeps its certificate here, and the secret key of it in Key.pem: do not give that file to anybody.
+
+# 3389 is the port of Remote Desktop. With another one, the client needs it: 10.0.0.5:3390
+port: 3389
+
+# A client that has not logged in after this long is disconnected.
+loginSeconds: 120
+
+# Start a desktop when somebody logs in and none is running. Without it, they see the shell.
+startDesktop: true
+
+# The desktop gets the size of the window of the client, also when that changes. Without it, the window has the size of the screen of TediOS.
+followWindow: true
+
+# Text and files that are copied on one side can be pasted on the other one.
+clipboard: true
+
+# The drives that the client shares are drives of TediOS too: its C is M, D is N, and so on. In Remote Desktop, choose them under Local Resources, More.
+drives: true
+
+# What TediOS plays is heard at the client.
+sound: true
+
+# Print who connects.
+log: true
+
+# Write that to Log.txt next to this file too. At 1 MB that becomes LogOld.txt, and a new one starts.
+logFile: true

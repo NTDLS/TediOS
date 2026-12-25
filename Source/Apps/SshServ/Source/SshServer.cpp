@@ -13,9 +13,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define ACCEPT_WAIT			500		//Milliseconds: how soon sessions that ended are freed.
-#define GUESS_DELAY			500		//Milliseconds for each wrong password before.
-#define GUESS_MAX_DELAY		10000
-#define GUESS_FORGET		(10 * 60 * 1000)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -25,13 +22,12 @@ SshServer::SshServer(const SshSettings *pSettings)
 	this->pSessions = (SshSession **)calloc(pSettings->uMaxClients, sizeof(SshSession *));
 	this->bStopping = false;
 	this->pLog = new ServiceLog(SSH_NAME, pSettings->bLogFile);
-	memset(&this->GuessLock, 0, sizeof(this->GuessLock));
-	memset(&this->HashLock, 0, sizeof(this->HashLock));
-	memset(this->Guesses, 0, sizeof(this->Guesses));
+	this->pPassword = new ServicePassword(SSH_NAME);
 }
 
 SshServer::~SshServer(void)
 {
+	delete this->pPassword;
 	delete this->pLog;
 	free(this->pSessions);
 }
@@ -115,61 +111,6 @@ void SshServer::Run(void)
 	Keyboard::KillCommand(false);
 	this->Reap(true);
 	this->pLog->Flush(true);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The wrong passwords of this address. Without bAdd, NULL if there were none. Needs GuessLock.
-SshServer::GUESSES *SshServer::FindGuesses(uint uIp, bool bAdd)
-{
-	const uint uNow = GetTickCount();
-	GUESSES *pOldest = &this->Guesses[0];
-	for(uint uAt = 0; uAt < GUESS_ADDRESSES; uAt++)
-	{
-		GUESSES *pGuesses = &this->Guesses[uAt];
-		if(pGuesses->uCount && uNow - pGuesses->uLast > GUESS_FORGET)
-		{
-			pGuesses->uCount = 0;
-		}
-		if(pGuesses->uCount && pGuesses->uIp == uIp)
-		{
-			return pGuesses;
-		}
-		if(!pGuesses->uCount || (pOldest->uCount && uNow - pGuesses->uLast > uNow - pOldest->uLast))
-		{
-			pOldest = pGuesses;
-		}
-	}
-	if(!bAdd)
-	{
-		return NULL;
-	}
-	pOldest->uIp = uIp;
-	pOldest->uCount = 0;
-	return pOldest;
-}
-
-bool SshServer::CheckPassword(uint uIp, const char *sPassword)
-{
-	uint uDelay = 0;
-	{
-		MutexGuard Guard(&this->GuessLock);
-		const GUESSES *pGuesses = this->FindGuesses(uIp, false);
-		uDelay = pGuesses ? pGuesses->uCount * GUESS_DELAY : 0;
-	}
-	Sleep((uDelay < GUESS_MAX_DELAY) ? uDelay : GUESS_MAX_DELAY);
-	bool bGood;
-	{
-		MutexGuard Guard(&this->HashLock);
-		bGood = SshSettings::CheckPassword(sPassword);
-	}
-	MutexGuard Guard(&this->GuessLock);
-	GUESSES *pGuesses = this->FindGuesses(uIp, !bGood);
-	if(pGuesses)
-	{
-		pGuesses->uCount = bGood ? 0 : pGuesses->uCount + 1;
-		pGuesses->uLast = GetTickCount();
-	}
-	return bGood;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

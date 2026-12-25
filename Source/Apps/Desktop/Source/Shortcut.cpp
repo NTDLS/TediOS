@@ -124,6 +124,26 @@ bool DesktopFiles::SaveColor(uint uColor)
 	return SaveSetting("color", sValue);
 }
 
+void DesktopFiles::Volume(uint *pVolume, bool *pMuted)
+{
+	char sPath[APPLICATION_MAX_PATH];
+	DesktopFiles::Directory(DESKTOP_SETTINGS, sPath);
+	DataDocument Settings;
+	if(Settings.Load(sPath))
+	{
+		const int iVolume = (int)Settings.GetInt("volume", *pVolume);
+		*pVolume = (iVolume < 0) ? 0 : (iVolume > (int)SOUND_MAX_VOLUME) ? SOUND_MAX_VOLUME : (uint)iVolume;
+		*pMuted = Settings.GetBool("muted", *pMuted);
+	}
+}
+
+bool DesktopFiles::SaveVolume(uint uVolume, bool bMuted)
+{
+	char sValue[12];
+	snprintf(sValue, sizeof(sValue), "%u", uVolume);
+	return SaveSetting("volume", sValue) && SaveSetting("muted", bMuted ? "true" : "false");
+}
+
 uint DesktopFiles::Color(void)
 {
 	char sPath[APPLICATION_MAX_PATH];

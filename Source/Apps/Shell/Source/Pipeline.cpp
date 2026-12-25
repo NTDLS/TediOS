@@ -303,7 +303,7 @@ int Pipeline::RunStages(void)
 		for(uint uStage = 0; uStage < this->uStages; uStage++)
 		{
 			(void)this->Stages[uStage].Process.Close();
-			this->Stages[uStage].Input.End();
+			this->Stages[uStage].Input.Close();
 		}
 	}
 	for(uint uCarrier = 0; uCarrier < uCarriers; uCarrier++)

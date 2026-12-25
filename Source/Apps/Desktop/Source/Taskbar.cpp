@@ -53,6 +53,12 @@ void IconButton::OnMouseDown(const MOUSEEVENT *pMouse)
 	}
 }
 
+void IconButton::PaintBack(Painter *pPainter)
+{
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight,
+		this->IsPressed() ? COLOR_TASKBAR_PRESSED : this->IsMouseOver() ? COLOR_TASKBAR_HOT : COLOR_TASKBAR);
+}
+
 void IconButton::OnPaint(Painter *pPainter)
 {
 	if(!this->pIcon)
@@ -60,8 +66,7 @@ void IconButton::OnPaint(Painter *pPainter)
 		Button::OnPaint(pPainter);
 		return;
 	}
-	pPainter->FillRect(0, 0, this->iWidth, this->iHeight,
-		this->IsPressed() ? COLOR_TASKBAR_PRESSED : this->IsMouseOver() ? COLOR_TASKBAR_HOT : COLOR_TASKBAR);
+	this->PaintBack(pPainter);
 	pPainter->DrawImage(Rect((this->iWidth - TASKBAR_ICON_SIZE) / 2, (this->iHeight - TASKBAR_ICON_SIZE) / 2, TASKBAR_ICON_SIZE,
 		TASKBAR_ICON_SIZE), this->pIcon);
 }
@@ -134,6 +139,13 @@ Taskbar::Taskbar(void)
 	this->Task.Press.Add(this, &Taskbar::OnTask);
 	this->Add(&this->Task);
 
+	this->Speaker.SetAnchor(ANCHOR_TOP | ANCHOR_RIGHT);
+	this->Speaker.Click.Add(this, &Taskbar::OnVolume);
+	this->Speaker.Changed.Add(this, &Taskbar::OnVolumeChanged);
+	this->Volume.Changed.Add(this, &Taskbar::OnVolumeChanged);
+	this->Speaker.Restore();
+	this->Add(&this->Speaker);
+
 	this->Clock.SetAutoSize(false);
 	this->Clock.SetTextAlign(TEXTALIGN_CENTER);
 	this->Clock.SetForeColor(COLOR_TASKBAR_TEXT);
@@ -153,6 +165,8 @@ Taskbar::Taskbar(void)
 
 Taskbar::~Taskbar(void)
 {
+	this->Speaker.Update();
+	this->Speaker.Save();
 	this->Menu.Clear();
 	this->FreeMenuEntries();
 	this->FreeShortcuts();
@@ -270,7 +284,7 @@ void Taskbar::Refresh(void)
 void Taskbar::PlaceButtons(void)
 {
 	const int iLeft = GAP + TASK_WIDTH + 2 * GAP;
-	const int iRoom = this->Width() - this->iClockWidth - (int)this->uShortcutCount * SHORTCUT_WIDTH - GAP - iLeft;
+	const int iRoom = this->Width() - this->iClockWidth - (int)(this->uShortcutCount + 1) * SHORTCUT_WIDTH - GAP - iLeft;
 	int iWidths[MAX_TASK_BUTTONS];
 	int iLimit = MAX_BUTTON_WIDTH + 1;
 	int iTotal;
@@ -300,7 +314,7 @@ void Taskbar::PlaceButtons(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//An icon for each file of AppData\Desktop\Taskbar, at the left of the clock in the order of their names.
+//An icon for each file of AppData\Desktop\Taskbar, at the left of the loudspeaker in the order of their names.
 void Taskbar::LoadShortcuts(void)
 {
 	this->FreeShortcuts();
@@ -329,9 +343,11 @@ void Taskbar::PlaceRight(void)
 {
 	const int iClock = this->Width() - this->iClockWidth;
 	this->Clock.SetBounds(iClock, (TASKBAR_HEIGHT - Painter::LineHeight()) / 2, this->iClockWidth, Painter::LineHeight());
+	const int iSpeaker = iClock - SHORTCUT_WIDTH;
+	this->Speaker.SetBounds(iSpeaker, BUTTON_TOP, SHORTCUT_WIDTH, BUTTON_HEIGHT);
 	for(uint uIndex = 0; uIndex < this->uShortcutCount; uIndex++)
 	{
-		this->pShortcuts[uIndex]->SetBounds(iClock - (int)(this->uShortcutCount - uIndex) * SHORTCUT_WIDTH, BUTTON_TOP, SHORTCUT_WIDTH,
+		this->pShortcuts[uIndex]->SetBounds(iSpeaker - (int)(this->uShortcutCount - uIndex) * SHORTCUT_WIDTH, BUTTON_TOP, SHORTCUT_WIDTH,
 			BUTTON_HEIGHT);
 	}
 }
@@ -568,9 +584,32 @@ void Taskbar::OnWindowButton(Component *pSender)
 	}
 }
 
+//A click on the taskbar does not take the keys from the form, so a second click finds it open.
+void Taskbar::OnVolume(Component *pSender)
+{
+	if(this->Volume.IsOpen())
+	{
+		this->Volume.Close();
+	}
+	else{
+		this->Volume.Open(this->Left() + this->Speaker.Left() + this->Speaker.Width(), this->Top());
+	}
+}
+
+void Taskbar::OnVolumeChanged(Component *pSender)
+{
+	this->Speaker.Update();
+	this->Volume.Update();
+}
+
 void Taskbar::OnTick(Component *pSender)
 {
 	this->UpdateClock();
+	this->Speaker.Check();
+	if(this->Volume.IsOpen())
+	{
+		this->Volume.Update();
+	}
 	this->CheckShortcuts();
 
 	//Processes that ended are forgotten, which also frees what the kernel keeps of them.

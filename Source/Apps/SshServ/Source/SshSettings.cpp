@@ -13,7 +13,6 @@
 #include "../../../Common/Base64.h"
 #include "../../../Common/Crypto/Sha256.h"
 #include "../../../Common/Text/Text.h"
-#include "../../../Common/TweetNaCl/Pbkdf2.h"
 #include "SshPacket.h"
 #include "SshSettings.h"
 
@@ -22,15 +21,11 @@
 #define SETTINGS_FILE	"Settings.yaml"
 #define HOST_KEY_FILE	"HostKey.yaml"
 #define PUBLIC_FILE		"HostKey.pub"
-#define PASSWORD_FILE	"Password.yaml"
 #define KEYS_FILE		"authorized_keys"
 
 #define KEY_TYPE		"ssh-ed25519"
 #define KEY_BLOB		(4 + 11 + 4 + ED25519_PUBLIC_KEY)	//The type and the key, as strings of SSH.
 
-#define PASSWORD_ROUNDS	200000
-#define MAX_ROUNDS		10000000
-#define SALT_SIZE		16
 #define MAX_KEYS_FILE	(256 * 1024)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -201,62 +196,6 @@ bool SshSettings::LoadHostKey(void)
 	WipeBytes(sHex, sizeof(sHex));
 	printf("A new host key was made.\n");
 	return true;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool SshSettings::SetPassword(const char *sPassword)
-{
-	byte Salt[SALT_SIZE];
-	byte Hash[PBKDF2_SIZE];
-	char sSalt[SALT_SIZE * 2 + 1];
-	char sHash[PBKDF2_SIZE * 2 + 1];
-	char sText[512];
-	GetRandomBytes(Salt, sizeof(Salt));
-	Pbkdf2(sPassword, Salt, sizeof(Salt), PASSWORD_ROUNDS, Hash);
-	ToHex(Salt, sizeof(Salt), sSalt);
-	ToHex(Hash, sizeof(Hash), sHash);
-	snprintf(sText, sizeof(sText), "# The password of SSHSERV, as a hash (PBKDF2, SHA-512). To change it: sshserv password\r\n"
-		"rounds: %u\r\nsalt: %s\r\nhash: %s\r\n", PASSWORD_ROUNDS, sSalt, sHash);
-	return WriteText(PASSWORD_FILE, sText);
-}
-
-//Reads the password file. False if there is none, or it is not valid.
-static bool ReadPassword(uint *pRounds, byte *pSalt, byte *pHash)
-{
-	char sPath[APPLICATION_MAX_PATH];
-	AppSettings::GetPath(SSH_NAME, PASSWORD_FILE, sPath);
-	DataDocument Data;
-	if(!Data.Load(sPath))
-	{
-		return false;
-	}
-	const int iRounds = Data.GetInt("rounds");
-	*pRounds = iRounds;
-	return iRounds > 0 && iRounds <= MAX_ROUNDS && FromHex(Data.GetText("salt"), pSalt, SALT_SIZE)
-		&& FromHex(Data.GetText("hash"), pHash, PBKDF2_SIZE);
-}
-
-bool SshSettings::HasPassword(void)
-{
-	uint uRounds;
-	byte Salt[SALT_SIZE];
-	byte Hash[PBKDF2_SIZE];
-	return ReadPassword(&uRounds, Salt, Hash);
-}
-
-bool SshSettings::CheckPassword(const char *sPassword)
-{
-	uint uRounds;
-	byte Salt[SALT_SIZE];
-	byte Hash[PBKDF2_SIZE];
-	byte Given[PBKDF2_SIZE];
-	if(!ReadPassword(&uRounds, Salt, Hash))
-	{
-		return false;
-	}
-	Pbkdf2(sPassword, Salt, sizeof(Salt), uRounds, Given);
-	return SameBytes(Given, Hash, sizeof(Hash));
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

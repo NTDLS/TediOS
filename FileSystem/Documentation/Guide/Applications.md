@@ -14,6 +14,7 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `notepad [file]` | Text editor | `TextEditor`, menus with shortcuts, saving safely |
 | `markdown [file]` | [Markdown](#markdown) viewer and editor | `SyntaxEditor` with its own colors, `TabStrip`, a control with a layout of its own |
 | `imageview [file]` | Displays PNG and BMP pictures | `ImageBox`, full screen views |
+| `player [file]` | [Plays WAV files](#player) | A timer that fills a `SoundStream`, `Slider`, `ToolBar` |
 | `modelview [file]` | Displays 3D models, from OBJ files | Loading a [Mesh](../Libraries/Game3D.md#mesh), dragging it around |
 | `paint [file]` | Picture editor | Drawing in an `Image`, custom controls, undo |
 | `sqlstudio [file]` | [SQL Studio](#sqlstudio): SQLite databases | `DataGrid`, `SyntaxEditor`, `TabStrip`, `Splitter`, SQL in a thread that can be stopped |
@@ -122,6 +123,11 @@ an &eacute; in UTF-8 looks like two characters there. It is saved as it was.
 The picture is fitted to the window. Left and Right go through the other pictures of the directory, `+`, `-` and the wheel zoom, `1` is the
 actual size, `F` fits it again, and the mouse drags it. Ctrl+E edits it in Paint, and ImageView displays the new picture when you come back.
 
+### player
+
+Plays WAV files, and goes on with the next one of the directory. A double click on one in Explore opens it here. Space makes a pause, Ctrl+N and Ctrl+P go to the next and the previous
+file, and the slider goes to another place. *Volume* is only the one of Player. The one of the system is on the [taskbar](Desktop.md#volume).
+
 ### modelview
 
 Displays OBJ files, which nearly every 3D application can save. Without a file it starts with the models in `AppData\ModelView`: a duck, a knot, a
@@ -212,7 +218,8 @@ starts. The best lap of each track is in `AppData\Racer\Settings.yaml`.
 ### Games
 
 F2 starts a new game in all of them. With a number, Minesweeper, Maze and the card games always start with the same game. High scores and settings are
-in `AppData\<game>\Settings.yaml`.
+in `AppData\<game>\Settings.yaml`. Minesweeper, Snake and Rattler Race have sounds, WAV files in the same directory: another file with the same name is another sound,
+and without it there is none.
 
 | Game | How to play |
 |---|---|
@@ -254,7 +261,7 @@ They draw the screen themselves, with the [UI library](../Libraries/UI.md), and 
 ### fileman
 
 Click, Ctrl+click and Shift+click select, a double click opens. Drag files onto a directory: on the same disk that moves them, to another
-disk it copies them. Ctrl copies, Shift moves, and the right button asks. Enter opens, Backspace goes up, Tab switches between the tree
+disk it copies them. Ctrl copies, Shift moves, and the right button asks. What you copy can also be pasted in `explore`. Enter opens, Backspace goes up, Tab switches between the tree
 and the list, Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, Del deletes, F2 renames, F7 makes a directory, F5 reads everything again, and
 Esc exits. A letter goes to the next name that starts with it. Other files than applications open in `edit`.
 
@@ -377,6 +384,8 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `scheduler [list]`, `scheduler run <name>` | [Runs applications at set times](#scheduler) | Cron expressions, waiting for processes in threads |
 | `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what an application prints |
 | `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another system | Cryptography, hosting a console without windows |
+| `play <file>...`, `play tone`, `play volume`, `play record` | [Plays WAV files](#play), and changes the volume | [Sound](../API/Sound.md) without forms |
+| `rdpserv`, `rdpserv password [password]` | [Remote Desktop server](#rdpserv): for the Remote Desktop Connection of Windows | `Tls` as a server, drawing with fonts without a window |
 | `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
 | `as <file> -o <object>` | The GNU assembler: makes an object file from assembly | [Binutils](../Libraries/Binutils.md) |
 | `ld <objects> @\Development\Libraries\Main.rsp -o <application>` | The GNU linker: makes an application from object files | [Binutils](../Libraries/Binutils.md#an-application-in-assembly) |
@@ -556,13 +565,111 @@ In the source, `Source\Apps\SshServ\Source`:
 
 | File | What it does |
 |---|---|
-| `SshServer` | Waits for connections, and slows down guessing |
+| `SshServer` | Waits for connections |
 | `SshTransport`, `SshPacket` | Encryption, the key exchange, and the messages |
 | `SshSession` | One connection: the login, and its channels |
 | `SshChannel` | One application of a connection, with or without a terminal |
 | `SftpServer` | The files, for `scp` and `sftp` |
 | `TerminalScreen`, `TerminalKeys` | A console as the sequences that terminals understand, and keys back |
 | `SshSettings` | The files in `AppData\SshServ` |
+
+The password, and the wait after a wrong one, are in [ServiceLogin](../Libraries/README.md#the-password-of-a-service).
+
+### play
+
+```sh
+play Won.wav                 Plays files, one after the other. Ctrl+C stops.
+play tone 440 1000           A tone of 440 Hz for 1000 milliseconds.
+play volume                  Displays the volume, and whether anybody can hear something.
+play volume 30               Sets it, 0 to 100. "mute" and "on" turn the sound off and on.
+play record Tune.wav 10      Writes everything that is played in the next 10 seconds to a file.
+```
+
+TediOS has no driver for a sound card yet: you hear it at a PC that is connected to [`rdpserv`](#rdpserv). `play record` does not work at the same time, because only one application can hear everything.
+
+### rdpserv
+
+A server for the Remote Desktop Connection that every Windows has (`mstsc`): the screen of TediOS in a window on your PC, with your mouse and keyboard.
+Text and files that you copy on one side can be pasted on the other one, and the drives of your PC can be drives of TediOS too.
+
+Choose a password first, then start it:
+
+```sh
+rdpserv password
+start rdpserv
+```
+
+To have it always, remove the `REM` before `start rdpserv` in [Startup.bat](Shell.md#startupbat). On Windows, start *Remote Desktop Connection*, and
+type the address that `rdpserv` prints or that `ipconfig` displays.
+
+- Windows warns that it does not know the certificate, because TediOS made it itself at the first start. It can remember it. *View certificate* has a
+  thumbprint, and `rdpserv` prints the same one when it starts.
+- When Windows did not send the right password, TediOS asks for it in the window. TediOS has no users, so every name is accepted.
+- You see the screen as it is, with the windows that are open, as if you sat in front of it. Who does sit there sees what you do.
+- When no desktop runs, it starts one. That stays when you disconnect, and so do its windows: you find them again the next time.
+- Alt+F1 goes to the shell, and `desktop` or `switch` there goes back to a desktop. Applications that use the whole screen work too.
+- The desktop gets the size of the window, also when you change that or fill the screen, up to 3840 x 2160. Whoever sits in front of TediOS sees the same desktop:
+  smaller if it does not fit on that screen, or with black around it. When you disconnect, it has its own size again.
+- What has a size of its own is in the middle of the window: the text of the shell, applications that use the whole screen, and a size that you choose in
+  *Preferences*, *Display*. That one stays until you change the window.
+- The picture is compressed, as far as the client knows how.
+- One client at a time is logged in. When another one logs in, it takes the place of the first.
+- **Drives of your PC.** In *Remote Desktop Connection*, choose *Show Options*, *Local Resources*, *More*, and the drives. They are in `explore` and for all other
+  applications as `M:` for C, `N:` for D and so on, or with the next free letter. They are gone when you disconnect. TediOS can do there what you may do on your PC,
+  also delete files: share only what you need. `drives: false` turns this off.
+- **Files on the clipboard.** Copy files or directories in the Explorer of Windows and paste them in `explore` or `fileman`, or the other way around. What is in them is only
+  sent when you paste, so stay connected until that is done. Drives do not have to be shared for it.
+- A name with characters that TediOS does not have, or longer than 95 characters, gets another one here, like `___~D6A3.txt`. On your PC it stays as it is.
+- The clipboard is shared, for files, and for text up to 16 MB. TediOS gets what you copy on the PC at once, not only when you paste it, also passwords. To
+  keep it apart, clear *Clipboard* in *Local Resources* of the client, or set `clipboard` to `false`.
+- You hear what TediOS plays, about a tenth of a second later. *Local Resources*, *Remote audio* of the client turns that off, and so does `sound`.
+- TediOS has the 256 characters of code page 437. Others become something similar: a euro sign is `EUR`, and what has nothing similar is `?`.
+- By default, Windows keeps Alt+Tab and the Windows key for itself, unless the window fills your screen. That is a setting of the client, *Local Resources*, *Keyboard*.
+
+The settings are in `AppData\RdpServ\Settings.yaml`, and are read at the start:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `port` | 3389 | With another one, the client needs it: `10.0.0.5:3390` |
+| `loginSeconds` | 120 | A client that has not logged in by then is disconnected |
+| `startDesktop` | `true` | Start a desktop when somebody logs in and none is running. Without it, they see the shell |
+| `followWindow` | `true` | Give the desktop the size of the window. Without it, the window has the size of the screen of TediOS |
+| `clipboard` | `true` | Share the clipboard with the client, text and files |
+| `drives` | `true` | Use the drives that the client shares |
+| `sound` | `true` | Play what TediOS plays at the client |
+| `log` | `true` | Print who connects |
+| `logFile` | `true` | Write that to `AppData\RdpServ\Log.txt` too |
+
+| Other file | What is in it |
+|---|---|
+| `Certificate.pem`, `Key.pem` | The certificate of the server and its key. Keep the second one secret. Without both, new ones are made, and clients warn again |
+| `Password.yaml` | The password, as a hash |
+
+**Security.** Everything is encrypted with [TLS](../Libraries/Tls.md), TLS 1.2 or 1.3. The old encryption of RDP is refused, and there is no NLA, where Windows
+checks the password before it connects. Each wrong password makes the next answer to that address slower, up to 10 seconds, and 6 end the
+connection. Like `sshserv`, it is for your own network: do not open its port to the internet.
+
+In the source, `Source\Apps\RdpServ\Source`. The protocol is that of the document MS-RDPBCGR of Microsoft:
+
+| File | What it does |
+|---|---|
+| `RdpServer` | Waits for connections, and knows who is logged in |
+| `RdpSession` | One connection: the login, the picture, and its end. The picture and the input are those of [RemoteScreen](../API/RemoteScreen.md) |
+| `RdpTransport`, `RdpPacket` | The encryption, and reading and writing messages |
+| `RdpHandshake` | What both sides tell each other at the start |
+| `RdpInput` | The keys and the mouse |
+| `RdpChannel` | Messages of any length in one of the channels that a client can have next to the picture |
+| `RdpClipboard` | The clipboard, a channel of its own: MS-RDPECLIP |
+| `RdpFilesIn`, `RdpFilesOut` | Files on it, from the client and to it. Those from the client are a hidden [disk](../API/DriveServer.md) |
+| `RdpDevices`, `RdpDrive` | The drives of the client, a channel too: MS-RDPEFS. Each is a [disk](../API/DriveServer.md) |
+| `RdpNames` | Names and times of files, as Windows and as TediOS have them |
+| `RdpSound` | What is played, a channel too: MS-RDPEA. See [Sound](../API/Sound.md) |
+| `RdpWindowSize` | Hears when the window gets another size: MS-RDPEDISP, in a channel of MS-RDPEDYC |
+| `Surface` | The picture, and which parts of it have changed |
+| `ScreenView` | Puts the screen of the system in that picture |
+| `BulkCompressor`, `PlanarCodec` | Make the picture smaller. The first finds what was sent before, which is best for windows and text. The second is for photos: MS-RDPEGDI |
+| `LoginScreen`, `TextView` | What is drawn on it: the question for the password, and the screen in text mode |
+| `RdpSettings` | The files in `AppData\RdpServ` |
 
 ### webserv
 

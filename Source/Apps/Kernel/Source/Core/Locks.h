@@ -70,6 +70,7 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 //		gNetQuestionLock	Ping, DNS and DHCP: one question at a time.
 //		gStorageLock		Files, disks and libraries.
 //		BULKDEVICE::Lock	One USB disk, then USBDEVICE::Lock for a request to a device, and HOST::CommandLock for a command to its controller.
+//		gDrivesLock			The disks that processes provide, see Drives.cpp. Only with gStorageLock before it, or alone.
 //		CONTROLLER::Lock	One SCSI controller of Hyper-V, see SyntheticDisks.cpp.
 //		gNetworkLock		The network, except the connections of TCP.
 //		NETLANE::Lock		The connections of one lane, see NetStack.h. More than one only in the order of the lanes.
@@ -78,6 +79,7 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 //		TextConsole::Lock	The text of one console.
 //		gPipesLock			The pipes, see Pipes.cpp.
 //		gClipboardLock		The clipboard, and what consoles still have to type of it.
+//		gSoundLock			The streams of sound, see Mixer.cpp.
 //		PROCESS::Lock		The page tables, variables and directory of one process.
 //Inside of all are the lock of the serial ports and, innermost, the scheduler's own: every lock may be held when a thread is woken.
 

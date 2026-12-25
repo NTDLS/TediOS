@@ -17,7 +17,7 @@
 #include "Files.h"
 #include "ObjectState.h"
 
-static const char *const KernelDirectories[] = { "Core", "Drivers", "FileSystems", "HyperV", "VirtualBox", "Network", "Desktop", "USB" };
+static const char *const KernelDirectories[] = { "Core", "Drivers", "FileSystems", "HyperV", "VirtualBox", "Network", "Desktop", "USB", "Sound" };
 static const char *const KernelLibraries[] = { "", "Crypto" };
 static const char *const KernelAssemblies[] = { "Start", "BIOS", "ApStart" };	//The start comes first: it has the header.
 

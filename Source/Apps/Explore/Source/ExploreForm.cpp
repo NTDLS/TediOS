@@ -51,9 +51,6 @@ ExploreForm::ExploreForm(void)
 	this->iItemCount = 0;
 	this->iDiskCount = 0;
 	this->bSyncing = false;
-	this->sClipboard = NULL;
-	this->iClipCount = 0;
-	this->bClipCut = false;
 	this->sZipWhat = "";
 	this->uZipDone = 0;
 	this->uZipFile = 0;
@@ -149,6 +146,9 @@ ExploreForm::ExploreForm(void)
 	this->Tree.SetBounds(rContent.iX, iTop, TREE_WIDTH, iHeight);
 	this->Tree.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_BOTTOM);
 	this->Tree.AfterSelect.Add(this, &ExploreForm::OnTreeSelect);
+	this->DiskTimer.Tick.Add(this, &ExploreForm::OnDiskTimer);
+	this->DiskTimer.SetInterval(DISK_TIME);
+	this->DiskTimer.Start();
 	this->Tree.BeforeExpand.Add(this, &ExploreForm::OnTreeExpand);
 	this->Tree.SetContextMenu(&this->ItemMenu);
 	this->Tree.SetAllowDrop(true);
@@ -179,7 +179,6 @@ ExploreForm::ExploreForm(void)
 ExploreForm::~ExploreForm(void)
 {
 	free(this->pItems);
-	this->FreePaths(this->sClipboard, this->iClipCount);
 	this->FreePaths(this->sDragged, this->iDragCount);
 }
 
@@ -222,6 +221,12 @@ void ExploreForm::Start(const char *sStart)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The disks and the tree:
 
+//"C:", and the name of a disk that has one, like "M: C on LAPTOP". The path of the disk is the first two characters.
+static void DiskText(const SYSDISKINFO *pDisk, char *sOut, uint uSize)
+{
+	snprintf(sOut, uSize, pDisk->sName[0] ? "%c: %s" : "%c:", pDisk->cLetter, pDisk->sName);
+}
+
 void ExploreForm::LoadDisks(void)
 {
 	this->iDiskCount = FileSystem::ListDisks(this->Disks, MAX_DISKS);
@@ -231,8 +236,8 @@ void ExploreForm::LoadDisks(void)
 	this->Tree.Clear();
 	for(int iDisk = 0; iDisk < this->iDiskCount; iDisk++)
 	{
-		char sName[4];
-		snprintf(sName, sizeof(sName), "%c:", this->Disks[iDisk].cLetter);
+		char sName[DISK_NAME_SIZE + 8];
+		DiskText(&this->Disks[iDisk], sName, sizeof(sName));
 		TreeNode *pNode = this->Tree.Add(sName, NULL, (this->Disks[iDisk].uType == DISKTYPE_CD) ? ICON_CD : ICON_DISK);
 		pNode->SetHasChildren(true);
 	}
@@ -261,7 +266,7 @@ void ExploreForm::NodePath(TreeNode *pNode, char *sOut)
 {
 	if(!pNode->Parent())
 	{
-		snprintf(sOut, MAX_PATH_SIZE, "%s\\", pNode->Text());
+		snprintf(sOut, MAX_PATH_SIZE, "%c:\\", pNode->Text()[0]);
 		return;
 	}
 	char *sParent = (char *)malloc(MAX_PATH_SIZE);
@@ -503,6 +508,11 @@ void ExploreForm::Refresh(void)
 	TreeNode *pOpen = this->FindNode(sDirectory);
 	const bool bOpen = pOpen && pOpen->Expanded();
 	this->LoadDisks();
+	if(!this->DiskOf(sDirectory) && this->iDiskCount)
+	{
+		this->Start(""); //All of the disk is gone.
+		return;
+	}
 	while(!this->Navigate(sDirectory) && strlen(sDirectory) > 3)
 	{
 		//It is gone: the directory that held it.
@@ -517,6 +527,24 @@ void ExploreForm::Refresh(void)
 	if(bTree)
 	{
 		this->Tree.Focus();
+	}
+}
+
+//A USB stick, or a drive of a Remote Desktop client. This asks the kernel, which has the list in memory.
+void ExploreForm::OnDiskTimer(Component *pSender)
+{
+	SYSDISKINFO Now[MAX_DISKS];
+	int iCount = FileSystem::ListDisks(Now, MAX_DISKS);
+	iCount = (iCount > MAX_DISKS) ? MAX_DISKS : iCount;
+	bool bSame = iCount == this->iDiskCount;
+	for(int iDisk = 0; iDisk < iCount && bSame; iDisk++)
+	{
+		bSame = Now[iDisk].cLetter == this->Disks[iDisk].cLetter && Now[iDisk].uType == this->Disks[iDisk].uType
+			&& strcmp(Now[iDisk].sName, this->Disks[iDisk].sName) == 0;
+	}
+	if(!bSame)
+	{
+		this->Refresh();
 	}
 }
 
@@ -558,7 +586,8 @@ void ExploreForm::UpdateStatus(void)
 	}
 	else if(pDisk->bReadOnly)
 	{
-		snprintf(sText, sizeof(sText), "%c: %s, read-only", pDisk->cLetter, (pDisk->uType == DISKTYPE_CD) ? "CD" : "boot disk");
+		snprintf(sText, sizeof(sText), "%c: %s, read-only", pDisk->cLetter,
+			(pDisk->uType == DISKTYPE_CD) ? "CD" : (pDisk->uType == DISKTYPE_BOOT) ? "boot disk" : pDisk->sName);
 	}
 	else{
 		char sFree[24];
@@ -615,7 +644,7 @@ void ExploreForm::OnFileOpening(Component *pSender)
 		this->DeleteItem[iMenu]->SetEnabled(!bReadOnly && bHasSource);
 		this->CopyItem[iMenu]->SetEnabled(bHasSource);
 		this->CutItem[iMenu]->SetEnabled(!bReadOnly && bHasSource);
-		this->PasteItem[iMenu]->SetEnabled(!bReadOnly && this->iClipCount > 0);
+		this->PasteItem[iMenu]->SetEnabled(!bReadOnly && Clipboard::HasFiles());
 		this->ExtractItem[iMenu]->SetEnabled(!bReadOnly && bZips);
 		this->AddToZipItem[iMenu]->SetEnabled(!bReadOnly && bHasSource);
 	}

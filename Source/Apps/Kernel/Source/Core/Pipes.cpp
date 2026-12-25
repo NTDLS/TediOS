@@ -310,7 +310,7 @@ bool Pipes::WriteInput(uint uId, const void *pIn, uint uBytes)
 	pInput->uWaiters++;
 	while(uBytes && !bStopped)
 	{
-		if(!pInput->uOwnerId || (pInput->bUsed && !pInput->uReaders)) //Another thread ended it, or nobody reads it any more.
+		if(!pInput->uOwnerId || pInput->bEnded || (pInput->bUsed && !pInput->uReaders)) //Another thread ended it, or nobody reads it any more.
 		{
 			break;
 		}
@@ -344,7 +344,7 @@ uint Pipes::GetInput(void *pOut, uint uBytes)
 		return 0;
 	}
 	MutexGuard Guard(&gPipesLock);
-	while(!pInput->uCount && pInput->uOwnerId && uBytes)
+	while(!pInput->uCount && pInput->uOwnerId && !pInput->bEnded && uBytes)
 	{
 		const uint uSeen = pInput->Changed.uGeneration;
 		Scheduler::Unlock(&gPipesLock);
@@ -381,7 +381,12 @@ void Pipes::EndInput(uint uId)
 {
 	MutexGuard Guard(&gPipesLock);
 	INPUT *pInput = FindInput(uId);
-	if(pInput)
+	if(pInput && !pInput->bUsed && !pInput->bEnded)
+	{
+		pInput->bEnded = true; //The process that it is for has not started yet.
+		Scheduler::WakeAll(&pInput->Changed);
+	}
+	else if(pInput)
 	{
 		::EndInput(pInput);
 	}
@@ -409,6 +414,10 @@ INPUT *Pipes::Attach(uint uId)
 	{
 		pInput->uReaders++;
 		pInput->bUsed = true;
+		if(pInput->bEnded && pInput->uOwnerId)
+		{
+			::EndInput(pInput); //Nobody needs it after this reader.
+		}
 	}
 	return pInput;
 }

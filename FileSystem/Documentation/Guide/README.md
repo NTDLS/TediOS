@@ -60,7 +60,7 @@ Everything about the kernel can be skipped when writing an application.
 [ComboBox](../Controls/ComboBox.md), [ConsoleView](../Controls/ConsoleView.md), [ImageBox](../Controls/ImageBox.md),
 [Label](../Controls/Label.md), [ListBox](../Controls/ListBox.md), [Menus](../Controls/Menu.md), [Panel](../Controls/Panel.md),
 [Picture](../Controls/Picture.md), [ProgressBar](../Controls/ProgressBar.md), [ScrollBar](../Controls/ScrollBar.md),
-[StatusBar](../Controls/StatusBar.md), [TextBox](../Controls/TextBox.md), [TextEditor](../Controls/TextEditor.md),
+[Slider](../Controls/Slider.md), [StatusBar](../Controls/StatusBar.md), [TextBox](../Controls/TextBox.md), [TextEditor](../Controls/TextEditor.md),
 [Timer](../Controls/Timer.md), [ToolBar](../Controls/ToolBar.md), [TreeView](../Controls/TreeView.md)
 
 ### [API reference](../API/README.md)
@@ -74,6 +74,7 @@ Everything about the kernel can be skipped when writing an application.
 | [Threads](../API/Threads.md) | Threads, `Mutex`, `Event`, atomic functions |
 | [Settings](../API/Settings.md), [Preferences](../API/Preferences.md) | What one application keeps, and what all applications share |
 | [Memory and system](../API/System.md) | The heap, `Exit()`, the memory of the PC |
+| [Sound](../API/Sound.md) | Playing samples, and the volume |
 | [Time](../API/Time.md) | The clock and waiting |
 | [Network](../API/Network.md) | TCP, UDP, names, ping |
 | [Serial ports](../API/SerialPort.md) | COM1 and COM2 |
@@ -87,6 +88,7 @@ Everything about the kernel can be skipped when writing an application.
 | Page | What is in it |
 |---|---|
 | [Imaging](../Libraries/Imaging.md) | PNG and BMP pictures, icons, saving |
+| [Sound](../Libraries/Sound.md) | WAV files, and sounds for games |
 | [Text](../Libraries/Text.md) | JSON, YAML and XML |
 | [Zip](../Libraries/Zip.md) | Zip files |
 | [Game](../Libraries/Game.md) | What games need: frames, held keys, sprites, several CPUs |

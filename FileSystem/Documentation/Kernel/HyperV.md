@@ -87,7 +87,15 @@ With 4 CPUs, `webserv` sends a file of 1.5 MB to the PC this fast:
 | One connection | 10 MB/s | 36 MB/s |
 | Eight connections | 11 MB/s | 72 MB/s |
 
-There the disk is the limit, so more channels change nothing. `netstress /server` uses no files. The PC talks to it, with one channel and with one for each CPU:
+With [`rdpserv`](../Guide/Applications.md#rdpserv), this long until all of a changed picture of 1024 x 768 has arrived. Compressed pictures are so small that the adapter hardly matters:
+
+| | Legacy adapter | This one |
+|---|---|---|
+| Not compressed, 3.2 MB | 247 ms | 19 ms |
+| Compressed, 92 KB, by a client that keeps nothing of earlier pictures | 17 ms | 10 ms |
+| Compressed, 14 KB, when most of it was sent before | 23 ms | 23 ms |
+
+For `webserv` the disk is the limit, so more channels change nothing. `netstress /server` uses no files. The PC talks to it, with one channel and with one for each CPU:
 
 | | 4 CPUs, 1 channel | 4 CPUs, 4 channels | 8 CPUs, 1 channel | 8 CPUs, 8 channels |
 |---|---|---|---|---|

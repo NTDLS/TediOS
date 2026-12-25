@@ -66,10 +66,11 @@ typedef struct _tag_Elf_Image {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//These return a PROCESSRESULT, PROCESS_EXITED if it worked. The caller has gStorageLock.
+//These return a PROCESSRESULT, PROCESS_EXITED if it worked. The caller has gStorageLock, see LoadFiles.h.
 
 //Opens a file and checks its start. uType is ELFTYPE_*. Only leaves the file open if it returns PROCESS_EXITED.
 uint OpenElf(const char *sPath, uint uType, ELFFILE *pFile);
+void CloseElf(ELFFILE *pFile);
 
 //Reads the memory of an open file, also after an earlier error. Free it with FreeElfImage().
 uint ReadElfImage(const ELFFILE *pFile, ELFIMAGE *pImage);

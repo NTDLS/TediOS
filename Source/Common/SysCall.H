@@ -23,12 +23,16 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			50
+#define SYSCALL_VERSION			55
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
 #define PIPE_MAX_INPUT			(16 * 1024 * 1024)
 #define CLIPBOARD_MAX_SIZE		(16 * 1024 * 1024)
+#define CLIPBOARD_TEXT			1			//What it has: characters, and lines that end with "\n".
+#define CLIPBOARD_FILES			2			//A CLIPFILES_* and a "\n", then complete paths, each with a "\n" after it.
+#define CLIPFILES_COPY			'C'
+#define CLIPFILES_MOVE			'M'			//Whoever pastes them moves them, and makes the clipboard empty.
 #define INPUT_NONE				0			//Instead of the id of an input.
 #define INPUT_OWN				0xFFFFFFFFu	//The input of this process, if it has one.
 #define PIPESTATE_OUTPUT		0x0001u		//SYS_PIPE_GETSTATE
@@ -302,7 +306,8 @@ enum SYSCALLNUMBER {
 	SYS_INPUT_CREATE,			//(uint uSize) -> id, or 0 without memory. It holds uSize bytes that were not read yet, at most PIPE_MAX_INPUT.
 	SYS_INPUT_WRITE,			//(uint uId, const void *pIn, uint uBytes) -> bool. Waits while it is full. False if CTRL+C came, or if every
 								//	process that had it has ended.
-	SYS_INPUT_END,				//(uint uId), that was all. Also frees it, once nobody reads it any more.
+	SYS_INPUT_END,				//(uint uId), that was all. It is freed once nobody reads it any more. When no process had it yet, it waits for one:
+								//	then a second call frees it.
 
 	//Libraries:
 	SYS_LIBRARY_LIST,			//(LIBRARYINFO *pOut, uint uMaxCount) -> number of libraries in memory, also those that did not fit.
@@ -318,12 +323,50 @@ enum SYSCALLNUMBER {
 	SYS_DESKTOP_SETSIZE,		//(uint uWidth, uint uHeight) -> bool. For the owner of the desktop: another size of SYS_GRAPHICS_GETMODE. The windows
 								//	stay, and get a WINDOWEVENT_SCREENSIZE. False if it could not be set: it keeps the size that it had.
 
-	//The clipboard: one text for all processes.
-	SYS_CLIPBOARD_SET,			//(const void *pText, uint uBytes) -> bool. 0 bytes make it empty. At most CLIPBOARD_MAX_SIZE.
-	SYS_CLIPBOARD_GET,			//(void *pOut, uint uBytes) -> how many bytes it has, also if they did not fit.
+	//The clipboard: one text for all processes, or the paths of files, see CLIPBOARD_*.
+	SYS_CLIPBOARD_SET,			//(const void *pIn, uint uBytes, uint uKind) -> what SYS_CLIPBOARD_GETCHANGES is with this, or 0 if it failed.
+								//	0 bytes make it empty. At most CLIPBOARD_MAX_SIZE.
+	SYS_CLIPBOARD_GET,			//(void *pOut, uint uBytes, uint uKind) -> how many bytes it has, also if they did not fit. 0 if it has another
+								//	kind.
 
 	//Desktop:
-	SYS_DESKTOP_PREFERENCES		//() -> bool, false if this process is on no desktop. Each process with a window on it gets a WINDOWEVENT_PREFERENCES.
+	SYS_DESKTOP_PREFERENCES,	//() -> bool, false if this process is on no desktop. Each process with a window on it gets a WINDOWEVENT_PREFERENCES.
+
+	//The screen for somebody at another system, see API/RemoteScreen.h:
+	SYS_REMOTE_START,			//() -> bool, false if another process does this.
+	SYS_REMOTE_STOP,			//()
+	SYS_REMOTE_READ,			//(SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText) -> bool. pPixels has uWidth * uHeight of
+								//	them, and pText SCREEN_TEXT_BYTES.
+	SYS_REMOTE_INPUT,			//(const SCREENINPUT *pIn, bool bForce) -> bool, false if there is no room for more keys, but not with bForce.
+
+	SYS_CLIPBOARD_GETCHANGES,	//() -> a number that is another one after each SYS_CLIPBOARD_SET, never 0.
+
+	SYS_REMOTE_SETSIZE,			//(uint uWidth, uint uHeight) -> bool. The desktop in front gets this size, from SCREEN_MIN_SIZE to SCREEN_MAX_SIZE,
+								//	also when SYS_GRAPHICS_GETMODE does not have it. 0 and 0, or the end of the process, gives it back its own.
+
+	//Sound, see API/Sound.h. A frame is one sample for each of the SOUND_CHANNELS, a short.
+	SYS_SOUND_OPEN,				//(uint uFrames) -> id of a stream with a buffer for that many, at most SOUND_MAX_BUFFER. 0 without memory, or when
+								//	there are SOUND_MAX_STREAMS.
+	SYS_SOUND_WRITE,			//(uint uId, const short *pIn, uint uFrames) -> how many there was room for, or SOUND_ERROR. Does not wait.
+	SYS_SOUND_PENDING,			//(uint uId) -> frames that were not played yet, or SOUND_ERROR.
+	SYS_SOUND_CONTROL,			//(uint uId, uint uWhat, uint uValue) -> bool. SOUNDCONTROL_*.
+	SYS_SOUND_CLOSE,			//(uint uId, bool bFinish) -> bool. With bFinish, what is left is still played, unless the process ends.
+	SYS_SOUND_SETVOLUME,		//(uint uVolume, bool bMuted) -> bool. Of everything, 0 to SOUND_MAX_VOLUME.
+	SYS_SOUND_GETSTATE,			//(SYSSOUNDSTATE *pOut)
+	SYS_SOUND_LISTEN,			//(bool bStart) -> bool, false if another process does this, or without memory.
+	SYS_SOUND_READ,				//(short *pOut, uint uFrames) -> frames of everything together that were played since the last time, or SOUND_ERROR. Half
+								//	a second is kept.
+
+	//Disks that a process provides, see API/DriveServer.h. All other processes use them with SYS_FILE_* and SYS_DIR_*, like any disk. They go away
+	//	with the process.
+	SYS_DRIVE_CREATE,			//(SYSDISKINFO *pInOut, bool bHidden) -> id, 0 if it failed. cLetter is the one it should have, and becomes the one that
+								//	it got. With bHidden, SYS_SFS_LISTDISKS does not have it, and its letter is a digit.
+	SYS_DRIVE_REMOVE,			//(uint uId) -> bool. Everything that somebody waits for on it fails with SFSERROR_NO_DISK.
+	SYS_DRIVE_SETSPACE,			//(uint uId, ui64 uCapacity, ui64 uFree) -> bool, for SYS_SFS_LISTDISKS, which does not ask.
+	SYS_DRIVE_NEXT,				//(uint uId, DRIVEREQUEST *pOut, void *pData, uint uTimeout) -> bool, the next thing that somebody wants to know. pData has
+								//	DRIVE_MAX_DATA bytes, for DRIVE_WRITE. False if the time ran out first, or the drive is gone.
+	SYS_DRIVE_ANSWER			//(uint uId, const DRIVEANSWER *pIn, const void *pData) -> bool, in any order. False if nobody waits for it any more:
+								//	what DRIVE_OPEN has opened can be closed then.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -724,6 +767,68 @@ typedef struct _tag_Window_Event {
 } WINDOWEVENT, *LPWINDOWEVENT;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The screen for another system:
+
+#define SCREEN_MAX_SIZE			4096	//Width and height, in pixels.
+#define SCREEN_MIN_SIZE			200		//The least that SYS_REMOTE_SETSIZE takes.
+#define SCREEN_TILE_WIDTH		64
+#define SCREEN_TILE_HEIGHT		60
+#define SCREEN_TILE_WORDS		138		//A bit for each tile of the largest screen: 64 * 69.
+#define SCREEN_TEXT_BYTES		(CONSOLE_MAX_CELLS * sizeof(ushort))
+#define SCREEN_NO_CURSOR		0xFFFFFFFFu
+
+typedef struct _tag_Sys_Screen_State {
+	uint uWidth;		//In pixels, or in characters in text mode.
+	uint uHeight;
+	bool bText;			//Text mode: pText has all characters, a line at a time. The low byte is the character, the high one its colors.
+	bool bPointer;		//The pointer of the mouse can be seen, in graphics mode. It is not in the pixels.
+	uint uCursor;		//In text mode: the character with the cursor, or SCREEN_NO_CURSOR.
+	uint uTiles[SCREEN_TILE_WORDS];	//In graphics mode: a bit for each tile that has changed, bit (n % 32) of uTiles[n / 32]. A row at a time, from the
+									//	top left. The last ones of a row and a column can be smaller.
+} SYSSCREENSTATE, *LPSYSSCREENSTATE;
+
+#define SCREENINPUT_KEY			1	//uKey is a KEY_*, also Shift and the others, and bDown. When it repeats, it is down again.
+#define SCREENINPUT_CHARACTER	2	//uKey is a character that was typed without a key.
+#define SCREENINPUT_MOUSE		3	//iX, iY, uButtons and iWheel.
+#define SCREENINPUT_LOCKS		4	//uKey is SCREENLOCK_* of the locks that are on. All keys are released.
+
+#define SCREENLOCK_NUM			0x0001
+#define SCREENLOCK_CAPS			0x0002
+
+typedef struct _tag_Screen_Input {
+	uint uType;			//SCREENINPUT_*
+	uint uKey;
+	bool bDown;
+	int iX;				//In pixels of the screen.
+	int iY;
+	uint uButtons;		//MOUSEBUTTON_* that are down now.
+	int iWheel;			//Steps, down is positive.
+} SCREENINPUT, *LPSCREENINPUT;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Sound:
+
+#define SOUND_RATE				44100u		//Frames in a second. That of most files, and the Remote Desktop Connection plays others too slowly.
+#define SOUND_CHANNELS			2u			//Left and right, a short each.
+#define SOUND_FRAME_BYTES		(SOUND_CHANNELS * sizeof(short))
+#define SOUND_MAX_BUFFER		(5 * SOUND_RATE)
+#define SOUND_FRAMES(uTime)		((uTime) * (SOUND_RATE / 100) / 10)	//In that many milliseconds.
+#define SOUND_MAX_STREAMS		64u
+#define SOUND_MAX_VOLUME		100u		//As loud as the samples are.
+#define SOUND_ERROR				0xFFFFFFFFu
+
+#define SOUNDCONTROL_VOLUME		1	//uValue is 0 to SOUND_MAX_VOLUME.
+#define SOUNDCONTROL_PAUSE		2	//uValue is 1 to stop for now, 0 to go on.
+#define SOUNDCONTROL_CLEAR		3	//Forgets what was not played yet.
+
+typedef struct _tag_Sys_Sound_State {
+	uint uVolume;
+	bool bMuted;
+	uint uStreams;		//Of all processes.
+	uint uListener;		//The process that listens, 0 if nobody hears anything.
+} SYSSOUNDSTATE, *LPSYSSOUNDSTATE;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Time:
 
 typedef struct SystemTime_Tag{
@@ -862,7 +967,9 @@ enum SFSERROR {
 	SFSERROR_CHANGED,			//Something else was written to the disk, see SYS_SFS_REPAIR.
 	//The kernel uses these again.
 	SFSERROR_LOCKED,			//Another handle has a lock on those bytes, see SYS_FILE_LOCK.
-	SFSERROR_TOO_MANY_LOCKS		//The handle has FILE_MAX_LOCKS ranges already.
+	SFSERROR_TOO_MANY_LOCKS,	//The handle has FILE_MAX_LOCKS ranges already.
+	//Only from a disk of another process, see SYS_DRIVE_CREATE:
+	SFSERROR_NOT_ALLOWED
 };
 
 typedef struct _tag_File_Time { //Also the format on the disk, must be 8 bytes.
@@ -878,6 +985,8 @@ typedef struct _tag_File_Time { //Also the format on the disk, must be 8 bytes.
 #define DISKTYPE_HARD			1
 #define DISKTYPE_CD				2
 #define DISKTYPE_BOOT			3 //BOOT_DISK_LETTER
+#define DISKTYPE_SERVED			4 //Of a process, see SYS_DRIVE_CREATE.
+#define DISK_NAME_SIZE			48
 
 typedef struct _tag_Disk_Info {
 	char cLetter;
@@ -886,6 +995,7 @@ typedef struct _tag_Disk_Info {
 	byte uReserved;
 	ui64 uCapacity;		//In bytes, 0 if it is not known, like for a CD.
 	ui64 uFree;			//In bytes.
+	char sName[DISK_NAME_SIZE];	//Of DISKTYPE_SERVED, "" for the others.
 } SYSDISKINFO, *LPSYSDISKINFO;
 
 #define NET_ERROR				0xFFFFFFFFu
@@ -921,6 +1031,51 @@ typedef struct _tag_File_Info {
 	SYSFILETIME Created;
 	SYSFILETIME Modified;
 } SYSFILEINFO, *LPSYSFILEINFO;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//What SYS_DRIVE_NEXT asks for. The kernel has checked the paths: they have no letter, start with "\", and have no "." or "..", empty names or another
+//	"\" at the end. The root directory is "\". It knows the position of each open file, and which process has it.
+
+#define DRIVE_MAX_DATA			(256u * 1024)	//Of one request. Reading a large file takes several.
+
+enum DRIVEREQUESTTYPE {
+	DRIVE_OPEN = 1,				//sPath, uMode (FILE_*). The answer has uFile, which must not be 0, and uSize.
+	DRIVE_CLOSE,				//uFile. Also when the process that had it has ended.
+	DRIVE_READ,					//uFile, uPosition, uBytes. The answer has uBytes and the data. Less than what was asked for is the end of the file.
+	DRIVE_WRITE,				//uFile, uPosition, uBytes and the data. The answer has uBytes.
+	DRIVE_GETSIZE,				//uFile. The answer has uSize. Only for FILE_SHARED.
+	DRIVE_SETSIZE,				//uFile, uPosition: the new size.
+	DRIVE_SYNC,					//uFile
+	DRIVE_GETINFO,				//sPath. The answer has one SYSFILEINFO as data. Never the root directory.
+	DRIVE_DELETE,				//sPath
+	DRIVE_MAKEDIRECTORY,		//sPath
+	DRIVE_DELETEDIRECTORY,		//sPath
+	DRIVE_READDIRECTORY,		//sPath, uPosition: 0, or what the previous answer had in uSize. uBytes: room for that many. The answer has uBytes, and
+								//	SYSFILEINFOs as data.
+	DRIVE_RENAME,				//sPath, sNewPath
+	DRIVE_SETTIME,				//sPath, Time
+	DRIVE_GETFREE				//The answer has uSize: the free space.
+};
+
+typedef struct _tag_Drive_Request {
+	uint uId;					//For the answer.
+	uint uType;					//DRIVE_*
+	uint uFile;
+	uint uMode;
+	ui64 uPosition;
+	uint uBytes;
+	SYSFILETIME Time;
+	char sPath[APPLICATION_MAX_PATH];
+	char sNewPath[APPLICATION_MAX_PATH];
+} DRIVEREQUEST;
+
+typedef struct _tag_Drive_Answer {
+	uint uId;
+	uint uError;				//SFSERROR_*
+	uint uFile;
+	uint uBytes;				//Of the data.
+	ui64 uSize;
+} DRIVEANSWER;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

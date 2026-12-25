@@ -129,6 +129,7 @@ REM Commands that run when TediOS starts. Remove the REM from a line to use it.
 PATH C:\Tools;%PATH%
 REM start webserv
 REM start sshserv
+REM start rdpserv
 install /StartIfNotInstalled
 start scheduler
 desktop
@@ -137,7 +138,7 @@ desktop
 `install /StartIfNotInstalled` ends at once when a disk has TediOS installed on it. Otherwise, as on the CD and on the USB stick, it shows
 [the installer](Installing.md#on-a-hard-disk). When the user chooses *Exit (Run Live)*, the next lines run. So TediOS starts with the desktop.
 Remove the last line to start with the shell. Things to add: `ipconfig /static ...` for a fixed
-address, or `start fileserv`, before `desktop`. `sshserv` needs [a password or a key](Applications.md#sshserv) first.
+address, or `start fileserv`, before `desktop`. `sshserv` needs [a password or a key](Applications.md#sshserv) first, and `rdpserv` [a password](Applications.md#rdpserv).
 
 Use `start` for an application that keeps running, like a server: it gets a console of its own in the background, and the next line runs at
 once. Without `start`, the lines after it wait until it has ended. `ps` displays its id, `switch` its text, and `kill` ends it.

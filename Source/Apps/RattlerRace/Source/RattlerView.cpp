@@ -31,6 +31,10 @@ RattlerView::RattlerView(void) : PlayerArt(RGB(70, 165, 70), RGB(30, 95, 45)), C
 {
 	this->bRelative = false;
 	this->fTime = 0.0f;
+	this->AppleSound.Load("RattlerRace", "Apple.wav");
+	this->DoorSound.Load("RattlerRace", "Door.wav");
+	this->CrashSound.Load("RattlerRace", "Crash.wav");
+	this->RoomSound.Load("RattlerRace", "Room.wav");
 	this->SetResolution(RATTLER_VIEW_WIDTH, RATTLER_VIEW_HEIGHT);
 	this->NewGame(1, 0, 0, 0);
 }
@@ -144,6 +148,7 @@ void RattlerView::OnUpdate(float fSeconds)
 	{
 		this->fStep -= 1.0f;
 		const int iScore = this->Rules.Score();
+		const int iApples = this->Rules.ApplesLeft();
 		const uint uResult = this->Rules.Step();
 		if(uResult == RATTLER_DIED)
 		{
@@ -151,16 +156,22 @@ void RattlerView::OnUpdate(float fSeconds)
 			this->fDead = 0.0f;
 			this->iLives--;
 			this->uState = RACE_DYING;
+			this->CrashSound.Play();
 		}
 		else if(uResult == RATTLER_LEFT)
 		{
 			const bool bLast = this->Rules.Room() == RATTLER_ROOMS;
 			this->fStep = 1.0f;
 			this->uState = bLast ? RACE_WON : RACE_READY;
+			this->RoomSound.Play();
 			if(!bLast)
 			{
 				this->Rules.StartRoom(this->Rules.Room() + 1, false);
 			}
+		}
+		else if(this->Rules.ApplesLeft() < iApples)
+		{
+			(this->Rules.IsOpen() ? &this->DoorSound : &this->AppleSound)->Play();
 		}
 		if(uResult != RATTLER_PLAYING || iScore != this->Rules.Score())
 		{

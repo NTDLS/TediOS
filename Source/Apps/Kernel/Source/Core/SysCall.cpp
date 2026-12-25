@@ -36,11 +36,14 @@
 #include "../Drivers/Timer.H"
 
 #include "../FileSystems/DiskCache.h"
+#include "../FileSystems/Drives.h"
 #include "../FileSystems/FileManager.h"
 #include "../FileSystems/SimpleFileSystem.h"
 
 #include "../Network/Network.h"
 #include "../Desktop/Desktops.h"
+#include "../Desktop/RemoteScreen.h"
+#include "../Sound/Mixer.h"
 #include "../HyperV/SyntheticVideo.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -354,6 +357,100 @@ static bool IsStorageCall(uintptr_t uCall)
 	return uCall >= SYS_ATA_GETCHANNELCOUNT && uCall <= SYS_DIR_READ;
 }
 
+//Is it a call for a file of a disk that another process has? Then ServedCall() does it, without gStorageLock: see Drives.h.
+static bool IsServedCall(struct regs *r)
+{
+	switch(r->rax)
+	{
+		case SYS_FILE_CLOSE:
+		case SYS_FILE_READ:
+		case SYS_FILE_WRITE:
+		case SYS_FILE_SEEK:
+		case SYS_FILE_SETSIZE:
+		case SYS_FILE_GETSIZE:
+		case SYS_FILE_LOCK:
+		case SYS_FILE_SYNC:
+			return Drives::IsHandle(r->rsi);
+		case SYS_FILE_RENAME:
+			RequireText(r, r->rsi);
+			RequireText(r, r->rdx);
+			return Drives::Has((const char *)r->rsi) || Drives::Has((const char *)r->rdx);
+		case SYS_SFS_SYNC:
+			if(!r->rsi)
+			{
+				return false;
+			}
+			//Falls through.
+		case SYS_SFS_GETFREE:
+		case SYS_FILE_OPEN:
+		case SYS_FILE_GETINFO:
+		case SYS_FILE_DELETE:
+		case SYS_FILE_SETTIME:
+		case SYS_DIR_CREATE:
+		case SYS_DIR_DELETE:
+		case SYS_DIR_READ:
+			RequireText(r, r->rsi);
+			return Drives::Has((const char *)r->rsi);
+	}
+	return false;
+}
+
+static uintptr_t ServedCall(struct regs *r)
+{
+	const uintptr_t uP1 = r->rsi;
+	const uintptr_t uP2 = r->rdx;
+	const uintptr_t uP3 = r->r10;
+	const char *sPath = (const char *)uP1; //IsServedCall() has checked it.
+	switch(r->rax)
+	{
+		case SYS_FILE_OPEN:
+			return Drives::OpenFile(sPath, uP2);
+		case SYS_FILE_CLOSE:
+			return Drives::CloseFile(uP1);
+		case SYS_FILE_READ:
+			RequireOutput(r, uP2, uP3);
+			return Drives::ReadFile(uP1, (void *)uP2, uP3);
+		case SYS_FILE_WRITE:
+			RequireInput(r, uP2, uP3);
+			return Drives::WriteFile(uP1, (const void *)uP2, uP3);
+		case SYS_FILE_SEEK:
+			return Drives::SeekFile(uP1, uP2);
+		case SYS_FILE_SETSIZE:
+			return Drives::SetFileSize(uP1, uP2);
+		case SYS_FILE_GETSIZE:
+			return Drives::GetFileSize(uP1);
+		case SYS_FILE_LOCK:
+			return Drives::LockFile(uP1, uP2, uP3, r->r8, r->r9);
+		case SYS_FILE_SYNC:
+			return Drives::SyncFile(uP1);
+		case SYS_FILE_GETINFO:
+			RequireOutput(r, uP2, sizeof(SYSFILEINFO));
+			return Drives::GetFileInfo(sPath, (SYSFILEINFO *)uP2);
+		case SYS_FILE_DELETE:
+			return Drives::DeleteFile(sPath);
+		case SYS_DIR_CREATE:
+			return Drives::CreateDirectory(sPath);
+		case SYS_DIR_DELETE:
+			return Drives::DeleteDirectory(sPath);
+		case SYS_FILE_RENAME:
+			return Drives::Rename(sPath, (const char *)uP2);
+		case SYS_FILE_SETTIME:
+			RequireInput(r, uP2, sizeof(SYSFILETIME));
+			return Drives::SetFileTime(sPath, (const SYSFILETIME *)uP2);
+		case SYS_DIR_READ:
+		{
+			const uint uMaxCount = (r->r8 < 1024) ? r->r8 : 1024; //The size of the buffer must not overflow.
+			RequireOutput(r, uP2, sizeof(uint));
+			RequireOutput(r, uP3, uMaxCount * sizeof(SYSFILEINFO));
+			return Drives::ReadDirectory(sPath, (uint *)uP2, (SYSFILEINFO *)uP3, uMaxCount);
+		}
+		case SYS_SFS_GETFREE:
+			RequireOutput(r, uP2, sizeof(ui64));
+			return Drives::GetFreeSpace(sPath, (ui64 *)uP2);
+	}
+	return true; //SYS_SFS_SYNC: the write cache has nothing of it.
+}
+
 //The system calls for the network. They have gNetworkLock, except those of TCP: these take the lock of a lane themselves, see Network.h.
 static bool IsNetworkCall(uintptr_t uCall)
 {
@@ -385,8 +482,8 @@ void SysCall_DumpStats(void)
 		const char *sName;
 		const MUTEX *pLock;
 	} Locks[] = {
-		{ "storage", &gStorageLock }, { "network", &gNetworkLock }, { "network question", &gNetQuestionLock }, { "display", &gDisplayLock },
-		{ "pipes", &gPipesLock }
+		{ "storage", &gStorageLock }, { "drives", &gDrivesLock }, { "network", &gNetworkLock }, { "network question", &gNetQuestionLock }, { "display", &gDisplayLock },
+		{ "pipes", &gPipesLock }, { "sound", &gSoundLock }
 	};
 	for(uint uLock = 0; uLock < sizeof(Locks) / sizeof(Locks[0]); uLock++)
 	{
@@ -479,6 +576,12 @@ static uintptr_t Dispatch(struct regs *r)
 	//A call for a file or the network can use the pixels of a window of its process, to read a picture to it. While one runs in another thread,
 	//	these must not go away, so the two calls that free pixels wait for it.
 	bool bStorage = IsStorageCall(r->rax);
+	if(bStorage && IsServedCall(r))
+	{
+		uResult = ServedCall(r);
+		pThread->uSysCall = NO_SYSCALL;
+		return uResult;
+	}
 	const bool bNetwork = IsNetworkCall(r->rax) && !TakesOwnLock(r->rax);
 	bool bAllNetwork = false;
 	const bool bQuestion = (r->rax == SYS_NET_CONFIGURE || r->rax == SYS_NET_PING || r->rax == SYS_NET_RESOLVE);
@@ -613,6 +716,36 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_DESKTOP_PREFERENCES:
 			uResult = Desktops::PreferencesChanged();
 			break;
+		case SYS_REMOTE_START:
+			SyntheticVideo::WaitUntilReady();
+			uResult = RemoteScreen::Start();
+			break;
+		case SYS_REMOTE_STOP:
+			RemoteScreen::Stop();
+			break;
+		case SYS_REMOTE_READ:
+			RequireOutput(r, uP1, sizeof(SYSSCREENSTATE));
+			RequireOutput(r, uP5, SCREEN_TEXT_BYTES);
+			if(uP3 > SCREEN_MAX_SIZE || uP4 > SCREEN_MAX_SIZE)
+			{
+				break;
+			}
+			if(uP3 && uP4)
+			{
+				RequireOutput(r, uP2, uP3 * uP4 * sizeof(uint));
+			}
+			uResult = RemoteScreen::Read((SYSSCREENSTATE *)uP1, (uint *)uP2, uP3, uP4, (ushort *)uP5);
+			break;
+		case SYS_REMOTE_SETSIZE:
+			uResult = RemoteScreen::SetSize(uP1, uP2);
+			break;
+		case SYS_REMOTE_INPUT:
+		{
+			RequireInput(r, uP1, sizeof(SCREENINPUT));
+			const SCREENINPUT Input = *(const SCREENINPUT *)uP1; //Another thread can change it meanwhile.
+			uResult = RemoteScreen::Input(&Input, uP2 != 0);
+			break;
+		}
 		case SYS_DESKTOP_GETINFO:
 			RequireOutput(r, uP1, sizeof(SYSDESKTOPINFO));
 			uResult = Desktops::GetInfo((SYSDESKTOPINFO *)uP1);
@@ -1045,14 +1178,82 @@ static uintptr_t Dispatch(struct regs *r)
 			{
 				RequireInput(r, uP1, uP2);
 			}
-			uResult = Clipboard::Set((const void *)uP1, uP2);
+			uResult = Clipboard::Set((const void *)uP1, uP2, uP3);
 			break;
 		case SYS_CLIPBOARD_GET:
 			if(uP2)
 			{
 				RequireOutput(r, uP1, uP2);
 			}
-			uResult = Clipboard::Get((void *)uP1, uP2);
+			uResult = Clipboard::Get((void *)uP1, uP2, uP3);
+			break;
+		case SYS_SOUND_OPEN:
+			uResult = Mixer::Open(uP1);
+			break;
+		case SYS_SOUND_WRITE:
+		{
+			const uint uFrames = (uP3 > SOUND_MAX_BUFFER) ? SOUND_MAX_BUFFER : uP3;
+			RequireInput(r, uP2, uFrames * SOUND_FRAME_BYTES);
+			uResult = Mixer::Write(uP1, (const short *)uP2, uFrames);
+			break;
+		}
+		case SYS_SOUND_PENDING:
+			uResult = Mixer::Pending(uP1);
+			break;
+		case SYS_SOUND_CONTROL:
+			uResult = Mixer::Control(uP1, uP2, uP3);
+			break;
+		case SYS_SOUND_CLOSE:
+			uResult = Mixer::Close(uP1, uP2 != 0);
+			break;
+		case SYS_SOUND_SETVOLUME:
+			uResult = Mixer::SetVolume(uP1, uP2 != 0);
+			break;
+		case SYS_SOUND_GETSTATE:
+			RequireOutput(r, uP1, sizeof(SYSSOUNDSTATE));
+			Mixer::GetState((SYSSOUNDSTATE *)uP1);
+			break;
+		case SYS_SOUND_LISTEN:
+			uResult = Mixer::Listen(uP1 != 0);
+			break;
+		case SYS_SOUND_READ:
+		{
+			const uint uFrames = (uP2 > SOUND_MAX_BUFFER) ? SOUND_MAX_BUFFER : uP2;
+			RequireOutput(r, uP1, uFrames * SOUND_FRAME_BYTES);
+			uResult = Mixer::Read((short *)uP1, uFrames);
+			break;
+		}
+		case SYS_DRIVE_CREATE:
+		{
+			RequireOutput(r, uP1, sizeof(SYSDISKINFO));
+			MutexGuard Guard(&gStorageLock); //For the letters of the other disks.
+			uResult = Drives::Create((SYSDISKINFO *)uP1, uP2 != 0);
+			break;
+		}
+		case SYS_DRIVE_REMOVE:
+			uResult = Drives::Remove(uP1);
+			break;
+		case SYS_DRIVE_SETSPACE:
+			uResult = Drives::SetSpace(uP1, uP2, uP3);
+			break;
+		case SYS_DRIVE_NEXT:
+			RequireOutput(r, uP2, sizeof(DRIVEREQUEST));
+			RequireOutput(r, uP3, DRIVE_MAX_DATA);
+			uResult = Drives::Next(uP1, (DRIVEREQUEST *)uP2, (void *)uP3, uP4);
+			break;
+		case SYS_DRIVE_ANSWER:
+		{
+			RequireInput(r, uP2, sizeof(DRIVEANSWER));
+			const DRIVEANSWER Answer = *(const DRIVEANSWER *)uP2; //The process can change it meanwhile.
+			if(uP3 && Answer.uBytes <= DRIVE_MAX_DATA)
+			{
+				RequireInput(r, uP3, Answer.uBytes);
+			}
+			uResult = Drives::Answer(uP1, &Answer, (Answer.uBytes <= DRIVE_MAX_DATA) ? (const void *)uP3 : NULL);
+			break;
+		}
+		case SYS_CLIPBOARD_GETCHANGES:
+			uResult = Clipboard::Changes();
 			break;
 		case SYS_PIPE_GETSTATE:
 			uResult = Pipes::GetState();

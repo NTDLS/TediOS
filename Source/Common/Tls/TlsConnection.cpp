@@ -16,7 +16,6 @@
 #include "mbedtls/ssl.h"
 #include "mbedtls/error.h"
 #include "mbedtls/net_sockets.h"
-#include "psa/crypto.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -28,7 +27,7 @@ struct TlsConnection::STATE {
 	mbedtls_ssl_context Ssl;
 };
 
-//The same for all connections of a process. The first one makes them, and they stay until the process exits.
+//The same for all connections of a process to servers. The first one makes them, and they stay until the process exits.
 static Mutex gLock;
 static bool gStarted;
 static mbedtls_ssl_config gConfig;
@@ -68,22 +67,15 @@ static bool LoadRoots(char *sError, uint uErrorSize)
 	return bLoaded;
 }
 
-//What all connections share. It can fail and work later, like when the file with the roots was put back.
+//What all connections to servers share. It can fail and work later, like when the file with the roots was put back.
 static bool Start(char *sError, uint uErrorSize)
 {
-	static bool bPlatform;
-
 	MutexGuard Guard(&gLock);
 	if(gStarted)
 	{
 		return true;
 	}
-	if(!bPlatform)
-	{
-		TlsStartPlatform();
-		bPlatform = true;
-	}
-	if(psa_crypto_init() != PSA_SUCCESS)
+	if(!TlsStart())
 	{
 		snprintf(sError, uErrorSize, "%s", "The encryption could not be started, maybe there is not enough memory.");
 		return false;
@@ -111,6 +103,7 @@ static bool Start(char *sError, uint uErrorSize)
 TlsConnection::TlsConnection(void)
 {
 	this->pState = NULL;
+	this->sPeer = "server";
 	this->bEnded = false;
 	this->bCutOff = false;
 	this->bBroken = false;
@@ -126,9 +119,10 @@ TlsConnection::~TlsConnection(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool TlsConnection::Fail(const char *sText)
+//A sentence, where %s is what the other side is.
+bool TlsConnection::Fail(const char *sFormat)
 {
-	snprintf(this->sError, sizeof(this->sError), "%s", sText);
+	snprintf(this->sError, sizeof(this->sError), sFormat, this->sPeer);
 	this->bBroken = true;
 	return false;
 }
@@ -151,19 +145,19 @@ bool TlsConnection::FailHandshake(int iError)
 		const int iAlert = mbedtls_ssl_get_fatal_alert(&this->pState->Ssl);
 		if(iAlert == MBEDTLS_SSL_ALERT_MSG_HANDSHAKE_FAILURE || iAlert == MBEDTLS_SSL_ALERT_MSG_PROTOCOL_VERSION)
 		{
-			return this->Fail("The server has no encryption that is safe enough and that TediOS knows.");
+			return this->Fail("The %s has no encryption that is safe enough and that TediOS knows.");
 		}
-		snprintf(this->sError, sizeof(this->sError), "The server refused an encrypted connection (alert %d).", iAlert);
+		snprintf(this->sError, sizeof(this->sError), "The %s refused an encrypted connection (alert %d).", this->sPeer, iAlert);
 		this->bBroken = true;
 		return false;
 	}
 	if(iError == MBEDTLS_ERR_SSL_INVALID_RECORD)
 	{
-		return this->Fail("The server does not use encryption on this port.");
+		return this->Fail("The %s does not use encryption on this port.");
 	}
 	if(iError == MBEDTLS_ERR_SSL_CONN_EOF)
 	{
-		return this->Fail("The server closed the connection while the encryption was set up.");
+		return this->Fail("The %s closed the connection while the encryption was set up.");
 	}
 	return this->FailWith("An encrypted connection could not be made", iError);
 }
@@ -242,37 +236,64 @@ void TlsConnection::SetDeadline(uint uTimeout)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Agrees on the keys, and checks who the server is.
-bool TlsConnection::Handshake(const char *sHost)
+void TlsConnection::Reset(const char *sNewPeer, uint uTimeout)
 {
-	mbedtls_ssl_context *pSsl = &this->pState->Ssl;
-	int iError = mbedtls_ssl_setup(pSsl, &gConfig);
-	if(iError == 0)
+	this->sPeer = sNewPeer;
+	this->sError[0] = '\0';
+	this->bEnded = false;
+	this->bCutOff = false;
+	this->bBroken = false;
+	this->SetDeadline(uTimeout);
+}
+
+//The state for a connection that is open. pConfig is an mbedtls_ssl_config.
+bool TlsConnection::Prepare(const void *pConfig)
+{
+	this->pState = (STATE *)malloc(sizeof(STATE));
+	if(!this->pState)
 	{
-		iError = mbedtls_ssl_set_hostname(pSsl, sHost); //The name that the certificate must have.
+		return this->Fail("There is not enough memory for an encrypted connection.");
 	}
+	mbedtls_ssl_context *pSsl = &this->pState->Ssl;
+	mbedtls_ssl_init(pSsl);
+	const int iError = mbedtls_ssl_setup(pSsl, (const mbedtls_ssl_config *)pConfig);
 	if(iError != 0)
 	{
 		return this->FailWith("An encrypted connection could not be prepared", iError);
 	}
 	mbedtls_ssl_set_bio(pSsl, this, SendRaw, ReceiveRaw, NULL);
+	return true;
+}
 
+//Agrees on the keys, and checks who the server is. sHost is NULL if this is the server: it does not ask who the client is.
+bool TlsConnection::Handshake(const char *sHost)
+{
+	mbedtls_ssl_context *pSsl = &this->pState->Ssl;
+	int iError = sHost ? mbedtls_ssl_set_hostname(pSsl, sHost) : 0; //The name that the certificate must have.
+	if(iError != 0)
+	{
+		return this->FailWith("An encrypted connection could not be prepared", iError);
+	}
 	while((iError = mbedtls_ssl_handshake(pSsl)) != 0)
 	{
 		if(iError == MBEDTLS_ERR_SSL_WANT_READ || iError == MBEDTLS_ERR_SSL_WANT_WRITE)
 		{
 			if(this->IsTimeUp())
 			{
-				return this->Fail("The server stopped answering while the encryption was set up.");
+				return this->Fail("The %s stopped answering while the encryption was set up.");
 			}
 			continue;
 		}
 		const uint uFlags = mbedtls_ssl_get_verify_result(pSsl);
-		if(uFlags != 0 && uFlags != NO_VERIFY_RESULT)
+		if(sHost && uFlags != 0 && uFlags != NO_VERIFY_RESULT)
 		{
 			return this->FailCertificate(sHost, uFlags);
 		}
 		return this->FailHandshake(iError);
+	}
+	if(!sHost)
+	{
+		return true;
 	}
 	//It can not come this far with a certificate that is not right. This is the one mistake that nobody would notice, so look again.
 	const uint uFlags = mbedtls_ssl_get_verify_result(pSsl);
@@ -282,28 +303,32 @@ bool TlsConnection::Handshake(const char *sHost)
 bool TlsConnection::Connect(const char *sHost, uint uIp, uint uPort, uint uTimeout)
 {
 	this->Close();
-	this->sError[0] = '\0';
-	this->bEnded = false;
-	this->bCutOff = false;
-	this->bBroken = false;
-	this->SetDeadline(uTimeout);
-
+	this->Reset("server", uTimeout);
 	if(!Start(this->sError, sizeof(this->sError)))
 	{
 		return false;
 	}
 	if(!this->TcpConnection::Connect(uIp, uPort, uTimeout))
 	{
-		return this->Fail("The server does not answer.");
+		return this->Fail("The %s does not answer.");
 	}
-	this->pState = (STATE *)malloc(sizeof(STATE));
-	if(!this->pState)
+	if(!this->Prepare(&gConfig) || !this->Handshake(sHost))
 	{
-		this->TcpConnection::Close();
-		return this->Fail("There is not enough memory for an encrypted connection.");
+		this->Close();
+		return false;
 	}
-	mbedtls_ssl_init(&this->pState->Ssl);
-	if(!this->Handshake(sHost))
+	return true;
+}
+
+bool TlsConnection::Accept(const TlsCertificate *pCertificate, uint uTimeout)
+{
+	this->Reset("client", uTimeout);
+	const void *pConfig = pCertificate->Config();
+	if(!pConfig || this->pState || !this->TcpConnection::IsOpen())
+	{
+		return this->Fail("There is no certificate, or the connection is not open or encrypted already.");
+	}
+	if(!this->Prepare(pConfig) || !this->Handshake(NULL))
 	{
 		this->Close();
 		return false;
@@ -319,7 +344,7 @@ void TlsConnection::Close(void)
 	{
 		if(!this->bBroken)
 		{
-			(void)mbedtls_ssl_close_notify(&this->pState->Ssl); //So that the server knows that this was all.
+			(void)mbedtls_ssl_close_notify(&this->pState->Ssl); //So that the other side knows that this was all.
 		}
 		mbedtls_ssl_free(&this->pState->Ssl);
 		free(this->pState);
@@ -380,7 +405,7 @@ uint TlsConnection::Receive(void *pOut, uint uMaxBytes, uint uTimeout)
 		if(iGot == 0 || iGot == MBEDTLS_ERR_SSL_CONN_EOF)
 		{
 			this->bCutOff = true;
-			this->Fail("The connection ended without the server saying that this was all.");
+			this->Fail("The connection ended without the %s saying that this was all.");
 			return NET_ERROR;
 		}
 		//Messages of TLS itself also end here, and data that was not complete yet: go on while there is time.

@@ -31,6 +31,9 @@ static const float gStepTimes[3] = { 0.16f, 0.11f, 0.075f };	//Seconds for a ste
 SnakeView::SnakeView(void) : Art(COLOR_SNAKE, COLOR_SNAKE_DARK)
 {
 	this->fTime = 0.0f;
+	this->AppleSound.Load("Snake", "Apple.wav");
+	this->BonusSound.Load("Snake", "Bonus.wav");
+	this->CrashSound.Load("Snake", "Crash.wav");
 	this->SetResolution(SNAKE_VIEW_WIDTH, SNAKE_VIEW_HEIGHT);
 	this->NewGame(1, true);
 }
@@ -123,10 +126,12 @@ void SnakeView::OnUpdate(float fSeconds)
 		{
 			this->fStep = 1.0f;
 			this->uState = SNAKE_OVER;
+			(this->Rules.IsFull() ? &this->BonusSound : &this->CrashSound)->Play();
 			this->GameOver.Raise(this);
 		}
 		else if(this->Rules.AteApple() || this->Rules.AteBonus())
 		{
+			(this->Rules.AteBonus() ? &this->BonusSound : &this->AppleSound)->Play();
 			this->iScore += (this->iSpeed + 1) * (this->Rules.AteBonus() ? POINTS_BONUS : POINTS_APPLE);
 			this->ScoreChanged.Raise(this);
 		}

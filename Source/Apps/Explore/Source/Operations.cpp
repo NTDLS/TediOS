@@ -298,18 +298,22 @@ void ExploreForm::Delete(void)
 
 void ExploreForm::ToClipboard(bool bCut)
 {
-	this->FreePaths(this->sClipboard, this->iClipCount);
-	this->iClipCount = this->GetSources(&this->sClipboard);
-	this->bClipCut = bCut;
-	if(this->iClipCount)
+	char **sPaths = NULL;
+	const int iCount = this->GetSources(&sPaths);
+	if(iCount && !Clipboard::SetFiles(sPaths, iCount, bCut))
+	{
+		this->Message(bCut ? "Cut" : "Copy", "These are too many for the clipboard.");
+	}
+	else if(iCount)
 	{
 		char sWhat[FILE_MAX_NAME];
 		char sText[FILE_MAX_NAME + 64];
-		Describe(this->sClipboard, this->iClipCount, sWhat, sizeof(sWhat));
+		Describe(sPaths, iCount, sWhat, sizeof(sWhat));
 		snprintf(sText, sizeof(sText), "%s %s, Paste puts %s in a directory.", bCut ? "Cut" : "Copied", sWhat,
-			(this->iClipCount == 1) ? "it" : "them");
+			(iCount == 1) ? "it" : "them");
 		this->Status.SetText(sText);
 	}
+	this->FreePaths(sPaths, iCount);
 }
 
 //What a command works on: the selected item in the list, or the current directory if the tree has the focus.
@@ -374,19 +378,23 @@ void ExploreForm::Describe(char **sPaths, int iCount, char *sOut, int iSize)
 
 void ExploreForm::Paste(const char *sDirectory)
 {
-	if(this->iClipCount == 0)
+	uint uCount = 0;
+	bool bMove = false;
+	const uint uChange = Clipboard::Changes();
+	char **sPaths = Clipboard::GetFiles(&uCount, &bMove);
+	if(!sPaths)
 	{
 		return;
 	}
-
-	this->Transfer(this->sClipboard, this->iClipCount, sDirectory, this->bClipCut);
+	char sTarget[MAX_PATH_SIZE];
+	strcpy(sTarget, sDirectory); //It can be the one that is displayed, which can change while a question waits.
+	this->Transfer(sPaths, uCount, sTarget, bMove);
+	free(sPaths);
 
 	//Like Windows: what was cut can only be pasted once, what was copied can be pasted again.
-	if(this->bClipCut)
+	if(bMove && Clipboard::Changes() == uChange)
 	{
-		this->FreePaths(this->sClipboard, this->iClipCount);
-		this->sClipboard = NULL;
-		this->iClipCount = 0;
+		Clipboard::Clear();
 	}
 }
 

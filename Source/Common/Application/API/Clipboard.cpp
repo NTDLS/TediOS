@@ -13,15 +13,35 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Clipboard::SetText(const char *pText, uint uLength)
+static bool Set(const char *pData, uint uBytes, uint uKind, uint *pChange)
 {
-	return SysCall(SYS_CLIPBOARD_SET, (uintptr_t)pText, uLength) != 0;
+	const uint uChange = SysCall(SYS_CLIPBOARD_SET, (uintptr_t)pData, uBytes, uKind);
+	if(pChange)
+	{
+		*pChange = uChange;
+	}
+	return uChange != 0;
+}
+
+bool Clipboard::SetText(const char *pText, uint uLength, uint *pChange)
+{
+	return Set(pText, uLength, CLIPBOARD_TEXT, pChange);
+}
+
+void Clipboard::Clear(void)
+{
+	(void)Set(NULL, 0, CLIPBOARD_TEXT, NULL);
+}
+
+uint Clipboard::Changes(void)
+{
+	return SysCall(SYS_CLIPBOARD_GETCHANGES);
 }
 
 //Another application can copy something between the two calls: then it starts again.
-char *Clipboard::GetText(uint *pLength)
+static char *Get(uint uKind, uint *pLength)
 {
-	uint uSize = SysCall(SYS_CLIPBOARD_GET, 0, 0);
+	uint uSize = SysCall(SYS_CLIPBOARD_GET, 0, 0, uKind);
 	*pLength = 0;
 	while(uSize)
 	{
@@ -30,7 +50,7 @@ char *Clipboard::GetText(uint *pLength)
 		{
 			return NULL;
 		}
-		const uint uNow = SysCall(SYS_CLIPBOARD_GET, (uintptr_t)pText, uSize);
+		const uint uNow = SysCall(SYS_CLIPBOARD_GET, (uintptr_t)pText, uSize, uKind);
 		if(uNow && uNow <= uSize)
 		{
 			pText[uNow] = '\0';
@@ -43,9 +63,79 @@ char *Clipboard::GetText(uint *pLength)
 	return NULL;
 }
 
+char *Clipboard::GetText(uint *pLength)
+{
+	return Get(CLIPBOARD_TEXT, pLength);
+}
+
 bool Clipboard::HasText(void)
 {
-	return SysCall(SYS_CLIPBOARD_GET, 0, 0) != 0;
+	return SysCall(SYS_CLIPBOARD_GET, 0, 0, CLIPBOARD_TEXT) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Clipboard::SetFiles(const char *const *sPaths, uint uCount, bool bMove, uint *pChange)
+{
+	uint uBytes = 2;
+	for(uint uPath = 0; uPath < uCount; uPath++)
+	{
+		uBytes += strlen(sPaths[uPath]) + 1;
+	}
+	char *pData = uCount ? (char *)malloc(uBytes + 1) : NULL;
+	if(!pData)
+	{
+		return false;
+	}
+	pData[0] = bMove ? CLIPFILES_MOVE : CLIPFILES_COPY;
+	pData[1] = '\n';
+	uint uAt = 2;
+	for(uint uPath = 0; uPath < uCount; uPath++)
+	{
+		strcpy(pData + uAt, sPaths[uPath]);
+		uAt += strlen(sPaths[uPath]);
+		pData[uAt++] = '\n';
+	}
+	const bool bResult = Set(pData, uBytes, CLIPBOARD_FILES, pChange);
+	free(pData);
+	return bResult;
+}
+
+//The pointers and then the paths, in one piece.
+char **Clipboard::GetFiles(uint *pCount, bool *pMove)
+{
+	uint uBytes;
+	char *pData = Get(CLIPBOARD_FILES, &uBytes);
+	*pCount = 0;
+	*pMove = pData && pData[0] == CLIPFILES_MOVE;
+	uint uLines = 0;
+	for(uint uAt = 0; uAt < uBytes; uAt++)
+	{
+		uLines += pData[uAt] == '\n';
+	}
+	char **sPaths = (uLines > 1) ? (char **)malloc(uLines * sizeof(char *) + uBytes) : NULL;
+	if(sPaths)
+	{
+		char *sText = (char *)(sPaths + uLines);
+		memcpy(sText, pData, uBytes);
+		uint uStart = 2;
+		for(uint uAt = 2; uAt < uBytes; uAt++)
+		{
+			if(sText[uAt] == '\n')
+			{
+				sText[uAt] = '\0';
+				sPaths[(*pCount)++] = sText + uStart;
+				uStart = uAt + 1;
+			}
+		}
+	}
+	free(pData);
+	return sPaths;
+}
+
+bool Clipboard::HasFiles(void)
+{
+	return SysCall(SYS_CLIPBOARD_GET, 0, 0, CLIPBOARD_FILES) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

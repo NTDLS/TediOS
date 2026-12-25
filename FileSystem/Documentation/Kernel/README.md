@@ -54,6 +54,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | `VirtualBox` | `VirtualMouse` | See [VirtualBox](VirtualBox.md) |
 | `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
 | `Desktop` | `Desktops` | Windows of several processes on one screen |
+| `Sound` | `Mixer` | [Adds up](#sound) what the processes play |
 
 ## The start
 
@@ -133,6 +134,23 @@ memory is used again.
 | Calling the BIOS | It only works in real mode. `BIOS.asm` goes from 64-bit to 32-bit, turns paging off, goes to 16-bit, and all the way back |
 | The other CPUs | They start in real mode, and take the same way up in `ApStart.asm` |
 
+## Sound
+
+`Mixer` adds up the streams of all processes, see [Sound](../API/Sound.md) for what an application can do with them. It has no thread: the clock says how many samples were played since
+the last time, and whoever uses a stream or listens first makes it catch up. So a sound takes the time that it takes, whether somebody hears it or not. The sum goes to one process that
+listens, `rdpserv` for now. The driver of a sound card would take its place. Everything is locked with `gSoundLock`.
+
+## Disks of a process
+
+`FileSystems/Drives` has the disks that [an application provides](../API/DriveServer.md), like `rdpserv` with the drives of a PC. `Files` gives it every call with a path on one of them.
+
+- A call becomes a request, and its thread waits until the process has answered, for 60 seconds at most. The lock of the file systems, `gStorageLock`, is not held then:
+  the process that answers may use other disks, and other processes too.
+- The data is copied through memory of the kernel. A process can not give another one a pointer, and an answer can be anything: every length, name and size in it is checked.
+- `gDrivesLock` is only held for looking something up. After each wait, the file is looked up again by its handle, because the disk can be gone.
+- A handle of such a file has the bit 0x40000000, and a number that changes each time the place in the table is used again.
+- Applications and libraries are read into memory first (`Core/LoadFiles`), before the loader takes its locks.
+
 ## Important constants
 
 | Constant | Where | Value | Meaning |
@@ -146,6 +164,8 @@ memory is used again.
 | `BINARY_MAX_LIBRARIES` | `SysCall.H` | 32 | [Libraries](Libraries.md) in one process |
 | `TIMER_PERIOD` | `Core/Smp.cpp` | 5 | Milliseconds between the timer interrupts of the other CPUs |
 | `LINE_HISTORY_SIZE`, `LINE_HISTORY_LENGTH` | `Core/LineEditor.h` | 10, 255 | The lines that the prompt remembers, and their length |
+| `SOUND_MAX_STREAMS`, `SOUND_MAX_BUFFER` | `SysCall.H` | 64, 220500 | Streams of all processes, and the frames of one: 5 seconds |
+| `LISTEN_FRAMES` | `Sound/Mixer.cpp` | 22050 | What the process that hears everything can be late: half a second |
 | `MAX_EVENTS` | `Desktop/Desktops.cpp` | 64 | Events that wait for one process. Then the oldest ones are dropped |
 | `MAX_WINDOW_SIZE` | `Desktop/Desktops.cpp` | 4096 | Pixels on a side of a window |
 | `HOSTED_KEYS` | `Drivers/Consoles.h` | 32 | Keys that wait for a process in a hosted console |

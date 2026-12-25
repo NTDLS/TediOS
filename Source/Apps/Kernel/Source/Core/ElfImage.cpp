@@ -11,10 +11,10 @@
 #include "../../../../Common/String.H"
 
 #include "ElfImage.h"
+#include "LoadFiles.h"
 #include "MemoryManager.h"
 
 #include "../Drivers/SerialPort.h"
-#include "../FileSystems/FileManager.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -24,11 +24,6 @@
 static uint WholePages(ui64 uBytes)
 {
 	return (uint)((uBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE);
-}
-
-static bool ReadAt(uint uHandle, ui64 uOffset, void *pOut, uint uBytes)
-{
-	return Files->SeekFile(uHandle, uOffset) && Files->ReadFile(uHandle, pOut, uBytes) == uBytes;
 }
 
 //Is this part of the file really there?
@@ -43,7 +38,7 @@ static bool IsInFile(const ELFFILE *pFile, ui64 uOffset, ui64 uBytes)
 static bool ReadNotes(ELFFILE *pFile, const ELFSEGMENT *pSegment)
 {
 	byte Notes[MAX_NOTE_BYTES];
-	if(pSegment->uFileBytes > sizeof(Notes) || !ReadAt(pFile->uHandle, pSegment->uOffset, Notes, (uint)pSegment->uFileBytes))
+	if(pSegment->uFileBytes > sizeof(Notes) || !LoadFiles::ReadAt(pFile->uHandle, pSegment->uOffset, Notes, (uint)pSegment->uFileBytes))
 	{
 		return false;
 	}
@@ -84,12 +79,15 @@ static bool ReadNotes(ELFFILE *pFile, const ELFSEGMENT *pSegment)
 static uint ReadStart(ELFFILE *pFile, uint uType)
 {
 	ELFHEADER *pHeader = &pFile->Header;
-	const uint uBytes = Files->ReadFile(pFile->uHandle, pHeader, sizeof(ELFHEADER));
-	if(uBytes == FILE_ERROR)
+	if(!IsInFile(pFile, 0, sizeof(ELFHEADER)))
+	{
+		return PROCESS_INVALID;
+	}
+	if(!LoadFiles::ReadAt(pFile->uHandle, 0, pHeader, sizeof(ELFHEADER)))
 	{
 		return PROCESS_FILE_ERROR;
 	}
-	if(uBytes != sizeof(ELFHEADER) || memcmp(pHeader->Magic, (void *)ELF_MAGIC, sizeof(pHeader->Magic)) != 0
+	if(memcmp(pHeader->Magic, (void *)ELF_MAGIC, sizeof(pHeader->Magic)) != 0
 		|| pHeader->uClass != ELF_CLASS_64 || pHeader->uOrder != ELF_ORDER_LITTLE || pHeader->uMachine != ELF_MACHINE_X64
 		|| pHeader->uType != uType
 		|| pHeader->uSegments > ELF_MAX_SEGMENTS || pHeader->uSegmentBytes != sizeof(ELFSEGMENT)
@@ -97,7 +95,7 @@ static uint ReadStart(ELFFILE *pFile, uint uType)
 	{
 		return PROCESS_INVALID;
 	}
-	if(!ReadAt(pFile->uHandle, pHeader->uSegmentOffset, pFile->Segments, pHeader->uSegments * sizeof(ELFSEGMENT)))
+	if(!LoadFiles::ReadAt(pFile->uHandle, pHeader->uSegmentOffset, pFile->Segments, pHeader->uSegments * sizeof(ELFSEGMENT)))
 	{
 		return PROCESS_FILE_ERROR;
 	}
@@ -120,7 +118,7 @@ uint OpenElf(const char *sPath, uint uType, ELFFILE *pFile)
 {
 	SYSFILEINFO Info;
 	memset(pFile, 0, sizeof(ELFFILE));
-	if(!Files->GetFileInfo(sPath, &Info) || !(pFile->uHandle = Files->OpenFile(sPath, FILE_READ)))
+	if(!LoadFiles::GetInfo(sPath, &Info) || !(pFile->uHandle = LoadFiles::Open(sPath)))
 	{
 		return PROCESS_FILE_ERROR;
 	}
@@ -128,9 +126,14 @@ uint OpenElf(const char *sPath, uint uType, ELFFILE *pFile)
 	const uint uResult = ReadStart(pFile, uType);
 	if(uResult != PROCESS_EXITED)
 	{
-		Files->CloseFile(pFile->uHandle);
+		CloseElf(pFile);
 	}
 	return uResult;
+}
+
+void CloseElf(ELFFILE *pFile)
+{
+	LoadFiles::Close(pFile->uHandle);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -391,7 +394,7 @@ static uint ReadMemory(const ELFFILE *pFile, ELFIMAGE *pImage)
 			pDynamic = pSegment;
 		}
 		else if(pSegment->uType == ELFSEGMENT_LOAD && pSegment->uFileBytes > 0
-			&& !ReadAt(pFile->uHandle, pSegment->uOffset, pImage->pMemory + (pSegment->uAddress - pImage->uBase), (uint)pSegment->uFileBytes))
+			&& !LoadFiles::ReadAt(pFile->uHandle, pSegment->uOffset, pImage->pMemory + (pSegment->uAddress - pImage->uBase), (uint)pSegment->uFileBytes))
 		{
 			return PROCESS_FILE_ERROR;
 		}

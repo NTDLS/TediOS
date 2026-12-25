@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 49. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 55. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -237,14 +237,55 @@ Bytes that this process writes and another one reads with `SYS_PIPE_GETINPUT`, b
 |---|---|---|
 | 141 | `SYS_INPUT_CREATE` | `(uint uSize)` -> id, or 0 without memory. It holds uSize bytes that were not read yet, at most `PIPE_MAX_INPUT`. |
 | 142 | `SYS_INPUT_WRITE` | `(uint uId, const void *pIn, uint uBytes)` -> bool. Waits while it is full. False if CTRL+C came, or if every process that had it has ended. |
-| 143 | `SYS_INPUT_END` | `(uint uId)`, that was all. Also frees it, once nobody reads it any more. |
+| 143 | `SYS_INPUT_END` | `(uint uId)`, that was all. It is freed once nobody reads it any more. When no process had it yet, it waits for one: then a second call frees it. |
+
+### Disks of a process
+
+See [A disk of your own](DriveServer.md).
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 167 | `SYS_DRIVE_CREATE` | `(SYSDISKINFO *pInOut, bool bHidden)` -> id, or 0 if it failed. `cLetter` is the one it should have, and becomes the one that it got. |
+| 168 | `SYS_DRIVE_REMOVE` | `(uint uId)` -> bool. Everything that somebody waits for on it fails with `SFSERROR_NO_DISK`. |
+| 169 | `SYS_DRIVE_SETSPACE` | `(uint uId, ui64 uCapacity, ui64 uFree)` -> bool. |
+| 170 | `SYS_DRIVE_NEXT` | `(uint uId, DRIVEREQUEST *pOut, void *pData, uint uTimeout)` -> bool. `pData` has `DRIVE_MAX_DATA` bytes. |
+| 171 | `SYS_DRIVE_ANSWER` | `(uint uId, const DRIVEANSWER *pIn, const void *pData)` -> bool, false if nobody waits for it any more. |
 
 ### Clipboard
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 149 | `SYS_CLIPBOARD_SET` | `(const void *pText, uint uBytes)` -> bool. One text for all processes. 0 bytes make it empty. At most `CLIPBOARD_MAX_SIZE`. |
-| 150 | `SYS_CLIPBOARD_GET` | `(void *pOut, uint uBytes)` -> how many bytes it has, also if they did not fit. |
+| 149 | `SYS_CLIPBOARD_SET` | `(const void *pIn, uint uBytes, uint uKind)` -> what `SYS_CLIPBOARD_GETCHANGES` is with this, or 0 if it failed. One for all processes. The kind is `CLIPBOARD_TEXT` or `CLIPBOARD_FILES`: `"C\n"` for copying or `"M\n"` for moving, and then each path with a `"\n"`. 0 bytes make it empty. At most `CLIPBOARD_MAX_SIZE`. |
+| 150 | `SYS_CLIPBOARD_GET` | `(void *pOut, uint uBytes, uint uKind)` -> how many bytes it has, also if they did not fit. 0 if it has another kind. |
+| 156 | `SYS_CLIPBOARD_GETCHANGES` | `()` -> a number that is another one after each `SYS_CLIPBOARD_SET`, never 0. |
+
+### Remote screen
+
+See [Remote screen](RemoteScreen.md).
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 152 | `SYS_REMOTE_START` | `()` -> bool, false if another process does this. |
+| 153 | `SYS_REMOTE_STOP` | `()` |
+| 154 | `SYS_REMOTE_READ` | `(SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText)` -> bool. `pPixels` has `uWidth * uHeight` of them, and `pText` `SCREEN_TEXT_BYTES`. |
+| 155 | `SYS_REMOTE_INPUT` | `(const SCREENINPUT *pIn, bool bForce)` -> bool, false if there is no room for more keys, but not with `bForce`. |
+| 157 | `SYS_REMOTE_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. The size of the desktops, 0 for their own one. False if this process does not have the screen, or for a size that is not possible. |
+
+### Sound
+
+See [Sound](Sound.md). A frame is `SOUND_CHANNELS` samples, each a `short`. None of these waits.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 158 | `SYS_SOUND_OPEN` | `(uint uFrames)` -> id of a stream with a buffer for that many, at most `SOUND_MAX_BUFFER`. 0 without memory, or when there are `SOUND_MAX_STREAMS`. |
+| 159 | `SYS_SOUND_WRITE` | `(uint uId, const short *pIn, uint uFrames)` -> how many there was room for, or `SOUND_ERROR`. |
+| 160 | `SYS_SOUND_PENDING` | `(uint uId)` -> frames that were not played yet, or `SOUND_ERROR`. |
+| 161 | `SYS_SOUND_CONTROL` | `(uint uId, uint uWhat, uint uValue)` -> bool. `SOUNDCONTROL_VOLUME`, `SOUNDCONTROL_PAUSE` or `SOUNDCONTROL_CLEAR`. |
+| 162 | `SYS_SOUND_CLOSE` | `(uint uId, bool bFinish)` -> bool. With `bFinish`, what is left is still played, unless the process ends. |
+| 163 | `SYS_SOUND_SETVOLUME` | `(uint uVolume, bool bMuted)` -> bool. Of everything, 0 to `SOUND_MAX_VOLUME`. |
+| 164 | `SYS_SOUND_GETSTATE` | `(SYSSOUNDSTATE *pOut)` |
+| 165 | `SYS_SOUND_LISTEN` | `(bool bStart)` -> bool, false if another process does this, or without memory. |
+| 166 | `SYS_SOUND_READ` | `(short *pOut, uint uFrames)` -> frames of everything together that were played since the last time, or `SOUND_ERROR`. Half a second is kept, older ones are lost. |
 
 ### Libraries
 
@@ -345,6 +386,7 @@ They are on the page of the part that uses them:
 | `MOUSEEVENT`, `MOUSEMOTION`, `MOUSEBUTTON_*` | [Mouse](Mouse.md) |
 | `SYSFILEINFO`, `SYSFILETIME`, `SYSDISKINFO`, `FILE_*`, `FILEATTRIB_*`, `DISKTYPE_*`, `SFSERROR_*` | [Files](Files.md) |
 | `ATADISKINFO`, `SYSSFSDISKINFO` | [Disks](Disks.md) |
+| `DRIVEREQUEST`, `DRIVEANSWER`, `DRIVE_*` | [A disk of your own](DriveServer.md) |
 | `SYSIOCACHESETTINGS`, `SYSIOCACHEINFO`, `IOCACHE_*` | [The write cache](../Kernel/DiskCache.md) |
 | `PROCESSINFO`, `PROCESSRESULT`, `PROCESSSTATE`, `APPLICATION_MAX_*`, `ENV_MAX_*` | [Processes](Applications.md) |
 | `SYSMEMORYINFO` | [Memory and system](System.md) |

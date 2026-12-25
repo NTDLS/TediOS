@@ -441,6 +441,18 @@ void Keyboard::HandleCharacter(uchar cCharacter)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void Keyboard::SetLocks(bool bNum, bool bCaps)
+{
+    if(bNum != this->bNumLock || bCaps != this->bCapsLock)
+    {
+        this->bNumLock = bNum;
+        this->bCapsLock = bCaps;
+        this->UpdateLEDs();
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 bool Keyboard::TakeDump(void)
 {
     const bool bResult = this->bDump;

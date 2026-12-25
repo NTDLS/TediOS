@@ -9,6 +9,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/Game/Game.h"
+#include "../../../Common/Sound/SoundEffect.h"
 #include "Minefield.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -56,6 +57,9 @@ private:
 	void PaintFlag(Painter *pPainter, int iX, int iY);
 
 	Minefield Field;
+	SoundEffect OpenSound;
+	SoundEffect WonSound;
+	SoundEffect LostSound;
 	Timer Clock;
 	uint uStarted;							//GetTickCount() of the first cell.
 	int iSeconds;							//Of the game that is over.

@@ -3,7 +3,7 @@
 Encrypted connections, like for HTTPS: TLS 1.3, and 1.2 for servers that have no 1.3. `TLS.BXL` is [Mbed TLS](https://github.com/Mbed-TLS/mbedtls)
 4.1.2, unchanged, with `TlsConnection` and what it needs from TediOS around it.
 
-The [browser](../Guide/Applications.md#browser) and `fetch https://example.com/` use it.
+The [browser](../Guide/Applications.md#browser) and `fetch https://example.com/` use it, and [`rdpserv`](../Guide/Applications.md#rdpserv) as a server.
 
 ## In an application
 
@@ -48,6 +48,7 @@ It is a [TcpConnection](../API/Network.md#tcpconnection), with the same function
 | Member | What it does |
 |---|---|
 | `Connect(sHost, uIp, uPort, uTimeout)` | Connects, agrees on the keys and checks the certificate, all within `uTimeout` |
+| `Accept(&Certificate, uTimeout)` | For [a server](#a-server), on a connection that is open already |
 | `Receive(pOut, uMaxBytes, uTimeout)` | 0 only when the server said that this was all. When the connection just ends it is `NET_ERROR` |
 | `WasCutOff()` | That is what happened: what came is right, but there may have been more. Some servers always do this, so compare with the length that HTTP gives |
 | `ErrorText()` | Why the last function failed, a sentence |
@@ -55,7 +56,39 @@ It is a [TcpConnection](../API/Network.md#tcpconnection), with the same function
 
 - Only one thread at a time can use an object, also to send while another one receives. Different threads can each have their own.
 - After an error the connection can not be used any more: `Connect()` again.
-- It is only for clients. A server needs `MBEDTLS_SSL_SRV_C` in `TlsConfig.h` and a class of its own.
+
+## A server
+
+It needs a certificate with its key, for all connections together. `TlsCertificate` makes one that is signed by itself: enough for encryption, but a client
+has to be told that it is the right one.
+
+```cpp
+#include "../../../Common/Tls/TlsCertificate.h"
+
+TlsCertificate Certificate;
+if(!Certificate.Load(sCertificateFile, sKeyFile) && !(Certificate.Make("TediOS") && Certificate.Save(sCertificateFile, sKeyFile)))
+{
+	printf("\n%s", Certificate.ErrorText());
+	return 1;
+}
+
+TlsConnection Connection;
+if(Listener.Accept(&Connection, WAIT_FOREVER) && Connection.Accept(&Certificate, 15000))
+{
+	Connection.SendText("Hello\r\n");
+}
+```
+
+| Member of `TlsCertificate` | What it does |
+|---|---|
+| `Load(sCertificateFile, sKeyFile)` | Two files as text (PEM), also ones that others have signed |
+| `Make(sName)` | A new one, with a new key (ECDSA P-256) |
+| `Save(sCertificateFile, sKeyFile)` | Writes both |
+| `GetThumbprint(sOut)` | What Windows displays for it, 40 digits. `sOut` has `TLS_THUMBPRINT_SIZE` characters |
+| `ErrorText()` | Why the last function failed, a sentence |
+
+It has to exist as long as its connections. Before `Connection.Accept()`, `TcpConnection::Send()` and `TcpConnection::Receive()` of the same object can be used
+for what a protocol says without encryption. The server does not ask who the client is.
 
 ## Who the server is
 
@@ -85,6 +118,7 @@ application reads it with its first connection. Everybody who has the key of a r
 | In `Source/Common/Tls` | What it is |
 |---|---|
 | `TlsConnection` | The class |
+| `TlsCertificate` | The certificate of a server |
 | `TlsPlatform` | What Mbed TLS calls: the mutexes, the time, and the [random numbers](../API/System.md#random-numbers) of the kernel |
 | `TlsConfig.h`, `CryptoConfig.h` | What is in it: only ciphers that also seal the data (AES-GCM and ChaCha20-Poly1305), and only keys that are new for each connection |
 | `Library.txt` | Where the sources are, see [Libraries](README.md#sources-in-several-directories) |

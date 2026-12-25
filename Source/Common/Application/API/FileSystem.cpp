@@ -10,8 +10,9 @@
 #include "../../STDLib.H"
 #include "../../String.H"
 #include "../../sprintf.H"
-#include "Time.h"
+#include "Time.h"
 #include "FileSystem.h"
+#include "Heap.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -148,7 +149,7 @@ const char *FileSystem::ErrorText(uint uError)
 	switch(uError)
 	{
 		case SFSERROR_NONE:				return "No error";
-		case SFSERROR_NO_DISK:			return "No formatted disk with that letter, use DiskMan to format one";
+		case SFSERROR_NO_DISK:			return "There is no formatted disk with that letter";
 		case SFSERROR_NOT_FOUND:		return "File or directory not found";
 		case SFSERROR_PATH_NOT_FOUND:	return "Path not found";
 		case SFSERROR_INVALID_NAME:		return "Invalid name";
@@ -172,6 +173,7 @@ const char *FileSystem::ErrorText(uint uError)
 		case SFSERROR_CHANGED:			return "Another application has changed the disk";
 		case SFSERROR_LOCKED:			return "Another application has locked that part of the file";
 		case SFSERROR_TOO_MANY_LOCKS:	return "Too many locks on the file";
+		case SFSERROR_NOT_ALLOWED:		return "The other system does not allow it";
 	}
 	return "Unknown error";
 }
@@ -181,6 +183,60 @@ const char *FileSystem::ErrorText(uint uError)
 bool FileSystem::GetFileInfo(const char *sPath, SYSFILEINFO *pOut)
 {
 	return SysCall(SYS_FILE_GETINFO, (uintptr_t)sPath, (uintptr_t)pOut) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define READ_AT_ONCE	32		//Files of the directory.
+
+bool FileSystem::OtherFile(const char *sPath, bool (*pIsWanted)(const char *sName), int iStep, char *sOut)
+{
+	const int iSlash = LastIndexOf(sPath, '\\');
+	SYSFILEINFO *pFiles = (iSlash >= 0) ? (SYSFILEINFO *)malloc(READ_AT_ONCE * sizeof(SYSFILEINFO)) : NULL;
+	if(!pFiles)
+	{
+		return false;
+	}
+	char sDirectory[APPLICATION_MAX_PATH];
+	strcpy(sDirectory, sPath);
+	sDirectory[(iSlash == 2) ? 3 : iSlash] = '\0'; //"C:\" keeps its "\".
+
+	//The closest one after (or before) this one, and the first (or last) of all for the end.
+	const char *sOld = sPath + iSlash + 1;
+	char sClosest[FILE_MAX_NAME];
+	char sFirst[FILE_MAX_NAME];
+	sClosest[0] = sFirst[0] = '\0';
+	uint uPosition = 0;
+	uint uRead;
+	while((uRead = FileSystem::ReadDirectory(sDirectory, &uPosition, pFiles, READ_AT_ONCE)) != 0 && uRead != FILE_ERROR)
+	{
+		for(uint uFile = 0; uFile < uRead; uFile++)
+		{
+			const char *sName = pFiles[uFile].sName;
+			if((pFiles[uFile].uAttributes & FILEATTRIB_DIRECTORY) || !pIsWanted(sName))
+			{
+				continue;
+			}
+			if(!sFirst[0] || strcmpi(sName, sFirst) * iStep < 0)
+			{
+				strcpy(sFirst, sName);
+			}
+			if(strcmpi(sName, sOld) * iStep > 0 && (!sClosest[0] || strcmpi(sName, sClosest) * iStep < 0))
+			{
+				strcpy(sClosest, sName);
+			}
+		}
+	}
+	free(pFiles);
+
+	const char *sNext = sClosest[0] ? sClosest : sFirst;
+	if(!sNext[0] || iSlash + 1 + strlen(sNext) >= APPLICATION_MAX_PATH)
+	{
+		return false;
+	}
+	memmove(sOut, sPath, iSlash + 1);
+	strcpy(sOut + iSlash + 1, sNext);
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -29,7 +29,9 @@ copy-headers ..\ImageWriter Development\Includes\TediOS\ImageWriter
 copy-headers ..\Imaging Development\Includes\TediOS\Imaging
 copy-headers ..\Packets Development\Includes\TediOS\Packets
 copy-headers ..\ServiceLog Development\Includes\TediOS\ServiceLog
+copy-headers ..\ServiceLogin Development\Includes\TediOS\ServiceLogin
 copy-headers ..\SHA1 Development\Includes\TediOS\SHA1
+copy-headers ..\Sound Development\Includes\TediOS\Sound
 copy-headers ..\SQLite Development\Includes\TediOS\SQLite
 copy-headers ..\Text Development\Includes\TediOS\Text
 copy-headers ..\TextUI Development\Includes\TediOS\TextUI
@@ -39,6 +41,7 @@ copy-headers ..\Web Development\Includes\TediOS\Web
 copy-headers ..\Zip Development\Includes\TediOS\Zip
 # Only these: the others there are for the library itself.
 copy ..\Fonts\Font.h Development\Includes\TediOS\Fonts
+copy ..\Tls\TlsCertificate.h Development\Includes\TediOS\Tls
 copy ..\Tls\TlsConnection.h Development\Includes\TediOS\Tls
 copy ..\Zlib\zconf.h Development\Includes\TediOS\Zlib
 copy ..\Zlib\zlib.h Development\Includes\TediOS\Zlib

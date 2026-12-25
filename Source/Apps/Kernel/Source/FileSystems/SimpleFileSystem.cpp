@@ -9,6 +9,7 @@
 #include "../../../../Common/String.H"
 
 #include "DiskCache.h"
+#include "Drives.h"
 #include "FileManager.h"
 #include "SimpleFileSystem.h"
 
@@ -779,7 +780,8 @@ bool SimpleFileSystem::MountDisk(SFSENUMDISK *pDisk)
 	uint uIndex = 0;
 	while(uIndex < this->uDiskCount)
 	{
-		if(this->Disks[uIndex].cIdentifier == cIdentifier || (cIdentifier == CD_DISK_LETTER && CD->IsPresent()))
+		if(this->Disks[uIndex].cIdentifier == cIdentifier || (cIdentifier == CD_DISK_LETTER && CD->IsPresent())
+			|| Drives::HasLetter(cIdentifier))
 		{
 			cIdentifier++;
 			uIndex = 0; //Compare with all disks again.
@@ -2228,83 +2230,26 @@ ui64 SimpleFileSystem::GetFileSize(uint uHandle)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//First checks the locks of the other handles of the file. Then the locks of this handle in the range are cut out, and the new one is
-//	added: a lock can become shared or exclusive, and a part of a lock can be unlocked.
+//The locks of the other handles of the file must allow it.
 bool SimpleFileSystem::LockFile(uint uHandle, ui64 uStart, ui64 uLength, uint uMode)
 {
 	this->uLastError = SFSERROR_NONE;
 
 	FILEHANDLE *pFile = this->GetHandle(uHandle);
-	const ui64 uEnd = uStart + uLength;
-	if(!pFile || uLength == 0 || uEnd < uStart || uMode > FILE_LOCK_EXCLUSIVE)
+	if(!pFile || uLength == 0 || uStart + uLength < uStart || uMode > FILE_LOCK_EXCLUSIVE)
 	{
 		return this->Fail(SFSERROR_INVALID_PARAMETER);
 	}
-
-	if(uMode != FILE_LOCK_NONE)
+	for(uint uFile = 0; uFile < this->uFileCount; uFile++)
 	{
-		for(uint uFile = 0; uFile < this->uFileCount; uFile++)
+		const FILEHANDLE *pOther = &this->Files[uFile];
+		if(this->IsSameFile(pFile, pOther) && !LocksAllow(pOther->Locks, uStart, uLength, uMode))
 		{
-			const FILEHANDLE *pOther = &this->Files[uFile];
-			if(!this->IsSameFile(pFile, pOther))
-			{
-				continue;
-			}
-			for(uint uLock = 0; uLock < FILE_MAX_LOCKS; uLock++)
-			{
-				const FILELOCK *pLock = &pOther->Locks[uLock];
-				if(pLock->uLength && pLock->uStart < uEnd && pLock->uStart + pLock->uLength > uStart
-					&& (pLock->uMode == FILE_LOCK_EXCLUSIVE || uMode == FILE_LOCK_EXCLUSIVE))
-				{
-					return this->Fail(SFSERROR_LOCKED);
-				}
-			}
+			return this->Fail(SFSERROR_LOCKED);
 		}
 	}
-
-	//Each old lock can become two parts, around the range.
-	FILELOCK New[(2 * FILE_MAX_LOCKS) + 1];
-	uint uCount = 0;
-	for(uint uLock = 0; uLock < FILE_MAX_LOCKS; uLock++)
-	{
-		const FILELOCK *pLock = &pFile->Locks[uLock];
-		const ui64 uLockEnd = pLock->uStart + pLock->uLength;
-		if(!pLock->uLength)
-		{
-			continue;
-		}
-		if(uLockEnd <= uStart || pLock->uStart >= uEnd)
-		{
-			New[uCount++] = *pLock;
-			continue;
-		}
-		if(pLock->uStart < uStart)
-		{
-			New[uCount].uStart = pLock->uStart;
-			New[uCount].uLength = uStart - pLock->uStart;
-			New[uCount++].uMode = pLock->uMode;
-		}
-		if(uLockEnd > uEnd)
-		{
-			New[uCount].uStart = uEnd;
-			New[uCount].uLength = uLockEnd - uEnd;
-			New[uCount++].uMode = pLock->uMode;
-		}
-	}
-	if(uMode != FILE_LOCK_NONE)
-	{
-		New[uCount].uStart = uStart;
-		New[uCount].uLength = uLength;
-		New[uCount++].uMode = uMode;
-	}
-	if(uCount > FILE_MAX_LOCKS)
-	{
-		return this->Fail(SFSERROR_TOO_MANY_LOCKS);
-	}
-
-	memset(pFile->Locks, 0, sizeof(pFile->Locks));
-	memcpy(pFile->Locks, New, uCount * sizeof(FILELOCK));
-	return true;
+	const uint uError = ChangeLocks(pFile->Locks, uStart, uLength, uMode);
+	return uError == SFSERROR_NONE || this->Fail(uError);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

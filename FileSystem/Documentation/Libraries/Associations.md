@@ -9,6 +9,10 @@ associations:
   - extensions: [png, bmp]
     applications: [ImageView, Paint]
 
+  # Sound
+  - extensions: [wav]
+    applications: [Player]
+
   # SQLite databases
   - extensions: [db]
     applications: [SQLStudio]

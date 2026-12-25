@@ -11,6 +11,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Text
 |---|---|---|---|
 | [Forms](../Forms/README.md) | Windows and controls | `Forms Imaging` | `Forms/Forms.h` |
 | [Imaging](Imaging.md) | Reads PNG and BMP pictures, icons | `Imaging` | `Imaging/Imaging.h` |
+| [Sound](Sound.md) | Plays WAV files | `Sound` | `Sound/SoundEffect.h`, `Sound/WaveFile.h` |
 | [Fonts](Fonts.md) | TrueType fonts | `Forms Imaging Fonts` | `Fonts/Font.h` |
 | [ImageWriter](Imaging.md#saving) | Saves pictures | `Imaging ImageWriter Zip Zlib` | `ImageWriter/ImageWriter.h` |
 | [Text](Text.md) | Reads JSON, YAML and XML, converts UTF-8 and entities | `Text` | `Text/Text.h` |
@@ -33,6 +34,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Text
 | [Crypto](Crypto.md) | Keys, signatures, encryption, SHA-256 and SHA-512 | `TweetNaCl Crypto` | `TweetNaCl/NaCl.h`, `Crypto/ChaCha20.h`, `Crypto/Sha256.h` |
 | [Tls](Tls.md) | Encrypted connections, like for HTTPS | `Tls` | `Tls/TlsConnection.h` |
 | [ServiceLog](#the-log-of-a-service) | The log of an application in the background | `ServiceLog` | `ServiceLog/ServiceLog.h` |
+| [ServiceLogin](#the-password-of-a-service) | The password that the clients of a server need | `ServiceLogin Text TweetNaCl` | `ServiceLogin/ServicePassword.h` |
 | [Base64](Crypto.md#base64) | Bytes as text | Nothing | `Base64.h` |
 | [CRC-32](Hashes.md#crc-32) | Checksums | Nothing | `Crc32.h` |
 
@@ -53,6 +55,19 @@ Log.Flush(true);						//At the end: everything, now.
 ```
 
 Several threads can use it. At 1 MB (`LOG_MAX_FILE`) the file becomes `LogOld.txt`, and a new one starts.
+
+## The password of a service
+
+`ServiceLogin` is for a server with one password for everybody, like `sshserv` and `rdpserv`:
+
+```cpp
+ServicePassword Password("MyServer");	//AppData\MyServer\Password.yaml, as a hash.
+Password.Change("");					//Asks for a new one in the console. Or the text of it, for a startup file.
+Password.IsSet();						//Do not start without one.
+Password.Check(uIp, sPassword);			//Of a client at this address. Slower after each wrong one, up to 10 seconds.
+```
+
+Several threads can use `Check()`. It takes a while on purpose, so call it in the thread of the connection.
 
 ## A library of your own
 

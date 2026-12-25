@@ -16,6 +16,7 @@
     Taskbar     The shortcuts of AppData\Desktop\Taskbar are icons beside the clock.
                 Always on top, and a click on it leaves the keys with the active window: a click on the button of a
                 window activates it, minimizes it when it is active, and displays it again when it is minimized.
+    VolumeButton  The loudspeaker beside the clock: a click opens VolumeForm, and the wheel changes the volume. See Volume.cpp.
     RunForm     Asks for the name of an application, and starts it.
     PreferencesForm  The settings of the user, see PreferencesForm.h.
     Shortcut.cpp  The files that Desktop displays, shortcuts (*.lnk), and opening them.
@@ -95,6 +96,10 @@ namespace DesktopFiles {
 	//Writes it there. The rest of the file stays as it is. False with FileSystem::LastErrorText() when it failed.
 	bool SaveResolution(uint uWidth, uint uHeight);
 
+	//The volume in Settings.yaml. What it does not say stays as it is.
+	void Volume(uint *pVolume, bool *pMuted);
+	bool SaveVolume(uint uVolume, bool bMuted);
+
 	//False with the reason in sError when it can not be read or names no application.
 	bool LoadShortcut(const char *sPath, Shortcut *pOut, char *sError, uint uErrorSize);
 
@@ -145,9 +150,57 @@ public:
 protected:
 	virtual void OnPaint(Painter *pPainter);
 	virtual void OnMouseDown(const MOUSEEVENT *pMouse);
+	void PaintBack(Painter *pPainter);
 
 private:
 	const Image *pIcon;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Opens above the taskbar, and closes when another window is activated.
+class VolumeForm : public Form {
+public:
+	VolumeForm(void);
+	void Open(int iRight, int iBottom);
+	void Update(void);
+
+	EventHandler Changed;		//The volume, by the user.
+
+protected:
+	virtual void OnPaint(Painter *pPainter);
+	virtual bool OnKeyDown(const KEYPRESS *pKey);
+
+private:
+	void OnLevel(Component *pSender);
+	void OnMute(Component *pSender);
+	void OnDeactivated(Component *pSender);
+
+	Slider Level;
+	Label Percent;
+	CheckBox Mute;
+};
+
+//The volume of the system. It is kept in AppData\Desktop\Settings.yaml.
+class VolumeButton : public IconButton {
+public:
+	VolumeButton(void);
+	void Restore(void);
+	bool Update(void);			//True if it has changed since the last time.
+	void Check(void);			//Every second: another application can change it. Saves it when it has changed.
+	void Save(void);
+
+	EventHandler Changed;		//By the wheel.
+
+protected:
+	virtual void OnPaint(Painter *pPainter);
+	virtual bool OnMouseWheel(const MOUSEEVENT *pMouse);
+
+private:
+	uint uVolume;
+	bool bMuted;
+	uint uSavedVolume;
+	bool bSavedMuted;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -192,7 +245,7 @@ private:
 	void SetButtonCount(uint uCount);
 	bool IsStarted(uint uProcessId);
 	void UpdateClock(void);
-	void PlaceRight(void);			//The clock, and the shortcuts at its left.
+	void PlaceRight(void);			//The clock, and the loudspeaker and the shortcuts at its left.
 
 	//The shortcuts of AppData\Desktop\Taskbar.
 	void LoadShortcuts(void);
@@ -217,9 +270,13 @@ private:
 	void OnExit(Component *pSender);
 	void OnWindowButton(Component *pSender);
 	void OnTick(Component *pSender);
+	void OnVolume(Component *pSender);
+	void OnVolumeChanged(Component *pSender);
 
 	IconButton Task;
 	ContextMenu Menu;
+	VolumeButton Speaker;
+	VolumeForm Volume;
 	Label Clock;
 	int iClockWidth;
 	Timer Ticker;

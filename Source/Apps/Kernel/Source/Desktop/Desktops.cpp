@@ -74,6 +74,11 @@ typedef struct _tag_Desktop {
 	VCONSOLE *pConsole;
 	uint uWidth;
 	uint uHeight;
+	uint uOwnWidth;				//What its owner has set. It has another size while a remote user has asked for one.
+	uint uOwnHeight;
+	uint uBeforeWidth;			//The own size before the last change of it.
+	uint uBeforeHeight;
+	bool bOwnSize;				//Set while there was a remote user: it counts until that one asks again.
 	uint uColor;				//Of the background.
 	int iWorkX;					//What maximized windows get, see SYS_DESKTOP_SETWORKAREA.
 	int iWorkY;
@@ -118,6 +123,10 @@ static volatile uint gFrontProcess;
 static uint gNextDesktopId = 1;
 static uint gNextWindowId = 1;
 
+//What the user at another system wants, see RemoteScreen.h. 0 if there is none.
+static uint gRemoteWidth;
+static uint gRemoteHeight;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Finding things.
 
@@ -130,6 +139,8 @@ static DESKTOP *FindDesktop(uint uId)
 	}
 	return pDesktop;
 }
+
+static bool FollowRemote(DESKTOP *pDesktop);
 
 static DESKTOP *CurrentDesktop(void)
 {
@@ -753,6 +764,10 @@ static bool CreateDesktop(PROCESS *pProcess, uint uWidth, uint uHeight, uint uCo
 	pDesktop->pConsole = pConsole;
 	pDesktop->uWidth = uWidth;
 	pDesktop->uHeight = uHeight;
+	pDesktop->uOwnWidth = uWidth;
+	pDesktop->uOwnHeight = uHeight;
+	pDesktop->uBeforeWidth = uWidth;
+	pDesktop->uBeforeHeight = uHeight;
 	pDesktop->uColor = uColor & 0x00FFFFFF;
 	pDesktop->iWorkX = 0;
 	pDesktop->iWorkY = 0;
@@ -795,6 +810,10 @@ bool Desktops::Create(uint uWidth, uint uHeight, uint uColor)
 		return false;
 	}
 	const bool bResult = !pProcess->uDesktop && ReserveParts() && OwnQueue() && CreateDesktop(pProcess, uWidth, uHeight, uColor);
+	if(bResult)
+	{
+		(void)FollowRemote(CurrentDesktop());
+	}
 	Scheduler::Unlock(&gDisplayLock);
 	return bResult;
 }
@@ -870,8 +889,8 @@ static bool SetScreenSize(DESKTOP *pDesktop, uint uWidth, uint uHeight)
 {
 	const bool bPointer = Graphics->IsPointerShown();
 	Mouse->EndCapture();
-	const bool bStarted = Graphics->Start(uWidth, uHeight);
-	if(!bStarted && !Graphics->Start(pDesktop->uWidth, pDesktop->uHeight))
+	const bool bStarted = Graphics->StartAny(uWidth, uHeight);
+	if(!bStarted && !Graphics->StartAny(pDesktop->uWidth, pDesktop->uHeight))
 	{
 		pDesktop->pConsole->uGraphicsWidth = 0;
 		pDesktop->pConsole->Text.Attach();
@@ -885,15 +904,9 @@ static bool SetScreenSize(DESKTOP *pDesktop, uint uWidth, uint uHeight)
 	return bStarted;
 }
 
-bool Desktops::SetSize(uint uWidth, uint uHeight)
+//To any size. False if it keeps the one that it had.
+static bool ChangeSize(DESKTOP *pDesktop, uint uWidth, uint uHeight)
 {
-	MutexGuard Guard(&gDisplayLock);
-	DESKTOP *pDesktop = CurrentDesktop();
-	if(!pDesktop || pDesktop->uOwnerId != CurrentProcessId() || uWidth > MAX_WINDOW_SIZE || uHeight > MAX_WINDOW_SIZE
-		|| !HasMode(uWidth, uHeight))
-	{
-		return false;
-	}
 	if(uWidth == pDesktop->uWidth && uHeight == pDesktop->uHeight)
 	{
 		return true;
@@ -938,6 +951,60 @@ bool Desktops::SetSize(uint uWidth, uint uHeight)
 	}
 	Serial->Log("Desktop %u: %u x %u", pDesktop->uId, uWidth, uHeight);
 	return true;
+}
+
+//The size that the remote user wants, or the own one again when there is none any more.
+static bool FollowRemote(DESKTOP *pDesktop)
+{
+	const bool bRemote = gRemoteWidth && !pDesktop->bOwnSize;
+	return ChangeSize(pDesktop, bRemote ? gRemoteWidth : pDesktop->uOwnWidth, bRemote ? gRemoteHeight : pDesktop->uOwnHeight);
+}
+
+bool Desktops::SetSize(uint uWidth, uint uHeight)
+{
+	MutexGuard Guard(&gDisplayLock);
+	DESKTOP *pDesktop = CurrentDesktop();
+	if(!pDesktop || pDesktop->uOwnerId != CurrentProcessId())
+	{
+		return false;
+	}
+	if(gRemoteWidth && uWidth == gRemoteWidth && uHeight == gRemoteHeight)
+	{
+		//Back to it, after another size was tried.
+		if(pDesktop->bOwnSize)
+		{
+			pDesktop->uOwnWidth = pDesktop->uBeforeWidth;
+			pDesktop->uOwnHeight = pDesktop->uBeforeHeight;
+			pDesktop->bOwnSize = false;
+		}
+		return FollowRemote(pDesktop);
+	}
+	if(uWidth > MAX_WINDOW_SIZE || uHeight > MAX_WINDOW_SIZE || !HasMode(uWidth, uHeight) || !ChangeSize(pDesktop, uWidth, uHeight))
+	{
+		return false;
+	}
+	pDesktop->uBeforeWidth = pDesktop->uOwnWidth;
+	pDesktop->uBeforeHeight = pDesktop->uOwnHeight;
+	pDesktop->uOwnWidth = uWidth;
+	pDesktop->uOwnHeight = uHeight;
+	pDesktop->bOwnSize = gRemoteWidth != 0;
+	return true;
+}
+
+//The desktop in front follows at once, the others when they come to the front.
+void Desktops::SetRemoteSize(uint uWidth, uint uHeight)
+{
+	MutexGuard Guard(&gDisplayLock);
+	gRemoteWidth = uWidth;
+	gRemoteHeight = uHeight;
+	for(DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
+	{
+		pDesktop->bOwnSize = false;
+	}
+	if(Consoles::Front()->pDesktop)
+	{
+		(void)FollowRemote(Consoles::Front()->pDesktop);
+	}
 }
 
 //A process gets one event, for its lowest window: it has the same preferences in all of them.
@@ -1156,6 +1223,7 @@ void Desktops::ConsoleShown(VCONSOLE *pConsole)
 	if(pDesktop)
 	{
 		Compose(pDesktop, 0, 0, pDesktop->uWidth, pDesktop->uHeight);
+		(void)FollowRemote(pDesktop);
 	}
 }
 

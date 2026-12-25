@@ -132,6 +132,7 @@ Data.Lock(0, 1, FILE_LOCK_NONE);
 
 | Member | What it does |
 |---|---|
+| `OtherFile(sPath, pIsWanted, iStep, sOut)` | The next file of the directory of `sPath` by name (1), or the one before (-1), of those for which `pIsWanted(sName)` is `true`. After the last one comes the first one. `false` if there is none |
 | `GetFileInfo(sPath, &Info)` | Everything about a file or directory, a `SYSFILEINFO`. `false` if it does not exist |
 | `ReadDirectory(sPath, &uPosition, pInfo, uMaxCount)` | The next files of a directory: how many, 0 at the end, or `FILE_ERROR`. Start with `uPosition = 0`. In no particular order, without `.` and `..` |
 | `CreateDirectory(sPath)` | Makes a directory. The one it is in must exist |
@@ -165,10 +166,11 @@ While a directory is read, do not make or delete files in it: collect the names 
 | Member | Meaning |
 |---|---|
 | `cLetter` | Like `'C'` |
-| `uType` | `DISKTYPE_HARD` (1), `DISKTYPE_CD` (2) or `DISKTYPE_BOOT` (3) |
+| `uType` | `DISKTYPE_HARD` (1), `DISKTYPE_CD` (2), `DISKTYPE_BOOT` (3), or `DISKTYPE_SERVED` (4): one that [an application provides](DriveServer.md) |
 | `bReadOnly` | It can not be written |
 | `uCapacity` | In bytes, 0 if it is not known, like for a CD |
 | `uFree` | In bytes |
+| `sName` | Of `DISKTYPE_SERVED`, like `C on LAPTOP`. Empty for the others |
 
 `CD_DISK_LETTER` is `'D'`, and `BOOT_DISK_LETTER` is `'X'`.
 
@@ -312,6 +314,7 @@ or deleting anything: each call changes it. Each thread has its own.
 | `SFSERROR_CHANGED` | 22 | Only from `FileSystem::Repair()`: the disk has changed since it was checked |
 | `SFSERROR_LOCKED` | 23 | Another handle has a lock on those bytes, see [Sharing a file](#sharing-a-file) |
 | `SFSERROR_TOO_MANY_LOCKS` | 24 | The handle has `FILE_MAX_LOCKS` ranges already |
+| `SFSERROR_NOT_ALLOWED` | 25 | Only on a drive of another system: its user is not allowed to do this there |
 
 ## Names
 
