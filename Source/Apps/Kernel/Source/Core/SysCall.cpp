@@ -10,6 +10,7 @@
 #include "../../../../Common/STDLib.H"
 
 #include "Efi.h"
+#include "Debugging.h"
 #include "SysCall.H"
 #include "GDT.H"
 #include "IoApic.h"
@@ -53,6 +54,7 @@
 #define MSR_EFER			0xC0000080u
 #define MSR_STAR			0xC0000081u	//The selectors.
 #define MSR_LSTAR			0xC0000082u	//The address of the kernel.
+#define MAX_DEBUG_THREADS	256			//Of SYS_DEBUG_LISTTHREADS.
 #define MSR_SYSCALL_MASK	0xC0000084u	//The flags that it turns off.
 #define MSR_KERNEL_GS		0xC0000102u	//What SWAPGS exchanges with the address in GS.
 #define EFER_SYSCALL		0x001u
@@ -515,6 +517,41 @@ void SysCall_DumpStats(void)
 	}
 }
 
+//SYS_DEBUG_READ and SYS_DEBUG_WRITE. Through a copy, because they have the lock of the other process.
+static uint DebugMemory(struct regs *r, uint uId, uintptr_t uAddress, uintptr_t uOwn, uint uBytes, bool bWrite)
+{
+	if(!uBytes || uBytes > DEBUG_MAX_DATA)
+	{
+		return 0;
+	}
+	if(bWrite)
+	{
+		RequireInput(r, uOwn, uBytes);
+	}
+	else{
+		RequireOutput(r, uOwn, uBytes);
+	}
+	void *pCopy = malloc(uBytes);
+	if(!pCopy)
+	{
+		return 0;
+	}
+	uint uResult;
+	if(bWrite)
+	{
+		memcpy(pCopy, (const void *)uOwn, uBytes);
+		uResult = Debugging::Write(uId, uAddress, pCopy, uBytes);
+	}
+	else{
+		uResult = Debugging::Read(uId, uAddress, pCopy, uBytes);
+		memcpy((void *)uOwn, pCopy, uResult);
+	}
+	free(pCopy);
+	return uResult;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 extern "C" void SysCall_Handler(struct regs *r)
 {
 	//No system call has the kernel lock: each takes the locks of what it uses, see Locks.h. The first ones here only read a value.
@@ -556,6 +593,7 @@ extern "C" void SysCall_Handler(struct regs *r)
 	//A thread that was woken meanwhile can run now, on the way back to the process.
 	Scheduler::ReturnToProcess();
 	EndIfKilled();
+	Debugging::BeforeReturn();
 	Bkl::AssertFree("a system call");
 }
 
@@ -1426,6 +1464,78 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_EXIT:
 			ExitProcess(uP1); //Does not return.
 			break;
+		//Debugging:
+		case SYS_DEBUG_EXPECT:
+			RequireText(r, uP1, APPLICATION_MAX_PATH);
+			uResult = Debugging::Expect((const char *)uP1);
+			break;
+		case SYS_DEBUG_WAIT:
+		{
+			RequireOutput(r, uP3, sizeof(DEBUGEVENT));
+			DEBUGEVENT Event; //The calls have a KLOCK when they fill it in, like the next ones.
+			uResult = Debugging::Wait(uP1, uP2, &Event);
+			if(uResult)
+			{
+				*(DEBUGEVENT *)uP3 = Event;
+			}
+			break;
+		}
+		case SYS_DEBUG_CONTINUE:
+		{
+			RequireInput(r, uP2, sizeof(DEBUGCONTINUE));
+			const DEBUGCONTINUE Continue = *(const DEBUGCONTINUE *)uP2;
+			uResult = Debugging::Continue(uP1, &Continue);
+			break;
+		}
+		case SYS_DEBUG_BREAK:
+			uResult = Debugging::Break(uP1);
+			break;
+		case SYS_DEBUG_END:
+			Debugging::End(uP1, uP2 != 0);
+			break;
+		case SYS_DEBUG_READ:
+		case SYS_DEBUG_WRITE:
+			uResult = DebugMemory(r, uP1, uP2, uP3, (uint)uP4, r->rax == SYS_DEBUG_WRITE);
+			break;
+		case SYS_DEBUG_GETREGISTERS:
+		{
+			RequireOutput(r, uP3, sizeof(DEBUGREGISTERS));
+			DEBUGREGISTERS Registers;
+			uResult = Debugging::GetRegisters(uP1, uP2, &Registers);
+			if(uResult)
+			{
+				*(DEBUGREGISTERS *)uP3 = Registers;
+			}
+			break;
+		}
+		case SYS_DEBUG_SETREGISTERS:
+		{
+			RequireInput(r, uP3, sizeof(DEBUGREGISTERS));
+			const DEBUGREGISTERS Registers = *(const DEBUGREGISTERS *)uP3;
+			uResult = Debugging::SetRegisters(uP1, uP2, &Registers);
+			break;
+		}
+		case SYS_DEBUG_LISTTHREADS:
+		{
+			const uint uMaxCount = (uP3 > MAX_DEBUG_THREADS) ? MAX_DEBUG_THREADS : uP3;
+			RequireOutput(r, uP2, uMaxCount * sizeof(DEBUGTHREAD));
+			DEBUGTHREAD *pList = (DEBUGTHREAD *)malloc(MAX_DEBUG_THREADS * sizeof(DEBUGTHREAD));
+			if(pList)
+			{
+				uResult = Debugging::ListThreads(uP1, pList, uMaxCount);
+				memcpy((void *)uP2, pList, ((uResult < uMaxCount) ? uResult : uMaxCount) * sizeof(DEBUGTHREAD));
+				free(pList);
+			}
+			break;
+		}
+		case SYS_DEBUG_LISTMODULES:
+		{
+			const uint uMaxCount = (uP3 > BINARY_MAX_LIBRARIES + 1) ? BINARY_MAX_LIBRARIES + 1 : uP3;
+			RequireOutput(r, uP2, uMaxCount * sizeof(DEBUGMODULE));
+			uResult = Debugging::ListModules(uP1, (DEBUGMODULE *)uP2, uMaxCount);
+			break;
+		}
+
 		case SYS_ABORT:
 			RequireText(r, uP1);
 			CrashProcess((const char *)uP1, r, 0); //Does not return.

@@ -61,7 +61,7 @@ Everything about the kernel can be skipped when writing an application.
 [Label](../Controls/Label.md), [ListBox](../Controls/ListBox.md), [Menus](../Controls/Menu.md), [Panel](../Controls/Panel.md),
 [Picture](../Controls/Picture.md), [ProgressBar](../Controls/ProgressBar.md), [ScrollBar](../Controls/ScrollBar.md),
 [Slider](../Controls/Slider.md), [StatusBar](../Controls/StatusBar.md), [TextBox](../Controls/TextBox.md), [TextEditor](../Controls/TextEditor.md),
-[Timer](../Controls/Timer.md), [ToolBar](../Controls/ToolBar.md), [TreeView](../Controls/TreeView.md)
+[Timer](../Controls/Timer.md), [ToolBar](../Controls/ToolBar.md), [TreeList](../Controls/TreeList.md), [TreeView](../Controls/TreeView.md)
 
 ### [API reference](../API/README.md)
 

@@ -9,6 +9,7 @@
     "Include"
   ],
   "compiler": {
+    "optimize": "none",
     "standard": "gnu++17"
   },
   "layout": [

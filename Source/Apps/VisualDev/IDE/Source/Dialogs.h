@@ -9,6 +9,7 @@
 
 #include "../../../../Common/Forms/Forms.h"
 #include "../../Project/Project.h"
+#include "ValueList.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -134,6 +135,30 @@ private:
 	CheckBox UpBox;						//Or the headers of the SDK.
 	Button ReplaceButton;
 	Button AllButton;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The value of one expression, in the function that is displayed. It can also change one: "iCount = 5".
+class QuickWatchForm : public DialogForm {
+public:
+	QuickWatchForm(const String &Expression, Debugger *pTarget, const STACKFRAME *pFrame);
+	const String &ToAdd(void) const { return this->Chosen; }	//For the watches, after DIALOG_OK.
+
+protected:
+	virtual void OnResize(void);
+
+private:
+	void Calculate(void);
+	void OnCalculate(Component *pSender) { this->Calculate(); }
+	void OnAdd(Component *pSender);
+
+	Label ExpressionLabel;
+	TextBox ExpressionBox;
+	Button CalculateButton;
+	ValueList Value;
+	Button AddWatchButton;
+	String Chosen;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -27,6 +27,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | | `Entry.cpp` | `main()`: starts all parts |
 | | `Scheduler`, `Smp`, `ApStart.asm` | Threads and waiting, and the other CPUs |
 | | `Loader` | Loads and runs applications: processes and their threads |
+| | `Debugging` | Lets one process [stop another](#debugging-a-process), and look into it |
 | | `ElfImage` | Reads the files of applications and libraries, and puts the addresses in them |
 | | `Libraries` | Keeps the libraries that processes share |
 | | `Pipes` | The text of a process, for the process that started it |
@@ -206,6 +207,18 @@ Before a restart or before the power is turned off, `ATADisks::Finish()` tells e
 
 Other disks that the BIOS knows are used through the BIOS (`BiosDisks.cpp`). The kernel goes back to real mode for each call, so it keeps what it
 read last. `BIOSDISK_INSTEAD_OF_ATA` in `BiosDisks.h` uses the BIOS for every disk, to test this without a USB stick.
+
+## Debugging a process
+
+`Debugging.cpp` has the `SYS_DEBUG_*` calls for [`ProcessDebugger`](../API/Debugging.md). `gProcessLock` protects its sessions.
+
+- **Stopping**: the threads stop at the way back to user mode: after an interrupt, or at the end of a system call. There they wait for `PROCESS::Resumed`. One that waits in a system call stays
+  there, and stops when it comes back.
+- **Breakpoints** are `int 3`. The gate of interrupt 3 is the only one of the exceptions that an application can use by itself.
+- **Steps** set the trap flag. With a range, the handler lets the thread go on as long as it is inside, without asking the debugger: a line can have thousands of instructions. `sysret` with that flag
+  would trap before the first instruction of the application, so `Start.asm` returns with `iretq` then.
+- **Writing to code** gives the process a copy of the page, since processes share the pages of applications and libraries.
+- **A crash** is reported before `CrashProcess()`, with the stack as it was.
 
 ## When something goes wrong
 

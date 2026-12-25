@@ -170,6 +170,17 @@ void Images::Release(APPLICATIONIMAGE *pImage)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+uint Images::ListModules(const APPLICATIONIMAGE *pImage, DEBUGMODULE *pOut, uint uMaxCount)
+{
+	if(uMaxCount)
+	{
+		memset(pOut, 0, sizeof(*pOut));
+		pOut->uStart = PROCESS_IMAGE_ADDRESS;
+		pOut->uBytes = pImage->Image.uMemoryBytes;
+	}
+	return 1 + Libraries::ListModules(&pImage->Libraries, pOut + 1, uMaxCount ? uMaxCount - 1 : 0);
+}
+
 PAGEENTRY *Images::Map(const APPLICATIONIMAGE *pImage)
 {
 	const ELFIMAGE *pElf = &pImage->Image;

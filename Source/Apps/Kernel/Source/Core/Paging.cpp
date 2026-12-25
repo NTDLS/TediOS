@@ -520,6 +520,73 @@ bool Paging_IsProcessRange(PAGEENTRY *pSpace, uintptr_t uAddress, uintptr_t uByt
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The entry of a page that the process has. NULL if there is none.
+static PAGEENTRY *ProcessEntry(PAGEENTRY *pSpace, uintptr_t uAddress)
+{
+	PAGEENTRY *pEntry = (uAddress >> SPACE_BITS) ? NULL : GetEntry(pSpace, uAddress, false);
+	return (pEntry && (*pEntry & PAGE_PRESENT) && (*pEntry & PAGE_USER)) ? pEntry : NULL;
+}
+
+//The bytes from the address to the end of its page, at most uBytes.
+static uint BytesInPage(uintptr_t uAddress, uint uBytes)
+{
+	const uint uRest = MEMORY_PAGE_SIZE - (uint)(uAddress % MEMORY_PAGE_SIZE);
+	return (uBytes < uRest) ? uBytes : uRest;
+}
+
+uint Paging_ReadSpace(PAGEENTRY *pSpace, uintptr_t uAddress, void *pOut, uint uBytes)
+{
+	uint uDone = 0;
+	while(uDone < uBytes)
+	{
+		const PAGEENTRY *pEntry = ProcessEntry(pSpace, uAddress + uDone);
+		if(!pEntry)
+		{
+			break;
+		}
+		const uint uPart = BytesInPage(uAddress + uDone, uBytes - uDone);
+		memcpy((byte *)pOut + uDone, (const byte *)PhysicalToPointer(*pEntry & PAGE_ADDRESS_MASK) + (uAddress + uDone) % MEMORY_PAGE_SIZE, uPart);
+		uDone += uPart;
+	}
+	return uDone;
+}
+
+bool Paging_WriteSpace(PAGEENTRY *pSpace, uintptr_t uAddress, const void *pIn, uint uBytes)
+{
+	bool bFlush = false;
+	uint uDone = 0;
+	while(uDone < uBytes)
+	{
+		PAGEENTRY *pEntry = ProcessEntry(pSpace, uAddress + uDone);
+		if(!pEntry)
+		{
+			break;
+		}
+		if(*pEntry & PAGE_SHARED)
+		{
+			void *pCopy = (GetFreeMemory() > MEMORY_PAGE_SIZE) ? Mem->AllocPage(MEMORY_PAGE_ATTRIB_PROCESS) : NULL;
+			if(!pCopy)
+			{
+				break;
+			}
+			memcpy(pCopy, PhysicalToPointer(*pEntry & PAGE_ADDRESS_MASK), MEMORY_PAGE_SIZE);
+			*pEntry = PointerToPhysical(pCopy) | (*pEntry & ~(PAGE_ADDRESS_MASK | PAGE_SHARED));
+			bFlush = true;
+		}
+		const uint uPart = BytesInPage(uAddress + uDone, uBytes - uDone);
+		memcpy((byte *)PhysicalToPointer(*pEntry & PAGE_ADDRESS_MASK) + (uAddress + uDone) % MEMORY_PAGE_SIZE, (const byte *)pIn + uDone, uPart);
+		uDone += uPart;
+	}
+	if(bFlush)
+	{
+		FlushTLB();
+		Smp::FlushOthers(); //One that ran the process can remember the old page.
+	}
+	return uDone == uBytes;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 uintptr_t Paging_FaultAddress(void)
 {
 	uintptr_t uAddress;

@@ -277,6 +277,63 @@ bool CodeEditor::IncludeAtCursor(String *pName, bool *pSystem)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+String CodeEditor::ExpressionAtCursor(void)
+{
+	const String Word = this->WordAtCursor();
+	if(Word.IsEmpty() || this->HasSelection())
+	{
+		return Word;
+	}
+	const TEXTPOS Cursor = this->CursorPosition();
+	const char *pText = this->Document()->LineText(Cursor.iLine);
+	int iStart = Cursor.iColumn;
+	int iEnd = Cursor.iColumn;
+	while(iStart > 0 && TextDocument::IsWordChar(pText[iStart - 1]))
+	{
+		iStart--;
+	}
+	while(iEnd < this->Document()->LineLength(Cursor.iLine) && TextDocument::IsWordChar(pText[iEnd]))
+	{
+		iEnd++;
+	}
+	for(;;)
+	{
+		int iAt = iStart;
+		if(iAt >= 2 && ((pText[iAt - 2] == '-' && pText[iAt - 1] == '>') || (pText[iAt - 2] == ':' && pText[iAt - 1] == ':')))
+		{
+			iAt -= 2;
+		}
+		else if(iAt >= 1 && pText[iAt - 1] == '.')
+		{
+			iAt--;
+		}
+		else{
+			break;
+		}
+		//An index belongs to the word before it.
+		if(iAt > 0 && pText[iAt - 1] == ']')
+		{
+			int iOpen = 0;
+			do
+			{
+				iAt--;
+				iOpen += (pText[iAt] == ']') ? 1 : (pText[iAt] == '[') ? -1 : 0;
+			} while(iAt > 0 && iOpen > 0);
+		}
+		int iWord = iAt;
+		while(iWord > 0 && TextDocument::IsWordChar(pText[iWord - 1]))
+		{
+			iWord--;
+		}
+		if(iWord == iAt)
+		{
+			break; //Something else, like the result of a function.
+		}
+		iStart = iWord;
+	}
+	return String(pText + iStart, iEnd - iStart);
+}
+
 void CodeEditor::ToggleBookmark(void)
 {
 	const int iLine = this->CursorPosition().iLine;

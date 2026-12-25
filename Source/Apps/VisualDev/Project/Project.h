@@ -86,7 +86,7 @@ public:
 	List<String> LibraryDirectories;
 	OPTIMIZE eOptimize;
 	bool bWarnings;				//All that are usually useful.
-	bool bDebug;				//The linker can say in which line something is missing.
+	bool bDebug;				//For the debugger. The linker can also say in which line something is missing.
 	String Standard;			//Of C++, like "gnu++17".
 	String CompilerOptions;		//As they are typed.
 	String LinkerOptions;

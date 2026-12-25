@@ -84,6 +84,8 @@ typedef struct _tag_Thread {
 	uintptr_t uStartAddress;			//Where a thread of a process starts in user mode, and its stack. See Loader.cpp.
 	uintptr_t uStartArgument;
 	uintptr_t uStartStack;
+	struct regs *pStartRegisters;	//While a debugger holds it before its first instruction, see Debugging.h.
+	bool bInProcess;			//It has been in the process: its registers there are at the top of its kernel stack when it is in the kernel.
 	int iExitCode;
 	bool bEnded;				//It is on its way out, and dead in a moment. With the lock of the processes.
 	uintptr_t uCr3;					//Its address space, the page directory of its process.
@@ -194,6 +196,7 @@ namespace Scheduler {
 	void Unlock(MUTEX *pMutex);
 	void AbandonAll(void);		//Gives back every mutex that this thread has, however often it was taken. For a process that crashes in a system call.
 
+	const byte *FpuState(THREAD *pThread);	//As FXSAVE stores it, of a thread that does not run and has bFpuUsed.
 	void HandleFpuTrap(void);	//The "device not available" exception: an FPU or SSE instruction after a switch.
 
 	//Writes every thread to the serial log: what it waits for and in which system call. Scroll Lock does this.

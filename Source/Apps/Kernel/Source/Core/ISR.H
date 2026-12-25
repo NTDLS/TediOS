@@ -9,6 +9,8 @@
 
 #include "../../Source/Core/Startup.h"
 
+#define INT_DEBUG 1 //After an instruction, with the trap flag.
+#define INT_BREAKPOINT 3 //The instruction int 3.
 #define INT_DEVICE_NOT_AVAILABLE 7 //An FPU instruction while CR0.TS is set.
 #define INT_PAGE_FAULT 14
 

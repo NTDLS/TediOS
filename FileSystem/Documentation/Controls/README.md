@@ -22,6 +22,7 @@ Start with [Control](Control.md): what is there works on every other control.
 | [ListView](ListView.md) | A list with columns |
 | [DataGrid](DataGrid.md) | Rows and columns of data, like the result of a query. Any number of them |
 | [ComboBox](ComboBox.md) | One of several items, with a list that drops down |
+| [TreeList](TreeList.md) | A tree with columns |
 | [TreeView](TreeView.md) | Items in a tree |
 | [Menus](Menu.md) | `MainMenu`, the menu bar; `ContextMenu`, a menu that pops up; `MenuItem` |
 | [StatusBar](StatusBar.md) | The line at the bottom of a form |
@@ -46,5 +47,5 @@ of `formtest`, `Source\Apps\FormTest`, is the largest example.
 
 ## Which ones can have the focus
 
-Tab stops at `Button`, `CheckBox`, `TextBox`, `TextEditor`, `SyntaxEditor`, `ListBox`, `ListView`, `DataGrid`, `TabStrip`, `ComboBox`, `TreeView`, `Slider`, `ImageBox` and `ConsoleView`. The others
+Tab stops at `Button`, `CheckBox`, `TextBox`, `TextEditor`, `SyntaxEditor`, `ListBox`, `ListView`, `DataGrid`, `TabStrip`, `ComboBox`, `TreeView`, `TreeList`, `Slider`, `ImageBox` and `ConsoleView`. The others
 do not get keys, unless `SetTabStop(true)` says so and a class of your own handles them.

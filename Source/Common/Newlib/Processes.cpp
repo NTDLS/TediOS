@@ -104,12 +104,23 @@ static void StartOnNewLine(void)
 	}
 }
 
+//The text of an application with windows is for whoever reads it while it runs, like Visual Dev. Otherwise it would come when the buffer is full.
+static void WriteWholeLines(void)
+{
+	const char *sPath = GetApplicationPath();
+	if(!isatty(STDOUT_FILENO) && sPath && IsWindowApplication(sPath))
+	{
+		setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
+	}
+}
+
 //Application\Start.cpp calls this before main().
 extern "C" char **StartNewlib(int *pCount)
 {
 	LoadEnvironment();
 	Newlib::SetTimeZone();
 	StartOnNewLine();
+	WriteWholeLines();
 	return GetArgumentList(pCount);
 }
 

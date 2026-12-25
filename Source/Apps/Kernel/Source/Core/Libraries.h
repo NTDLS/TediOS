@@ -54,6 +54,8 @@ namespace Libraries {
 	uint PrivateBytes(const LIBRARYSET *pSet);	//What a process needs for them, in whole pages.
 	uint List(LIBRARYINFO *pOut, uint uMaxCount);
 
+	uint ListModules(const LIBRARYSET *pSet, DEBUGMODULE *pOut, uint uMaxCount);	//Returns how many there are.
+
 	//Which library has this address? NULL if none has. *pOffset is how far it is from the start.
 	const char *Find(const LIBRARYSET *pSet, uintptr_t uAddress, uint *pOffset);
 }

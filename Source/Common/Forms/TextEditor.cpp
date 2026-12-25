@@ -19,7 +19,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define TEXT_MARGIN			4		//Pixels between the gutter or the left edge and the text.
-#define MARKS_WIDTH			8		//Of the marks, in the gutter.
+#define MARKS_WIDTH			18		//Of the marks, in the gutter.
+#define BAR_WIDTH			4		//Of a bookmark, an error or a warning. The others are at the right of it.
 #define MAX_VISIBLE			512		//Screen columns drawn on one line.
 #define COLOR_GUTTER		COLOR_FACE
 
@@ -43,6 +44,7 @@ TextEditor::TextEditor(void)
 {
 	this->Doc.Initialize();
 	this->bMarks = false;
+	this->iClickedLine = 0;
 	this->iGutterWidth = 0;
 	this->iRows = 1;
 	this->iColumns = 1;
@@ -343,14 +345,31 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 	}
 
 	const uint uMark = this->bMarks ? this->Doc.LineMark(iLine) : 0;
-	if(uMark)
+	if(uMark & (TEXTMARK_CURRENT | TEXTMARK_CALLER))
+	{
+		pPainter->FillRect(this->rText.iX - TEXT_MARGIN, iY, this->rText.iWidth + TEXT_MARGIN, this->iLineHeight,
+			(uMark & TEXTMARK_CURRENT) ? COLOR_STOPPED_LINE : COLOR_CALLER_LINE);
+	}
+	const uint uBars = uMark & (TEXTMARK_BOOKMARK | TEXTMARK_ERROR | TEXTMARK_WARNING);
+	if(uBars)
 	{
 		const uint uColor = (uMark & TEXTMARK_ERROR) ? COLOR_MARK_ERROR : (uMark & TEXTMARK_WARNING) ? COLOR_MARK_WARNING : COLOR_MARK_BOOKMARK;
-		pPainter->FillRect(2, iY + 1, MARKS_WIDTH - 3, this->iLineHeight - 2, uColor);
-		if((uMark & TEXTMARK_BOOKMARK) && uMark != TEXTMARK_BOOKMARK)
+		pPainter->FillRect(2, iY + 1, BAR_WIDTH, this->iLineHeight - 2, uColor);
+		if((uBars & TEXTMARK_BOOKMARK) && uBars != TEXTMARK_BOOKMARK)
 		{
-			pPainter->FillRect(2, iY + 1, MARKS_WIDTH - 3, this->iLineHeight / 2 - 1, COLOR_MARK_BOOKMARK); //Both.
+			pPainter->FillRect(2, iY + 1, BAR_WIDTH, this->iLineHeight / 2 - 1, COLOR_MARK_BOOKMARK); //Both.
 		}
+	}
+	const int iMarkX = 1 + BAR_WIDTH + (MARKS_WIDTH - BAR_WIDTH) / 2;
+	const int iMarkY = iY + this->iLineHeight / 2;
+	if(uMark & TEXTMARK_BREAKPOINT)
+	{
+		pPainter->FillCircle(iMarkX, iMarkY, 6, COLOR_MARK_BREAKPOINT);
+	}
+	if(uMark & (TEXTMARK_CURRENT | TEXTMARK_CALLER))
+	{
+		pPainter->FillTriangle(iMarkX - 3, iMarkY - 4, iMarkX - 3, iMarkY + 4, iMarkX + 4, iMarkY,
+			(uMark & TEXTMARK_CURRENT) ? COLOR_MARK_CURRENT : COLOR_MARK_CALLER);
 	}
 	if(this->bLineNumbers)
 	{
@@ -1083,6 +1102,12 @@ void TextEditor::OnMouseDown(const MOUSEEVENT *pMouse)
 		return;
 	}
 	const TEXTPOS Pos = this->PositionAt(pMouse->iX, pMouse->iY);
+	if(this->bMarks && pMouse->iX <= MARKS_WIDTH && !this->MarkClicked.IsEmpty())
+	{
+		this->iClickedLine = Pos.iLine;
+		this->MarkClicked.Raise(this);
+		return;
+	}
 	this->MoveCursor(Pos, (pMouse->uModifiers & KEYMOD_SHIFT) != 0);
 	this->bDragging = true;
 }

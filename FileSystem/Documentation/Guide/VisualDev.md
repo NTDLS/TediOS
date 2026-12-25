@@ -1,6 +1,6 @@
 # Visual Dev
 
-Visual Dev writes, builds and runs applications for TediOS, in TediOS. It is in the menu *Tools*, and has two parts:
+Visual Dev writes, builds, runs and debugs applications for TediOS, in TediOS. It is in the menu *Tools*, and has two parts:
 
 | Part | What it is |
 |---|---|
@@ -15,6 +15,7 @@ Compiling C++ needs memory: give a virtual machine 1 GB or more.
 1. *File*, *New project...*, and choose *Application with windows*. It gets a directory with its name, normally in `C:\Projects`.
 2. F7 builds it. The messages are in *Build*, at the bottom.
 3. F5 builds what has changed and starts it. What it prints with `printf()` is in *Debug*.
+4. F9 sets a breakpoint in the line with the cursor. The next F5 stops there, see [Debugging](#debugging).
 
 After an error, F4 goes to its line. A double click on a message does that too. The lines with errors have a red mark at the left, and those with
 warnings a yellow one.
@@ -29,11 +30,16 @@ They are those of Visual C++ 6.0. F1 displays them.
 |---|---|
 | F7 | Build: compiles what has changed, and links |
 | Ctrl+F7 | Compiles only this file |
-| Ctrl+Break | Stops the build |
+| Ctrl+Break | Stops the build. While something is debugged: stops the application where it is |
 | F4, Shift+F4 | The next and previous error, or the next line that *Find in Files* found |
-| Ctrl+F5 | Execute: builds, and starts the application on its own |
-| F5 | Go: the same, but its text goes to *Debug*, with its exit code at the end |
-| Shift+F5 | Stops the application |
+| Ctrl+F5 | Execute: builds, and starts the application on its own, without the debugger |
+| F5 | Go: builds, and debugs the application. When it has stopped, it continues |
+| Shift+F5, Ctrl+Shift+F5 | Terminates the application. With Ctrl it is started again |
+| F9, Ctrl+Shift+F9 | Sets or removes a breakpoint, removes all of them |
+| F10, F11 | Step over a line, or into the function that it calls. When nothing runs, they start the application and stop at its first line |
+| Shift+F11 | Step out: until the function has returned |
+| Ctrl+F10 | Run to the cursor |
+| Shift+F9 | [QuickWatch](#values) |
 | Alt+F7 | The settings of the project |
 | Alt+0, Alt+2 | The project and the output. Again hides it |
 | Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S | A new file, open, save, save all |
@@ -55,7 +61,50 @@ They are those of Visual C++ 6.0. F1 displays them.
 
 Enter keeps the indentation, with a tab more after a `{`. A `}` gets the indentation of the line with its `{`.
 
-**There is no debugger.** F5 is only another way to run: no breakpoints, and no steps.
+## Debugging
+
+F5 starts the application with the debugger. A click at the left of a line, or F9, sets a breakpoint: a red circle. The application stops before it executes that
+line, and Visual Dev comes to the front with a yellow arrow at it. A breakpoint in a line without code moves to the next one that has some. They can be
+set and removed at any time, also while the application runs, and they stay with the project.
+
+An application also stops when it does something wrong, like writing to a pointer that is `NULL`, and when `abort()` is called or nothing catches an exception. Then
+the line that did it is there, with all values. Continuing terminates it.
+
+The steps go over functions without source, and over those of the C++ library: F11 on a line with `std::vector` goes to the next function of your own.
+
+At the right of the output, these are displayed while something is debugged:
+
+| Tab | What is in it |
+|---|---|
+| *Variables* | The parameters and variables of the function, and `this` |
+| *Watch* | Expressions of your own. Type one in the last row. Del removes one. They stay with the project |
+| *Call Stack* | The functions that called each other. A double click on one goes to its line, with a green arrow, and displays its variables |
+| *Threads* | All threads, and where they are. A double click displays the call stack of one |
+
+**Build with *Optimize* on *none* for debugging.** The projects of the templates have that. In an optimized application the steps jump, since its code is in another order, and
+variables that are only in registers often have no value. *Debug information* has to be on, which it is unless you turn it off.
+
+A console application runs in a window of its own, with its input and output. The text of an application with windows is in *Debug*.
+
+### Values
+
+A `+` opens what is in an object, an array, or what a pointer points to. A value that has changed since the last stop is red. A double click on a value changes it.
+
+Shift+F9 opens QuickWatch, with what is at the cursor, or what is selected. Recalculate, or Enter, displays the value of another expression, and *Add watch* keeps
+it. An expression has:
+
+| What | Example |
+|---|---|
+| Variables, members, elements | `pForm->Items[iItem].iWidth`, `*pNext`, `&Position` |
+| Names with a namespace or class | `Shapes::iCount`, `Color::Red` |
+| Calculations and comparisons | `(iEnd - iStart) / 2`, `pName == 0 && iCount > 5` |
+| Another type | `(Circle *)pShape`, `sizeof(Node)` |
+| Registers | `$rax`, `$rsp` |
+| How it is displayed, at the end | `uFlags,x` for hexadecimal, `pNumbers,10` for the first 10 things that a pointer points to |
+| A change, only in QuickWatch | `iCount = 5` |
+
+It can not call functions, so neither `Name.size()` nor operators of classes work. `std::string` and `std::vector` are displayed as what is in them, other classes of the C++
+library as they are inside.
 
 ## Building
 
@@ -66,7 +115,8 @@ Enter keeps the indentation, with a tab more after a `{`. A `}` gets the indenta
 
 ## The project pane
 
-The right button adds, renames and removes files and folders. **Removing a file only takes it out of the project**: it stays on the disk. Del does the same. The
+The right button adds, renames and removes files and folders. **Removing a file only takes it out of the project**: it stays on the disk. Del does the same.
+Renaming a file also renames it on the disk. Its tab stays open, with its breakpoints and what was not saved. The
 folders are only there: they are no directories. A file can be dragged to another one.
 
 ## The settings
@@ -134,7 +184,7 @@ The `.vdproj` file is JSON. Paths are from its directory, with `/`:
 | `compiler.standard` | `-std`, for C++ | `gnu++17` |
 | `compiler.optimize` | `none`, `speed` or `size` | `speed` |
 | `compiler.warnings` | `-Wall` | `true` |
-| `compiler.debug` | `-g1`: a message of the linker has the line | `true` |
+| `compiler.debug` | `-g`: information for the debugger. Also `-femit-class-debug-always` for C++, so that it knows what is in a `Form`, and `-g -F dwarf` for `nasm` | `true` |
 | `compiler.defines` | `NAME` or `NAME=value`. For `nasm` too | None |
 | `compiler.options`, `linker.options` | As they are typed. Not for `nasm` | None |
 | `linker.libraries`, `linker.directories` | `-l` and `-L` | None |
@@ -169,6 +219,7 @@ that is `$name$` in the `layout`, and `_name_` on the disk.
 |---|---|
 | `Project` | `Project`: reads and writes the `.vdproj` file. Both applications compile it |
 | `Compiler` | `ProjectBuilder`. It uses the classes of `Source\Apps\ApplicationBuilder` that run compilers and know what has changed |
-| `IDE` | `MainForm`, in four files, `CodeEditor`, `CodeHighlighter`, `OutputPane`, `ProjectPane`, and the dialogs |
+| `Debugger` | `Debugger`: breakpoints and steps, with [ProcessDebugger](../API/Debugging.md). `DebugFile` reads the debug information (DWARF 2 to 5) of an ELF file, and `ValueReader` calculates expressions |
+| `IDE` | `MainForm`, in five files, `CodeEditor`, `CodeHighlighter`, `OutputPane`, `DebugPane`, `ValueList`, `ProjectPane`, and the dialogs |
 
-Its settings and the list of recent projects are in `\AppData\VisualDev`. The tabs that were open are in the directory for the objects.
+Its settings and the list of recent projects are in `\AppData\VisualDev`. The tabs that were open, the breakpoints and the watches are in the directory for the objects.

@@ -72,6 +72,11 @@
 	ENTRY(MARK_ERROR,			"markError",			0xD02020)	/*Marks at the left of a line.*/ \
 	ENTRY(MARK_WARNING,			"markWarning",			0xE8A800) \
 	ENTRY(MARK_BOOKMARK,		"markBookmark",			0x2060D0) \
+	ENTRY(MARK_BREAKPOINT,		"markBreakpoint",		0xD02020)	/*Of a debugger, like the next ones.*/ \
+	ENTRY(MARK_CURRENT,			"markCurrent",			0xE8A800)	/*The line that is executed next.*/ \
+	ENTRY(MARK_CALLER,			"markCaller",			0x30A030)	/*The line with a call that has not returned.*/ \
+	ENTRY(STOPPED_LINE,			"stoppedLine",			0xFFF2A8)	/*Behind the text of those two lines.*/ \
+	ENTRY(CALLER_LINE,			"callerLine",			0xDDF3D8) \
 	ENTRY(SYNTAX_KEYWORD,		"syntaxKeyword",		0x0000D0)	/*Of source code, like the next ones.*/ \
 	ENTRY(SYNTAX_STRING,		"syntaxString",		0xA81818) \
 	ENTRY(SYNTAX_NUMBER,		"syntaxNumber",		0x007080) \

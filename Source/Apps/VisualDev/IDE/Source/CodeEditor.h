@@ -21,6 +21,7 @@ public:
 	void DeleteLine(void);
 	void ChangeCase(bool bUpper);		//Of the selection.
 	String WordAtCursor(void);			//The selection if it is in one line, or the word there.
+	String ExpressionAtCursor(void);	//Like WordAtCursor(), but with what is before a member: pForm->Items.
 	void ToggleBookmark(void);
 	bool GoToBookmark(bool bForward);	//Wraps. False if there is none.
 	bool IncludeAtCursor(String *pName, bool *pSystem);	//The file of an #include in this line. *pSystem: with "<".

@@ -76,6 +76,29 @@ void ProjectPane::SelectFile(uint uFolder, uint uFile)
 	}
 }
 
+void ProjectPane::SelectFolder(uint uFolder)
+{
+	this->SetSelectedNode(this->FolderNode(uFolder));
+}
+
+bool ProjectPane::FileNextTo(uint *pFile)
+{
+	TreeNode *pSelected = this->SelectedNode();
+	if(ItemOf(pSelected, NULL, NULL) != ITEM_FILE)
+	{
+		return false;
+	}
+	TreeNode *pOther = pSelected->Next();
+	for(TreeNode *pBefore = pSelected->Parent()->FirstChild(); !pOther && pBefore != pSelected; pBefore = pBefore->Next())
+	{
+		if(pBefore->Next() == pSelected)
+		{
+			pOther = pBefore;
+		}
+	}
+	return ItemOf(pOther, NULL, pFile) == ITEM_FILE;
+}
+
 typedef struct _tag_File_Place {
 	String Name;
 	uint uFile;

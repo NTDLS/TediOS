@@ -20,6 +20,7 @@ public:
 	bool ChangedOnDisk(void);						//By another application, since the last Load() or Save().
 	void Remember(void);							//As it is on the disk now: ChangedOnDisk() is false until the next change.
 	void SetUntitled(const char *sName);
+	void SetPath(const String &Path);				//Its file has another name now. What was not saved stays.
 
 	const String &Path(void) const { return this->sPath; }	//Empty when it was never saved.
 	const String &Name(void) const { return this->sName; }

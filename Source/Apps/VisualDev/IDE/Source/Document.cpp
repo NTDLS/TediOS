@@ -88,10 +88,8 @@ bool Document::Load(const char *sPath, String *pWhy)
 		*pWhy = sWhy;
 		return false;
 	}
-	this->sPath = sPath;
-	this->sName = Files::Name(this->sPath);
+	this->SetPath(sPath);
 	this->Remember();
-	this->Editor.SetHighlighter(HighlighterFor(this->sPath));
 	if(bAgain)
 	{
 		this->Editor.Select(Cursor, Cursor);
@@ -107,11 +105,16 @@ bool Document::Save(const char *sPath, String *pWhy)
 		*pWhy = sWhy;
 		return false;
 	}
-	this->sPath = sPath;
-	this->sName = Files::Name(this->sPath);
+	this->SetPath(sPath);
 	this->Remember();
-	this->Editor.SetHighlighter(HighlighterFor(this->sPath));
 	return true;
+}
+
+void Document::SetPath(const String &Path)
+{
+	this->sPath = Path;
+	this->sName = Files::Name(this->sPath);
+	this->Editor.SetHighlighter(HighlighterFor(this->sPath));
 }
 
 void Document::SetUntitled(const char *sName)

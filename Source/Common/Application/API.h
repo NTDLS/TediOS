@@ -37,6 +37,7 @@
 #include "API/Applications.h"
 #include "API/HostedConsole.h"
 #include "API/PipedProcess.h"
+#include "API/ProcessDebugger.h"
 #include "API/Clipboard.h"
 #include "API/Sound.h"
 #include "API/TextInput.h"

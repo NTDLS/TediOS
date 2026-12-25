@@ -18,7 +18,7 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `modelview [file]` | Displays 3D models, from OBJ files | Loading a [Mesh](../Libraries/Game3D.md#mesh), dragging it around |
 | `paint [file]` | Picture editor | Drawing in an `Image`, custom controls, undo |
 | `sqlstudio [file]` | [SQL Studio](#sqlstudio): SQLite databases | `DataGrid`, `SyntaxEditor`, `TabStrip`, `Splitter`, SQL in a thread that can be stopped |
-| `visualdev [file]` | [Visual Dev](VisualDev.md): writes, builds and runs applications | `ToolBar`, `TabStrip` with tabs that can be closed, a `SyntaxEditor` of its own, `PipedProcess` with a `Timer` |
+| `visualdev [file]` | [Visual Dev](VisualDev.md): writes, builds, runs and debugs applications | `ToolBar`, `TabStrip` with tabs that can be closed, a `SyntaxEditor` of its own, `PipedProcess` with a `Timer`, `TreeList` |
 | `cmd [command]` | The shell in a window | `ConsoleView` |
 | `calc` | Calculator for whole numbers | Many buttons with one handler, keys of the form |
 | `clock` | Clock with hands | A small custom control, a timer |

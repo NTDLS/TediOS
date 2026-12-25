@@ -58,6 +58,7 @@
 #include "LineChart.h"
 #include "ComboBox.h"
 #include "TreeView.h"
+#include "TreeList.h"
 #include "MainMenu.h"
 #include "StatusBar.h"
 #include "Panel.h"

@@ -213,11 +213,6 @@ bool MainMenu::HandleKey(const KEYPRESS *pKey)
 		return false;
 	}
 	const uint uModifiers = pKey->uModifiers & (KEYMOD_CTRL | KEYMOD_ALT | KEYMOD_SHIFT);
-	if(pKey->uKey == KEY_F10 && !uModifiers)
-	{
-		this->Open(0, true);
-		return true;
-	}
 	if(uModifiers == KEYMOD_ALT)
 	{
 		const char cLetter = MenuKeyLetter(pKey->uKey);
@@ -236,6 +231,11 @@ bool MainMenu::HandleKey(const KEYPRESS *pKey)
 		{
 			return true;
 		}
+	}
+	if(pKey->uKey == KEY_F10 && !uModifiers)
+	{
+		this->Open(0, true); //Unless the application has it as a shortcut.
+		return true;
 	}
 	return false;
 }

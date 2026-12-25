@@ -87,6 +87,8 @@ void TabStrip::SetTabText(int iIndex, const char *sText)
 	if(iIndex >= 0 && iIndex < this->iCount && strcmp(this->pTabs[iIndex].sText, sText) != 0)
 	{
 		snprintf(this->pTabs[iIndex].sText, TABSTRIP_TEXT_SIZE, "%s", sText);
+		this->ScrollTo(this->iScroll); //It has another width now.
+		this->ShowSelected();
 		this->Invalidate();
 	}
 }
@@ -305,7 +307,7 @@ bool TabStrip::OnMouseWheel(const MOUSEEVENT *pMouse)
 	{
 		return false;
 	}
-	this->ScrollTo(this->iScroll - pMouse->iWheel * SCROLL_STEP);
+	this->ScrollTo(this->iScroll + pMouse->iWheel * SCROLL_STEP);
 	return true;
 }
 

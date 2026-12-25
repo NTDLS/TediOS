@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			56
+#define SYSCALL_VERSION			57
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -368,6 +368,20 @@ enum SYSCALLNUMBER {
 								//	DRIVE_MAX_DATA bytes, for DRIVE_WRITE. False if the time ran out first, or the drive is gone.
 	SYS_DRIVE_ANSWER,			//(uint uId, const DRIVEANSWER *pIn, const void *pData) -> bool, in any order. False if nobody waits for it any more:
 								//	what DRIVE_OPEN has opened can be closed then.
+
+	//Debugging another process, see API/ProcessDebugger.h. The memory and registers only while it is stopped.
+	SYS_DEBUG_EXPECT,			//(const char *sPath) -> id, 0 if there are too many. The next process with this file, that this process or one that it
+								//	started starts, stops before its first instruction: DEBUGEVENT_STARTED.
+	SYS_DEBUG_WAIT,				//(uint uId, uint uTimeout, DEBUGEVENT *pOut) -> bool, the next thing that happens. Then all of its threads are stopped.
+	SYS_DEBUG_CONTINUE,			//(uint uId, const DEBUGCONTINUE *pIn) -> bool
+	SYS_DEBUG_BREAK,			//(uint uId) -> bool. Stops it: DEBUGEVENT_BREAK. False if it is stopped already, or did not start yet.
+	SYS_DEBUG_END,				//(uint uId, bool bKill) The process goes on by itself, or is terminated. That also happens when this process exits.
+	SYS_DEBUG_READ,				//(uint uId, uintptr_t uAddress, void *pOut, uint uBytes) -> bytes, less if not all of it is there. At most DEBUG_MAX_DATA.
+	SYS_DEBUG_WRITE,			//(uint uId, uintptr_t uAddress, const void *pIn, uint uBytes) -> bool. Also to code: other processes do not get the change.
+	SYS_DEBUG_GETREGISTERS,		//(uint uId, uint uThread, DEBUGREGISTERS *pOut) -> bool
+	SYS_DEBUG_SETREGISTERS,		//(uint uId, uint uThread, const DEBUGREGISTERS *pIn) -> bool. Not those of the FPU.
+	SYS_DEBUG_LISTTHREADS,		//(uint uId, DEBUGTHREAD *pOut, uint uMaxCount) -> count, also those that did not fit. The newest first.
+	SYS_DEBUG_LISTMODULES,		//(uint uId, DEBUGMODULE *pOut, uint uMaxCount) -> count, the application first, and then its libraries.
 
 	//System:
 	SYS_SHUTDOWN				//(bool bRestart) Returns at once. Every window is asked to close, so that changes can be saved, and after at most 15
@@ -1051,6 +1065,67 @@ typedef struct _tag_File_Info {
 	SYSFILETIME Created;
 	SYSFILETIME Modified;
 } SYSFILEINFO, *LPSYSFILEINFO;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Debugging, SYS_DEBUG_*.
+
+#define DEBUG_MAX_DATA			65536u
+#define DEBUG_MAX_REASON		80
+#define DEBUG_REGISTERS			16		//In the order that debug information has: rax, rdx, rcx, rbx, rsi, rdi, rbp, rsp, r8 to r15.
+#define DEBUG_REGISTER_RBP		6
+#define DEBUG_REGISTER_RSP		7
+
+enum DEBUGEVENTTYPE {
+	DEBUGEVENT_STARTED = 1,		//Nothing of it was executed yet. uAddress is where it starts.
+	DEBUGEVENT_BREAKPOINT,		//An int 3 (0xCC) at uAddress. The thread is behind it.
+	DEBUGEVENT_STEP,			//The step is done. uPrevious is the address of its last instruction.
+	DEBUGEVENT_CRASH,			//It has made an error, sReason. When it goes on, it is terminated.
+	DEBUGEVENT_BREAK,			//SYS_DEBUG_BREAK. uThread is its first thread.
+	DEBUGEVENT_EXITED			//uResult and iExitCode. There is nothing left of it.
+};
+
+typedef struct _tag_Debug_Event {
+	uint uType;					//DEBUGEVENT_*
+	uint uThread;
+	ui64 uAddress;
+	ui64 uPrevious;
+	bool bMemory;				//It has crashed because it tried to use uMemory,
+	bool bWrite;				//	and that was to write to it.
+	ui64 uMemory;
+	char sReason[DEBUG_MAX_REASON];
+	uint uResult;				//PROCESSRESULT
+	int iExitCode;
+} DEBUGEVENT;
+
+#define DEBUGCONTINUE_STEP		0x01	//uThread stops after one instruction, or after the first one that is not from uFrom to before uTo.
+#define DEBUGCONTINUE_ONLY		0x02	//Only uThread goes on, all others stay where they are.
+
+typedef struct _tag_Debug_Continue {
+	uint uThread;
+	uint uFlags;				//DEBUGCONTINUE_*
+	ui64 uFrom;					//The same as uTo for one instruction.
+	ui64 uTo;
+} DEBUGCONTINUE;
+
+typedef struct _tag_Debug_Registers {
+	ui64 uGeneral[DEBUG_REGISTERS];
+	ui64 uAddress;				//rip
+	ui64 uFlags;
+	byte Xmm[16][16];
+} DEBUGREGISTERS;
+
+typedef struct _tag_Debug_Thread {
+	uint uId;
+	ui64 uAddress;
+	bool bInSystemCall;			//It waits in the kernel, and stops when it comes back.
+} DEBUGTHREAD;
+
+typedef struct _tag_Debug_Module {
+	char sName[LIBRARY_NAME_SIZE];	//Empty for the application.
+	ui64 uAddress;				//What must be added to an address in its file. 0 for the application, which is linked for its place.
+	ui64 uStart;				//Its memory.
+	ui64 uBytes;
+} DEBUGMODULE;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //What SYS_DRIVE_NEXT asks for. The kernel has checked the paths: they have no letter, start with "\", and have no "." or "..", empty names or another

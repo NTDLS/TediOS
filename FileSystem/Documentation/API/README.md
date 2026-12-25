@@ -30,6 +30,7 @@ Every application gets this library. Nothing has to be named in its `Build.bat`.
 | [Graphics](Graphics.md) | `Graphics`: the whole screen |
 | [Desktop and windows](Desktop.md) | `Desktop`, `Window`, `HostedConsole` |
 | [Text and numbers](Text.md) | What a standard library would have |
+| [Debugging](Debugging.md) | `ProcessDebugger`: stops another process, and looks at its memory and registers |
 | [System calls](SystemCalls.md) | The contract with the kernel, with every structure |
 
 ## How it is made

@@ -354,7 +354,25 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 | 132 | `SYS_REBOOT` | `()` At once, without asking the windows. Does not return. |
 | 133 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
 | 134 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
-| 172 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every window is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
+| 183 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every window is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
+
+### Debugging
+
+[ProcessDebugger](Debugging.md) has a function for each. All but `SYS_DEBUG_WAIT` and `SYS_DEBUG_BREAK` need a process that is stopped.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 172 | `SYS_DEBUG_EXPECT` | `(const char *sPath)` The next process with this file, which this process or one that it started starts, stops before its first instruction: `DEBUGEVENT_STARTED`. Result: an id, 0 if there are 16 already. |
+| 173 | `SYS_DEBUG_WAIT` | `(uint uId, uint uTimeout, DEBUGEVENT *pOut)` The next thing that happens. Then all threads of the process are stopped. `false` if the time was up. |
+| 174 | `SYS_DEBUG_CONTINUE` | `(uint uId, const DEBUGCONTINUE *pIn)` Until the next breakpoint, or one step. |
+| 175 | `SYS_DEBUG_BREAK` | `(uint uId)` Stops it: `DEBUGEVENT_BREAK`. `false` if it is stopped already, or did not start yet. |
+| 176 | `SYS_DEBUG_END` | `(uint uId, bool bKill)` The process goes on by itself, or is terminated. It is also terminated when the process that debugs it exits. |
+| 177 | `SYS_DEBUG_READ` | `(uint uId, uintptr_t uAddress, void *pOut, uint uBytes)` Result: how many bytes, less if not all of it is there. At most `DEBUG_MAX_DATA` (64 KB). |
+| 178 | `SYS_DEBUG_WRITE` | `(uint uId, uintptr_t uAddress, const void *pIn, uint uBytes)` Also to code. Other processes with the same application do not get the change. |
+| 179 | `SYS_DEBUG_GETREGISTERS` | `(uint uId, uint uThread, DEBUGREGISTERS *pOut)` |
+| 180 | `SYS_DEBUG_SETREGISTERS` | `(uint uId, uint uThread, const DEBUGREGISTERS *pIn)` Not those of the FPU. |
+| 181 | `SYS_DEBUG_LISTTHREADS` | `(uint uId, DEBUGTHREAD *pOut, uint uMaxCount)` Result: how many there are, also those that did not fit. The newest is first. |
+| 182 | `SYS_DEBUG_LISTMODULES` | `(uint uId, DEBUGMODULE *pOut, uint uMaxCount)` The application, and then its libraries. |
 
 ## Applications and libraries
 
@@ -390,6 +408,7 @@ They are on the page of the part that uses them:
 | `DRIVEREQUEST`, `DRIVEANSWER`, `DRIVE_*` | [A disk of your own](DriveServer.md) |
 | `SYSIOCACHESETTINGS`, `SYSIOCACHEINFO`, `IOCACHE_*` | [The write cache](../Kernel/DiskCache.md) |
 | `PROCESSINFO`, `PROCESSRESULT`, `PROCESSSTATE`, `APPLICATION_MAX_*`, `ENV_MAX_*` | [Processes](Applications.md) |
+| `DEBUGEVENT`, `DEBUGCONTINUE`, `DEBUGREGISTERS`, `DEBUGTHREAD`, `DEBUGMODULE`, `DEBUG_*` | [Debugging](Debugging.md) |
 | `SYSMEMORYINFO` | [Memory and system](System.md) |
 | `SystemTime`, `SystemDate` | [Time](Time.md) |
 | `SYSNETINFO`, `SYSNETPEER`, `NET_*` | [Network](Network.md) |

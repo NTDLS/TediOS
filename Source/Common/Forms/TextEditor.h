@@ -29,6 +29,9 @@
 #define TEXTMARK_BOOKMARK		0x0001	//Blue.
 #define TEXTMARK_ERROR			0x0002	//Red.
 #define TEXTMARK_WARNING		0x0004	//Yellow.
+#define TEXTMARK_BREAKPOINT		0x0008	//A red circle.
+#define TEXTMARK_CURRENT		0x0010	//A yellow arrow, and the line has a color too: where a debugger has stopped.
+#define TEXTMARK_CALLER			0x0020	//The same in green: a call that has not returned.
 
 class TextEditor : public Control, public EditTarget {
 public:
@@ -48,6 +51,7 @@ public:
 	virtual void SelectAll(void);
 	char *SelectedText(int *pLength);					//With a zero at the end. Free it with free(). NULL without a selection or memory.
 	void GoToLine(int iLine);	//From 1, in the middle of the view.
+	bool IsLineVisible(int iLine) { return iLine > this->iTopLine && iLine <= this->iTopLine + this->iRows; }	//From 1.
 
 	bool CanUndo(void) { return this->Doc.CanUndo(); }
 	bool CanRedo(void) { return this->Doc.CanRedo(); }
@@ -77,6 +81,8 @@ public:
 	//Marks at the left of the lines, like bookmarks and errors: TEXTMARK_*, several can be added together. They move with their lines.
 	void SetMarks(bool bShow);
 	void SetMark(int iLine, uint uMark);		//From 0.
+	int ClickedLine(void) { return this->iClickedLine; }	//During MarkClicked.
+	EventHandler MarkClicked;	//A click at the left of a line, where the marks are. Without a handler it is one into the line.
 	uint Mark(int iLine) { return this->Doc.LineMark(iLine); }
 	void ClearMarks(uint uMarks);				//These, of all lines.
 	//One of System\Fonts. False if its characters do not all have the same width. NULL, as at first, is the font of the user if that one has
@@ -161,6 +167,7 @@ private:
 	bool bOverwrite;
 	bool bLineNumbers;
 	bool bMarks;
+	int iClickedLine;
 	bool bDragging;
 	EditMenu *pEditMenu;	//Made when it is needed.
 };
