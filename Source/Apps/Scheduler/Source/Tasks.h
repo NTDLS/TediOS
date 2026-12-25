@@ -23,16 +23,23 @@
 enum IFRUNNING { IFRUNNING_SKIP, IFRUNNING_START, IFRUNNING_RESTART };
 
 struct TASK {
+	TASK(void) : sArguments(NULL) { }
+	~TASK(void) { free(this->sArguments); }
+
 	char sName[TASK_NAME_SIZE];
 	char sCron[TASK_CRON_SIZE];
 	CronExpression Cron;
 	char sApplication[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
+	char *sArguments;					//Allocated.
 	char sDirectory[APPLICATION_MAX_PATH];	//"" for the one of the scheduler.
 	bool bEnabled;
 	IFRUNNING IfRunning;
 	uint uTimeout;						//Seconds until it is ended, 0 for never.
 	bool bAtStartup;					//It has to be started once, as soon as it can.
+
+private:
+	TASK(const TASK &);
+	TASK &operator=(const TASK &);
 };
 
 class TaskList {

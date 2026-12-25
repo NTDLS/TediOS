@@ -1,19 +1,19 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_REPOSITORY_H_
 #define _GIT_REPOSITORY_H_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     A repository: a directory with .git in it. This has everything that is about commits and does not change the files in the directory, that is
         in WorkTree.h.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "ObjectStore.h"
 #include "RefStore.h"
 #include "GitConfig.h"
 #include "FileList.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 class Commit {
 public:
@@ -78,7 +78,10 @@ public:
 
 	bool Find(void);						//The one that the current directory is in.
 	bool Open(const char *sRoot);
-	static bool Create(const char *sRoot, const char *sBranch);	//Makes .git in a directory that exists.
+	//Makes .git in a directory that exists. bBare: without files that somebody works on, the directory itself is what .git is otherwise. Others
+	//	can push to that, like one on a USB stick.
+	static bool Create(const char *sRoot, const char *sBranch, bool bBare);
+	bool IsBare(void) const { return this->bBare; }
 
 	const char *Root(void) const { return this->sRoot; }			//Like "C:\Work"
 	const char *GitDirectory(void) const { return this->sGit; }
@@ -108,7 +111,7 @@ public:
 
 	bool IsShallow(const OBJECTID *pId) const { return this->Shallow.Has(pId); }	//Its parents are not here on purpose.
 	const IdTable *ShallowCommits(void) const { return &this->Shallow; }
-	bool SaveShallow(const IdTable *pNew);
+	bool SaveShallow(const IdTable *pNew);	//Also for this object.
 
 	ObjectStore Objects;
 	RefStore Refs;
@@ -122,11 +125,12 @@ private:
 
 	char sRoot[APPLICATION_MAX_PATH];
 	char sGit[APPLICATION_MAX_PATH];
+	bool bBare;
 	IdTable Shallow;
 };
 
 //One entry of a tree. *pPosition starts at 0. False at the end, or after Fail() if it is damaged.
 bool NextTreeEntry(const ByteBuffer *pTree, size_t *pPosition, uint *pMode, const char **psName, OBJECTID *pId);
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

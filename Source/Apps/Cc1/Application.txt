@@ -1,0 +1,11 @@
+# The C compiler of GCC. gcc starts it, not a person. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+output Development\Compilers\gcc\x86_64-tedios\15
+
+sources ..\..\Common\Gcc\Original\gcc\c
+source ..\..\Common\Gcc\Original\gcc\main.cc
+source ..\..\Common\Gcc\Generated\cc1-checksum.cc
+
+cpp-option -DIN_GCC_FRONTEND
+
+# Of gcc.
+exclude ..\..\Common\Gcc\Original\gcc\c\gccspec.cc

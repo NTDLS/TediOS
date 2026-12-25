@@ -74,6 +74,7 @@ bool SimpleFileSystem::Initialize(BootStatusMsg bootStatusMsg)
 	this->pMove = NULL;
 	memset(this->Cache, 0, sizeof(this->Cache));
 	this->uCacheUses = 0;
+	this->pNames = (SFSKNOWNNAME *)calloc(SFS_KNOWN_NAMES, sizeof(SFSKNOWNNAME));
 
 	this->pData = (byte *) calloc(SFS_MAX_BLOCK_SIZE, 1);
 	if(!this->pData)
@@ -524,7 +525,7 @@ bool SimpleFileSystem::DeviceWrite(SFSENUMDISK *pDisk, uint uSector, uint uCount
 		: ATA->WriteSectors(pDisk->uChannel, pDisk->uDisk, uSector, uCount, pIn);
 }
 
-//From the write cache when it has all of it. Otherwise from the disk, with what the cache has that the disk may not have yet.
+//From the cache when it has all of it. Otherwise from the disk, with what the cache has that the disk may not have yet.
 bool SimpleFileSystem::ReadSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount, void *pOut)
 {
 	if(pDisk->pMemory)
@@ -542,13 +543,17 @@ bool SimpleFileSystem::ReadSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount
 	if(bRead)
 	{
 		IOCache->ReadOver(pDisk, uSector, uCount, pOut);
+		if(IOCache->IsCached(pDisk) && uCount * SECTOR_SIZE < IOCACHE_DIRECT_BYTES)
+		{
+			IOCache->Keep(pDisk, uSector, uCount, pOut);
+		}
 	}
 	return bRead;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//To the write cache, see DiskCache.h. Large writes, and disks that it does not cache, go to the disk at once.
+//To the cache, see DiskCache.h. Large writes, and disks that it does not cache, go to the disk at once.
 bool SimpleFileSystem::WriteSectors(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn)
 {
 	pDisk->uChanges++;
@@ -1048,6 +1053,7 @@ void SimpleFileSystem::UpdateCache(SFSENUMDISK *pDisk, uint uSector, uint uCount
 
 void SimpleFileSystem::ForgetDisk(SFSENUMDISK *pDisk)
 {
+	this->ForgetNames(pDisk);
 	for(uint uIndex = 0; uIndex < SFS_CACHE_BLOCKS; uIndex++)
 	{
 		if(this->Cache[uIndex].pDisk == pDisk)
@@ -1414,10 +1420,63 @@ void SimpleFileSystem::BuildEntry(INDEXENTRY *pEntry, const char *sName, ushort 
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The place for a name.
+SFSKNOWNNAME *SimpleFileSystem::KnownName(SFSENUMDISK *pDisk, uint uDirectory, const char *sName)
+{
+	uint uHash = uDirectory * 2654435761u + (uint)(pDisk - this->Disks);
+	for(; *sName; sName++)
+	{
+		uHash = (uHash ^ (byte)ToUpper(*sName)) * 16777619u;
+	}
+	return this->pNames ? &this->pNames[(uHash ^ (uHash >> 16)) & (SFS_KNOWN_NAMES - 1)] : NULL;
+}
+
+bool SimpleFileSystem::IsKnown(const SFSKNOWNNAME *pKnown, SFSENUMDISK *pDisk, uint uDirectory, const char *sName)
+{
+	return pKnown && pKnown->pDisk == pDisk && pKnown->uDirectory == uDirectory && strnicmp(pKnown->sName, sName, FILE_MAX_NAME) == 0;
+}
+
+//When blocks of directories can be somewhere else, or belong to another one.
+void SimpleFileSystem::ForgetNames(SFSENUMDISK *pDisk)
+{
+	for(uint uName = 0; this->pNames && uName < SFS_KNOWN_NAMES; uName++)
+	{
+		if(this->pNames[uName].pDisk == pDisk)
+		{
+			this->pNames[uName].pDisk = NULL;
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //uDirectory is the first block of the directory.
 bool SimpleFileSystem::FindEntry(SFSENUMDISK *pDisk, uint uDirectory, const char *sName, SFSLOCATION *pLocation, INDEXENTRY *pOut)
 {
 	const uint uEntriesPerBlock = pDisk->SB.uBlockSize / sizeof(INDEXENTRY);
+
+	SFSKNOWNNAME *pKnown = this->KnownName(pDisk, uDirectory, sName);
+	if(this->IsKnown(pKnown, pDisk, uDirectory, sName))
+	{
+		if(!pKnown->Location.uBlock)
+		{
+			return this->Fail(SFSERROR_NOT_FOUND);
+		}
+		//It can have been deleted or renamed since.
+		if(!this->ReadEntry(pDisk, &pKnown->Location, pOut))
+		{
+			return false;
+		}
+		if((pOut->uAttributes & FILEATTRIB_USED) && strnicmp(pOut->sName, sName, FILE_MAX_NAME) == 0)
+		{
+			*pLocation = pKnown->Location;
+			return true;
+		}
+	}
+	if(pKnown)
+	{
+		pKnown->pDisk = NULL; //Until it is known where it is.
+	}
 
 	uint uBlock = uDirectory;
 	for(uint uCount = 0; uBlock != SFSMAP_END; uCount++)
@@ -1440,6 +1499,13 @@ bool SimpleFileSystem::FindEntry(SFSENUMDISK *pDisk, uint uDirectory, const char
 				pLocation->uBlock = uBlock;
 				pLocation->uIndex = uIndex;
 				memcpy(pOut, &pEntries[uIndex], sizeof(INDEXENTRY));
+				if(pKnown)
+				{
+					pKnown->pDisk = pDisk;
+					pKnown->uDirectory = uDirectory;
+					pKnown->Location = *pLocation;
+					strcpy(pKnown->sName, sName);
+				}
 				return true;
 			}
 		}
@@ -1450,6 +1516,13 @@ bool SimpleFileSystem::FindEntry(SFSENUMDISK *pDisk, uint uDirectory, const char
 		}
 	}
 
+	if(pKnown)
+	{
+		pKnown->pDisk = pDisk;
+		pKnown->uDirectory = uDirectory;
+		pKnown->Location.uBlock = 0;
+		strcpy(pKnown->sName, sName);
+	}
 	return this->Fail(SFSERROR_NOT_FOUND);
 }
 
@@ -1457,6 +1530,11 @@ bool SimpleFileSystem::FindEntry(SFSENUMDISK *pDisk, uint uDirectory, const char
 //Adds an entry to a directory. Uses a free entry if there is one, otherwise the directory gets another block.
 bool SimpleFileSystem::AddEntry(SFSENUMDISK *pDisk, uint uDirectory, const INDEXENTRY *pEntry, SFSLOCATION *pLocation)
 {
+	SFSKNOWNNAME *pKnown = this->KnownName(pDisk, uDirectory, pEntry->sName);
+	if(pKnown)
+	{
+		pKnown->pDisk = NULL; //It was known as not there.
+	}
 	const uint uEntriesPerBlock = pDisk->SB.uBlockSize / sizeof(INDEXENTRY);
 
 	uint uLastBlock = uDirectory;
@@ -1857,6 +1935,7 @@ bool SimpleFileSystem::DeleteDirectory(const char *sPath)
 	}
 
 	const uint uFirstBlock = Entry.uFirstBlock;
+	this->ForgetNames(pDisk); //Another directory can get its blocks.
 	memset(&Entry, 0, sizeof(Entry));
 	return this->WriteEntry(pDisk, &Location, &Entry) && this->FreeChain(pDisk, uFirstBlock);
 }

@@ -24,9 +24,12 @@
 extern "C" int ApplicationMain(void)
 {
 	//The port, then the password.
-	char sArguments[128];
-	strncpy(sArguments, GetArguments(), sizeof(sArguments) - 1);
-	sArguments[sizeof(sArguments) - 1] = '\0';
+	char *sArguments = DuplicateText(GetArguments());
+	if(!sArguments)
+	{
+		printf("There is not enough memory.\n");
+		return 1;
+	}
 	char *sPassword = sArguments;
 	while(*sPassword && *sPassword != ' ')
 	{

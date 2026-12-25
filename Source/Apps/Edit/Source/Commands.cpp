@@ -123,7 +123,7 @@ void Editor::OpenMenu(int iMenu)
 				case CMD_REDO:			bEnabled[iItem] = this->Doc.CanRedo(); break;
 				case CMD_CUT:
 				case CMD_COPY:			bEnabled[iItem] = this->HasSelection(); break;
-				case CMD_PASTE:			bEnabled[iItem] = this->pClipboard != NULL; break;
+				case CMD_PASTE:			bEnabled[iItem] = Clipboard::HasText(); break;
 				case CMD_FINDNEXT:		bEnabled[iItem] = this->sFind[0] != '\0'; break;
 				case CMD_LINENUMBERS:
 					sItems[iItem] = this->bLineNumbers ? "Hide line numbers\tCtrl+L" : "Display line numbers\tCtrl+L";
@@ -172,7 +172,7 @@ void Editor::ShowContextMenu(int iX, int iY)
 {
 	static const char *sItems[] = { "Cut\tCtrl+X", "Copy\tCtrl+C", "Paste\tCtrl+V", "-", "Select all\tCtrl+A" };
 	static const EDITCOMMAND Commands[] = { CMD_CUT, CMD_COPY, CMD_PASTE, CMD_NONE, CMD_SELECTALL };
-	const bool bEnabled[] = { this->HasSelection(), this->HasSelection(), this->pClipboard != NULL, true, true };
+	const bool bEnabled[] = { this->HasSelection(), this->HasSelection(), Clipboard::HasText(), true, true };
 
 	const int iChoice = this->UI.Menu(iX, iY, sItems, bEnabled, 5);
 	this->bDirty = true;
@@ -577,7 +577,7 @@ bool Editor::SaveAs(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The clipboard, only inside Edit.
+//The clipboard, which all applications share.
 
 void Editor::Copy(void)
 {
@@ -597,19 +597,20 @@ void Editor::Copy(void)
 		return;
 	}
 
-	if(this->pClipboard)
+	if(!Clipboard::SetText(pText, iLength))
 	{
-		free(this->pClipboard);
+		this->OutOfMemory();
 	}
-	this->pClipboard = pText;
-	this->iClipboardLength = iLength;
+	free(pText);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Editor::Paste(void)
 {
-	if(!this->pClipboard)
+	uint uLength;
+	char *pText = Clipboard::GetText(&uLength);
+	if(!pText)
 	{
 		return;
 	}
@@ -617,11 +618,14 @@ void Editor::Paste(void)
 	this->Doc.BeginGroup();
 	if(!this->DeleteSelection())
 	{
+		free(pText);
 		return;
 	}
 
 	TEXTPOS End;
-	if(!this->Doc.Insert(this->Cursor, this->pClipboard, this->iClipboardLength, &End))
+	const bool bInserted = this->Doc.Insert(this->Cursor, pText, uLength, &End);
+	free(pText);
+	if(!bInserted)
 	{
 		this->OutOfMemory();
 		return;

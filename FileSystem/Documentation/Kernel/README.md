@@ -10,8 +10,9 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | [Libraries](Libraries.md) | The files of applications and libraries, and how processes share libraries |
 | [Scheduler](Scheduler-Design.md) | Threads, processes, waiting, and several CPUs |
 | [Kernel on every CPU](Multi-CPU-Kernel-Design.md) | Design: locks, the big kernel lock, and spreading the interrupts |
+| [A compiler in TediOS](Compiler-Design.md) | Design, not built yet: GCC inside of TediOS |
 | [Simple File System](SFS-Format.md) | The format of the disks |
-| [Write cache](DiskCache.md) | What is written to the disks waits in memory, `System\IOCache.yaml`, and syncing |
+| [Disk cache](DiskCache.md) | What is read from the disks stays in memory, what is written waits there, `System\IOCache.yaml`, and syncing |
 | [Networking](Networking.md) | The network cards and TCP/IP |
 | [USB](USB.md) | Keyboards, mice, hubs and disks on USB |
 | [Hyper-V and shutting down](HyperV.md) | The disks, keyboard, mouse, network adapter, heartbeat and shutdown of Hyper-V, and the power button |
@@ -26,7 +27,8 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | | `Entry.cpp` | `main()`: starts all parts |
 | | `Scheduler`, `Smp`, `ApStart.asm` | Threads and waiting, and the other CPUs |
 | | `Loader` | Loads and runs applications: processes and their threads |
-| | `Libraries` | Reads the files of applications and libraries, and keeps the libraries that processes share |
+| | `ElfImage` | Reads the files of applications and libraries, and puts the addresses in them |
+| | `Libraries` | Keeps the libraries that processes share |
 | | `Pipes` | The text of a process, for the process that started it |
 | | `Random` | [Random numbers](../API/System.md#random-numbers) that nobody can guess |
 | | `SysCall` | Every system call |
@@ -46,7 +48,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | | `SerialPort` | COM1 and COM2, and the log |
 | | `IDE`, `AHCI`, `ATADisks`, `CDDrive`, `BiosDisks`, `PCI` | Disks |
 | `FileSystems` | `SimpleFileSystem`, `CDFileSystem`, `FileManager` | Disks of TediOS, CDs, and the one that picks between them by the letter |
-| | `DiskCache` | The [write cache](DiskCache.md) under the file system |
+| | `DiskCache` | The [cache](DiskCache.md) under the file system |
 | `USB` | `USB`, `Hub`, `UsbInput`, `UsbDisks`, and a file for each kind of controller | See [USB](USB.md) |
 | `HyperV` | `VMBus`, `Integration`, `SyntheticDisks`, `SyntheticKeyboard`, `SyntheticMouse`, `SyntheticNetwork`, `SyntheticVideo` | See [Hyper-V](HyperV.md) |
 | `VirtualBox` | `VirtualMouse` | See [VirtualBox](VirtualBox.md) |
@@ -152,7 +154,7 @@ memory is used again.
 | `COMMAND_TIMEOUT`, `COMMAND_TRIES` | `Drivers/AHCI.cpp` | 10000, 3 | The same for one command of a SATA drive in milliseconds, and how often a disk command is tried |
 | `AHCI_CONTROLLERS`, `AHCI_PORTS` | `Drivers/AHCI.cpp` | 4, 32 | SATA controllers, and the drives on all of them |
 | `SFS_CACHE_BLOCKS` | `FileSystems/SimpleFileSystem.h` | 32 | Blocks of directories and of the map that stay in memory |
-| `IOCACHE_DIRECT_BYTES`, `IOCACHE_RUN_SECTORS` | `FileSystems/DiskCache.h` | 256 KB, 256 | Writes that skip the [write cache](DiskCache.md), and the most it writes at once |
+| `IOCACHE_DIRECT_BYTES`, `IOCACHE_RUN_SECTORS` | `FileSystems/DiskCache.h` | 256 KB, 256 | Reads and writes that skip the [cache](DiskCache.md), and the most it writes at once |
 | `BIOSDISK_MAX_DISKS` | `Drivers/BiosDisks.h` | 8 | Disks that are used through the BIOS |
 | `CACHE_LINES`, `LINE_SECTORS` | `Drivers/BiosDisks.cpp` | 64, 16 | Their cache: 512 KB |
 

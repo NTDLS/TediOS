@@ -503,6 +503,10 @@ void TextConsole::Detach(void)
 void TextConsole::Attach(void)
 {
 	MutexGuard Guard(&this->Lock);
+	if(this->uScreenWidth)
+	{
+		return;
+	}
 	if(!this->bAttached)
 	{
 		if(!Efi::Info())
@@ -633,11 +637,29 @@ bool TextConsole::SetSize(uint uWidth, uint uHeight)
 	{
 		return false;
 	}
+	if(!this->uScreenWidth)
+	{
+		this->uScreenWidth = this->uWidth;
+		this->uScreenHeight = this->uHeight;
+	}
 	this->uWidth = uWidth;
 	this->uHeight = uHeight;
 	this->uPageBytes = uWidth * uHeight * sizeof(ushort);
 	this->Clear();
 	return true;
+}
+
+void TextConsole::UseScreenSize(void)
+{
+	MutexGuard Guard(&this->Lock);
+	if(this->uScreenWidth)
+	{
+		this->uWidth = this->uScreenWidth;
+		this->uHeight = this->uScreenHeight;
+		this->uPageBytes = this->uWidth * this->uHeight * sizeof(ushort);
+		this->uScreenWidth = 0;
+		this->Clear();
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

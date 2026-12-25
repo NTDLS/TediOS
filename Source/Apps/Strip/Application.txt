@@ -1,0 +1,18 @@
+# See Tools/ApplicationBuilder/SourcesFile.cs for what can be here, and Common/Binutils/README.txt for where the files are from.
+source ..\..\Common\Binutils\Original\binutils\bucomm.c
+source ..\..\Common\Binutils\Original\binutils\debug.c
+source ..\..\Common\Binutils\Original\binutils\filemode.c
+source ..\..\Common\Binutils\Original\binutils\is-strip.c
+source ..\..\Common\Binutils\Original\binutils\rdcoff.c
+source ..\..\Common\Binutils\Original\binutils\rddbg.c
+source ..\..\Common\Binutils\Original\binutils\rename.c
+source ..\..\Common\Binutils\Original\binutils\stabs.c
+source ..\..\Common\Binutils\Original\binutils\version.c
+source ..\..\Common\Binutils\Original\binutils\wrstabs.c
+
+include ..\..\Common\Binutils\Config\binutils
+include ..\..\Common\Binutils\Original\binutils
+
+define HAVE_CONFIG_H
+define LOCALEDIR="/System"
+define bin_dummy_emulation=bin_vanilla_emulation

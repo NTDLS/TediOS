@@ -4,7 +4,7 @@
 and do not need this page. [How it works](../Forms/Design.md) explains the design.
 
 A desktop is a console in graphics mode with the windows of several applications. An application is on the desktop of the application that started it.
-One that was started elsewhere, like by a service from `Startup.sh`, can get on it with `Desktop::Join()`. Forms applications do that by themselves.
+One that was started elsewhere, like by a service from `Startup.bat`, can get on it with `Desktop::Join()`. Forms applications do that by themselves.
 The kernel keeps the windows, puts them on the screen, and sends the events. The application draws its own windows, all of them.
 
 ## Example
@@ -141,7 +141,7 @@ The options are a `SYSCONSOLESTART`. A member that is 0 keeps the normal value:
 
 | Member of `SYSCONSOLESTART` | Meaning |
 |---|---|
-| `uWidth`, `uHeight` | The size of the console, with at most `CONSOLE_MAX_CELLS` (7920) characters. It can not change later |
+| `uWidth`, `uHeight` | The size of the console, with at most `CONSOLE_MAX_CELLS` (7920) characters. It can not change later. Without it, the console is as large as the first one |
 | `bTextOnly` | Applications on it can not use graphics, and the host gets no `WINDOWEVENT_CONSOLE`: use `WaitForChange()`. `sshserv` does this |
 
 | Member of `SYSCONSOLEINFO` | Meaning |

@@ -138,13 +138,14 @@ bool TaskRunner::Run(const TASK *pTask)
 	pFree->pRunner = this;
 	strcpy(pFree->sName, pTask->sName);
 	strcpy(pFree->sPath, sPath);
-	strcpy(pFree->sArguments, pTask->sArguments);
+	pFree->sArguments = DuplicateText(pTask->sArguments);
 	strcpy(pFree->sDirectory, pTask->sDirectory);
 	pFree->uTimeout = pTask->uTimeout;
 	pFree->uProcess = 0;
 	pFree->State = STATE_RUNNING;
-	if(!CreateThread(RunThread, pFree, &pFree->uThread))
+	if(!pFree->sArguments || !CreateThread(RunThread, pFree, &pFree->uThread))
 	{
+		free(pFree->sArguments);
 		pFree->State = STATE_FREE;
 		snprintf(sLine, sizeof(sLine), "%s: there is not enough memory", pTask->sName);
 		this->Write(sLine);
@@ -156,6 +157,7 @@ int TaskRunner::RunThread(void *pArgument)
 {
 	RUN *pRun = (RUN *)pArgument;
 	pRun->pRunner->RunAndWait(pRun);
+	free(pRun->sArguments);
 	pRun->State = STATE_DONE;
 	return 0;
 }

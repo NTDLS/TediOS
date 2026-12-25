@@ -5,7 +5,7 @@
 /*
     Starts and ends processes in every way there is, from many threads at once, and checks what comes back:
         ProcStress [seconds] [threads] [nowindows]      20 seconds and 8 threads if they are not given.
-    It covers running, starting, killing and crashing processes, pipes, hosted consoles, CTRL+C, threads, the environment and the current
+    It covers running, starting, arguments, killing and crashing processes, pipes, hosted consoles, CTRL+C, threads, the environment and the current
         directory, and on a desktop also windows, unless there is "nowindows": those take the keys, also CTRL+C. At the end, no process and no memory may be left over.
     The processes it starts are itself, with "child" and what to do as the arguments.
 */
@@ -24,6 +24,7 @@
 #define CTRLC_EXIT_CODE		77
 #define MAX_LISTED			256
 #define PIPE_LINES			400
+#define MAX_WORDS			10		//In the arguments of a process.
 #define OWN_HEAP			(16 * 1024 * 1024)
 #define MAX_LEAK			(256 * 1024) //Of the memory of the system: other processes and the network also use some.
 
@@ -123,6 +124,38 @@ static int WindowThread(void *pArgument)
 	return 0;
 }
 
+//One of the words that TestArguments() gives to a process. Both sides make it from the same seed. It has spaces and quotes, and can be empty.
+static char *MakeWord(uint *pSeed)
+{
+	static const char sLetters[] = "ab \"\\\t%|>/x";
+	const uint uKind = Random(pSeed) % 16;
+	const uint uLength = Random(pSeed) % (uKind == 0 ? 60000 : uKind < 4 ? 1200 : 12);
+	char *sWord = (char *)malloc(uLength + 1);
+	for(uint uChar = 0; sWord && uChar <= uLength; uChar++)
+	{
+		sWord[uChar] = (uChar < uLength) ? sLetters[Random(pSeed) % (sizeof(sLetters) - 1)] : '\0';
+	}
+	return sWord;
+}
+
+//Checks its arguments: a seed, and then MAX_WORDS words. Returns 0, or the number of the first wrong one.
+static int CheckWords(uint uSeed, const char *sArguments)
+{
+	for(uint uWord = 1; uWord <= MAX_WORDS; uWord++)
+	{
+		char *sExpected = MakeWord(&uSeed);
+		char *sGot = TakeArgument(&sArguments);
+		const bool bSame = sExpected && sGot && strcmp(sExpected, sGot) == 0;
+		free(sExpected);
+		free(sGot);
+		if(!bSame)
+		{
+			return (int)uWord;
+		}
+	}
+	return *sArguments ? (int)MAX_WORDS + 1 : 0;
+}
+
 static int Child(const char *sArguments)
 {
 	char sWhat[32], sNumber[32];
@@ -130,6 +163,10 @@ static int Child(const char *sArguments)
 	(void)NextArgument(&sArguments, sWhat, sizeof(sWhat));
 	const uint uNumber = NextArgument(&sArguments, sNumber, sizeof(sNumber)) ? (uint)atoi(sNumber) : 0;
 
+	if(!strcmp(sWhat, "words"))
+	{
+		return CheckWords(uNumber, sArguments);
+	}
 	if(!strcmp(sWhat, "exit"))
 	{
 		return (int)uNumber;
@@ -141,6 +178,29 @@ static int Child(const char *sArguments)
 			printf("Line %08u of the process.\n", uLine);
 		}
 		return (int)uNumber;
+	}
+	if(!strcmp(sWhat, "input")) //Checks its input, or only the first uNumber bytes, and returns what is left of the count.
+	{
+		byte Part[1000];
+		uint uDone = 0;
+		uint uGot;
+		while((!uNumber || uDone < uNumber) && (uGot = GetPipeInput(Part, 1 + uDone % sizeof(Part))) != 0)
+		{
+			for(uint uByte = 0; uByte < uGot; uByte++, uDone++)
+			{
+				if(Part[uByte] != (byte)(uDone * 7 + uDone / 256))
+				{
+					return -1;
+				}
+			}
+		}
+		return (int)(uDone % 100000);
+	}
+	if(!strcmp(sWhat, "inherit")) //The application that this one runs reads the input.
+	{
+		int iExitCode = -2;
+		(void)RunApplication(gPath, "child input", &iExitCode);
+		return iExitCode;
 	}
 	if(!strcmp(sWhat, "sleep")) //Until CTRL+C.
 	{
@@ -178,7 +238,9 @@ static int Child(const char *sArguments)
 	}
 	if(!strcmp(sWhat, "crash"))
 	{
-		switch(uNumber % 4)
+		static char Large[100000];
+		memset(Large, 'x', sizeof(Large) - 1);
+		switch(uNumber % 6)
 		{
 			case 0:
 				*(volatile uint *)16 = 1;
@@ -188,6 +250,12 @@ static int Child(const char *sArguments)
 				break;
 			case 2:
 				GetRandomBytes((void *)(PROCESS_HEAP_LIMIT - 4096), 64);
+				break;
+			case 3: //The kernel has a copy of the arguments, and then the path is not there.
+				(void)RunApplication((const char *)0x1000, Large);
+				break;
+			case 4: //Arguments that end where the memory ends.
+				(void)RunApplication(gPath, (const char *)0x1000);
 				break;
 			default:
 				Abort("This is a test");
@@ -253,6 +321,37 @@ static bool TestRun(uint uRandom)
 		return Fail("run, result", PROCESS_EXITED, uResult);
 	}
 	return iExitCode == (int)(uRandom % 1000) || Fail("run, exit code", uRandom % 1000, (uint)iExitCode);
+}
+
+static bool TestArguments(uint uRandom)
+{
+	char sSeed[16];
+	char *psWords[3 + MAX_WORDS] = { (char *)"child", (char *)"words", sSeed };
+	uint uSeed = uRandom & 0x7FFFFFFF;
+	uint uResult = PROCESS_NO_MEMORY;
+	int iExitCode = -1;
+	bool bMemory = true;
+	snprintf(sSeed, sizeof(sSeed), "%u", uSeed);
+	for(uint uWord = 0; uWord < MAX_WORDS; uWord++)
+	{
+		psWords[3 + uWord] = MakeWord(&uSeed);
+		bMemory = bMemory && psWords[3 + uWord];
+	}
+	char *sArguments = bMemory ? JoinArguments(3 + MAX_WORDS, psWords) : NULL;
+	if(sArguments)
+	{
+		uResult = RunApplication(gPath, sArguments, &iExitCode);
+	}
+	free(sArguments);
+	for(uint uWord = 0; uWord < MAX_WORDS; uWord++)
+	{
+		free(psWords[3 + uWord]);
+	}
+	if(uResult != PROCESS_EXITED)
+	{
+		return Fail("arguments, result", PROCESS_EXITED, uResult);
+	}
+	return iExitCode == 0 || Fail("arguments, wrong word", 0, (uint)iExitCode);
 }
 
 static bool TestCrash(uint uRandom)
@@ -321,6 +420,81 @@ static bool TestPipe(uint uRandom)
 		return Fail("pipe, exit code", uLines, uResult ? uResult : (uint)iExitCode);
 	}
 	return uLine == uLines || Fail("pipe, lines", uLines, uLine);
+}
+
+//Writes to a process while it reads, in a buffer that is much smaller. Every fourth one stops in the middle.
+static bool TestInput(uint uRandom)
+{
+	const uint uBytes = uRandom % 200000;
+	const bool bPart = uRandom % 4 == 0;
+	char sArguments[64];
+	snprintf(sArguments, sizeof(sArguments), (uRandom % 4 == 1) ? "child inherit" : "child input %u", bPart ? 1 + uBytes / 2 : 0);
+	ProcessInput Input;
+	PipedProcess Process;
+	if(!Input.Create(1 + uRandom % 9000))
+	{
+		return Fail("input, create", 1, 0);
+	}
+	uint uResult = Process.StartWithInput(gPath, sArguments, Input.Id());
+	if(uResult != PROCESS_EXITED)
+	{
+		return Fail("input, start", PROCESS_EXITED, uResult);
+	}
+	byte Part[777];
+	uint uDone = 0;
+	while(uDone < uBytes)
+	{
+		uint uPart = 0;
+		for(; uPart < sizeof(Part) && uDone < uBytes; uPart++, uDone++)
+		{
+			Part[uPart] = (byte)(uDone * 7 + uDone / 256);
+		}
+		if(!Input.Write(Part, uPart))
+		{
+			if(!bPart)
+			{
+				return Fail("input, write", 1, 0);
+			}
+			break;
+		}
+	}
+	Input.End();
+	char sText[64];
+	uResult = Process.Read(sText, sizeof(sText), MAX_TIME);
+	if(uResult)
+	{
+		return Fail("input, read", 0, uResult);
+	}
+	int iExitCode = -1;
+	uResult = Process.Close(&iExitCode);
+	if(uResult != PROCESS_EXITED || iExitCode < 0 || (!bPart && iExitCode != (int)(uBytes % 100000)))
+	{
+		return Fail("input, exit code", uBytes % 100000, uResult ? uResult : (uint)iExitCode);
+	}
+	return true;
+}
+
+//Copies to the clipboard while others do that too: what comes back must be one of these texts, and not a mix.
+static bool TestClipboard(uint uRandom)
+{
+	const uint uSize = 1 + uRandom % 5000;
+	char *pText = (char *)malloc(uSize);
+	memset(pText, 'a' + uSize % 26, uSize);
+	const bool bSet = Clipboard::SetText(pText, uSize);
+	free(pText);
+	uint uLength;
+	pText = Clipboard::GetText(&uLength);
+	if(!bSet || !pText)
+	{
+		return Fail("clipboard", 1, 0);
+	}
+	bool bGood = uLength <= 5000;
+	for(uint uChar = 0; uChar < uLength && bGood; uChar++)
+	{
+		bGood = pText[uChar] == (char)('a' + uLength % 26);
+	}
+	free(pText);
+	return bGood || Fail("clipboard, text", uSize, uLength);
 }
 
 //Closes the pipe in the middle: of the text, or of a tree of processes.
@@ -613,8 +787,11 @@ static bool TestWindow(uint uRandom)
 
 static TEST gTests[] = {
 	{ "Run a process", TestRun, 0, 0 },
+	{ "Arguments", TestArguments, 0, 0 },
 	{ "Crash", TestCrash, 0, 0 },
 	{ "Read a pipe", TestPipe, 0, 0 },
+	{ "Write an input", TestInput, 0, 0 },
+	{ "Clipboard", TestClipboard, 0, 0 },
 	{ "Close a pipe", TestPipeClose, 0, 0 },
 	{ "Kill a process", TestKill, 0, 0 },
 	{ "Exit with threads", TestThreadsLeft, 0, 0 },

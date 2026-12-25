@@ -1,0 +1,13 @@
+# See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+sources Original
+sources Original\config
+
+# tc-i386.c includes these.
+exclude Original\config\tc-i386-intel.c
+exclude Original\config\tc-i386-ginsn.c
+
+include Source
+include Original
+include Original\config
+
+define HAVE_CONFIG_H

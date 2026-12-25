@@ -160,10 +160,10 @@ void ExploreForm::StartWith(const char *sApplication, const char *sArguments)
 void ExploreForm::OpenFile(const char *sPath)
 {
 	char sApplication[APPLICATION_MAX_PATH];
-	char sArguments[MAX_PATH_SIZE + 2];
+	char sArguments[PATH_ARGUMENT_SIZE] = "";
 	if(OpenWithDialog::Find(this, sPath, sApplication))
 	{
-		snprintf(sArguments, sizeof(sArguments), "\"%s\"", sPath);
+		(void)AddArgument(sArguments, sizeof(sArguments), sPath);
 		this->StartWith(sApplication, sArguments);
 	}
 }

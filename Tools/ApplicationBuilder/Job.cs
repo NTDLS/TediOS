@@ -6,12 +6,21 @@ namespace ApplicationBuilder
     /// <summary>One run of a compiler, assembler or linker.</summary>
     internal sealed class Job
     {
+        /// <summary>Windows allows 32,767 characters for the executable and its arguments.</summary>
+        private const int MaximumArguments = 30000;
+
         /// <summary>For messages: the source, or the application.</summary>
         public required string Name { get; init; }
 
         public required string Executable { get; init; }
 
         public required string Arguments { get; init; }
+
+        /// <summary>
+        /// Where the arguments go when they are too long for Windows, as with the many files of a large library. The executable must
+        /// understand @file, like the linker.
+        /// </summary>
+        public string? ArgumentsFile { get; init; }
 
         /// <summary>Where it runs.</summary>
         public required string Directory { get; init; }
@@ -56,7 +65,14 @@ namespace ApplicationBuilder
         /// <summary>Displays what the application says when it has ended, so that the messages of two do not mix.</summary>
         private async Task<bool> RunAsync()
         {
-            var start = new ProcessStartInfo(Executable, Arguments)
+            string arguments = Arguments;
+            if (ArgumentsFile != null && arguments.Length > MaximumArguments)
+            {
+                //In such a file, a backslash is for the character after it.
+                await File.WriteAllTextAsync(ArgumentsFile, arguments.Replace('\\', '/'));
+                arguments = $"@\"{ArgumentsFile}\"";
+            }
+            var start = new ProcessStartInfo(Executable, arguments)
             {
                 WorkingDirectory = Directory,
                 CreateNoWindow = true,

@@ -36,7 +36,8 @@ static void List(const char *sDirectory)
 extern "C" int ApplicationMain(void)
 {
 	char sPath[APPLICATION_MAX_PATH];
-	if(!FullPath(GetArguments(), sPath))
+	char sName[APPLICATION_MAX_PATH];
+	if(!GetFileArgument(sName) || !FullPath(sName, sPath))
 	{
 		return 1;
 	}
@@ -216,6 +217,40 @@ static bool Backup(void)
 
 Do not use `LastError()` after these: cleaning up has changed it. When `CopyTree()` fails, the files that were already copied stay. `Move()` takes
 them away again, and the original is only deleted after everything was copied.
+
+## Names with * and ?
+
+`*` stands for any characters, and `?` for one. Capitals do not matter. The [file commands](../Guide/Shell.md#files) of the shell use this.
+
+| Function of `FileSystem` | What it does |
+|---|---|
+| `HasPattern(sPath)` | There is a `*` or a `?` in it |
+| `MatchesPattern(sName, sPattern)` | `MatchesPattern("Notes.txt", "*.txt")` is `true` |
+| `ListMatches(sPath, &uCount)` | The files and directories that match the last part of a complete path, like `C:\Folder\*.txt`, by name, as `SYSFILEINFO`. Release them with `free()`. `NULL` if the directory can not be read |
+
+## Lines of text
+
+`TextInput` reads a file, or the input of the application, line by line:
+
+```cpp
+TextInput Input;
+const char *sLine;
+uint uLength;
+if(Input.Open(sPath))			//NULL for the input.
+{
+	while((sLine = Input.ReadLine(&uLength)) != NULL)
+	{
+		//Without its end, but with a null.
+	}
+}
+```
+
+| Member | What it does |
+|---|---|
+| `Open(sPath)` | A complete path, or `NULL` for what comes from a `\|` or `<` |
+| `ReadLine(&uLength)` | The next line, of any length. It stays until the next call. `NULL` at the end |
+| `Read(pOut, uBytes)` | Bytes instead of lines. Do not mix the two |
+| `Failed()` | The end came too early: the file could not be read, or there was no memory |
 
 ## Saving without losing the old file
 

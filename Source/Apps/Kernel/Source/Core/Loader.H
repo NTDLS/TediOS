@@ -15,7 +15,7 @@
 #include "../../../../Common/Types.H"
 #include "../../../../Common/SysCall.H"
 
-#include "Libraries.h"
+#include "Images.h"
 #include "Scheduler.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -29,6 +29,7 @@ typedef struct _tag_Process {
 	struct _tag_Process *pParent;		//Only while it waits for this one, NULL for a started process.
 	struct _tag_Process *pNext;			//All processes, newest first.
 	MUTEX Lock;
+	struct _tag_Input *pInput;			//See Pipes.h, NULL for none. Does not change while it runs.
 	struct _tag_Virtual_Console *pConsole; //See Consoles.h. NULL for the kernel, which has the one of the shell.
 	uint uDesktop;						//See "Desktop/Desktops.h", 0 if it is on none. From the process that started it.
 	bool bStarted;						//With SYS_PROCESS_START: nobody waits to free it, the reaper does.
@@ -36,13 +37,13 @@ typedef struct _tag_Process {
 	uintptr_t uHeapEnd;
 	uintptr_t uStackStart;				//The lowest address of the stack of the first thread, see Paging_GrowStack().
 	uint uWindowBytes;			//Of the pixels of its windows, see Desktops.cpp.
-	BINARYTABLES Image;					//Of the application. The tables are freed once it is loaded.
-	LIBRARYSET Libraries;				//That it uses.
+	APPLICATIONIMAGE *pImage;			//The application, with its libraries. NULL for the kernel.
 	char sFailedLibrary[LIBRARY_NAME_SIZE];	//See SYS_LIBRARY_GETFAILED.
 	char sPath[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
+	char *sArguments;					//Allocated.
 	char sDirectory[APPLICATION_MAX_PATH];	//A process starts in the directory of the one that started it.
-	char sEnvironment[ENV_MAX_SIZE];	//"NAME=value" with a null after each, and an empty one at the end.
+	char *sEnvironment;					//Allocated: "NAME=value" with a null after each, and an empty one at the end. NULL without variables.
+	uint uEnvironment;					//Its bytes.
 	uint uResult;						//PROCESSRESULT, once it ended.
 	int iExitCode;
 	volatile bool bExited;
@@ -66,14 +67,14 @@ uint CurrentProcessId(void);			//Files and sockets belong to it.
 uint CheckApplication(const char *sPath);
 
 //Runs an application in a new process, returns when it exits.
-uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode = NULL);
+uint RunApplication(const char *sPath, const char *sArguments, int *pExitCode = NULL, uint uInputId = INPUT_OWN);
 
 //Starts an application in a new process on a free console, and returns. See SYS_PROCESS_START, WAIT, KILL and LIST.
 bool StartReaper();					//The thread that frees them, after the scheduler.
 //	With bHosted, the current process displays that console: see Consoles.h.
 //	With pPipe, its text goes there.
 uint StartApplication(const char *sPath, const char *sArguments, uint *pId, bool bHosted, const SYSCONSOLESTART *pOptions = NULL,
-	struct _tag_Pipe *pPipe = NULL);
+	struct _tag_Pipe *pPipe = NULL, uint uInputId = INPUT_NONE);
 uint WaitProcess(uint uId, uint uTimeout, int *pExitCode);
 bool KillProcess(uint uId);
 void KillAllProcesses(void);	//All but the shell that the kernel started, for shutting down.
@@ -98,12 +99,12 @@ uint WaitOnAddress(uintptr_t uAddress, uint uExpected, uint uTimeout); //WAITON_
 void WakeAddress(uintptr_t uAddress);
 
 //Copies the arguments of the process.
-void GetProcessArguments(char *sOut, uint uMaxSize);
+uint GetProcessArguments(char *sOut, uint uMaxSize);	//Returns the length of all of them.
 
 //The environment variables of the process, see SYS_ENV_GET.
-bool GetProcessEnv(const char *sName, char *sOut, uint uMaxSize);
+uint GetProcessEnv(const char *sName, char *sOut, uint uMaxSize);
 bool SetProcessEnv(const char *sName, const char *sValue);
-bool EnumProcessEnv(uint uIndex, char *sOut, uint uMaxSize);
+uint EnumProcessEnv(uint uIndex, char *sOut, uint uMaxSize);
 
 //The file that the process was loaded from.
 void GetProcessPath(char *sOut, uint uMaxSize);

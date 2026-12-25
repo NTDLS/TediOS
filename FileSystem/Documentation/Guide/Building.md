@@ -1,6 +1,6 @@
 # Building
 
-TediOS is built on Windows 11, with native Windows tools.
+TediOS is built on Windows 11, with native Windows tools, or [in TediOS](#in-tedios) itself. The same batch files do both.
 
 ## What you need
 
@@ -71,16 +71,17 @@ the next build.
 | `Apps` | `\Apps` | The applications. Built, not in git. `Build.bat` deletes applications that have no source any more |
 | `System\Libraries` | `\System\Libraries` | The [libraries](../Kernel/Libraries.md) that applications share. Built, not in git |
 | `boot` | `\boot` | The boot loaders for hard disks. Built, not in git |
+| `Development` | `\Development` | [The SDK](SDK.md): headers, compilers and what is linked into applications, for `gcc`, `tcc` and `ld` in TediOS. Built, not in git |
 | `System\Icons` | `\System\Icons` | [Icons](../Libraries/Imaging.md#icons) |
 | `System\Fonts` | `\System\Fonts` | [Fonts](../Libraries/Fonts.md) |
 | `System\Associations.yaml` | `\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
 | `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all applications share](../API/Preferences.md) |
 | `System\Network.yaml` | `\System\Network.yaml` | [Where the system gets its address](Network.md) |
 | `System\TrustedRoots.pem` | `\System\TrustedRoots.pem` | [Who may sign certificates](../Libraries/Tls.md#the-trusted-roots) |
-| `System\Startup.sh` | `\System\Startup.sh` | [What runs at the start](Shell.md#startupsh) |
+| `System\Startup.bat` | `\System\Startup.bat` | [What runs at the start](Shell.md#startupbat) |
 | `AppData` | `\AppData` | What applications start with, like the [shortcuts of Desktop](Desktop.md) |
 
-Names are letters, digits and `_` with one dot, up to 30 characters, because of the CD.
+Names are letters, digits, `_`, `-`, `+` and dots, up to 95 characters.
 
 ## The Build.bat of an application
 
@@ -117,12 +118,13 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
 | The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |
 
 Every application uses `TEDIOS.BXL`, which is `Source\Common` itself with `Source\Common\Application\API`, without naming it. All `.cpp`, `.c`
-and `.S` files in the directory `Source` of the application are compiled, so a new file needs no list. Directories in `Source` are not looked at.
+and `.S` files in the directory `Source` of the application are compiled, so a new file needs no list. Directories in `Source` are not looked at,
+unless `Application.txt` [names them](../Libraries/README.md#sources-in-several-directories).
 
 The application only has its own code. The libraries are [shared](../Kernel/Libraries.md): each is a file in `FileSystem\System\Libraries`, like
 `FORMS.BXL`, that the kernel loads once for all processes.
 
-Naming `Forms` also sets a flag in the application, `BINARYFLAG_WINDOWS`: the shell then does not wait for it when it is on the desktop.
+The shell does not wait for an application that uses `Forms` when it is on the desktop.
 
 ## How it works
 
@@ -135,10 +137,9 @@ command that made it. It is compiled again when one of them has changed.
 Every directory of `Source\Common` with sources is a library, and the build always makes all of them. Which library uses which comes from what
 their objects need and have, so they are linked in the right order. Two libraries that use each other are an error.
 
-Applications and libraries are linked with `Source\Common\Application\link.ld`, at the address 0x8000000000, with the ELF of each library that they
-use (`Obj\Libraries`): the linker takes only the addresses from it. An application starts with the code in `Source\Common\Application\Start.asm`,
-which calls `ApplicationMain()`. `ApplicationBuilder` then makes the `.BXE` or `.BXL` of the result: see `BinaryFile.cs`, and
-[Libraries](../Kernel/Libraries.md) for the format.
+Applications and libraries are linked with `Source\Common\Application\link.ld`. The linker writes the finished ELF file, `.BXE` or `.BXL`: see
+[Libraries](../Kernel/Libraries.md) for what is in it. An application starts with the code in `Source\Common\Application\Start.asm`, which calls
+`ApplicationMain()`.
 
 The compiler settings are in `Source\Common\Toolchain.bat`:
 
@@ -148,9 +149,9 @@ The compiler settings are in `Source\Common\Toolchain.bat`:
 | `-ffreestanding -nostdlib -fno-builtin` | No standard library. [What there is instead](../API/Text.md) |
 | `-fno-rtti -fno-exceptions` | No `dynamic_cast`, `typeid`, `try` or `throw` |
 | `-finline` | Only for files with `#pragma GCC optimize`. Without it, they still call every small function |
-| `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite and Mbed TLS. They find the headers of [CRuntime](../Libraries/CRuntime.md) |
+| `C_FLAGS` | For `.c` files, which are only from others: zlib, SQLite, Mbed TLS, newlib, binutils, TinyCC and GCC. They find the headers of [CRuntime](../Libraries/CRuntime.md), or those of [Newlib](../Libraries/Newlib.md) if they use that |
 | `-m64`, `LDFLAGS`, `NASMFLAGS` | 64-bit code, for the kernel and the applications |
-| `-fpie` | Only for applications and libraries: code that works at every address, because the kernel decides where a library goes |
+| `LIBRARY_FLAGS` | Only for applications and libraries. `-fpie`: code that works at every address, because the kernel decides where a library goes. `-fno-plt -mno-direct-extern-access`: what is in a library is found through a [table](../Kernel/Libraries.md). `-fno-asynchronous-unwind-tables`: only code that uses exceptions has tables for them |
 | `KERNEL_CFLAGS` | What the kernel has on top of that. `-mno-red-zone` because interrupts use the same stack, and `-mgeneral-regs-only` because the FPU and SSE registers belong to the applications |
 
 The kernel has its own objects of `Source\Common`, in `Obj\KernelCommon`. `KERNEL` is defined in them: `float` and `double` do not work there.
@@ -166,6 +167,7 @@ In C#, in `Tools\TOSTools.slnx`:
 | `ApplicationBuilder <directory> <list> [--all] [--clean]` | Compiles and links the applications in the list, and all libraries |
 | `ImageBuilder cd <iso> <directory>...` | Makes the CD |
 | `ImageBuilder usb <img> <MB> <directory>...` | Makes the USB image, with the [Simple File System](../Kernel/SFS-Format.md) |
+| `ImageBuilder efi <file> <loader>` | Makes the partition for UEFI, `efiboot.bin` |
 | `ImageBuilder bochs <img> <cylinders> <heads> <sectors>` | Makes an empty disk for Bochs |
 | `RunHyperV <directory> [options]` | Starts the virtual machine, see [Running](Running.md#hyper-v) |
 | `RunVirtualBox <directory> [options]` | The same in VirtualBox, see [Running](Running.md#virtualbox) |
@@ -173,13 +175,51 @@ In C#, in `Tools\TOSTools.slnx`:
 | `tft [options] <command>` | Files over the network, from the command line |
 | `FileTransfer` | The same, with windows |
 
+## In TediOS
+
+TediOS builds itself: the kernel, all applications and libraries, the boot loaders and both images. The shell runs the same
+[batch files](BatchFiles.md), and everything they need is on the disk already: `gcc`, `ld`, `nasm`, `applicationbuilder` and `imagebuilder`.
+
+1. [Install](Installing.md#on-a-hard-disk) TediOS on a hard disk with 2.5 GB or more. The USB image has no room for the source.
+2. Get the source, with [`git clone`](Applications.md#git), or with [`tft`](Applications.md#the-network) from the PC.
+3. Build it:
+
+```bat
+cd \TediOS
+Build.bat
+```
+
+`Source\Apps\<Name>\Build.bat` builds one application here too. The results are in the `FileSystem` of the source, not on the disk that TediOS runs from.
+To use an application, copy it to `\Apps`. An application only starts with the version of a library that it was linked with, so if a library has changed,
+[install](Installing.md) from the new image instead.
+
+| Measured in a virtual machine with 12 CPUs and 8 GB | Time |
+|---|---|
+| Everything, for the first time | 8 minutes. Most of it is GCC |
+| Everything again, when nothing has changed: it links all files each time | 33 s |
+| The shell with the libraries, from a source without GCC, binutils and the C++ library | 65 s |
+| The shell again | 1.6 s |
+| The kernel | 2.4 s |
+
+One process compiles on each CPU, and the largest files of GCC need several hundred MB each: with less memory, use fewer CPUs.
+
+The files are the same as those of the PC, byte for byte, with these exceptions:
+
+| File | Difference |
+|---|---|
+| `NEWLIB.BXL`, `CLIBTEST.BXE` | The compiler in TediOS knows that all functions of C99 are there. It uses an instruction for `lrintl()` and `llrintl()`, and calculates `cargl()` of a constant itself. The results are the same |
+| These, `GCC.BXE` and `G++.BXE` | They have no debug information of `libgcc.a`, because the one in `\Development\Libraries` has none |
+
+The tools for Windows are in C#, so `Tools` and the batch files that start an emulator are only for Windows. `Source\Apps\ApplicationBuilder` and `Source\Apps\ImageBuilder`
+are the same two tools for TediOS, in C++. **A change of one belongs in the other too.**
+
 ## Settings
 
 | Variable | Used by | Meaning |
 |---|---|---|
 | `GCC_HOME` | `Toolchain.bat` | Where the compiler is |
 | `NASM_EXE` | `Toolchain.bat` | The assembler |
-| `USB_SIZE` | `Images\Build.bat` | The size of the USB image in MB, 32 if not set |
+| `USB_SIZE` | `Images\Build.bat` | The size of the USB image in MB, 192 if not set |
 | `BUILD_LIST` | `Build.bat` | Only for itself. Do not set it |
 
 ## When it fails
@@ -190,7 +230,7 @@ In C#, in `Tools\TOSTools.slnx`:
 | `The .NET 10 SDK is missing` | Install it, and open a new command prompt |
 | `*** BUILD FAILED *** Close the tool first if it is running` | FileTransfer, or another tool, is open |
 | `<Name> has not been built yet` | The name in `Build.bat` of the application is not the name of its directory |
-| `Warning: the CD does not have this file` | Its name has a space, a `-`, a second dot, or more than 30 characters. The CD is made without it, or without the whole directory. The USB image has it |
+| `Warning: the CD does not have this file` | Its name has a space or another character that is not a letter, a digit, `_`, `-`, `+` or a dot. The CD is made without it, or without the whole directory. The USB image has it |
 | `The name is not valid on the USB stick` | A name in `FileSystem` has characters that are not ASCII. Spaces are fine, up to 95 characters |
 | `Two files make the same object` | Two sources in one directory only differ in their extension |
 | `undefined reference to ...` for something of a library | Its directory is not in the `Build.bat` |

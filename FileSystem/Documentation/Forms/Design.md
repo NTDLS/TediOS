@@ -25,7 +25,7 @@ There are three layers:
 - When its owner ends, the desktop closes. The applications on it are terminated, and the console goes back to text.
 - On the console of a desktop, keys and the mouse belong to the desktop. `SYS_KBD_GETKEY`, `SYS_MOUSE_GETEVENT` and `SYS_GRAPHICS_*` wait there, as if
   the console were in the background. Alt+F1 still goes to the shell.
-- **Ctrl+C goes to the application of the active window**, or to the owner if no window is active. So it terminates the process that the user looks at.
+- **Ctrl+C goes to the application of the active window**, or to the owner if no window is active. The forms make a key of it, for Copy. An application without the library stops.
 - **The work area** is what a maximized window gets. Its owner sets it with `SYS_DESKTOP_SETWORKAREA`: Desktop leaves out its taskbar.
 - **The owner can change the size** with `SYS_DESKTOP_SETSIZE`, while the applications run. The kernel leaves the windows where they are, and tells each one with
   `WINDOWEVENT_SCREENSIZE`. Its form moves back onto the screen itself.
@@ -75,7 +75,7 @@ There are three layers:
   is always due, like a game on a slow computer, still reacts to keys and the mouse.
 - **Menus and drop down lists** are forms of their own, with `WINDOW_TOPMOST`. The first menu is active and gets the keys, and passes them to its submenu.
 - **A parent does not own its children.** A control leaves its parent when it is destroyed, so members are destroyed in any order.
-- **Ctrl+C as a key**: after `SetExitOnCtrlC(false)`, the library turns it into a `KEY_C` for the active form.
+- **Ctrl+C as a key**: unless `SetExitOnCtrlC(true)` was called, the library turns it into a `KEY_C` for the active form.
 
 ## Consoles in a window
 
@@ -85,12 +85,12 @@ after the host has looked. The applications on that console do not notice. One t
 
 ## Applications with windows
 
-They have `BINARYFLAG_WINDOWS` in their header, which the build sets for those that name `Forms`. The shell does not wait for them when it is on a
+They use the library `FORMS.BXL`, which is how others know it (`IsWindowApplication()`). The shell does not wait for them when it is on a
 desktop.
 
 ## What is missing
 
 - The caret in text boxes does not blink.
-- Dragging and the clipboard stay inside one application.
+- Dragging stays inside one application, and the [clipboard](../API/Clipboard.md) only has text.
 - There is one font, and no scaling for screens with small pixels.
 - The mouse pointer always looks the same.

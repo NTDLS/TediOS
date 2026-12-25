@@ -11,6 +11,7 @@ This guide is for writing applications for it, and for changing it.
 | You want to | Read |
 |---|---|
 | Write an application with windows | [Building](Building.md), [Running](Running.md), [Your first app](FirstApp.md), then [Forms](../Forms/README.md) and [Controls](../Controls/README.md) |
+| Write an application in TediOS itself | [The SDK](SDK.md) |
 | Write an application for the command line | [Building](Building.md), [Running](Running.md), [Your first app](FirstApp.md#an-application-for-the-command-line), then the [API](../API/README.md) |
 | Put TediOS on a PC | [Installing](Installing.md) |
 | Change the kernel | [Building](Building.md), then [Kernel](../Kernel/README.md) |
@@ -27,9 +28,11 @@ Everything about the kernel can be skipped when writing an application.
 | [Installing](Installing.md) | Virtual machines, a USB stick, a hard disk, the drive letters |
 | [Running and debugging](Running.md) | Emulators, the log, crashes, putting a new application in a running TediOS |
 | [Your first app](FirstApp.md) | Step by step: an application with a form, and one for the command line |
+| [The SDK](SDK.md) | Applications made in TediOS, in `C:\Development` |
 | [Programming for TediOS](Programming.md) | What every application has to know: the compiler, memory, limits, paths |
 | [Code style](CodeStyle.md) | Names, files and comments |
-| [The shell](Shell.md) | All commands, variables, `Startup.sh` |
+| [The shell](Shell.md) | All commands, variables, `Startup.bat` |
+| [Batch files](BatchFiles.md) | `.bat` files: `if`, `for`, `call`, and what is different from Windows |
 | [Setting up the network](Network.md) | A fixed address, the gateway and the DNS servers |
 | [Desktop](Desktop.md) | The desktop, its shortcuts and its menu |
 | [Applications](Applications.md) | Every application that comes with TediOS, and what its source displays |
@@ -113,4 +116,5 @@ Everything about the kernel can be skipped when writing an application.
 
 ## License
 
-MIT, see the file `LICENSE`.
+MIT, see the file `LICENSE`. Code from others has its own license, in its directory. That of [`as`, `ld`, `ar`, `strip`, `objcopy`](../Libraries/Binutils.md) and [GCC](../Libraries/GCC.md) is GPL 3, that of
+[`tcc`](../Libraries/TinyCC.md) is LGPL 2.1, and that of [`nasm`](../Libraries/Nasm.md) is BSD.

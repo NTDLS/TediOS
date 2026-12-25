@@ -1,35 +1,36 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_OUTPUT_CPP_
 #define _GIT_OUTPUT_CPP_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The functions and the class of Output.h.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Output.h"
 #include "../../../Common/Text/TextBuffer.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define PRINT_SIZE			2048
 #define TAB_WIDTH			4
 #define PROGRESS_INTERVAL	150		//Milliseconds.
 
-static bool gbPager;
+static Pager *gpPager;			//NULL to print everything at once.
 static bool gbPagerOff;
 static bool gbStopped;
 static bool gbColor;				//gColors has the color of the start.
 static ushort gColors;
-static uint guColumn;
-static uint guLines;
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Output::StartPager(void)
 {
 	char sValue[16];
-	gbPager = !gbPagerOff && !(GetEnv("GIT_PAGER", sValue, sizeof(sValue)) && (strcmpi(sValue, "cat") == 0 || strcmpi(sValue, "off") == 0));
+	if(!gpPager && !gbPagerOff && !IsOutputPiped() && !(GetEnv("GIT_PAGER", sValue, sizeof(sValue)) && (strcmpi(sValue, "cat") == 0 || strcmpi(sValue, "off") == 0)))
+	{
+		gpPager = new Pager;
+	}
 }
 
 void Output::DisablePager(void)
@@ -52,71 +53,20 @@ void Output::SetColor(uint uColor)
 	Console::SetAttributes(uColor == BLACK ? gColors : (ushort)((gColors & 0xF0) | uColor));
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Waits at the end of a screen: Enter for a line, Q to stop, any other key for the next screen.
-static void WaitForKey(void)
-{
-	static const char sPrompt[] = "-- More -- (Space, Enter, Q)";
-	const ushort uColors = Console::GetAttributes();
-	Output::SetColor(BLACK);
-	printf("%s", sPrompt);
-	KEYPRESS Key;
-	memset(&Key, 0, sizeof(Key));
-	while(!Keyboard::TryGetKey(&Key) || !Key.cCharacter)
-	{
-		if(!Sleep(20))
-		{
-			break;		//Ctrl+C
-		}
-	}
-	const char cKey = ToUpper((char)Key.cCharacter);
-	gbStopped = (cKey == 'Q' || Keyboard::KillCommand());
-	guLines = (cKey == '\r' || cKey == '\n') ? guLines - 1 : 0;
-	printf("\r");
-	for(uint uChar = 0; uChar < sizeof(sPrompt) - 1; uChar++)
-	{
-		printf(" ");
-	}
-	printf("\r");
-	Console::SetAttributes(uColors);
-}
-
-//Prints text that the screen can display, and counts the lines.
+//Prints text that the screen can display.
 static void Write(const char *sText)
 {
-	if(!gbPager)
+	if(!gpPager)
 	{
 		Console::PutS(sText);
 		return;
 	}
-	const uint uWidth = Console::Width();
-	const uint uHeight = Console::Height();
-	char sPiece[PRINT_SIZE];
-	uint uPiece = 0;
-	for(; *sText && !Output::Stopped(); sText++)
-	{
-		sPiece[uPiece++] = *sText;
-		guColumn++;
-		const bool bEnd = (*sText == '\n' || guColumn >= uWidth);
-		if(bEnd || uPiece == sizeof(sPiece) - 1)
-		{
-			sPiece[uPiece] = '\0';
-			uPiece = 0;
-			Console::PutS(sPiece);
-		}
-		if(bEnd)
-		{
-			//A line that is exactly as wide as the screen has gone to the next one already.
-			guColumn = 0;
-			if(++guLines + 1 >= uHeight)
-			{
-				WaitForKey();
-			}
-		}
-	}
-	sPiece[uPiece] = '\0';
-	Console::PutS(sPiece);
+	const ushort uColors = Console::GetAttributes();
+	gpPager->Write(sText);
+	gbStopped = gpPager->Stopped();
+	Console::SetAttributes(uColors);
 }
 
 void Output::Print(const char *sFormat, ...)
@@ -183,12 +133,12 @@ void Output::PrintText(const char *sText)
 	PrintText(sText, strlen(sText));
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 Progress::Progress(void)
 {
 	this->sTitle = "";
-	this->bQuiet = false;
+	this->bQuiet = IsOutputPiped();		//It would end up in the file.
 	this->bShown = false;
 	this->uLastTime = 0;
 	this->sLast[0] = '\0';
@@ -238,5 +188,5 @@ void Progress::Finish(void)
 	this->sLast[0] = '\0';
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

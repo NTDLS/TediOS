@@ -696,10 +696,8 @@ static void TestHeap(TESTS *pTests)
 
 extern "C" int ApplicationMain(void)
 {
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
-	strncpy(sArguments, GetArguments(), sizeof(sArguments) - 1);
-	sArguments[sizeof(sArguments) - 1] = '\0';
-	if(sArguments[0])
+	char *sArguments = DuplicateText(GetArguments());
+	if(sArguments && sArguments[0])
 	{
 		return ShowFile(sArguments);
 	}

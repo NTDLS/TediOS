@@ -1,0 +1,4 @@
+# g++: gcc for C++, which also links with libstdc++. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+source ..\..\Common\Gcc\Original\gcc\gcc-main.cc
+source ..\..\Common\Gcc\Original\gcc\ggc-none.cc
+source ..\..\Common\Gcc\Original\gcc\cp\g++spec.cc -include ..\Common\Gcc\Config\Names.h

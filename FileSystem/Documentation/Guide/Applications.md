@@ -236,6 +236,9 @@ prompt comes back at once. An application that uses graphics, like `edit`, gets 
 Alt+F1 comes back before that, and Enter in Cmd displays the application again. The scroll bar, the wheel and Shift+Page Up display the last 500
 lines that scrolled off. `exit` closes the window.
 
+Select text with the mouse, and copy it with Ctrl+C, the menu *Edit* or a right click. Without a selection, Ctrl+C stops the application. Ctrl+V pastes, also
+several commands at once. The screen has 100 x 30 characters, or fewer if the desktop is smaller. That is `SCREEN_COLUMNS` and `SCREEN_LINES` in its `Entry.cpp`.
+
 ## The whole screen
 
 They draw the screen themselves, with the [UI library](../Libraries/UI.md), and run from the shell. On the desktop they run from *Cmd*.
@@ -260,6 +263,17 @@ Alt with the underlined letter, or F10, opens the menus. The keys to select, cut
 finds, F3 finds the next, Ctrl+H replaces, Ctrl+G goes to a line. Ctrl+N, Ctrl+O and Ctrl+S for files. Alt+X exits, and asks first if
 there are changes. F1 lists the keys.
 
+## Text in pipes
+
+These read files, or what another application prints: [Pipes and files](Shell.md#pipes-and-files) has their options.
+
+| Application | What it is | Its source displays |
+|---|---|---|
+| `more [files]` | Displays a text one screen at a time | `Pager`, `TextInput` |
+| `find "text" [files]` | The lines that have a text | `TextInput`, exit codes |
+| `sort [files]` | Sorts lines | A merge sort, a text that grows |
+| `clip` | Copies its input to the [clipboard](../API/Clipboard.md), or displays what is in it | `GetPipeInput()`, `Clipboard` |
+
 ## Files and disks
 
 | Application | What it is | Its source displays |
@@ -280,7 +294,7 @@ there are changes. F1 lists the keys.
 | `netstress [seconds] [connections] \| /server` | Sends, receives and makes TCP connections to itself from many threads at once, checks everything that arrives, and displays how fast it was. `/server` waits on port 5201 for another system instead | [Networking](../Kernel/Networking.md#lanes) |
 | `procstress [seconds] [threads] [nowindows]` | Starts, kills and crashes processes from many threads at once, with pipes, consoles, Ctrl+C and windows, and checks that nothing is left over. On a desktop, `nowindows` leaves the windows out, which take the keys | [Testing the kernel](../Kernel/Extending.md#testing) |
 | `cpuinfo [/move irq cpu \| /shuffle seconds]` | Displays how busy the CPUs are, and which one gets the interrupts of which device. `/move` gives them to another CPU, and `/shuffle` moves all of them again and again, as a test | [Interrupts](../Kernel/Scheduler-Design.md) |
-| `iocache [/reload \| /on \| /off \| /sync]` | Displays and sets the write cache of the disks | [Write cache](../Kernel/DiskCache.md) |
+| `iocache [/reload \| /on \| /off \| /sync]` | Displays and sets the cache of the disks | [Disk cache](../Kernel/DiskCache.md) |
 | `sqlstress [seconds]` | Uses SQLite from many processes and threads at once, kills them, fuzzes it, and checks that nothing gets lost | [SQLite](../Libraries/SQLite.md#stress-tests) |
 | `datatest [file] [path]` | Tests the JSON, YAML and XML readers, `setjmp()`, the heap, and copying and deleting directories, or displays what is in a file | [The Text library](../Libraries/Text.md) |
 
@@ -356,18 +370,80 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `ipconfig /static ip [mask [gateway [dns...]]]` | Sets a fixed address, until TediOS starts again. [`System\Network.yaml`](Network.md) is for one that stays | |
 | `ping <name> [count]` | Sends pings, 4 if not given. 0 goes on until Ctrl+C | `Network::Ping()` |
 | `fetch [http://\|https://]name[:port]/path [file]` | Gets a page over HTTP or [HTTPS](../Libraries/Tls.md), and displays or saves it | `TcpConnection`, `TlsConnection` |
+| `git <command>` | [Git](#git): gets repositories, and keeps the history of files | A pack format, `Zlib`, `SHA1`, HTTP with a login, comparing and merging texts |
 | `ntptime [server]` | Asks a time server for the time, and displays it in [your time zone](../API/Preferences.md). Without a server, it is the one of `AppData\NTPTime\Settings.yaml`: `pool.ntp.org` | `UdpSocket` |
 | `fileserv [port] [password]` | Lets other systems manage the files, up to 8 at once. Port 2424 if not given | [Packets](../Libraries/Packets.md), see the [protocol](../Protocols/FileServ-Protocol.md) |
 | `scheduler [list]`, `scheduler run <name>` | [Runs applications at set times](#scheduler) | Cron expressions, waiting for processes in threads |
 | `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what an application prints |
 | `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another system | Cryptography, hosting a console without windows |
 | `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
+| `as <file> -o <object>` | The GNU assembler: makes an object file from assembly | [Binutils](../Libraries/Binutils.md) |
+| `ld <objects> @\Development\Libraries\Main.rsp -o <application>` | The GNU linker: makes an application from object files | [Binutils](../Libraries/Binutils.md#an-application-in-assembly) |
+| `tcc <file> -o <application>`, `tcc -run <file>` | A C compiler: makes an application, or runs a source at once | [TinyCC](../Libraries/TinyCC.md) |
+| `gcc <file> -o <application>`, `g++ <file> -o <application>` | The C and C++ compiler of GNU, with the C++ library | [GCC](../Libraries/GCC.md) |
+| `nasm -f elf64 <file> -o <object>` | The assembler for the syntax of Intel | [NASM](../Libraries/Nasm.md) |
+| `ar rcs <archive> <objects>`, `strip <file>`, `objcopy <from> <to>` | Work with object files and archives | [Binutils](../Libraries/Binutils.md) |
+| `applicationbuilder`, `imagebuilder` | Build TediOS. The [batch files](Building.md#in-tedios) of the source start them | A process on every CPU, reading ELF files, writing file systems |
+| `clibtest` | Tests the C library | [Newlib](../Libraries/Newlib.md): an application with a `main()`, files, regular expressions, C++ and threads |
 | `guestbook` | The guest book of the web server. Only `webserv` starts it | [A page made by an application](../Libraries/Web.md) |
 | `comrecv [name]` | Receives a file over a serial port | [Serial ports](../API/SerialPort.md), see the [protocol](../Protocols/Serial-Transfer.md) |
 
+### git
+
+Gets repositories from a server like GitHub, and keeps the history of files. It is written for TediOS, but has the same commands, and the same `.git`
+directory, as Git on other systems. `git help` lists everything.
+
+Tell it once who you are, for the commits:
+
+```sh
+git config --global user.name "Your name"
+git config --global user.email you@example.com
+```
+
+A day with it:
+
+```sh
+git clone https://github.com/madler/zlib
+cd zlib
+git switch -c my-change
+git status
+git diff
+git add .
+git commit -m "What I changed"
+git push -u origin my-change
+```
+
+| Command | What it does |
+|---|---|
+| `clone <address> [directory]` | Gets a repository. `-b` chooses a branch, and `--depth 1` leaves out the older commits, which is smaller |
+| `init [directory]` | Makes a new one. `--bare` makes one without files, to push to |
+| `status`, `diff`, `diff --cached` | What has changed, and what the next commit has. `status -s` is short |
+| `add`, `rm`, `mv`, `restore`, `reset` | Choose what the next commit has, or undo changes |
+| `commit` | Makes a commit. Without `-m`, `edit` opens for the message. `-a` takes all changed files, `--amend` replaces the last commit |
+| `log`, `show` | The history. `--oneline`, `--stat`, `-p`, `-n 5`, `a..b`, and the files it is about |
+| `branch`, `switch`, `checkout`, `merge`, `tag` | Branches and tags. `merge --abort` goes back when there are conflicts |
+| `fetch`, `pull`, `push`, `remote`, `ls-remote` | Work with the repository on the server |
+| `config` | Settings, of this repository or with `--global` of all |
+| `ls-files`, `rev-parse`, `cat-file` | For scripts, and to look inside |
+
+- `git log > log.txt` and `git diff | find "+"` work: then it does not stop after each screen.
+- An address is `https://...`, `http://...`, or the directory of another repository, like `D:\Backup\project.git` on a USB stick. SSH addresses, like
+  `git@github.com:...`, do not work.
+- For a private repository, and to push, it asks for the user and the password. GitHub wants a personal access token as the password. It is forgotten
+  when Git exits. `git config --global credential.helper store` saves it instead, **as plain text**, in `AppData\Git\credentials`.
+- The settings of `--global` are in `AppData\Git\config`. `core.editor` is the editor for messages.
+- `log`, `diff` and `show` wait after each screen. `git --no-pager log` does not.
+- `.gitignore` works, also in subdirectories.
+- Names that a disk of TediOS can not have are left out when files are written: those with a `:` or a `\`, those with more than 95 characters, and the
+  second of two names that only differ in capitals. They stay in the commits.
+- Ctrl+C stops it. A clone that was stopped is deleted.
+
+There is no `stash`, `rebase`, `cherry-pick`, `revert`, `clean` or `gc`. Files of submodules are not fetched, a renamed file is displayed as a
+deleted and a new one, and the line breaks of files are never changed.
+
 ### scheduler
 
-Runs applications at the times in `AppData\Scheduler\Tasks.yaml`. [Startup.sh](Shell.md#startupsh) starts it in the background with
+Runs applications at the times in `AppData\Scheduler\Tasks.yaml`. [Startup.bat](Shell.md#startupbat) starts it in the background with
 `start scheduler`. The tasks that come with TediOS are examples, and off.
 
 ```yaml
@@ -384,7 +460,7 @@ tasks:
 | `name` | Each task has another one |
 | `cron` | When it runs, see below. Use quotes: a `*` means something else in YAML |
 | `application` | A name, as in the shell, or a path |
-| `arguments` | A text as it would be typed, or a list. Items with spaces get quotes |
+| `arguments` | A text as it would be typed, or a list. Items with spaces or quotes get quotes |
 | `directory` | The directory that the application starts in |
 | `enabled` | `false` turns the task off |
 | `ifRunning` | When the process still runs from the last time: `skip` (the default), `start` another one, or `restart` it |
@@ -412,7 +488,7 @@ sshserv password
 start sshserv
 ```
 
-To have it always, remove the `#` before `start sshserv` in [Startup.sh](Shell.md#startupsh). On the other system:
+To have it always, remove the `#` before `start sshserv` in [Startup.bat](Shell.md#startupbat). On the other system:
 
 | Command | What it does |
 |---|---|
@@ -490,7 +566,7 @@ In the source, `Source\Apps\SshServ\Source`:
 ### webserv
 
 Serves the files of a directory to browsers, until Ctrl+C. With `start webserv` it runs in the background, also from
-[Startup.sh](Shell.md#startupsh): there it comes with TediOS, behind a `#`. It waits for an address when the network is not ready yet.
+[Startup.bat](Shell.md#startupbat): there it comes with TediOS, behind a `#`. It waits for an address when the network is not ready yet.
 
 The site is in `AppData\WebServ\Site`, and the settings are in `AppData\WebServ\Settings.yaml`. They are read at the start: end it with
 `kill` and start it again after a change. Changed files of the site appear at once.

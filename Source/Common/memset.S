@@ -2,6 +2,7 @@
 	.text
 	.balign	16,,7
 	.globl	memset
+	.type	memset, @function
 
 # void *memset(void *pTo (%rdi), int iByte (%esi), size_t uBytes (%rdx))
 # Like memcpy(): "rep" only for large blocks, and the end is written as the last 8 or 16 bytes of the block.

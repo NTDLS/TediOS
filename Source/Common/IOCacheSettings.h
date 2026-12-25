@@ -3,11 +3,11 @@
 #define _IOCACHESETTINGS_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Reads System\IOCache.yaml, the settings of the write cache of the disks. The kernel does when it starts, and "iocache /reload"
+    Reads System\IOCache.yaml, the settings of the cache of the disks. The kernel does when it starts, and "iocache /reload"
         when the file has changed, so both understand it in the same way.
 
         enabled: true
-        size: 16            MB of memory
+        size: auto          MB of memory, or auto: a part of what the system has
         flushAfter: 2       seconds, also like 0.5
         exclude: [D:]       drive letters that are never cached
 
@@ -28,7 +28,7 @@ typedef struct _tag_IO_Cache_File {
 	const char *sError;			//NULL if there is none.
 } IOCACHEFILE;
 
-//The settings without a file: on, 16 MB, 2 seconds, nothing excluded.
+//The settings without a file: on, automatic size, 2 seconds, nothing excluded.
 void DefaultIOCacheSettings(SYSIOCACHESETTINGS *pOut);
 
 //Reads the text of the file, which it changes. False with the error, and the defaults in Settings, if something is wrong.

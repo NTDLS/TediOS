@@ -1,0 +1,90 @@
+# GCC without the two files that make each application of it. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+separate
+archive
+uses LibStdCxx
+uses Gmp
+uses Newlib
+
+# The headers that a compiler has itself.
+copy Include Development\Compilers\gcc\x86_64-tedios\15\include
+
+user-include Generated
+user-include Original\gcc
+user-include Original\include
+user-include Original\libcpp\include
+user-include Original\libcody
+user-include Original\libdecnumber
+user-include Original\libdecnumber\dpd
+user-include Config\include
+user-include Original\libbacktrace
+user-include Original\zlib
+
+# For cc1, cc1plus, gcc and g++. The directory is from Source\Apps.
+user-option -I..\Common\Gcc\Config\gcc
+user-option -DHAVE_CONFIG_H
+user-option -DIN_GCC
+user-option -O2
+user-option -w
+user-cpp-option -std=gnu++14
+user-cpp-option -fno-exceptions
+user-cpp-option -fno-rtti
+
+# Without it, the linker on the PC fails with "failed to convert GOTPCREL relocation". That of TediOS does not, see Binutils/README.txt.
+option -Wa,-mrelax-relocations=no
+user-option -Wa,-mrelax-relocations=no
+
+option -DHAVE_CONFIG_H
+option -O2
+option -w
+cpp-option -std=gnu++14
+cpp-option -fno-exceptions
+cpp-option -fno-rtti
+
+sources Generated -IGcc\Config\gcc -DIN_GCC
+sources Original\gcc -IGcc\Config\gcc -DIN_GCC
+sources Original\gcc\analyzer -IGcc\Config\gcc -DIN_GCC
+sources Original\gcc\common -IGcc\Config\gcc -DIN_GCC
+sources Original\gcc\common\config\i386 -IGcc\Config\gcc -DIN_GCC
+sources Original\gcc\config\i386 -IGcc\Config\gcc -DIN_GCC
+sources Original\gcc\rtl-ssa -IGcc\Config\gcc -DIN_GCC
+sources Original\gcc\sym-exec -IGcc\Config\gcc -DIN_GCC
+sources Original\gcc\text-art -IGcc\Config\gcc -DIN_GCC
+sources Original\gcc\c-family -IGcc\Config\gcc -DIN_GCC -DIN_GCC_FRONTEND
+sources Original\libbacktrace -IGcc\Config\libbacktrace -funwind-tables
+sources Original\libcody -IGcc\Config\libcody
+sources Original\libcpp -IGcc\Config\libcpp
+sources Original\libdecnumber -IGcc\Config\libdecnumber
+sources Original\libdecnumber\dpd -IGcc\Config\libdecnumber
+sources Original\libiberty -IGcc\Config\libiberty
+sources Original\zlib -UZ_SOLO -UNO_GZIP -DHAVE_UNISTD_H=1 -DHAVE_STDLIB_H=1 -DHAVE_MEMCPY=1 -DHAVE_STRERROR=1
+
+# Part of cc1 and cc1plus, but not of gcc and g++.
+source Original\gcc\attribs.cc -IGcc\Config\gcc -DIN_GCC -DIN_GCC_FRONTEND
+source Original\gcc\config\default-c.cc -IGcc\Config\gcc -DIN_GCC -DIN_GCC_FRONTEND
+source Original\gcc\config\i386\i386-c.cc -IGcc\Config\gcc -DIN_GCC -DIN_GCC_FRONTEND
+
+# With the directories and names of GCC in TediOS.
+source Original\gcc\cppbuiltin.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
+source Original\gcc\cppdefault.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
+source Original\gcc\gcc.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
+source Original\gcc\intl.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
+source Original\gcc\lto-streamer-in.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
+source Original\gcc\optinfo-emit-json.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
+source Original\gcc\prefix.cc -IGcc\Config\gcc -DIN_GCC -DPREFIX=\"/Development\" -include Gcc\Config\Names.h
+source Original\gcc\toplev.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
+source Original\gcc\tree-diagnostic-client-data-hooks.cc -IGcc\Config\gcc -DIN_GCC -include Gcc\Config\Names.h
+source Original\gcc\c-family\c-opts.cc -IGcc\Config\gcc -DIN_GCC -DIN_GCC_FRONTEND -include Gcc\Config\Names.h
+source Original\gcc\c-family\c-pch.cc -IGcc\Config\gcc -DIN_GCC -DIN_GCC_FRONTEND -include Gcc\Config\Names.h
+
+# Each has a main(), or is different in cc1 and cc1plus. See Source\Apps.
+exclude Original\gcc\main.cc
+exclude Original\gcc\gcc-main.cc
+exclude Original\gcc\ggc-none.cc
+exclude Generated\cc1-checksum.cc
+exclude Generated\cc1plus-checksum.cc
+
+# Others include these.
+exclude Original\gcc\gcov-io.cc
+exclude Original\gcc\generic-match-head.cc
+exclude Original\gcc\gimple-match-head.cc
+exclude Original\gcc\gimple-range-tests.cc

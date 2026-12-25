@@ -19,6 +19,7 @@
 #include "MemoryManager.h"
 #include "Paging.H"
 #include "Pipes.h"
+#include "Clipboard.h"
 #include "Processor.h"
 #include "Random.h"
 #include "Scheduler.h"
@@ -215,11 +216,23 @@ static bool DrawGraphics(struct regs *r, uintptr_t uAddress)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void RequireText(struct regs *r, uintptr_t uAddress)
+//Returns the length of the text, or uMaxLength if it is longer: then the rest is not checked.
+static uint RequireText(struct regs *r, uintptr_t uAddress, uint uMaxLength = 0xFFFFFFFFu)
 {
-	do {
-		RequireInput(r, uAddress, 1);
-	} while(*(const char *)uAddress++);
+	uint uLength = 0;
+	for(;;)
+	{
+		//As much of it as is in the same page. The check has to walk the page tables.
+		const uint uPart = MEMORY_PAGE_SIZE - ((uAddress + uLength) % MEMORY_PAGE_SIZE);
+		RequireInput(r, uAddress + uLength, uPart);
+		for(const uint uEnd = uLength + uPart; uLength < uEnd; uLength++)
+		{
+			if(uLength == uMaxLength || !((const char *)uAddress)[uLength])
+			{
+				return uLength;
+			}
+		}
+	}
 }
 
 static bool ReadDiskBlocks(struct regs *r, const char *sPath, uint uBlock, uint uCount, uintptr_t uOut)
@@ -266,35 +279,23 @@ static bool MoveDiskBlocks(struct regs *r, const char *sPath, uintptr_t uAddress
 }
 
 //The system calls that start a process. The texts are copied first: another thread of the process can change them or free their memory, and it
-//	may only crash for that where nothing is allocated or half done.
-static uint StartProcess(struct regs *r)
+//	may only crash for that where nothing is half done, and where the thread has what is allocated.
+static uint StartProcess(struct regs *r, const char *sArguments)
 {
 	char sPath[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
 	RequireText(r, r->rsi);
-	RequireText(r, r->rdx);
 	strncpy(sPath, (const char *)r->rsi, sizeof(sPath) - 1);
 	sPath[sizeof(sPath) - 1] = '\0';
-	strncpy(sArguments, (const char *)r->rdx, sizeof(sArguments) - 1);
-	sArguments[sizeof(sArguments) - 1] = '\0';
 
 	if(r->rax == SYS_PROCESS_RUN)
 	{
 		RequireOutput(r, r->r10, sizeof(int));
-		return RunApplication(sPath, sArguments, (int *)r->r10);
+		return RunApplication(sPath, sArguments, (int *)r->r10, r->r8);
 	}
 	if(r->rax == SYS_PIPE_START)
 	{
-		RequireOutput(r, r->r9, sizeof(uint));
-		if(r->r8 > PIPE_MAX_INPUT)
-		{
-			return PROCESS_NO_MEMORY;
-		}
-		if(r->r8)
-		{
-			RequireInput(r, r->r10, r->r8);
-		}
-		return Pipes::Start(sPath, sArguments, (const void *)r->r10, r->r8, (uint *)r->r9);
+		RequireOutput(r, r->r8, sizeof(uint));
+		return Pipes::Start(sPath, sArguments, r->r10, (uint *)r->r8);
 	}
 
 	RequireOutput(r, r->r10, sizeof(uint));
@@ -307,6 +308,29 @@ static uint StartProcess(struct regs *r)
 		memcpy(&Options, (const void *)r->r8, sizeof(SYSCONSOLESTART));
 	}
 	return StartApplication(sPath, sArguments, (uint *)r->r10, bHosted, bOptions ? &Options : NULL);
+}
+
+//The same, with a copy of the arguments.
+static uint StartProcess(struct regs *r)
+{
+	const uint uLength = RequireText(r, r->rdx, PROCESS_MAX_ARGUMENTS);
+	if(uLength >= PROCESS_MAX_ARGUMENTS)
+	{
+		return PROCESS_LONG_ARGUMENTS;
+	}
+	THREAD *pThread = Scheduler::Current();
+	char *sArguments = (char *)malloc(uLength + 1);
+	if(!sArguments)
+	{
+		return PROCESS_NO_MEMORY;
+	}
+	pThread->pCallMemory = sArguments;
+	memcpy(sArguments, (const void *)r->rdx, uLength);
+	sArguments[uLength] = '\0';
+	const uint uResult = StartProcess(r, sArguments);
+	pThread->pCallMemory = NULL;
+	free(sArguments);
+	return uResult;
 }
 
 static uint CreateWindow(struct regs *r, uintptr_t uAddress)
@@ -529,6 +553,10 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_SCREEN_GETINFO:
 			RequireOutput(r, uP1, sizeof(SYSSCREENINFO));
 			Console->GetInfo((SYSSCREENINFO *)uP1);
+			if(Pipes::Current())
+			{
+				((SYSSCREENINFO *)uP1)->uX = Pipes::IsLineStart(Pipes::Current()) ? 0 : 1; //It has no screen, but there are lines.
+			}
 			break;
 		case SYS_SCREEN_READ:
 			RequireOutput(r, uP1, uP2);
@@ -892,11 +920,14 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		case SYS_PROCESS_GETARGUMENTS:
 			RequireOutput(r, uP1, uP2);
-			GetProcessArguments((char *)uP1, uP2);
+			uResult = GetProcessArguments((char *)uP1, uP2);
 			break;
 		case SYS_ENV_GET:
 			RequireText(r, uP1);
-			RequireOutput(r, uP2, uP3);
+			if(uP3) //Otherwise only the length is asked for.
+			{
+				RequireOutput(r, uP2, uP3);
+			}
 			uResult = GetProcessEnv((const char *)uP1, (char *)uP2, uP3);
 			break;
 		case SYS_ENV_SET:
@@ -905,7 +936,10 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = SetProcessEnv((const char *)uP1, (const char *)uP2);
 			break;
 		case SYS_ENV_ENUM:
-			RequireOutput(r, uP2, uP3);
+			if(uP3)
+			{
+				RequireOutput(r, uP2, uP3);
+			}
 			uResult = EnumProcessEnv(uP1, (char *)uP2, uP3);
 			break;
 		//Network:
@@ -1002,6 +1036,33 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_PIPE_GETINPUT:
 			RequireOutput(r, uP1, uP2);
 			uResult = Pipes::GetInput((void *)uP1, uP2);
+			break;
+		case SYS_CLIPBOARD_SET:
+			if(uP2)
+			{
+				RequireInput(r, uP1, uP2);
+			}
+			uResult = Clipboard::Set((const void *)uP1, uP2);
+			break;
+		case SYS_CLIPBOARD_GET:
+			if(uP2)
+			{
+				RequireOutput(r, uP1, uP2);
+			}
+			uResult = Clipboard::Get((void *)uP1, uP2);
+			break;
+		case SYS_PIPE_GETSTATE:
+			uResult = Pipes::GetState();
+			break;
+		case SYS_INPUT_CREATE:
+			uResult = Pipes::CreateInput(uP1);
+			break;
+		case SYS_INPUT_WRITE:
+			RequireInput(r, uP2, uP3);
+			uResult = Pipes::WriteInput(uP1, (const void *)uP2, uP3);
+			break;
+		case SYS_INPUT_END:
+			Pipes::EndInput(uP1);
 			break;
 
 		//Libraries:

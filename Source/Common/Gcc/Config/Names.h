@@ -1,0 +1,32 @@
+/* The names and directories that the Makefile of GCC gives to the compiler for some of its files. */
+#define BASEVER "15.2.0"
+#define DEFAULT_TARGET_VERSION "15"
+#define DEFAULT_TARGET_MACHINE "x86_64-tedios"
+#define DEFAULT_REAL_TARGET_MACHINE "x86_64-tedios"
+#define TARGET_NAME "x86_64-tedios"
+#define TARGET_MACHINE "x86_64-tedios"
+#define HOST_MACHINE "x86_64-tedios"
+#ifndef PREFIX
+#define PREFIX "/Development/"
+#endif
+#define LOCALEDIR "/Development/share/locale"
+#define STANDARD_EXEC_PREFIX "/Development/Compilers/gcc/"
+#define STANDARD_LIBEXEC_PREFIX "/Development/Compilers/gcc/"
+#define STANDARD_BINDIR_PREFIX "/Apps/"
+#define STANDARD_STARTFILE_PREFIX "../../../"
+#define TOOLDIR_BASE_PREFIX "../../../../"
+#define ACCEL_DIR_SUFFIX ""
+#define CONFIGURE_SPECS ""
+#define TARGET_SYSTEM_ROOT "/"
+#define NATIVE_SYSTEM_HEADER_DIR "/Development/Includes"
+#define LOCAL_INCLUDE_DIR "/usr/local/include"
+#define CROSS_INCLUDE_DIR "/${sysroot_headers_suffix}/Development/Includes"
+#define GCC_INCLUDE_DIR "/Development/Compilers/gcc/x86_64-tedios/15/include"
+#define FIXED_INCLUDE_DIR "/Development/Compilers/gcc/x86_64-tedios/15/include-fixed"
+#define TOOL_INCLUDE_DIR "/Development/Compilers/gcc/x86_64-tedios/15/../../../../x86_64-tedios/include"
+#define GPLUSPLUS_INCLUDE_DIR "/Development/Compilers/gcc/x86_64-tedios/15/../../../../Includes/c++"
+#define GPLUSPLUS_TOOL_INCLUDE_DIR "/Development/Compilers/gcc/x86_64-tedios/15/../../../../Includes/c++/x86_64-tedios"
+#define GPLUSPLUS_BACKWARD_INCLUDE_DIR "/Development/Compilers/gcc/x86_64-tedios/15/../../../../Includes/c++/backward"
+#define GPLUSPLUS_LIBCXX_INCLUDE_DIR "/Development/Compilers/gcc/x86_64-tedios/15/../../../../Includes/c++/v1"
+#define GPLUSPLUS_INCLUDE_DIR_ADD_SYSROOT 0
+#define GPLUSPLUS_LIBCXX_INCLUDE_DIR_ADD_SYSROOT 0

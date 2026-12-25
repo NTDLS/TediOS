@@ -28,7 +28,7 @@ static ContextMenu *gOpenMenu;
 static Form *gOpenMenuOwner;
 static Form *gPopupOwner;
 static bool gExit;
-static bool gKeepOnCtrlC;		//Zero at first: CTRL+C terminates the process.
+static bool gExitOnCtrlC;
 static bool gInitialized;
 static bool gToldNoDesktop;		//The message is displayed once.
 static int gDesktopWidth;
@@ -162,7 +162,7 @@ void Application::Exit(void)
 
 void Application::SetExitOnCtrlC(bool bExit)
 {
-	gKeepOnCtrlC = !bExit;
+	gExitOnCtrlC = bExit;
 }
 
 void Application::Update(void)
@@ -237,7 +237,7 @@ bool ApplicationLoop::HandleOne(void)
 	if(!Desktop::WaitEvent(&Event, bEventsFirst ? 0 : TimeToNextTimer()))
 	{
 		gEventsInRow = 0;
-		if(Keyboard::KillCommand() && gKeepOnCtrlC)
+		if(Keyboard::KillCommand() && !gExitOnCtrlC)
 		{
 			//The kernel does not send CTRL+C as a key: the active form gets it as one, for Copy.
 			Keyboard::KillCommand(false);

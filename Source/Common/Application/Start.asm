@@ -10,4 +10,4 @@ start:
     extern ApplicationMain, Exit
     call ApplicationMain
     mov edi, eax
-    call Exit
+    call [rel Exit wrt ..got]    ; It is in a library.

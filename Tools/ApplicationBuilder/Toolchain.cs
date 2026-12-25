@@ -5,17 +5,32 @@ namespace ApplicationBuilder
     /// </summary>
     internal sealed record Toolchain(
         string Compiler, string CompilerOptions, string CCompiler, string CCompilerOptions,
-        string Linker, string LinkerOptions, string Assembler, string AssemblerOptions)
+        string Linker, string LinkerOptions, string Assembler, string AssemblerOptions, string Archiver, string Stripper, string CompilerLibrary)
     {
         /// <summary>From the variables that Source\Common\Toolchain.bat sets.</summary>
         /// <param name="kernel">With the options for the kernel.</param>
         public static Toolchain FromEnvironment(bool kernel)
         {
+            string cCompiler = FindApplication("GCC");
             return new Toolchain(
                 FindApplication("GXX"), GetVariable(kernel ? "KERNEL_CFLAGS" : "CFLAGS"),
-                FindApplication("GCC"), GetVariable("C_FLAGS"),
+                cCompiler, GetVariable("C_FLAGS"),
                 FindApplication("LD"), GetVariable("LDFLAGS"),
-                FindApplication("NASM_EXE"), GetVariable("NASMFLAGS"));
+                FindApplication("NASM_EXE"), GetVariable("NASMFLAGS"),
+                FindApplication("AR"), FindApplication("STRIP"),
+                FindCompilerLibrary(cCompiler));
+        }
+
+        /// <summary>
+        /// libgcc.a, which comes with the compiler: functions that it calls for what the CPU has no instruction for, like multiplying
+        /// complex numbers. There is another one for a kernel, in no-red-zone.
+        /// </summary>
+        private static string FindCompilerLibrary(string compiler)
+        {
+            string directory = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(compiler)!, @"..\lib\gcc"));
+            return Directory.EnumerateFiles(directory, "libgcc.a", SearchOption.AllDirectories)
+                .FirstOrDefault(path => Path.GetFileName(Path.GetDirectoryName(path)) != "no-red-zone")
+                ?? throw new BuildException($"There is no libgcc.a in {directory}.");
         }
 
         private static string GetVariable(string name)

@@ -46,7 +46,7 @@
 #endif
 
 #if PROCESS_LIBRARY_LIMIT - PROCESS_IMAGE_ADDRESS >= 0x80000000ull
-	#error "Code can only reach what is at most 2 GB away, see BindBinary()."
+	#error "Code can only reach what is at most 2 GB away, so the applications and libraries stay together."
 #endif
 
 /*
@@ -218,10 +218,10 @@ static bool MapProcessPages(PAGEENTRY *pSpace, uintptr_t uStartAddress, uintptr_
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-PAGEENTRY *Paging_CreateSpace(uint uImageBytes, uint uLibraryBytes)
+PAGEENTRY *Paging_CreateSpace(uint uBytes)
 {
-	const ui64 uRequired = (ui64)uImageBytes + uLibraryBytes + PROCESS_STACK_SIZE + (PROCESS_TABLES * MEMORY_PAGE_SIZE);
-	if(uImageBytes > PROCESS_LIMIT_ADDRESS - PROCESS_IMAGE_ADDRESS - PROCESS_STACK_MAX || GetFreeMemory() < uRequired)
+	const ui64 uRequired = (ui64)uBytes + PROCESS_STACK_SIZE + (PROCESS_TABLES * MEMORY_PAGE_SIZE);
+	if(GetFreeMemory() < uRequired)
 	{
 		return NULL;
 	}
@@ -234,8 +234,7 @@ PAGEENTRY *Paging_CreateSpace(uint uImageBytes, uint uLibraryBytes)
 	}
 	memcpy(pSpace, pKernelSpace, MEMORY_PAGE_SIZE);
 
-	if(!MapProcessPages(pSpace, PROCESS_IMAGE_ADDRESS, PROCESS_IMAGE_ADDRESS + uImageBytes)
-		|| !MapProcessPages(pSpace, PROCESS_LIMIT_ADDRESS - PROCESS_STACK_SIZE, PROCESS_LIMIT_ADDRESS))
+	if(!MapProcessPages(pSpace, PROCESS_LIMIT_ADDRESS - PROCESS_STACK_SIZE, PROCESS_LIMIT_ADDRESS))
 	{
 		Paging_FreeSpace(pSpace);
 		return NULL;
@@ -245,7 +244,7 @@ PAGEENTRY *Paging_CreateSpace(uint uImageBytes, uint uLibraryBytes)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Paging_MapLibrary(PAGEENTRY *pSpace, uintptr_t uAddress, const byte *pMemory, uint uSharedBytes, uint uDataBytes, uint uMemoryBytes)
+bool Paging_MapImage(PAGEENTRY *pSpace, uintptr_t uAddress, const byte *pMemory, uint uSharedBytes, uint uDataBytes, uint uMemoryBytes)
 {
 	for(uint uOffset = 0; uOffset < uSharedBytes; uOffset += MEMORY_PAGE_SIZE)
 	{

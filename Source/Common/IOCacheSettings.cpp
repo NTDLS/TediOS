@@ -13,7 +13,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define IOCACHE_FILE_MB			16
 #define IOCACHE_FILE_FLUSH		2000
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -162,7 +161,7 @@ void DefaultIOCacheSettings(SYSIOCACHESETTINGS *pOut)
 {
 	memset(pOut, 0, sizeof(SYSIOCACHESETTINGS));
 	pOut->bEnabled = true;
-	pOut->uMegabytes = IOCACHE_FILE_MB;
+	pOut->uMegabytes = 0; //The kernel chooses it.
 	pOut->uFlushAfter = IOCACHE_FILE_FLUSH;
 }
 
@@ -234,9 +233,13 @@ bool ParseIOCacheSettings(char *sText, IOCACHEFILE *pOut)
 		}
 		else if(strcmpi(sName, "size") == 0)
 		{
-			if(!ParseNumber(sValue, &pSettings->uMegabytes) || pSettings->uMegabytes < 1 || pSettings->uMegabytes > IOCACHE_MAX_MB)
+			if(strcmpi(sValue, "auto") == 0)
 			{
-				sError = "size is the memory in MB, from 1 to 1024";
+				pSettings->uMegabytes = 0;
+			}
+			else if(!ParseNumber(sValue, &pSettings->uMegabytes) || pSettings->uMegabytes < 1 || pSettings->uMegabytes > IOCACHE_MAX_MB)
+			{
+				sError = "size is the memory in MB, from 1 to 1024, or auto";
 			}
 		}
 		else if(strcmpi(sName, "flushAfter") == 0)

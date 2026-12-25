@@ -7,7 +7,11 @@
 | Function | What it does |
 |---|---|
 | `GetArguments()` | All that was typed after the name, as one text |
-| `NextArgument(&sArguments, sOut, uMaxSize)` | Takes the next word of it, or the text between double quotes. `false` if there is none |
+| `NextArgument(&sArguments, sOut, uMaxSize)` | Takes the next word of it. `false` if there is none. It is cut off if it does not fit: for a path, `APPLICATION_MAX_PATH` is enough |
+| `TakeArgument(&sArguments)` | The same for a word of any length. Release it with `free()`. `NULL` if there is none |
+| `GetFileArgument(sOut)` | The only argument of an application that opens a file: a path, with or without quotes. Empty if there is none |
+| `AddArgument(sText, uMaxSize, sWord)` | Adds a word to the arguments for another application, with quotes if it needs them. `false` if it does not fit |
+| `JoinArguments(uCount, psWords)` | Makes one text of all these words. Release it with `free()` |
 
 ```cpp
 #include "../../../Common/Application/API.h"
@@ -36,13 +40,23 @@ extern "C" int ApplicationMain(void)
 }
 ```
 
-`APPLICATION_MAX_ARGUMENTS` is 512 characters, with the 0. There is no way to have a `"` in an argument.
+Words are separated by spaces or tabs. A word in double quotes can contain them, and `""` in there is one quote:
+
+| Typed | The words |
+|---|---|
+| `a "b c"` | `a` and `b c` |
+| `"say ""hi"""` | `say "hi"` |
+| `a ""` | `a` and an empty one |
+| `"C:\My Files\"` | `C:\My Files\`. A `\` is a character like any other |
+
+The arguments can have any length up to `PROCESS_MAX_ARGUMENTS`, 1 MB with the 0. Longer ones are never cut off: the application does not start, with the result
+`PROCESS_LONG_ARGUMENTS`. So there is no buffer that is always large enough: use `GetArguments()` itself, or `DuplicateText()` for a copy.
 
 ## Starting applications
 
 | Function | What it does |
 |---|---|
-| `RunApplication(sPath, sArguments, &iExitCode)` | Runs it on the console of this process, and returns when it has ended, with a [result](#processresult). The exit code can be left out |
+| `RunApplication(sPath, sArguments, &iExitCode, uInputId)` | Runs it on the console of this process, and returns when it has ended, with a [result](#processresult). The exit code can be left out, and the input: then it has that of this process |
 | `StartApplication(sPath, sArguments, &uId)` | Starts it at the same time, on a console of its own. `PROCESS_EXITED` means that it started |
 | `WaitProcess(uId, uTimeout, &iExitCode)` | Waits until it has ended. `PROCESS_RUNNING` if the time was up, or after Ctrl+C |
 | `KillProcess(uId)` | Terminates it, and the applications that it runs |
@@ -54,16 +68,15 @@ extern "C" int ApplicationMain(void)
 | `HostedConsole::Start()` | Starts it and displays its console yourself, see [Desktop](Desktop.md#hostedconsole) |
 | `PipedProcess` | Starts it and [reads what it prints](#reading-what-an-application-prints) |
 
-The path is complete: `FindApplication()` finds it. A name with spaces goes in quotes in the arguments:
+The path is complete: `FindApplication()` finds it. `AddArgument()` puts quotes around a name with spaces:
 
 ```cpp
 static bool OpenInNotepad(const char *sFile)
 {
 	char sApplication[APPLICATION_MAX_PATH];
-	char sArguments[APPLICATION_MAX_ARGUMENTS];
+	char sArguments[PATH_ARGUMENT_SIZE] = ""; //Has room for every path.
 	uint uId;
-	snprintf(sArguments, sizeof(sArguments), "\"%s\"", sFile);
-	return FindInstalledApplication("notepad", sApplication) && StartApplication(sApplication, sArguments, &uId) == PROCESS_EXITED;
+	return AddArgument(sArguments, sizeof(sArguments), sFile) && FindInstalledApplication("notepad", sApplication) && StartApplication(sApplication, sArguments, &uId) == PROCESS_EXITED;
 }
 ```
 
@@ -103,13 +116,41 @@ static void ShowPing(const char *sPath)
 | Function | What it does |
 |---|---|
 | `Start(sPath, sArguments, pInput, uInputBytes)` | Like `StartApplication()`. The input is optional, up to `PIPE_MAX_INPUT` (16 MB) |
+| `StartWithInput(sPath, sArguments, uInputId)` | The input comes while it runs, see [below](#giving-an-application-its-input) |
 | `Read(pOut, uBytes, uTimeout)` | Waits for text, and returns the bytes. 0 when the process has exited and all was read, `PIPE_TIMEOUT` if the time was up or after Ctrl+C, or `PIPE_ERROR` |
 | `Close(&iExitCode)` | How it ended, a [result](#processresult). If it still runs, this ends it and returns `PROCESS_RUNNING`. The destructor does the same |
 | `Id()` | Its id, 0 if there is none |
-| `GetPipeInput(pOut, uBytes)` | For the application that was started: the next bytes of its input. 0 at the end, or if there is none |
+| `GetPipeInput(pOut, uBytes)` | For the application that was started: the next bytes of its input. Waits until there are some. 0 at the end, if there is none, or after Ctrl+C |
+| `HasPipeInput()` | This application has an input |
+| `IsOutputPiped()` | What this application prints goes to another one or to a file. Then leave out questions, progress and colors |
 
 It also gets the text of the applications that this one runs with `RunApplication()`. Colors and positions on the screen are lost. An application that
 prints more than 16 KB waits until that is read. When this process exits, so does the other one.
+
+## Giving an application its input
+
+A `ProcessInput` is what `|` and `<` of [the shell](../Guide/Shell.md#pipes-and-files) use. The other application reads while this one still writes:
+
+```cpp
+ProcessInput Input;
+PipedProcess Process;
+if(Input.Create() && Process.StartWithInput(sPath, "", Input.Id()) == PROCESS_EXITED)
+{
+	Input.Write("b\na\n", 4);
+	Input.End();
+}
+```
+
+| Function | What it does |
+|---|---|
+| `Create(uSize = 65536)` | Holds this many bytes that were not read yet. `false` without memory |
+| `Write(pIn, uBytes)` | Waits while it is full. `false` after Ctrl+C, or if nobody reads it any more |
+| `End()` | That was all: the other application gets the rest, and then the end. The destructor does this too |
+| `Id()` | For `StartWithInput()` and `RunApplication()` |
+
+- Who writes a lot and also reads the text of that process has to do one of them in a thread. Otherwise both wait for each other.
+- An application that asks for a line with [`Keyboard::GetText()`](Keyboard.md) gets it from its input, without a change. For a filter, `TextInput` in
+  [Files](Files.md#lines-of-text) reads lines of any length.
 
 ## PROCESSRESULT
 
@@ -126,6 +167,7 @@ prints more than 16 KB waits until that is read. When this process exits, so doe
 | `PROCESS_NOT_FOUND` | 8 | There is no application with that id |
 | `PROCESS_NO_LIBRARY` | 9 | A [library](../Kernel/Libraries.md) that it uses is missing |
 | `PROCESS_WRONG_LIBRARY` | 10 | It was built with another version of a library |
+| `PROCESS_LONG_ARGUMENTS` | 11 | The arguments are longer than `PROCESS_MAX_ARGUMENTS` |
 
 `StartErrorText(uResult)` makes a text of it, to put after the name of the application: "needs the library CARDS.BXL, which is missing".
 
@@ -148,7 +190,8 @@ prints more than 16 KB waits until that is read. When this process exits, so doe
 | `GetCurrentDirectory()` | The current directory. Empty if there is none |
 | `SetCurrentDirectory(sPath)` | Changes it, for this application only. A complete path |
 | `FullPath(sPath, sOut)` | Makes a complete path of one that can be relative to the current directory, with `.` and `..`. Does not look if it exists |
-| `FindApplication(sName, sOut)` | Finds an application like the shell: a path, or a name in the current directory and in the `PATH`. Adds `.BXE` |
+| `FindApplication(sName, sOut)` | Finds an application like the shell: a path, or a name in the current directory and in the `PATH`. Adds `.BXE`. `x86_64-elf-ld.exe` finds `ld`, see [Batch files](../Guide/BatchFiles.md#different-from-windows) |
+| `FindBatchFile(sName, sOut)` | The same for a [batch file](../Guide/BatchFiles.md). Only the shell can run it |
 | `FindInstalledApplication(sName, sOut)` | The same, and then next to this application: for one that comes with TediOS |
 | `FindSystemFile(sName, sOut)` | A file or directory that comes with TediOS, like `System\Icons`: on the disk of this application, or else on `C:`, the CD or `X:` |
 
@@ -161,8 +204,9 @@ prints more than 16 KB waits until that is read. When this process exits, so doe
 | Function | What it does |
 |---|---|
 | `GetEnv(sName, sOut, uMaxSize)` | The value. `false` if there is no such variable |
+| `GetEnv(sName)` | The same, of any length, for `free()`. `NULL` if there is none |
 | `SetEnv(sName, sValue)` | Sets it, and an empty value removes it. `false` if the name is not valid, or there is no room |
 | `GetEnvAt(uIndex, sOut, uMaxSize)` | `NAME=value` of each, from 0. `false` after the last |
+| `GetEnvAt(uIndex)` | The same, of any length, for `free()`. `NULL` after the last |
 
-Names are letters, digits and `_`, up to `ENV_MAX_NAME` (32) with the 0. Capitals do not matter. All together can be `ENV_MAX_SIZE` (2048)
-characters. An application has its own copy: changes are only seen by applications that it starts afterwards.
+Names are letters, digits and `_`, up to `ENV_MAX_NAME` (32) with the 0. Capitals do not matter. All together can be `ENV_MAX_SIZE` (32 KB). An application has its own copy: changes are only seen by applications that it starts afterwards.

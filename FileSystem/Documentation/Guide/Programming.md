@@ -36,7 +36,7 @@ An application with a window displays them with *About*, the last item of its *H
 | `../../../Common/String.H` | `IndexOf()`, `Trim()`, `LCase()`, ... |
 | `../../../Common/Float.H` | `floor()`, `fabs()`, ... |
 
-Paths are from a file in `Source\Apps\<Name>\Source`.
+Paths are from a file in `Source\Apps\<Name>\Source`. In TediOS, with [the SDK](SDK.md), they are `<TediOS/API.h>` and `<TediOS/Forms/Forms.h>`.
 
 ## The compiler
 
@@ -156,8 +156,8 @@ network use no CPU while they wait. Times are in milliseconds, and `WAIT_FOREVER
 
 | What | At most |
 |---|---|
-| The arguments of an application | `APPLICATION_MAX_ARGUMENTS`, 512 characters |
-| All environment variables together | `ENV_MAX_SIZE`, 2048 characters. The name of one: `ENV_MAX_NAME`, 32 |
+| The arguments of an application | `PROCESS_MAX_ARGUMENTS`, 1 MB |
+| All environment variables together | `ENV_MAX_SIZE`, 32 KB. The name of one: `ENV_MAX_NAME`, 32 |
 | Files open at the same time, in all applications together | 16, and 16 more on the CD |
 | The size of a file | What fits on the disk. Disks up to 2 TB. One read or write is at most 4 GB |
 | TCP connections, in all applications together | 16,384, and memory |

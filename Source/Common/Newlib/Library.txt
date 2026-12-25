@@ -1,0 +1,69 @@
+# newlib is in many directories. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+separate
+
+# In this order: the headers for TediOS come before those of newlib, and those for x86-64 before the common ones.
+user-include Include
+user-include Original\libc\machine\shared_x86
+user-include Original\libc\machine\x86_64
+user-include Original\libc\include
+
+# The same headers, for a compiler in TediOS. Those of Include use the others with #include_next.
+copy Include Development\Includes\Newlib
+copy Original\libc\machine\shared_x86 Development\Includes
+copy Original\libc\machine\x86_64 Development\Includes
+copy Original\libc\include Development\Includes
+
+# The rest of the options for C code is for code without a C library.
+user-option -fno-freestanding
+user-option -fbuiltin
+
+# main() is called from here.
+user-sources Application
+
+sources Original\libc\argz
+sources Original\libc\ctype
+sources Original\libc\errno
+sources Original\libc\locale
+sources Original\libc\misc
+sources Original\libc\posix -D_GNU_SOURCE -Wno-old-style-definition
+sources Original\libc\reent
+sources Original\libc\search
+sources Original\libc\signal
+sources Original\libc\ssp
+sources Original\libc\stdio
+sources Original\libc\stdlib
+sources Original\libc\string
+sources Original\libc\time
+sources Original\libm\common -fbuiltin -fno-math-errno
+sources Original\libm\complex
+sources Original\libm\fenv
+sources Original\libm\ld -fbuiltin -fno-math-errno
+sources Original\libm\ld80 -fbuiltin -fno-math-errno
+sources Original\libm\machine\x86_64
+sources Original\libm\math
+
+# That one can not delete a directory. Directories.cpp has it.
+exclude Original\libc\stdio\remove.c
+
+# Others include these.
+exclude Original\libc\posix\engine.c
+exclude Original\libm\complex\cephes_subrl.c
+exclude Original\libm\fenv\fenv_stub.c
+exclude Original\libm\ld\s_lrint.c
+exclude Original\libm\ld\s_lround.c
+exclude Original\libm\ld80\b_expl.c
+exclude Original\libm\ld80\b_logl.c
+
+include Original\libm\common
+include Original\libc\stdio
+include Original\libc\locale
+
+# As its own configure sets them, for a system that has its own memory functions.
+define _LIBC
+define __NO_SYSCALLS__
+define MISSING_SYSCALL_NAMES
+define MALLOC_PROVIDED
+define HAVE_RENAME
+define HAVE_OPENDIR
+define HAVE_FCNTL
+define HAVE_MKDIR

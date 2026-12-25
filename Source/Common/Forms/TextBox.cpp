@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../STDLib.H"
+#include "../Application/API/Clipboard.h"
 #include "TextBox.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -27,8 +28,27 @@ TextBox::TextBox(void)
 	this->bReadOnly = false;
 	this->bEditing = false;
 	this->cPassword = 0;
+	this->pEditMenu = NULL;
 	this->SetTabStop(true);
 	this->SetBackColor(COLOR_WINDOW);
+}
+
+TextBox::~TextBox(void)
+{
+	delete this->pEditMenu;
+}
+
+ContextMenu *TextBox::ClickMenu(void)
+{
+	if(this->GetContextMenu() || !this->Focus())
+	{
+		return this->GetContextMenu();
+	}
+	if(!this->pEditMenu)
+	{
+		this->pEditMenu = new EditMenu(this);
+	}
+	return this->pEditMenu;
 }
 
 void TextBox::SetMaxLength(uint uMaxLength)
@@ -181,6 +201,63 @@ void TextBox::Replace(const char *sText, int iLength)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool TextBox::CanPaste(void)
+{
+	return !this->bReadOnly && Clipboard::HasText();
+}
+
+void TextBox::Copy(void)
+{
+	if(this->CanCopy())
+	{
+		(void)Clipboard::SetText(this->Text() + this->SelectionStart(), this->SelectionLength());
+	}
+}
+
+void TextBox::Cut(void)
+{
+	if(this->CanCut())
+	{
+		this->Copy();
+		this->Replace("", 0);
+	}
+}
+
+//The first line of the clipboard that is not empty. Tabs become spaces.
+void TextBox::Paste(void)
+{
+	uint uLength;
+	char *pText = this->bReadOnly ? NULL : Clipboard::GetText(&uLength);
+	if(!pText)
+	{
+		return;
+	}
+	uint uUsed = 0;
+	for(uint uChar = 0; uChar < uLength; uChar++)
+	{
+		const char cChar = pText[uChar];
+		if((cChar == '\n' || cChar == '\r') && uUsed)
+		{
+			break;
+		}
+		if((byte)cChar >= ' ' && cChar != 127)
+		{
+			pText[uUsed++] = cChar;
+		}
+		else if(cChar == '\t')
+		{
+			pText[uUsed++] = ' ';
+		}
+	}
+	if(uUsed)
+	{
+		this->Replace(pText, uUsed);
+	}
+	free(pText);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void TextBox::OnTextChanged(void)
 {
 	if(!this->bEditing)
@@ -308,6 +385,16 @@ bool TextBox::OnKeyDown(const KEYPRESS *pKey)
 		case KEY_END:
 			this->MoveCaret(iTextLength, bShift);
 			return true;
+		case KEY_INSERT:
+			if(bCtrl)
+			{
+				this->Copy();
+			}
+			else if(bShift)
+			{
+				this->Paste();
+			}
+			return true;
 		case KEY_BACKSPACE:
 			if(!this->bReadOnly && (this->SelectionLength() || this->iCaret > 0))
 			{
@@ -319,6 +406,11 @@ bool TextBox::OnKeyDown(const KEYPRESS *pKey)
 			}
 			return true;
 		case KEY_DELETE:
+			if(bShift)
+			{
+				this->Cut();
+				return true;
+			}
 			if(!this->bReadOnly && (this->SelectionLength() || this->iCaret < iTextLength))
 			{
 				if(!this->SelectionLength())
@@ -336,10 +428,12 @@ bool TextBox::OnKeyDown(const KEYPRESS *pKey)
 
 	if(bCtrl)
 	{
-		if(pKey->uKey == KEY_A)
+		switch(pKey->uKey)
 		{
-			this->SelectAll();
-			return true;
+			case KEY_A:		this->SelectAll(); return true;
+			case KEY_X:		this->Cut(); return true;
+			case KEY_C:		this->Copy(); return true;
+			case KEY_V:		this->Paste(); return true;
 		}
 		return false;
 	}

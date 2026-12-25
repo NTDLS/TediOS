@@ -10,7 +10,7 @@ namespace ImageBuilder
         /// <summary>What the boot loader puts on disk X:, the same as in Loader.asm: the shell, and the library that it uses.</summary>
         public static readonly string[] BootFilePaths = [@"apps\shell.bxe", @"system\libraries\tedios.bxl"];
 
-        private const int MaxCdNameLength = 30;
+        private const int MaxCdNameLength = 95;     //FILE_MAX_NAME in TediOS.
 
         private readonly bool _forCd;
 
@@ -63,7 +63,7 @@ namespace ImageBuilder
                     string name = info.Name.ToLowerInvariant();
                     string path = directory.Parent == null ? name : $@"{directory.Path}\{name}";
                     bool isDirectory = info is DirectoryInfo;
-                    if (_forCd && !IsCdName(name, isDirectory))
+                    if (_forCd && !IsCdName(name))
                     {
                         string what = isDirectory ? "directory and everything in it" : "file";
                         Console.WriteLine($"  Warning: the CD does not have this {what}, the name is not valid on it: {path}");
@@ -99,21 +99,17 @@ namespace ImageBuilder
             directory.Items.AddRange(items.Values);
         }
 
-        /// <summary>ISO 9660 level 2: up to 30 characters, a dot counted, of letters, digits and "_".</summary>
-        private static bool IsCdName(string name, bool isDirectory)
+        /// <summary>Letters, digits, "_", "-", "+" and dots. ISO 9660 has none of the last three and only 30 characters, but the CD driver of TediOS and other systems read them.</summary>
+        private static bool IsCdName(string name)
         {
-            var pattern = isDirectory ? DirectoryName() : FileName();
-            return name.Length <= MaxCdNameLength && pattern.IsMatch(name);
+            return name.Length <= MaxCdNameLength && CdName().IsMatch(name);
         }
 
         /// <summary>Windows does not allow the others that are not valid, like ":".</summary>
         [GeneratedRegex(@"^[ -~]+\z")]
         private static partial Regex UsbName();
 
-        [GeneratedRegex(@"^[a-z0-9_]+\z")]
-        private static partial Regex DirectoryName();
-
-        [GeneratedRegex(@"^[a-z0-9_]+(\.[a-z0-9_]+)?\z")]
-        private static partial Regex FileName();
+        [GeneratedRegex(@"^[a-z0-9_+.-]+\z")]
+        private static partial Regex CdName();
     }
 }

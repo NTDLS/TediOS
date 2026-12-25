@@ -4,6 +4,8 @@ The functions and headers of the C standard library that code from others needs,
 `#include <...>`, so `#include <string.h>` finds `Source/Common/CRuntime/string.h`. It is `CRUNTIME.BXL`, which a library that needs it uses by
 itself.
 
+A whole application from others needs more, like files: that is for [Newlib](Newlib.md).
+
 The C++ code of TediOS does not use it: it has [its own functions](../API/Text.md), some with the same names. `malloc()` and the others of TediOS are
 C++ functions, so `Bridge.cpp` gives the C ones their names with `asm()`. When a `.cpp` file includes a header from others that needs `<string.h>`,
 `<stdlib.h>` or `<stdio.h>`, those give it the functions of TediOS.

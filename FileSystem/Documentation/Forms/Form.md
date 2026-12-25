@@ -171,7 +171,7 @@ A key goes to the first of these that uses it:
 | `SetAcceptButton(pButton)` | Enter clicks it |
 | `SetCancelButton(pButton)` | Escape clicks it |
 
-Ctrl+C is not a key, unless `Application::SetExitOnCtrlC(false)` makes it one. `Show()` gives the focus to the first tab stop, if no
+Ctrl+C is a key like the others, unless `Application::SetExitOnCtrlC(true)` was called. `Show()` gives the focus to the first tab stop, if no
 control has it yet: call `Focus()` in the constructor, after `Add()`, for another one.
 
 ## Mouse

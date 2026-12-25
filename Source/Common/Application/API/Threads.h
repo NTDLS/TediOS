@@ -42,6 +42,9 @@ void ExitThread(int iExitCode); //Does not return. Its stack is freed by WaitThr
 //	PROCESS_RUNNING if the time was up or CTRL+C came first, PROCESS_NOT_FOUND if there is no such thread.
 uint WaitThread(uint uId, uint uTimeout, int *pExitCode);
 uint GetThreadId(void);
+//One pointer that each thread has for itself, NULL at the start. When the thread has ended, WaitThread() calls pFree with it, which can be NULL.
+void SetThreadData(void *pData, void (*pFree)(void *pData) = NULL);
+void *GetThreadData(void);
 void YieldThread(void); //Lets another thread run, if one is ready.
 uint GetCpuCount(void); //How many threads can run at once.
 uint GetCpuInfo(SYSCPUINFO *pOut, uint uMaxCount); //How long each CPU was idle. Returns their number, also those that did not fit.

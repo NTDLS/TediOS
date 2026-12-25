@@ -17,6 +17,11 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Text
 | [Zip](Zip.md) | Reads and makes zip files | `Zip Zlib` | `Zip/ZipReader.h`, `Zip/ZipWriter.h` |
 | [SQLite](SQLite.md) | Databases in a file, with SQL | `SQLite` | `SQLite/sqlite3.h` |
 | [CRuntime](CRuntime.md) | The C functions that code from others needs | Used by itself | `<string.h>` and the others, in `.c` files |
+| [Newlib](Newlib.md) | The whole C library, for applications from others with a `main()` | `Newlib` | `<stdio.h>` and the others |
+| [Binutils](Binutils.md) | What `as`, `ld`, `ar`, `strip` and `objcopy` share | `Binutils Newlib` | `bfd.h` |
+| [LibStdCxx](GCC.md#the-c-library-in-the-build-on-the-pc) | The C++ library, for applications from others with a `main()` | `LibStdCxx Newlib` | `<string>` and the others |
+| [Gcc, Gmp](GCC.md) | What the parts of the compiler share | `LibStdCxx Gcc Gmp Newlib` | None |
+| [TccRuntime](TinyCC.md) | What code of the C compiler `tcc` calls | Used by `tcc` | None |
 | [Game](Game.md) | Frames, held keys, sprites, math, several CPUs | `Forms Imaging Game` | `Game/Game.h` |
 | [Cards](Cards.md) | Card games for one player | `Forms Imaging Game Cards` | `Cards/Cards.h` |
 | [Game3D](Game3D.md) | 3D objects with textures and light | `Forms Imaging Game Game3D` | `Game3D/Game3D.h` |
@@ -56,7 +61,7 @@ the build compiles every source in it, and makes `System\Libraries\NAME.BXL` of 
 extension.
 
 - A global object must not have a constructor or destructor: nothing calls them, and the build stops with an error. Use a pointer, made when it is
-  first needed.
+  first needed. Only applications with [Newlib](Newlib.md) can have them.
 - Each process has its own copy of the global variables of a library.
 - An application with another version of its headers can not use it. After a change in a `.cpp` file only, the new `.BXL` works with the
   applications that are there.
@@ -75,8 +80,27 @@ define MBEDTLS_CONFIG_FILE="TlsConfig.h"
 
 | Line | What it does |
 |---|---|
-| `sources <directory>` | Compiles the sources in it too, but not those in its directories |
+| `sources <directory> [options]` | Compiles the sources in it too, but not those in its directories. The options are for the compiler |
+| `source <file> [options]` | Compiles that file. When its directory is there too, only the options are for this file |
+| `exclude <file>` | Does not compile that one, because another file includes it |
 | `include <directory>` | Where `#include` looks, in this order |
 | `define <name>=<value>` | A macro |
+| `option <option>` | An option for the compiler, after those of the libraries that it uses |
+| `cpp-option <option>` | The same, but only for C++ |
+| `copy <directory or file> <directory of TediOS>` | Copies all its files to TediOS, like headers for `tcc`. A file that an earlier line copied stays |
+| `copy-headers <directory> <directory of TediOS>` | Only the headers, and not those of the directories in it. `SDK` has these lines for [the SDK](../Guide/SDK.md) |
 
-They are only for the files of this library, `.cpp` files too.
+Except for `copy`, they are only for the files of this library, `.cpp` files too. An application can have the same lines in `Application.txt`, next to its `Build.bat`, like
+[`as` and `ld`](Binutils.md) or [`tcc`](TinyCC.md). There, `output <directory of TediOS>` puts it somewhere else than in `Apps`.
+
+A library can also change how its applications are built, like [Newlib](Newlib.md) and [Binutils](Binutils.md):
+
+| Line | What it does |
+|---|---|
+| `separate` | Only what names it uses it. All other libraries are also found by themselves, when another one needs them |
+| `user-include <directory>` | Where `#include <...>` looks, in the library and in the applications |
+| `user-option <option>` | An option for the compiler, for the applications |
+| `user-cpp-option <option>` | The same, but only for C++ |
+| `user-sources <directory>` | Linked into each application |
+| `uses <library>` | In another library: it needs this separate one |
+| `archive [file in TediOS]` | There is no `.BXL`: what uses it gets its own copy of the parts that it needs. The file is for `ld` in TediOS |

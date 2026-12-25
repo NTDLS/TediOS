@@ -1,7 +1,7 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_GITCOMMON_H_
 #define _GIT_GITCOMMON_H_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     What all sources of Git use: the id of an object, lists and buffers that grow, small functions for files, and the reason why
         something failed.
@@ -10,7 +10,7 @@
         Only running out of memory is different: like with "new", the process exits with a message. All files of a repository are
         written next to the old one and then put in its place, so that is safe at any moment.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
@@ -18,7 +18,7 @@
 #include "../../../Common/VAList.H"
 #include "../../../Common/Application/API.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define ID_BYTES		20
 #define ID_TEXT_SIZE	41						//As text, with the 0.
@@ -45,7 +45,7 @@ typedef struct _tag_Object_Id {
 	byte uBytes[ID_BYTES];
 } OBJECTID;
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool Fail(const char *sFormat, ...);	//Remembers why, always false.
 bool FailFile(const char *sWhat, const char *sPath);	//With the reason of the file system: "Could not write C:\x: The disk is full".
@@ -56,7 +56,7 @@ void *Allocate(void *pOld, size_t uBytes);	//Like realloc(), but never NULL.
 char *CopyOf(const char *sText);
 char *CopyOf(const char *pText, uint uLength);
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool ParseId(const char *sText, OBJECTID *pOut);	//40 hexadecimal digits, more text can follow.
 char *FormatId(const OBJECTID *pId, char *sOut);	//Room for ID_TEXT_SIZE. Returns sOut.
@@ -70,6 +70,7 @@ uint TypeOf(const char *sName);			//OBJECT_* of "commit".
 const char *TypeName(uint uType);
 bool IsModule(uint uMode);
 bool IsTree(uint uMode);
+char *FormatMode(uint uMode, char *sOut);	//Six octal digits, like "100644". Room for 8. Returns sOut.
 
 //Numbers in files and packs of Git have their highest byte first.
 uint GetBig32(const byte *pFrom);
@@ -78,7 +79,7 @@ void PutBig32(byte *pTo, uint uValue);
 
 uint ParseNumber(const char *sText, uint uDefault);	//Decimal, uDefault if it is no number.
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Bytes that grow. There is always a 0 after them, so they can be used as text.
 class ByteBuffer {
@@ -112,7 +113,7 @@ private:
 	size_t uRoom;
 };
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //A list of numbers, pointers or plain structures: they are moved as bytes, and what they point to is not freed.
 template<class T> class PodList {
@@ -234,6 +235,7 @@ public:
 	int Find(const OBJECTID *pId) const;	//Its number, -1 if it is not there.
 	uint Add(const OBJECTID *pId);			//Its number, also when it was there.
 	bool Has(const OBJECTID *pId) const { return this->Find(pId) >= 0; }
+	void Clear(void);
 	uint Count(void) const { return this->Ids.Count(); }
 	const OBJECTID *operator[](uint uIndex) const { return &this->Ids[uIndex]; }
 
@@ -247,7 +249,7 @@ private:
 	uint uSlots;	//A power of 2.
 };
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool ReadFile(const char *sPath, ByteBuffer *pOut);		//All of it.
 bool SaveFile(const char *sPath, const void *pData, size_t uBytes);	//Replaces it when all is written.
@@ -266,5 +268,5 @@ void HashObject(uint uType, const void *pData, size_t uBytes, OBJECTID *pOut);
 //The same for a file. False if it could not be read.
 bool HashFile(const char *sPath, OBJECTID *pOut);
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

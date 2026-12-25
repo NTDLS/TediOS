@@ -1,17 +1,22 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_WORKTREE_H_
 #define _GIT_WORKTREE_H_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The files in the directory of a repository: what has changed in them, and replacing them with those of another commit.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Repository.h"
 #include "Pattern.h"
 #include "Output.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//How Checkout() handles changes that are not in a commit.
+#define CHECKOUT_SAFE	0		//It does nothing at all if one would be lost.
+#define CHECKOUT_ABORT	1		//They are lost in files that were added to the index, and stay in all others.
+#define CHECKOUT_FORCE	2		//They are lost.
 
 #define FILE_SAME		0
 #define FILE_CHANGED	1
@@ -49,11 +54,12 @@ public:
 	//One file now. pInfo is NULL if it does not exist. When it is the same, the index gets its time.
 	uint Check(uint uEntry, const SYSFILEINFO *pInfo);
 
-	//Replaces the files of pOld (the current commit) with those of pNew, also in the index. When that would lose a change that is not in a
-	//	commit, it does nothing. bForce: changes are lost, for "reset --hard".
-	bool Checkout(const FileList *pOld, const FileList *pNew, bool bForce, bool bQuiet);
-	//Writes the file of one entry of the index.
-	bool WriteEntry(uint uEntry);
+	//Replaces the files of pOld (the current commit) with those of pNew, also in the index. uHow is a CHECKOUT_*.
+	bool Checkout(const FileList *pOld, const FileList *pNew, uint uHow, bool bQuiet);
+	bool CanHave(const char *sPath) const;		//Can a disk of TediOS have a file with this path?
+	bool WriteEntry(uint uEntry);				//Writes the file of one entry of the index.
+	bool WriteFile(const FILEENTRY *pEntry);	//The same for one that is not in the index.
+	bool DeleteFile(const char *sPath);			//Also the directories that are empty then. It is no error if there is none.
 
 private:
 	WorkTree(const WorkTree &);
@@ -65,6 +71,7 @@ private:
 	bool WriteBlob(const char *sPath, const OBJECTID *pId, uint *pSize, uint *pTime);
 	void RemoveEmptyDirectories(const char *sPath);
 	bool SkipBadNames(FileList *pFiles);
+	bool IsInTheWay(const char *sPath, const TextList *pRemove);
 
 	Repository *pRepository;
 	GitIndex *pIndex;
@@ -73,5 +80,5 @@ private:
 	PodList<uint> NoCase;	//The entries of the index, sorted without capitals. Empty when it has to be made.
 };
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

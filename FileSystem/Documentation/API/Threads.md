@@ -53,6 +53,7 @@ extern "C" int ApplicationMain(void)
 | `WaitThread(uId, uTimeout, &iExitCode)` | Waits until it has ended, and frees it. `PROCESS_EXITED`, `PROCESS_RUNNING` if the time was up or after Ctrl+C, or `PROCESS_NOT_FOUND` |
 | `ExitThread(iExitCode)` | Ends this thread, like returning from its function |
 | `GetThreadId()` | The id of this thread |
+| `SetThreadData(pData, pFree = NULL)`, `GetThreadData()` | One pointer that this thread has for itself, `NULL` at the start. `WaitThread()` calls `pFree(pData)` when the thread has ended. An application with [Newlib](../Libraries/Newlib.md) can not use it: `errno` is there |
 | `YieldThread()` | Lets another thread run, if one is ready |
 | `GetCpuCount()` | How many threads can run at once |
 | `GetCpuInfo(pInfo, uMaxCount)` | Fills a `SYSCPUINFO` for each CPU, and returns how many there are: `uTime` and `uIdleTime`, in milliseconds since the start. The difference between two calls tells how busy it was |

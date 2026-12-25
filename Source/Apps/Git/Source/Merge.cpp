@@ -1,24 +1,24 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_MERGE_CPP_
 #define _GIT_MERGE_CPP_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The function of Merge.h. A file that one side renamed counts as deleted, and as another new one.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Merge.h"
 #include "Diff.h"
 #include "PatchPrinter.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 struct CONFLICT {
 	char *sPath;
 	const FILEENTRY *pVersions[3];		//The common one, ours and theirs. NULL if it did not exist.
 };
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static bool SameFile(const FILEENTRY *pFirst, const FILEENTRY *pSecond)
 {
@@ -157,7 +157,7 @@ static bool CheckDirectories(const FileList *pFiles)
 	return true;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Writes MERGE_HEAD and MERGE_MSG: "git commit" uses them after the user has solved the conflicts.
 static bool RememberMerge(Repository *pRepository, const OBJECTID *pTheirs, const char *sMessage)
@@ -193,7 +193,7 @@ uint MergeCommit(Repository *pRepository, const OBJECTID *pTheirs, const char *s
 	if(!pRepository->Head(&Head))
 	{
 		//There is no commit yet, so this is the first one.
-		return (Work.Checkout(&OldFiles, &TheirFiles, false, false) && pRepository->MoveHead(pTheirs)) ? MERGE_DONE : MERGE_ERROR;
+		return (Work.Checkout(&OldFiles, &TheirFiles, CHECKOUT_SAFE, false) && pRepository->MoveHead(pTheirs)) ? MERGE_DONE : MERGE_ERROR;
 	}
 	if(!pRepository->MergeBase(&Head, pTheirs, &Base) || !pRepository->ReadCommitFiles(&Head, &OldFiles))
 	{
@@ -207,7 +207,7 @@ uint MergeCommit(Repository *pRepository, const OBJECTID *pTheirs, const char *s
 	if(SameId(&Base, &Head))
 	{
 		Output::Print("Updating %s..%s\n", FormatShortId(&Head, sOld), FormatShortId(pTheirs, sNew));
-		if(!Work.Checkout(&OldFiles, &TheirFiles, false, false) || !pRepository->Refs.Write("ORIG_HEAD", &Head) || !pRepository->MoveHead(pTheirs))
+		if(!Work.Checkout(&OldFiles, &TheirFiles, CHECKOUT_SAFE, false) || !pRepository->Refs.Write("ORIG_HEAD", &Head) || !pRepository->MoveHead(pTheirs))
 		{
 			return MERGE_ERROR;
 		}
@@ -240,7 +240,7 @@ uint MergeCommit(Repository *pRepository, const OBJECTID *pTheirs, const char *s
 	FileList BaseFiles, Result;
 	PodList<CONFLICT> Conflicts;
 	bool bOk = pRepository->ReadCommitFiles(&Base, &BaseFiles) && MergeLists(pRepository, &BaseFiles, &OldFiles, &TheirFiles, sName, &Result, &Conflicts)
-		&& CheckDirectories(&Result) && Work.Checkout(&OldFiles, &Result, false, false) && pRepository->Refs.Write("ORIG_HEAD", &Head);
+		&& CheckDirectories(&Result) && Work.Checkout(&OldFiles, &Result, CHECKOUT_SAFE, false) && pRepository->Refs.Write("ORIG_HEAD", &Head);
 	if(bOk && (Conflicts.Count() || !bCommit))
 	{
 		for(uint uConflict = 0; uConflict < Conflicts.Count(); uConflict++)
@@ -287,5 +287,5 @@ uint MergeCommit(Repository *pRepository, const OBJECTID *pTheirs, const char *s
 	return MERGE_DONE;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

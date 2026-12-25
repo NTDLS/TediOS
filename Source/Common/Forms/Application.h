@@ -33,7 +33,7 @@ namespace Application {
 	int Run(Form *pMainForm);	//Until it is closed. 0, or 1 if it could not be displayed or CTRL+C ended it.
 	int Run(void);				//Until every form is closed.
 	void Exit(void);			//Run() returns after this event.
-	//True at first: CTRL+C ends Run(). When it is false, the active form gets CTRL+C as a key, for Copy.
+	//False at first: the active form gets CTRL+C as a key, for Copy. When it is true, CTRL+C ends Run().
 	void SetExitOnCtrlC(bool bExit);
 	void Update(void);			//Draws what changed now, in the middle of long work. Input waits until it is done.
 

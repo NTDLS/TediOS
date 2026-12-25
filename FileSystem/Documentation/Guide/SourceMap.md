@@ -44,6 +44,7 @@ See [Kernel](../Kernel/README.md).
 
 | File | What is in it | Page |
 |---|---|---|
+| `Elf.h` | The files of applications and libraries | [Libraries](../Kernel/Libraries.md) |
 | `SysCall.H` | The contract between the kernel and the applications: every system call, structure and constant | [System calls](../API/SystemCalls.md) |
 | `SFSFormat.H` | What is on a disk, for the kernel, `scandisk` and `defrag` | [Simple File System](../Kernel/SFS-Format.md) |
 | `STDLib`, `String`, `sprintf`, `float`, `Math`, `VAList.H`, `Types.h` | What a standard library would have | [Text and numbers](../API/Text.md) |
@@ -57,7 +58,7 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 
 | Directory | What is in it | Page |
 |---|---|---|
-| `Application` | `Start.asm` and `link.ld` of every application, and `API`, which is in `TEDIOS.BXL`. Always there, not named | [API](../API/README.md) |
+| `Application` | `Start.asm`, `Note.cpp` and `link.ld` of every application, and `API`, which is in `TEDIOS.BXL`. Always there, not named | [API](../API/README.md) |
 | `Forms` | Forms and controls | [Forms](../Forms/README.md) |
 | `Imaging` | PNG and BMP pictures, icons | [Imaging](../Libraries/Imaging.md) |
 | `ImageWriter` | Saving pictures | [Imaging](../Libraries/Imaging.md#saving) |
@@ -67,6 +68,11 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 | `Zip`, `Zlib` | Zip files. [zlib](https://zlib.net/) is from others, unchanged | [Zip](../Libraries/Zip.md) |
 | `SQLite` | Databases. `Original` is [SQLite](https://sqlite.org) from others, unchanged, `SQLite.c` has the settings and `SQLiteFiles.cpp` the files of TediOS | [SQLite](../Libraries/SQLite.md) |
 | `CRuntime` | The C functions and headers that `.c` files from others need | [CRuntime](../Libraries/CRuntime.md) |
+| `Newlib` | The whole C library, for applications from others. `Original` is newlib, the rest connects it with TediOS | [Newlib](../Libraries/Newlib.md) |
+| `Binutils` | What the GNU assembler and linker share. `Original` is from others | [Binutils](../Libraries/Binutils.md) |
+| `Gcc`, `Gmp` | The compiler, and what it calculates with. `Original` is from others, `Generated` was made by GCC. Not files of their own in TediOS | [GCC](../Libraries/GCC.md) |
+| `LibStdCxx` | The C++ library, from others | [GCC](../Libraries/GCC.md) |
+| `TccRuntime` | The functions that code of `tcc` calls. `Original` is from others, unchanged | [TinyCC](../Libraries/TinyCC.md) |
 | `Game` | What games need | [Game](../Libraries/Game.md) |
 | `Game3D` | 3D objects | [Game3D](../Libraries/Game3D.md) |
 | `Cards` | Card games for one player | [Cards](../Libraries/Cards.md) |
@@ -78,6 +84,7 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 | `ServiceLog` | The log of an application in the background | [ServiceLog](../Libraries/README.md#the-log-of-a-service) |
 | `Associations` | Which application opens a file | [Associations](../Libraries/Associations.md) |
 | `UI` | The whole screen, without forms | [UI](../Libraries/UI.md) |
+| `SDK` | Not a library: what goes in `\Development` of TediOS, for applications that are made there | [The SDK](SDK.md) |
 
 Each library is compiled in a directory of its own, so the names of its files never get in the way of those of an application.
 
@@ -85,7 +92,7 @@ Each library is compiled in a directory of its own, so the names of its files ne
 
 | Directory | What it is |
 |---|---|
-| `ApplicationBuilder` | Compiles the kernel and the applications |
+| `ApplicationBuilder` | Compiles the kernel and the applications. The one for TediOS is in `Source\Apps` |
 | `ImageBuilder` | Makes the CD and USB images, and the disks for Bochs |
 | `RunHyperV` | Starts TediOS in Hyper-V |
 | `RunVirtualBox` | Starts TediOS in VirtualBox |

@@ -1,0 +1,4 @@
+# The functions that code of tcc calls, like __va_arg() and alloca(). tcc links with this library.
+separate
+uses Newlib
+sources Original

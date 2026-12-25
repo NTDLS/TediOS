@@ -4,8 +4,8 @@ using System.Text;
 namespace ImageBuilder
 {
     /// <summary>
-    /// Creates a bootable CD: ISO 9660 with an El Torito boot record, which has an entry for a BIOS and one for UEFI (see FatImage). File names are ISO 9660 level 2, but with the case that they
-    /// have on this PC, which TediOS also displays: "AppData\Desktop\Menu\Games" is not shown in lower case. The standard asks for
+    /// Creates a bootable CD: ISO 9660 with an El Torito boot record, which has an entry for a BIOS and one for UEFI (see FatImage). File names can have more characters than ISO 9660 allows (see ImageFiles),
+    /// and have the case that they have on this PC, which TediOS also displays: "AppData\Desktop\Menu\Games" is not shown in lower case. The standard asks for
     /// upper case, but the CD driver of TediOS ignores the case. The directories are still sorted by the name in lower case.
     /// </summary>
     internal sealed class CdImage

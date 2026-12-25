@@ -16,6 +16,9 @@ namespace ApplicationBuilder
 
         public string SourceDirectory => Path.Combine(Directory, "Source");
 
+        /// <summary>From Application.txt: where it goes, from FileSystem.</summary>
+        public string OutputDirectory { get; set; } = "Apps";
+
         /// <summary>The objects to link, in this order.</summary>
         public List<string> Objects { get; } = [];
 

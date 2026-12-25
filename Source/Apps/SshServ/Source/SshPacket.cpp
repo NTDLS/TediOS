@@ -7,6 +7,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#include "../../../Common/Application/API/Heap.h"
 #include "SshPacket.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -127,6 +128,24 @@ bool SshReader::Text(char *sOut, uint uMaxSize)
 	memcpy(sOut, pText, uCopy);
 	sOut[uCopy] = '\0';
 	return !this->bBad && strlen(sOut) == uBytes;
+}
+
+char *SshReader::TakeText(void)
+{
+	uint uBytes;
+	const byte *pText = this->String(&uBytes);
+	char *sOut = this->bBad ? NULL : (char *)malloc(uBytes + 1);
+	if(sOut)
+	{
+		memcpy(sOut, pText, uBytes);
+		sOut[uBytes] = '\0';
+		if(strlen(sOut) != uBytes)
+		{
+			free(sOut);
+			sOut = NULL;
+		}
+	}
+	return sOut;
 }
 
 bool SshReader::Is(const char *sText)

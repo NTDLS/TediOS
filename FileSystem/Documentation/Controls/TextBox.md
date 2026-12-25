@@ -79,6 +79,8 @@ extern "C" int ApplicationMain(void)
 | `SetPasswordChar(cPassword)` | Displays this instead of every character. 0, the default, displays the text |
 | `Select(iStart, iLength)` | Selects a part. The caret goes to the end of it |
 | `SelectAll()` | Selects everything: typing then replaces it |
+| `Cut()`, `Copy()`, `Paste()` | With the [clipboard](../API/Clipboard.md). Only the first line is pasted. A password can not be copied, and a read-only text not changed |
+| `CanCut()`, `CanCopy()`, `CanPaste()` | Whether that would do something |
 | `SelectionStart()`, `SelectionLength()` | What is selected. The length is 0 for none |
 | `TextChanged` | Event of [Control](Control.md#events): after every change, also by `SetText()` |
 
@@ -91,11 +93,12 @@ extern "C" int ApplicationMain(void)
 | Home, End | To the start or the end |
 | Shift with any of these | Selects |
 | Ctrl+A | Selects all |
+| Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste. Also Shift+Delete, Ctrl+Insert and Shift+Insert |
+| A right click | A menu for these, unless `SetContextMenu()` was called |
 | Backspace, Delete | Deletes the selection, or one character |
 | A click, dragging | Places the caret, selects |
 
-Enter, Escape and Tab are not used: they go to the form, for its `AcceptButton`, its `CancelButton` and the next control. There is no
-clipboard in a `TextBox`.
+Enter, Escape and Tab are not used: they go to the form, for its `AcceptButton`, its `CancelButton` and the next control.
 
 ## Defaults
 

@@ -76,26 +76,31 @@ static bool IsNo(const char *sText)
 	return strcmpi(sText, "false") == 0 || strcmpi(sText, "no") == 0 || strcmpi(sText, "off") == 0 || strcmpi(sText, "0") == 0;
 }
 
-//One text as it is, or a list: then each item with a space gets quotes. False if it is too long.
-static bool ReadArguments(const DataNode *pNode, char *sOut)
+//One text as it is, or a list of words. The result is for free(), NULL if there is not enough memory.
+static char *ReadArguments(const DataNode *pNode)
 {
 	if(pNode->Kind() != DATA_LIST)
 	{
-		CopyText(sOut, APPLICATION_MAX_ARGUMENTS, pNode->Text() ? pNode->Text() : "");
-		return !pNode->Text() || strlen(pNode->Text()) < APPLICATION_MAX_ARGUMENTS;
+		return DuplicateText(pNode->Text() ? pNode->Text() : "");
 	}
-	uint uLength = 0;
+	uint uCount = 0;
 	for(const DataNode *pItem = pNode->First(); pItem; pItem = pItem->Next())
 	{
-		const char *sItem = pItem->Text() ? pItem->Text() : "";
-		const bool bQuotes = !*sItem || IndexOf(sItem, ' ') >= 0;
-		if(uLength + strlen(sItem) + 4 > APPLICATION_MAX_ARGUMENTS)
-		{
-			return false;
-		}
-		uLength += snprintf(sOut + uLength, APPLICATION_MAX_ARGUMENTS - uLength, "%s%s%s%s", uLength ? " " : "", bQuotes ? "\"" : "", sItem, bQuotes ? "\"" : "");
+		uCount++;
 	}
-	return true;
+	const char **psWords = (const char **)malloc((uCount + 1) * sizeof(char *));
+	if(!psWords)
+	{
+		return NULL;
+	}
+	uint uWord = 0;
+	for(const DataNode *pItem = pNode->First(); pItem; pItem = pItem->Next())
+	{
+		psWords[uWord++] = pItem->Text() ? pItem->Text() : "";
+	}
+	char *sOut = JoinArguments(uCount, psWords);
+	free(psWords);
+	return sOut;
 }
 
 //Fills in a task, or says in sError what is wrong with it. A name that it does not know is an error: it is a typing mistake.
@@ -104,7 +109,6 @@ static bool ReadTask(const DataNode *pNode, TASK *pTask, char *sError, uint uErr
 	pTask->sName[0] = '\0';
 	pTask->sCron[0] = '\0';
 	pTask->sApplication[0] = '\0';
-	pTask->sArguments[0] = '\0';
 	pTask->sDirectory[0] = '\0';
 	pTask->bEnabled = true;
 	pTask->IfRunning = IFRUNNING_SKIP;
@@ -130,7 +134,9 @@ static bool ReadTask(const DataNode *pNode, TASK *pTask, char *sError, uint uErr
 		}
 		else if(strcmpi(sName, "arguments") == 0)
 		{
-			bRight = ReadArguments(pItem, pTask->sArguments);
+			free(pTask->sArguments); //It can be there twice.
+			pTask->sArguments = ReadArguments(pItem);
+			bRight = pTask->sArguments != NULL;
 		}
 		else if(strcmpi(sName, "directory") == 0)
 		{
@@ -165,6 +171,11 @@ static bool ReadTask(const DataNode *pNode, TASK *pTask, char *sError, uint uErr
 	if(!pTask->sName[0] || !pTask->sCron[0] || !pTask->sApplication[0])
 	{
 		snprintf(sError, uErrorSize, "task \"%s\" needs a name, cron and application", pTask->sName);
+		return false;
+	}
+	if(!pTask->sArguments && !(pTask->sArguments = DuplicateText("")))
+	{
+		snprintf(sError, uErrorSize, "there is not enough memory");
 		return false;
 	}
 	char sReason[200];

@@ -189,11 +189,7 @@ void ExploreForm::Start(const char *sStart)
 
 	char sPath[MAX_PATH_SIZE];
 	sPath[0] = '\0';
-	char sArgument[MAX_PATH_SIZE];
-	strncpy(sArgument, sStart, sizeof(sArgument) - 1);
-	sArgument[sizeof(sArgument) - 1] = '\0';
-	Trim(sArgument);
-	if(sArgument[0] && !FullPath(sArgument, sPath))
+	if(sStart[0] && !FullPath(sStart, sPath))
 	{
 		sPath[0] = '\0';
 	}
@@ -647,8 +643,8 @@ void ExploreForm::OnOpen(Component *pSender)
 void ExploreForm::OnOpenWith(Component *pSender)
 {
 	OpenWithMenu *pChosen = (OpenWithMenu *)pSender;
-	char sArguments[MAX_PATH_SIZE + 2];
-	snprintf(sArguments, sizeof(sArguments), "\"%s\"", pChosen->File());
+	char sArguments[PATH_ARGUMENT_SIZE] = "";
+	(void)AddArgument(sArguments, sizeof(sArguments), pChosen->File());
 	this->StartWith(pChosen->ApplicationPath(), sArguments);
 }
 

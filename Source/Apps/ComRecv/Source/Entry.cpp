@@ -269,13 +269,13 @@ static bool ReceiveFile(const char *sPath)
 
 extern "C" int ApplicationMain(void)
 {
-	char sName[APPLICATION_MAX_ARGUMENTS];
+	char sName[APPLICATION_MAX_PATH];
 	char sPath[APPLICATION_MAX_PATH];
 	int iLength = 0;
 
-	strcpy(sName, GetArguments());
+	const bool bFits = GetFileArgument(sName);
 	printf("\n");
-	if(Trim(sName) == 0)
+	if(!sName[0])
 	{
 		printf("Save the file as (in the current directory if no path was provided): ");
 		if(!Keyboard::GetText(sName, sizeof(sName), &iLength))
@@ -288,7 +288,7 @@ extern "C" int ApplicationMain(void)
 			return 1;
 		}
 	}
-	if(!FullPath(sName, sPath))
+	if(!bFits || !FullPath(sName, sPath))
 	{
 		printf("The path is too long.\n");
 		return 1;

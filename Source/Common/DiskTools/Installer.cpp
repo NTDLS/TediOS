@@ -19,11 +19,12 @@
 #define BOOT_BUFFER_SIZE	(512 * 1024)	//More than any of the two boot loaders has.
 
 //The files of INSTALL_SYSTEM_DIRECTORY that are the user's.
-static const char * const gKeep[] = { "Startup.sh", "Associations.yaml", "Network.yaml", "Preferences.yaml" };
+static const char * const gKeep[] = { "Startup.bat", "Associations.yaml", "Network.yaml", "Preferences.yaml" };
 
 //The directories that come with TediOS: an installation replaces their files, except those of gKeep. In all others, the files that are there
 //	already stay.
-static const char * const gReplaced[] = { INSTALL_APPS_DIRECTORY, INSTALL_SYSTEM_DIRECTORY, INSTALL_DOCUMENTATION_DIRECTORY };
+static const char * const gReplaced[] = { INSTALL_APPS_DIRECTORY, INSTALL_SYSTEM_DIRECTORY, INSTALL_DEVELOPMENT_DIRECTORY,
+	INSTALL_DOCUMENTATION_DIRECTORY };
 
 //What is going on while Install() runs.
 struct INSTALLRUN {

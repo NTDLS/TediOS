@@ -11,6 +11,39 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+ProcessInput::ProcessInput(void)
+{
+	this->uId = INPUT_NONE;
+}
+
+ProcessInput::~ProcessInput(void)
+{
+	this->End();
+}
+
+bool ProcessInput::Create(uint uSize)
+{
+	this->End();
+	this->uId = SysCall(SYS_INPUT_CREATE, uSize);
+	return this->uId != INPUT_NONE;
+}
+
+bool ProcessInput::Write(const void *pIn, uint uBytes)
+{
+	return this->uId && SysCall(SYS_INPUT_WRITE, this->uId, (uintptr_t)pIn, uBytes) != 0;
+}
+
+void ProcessInput::End(void)
+{
+	if(this->uId)
+	{
+		SysCall(SYS_INPUT_END, this->uId);
+	}
+	this->uId = INPUT_NONE;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 PipedProcess::PipedProcess(void)
 {
 	this->uId = 0;
@@ -23,8 +56,18 @@ PipedProcess::~PipedProcess(void)
 
 uint PipedProcess::Start(const char *sPath, const char *sArguments, const void *pInput, uint uInputBytes)
 {
+	ProcessInput Input;
+	if(uInputBytes && (uInputBytes > PIPE_MAX_INPUT || !Input.Create(uInputBytes) || !Input.Write(pInput, uInputBytes)))
+	{
+		return PROCESS_NO_MEMORY;
+	}
+	return this->StartWithInput(sPath, sArguments, Input.Id());
+}
+
+uint PipedProcess::StartWithInput(const char *sPath, const char *sArguments, uint uInputId)
+{
 	this->Close();
-	return SysCall(SYS_PIPE_START, (uintptr_t)sPath, (uintptr_t)sArguments, (uintptr_t)pInput, uInputBytes, (uintptr_t)&this->uId);
+	return SysCall(SYS_PIPE_START, (uintptr_t)sPath, (uintptr_t)sArguments, uInputId, (uintptr_t)&this->uId);
 }
 
 uint PipedProcess::Read(void *pOut, uint uBytes, uint uTimeout)
@@ -47,6 +90,16 @@ uint PipedProcess::Close(int *pExitCode)
 uint GetPipeInput(void *pOut, uint uBytes)
 {
 	return SysCall(SYS_PIPE_GETINPUT, (uintptr_t)pOut, uBytes);
+}
+
+bool HasPipeInput(void)
+{
+	return (SysCall(SYS_PIPE_GETSTATE) & PIPESTATE_INPUT) != 0;
+}
+
+bool IsOutputPiped(void)
+{
+	return (SysCall(SYS_PIPE_GETSTATE) & PIPESTATE_OUTPUT) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

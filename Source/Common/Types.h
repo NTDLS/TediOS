@@ -4,13 +4,30 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Global types.
+
+    An application that has a C library, Newlib, can use these headers together with those of it, like <stdio.h>. Then HAS_C_LIBRARY is defined, and what both
+        have, like malloc() and printf(), only comes from the C library. Without one, like in TediOS itself, it is all from here.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#if __STDC_HOSTED__ || defined(_NEWLIB_VERSION)
+	#define HAS_C_LIBRARY
+#endif
+
 #include "VAList.H"
+
+#ifdef HAS_C_LIBRARY
+	#include <stddef.h>
+	#include <stdint.h>
+	#include <sys/types.h>
+	#ifndef __cplusplus
+		#include <stdbool.h>
+	#endif
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#ifndef HAS_C_LIBRARY
 #define LITTLE_ENDIAN
 #define false 0
 #define true  1
@@ -18,6 +35,10 @@
 #define NULL __null //As large as a pointer, also as one of the "..." arguments.
 #else
 #define NULL ((void *)0)
+#endif
+
+typedef __SIZE_TYPE__ size_t;
+typedef __UINTPTR_TYPE__ uintptr_t; //A number that can hold an address. A uint can not in 64-bit code.
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -30,9 +51,7 @@ typedef unsigned char byte;
 typedef unsigned char uchar;
 typedef unsigned int dword;
 typedef unsigned int uint32;
-typedef __SIZE_TYPE__ size_t;
 typedef unsigned int uint;
-typedef __UINTPTR_TYPE__ uintptr_t; //A number that can hold an address. A uint can not in 64-bit code.
 typedef unsigned long long ui64;
 typedef unsigned short int usint;
 typedef unsigned short int word;

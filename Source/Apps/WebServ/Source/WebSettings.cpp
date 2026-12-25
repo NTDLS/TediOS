@@ -76,6 +76,14 @@ WebSettings::WebSettings(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+WebSettings::~WebSettings(void)
+{
+	for(uint uApplication = 0; uApplication < this->uApplicationCount; uApplication++)
+	{
+		free(this->Applications[uApplication].sArguments);
+	}
+}
+
 bool WebSettings::Load(void)
 {
 	char sPath[APPLICATION_MAX_PATH];
@@ -195,7 +203,12 @@ bool WebSettings::AddApplication(const char *sUrl, const char *sCommand)
 	{
 		sCommand++;
 	}
-	CopyText(pNew->sArguments, sizeof(pNew->sArguments), sCommand);
+	pNew->sArguments = DuplicateText(sCommand);
+	if(!pNew->sArguments)
+	{
+		printf("applications: there is not enough memory.\n");
+		return false;
+	}
 	this->uApplicationCount++;
 	return true;
 }

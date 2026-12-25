@@ -1,23 +1,23 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_DIFF_CPP_
 #define _GIT_DIFF_CPP_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The class and the functions of Diff.h.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Diff.h"
 #include "Output.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define CONTEXT			3		//Lines around a change.
 #define BINARY_CHECK	8000	//A 0 in these first bytes means that it is no text.
 #define MAX_COST		1500	//After so many steps a good result is enough, instead of the best one.
 #define FAR_AWAY		0x7FFFFFFF
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 LineDiff::LineDiff(void)
 {
@@ -322,7 +322,7 @@ uint LineDiff::Added(void) const
 	return CountOnes(this->pNewChanged, this->New.Count());
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool IsBinary(const ByteBuffer *pData)
 {
@@ -340,7 +340,7 @@ bool IsBinary(const ByteBuffer *pData)
 static void PrintLine(char cKind, const LineDiff::LINE *pLine)
 {
 	const bool bEnds = (pLine->uLength && pLine->pText[pLine->uLength - 1] == '\n');
-	Output::SetColor(cKind == '+' ? LIGHTGREEN : cKind == '-' ? LIGHTRED : BLACK);
+	Output::SetColor(cKind == '+' ? LIGHTGREEN : cKind == '-' ? PINK : BLACK);
 	Output::Print("%c", cKind);
 	Output::PrintText(pLine->pText, pLine->uLength - (bEnds ? 1 : 0));
 	Output::SetColor(BLACK);
@@ -443,7 +443,7 @@ void PrintPatch(const ByteBuffer *pOld, const ByteBuffer *pNew)
 	}
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //For each line of the base the line that it is in the other text, or -1. One more at the end, for the end of both.
 static int *MakeMatches(const LineDiff *pDiff)
@@ -575,5 +575,5 @@ uint MergeTexts(const ByteBuffer *pBase, const ByteBuffer *pOurs, const ByteBuff
 	return uConflicts;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

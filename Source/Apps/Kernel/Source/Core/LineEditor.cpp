@@ -4,6 +4,9 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Lets the user type and edit a line of text, with the arrow keys, Insert and Delete. Remembers the last lines.
+    Ctrl+Z on an empty line is the end of the input, for an application that reads until there is no more.
+    Ctrl+V and Shift+Insert type what is in the clipboard. The end of each line in it is like Enter, and what comes after that is typed when the
+        application asks for its next line. Ctrl+C throws away what is left.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -12,8 +15,10 @@
 
 #include "LineEditor.h"
 #include "Scheduler.h"
+#include "Clipboard.h"
 
 #include "../Drivers/Console.h"
+#include "../Drivers/Consoles.h"
 #include "../Drivers/Keyboard.h"
 #include "../Drivers/PS2Controller.h"
 
@@ -59,6 +64,22 @@ static void Remember(char *sOut, const char *sText)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The next key of the paste, if there is one. False at its end.
+static bool NextPastedKey(KEYPRESS *pKey)
+{
+    char cChar;
+    if(!Clipboard::NextPasted(Consoles::Current(), &cChar))
+    {
+        return false;
+    }
+    memset(pKey, 0, sizeof(KEYPRESS));
+    pKey->uKey = (cChar == '\n') ? KEY_RETURN : 0;
+    pKey->cCharacter = (cChar == '\n') ? '\0' : cChar;
+    return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
 {
     const int iMaxLength = iMaxSize - 1; //Without the terminating null.
@@ -84,7 +105,8 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
 
     while(true)
     {
-        while(!KBD->GetLastKey(&KeyPress))
+        bool bPasted = false;
+        while(!(bPasted = !KBD->KillCommand() && NextPastedKey(&KeyPress)) && !KBD->GetLastKey(&KeyPress))
         {
             if(!PS2Controller::WaitForInput(false, true))
             {
@@ -102,6 +124,21 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
         }
 
         const ushort uKey = KeyPress.uKey;
+        if(!bPasted && (((KeyPress.uModifiers & KEYMOD_CTRL) && uKey == KEY_V) || ((KeyPress.uModifiers & KEYMOD_SHIFT) && uKey == KEY_INSERT)))
+        {
+            Clipboard::Paste(Consoles::Current());
+            continue;
+        }
+
+        if(!bPasted && (KeyPress.uModifiers & KEYMOD_CTRL) && uKey == KEY_Z)
+        {
+            if(iLength > 0)
+            {
+                continue;
+            }
+            Console->PutS("^Z\n");
+            return NULL; //Without CTRL+C, which is how the application knows the difference.
+        }
 
         if(uKey == KEY_ARROWUP || uKey == KEY_ARROWDOWN)
         {
@@ -213,7 +250,7 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
         }
         else if(KeyPress.cCharacter >= ' ') //Not Tab or Esc, they do not take up exactly one place on the screen.
         {
-            const bool bInsert = bInsertMode && iPos < iLength;
+            const bool bInsert = (bInsertMode || bPasted) && iPos < iLength;
 
             if((bInsert ? iLength : iPos) >= iMaxLength)
             {

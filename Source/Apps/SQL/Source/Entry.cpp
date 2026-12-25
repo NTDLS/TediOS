@@ -400,11 +400,6 @@ extern "C" int ApplicationMain(void)
 	{
 		sArguments++;
 	}
-	if(*sArguments == '"')
-	{
-		//The statements, without the quotes around them.
-		sArguments++;
-	}
 
 	if(!OpenDatabase(&State, sPath))
 	{
@@ -412,14 +407,18 @@ extern "C" int ApplicationMain(void)
 	}
 	if(*sArguments)
 	{
-		char *sStatements = sqlite3_mprintf("%s", sArguments);
-		const uint uLength = strlen(sStatements);
-		if(uLength > 0 && sStatements[uLength - 1] == '"')
+		//The statements are one word in quotes, or without them the rest of the line.
+		char *sStatements = (*sArguments == '"') ? TakeArgument(&sArguments) : DuplicateText(sArguments);
+		if(sStatements)
 		{
-			sStatements[uLength - 1] = 0;
+			RunStatements(&State, sStatements);
 		}
-		RunStatements(&State, sStatements);
-		sqlite3_free(sStatements);
+		else
+		{
+			printf("Error: there is not enough memory.\n");
+			State.bFailed = true;
+		}
+		free(sStatements);
 	}
 	else{
 		RunInteractive(&State);

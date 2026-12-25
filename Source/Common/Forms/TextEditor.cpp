@@ -10,6 +10,7 @@
 #include "../STDLib.H"
 #include "../String.H"
 #include "../sprintf.H"
+#include "../Application/API/Clipboard.h"
 #include "TextEditor.h"
 #include "Form.h"
 #include "MessageBox.h"
@@ -27,9 +28,6 @@
 #define LASTEDIT_TYPE		1
 #define LASTEDIT_BACKSPACE	2
 #define LASTEDIT_DELETE		3
-
-static char *gClipboard = NULL;		//Shared by every TextEditor of the application.
-static int giClipboardLength = 0;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -67,6 +65,7 @@ TextEditor::TextEditor(void)
 	this->bOverwrite = false;
 	this->bLineNumbers = false;
 	this->bDragging = false;
+	this->pEditMenu = NULL;
 	this->iWidth = 320;
 	this->iHeight = 200;
 	this->SetTabStop(true);
@@ -81,6 +80,7 @@ TextEditor::TextEditor(void)
 TextEditor::~TextEditor(void)
 {
 	this->Doc.Destroy();
+	delete this->pEditMenu;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -900,9 +900,11 @@ void TextEditor::Copy(void)
 		this->OutOfMemory();
 		return;
 	}
-	free(gClipboard);
-	gClipboard = pText;
-	giClipboardLength = iLength;
+	if(!Clipboard::SetText(pText, iLength))
+	{
+		this->OutOfMemory();
+	}
+	free(pText);
 }
 
 void TextEditor::Cut(void)
@@ -918,9 +920,12 @@ void TextEditor::Cut(void)
 
 void TextEditor::Paste(void)
 {
-	if(gClipboard && !this->bReadOnly)
+	uint uLength;
+	char *pText = this->bReadOnly ? NULL : Clipboard::GetText(&uLength);
+	if(pText)
 	{
-		this->Replace(gClipboard, giClipboardLength);
+		this->Replace(pText, uLength);
+		free(pText);
 	}
 }
 
@@ -954,22 +959,20 @@ void TextEditor::Delete(void)
 
 bool TextEditor::CanPaste(void)
 {
-	return gClipboard != NULL;
+	return !this->bReadOnly && Clipboard::HasText();
 }
 
-bool TextEditor::SetClipboard(const char *pText, int iLength)
+ContextMenu *TextEditor::ClickMenu(void)
 {
-	char *pCopy = (char *)malloc(iLength + 1);
-	if(!pCopy)
+	if(this->GetContextMenu() || !this->Focus())
 	{
-		return false;
+		return this->GetContextMenu();
 	}
-	memcpy(pCopy, pText, iLength);
-	pCopy[iLength] = '\0';
-	free(gClipboard);
-	gClipboard = pCopy;
-	giClipboardLength = iLength;
-	return true;
+	if(!this->pEditMenu)
+	{
+		this->pEditMenu = new EditMenu(this);
+	}
+	return this->pEditMenu;
 }
 
 bool TextEditor::Find(const char *sText, bool *pWrapped)

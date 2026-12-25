@@ -3,19 +3,20 @@
 What an application can ask of TediOS, with or without forms. One header has all of it, and [Forms.h](../Forms/README.md) includes it:
 
 ```cpp
-#include "../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h../../../Common/Application/API.h"
+#include "../../../Common/Application/API.h"
 ```
 
 Every application gets this library. Nothing has to be named in its `Build.bat`.
 
 | Page | What is in it |
 |---|---|
-| [Console](Console.md) | `Console`, `printf()`: text on the screen |
+| [Console](Console.md) | `Console`, `printf()`: text on the screen, `Pager` |
 | [Keyboard](Keyboard.md) | `Keyboard`, all `KEY_*`, Ctrl+C |
+| [Clipboard](Clipboard.md) | `Clipboard`: copy and paste |
 | [Mouse](Mouse.md) | `Mouse`, `WaitForInput()` |
-| [Files](Files.md) | `File`, `FileSystem` |
+| [Files](Files.md) | `File`, `FileSystem`, names with `*`, `TextInput` |
 | [Disks](Disks.md) | `ATADisks`, formatting |
-| [Applications](Applications.md) | Arguments, starting applications, `PipedProcess`, variables, paths |
+| [Applications](Applications.md) | Arguments, starting applications, `PipedProcess`, `ProcessInput`, variables, paths |
 | [Threads](Threads.md) | `CreateThread()`, `Mutex`, `MutexGuard`, `Event`, atomic functions |
 | [Settings](Settings.md) | `AppSettings`: settings and best times on the disk |
 | [Preferences](Preferences.md) | `Preferences`: what all applications share, like how the time is displayed |

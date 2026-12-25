@@ -25,9 +25,10 @@ extern "C" int ApplicationMain(void)
 	{
 		return 1; //Not started from Desktop.
 	}
-	Application::SetExitOnCtrlC(false); //CTRL+C copies.
 	ExploreForm *pMain = new ExploreForm(); //Too large for the stack.
-	pMain->Start(GetArguments());
+	char sDirectory[APPLICATION_MAX_PATH];
+	(void)GetFileArgument(sDirectory);
+	pMain->Start(sDirectory);
 	const int iResult = Application::Run(pMain);
 	delete pMain;
 	return iResult;

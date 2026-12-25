@@ -4,7 +4,10 @@ The shell is the command line of TediOS. It is an ordinary application, `SHELL.B
 it in a window.
 
 A line is one of the commands below, or starts the application with that name, with the rest as its arguments: `sha1 abc`. Capitals do not
-matter. Names with spaces go in double quotes: `copy "My file.txt" C:\Backup`.
+matter. Names with spaces go in double quotes: `copy "My file.txt" C:\Backup`. In quotes, `""` is one
+quote: `git commit -m "Say ""hi"""`.
+
+A line that is typed has at most 1,535 characters. In a file or from a pipe it can have any length, and an application gets up to 1 MB of arguments.
 
 ## Finding an application
 
@@ -15,16 +18,47 @@ application somewhere else: `d:\apps\hashcol abc`. An application starts in the 
 
 | Command | What it does |
 |---|---|
-| `dir [directory]` | Lists a directory |
+| `dir [/B] [directory or files]` | Lists a directory, or the files that match: `dir *.txt`. `/B` displays only the names |
+| `tree [/F] [directory]` | Displays the directories in it as a tree. `/F` also the files |
 | `cd <directory>` | Changes the current directory |
 | `c:` | Goes to another disk |
-| `md <directory>`, `rd <directory>` | Makes or removes a directory. Only an empty one can be removed |
-| `type <file>` | Displays a text file |
+| `md <directory>` | Makes a directory |
+| `rd [/S] [/Q] <directory>` | Removes an empty directory, or with `/S` one with everything in it. That asks first, unless `/Q` is there |
+| `type <files>` | Displays text files |
+| `echo <text>` | Displays the text. `echo.` is an empty line |
 | `write <file>` | Makes a text file from what you type |
-| `copy <from> <to>` | Copies a file |
-| `move <from> <to>` | Moves or renames a file or directory, also to another disk. Ctrl+C stops it |
+| `copy [/S] [/Y] <files> <to>` | Copies files. `/S` also copies the directories with everything in them |
+| `move [/Y] <files> <to>` | Moves or renames files and directories, also to another disk. Ctrl+C stops it |
 | `ren <name> <new name>` | Renames a file or directory |
-| `del <file>` | Deletes a file |
+| `del [/Q] <files>` | Deletes files |
+
+`*` in a name stands for any characters, and `?` for one: `copy *.txt D:\Backup`. When a file would be replaced, `copy` and `move` ask: Yes, No or All. So does
+`del` when all files of a directory would go. `/Y` and `/Q` leave the questions out. In a pipe nobody can answer, and nothing is replaced without them.
+
+## Pipes and files
+
+What a command or an application prints can go to a file or to another application:
+
+| Line | What it does |
+|---|---|
+| `dir > list.txt` | Writes the text to a file, and replaces it. `> nul` throws the text away |
+| `echo more >> list.txt` | Adds it to the end of the file |
+| `sort < list.txt` | The application gets the file as its input, in place of the keyboard |
+| `git log \| find "fix" \| more` | Each one gets the text of the one before it, while that still runs. Up to 8 |
+
+These are made for the right side of a pipe:
+
+| Application | What it does |
+|---|---|
+| `more [files]` | Stops after each screen. Space is the next one, Enter the next line, Q ends it |
+| `find "text" [files]` | Only the lines with the text. `/I` ignores capitals, `/V` the lines without it, `/N` with numbers, `/C` only counts. The exit code is 0 if there were any, 1 if not |
+| `sort [files]` | Sorts lines. `/R` backwards, `/N` by their numbers, `/U` each only once, `/C` capitals matter |
+| `clip` | Copies the text to [the clipboard](../API/Clipboard.md). Without a pipe, it displays what is in it |
+
+- `>`, `<` and `|` in double quotes are text: `echo "a > b"`.
+- Every application can be on the left side. One that asks for a line of text can also be on the right side.
+- `sort < a.txt > a.txt` works: the file is written when the first text comes.
+- Error messages go the same way as the other text.
 
 ## Running processes at the same time
 
@@ -56,8 +90,9 @@ unless it is in front: then it stays until Alt+F1. The log has the text, also wh
 | `set NAME=value` | Sets one. `set NAME=` removes it |
 | `path` | Displays the `PATH` |
 | `path C:\Tools;%PATH%` | Adds a directory to it. `path ;` clears it |
+| `where <name>` | Displays which application or batch file a name would start |
 
-`%NAME%` in a line is replaced by the value, and `%%` is a `%`. An application gets a copy of the variables of the application that started it.
+`%NAME%` in a line is replaced by the value. An application gets a copy of the variables of the application that started it.
 What it changes does not come back.
 
 ## The system
@@ -79,20 +114,21 @@ For tests: `@crash` and `@crash2` crash the shell, `prints` prints a lot, and `@
 
 | Key | What it does |
 |---|---|
-| Ctrl+C | Stops the command or application |
+| Ctrl+C | Stops the command or application. In *Cmd*, it copies if text is selected |
+| Ctrl+V, Shift+Insert | Types what is in [the clipboard](../API/Clipboard.md). Several lines run one after the other |
 | Alt+F1 | Goes to the first shell, from any console |
 
-## Startup.sh
+## Startup.bat
 
-When the shell starts, it runs the commands in `System\Startup.sh` of the disk that TediOS started from (the CD, the USB stick or the
-hard disk), one for each line. Lines that start with `#` are skipped,
-and so are those with `REM` or `::`. This is what comes with TediOS:
+When the shell starts, it runs the commands in `System\Startup.bat` of the disk that TediOS started from (the CD, the USB stick or the
+hard disk). It is a [batch file](BatchFiles.md). This is what comes with TediOS:
 
-```sh
-# Commands that run when TediOS starts. Remove the # from a line to use it.
-path C:\Tools;%PATH%
-#start webserv
-#start sshserv
+```bat
+@ECHO OFF
+REM Commands that run when TediOS starts. Remove the REM from a line to use it.
+PATH C:\Tools;%PATH%
+REM start webserv
+REM start sshserv
 install /StartIfNotInstalled
 start scheduler
 desktop
@@ -112,20 +148,20 @@ and the `PATH` is `C:\Apps;D:\Apps;X:\Apps`. The shell in *Cmd* does not run it 
 `shell /C <command>` runs one command and ends, with the exit code of the application. It is 127 for an unknown command, and 126 if the application
 could not be started or crashed. `sshserv` uses this.
 
-There are no scripts otherwise: no `if`, no `goto`, and another `.sh` file can not be started.
+Everything else about `.bat` files is in [Batch files](BatchFiles.md).
 
 ## In the source
 
-`Source\Apps\Shell\Source`. `CommandShell.cpp` has the commands, and `FileCommands.cpp` those for files.
+`Source\Apps\Shell\Source`. `CommandShell.cpp` has the commands, `FileCommands.cpp` those for files, and `Pipeline.cpp` does `|`, `<` and `>`. `Command.cpp`,
+`Statements.cpp` and `BatchFile.cpp` are for [batch files](BatchFiles.md#in-the-source).
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `CONSOLE_CMD_SIZE` | 512 | The longest line |
-| `STARTUP_FILE` | `System\Startup.sh` | What runs at the start, on the disk that TediOS started from or else on `C:` |
+| `STARTUP_FILE` | `System\Startup.bat` | What runs at the start, on the disk that TediOS started from or else on `C:` |
 | `NO_STARTUP_FILE` | `NOSTARTUP` | The argument that leaves it out |
 | `ONE_COMMAND` | `/C ` | The argument to run one command |
 | `DEFAULT_PATH` | `C:\Apps;D:\Apps;X:\Apps` | The `PATH` before the startup file |
 | `DIR_ENTRIES_PER_CALL` | 16 | How many files `dir` asks for at once |
 | `COPY_BUFFER_SIZE` | 32768 | How much `copy` reads at once |
 
-To add a command, add it to `CommandShell::Execute()` and to `DisplayHelp()`. An application of its own is nearly always better.
+To add a command, add it to `CommandShell::ExecuteCommand()`, `IsShellCommand()` and `DisplayHelp()`. An application of its own is nearly always better.

@@ -1,0 +1,20 @@
+# See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+sources Original
+
+# ldlex-wrapper.c includes it.
+exclude Original\ldlex.c
+
+include Source
+include Original
+
+# As its Makefile sets them for the target x86_64-elf.
+define HAVE_CONFIG_H
+define DEFAULT_EMULATION="elf_x86_64"
+define TARGET="x86_64-pc-elf"
+define TARGET_SYSTEM_ROOT=""
+define BINDIR="/Apps"
+define TOOLBINDIR="/Apps"
+define SCRIPTDIR="/System"
+define ELF_LIST_OPTIONS=true
+define ELF_SHLIB_LIST_OPTIONS=true
+define ELF_PLT_UNWIND_LIST_OPTIONS=true

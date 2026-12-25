@@ -43,7 +43,6 @@ private:
 
 extern "C" int ApplicationMain(void)
 {
-	Application::SetExitOnCtrlC(false);		//Ctrl+C goes to the application in the view.
 	ConsoleForm Main;
 	if(!Main.Start())
 	{
@@ -59,8 +58,10 @@ extern "C" int ApplicationMain(void)
 | Member | What it does |
 |---|---|
 | `Start(sPath, sArguments)` | Starts an application on a console that this control displays. Only once. Returns `PROCESS_EXITED` if it started, otherwise another [PROCESSRESULT](../API/Applications.md#processresult) |
+| `SetScreenSize(iColumns, iLines)` | The size of the screen of the application, before `Start()`. Otherwise it is that of the first console, which can be larger than a window should be |
 | `ConsoleChanged(uProcessId)` | Call it from `OnConsoleChanged()` of the form. Without it, nothing is drawn |
 | `FullWidth()`, `FullHeight()` | The size that displays the whole screen of the application, after `Start()` |
+| `Copy()`, `Paste()`, `SelectAll()`, `CanCopy()`, `CanPaste()` | For a menu. The [clipboard](../API/Clipboard.md) is that of all applications |
 | `IsRunning()` | The process has not exited |
 | `Result()` | How it ended, a `PROCESSRESULT` |
 | `Ended` | Event: the process has exited. Its last text is still displayed |
@@ -72,7 +73,11 @@ The process is terminated when the control is destroyed.
 | Input | What it does |
 |---|---|
 | Shift+Page Up, Shift+Page Down, the wheel, the scroll bar | Displays the last lines that scrolled off |
-| Ctrl+C | Stops the application in the view, if `Application::SetExitOnCtrlC(false)` was called. Otherwise it ends your own application |
+| Dragging, a double click | Selects text, or a word. Also the lines that scrolled off. Shift+click selects up to there |
+| Ctrl+C | Copies what is selected. Without a selection, it stops the application in the view |
+| Ctrl+Insert | Copies |
+| Ctrl+V, Shift+Insert | Go to the application. When it asks for a line of text, the kernel types the clipboard, also several lines |
+| A right click | A menu to copy and paste, unless `SetContextMenu()` was called |
 | Enter | Displays an application that uses graphics again: such an application gets the whole screen |
 | Every other key | Goes to the application |
 

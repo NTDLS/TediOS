@@ -3,7 +3,7 @@
 #define _IOCACHE_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Displays and sets the write cache of the disks, see Documentation/Kernel/DiskCache.md.
+    Displays and sets the cache of the disks, see Documentation/Kernel/DiskCache.md.
 
         IOCACHE                     Displays the settings, and how much the cache has done since TediOS started.
         IOCACHE /RELOAD             Uses C:\System\IOCache.yaml again, after changing it.
@@ -41,7 +41,7 @@ static int Show(void)
 	SYSIOCACHEINFO Info;
 	FileSystem::GetCache(&Info);
 	char sAmount[24];
-	printf("\nWrite cache of the disks: %s\n", Info.Settings.bEnabled ? "on" : "off");
+	printf("\nCache of the disks: %s\n", Info.Settings.bEnabled ? "on" : "off");
 	printf("   Memory  . . . . . : %u MB, %u pieces of %u KB\n", Info.Settings.uMegabytes, Info.uPieces, IOCACHE_PIECE / 1024);
 	if(Info.Settings.uFlushAfter)
 	{

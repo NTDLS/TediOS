@@ -65,3 +65,17 @@ like `printf("\nDone.")`, since the prompt does the same.
 The shell uses `LIGHTGRAY` on `BLACK`. Put the color back before the process exits.
 
 In graphics mode, text that is printed is there when the application goes back to text mode.
+
+## Long texts
+
+`Pager` prints text and stops after each screen, until a key is pressed. `more` and `git` use it.
+
+```cpp
+Pager Text;
+while(!Text.Stopped() && NextLine(sLine))
+{
+	Text.Write(sLine);			//With its "\n".
+}
+```
+
+Space is the next screen, Enter the next line, and Q or Ctrl+C stop. Do not use it when `IsOutputPiped()` is `true`.

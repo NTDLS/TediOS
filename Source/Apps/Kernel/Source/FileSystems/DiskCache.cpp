@@ -72,7 +72,6 @@ void DiskCache::Initialize(CACHEWRITER Writer)
 	memset(this, 0, sizeof(DiskCache));
 	this->Writer = Writer;
 	this->Settings.bEnabled = false;
-	this->Settings.uMegabytes = IOCACHE_DEFAULT_MB;
 	this->Settings.uFlushAfter = IOCACHE_DEFAULT_FLUSH;
 }
 
@@ -132,21 +131,49 @@ const bool DiskCache::Start(BootStatusMsg bootStatusMsg)
 
 void DiskCache::Free(void)
 {
+	for(uint uPiece = 0; uPiece < this->uReady; uPiece += IOCACHE_GROW_PIECES)
+	{
+		free(this->pPieces[uPiece].pData);
+	}
 	FreeIfAny(this->pPieces);
 	FreeIfAny(this->pBuckets);
 	FreeIfAny(this->pOrder);
-	FreeIfAny(this->pMemory);
 	FreeIfAny(this->pRun);
 	this->pPieces = NULL;
 	this->pBuckets = NULL;
 	this->pOrder = NULL;
-	this->pMemory = NULL;
 	this->pRun = NULL;
 	this->pFree = NULL;
 	this->uPieces = 0;
+	this->uReady = 0;
 	this->uBuckets = 0;
 	this->uUsed = 0;
 	this->uChanged = 0;
+}
+
+//Gets memory for the next pieces. False if it has all of them, or if there is no memory.
+bool DiskCache::Grow(void)
+{
+	byte *pData = (this->uReady < this->uPieces) ? (byte *)malloc(IOCACHE_GROW_PIECES * IOCACHE_PIECE) : NULL;
+	if(!pData)
+	{
+		return false;
+	}
+	for(uint uPiece = 0; uPiece < IOCACHE_GROW_PIECES; uPiece++)
+	{
+		CACHEPIECE *pPiece = &this->pPieces[this->uReady++];
+		pPiece->pData = pData + uPiece * IOCACHE_PIECE;
+		pPiece->pNext = this->pFree;
+		this->pFree = pPiece;
+	}
+	return true;
+}
+
+//The size when the settings have none.
+static uint AutomaticMegabytes(void)
+{
+	const uint uPart = (uint)(((ui64)Mem->Pages.uCount * Mem->Pages.uSize / IOCACHE_AUTO_PART) >> 20);
+	return (uPart < IOCACHE_AUTO_MIN) ? IOCACHE_AUTO_MIN : (uPart > IOCACHE_AUTO_MAX) ? IOCACHE_AUTO_MAX : uPart;
 }
 
 bool DiskCache::Configure(const SYSIOCACHESETTINGS *pSettings)
@@ -156,7 +183,7 @@ bool DiskCache::Configure(const SYSIOCACHESETTINGS *pSettings)
 		return false; //What could not be written stays, with the old settings.
 	}
 	SYSIOCACHESETTINGS New = *pSettings;
-	New.uMegabytes = (New.uMegabytes < 1) ? 1 : (New.uMegabytes > IOCACHE_MAX_MB) ? IOCACHE_MAX_MB : New.uMegabytes;
+	New.uMegabytes = (New.uMegabytes < 1) ? AutomaticMegabytes() : (New.uMegabytes > IOCACHE_MAX_MB) ? IOCACHE_MAX_MB : New.uMegabytes;
 	New.sExclude[IOCACHE_LETTERS - 1] = '\0';
 
 	//Only the memory needs a new start.
@@ -179,22 +206,15 @@ bool DiskCache::Configure(const SYSIOCACHESETTINGS *pSettings)
 	this->pPieces = (CACHEPIECE *)calloc(this->uPieces, sizeof(CACHEPIECE));
 	this->pBuckets = (CACHEPIECE **)calloc(this->uBuckets, sizeof(CACHEPIECE *));
 	this->pOrder = (CACHEPIECE **)calloc(this->uPieces, sizeof(CACHEPIECE *));
-	this->pMemory = (byte *)malloc((uintptr_t)this->uPieces * IOCACHE_PIECE);
 	this->pRun = (byte *)malloc(IOCACHE_RUN_SECTORS * SECTOR_SIZE);
-	if(!this->pPieces || !this->pBuckets || !this->pOrder || !this->pMemory || !this->pRun)
+	if(!this->pPieces || !this->pBuckets || !this->pOrder || !this->pRun || !this->Grow())
 	{
 		Serial->Log("Disk cache: no memory for %u MB, it is off", New.uMegabytes);
 		this->Free();
 		this->Settings.bEnabled = false;
 		return false;
 	}
-	for(uint u = 0; u < this->uPieces; u++)
-	{
-		this->pPieces[u].pData = this->pMemory + (uintptr_t)u * IOCACHE_PIECE;
-		this->pPieces[u].pNext = (u + 1 < this->uPieces) ? &this->pPieces[u + 1] : NULL;
-	}
-	this->pFree = &this->pPieces[0];
-	Serial->Log("Disk cache: %u MB, written after %u ms at the latest", New.uMegabytes, New.uFlushAfter);
+	Serial->Log("Disk cache: up to %u MB, written after %u ms at the latest", New.uMegabytes, New.uFlushAfter);
 	return true;
 }
 
@@ -278,7 +298,23 @@ void DiskCache::Release(CACHEPIECE *pPiece)
 	this->uUsed--;
 }
 
-//When it is full: writes everything, and frees the half that was used the longest ago, so that this happens seldom.
+//Frees the pieces that were not used in the last uKeepUses uses, and that the disk has. Returns how many.
+uint DiskCache::ReleaseUnused(uint uKeepUses)
+{
+	uint uReleased = 0;
+	for(uint u = 0; u < this->uReady; u++)
+	{
+		CACHEPIECE *pPiece = &this->pPieces[u];
+		if(pPiece->pDisk && !pPiece->uDirty && this->uUses - pPiece->uLastUsed >= uKeepUses)
+		{
+			this->Release(pPiece);
+			uReleased++;
+		}
+	}
+	return uReleased;
+}
+
+//When it is full: frees at least the half that was used the longest ago, so that this happens seldom. Only writes if most of that was not written yet.
 CACHEPIECE *DiskCache::Take(SFSENUMDISK *pDisk, uint uPiece)
 {
 	CACHEPIECE *pPiece = this->Find(pDisk, uPiece);
@@ -286,32 +322,17 @@ CACHEPIECE *DiskCache::Take(SFSENUMDISK *pDisk, uint uPiece)
 	{
 		return pPiece;
 	}
-	if(!this->pFree)
+	if(!this->pFree && !this->Grow() && this->ReleaseUnused(this->uReady / 2) < this->uReady / 8)
 	{
 		if(!this->Flush(NULL))
 		{
 			return NULL;
 		}
-		const uint uKeepFrom = this->uUses - this->uPieces / 2;
-		for(uint u = 0; u < this->uPieces; u++)
-		{
-			CACHEPIECE *pOld = &this->pPieces[u];
-			if(pOld->pDisk && !pOld->uDirty && (int)(pOld->uLastUsed - uKeepFrom) < 0)
-			{
-				this->Release(pOld);
-			}
-		}
-		for(uint u = 0; u < this->uPieces && !this->pFree; u++)
-		{
-			if(this->pPieces[u].pDisk && !this->pPieces[u].uDirty)
-			{
-				this->Release(&this->pPieces[u]);
-			}
-		}
-		if(!this->pFree)
-		{
-			return NULL;
-		}
+		(void)this->ReleaseUnused(this->uReady / 2);
+	}
+	if(!this->pFree)
+	{
+		return NULL;
 	}
 	pPiece = this->pFree;
 	this->pFree = pPiece->pNext;
@@ -427,6 +448,28 @@ bool DiskCache::ReadAll(SFSENUMDISK *pDisk, uint uSector, uint uCount, void *pOu
 	return true;
 }
 
+void DiskCache::Keep(SFSENUMDISK *pDisk, uint uSector, uint uCount, const void *pIn)
+{
+	const byte *pBytes = (const byte *)pIn;
+	while(uCount > 0)
+	{
+		const uint uFirst = uSector % IOCACHE_SECTORS;
+		const uint uPart = (uCount < IOCACHE_SECTORS - uFirst) ? uCount : IOCACHE_SECTORS - uFirst;
+		CACHEPIECE *pPiece = this->Take(pDisk, uSector / IOCACHE_SECTORS);
+		if(!pPiece)
+		{
+			return;
+		}
+		//What it had already is the same, because ReadOver() put that there.
+		memcpy(pPiece->pData + uFirst * SECTOR_SIZE, pBytes, uPart * SECTOR_SIZE);
+		pPiece->uValid |= SectorMask(uFirst, uPart);
+		pPiece->uLastUsed = ++this->uUses;
+		uSector += uPart;
+		uCount -= uPart;
+		pBytes += uPart * SECTOR_SIZE;
+	}
+}
+
 void DiskCache::ReadOver(SFSENUMDISK *pDisk, uint uSector, uint uCount, void *pOut)
 {
 	byte *pBytes = (byte *)pOut;
@@ -477,7 +520,7 @@ bool DiskCache::Flush(SFSENUMDISK *pDisk, uint uOlderThan)
 	}
 	const uint uNow = GetTickCount();
 	uint uCount = 0;
-	for(uint u = 0; u < this->uPieces; u++)
+	for(uint u = 0; u < this->uReady; u++)
 	{
 		CACHEPIECE *pPiece = &this->pPieces[u];
 		if(pPiece->uDirty && (!pDisk || pPiece->pDisk == pDisk) && (!uOlderThan || uNow - pPiece->uChangedAt >= uOlderThan))
@@ -580,7 +623,7 @@ bool DiskCache::Flush(SFSENUMDISK *pDisk, uint uOlderThan)
 
 void DiskCache::Forget(SFSENUMDISK *pDisk)
 {
-	for(uint u = 0; u < this->uPieces && this->uUsed; u++)
+	for(uint u = 0; u < this->uReady && this->uUsed; u++)
 	{
 		if(this->pPieces[u].pDisk == pDisk)
 		{

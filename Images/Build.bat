@@ -3,21 +3,22 @@ REM Creates the bootable CD image TediOS.iso and the image for a USB stick TediO
 REM FileSystem, at the same place: put a file there, and it is on the disks.
 REM   KERNEL.BIN     The kernel, from its Build.bat. The boot loader loads it, it is not an application.
 REM   Apps           The applications, from the Build.bat of each.
-REM   System         The icons, where applications find them (Source\Common\Imaging\Icons.h), Startup.sh, and in Libraries the
+REM   System         The icons, where applications find them (Source\Common\Imaging\Icons.h), Startup.bat, and in Libraries the
 REM                  libraries that applications share, which are built together with the applications.
+REM   Development    The SDK: headers, compilers and what is linked into applications, for the compilers in TediOS.
 REM   AppData        What applications start with, like the shortcuts of Desktop.
 REM   boot           The boot loaders for hard disks, which install writes to a disk: diskboot.bin for a BIOS and efiboot.bin for UEFI.
 REM                  They are made here.
 REM Tools\ImageBuilder writes the CD: ISO 9660, with names in lower case, and the USB stick: the Simple File System of TediOS,
 REM like a hard disk after install. The CD allows fewer names, without spaces for example: it is made without those files, with a warning.
-REM Set USB_SIZE to make the USB image larger, in MB.
+REM Set USB_SIZE to make the USB image larger, in MB. GCC needs most of it.
 SETLOCAL
 
 CALL "%~dp0..\Source\Common\Toolchain.bat"
 
 CD /D "%~dp0" || EXIT /B 1
 SET FILES=..\FileSystem
-IF "%USB_SIZE%"=="" SET USB_SIZE=32
+IF "%USB_SIZE%"=="" SET USB_SIZE=192
 SET EFI_FLAGS=-m64 -std=gnu++98 -O2 -Wall -ffreestanding -nostdlib -fno-builtin -fno-rtti -fno-exceptions -fno-stack-protector -fpie -fvisibility=hidden -mno-red-zone -mgeneral-regs-only
 SET IMAGEBUILDER=..\Tools\Bin\ImageBuilder.exe
 IF NOT EXIST "%IMAGEBUILDER%" CALL ..\BuildTools.bat || GOTO Failed
@@ -28,10 +29,7 @@ IF NOT EXIST "%FILES%\KERNEL.BIN" (
 	GOTO Failed
 )
 FOR /D %%A IN (..\Source\Apps\*) DO (
-	IF /I NOT "%%~nxA"=="Kernel" IF EXIST "%%A\Build.bat" IF NOT EXIST "%FILES%\Apps\%%~nxA.BXE" (
-		Echo %%~nxA has not been built yet.
-		GOTO Failed
-	)
+	IF /I NOT "%%~nxA"=="Kernel" IF EXIST "%%A\Build.bat" CALL :CheckApplication "%%A" || GOTO Failed
 )
 
 REM Temp\CD has the files that only the CD needs: its boot loaders.
@@ -67,4 +65,13 @@ EXIT /B 0
 IF EXIST Temp RD /S /Q Temp
 Echo.
 Echo *** BUILD FAILED ***
+EXIT /B 1
+
+REM ----------------------------------------------------------------------------------------------------------------------
+REM Fails if the application in that directory of Source\Apps is not there. It is in Apps, or where "output" in its Application.txt says.
+:CheckApplication
+SET OUTPUT=Apps
+IF EXIST "%~1\Application.txt" FOR /F "usebackq tokens=1,2" %%B IN ("%~1\Application.txt") DO IF "%%B"=="output" SET OUTPUT=%%C
+IF EXIST "%FILES%\%OUTPUT%\%~nx1.BXE" EXIT /B 0
+Echo %~nx1 has not been built yet.
 EXIT /B 1

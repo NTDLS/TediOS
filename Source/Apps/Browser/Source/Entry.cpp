@@ -21,7 +21,7 @@
 extern "C" int ApplicationMain(void)
 {
 	const char *sArguments = GetArguments();
-	char sAddress[APPLICATION_MAX_ARGUMENTS];
+	char sAddress[URL_MAX];
 	if(!NextArgument(&sArguments, sAddress, sizeof(sAddress)))
 	{
 		sAddress[0] = '\0';

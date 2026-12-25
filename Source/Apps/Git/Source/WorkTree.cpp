@@ -1,20 +1,20 @@
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #ifndef _GIT_WORKTREE_CPP_
 #define _GIT_WORKTREE_CPP_
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The classes of WorkTree.h.
 */
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "WorkTree.h"
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define FILES_PER_CALL	32
 #define MAX_LISTED		20		//Files in an error.
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool PathInRepository(Repository *pRepository, const char *sText, char *sOut)
 {
@@ -89,7 +89,7 @@ const char *PathFilter::Unused(void) const
 	return NULL;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 WorkTree::WorkTree(Repository *pOwner, GitIndex *pFiles)
 {
@@ -101,7 +101,7 @@ WorkTree::~WorkTree(void)
 {
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static const FileList *gpSorting;	//For CompareNoCase().
 
@@ -176,7 +176,7 @@ bool WorkTree::HasDirectory(const char *sPath)
 	return uLow < this->NoCase.Count() && strnicmp((*this->pIndex)[this->NoCase[uLow]].sPath, sPath, uLength) == 0;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 uint WorkTree::Check(uint uEntry, const SYSFILEINFO *pInfo)
 {
@@ -353,7 +353,7 @@ bool WorkTree::Scan(bool bAllFiles)
 	return true;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //Can a disk of TediOS have a file with this path? The name of a repository from another system can have more.
 static bool CanHaveName(const char *sRoot, const char *sPath)
@@ -416,7 +416,7 @@ bool WorkTree::SkipBadNames(FileList *pFiles)
 	return true;
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool WorkTree::WriteBlob(const char *sPath, const OBJECTID *pId, uint *pSize, uint *pTime)
 {
@@ -439,15 +439,49 @@ bool WorkTree::WriteBlob(const char *sPath, const OBJECTID *pId, uint *pSize, ui
 	return true;
 }
 
+bool WorkTree::CanHave(const char *sPath) const
+{
+	return CanHaveName(this->pRepository->Root(), sPath);
+}
+
 bool WorkTree::WriteEntry(uint uEntry)
 {
 	FILEENTRY *pEntry = &(*this->pIndex)[uEntry];
-	if(pEntry->bSkip || IsModule(pEntry->uMode))
+	if(pEntry->bSkip || IsModule(pEntry->uMode) || !this->CanHave(pEntry->sPath))
 	{
 		return true;
 	}
 	this->pIndex->Touch();
 	return this->WriteBlob(pEntry->sPath, &pEntry->Id, &pEntry->uSize, &pEntry->uTime);
+}
+
+bool WorkTree::WriteFile(const FILEENTRY *pEntry)
+{
+	uint uSize, uTime;
+	return IsModule(pEntry->uMode) || !this->CanHave(pEntry->sPath)
+		|| this->WriteBlob(pEntry->sPath, &pEntry->Id, &uSize, &uTime);
+}
+
+bool WorkTree::DeleteFile(const char *sPath)
+{
+	char sFull[APPLICATION_MAX_PATH];
+	if(!this->CanHave(sPath))
+	{
+		return true;
+	}
+	if(!JoinPath(sFull, this->pRepository->Root(), sPath))
+	{
+		return false;
+	}
+	if(FileExists(sFull) && !DirectoryExists(sFull))
+	{
+		if(!FileSystem::DeleteFile(sFull))
+		{
+			return FailFile("Could not delete", sFull);
+		}
+		this->RemoveEmptyDirectories(sPath);
+	}
+	return true;
 }
 
 //After a file was deleted: the directories that it was in, when nothing is left in them.
@@ -475,14 +509,58 @@ void WorkTree::RemoveEmptyDirectories(const char *sPath)
 	}
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool WorkTree::Checkout(const FileList *pOld, const FileList *pNew, bool bForce, bool bQuiet)
+//Is there something that Git does not know, where a new file has to go? The file itself, a file with the name of one of its directories, or
+//	a directory with its name.
+bool WorkTree::IsInTheWay(const char *sPath, const TextList *pRemove)
 {
+	char sFull[APPLICATION_MAX_PATH], sPart[APPLICATION_MAX_PATH];
+	SYSFILEINFO Info;
+	snprintf(sPart, sizeof(sPart), "%s", sPath);
+	for(uint uChar = 0; sPart[uChar]; uChar++)
+	{
+		if(sPart[uChar] != '/')
+		{
+			continue;
+		}
+		sPart[uChar] = '\0';
+		if(!JoinPath(sFull, this->pRepository->Root(), sPart) || !FileSystem::GetFileInfo(sFull, &Info))
+		{
+			return false;		//Then nothing below it exists either.
+		}
+		if(!(Info.uAttributes & FILEATTRIB_DIRECTORY))
+		{
+			return !pRemove->Has(sPart);
+		}
+		sPart[uChar] = '/';
+	}
+	if(!JoinPath(sFull, this->pRepository->Root(), sPath) || !FileSystem::GetFileInfo(sFull, &Info))
+	{
+		return false;
+	}
+	const uint uLength = strlen(sPath);
+	for(uint uFile = 0; uFile < this->NewFiles.Count(); uFile++)
+	{
+		const char *sNew = this->NewFiles[uFile];
+		if(strnicmp(sNew, sPath, uLength) == 0 && sNew[uLength] == '/')
+		{
+			return true;
+		}
+	}
+	return !(Info.uAttributes & FILEATTRIB_DIRECTORY) && this->FindNoCase(sPath) < 0;
+}
+
+bool WorkTree::Checkout(const FileList *pOld, const FileList *pNew, uint uHow, bool bQuiet)
+{
+	const bool bSafe = (uHow == CHECKOUT_SAFE);
 	FileList New;
+	FileList Kept;				//Entries that only the index has.
 	GitIndex *pFiles = this->pIndex;
 	TextList Blocked;
 	PodList<uint> Write;		//Entries of New.
+	PodList<uint> Created;		//Of those in Write: where there was none.
+	PodList<uint> Dropped;		//Entries of New that will not be in the index, because the user deleted them.
 	TextList Remove;
 	for(uint uEntry = 0; uEntry < pNew->Count(); uEntry++)
 	{
@@ -508,54 +586,46 @@ bool WorkTree::Checkout(const FileList *pOld, const FileList *pNew, bool bForce,
 		const bool bSameHave = pHave && pWant && !pHave->uStage && SameId(&pHave->Id, &pWant->Id) && pHave->uMode == pWant->uMode;
 		const bool bSameWas = pHave && pWas && !pHave->uStage && SameId(&pHave->Id, &pWas->Id);
 
-		if(bSameHave && (!bForce || uState == FILE_SAME))
+		if(bSameHave && (uHow != CHECKOUT_FORCE || uState == FILE_SAME))
 		{
 			pWant->uSize = pHave->uSize;	//Stays as it is, with the changes in it.
 			pWant->uTime = pHave->uTime;
 		}
-		else if(!bForce && !pWant && !pWas)
+		else if(bSafe && !pWant && !pWas)
 		{
-			New.Append(pHave);				//Added by the user, and in neither of the commits.
-			if(uWant < New.Count() - 1)
-			{
-				//It is at the end now, Sort() puts it in its place. It must not be found again here.
-			}
+			Kept.Append(pHave);				//Added by the user, and in neither of the commits.
 		}
-		else if(!bForce && pHave && pWant && pWas && SameId(&pWant->Id, &pWas->Id))
+		else if(bSafe && pWant && pWas && SameId(&pWant->Id, &pWas->Id))
 		{
 			//The commits have the same file, so what the user did to it stays.
-			const uint uMode = pHave->uMode;
-			pWant->Id = pHave->Id;
-			pWant->uMode = uMode;
-			pWant->uSize = pHave->uSize;
-			pWant->uTime = pHave->uTime;
+			if(pHave)
+			{
+				pWant->Id = pHave->Id;
+				pWant->uMode = pHave->uMode;
+				pWant->uSize = pHave->uSize;
+				pWant->uTime = pHave->uTime;
+			}
+			else{
+				Dropped.Add(uWant);
+			}
 		}
-		else if(!bForce && pHave && (!bSameWas || uState == FILE_CHANGED))
+		else if(bSafe && ((pHave && (!bSameWas || uState == FILE_CHANGED)) || (!pHave && pWas)))
 		{
 			Blocked.Add(sPath);
 		}
 		else if(!pWant)
 		{
-			Remove.Add(sPath);
+			if(!pHave->bSkip && this->CanHave(sPath))
+			{
+				Remove.Add(sPath);
+			}
 		}
 		else{
-			//A new file can be there already, without being in the index.
-			if(!bForce && !pHave && !pWant->bSkip && !IsModule(pWant->uMode))
-			{
-				char sFull[APPLICATION_MAX_PATH];
-				SYSFILEINFO Info;
-				OBJECTID Id;
-				if(!JoinPath(sFull, this->pRepository->Root(), sPath))
-				{
-					return false;
-				}
-				if(FileSystem::GetFileInfo(sFull, &Info) && !(Info.uAttributes & FILEATTRIB_DIRECTORY) && this->FindNoCase(sPath) < 0
-					&& (!HashFile(sFull, &Id) || !SameId(&Id, &pWant->Id)))
-				{
-					Blocked.Add(sPath);
-				}
-			}
 			Write.Add(uWant);
+			if(!pHave)
+			{
+				Created.Add(uWant);
+			}
 		}
 		//A conflict has several entries for one file.
 		if(pHave)
@@ -569,10 +639,22 @@ bool WorkTree::Checkout(const FileList *pOld, const FileList *pNew, bool bForce,
 		uWant += pWant ? 1 : 0;
 	}
 
+	for(uint uIndex = 0; bSafe && uIndex < Created.Count(); uIndex++)
+	{
+		char sFull[APPLICATION_MAX_PATH];
+		const FILEENTRY *pEntry = &New[Created[uIndex]];
+		OBJECTID Id;
+		if(!pEntry->bSkip && !IsModule(pEntry->uMode) && this->IsInTheWay(pEntry->sPath, &Remove)
+			&& (!JoinPath(sFull, this->pRepository->Root(), pEntry->sPath) || DirectoryExists(sFull) || !FileExists(sFull) || !HashFile(sFull, &Id)
+				|| !SameId(&Id, &pEntry->Id)))	//The same file is no problem.
+		{
+			Blocked.Add(pEntry->sPath);
+		}
+	}
 	if(Blocked.Count())
 	{
 		ByteBuffer Text;
-		Text.AddText("Changes in these files would be lost. Commit them, or undo them with \"git restore\":");
+		Text.AddText("Changes in these files would be lost. Commit them, undo them with \"git restore\", or move them away:");
 		for(uint uIndex = 0; uIndex < Blocked.Count() && uIndex < 10; uIndex++)
 		{
 			Text.AddFormat("\n  %s", Blocked[uIndex]);
@@ -611,13 +693,14 @@ bool WorkTree::Checkout(const FileList *pOld, const FileList *pNew, bool bForce,
 			this->RemoveEmptyDirectories(Remove[uIndex]);
 		}
 	}
+	uint uDropped = 0;
 	Progress Shown;
 	Shown.SetQuiet(bQuiet);
 	Shown.Start("Writing files");
 	for(uint uIndex = 0; uIndex < Write.Count(); uIndex++)
 	{
 		FILEENTRY *pEntry = &New[Write[uIndex]];
-		if(IsModule(pEntry->uMode))
+		if(IsModule(pEntry->uMode) && !pEntry->bSkip)
 		{
 			char sFull[APPLICATION_MAX_PATH];
 			if(!JoinPath(sFull, this->pRepository->Root(), pEntry->sPath) || !MakeDirectories(sFull))
@@ -636,11 +719,21 @@ bool WorkTree::Checkout(const FileList *pOld, const FileList *pNew, bool bForce,
 		Shown.Finish();
 	}
 
-	New.Sort();
-	pFiles->Swap(&New);
+	for(uint uIndex = 0; uIndex < New.Count(); uIndex++)
+	{
+		//Dropped has them in the same order.
+		if(uDropped < Dropped.Count() && Dropped[uDropped] == uIndex)
+		{
+			uDropped++;
+			continue;
+		}
+		Kept.Append(&New[uIndex]);
+	}
+	Kept.Sort();
+	pFiles->Swap(&Kept);
 	this->NoCase.Cut(0);
 	return pFiles->Write();
 }
 
-//LINE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

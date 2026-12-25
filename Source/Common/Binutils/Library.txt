@@ -1,0 +1,34 @@
+# The parts of GNU binutils that its applications share. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+# Only for what names it: it has functions with the same names as those of other libraries, like zlib.
+separate
+uses Newlib
+
+# bfd.h and the other files that its Makefile makes come first.
+user-include Include
+user-include Original\include
+user-include Original\bfd
+user-include Original\zlib
+user-include Original
+user-option -UZ_SOLO
+user-option -DHAVE_DECL_BASENAME=1
+
+sources Original\bfd -UZ_SOLO -DHAVE_CONFIG_H -IBinutils\Config\bfd
+sources Original\libiberty -Wno-deprecated-declarations -DHAVE_CONFIG_H -IBinutils\Config\libiberty
+sources Original\libsframe -DHAVE_CONFIG_H -IBinutils\Config\libsframe
+sources Original\zlib -UZ_SOLO -Wno-old-style-definition
+
+# What the configure of BFD chose for the target x86_64-elf.
+define BINDIR="/Apps"
+define LIBDIR="/System/Libraries"
+define DEFAULT_VECTOR=x86_64_elf64_vec
+define SELECT_VECS=&x86_64_elf64_vec,&i386_elf32_vec,&iamcu_elf32_vec,&x86_64_elf32_vec,&elf64_le_vec,&elf64_be_vec,&elf32_le_vec,&elf32_be_vec
+define SELECT_ARCHITECTURES=&bfd_i386_arch,&bfd_iamcu_arch
+define HAVE_x86_64_elf64_vec
+define HAVE_i386_elf32_vec
+define HAVE_iamcu_elf32_vec
+define HAVE_x86_64_elf32_vec
+define HAVE_elf64_le_vec
+define HAVE_elf64_be_vec
+define HAVE_elf32_le_vec
+define HAVE_elf32_be_vec
+define DEBUGDIR="/System/Debug"

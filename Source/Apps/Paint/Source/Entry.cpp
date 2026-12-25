@@ -21,22 +21,14 @@
 extern "C" int ApplicationMain(void)
 {
 	//The name of the file, which can be between quotes.
-	char sFile[APPLICATION_MAX_ARGUMENTS];
-	strcpy(sFile, GetArguments());
-	Trim(sFile);
-	const int iLength = strlen(sFile);
-	if(iLength >= 2 && sFile[0] == '"' && sFile[iLength - 1] == '"')
-	{
-		memmove(sFile, sFile + 1, iLength - 2);
-		sFile[iLength - 2] = '\0';
-	}
+	char sFile[APPLICATION_MAX_PATH];
+	(void)GetFileArgument(sFile); //Opening it fails if it is too long.
 
 	if(!Application::Initialize())
 	{
 		return 1; //Not started from Desktop.
 	}
 	PaintForm *pMain = new PaintForm(); //Too large for the stack.
-	Application::SetExitOnCtrlC(false); //Unsaved work is not lost with CTRL+C.
 	pMain->Start(sFile);
 	const int iResult = Application::Run(pMain);
 	delete pMain;

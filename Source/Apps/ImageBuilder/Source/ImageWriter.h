@@ -1,0 +1,31 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _IMAGEWRITER_H_
+#define _IMAGEWRITER_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    Writes an image from its start to its end. An image is larger than what is in it, and a file can not have a hole: what is skipped becomes zeros.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../ApplicationBuilder/Source/Strings.h"
+
+class ImageWriter {
+public:
+	ImageWriter(const String &Path);
+	~ImageWriter(void);
+	void WriteAt(ui64 uPosition, const void *pData, uint uBytes);	//Never before the end of what was written already.
+	void Finish(ui64 uSize);										//Makes it that large.
+
+private:
+	void Add(const void *pData, uint uBytes);	//NULL: zeros.
+	void Flush(void);
+
+	String Path;
+	File Output;
+	ui64 uPosition;		//With what is in the buffer.
+	byte *pBuffer;
+	uint uUsed;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

@@ -18,6 +18,9 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define SHELL_NAME		"SHELL"
+#define SCREEN_COLUMNS	100				//Of the shell, whatever the size of the first console is.
+#define SCREEN_LINES	30
+#define WINDOW_BORDERS	60				//Pixels, more than the title, the borders and the scroll bar need.
 #define SHELL_ARGUMENTS	"NOSTARTUP"		//See CommandShell.h of the shell.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -27,7 +30,13 @@ public:
 	CmdForm(void)
 	{
 		this->SetText("Cmd");
-		//No "&" in the name: Alt and a letter are for the application in the window.
+		ContextMenu *pEdit = this->Bar.Add("Edit");
+		pEdit->Opening.Add(this, &CmdForm::OnEditOpening);
+		this->pCopyItem = pEdit->Add("&Copy", this, &CmdForm::OnCopy);
+		this->pPasteItem = pEdit->Add("&Paste", this, &CmdForm::OnPaste);
+		pEdit->AddSeparator();
+		pEdit->Add("Select &all", this, &CmdForm::OnSelectAll);
+		//No "&" in the names: Alt and a letter are for the application in the window.
 		this->Bar.Add("Help")->Add("&About " TOS_APP_NAME, this, &CmdForm::OnAbout);
 		this->SetMainMenu(&this->Bar);
 		this->View.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
@@ -39,6 +48,11 @@ public:
 	bool Start(void)
 	{
 		char sPath[APPLICATION_MAX_PATH];
+		//As large as SCREEN_COLUMNS and SCREEN_LINES, or as the desktop has room for.
+		const Rect rWork = Application::WorkArea();
+		const int iColumns = (rWork.iWidth - WINDOW_BORDERS) / CHAR_WIDTH;
+		const int iLines = (rWork.iHeight - MAINMENU_HEIGHT - WINDOW_BORDERS) / LINE_HEIGHT;
+		this->View.SetScreenSize((iColumns < SCREEN_COLUMNS) ? iColumns : SCREEN_COLUMNS, (iLines < SCREEN_LINES) ? iLines : SCREEN_LINES);
 		const uint uResult = FindApplication(SHELL_NAME, sPath) ? this->View.Start(sPath, SHELL_ARGUMENTS) : (uint)PROCESS_FILE_ERROR;
 		if(uResult != PROCESS_EXITED)
 		{
@@ -70,6 +84,15 @@ protected:
 	}
 
 private:
+	void OnEditOpening(Component *pSender)
+	{
+		this->pCopyItem->SetEnabled(this->View.CanCopy());
+		this->pPasteItem->SetEnabled(this->View.CanPaste());
+	}
+	void OnCopy(Component *pSender) { this->View.Copy(); }
+	void OnPaste(Component *pSender) { this->View.Paste(); }
+	void OnSelectAll(Component *pSender) { this->View.SelectAll(); }
+
 	void OnAbout(Component *pSender)
 	{
 		char sVerBlurb[255];
@@ -94,6 +117,8 @@ private:
 
 	MainMenu Bar;
 	ConsoleView View;
+	MenuItem *pCopyItem;
+	MenuItem *pPasteItem;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -104,7 +129,6 @@ extern "C" int ApplicationMain(void)
 	{
 		return 1; //Not on a desktop.
 	}
-	Application::SetExitOnCtrlC(false); //It is for the application in the window.
 	CmdForm Main;
 	return Main.Start() ? Application::Run(&Main) : 1;
 }

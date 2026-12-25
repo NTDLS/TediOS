@@ -109,6 +109,7 @@ typedef struct _tag_Thread {
 	uint uCpu;					//The CPU that runs it, or ran it last.
 
 	uint uSysCall;				//The system call it is in, NO_SYSCALL if none.
+	void *pCallMemory;			//That the system call needs. Freed with the thread, if that crashes in the call. See StartProcess().
 	volatile bool bInterrupted;	//Interrupt() came while it did not wait. The next wait of the same system call ends at once.
 	struct _tag_Mutex *pMutexes[MAX_THREAD_MUTEXES]; //That it has now, see AbandonAll().
 	uint uMutexCount;

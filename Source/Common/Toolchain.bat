@@ -11,6 +11,8 @@ SET PATH=%GCC_HOME%\bin;%PATH%
 SET GXX=x86_64-elf-g++.exe
 SET GCC=x86_64-elf-gcc.exe
 SET LD=x86_64-elf-ld.exe
+SET AR=x86_64-elf-ar.exe
+SET STRIP=x86_64-elf-strip.exe
 
 SET LDFLAGS=-m elf_x86_64
 SET NASMFLAGS=-f elf64
@@ -23,10 +25,12 @@ REM The kernel must not use the registers of the FPU and SSE, they belong to the
 REM the stack right below the function that it interrupts, so that function can not keep anything there (the red zone).
 SET KERNEL_CFLAGS=%CFLAGS% -mno-red-zone -mgeneral-regs-only -DKERNEL
 
-REM The code of applications and libraries works at any address: the kernel decides where a library goes.
-SET CFLAGS=%CFLAGS% -fpie
+REM The code of applications and libraries works at any address: the kernel decides where a library goes. The address of everything that can be in a
+REM library comes from a table, which the kernel fills in. The linker takes the table out again for what is in the same file.
+REM Only what is compiled for exceptions of C++ has tables for them (.eh_frame).
+SET LIBRARY_FLAGS=-fpie -fno-plt -mno-direct-extern-access -fno-asynchronous-unwind-tables
+SET CFLAGS=%CFLAGS% %LIBRARY_FLAGS%
 
-REM C files are from others: zlib, SQLite and mbedTLS. Z_SOLO is for zlib without a C library. The headers of the C library are in CRuntime.
-REM -maccumulate-outgoing-args: without it, GCC pushes the address of a function from a table, which the linker can not change into a push of
-REM the address itself, because the applications are above 4 GB.
-SET C_FLAGS=-m64 -O2 -fpie -maccumulate-outgoing-args -ffreestanding -nostdlib -fno-builtin -I"%~dp0CRuntime" -DZ_SOLO -DNO_GZIP
+REM C files are from others: zlib, SQLite and mbedTLS. Z_SOLO is for zlib without a C library. ApplicationBuilder adds where
+REM the headers of the C library are: in CRuntime, or in Newlib for what uses that.
+SET C_FLAGS=-m64 -O2 %LIBRARY_FLAGS% -ffreestanding -nostdlib -fno-builtin -DZ_SOLO -DNO_GZIP

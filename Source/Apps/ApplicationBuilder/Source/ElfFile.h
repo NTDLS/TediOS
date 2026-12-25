@@ -1,0 +1,34 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _ELFFILE_H_
+#define _ELFFILE_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The sections and symbols of what the compiler and the linker make: 64-bit ELF files for x86-64.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "Strings.h"
+
+class ElfFile {
+public:
+	ElfFile(const String &Path);
+	~ElfFile(void);
+
+	//Adds the names that others can use (bDefined), or those that it needs from others.
+	void GetSymbols(bool bDefined, StringSet *pNames);
+	bool HasSection(const char *sName);	//One that is not empty.
+
+private:
+	ElfFile(const ElfFile &);
+	ElfFile &operator=(const ElfFile &);
+	const byte *At(ui64 uOffset, ui64 uBytes);
+	const char *TextAt(ui64 uOffset);
+	const struct _tag_Elf_Section *Section(uint uIndex);
+	String Path;
+	byte *pData;
+	uint uBytes;
+	uint uSections;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif
