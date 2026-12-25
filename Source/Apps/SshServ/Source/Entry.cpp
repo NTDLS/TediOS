@@ -15,6 +15,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
+#include "../../../Common/Ssh/SshKeys.h"
 #include "SshServer.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -45,7 +46,7 @@ static int RunServer(void)
 		char sIp[IP_TEXT_SIZE];
 		char sFingerprint[SSH_FINGERPRINT_SIZE];
 		Network::FormatIp(Info.uIp, sIp);
-		SshSettings::GetFingerprint(Settings.PublicKey(), sFingerprint);
+		SshKeys::GetFingerprint(Settings.PublicKey(), sFingerprint);
 		printf("\nSSHSERV on %s port %u. CTRL+C stops.\nKey: %s\n\n", sIp, Settings.uPort, sFingerprint);
 		pServer->Run();
 		printf("Stopped.\n");

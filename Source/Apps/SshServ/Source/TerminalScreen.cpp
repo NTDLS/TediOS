@@ -9,7 +9,7 @@
 
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
-#include "TerminalKeys.h"
+#include "../../../Common/Ssh/TerminalKeys.h"
 #include "TerminalScreen.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

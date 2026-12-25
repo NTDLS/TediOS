@@ -19,7 +19,6 @@
 #define DRAW_INTERVAL		10		//Changes of the screen within this time are sent together.
 #define WINDOW_STEP			1024	//The client is only told about so many bytes or more.
 #define READ_SIZE			16384
-#define DATA_EXTRA			1		//The kind of extra data: errors.
 
 #define MIN_COLUMNS			80		//Of the console. Applications of TediOS expect at least this.
 #define MIN_ROWS			25
@@ -122,7 +121,7 @@ bool SshChannel::SendData(const void *pData, uint uBytes, bool bError)
 			Message.Number(this->uClientNumber);
 			if(bError)
 			{
-				Message.Number(DATA_EXTRA);
+				Message.Number(SSH_DATA_ERRORS);
 			}
 			Message.String(pNext, uPart);
 			bGood = this->pSession->Transport.Send(&Message);

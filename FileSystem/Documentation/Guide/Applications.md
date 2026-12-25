@@ -410,6 +410,8 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `scheduler [list]`, `scheduler run <name>` | [Runs applications at set times](#scheduler) | Cron expressions, waiting for processes in threads |
 | `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what an application prints |
 | `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another system | Cryptography, hosting a console without forms |
+| `ssh [user@]host [command]`, `ssh -k` | [SSH client](#ssh): a terminal on another system, or one command | [SSH](../Libraries/Ssh.md), a terminal in the console |
+| `scp [-r] [-p] from... to` | [Copies files](#scp) from and to a system with an SSH server | [SFTP](../Libraries/Ssh.md#files-of-a-server) |
 | `play <file>...`, `play tone`, `play volume`, `play record` | [Plays WAV files](#play), and changes the volume | [Sound](../API/Sound.md) without forms |
 | `rdpserv`, `rdpserv password [password]` | [Remote Desktop server](#rdpserv): for the Remote Desktop Connection of Windows | `Tls` as a server, drawing with fonts without a form |
 | `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
@@ -591,14 +593,75 @@ In the source, `Source\Apps\SshServ\Source`:
 | File | What it does |
 |---|---|
 | `SshServer` | Waits for connections |
-| `SshTransport`, `SshPacket` | Encryption, the key exchange, and the messages |
 | `SshSession` | One connection: the login, and its channels |
 | `SshChannel` | One application of a connection, with or without a terminal |
 | `SftpServer` | The files, for `scp` and `sftp` |
-| `TerminalScreen`, `TerminalKeys` | A console as the sequences that terminals understand, and keys back |
+| `TerminalScreen` | A console as the sequences that terminals understand |
 | `SshSettings` | The files in `AppData\SshServ` |
 
-The password, and the wait after a wrong one, are in [ServiceLogin](../Libraries/README.md#the-password-of-a-service).
+Encryption, the messages and the keys are in the [SSH library](../Libraries/Ssh.md). The password, and the wait after a wrong one, are in [ServiceLogin](../Libraries/README.md#the-password-of-a-service).
+
+### ssh
+
+Opens a terminal on another system: Linux, Windows, macOS, or another TediOS with [`sshserv`](#sshserv).
+
+| Command | What it does |
+|---|---|
+| `ssh user@10.0.0.7` | A shell there. `exit` ends it |
+| `ssh user@10.0.0.7 "df -h > disks.txt"` | Runs one command, and ends with its exit code. Without the quotes, the `>` is for the shell of TediOS |
+| `ssh -t user@10.0.0.7 top` | Gives the command a terminal too, for one that uses the whole screen or asks something |
+| `ssh -p 2222 user@10.0.0.7` | Another port than 22 |
+| `ssh -k` | Displays your key, to log in without a password |
+| `ssh -R 10.0.0.7` | Forgets the key of a server. With `-p` for another port |
+
+Without `user@`, it asks for the name. Own errors have the exit code 255.
+
+**The key of the server.** The first time, `ssh` displays its fingerprint and asks if it is right. Compare it with the one that the server displays. Later the
+key has to be the same: if it is not, `ssh` says so and does not connect. If the server really has a new one, use `ssh -R`.
+
+**Without a password:** the first `ssh -k` makes a key. Add the line that it displays to `.ssh/authorized_keys` on the server. On TediOS that is
+`AppData\SshServ\authorized_keys`.
+
+**In the terminal** all keys go to the other system, also Ctrl+C. To leave a server that does not answer, type `~.` at the start of a line. After two minutes
+of silence `ssh` ends by itself. It is an `xterm-256color` for the applications there, with the 16 colors of the console, and `vim` and `less` work.
+There is no mouse.
+
+**In a pipe** the text goes through unchanged, also files that are no text:
+
+```sh
+ssh user@10.0.0.7 "cat photo.png" > C:\photo.png
+type C:\Notes.txt | ssh user@10.0.0.7 "cat > Notes.txt"
+```
+
+Questions are not possible then, so connect once without a pipe, and use a key.
+
+| File in `AppData\Ssh` | What is in it |
+|---|---|
+| `known_hosts` | The keys of the servers, as in the file of OpenSSH |
+| `Key.yaml`, `Key.pub` | Your key. Keep the first one secret |
+
+The other system needs to know Ed25519, Curve25519 and ChaCha20-Poly1305, as every OpenSSH since 2014. Keys of RSA are not supported, and there is no
+forwarding of ports. `Source\Apps\Ssh` has the terminal, the rest is in the [SSH library](../Libraries/Ssh.md).
+
+### scp
+
+Copies files from and to a system with an SSH server, encrypted. It uses the same keys and files as [`ssh`](#ssh).
+
+| Command | What it does |
+|---|---|
+| `scp C:\Notes.txt user@10.0.0.7:Documents/` | To the server. A path without a slash at its start is in the directory of the user |
+| `scp user@10.0.0.7:/etc/hosts .` | From the server |
+| `scp -r user@10.0.0.7:project C:\Temp` | `-r` copies directories with all that is in them |
+| `scp user@10.0.0.7:*.txt C:\Temp` | Wildcards work on both sides |
+| `scp -p -P 2222 C:\a.txt user@10.0.0.7:` | `-p` keeps the times, `-P` is the port |
+| `scp Calc.bxe tedios@10.0.0.5:C:/Apps/` | To another TediOS |
+
+A single letter before the `:` is a disk of this system, anything longer is a server.
+
+- A download gets another name until all of it is there. When it stops, the old file is still complete. An upload that stops leaves a part on the server.
+- Names that TediOS can not have, like `a:b`, are left out with a message. So are links to directories, because they can lead in a circle.
+- The exit code is 0 if everything was copied, else 1.
+- Only one side can be a server. The server needs SFTP, which OpenSSH has by itself.
 
 ### play
 

@@ -48,6 +48,7 @@ typedef struct _tag_Process {
 	int iExitCode;
 	volatile bool bExited;
 	volatile bool bKilled;				//It ends on its way back to the process, see EndIfKilled().
+	volatile bool bBreakAsKey;			//CTRL+C is a key for it, see SYS_KBD_BREAKASKEY.
 	uint uWaiters;						//In SYS_PROCESS_WAIT. It is not freed until they are done.
 	WAITQUEUE Exited;					//The parent waits here, and SYS_PROCESS_WAIT.
 	bool bEnding;						//A thread ended the whole process, so uResult is set.
@@ -97,6 +98,7 @@ void EndIfKilled(void);
 
 //CTRL+C for the process uActive, on its own console, or if there is none (0) for the one that runs on pConsole.
 void BreakConsole(struct _tag_Virtual_Console *pConsole, uint uActive);
+bool PassBreakAsKey(struct _tag_Virtual_Console *pConsole);	//False if the process that runs on it does not want CTRL+C as a key, see SYS_KBD_BREAKASKEY.
 
 //The threads of the process, see SYS_THREAD_*.
 bool CreateProcessThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId);

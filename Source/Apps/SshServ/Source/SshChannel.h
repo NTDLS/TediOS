@@ -16,8 +16,8 @@
 
 #include "../../../Common/Application/API.h"
 #include "SftpServer.h"
-#include "SshTransport.h"
-#include "TerminalKeys.h"
+#include "../../../Common/Ssh/SshTransport.h"
+#include "../../../Common/Ssh/TerminalKeys.h"
 #include "TerminalScreen.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

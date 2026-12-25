@@ -1,22 +1,26 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _SSHSERV_SSHTRANSPORT_H_
-#define _SSHSERV_SSHTRANSPORT_H_
+#ifndef _SSH_SSHTRANSPORT_H_
+#define _SSH_SSHTRANSPORT_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The encrypted connection under SSH (RFC 4253). It knows one good algorithm for each thing, which every client of the last ten
-        years has too:
+    The encrypted connection under SSH (RFC 4253). It knows one good algorithm for each thing, which every client
+        and server of the last ten years has too:
 
         Key exchange: curve25519-sha256 (RFC 8731), in the strict way of OpenSSH, so that nobody can remove messages.
         Host key: ssh-ed25519 (RFC 8709)
         Encryption: chacha20-poly1305@openssh.com. It also seals the messages.
 
-    The client can ask for new keys at any time, and does after an hour or a gigabyte. What other threads send waits meanwhile.
+    The other side can ask for new keys at any time, and OpenSSH does after an hour or a gigabyte. This one never asks for them. What other threads
+        send waits meanwhile.
+
+    A server calls OpenServer() for a client that connected. A client connects Connection, calls OpenClient(), and then has to look at ServerKey():
+        everybody can have a key, so only that one tells whether it is the right server.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Application/API.h"
-#include "../../../Common/Crypto/Sha256.h"
-#include "../../../Common/TweetNaCl/NaCl.h"
+#include "../Application/API.h"
+#include "../Crypto/Sha256.h"
+#include "../TweetNaCl/NaCl.h"
 #include "SshPacket.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -35,15 +39,20 @@ public:
 	SshTransport(void);
 	~SshTransport(void);
 
-	bool Open(const byte *pHostKey);		//ED25519_SECRET_KEY bytes. After the client connected: until all is encrypted.
+	//After the connection was made: until all is encrypted.
+	bool OpenServer(const byte *pHostKey);	//ED25519_SECRET_KEY bytes.
+	bool OpenClient(void);
 	uint Receive(SshReader *pOut, uint uTimeout);	//SSH_*. What pOut points to is valid until the next call. One thread only.
 	bool Send(const SshWriter *pMessage);	//Any thread.
-	void Disconnect(uint uReason, const char *sText);	//Tells the client why, if it still can.
+	void Disconnect(uint uReason, const char *sText);	//Tells the other side why, if it still can.
 
 	void Close(void);						//Any thread. Ends what waits in the others.
 
-	const char *Error(void) const { return this->sError; }
-	const char *ClientVersion(void) const { return this->sClientVersion; }
+	const char *Error(void) const { return this->sError; }				//"" if nothing was wrong.
+	const char *PeerReason(void) const { return this->sPeerReason; }	//Why the other side disconnected, or "" if it did not say it.
+	static void MakePrintable(char *sText);	//For text of the other side: what is not a character that can be printed becomes a question mark.
+	const char *PeerVersion(void) const { return this->sPeerVersion; }
+	const byte *ServerKey(void) const { return this->ServerPublicKey; }	//For a client: ED25519_PUBLIC_KEY bytes. The server has proved that it is its own.
 	const byte *SessionId(void) const { return this->SessionHash; }	//SHA256_SIZE bytes, the hash of the first key exchange.
 
 	TcpConnection Connection;
@@ -54,17 +63,25 @@ private:
 	bool SendPacket(const SshWriter *pMessage);				//Without waiting for a key exchange. Needs SendLock.
 	bool SendDirect(const SshWriter *pMessage);				//The same, takes the lock.
 	bool SendKeyInit(void);
-	bool ExchangeKeys(SshReader *pClientInit);				//After the client sent its SSH_KEXINIT.
+	bool Start(void);
+	bool ExchangeKeys(SshReader *pPeerInit);				//After the other side sent its SSH_KEXINIT.
+	bool CheckAlgorithms(SshReader *pPeerInit, bool *pSkip);	//pSkip: it has guessed wrong, so its next message does not count.
+	bool AnswerClient(Sha256 *pExchange, const byte *pPublic, const byte *pSecret, SshWriter *pShared, byte *pHash);
+	bool AskServer(Sha256 *pExchange, const byte *pPublic, const byte *pSecret, SshWriter *pShared, byte *pHash);
 	bool ReadKeyMessage(byte uMessage, SshReader *pOut);
 	void MakeKeys(byte cLetter, const byte *pSecretNumber, uint uSecretBytes, const byte *pHash, byte *pOut);
+	void TakeReason(SshReader *pMessage);					//Of a SSH_DISCONNECT.
 	bool Fail(const char *sWhy);							//Always false.
 
-	const byte *pHostKey;
-	char sClientVersion[SSH_VERSION_SIZE];
+	bool bServer;				//This side.
+	const byte *pHostKey;		//Of a server.
+	byte ServerPublicKey[ED25519_PUBLIC_KEY];
+	char sPeerVersion[SSH_VERSION_SIZE];
+	char sPeerReason[256];
 	const char *sError;
 
 	bool bFirstDone;			//The first key exchange.
-	bool bStrict;				//The client knows strict key exchange.
+	bool bStrict;				//The other side knows strict key exchange.
 	byte SessionHash[SHA256_SIZE];
 	byte OurInit[SSH_KEXINIT_SIZE];
 	uint uOurInit;				//0 while it was not sent for this key exchange.

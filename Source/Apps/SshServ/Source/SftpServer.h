@@ -15,7 +15,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/Application/API.h"
-#include "SshPacket.h"
+#include "../../../Common/Ssh/SshPacket.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -92,11 +92,6 @@ private:
 	void SendError(uint uError);			//SFSERROR_*
 	void SendHandle(const OPEN *pOpen);
 	void PutAttributes(const SYSFILEINFO *pInfo);
-	void PutLong(ui64 uValue);
-	ui64 GetLong(void);
-
-	uint ToUnix(const SYSFILETIME *pTime);	//Files have local times, and SFTP has UTC.
-	void FromUnix(uint uTime, SYSFILETIME *pOut);
 
 	SftpStream *pStream;
 	Preferences Prefs;						//For the time zone.

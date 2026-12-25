@@ -1,13 +1,13 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _SSHSERV_SSHPACKET_CPP_
-#define _SSHSERV_SSHPACKET_CPP_
+#ifndef _SSH_SSHPACKET_CPP_
+#define _SSH_SSHPACKET_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The functions of SshPacket.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/Application/API/Heap.h"
+#include "../Application/API/Heap.h"
 #include "SshPacket.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -36,6 +36,12 @@ void SshWriter::Number(uint uValue)
 {
 	const byte Value[4] = { (byte)(uValue >> 24), (byte)(uValue >> 16), (byte)(uValue >> 8), (byte)uValue };
 	this->Bytes(Value, sizeof(Value));
+}
+
+void SshWriter::Long(ui64 uValue)
+{
+	this->Number((uint)(uValue >> 32));
+	this->Number((uint)uValue);
 }
 
 void SshWriter::Bytes(const void *pIn, uint uBytes)
@@ -110,6 +116,12 @@ uint SshReader::Number(void)
 {
 	const byte *pIn = this->Bytes(4);
 	return pIn ? ((uint)pIn[0] << 24) | (pIn[1] << 16) | (pIn[2] << 8) | pIn[3] : 0;
+}
+
+ui64 SshReader::Long(void)
+{
+	const ui64 uHigh = this->Number();
+	return (uHigh << 32) | this->Number();
 }
 
 const byte *SshReader::String(uint *pBytes)

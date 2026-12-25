@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 58. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 59. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -96,6 +96,7 @@ See [Desktop and forms](Desktop.md). A process belongs to the desktop of the pro
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
+| 184 | `SYS_KBD_BREAKASKEY` | `(bool bKey)` -> previous value. With `true`, Ctrl+C is a key for this process like all others. |
 | 30 | `SYS_KBD_GETTEXT` | `(char *sText, int iMaxSize, LINEINPUT *pLine)` -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the input. With `LINEINPUT_TAB` it also returns for Tab, and can go on with a changed line |
 | 31 | `SYS_KBD_GETKEY` | `(KEYPRESS *pOut, bool bWait)` -> bool, false if no key has been pressed and bWait is false |
 | 32 | `SYS_KBD_GETBREAK` | `()` -> bool, CTRL+C has been pressed |
@@ -355,7 +356,7 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 | 132 | `SYS_REBOOT` | `()` At once, without asking the forms. Does not return. |
 | 133 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
 | 134 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
-| 184 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every form is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
+| 185 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every form is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
 
 ### Debugging
 

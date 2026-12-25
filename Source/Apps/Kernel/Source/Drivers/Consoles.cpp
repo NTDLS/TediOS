@@ -360,6 +360,10 @@ bool Consoles::TakeHostedKey(VCONSOLE *pConsole, KEYPRESS *pKey)
 
 void Consoles::BreakHosted(VCONSOLE *pConsole)
 {
+	if(PassBreakAsKey(pConsole))
+	{
+		return;
+	}
 	const uint uFlags = KLock_Acquire(&gInputLock);
 	pConsole->uKeyCount = 0; //What was typed before it is not wanted any more.
 	KLock_Release(&gInputLock, uFlags);

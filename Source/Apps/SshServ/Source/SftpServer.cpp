@@ -10,63 +10,10 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
+#include "../../../Common/Ssh/SftpProtocol.h"
 #include "SftpServer.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-#define SFTP_VERSION		3
-
-//Requests:
-#define SFTP_INIT			1
-#define SFTP_OPEN			3
-#define SFTP_CLOSE			4
-#define SFTP_READ			5
-#define SFTP_WRITE			6
-#define SFTP_LSTAT			7
-#define SFTP_FSTAT			8
-#define SFTP_SETSTAT		9
-#define SFTP_FSETSTAT		10
-#define SFTP_OPENDIR		11
-#define SFTP_READDIR		12
-#define SFTP_REMOVE			13
-#define SFTP_MKDIR			14
-#define SFTP_RMDIR			15
-#define SFTP_REALPATH		16
-#define SFTP_STAT			17
-#define SFTP_RENAME			18
-#define SFTP_EXTENDED		200
-
-//Answers:
-#define SFTP_ANSWER_VERSION	2
-#define SFTP_STATUS			101
-#define SFTP_HANDLE			102
-#define SFTP_DATA			103
-#define SFTP_NAME			104
-#define SFTP_ATTRS			105
-#define SFTP_EXTENDED_REPLY	201
-
-//Of SFTP_STATUS:
-#define STATUS_OK			0
-#define STATUS_EOF			1
-#define STATUS_NO_FILE		2
-#define STATUS_DENIED		3
-#define STATUS_FAILURE		4
-#define STATUS_BAD_MESSAGE	5
-#define STATUS_UNSUPPORTED	8
-
-//How to open a file:
-#define OPEN_READ			0x01
-#define OPEN_WRITE			0x02
-#define OPEN_APPEND			0x04
-#define OPEN_CREATE			0x08
-#define OPEN_TRUNCATE		0x10
-#define OPEN_NEW			0x20	//Fails if it exists.
-
-//Which attributes there are:
-#define ATTR_SIZE			0x01
-#define ATTR_OWNER			0x02
-#define ATTR_MODE			0x04
-#define ATTR_TIME			0x08
 
 //Files of TediOS have no owner or rights, but clients display them. This is how Unix says it: directory or file, and what each kind of
 //	user can do.
@@ -81,8 +28,6 @@
 #define READDIR_COUNT		32		//Names in one answer.
 #define BLOCK_SIZE			4096	//What free space is counted in, for the client.
 #define MAX_DISKS			26
-#define MINUTES				60
-#define DAY_SECONDS			86400
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -156,7 +101,7 @@ void SftpServer::Handle(byte uType)
 		case SFTP_RENAME:	this->OnRename(false); break;
 		case SFTP_EXTENDED:	this->OnExtended(); break;
 		default:
-			this->SendStatus(STATUS_UNSUPPORTED, "TediOS can not do that");
+			this->SendStatus(SFTP_STATUS_UNSUPPORTED, "TediOS can not do that");
 			break;
 	}
 }
@@ -208,7 +153,7 @@ void SftpServer::SendResult(bool bGood)
 {
 	if(bGood)
 	{
-		this->SendStatus(STATUS_OK, "Done");
+		this->SendStatus(SFTP_STATUS_OK, "Done");
 		return;
 	}
 	this->SendError(FileSystem::LastError());
@@ -216,18 +161,18 @@ void SftpServer::SendResult(bool bGood)
 
 void SftpServer::SendError(uint uError)
 {
-	uint uStatus = STATUS_FAILURE;
+	uint uStatus = SFTP_STATUS_FAILURE;
 	switch(uError)
 	{
 		case SFSERROR_NOT_FOUND:
 		case SFSERROR_PATH_NOT_FOUND:
 		case SFSERROR_NO_DISK:
 		case SFSERROR_NO_DISC:
-			uStatus = STATUS_NO_FILE;
+			uStatus = SFTP_STATUS_NO_FILE;
 			break;
 		case SFSERROR_READ_ONLY:
 		case SFSERROR_IN_USE:
-			uStatus = STATUS_DENIED;
+			uStatus = SFTP_STATUS_DENIED;
 			break;
 	}
 	this->SendStatus(uStatus, (uError == SFSERROR_NONE) ? "That is not possible" : FileSystem::ErrorText(uError));
@@ -242,18 +187,12 @@ void SftpServer::SendHandle(const OPEN *pOpen)
 	this->Send();
 }
 
-void SftpServer::PutLong(ui64 uValue)
-{
-	this->Writer.Number((uint)(uValue >> 32));
-	this->Writer.Number((uint)uValue);
-}
-
 void SftpServer::PutAttributes(const SYSFILEINFO *pInfo)
 {
 	const bool bDirectory = (pInfo->uAttributes & FILEATTRIB_DIRECTORY) != 0;
-	const uint uTime = this->ToUnix(&pInfo->Modified);
-	this->Writer.Number(ATTR_SIZE | ATTR_OWNER | ATTR_MODE | (uTime ? ATTR_TIME : 0));
-	this->PutLong(pInfo->uSize);
+	const uint uTime = SftpTime::ToUnix(&this->Prefs, &pInfo->Modified);
+	this->Writer.Number(SFTP_ATTR_SIZE | SFTP_ATTR_OWNER | SFTP_ATTR_MODE | (uTime ? SFTP_ATTR_TIME : 0));
+	this->Writer.Long(pInfo->uSize);
 	this->Writer.Number(0); //The user and the group.
 	this->Writer.Number(0);
 	this->Writer.Number(bDirectory ? MODE_DIRECTORY : (pInfo->uAttributes & FILEATTRIB_READONLY) ? MODE_READONLY : MODE_FILE);
@@ -266,13 +205,6 @@ void SftpServer::PutAttributes(const SYSFILEINFO *pInfo)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //What is in a request:
-
-ui64 SftpServer::GetLong(void)
-{
-	const ui64 uHigh = this->Reader.Number();
-	const uint uLow = this->Reader.Number();
-	return (uHigh << 32) | uLow;
-}
 
 static bool IsSlash(char cIn)
 {
@@ -339,12 +271,12 @@ bool SftpServer::GetPath(char *sOut)
 	const bool bText = this->Reader.Text(sText, sizeof(sText));
 	if(this->Reader.bBad)
 	{
-		this->SendStatus(STATUS_BAD_MESSAGE, "The request is not complete");
+		this->SendStatus(SFTP_STATUS_BAD_MESSAGE, "The request is not complete");
 		return false;
 	}
 	if(!bText || !MakePath(sText, sOut))
 	{
-		this->SendStatus(STATUS_NO_FILE, "There is no such path. It starts with a disk, like /C:/Apps");
+		this->SendStatus(SFTP_STATUS_NO_FILE, "There is no such path. It starts with a disk, like /C:/Apps");
 		return false;
 	}
 	return true;
@@ -361,7 +293,7 @@ SftpServer::OPEN *SftpServer::GetHandle(bool bFile)
 	OPEN *pFound = (uBytes == HANDLE_SIZE && uOpen < this->uOpenCount) ? &this->pOpen[uOpen] : NULL;
 	if(!pFound || !pFound->bUsed || pFound->uNumber != uNumber || (bFile && !pFound->pFile))
 	{
-		this->SendStatus(STATUS_FAILURE, "This handle is not open");
+		this->SendStatus(SFTP_STATUS_FAILURE, "This handle is not open");
 		return NULL;
 	}
 	return pFound;
@@ -421,37 +353,6 @@ void SftpServer::FreeHandle(OPEN *pOpen)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Times:
-
-uint SftpServer::ToUnix(const SYSFILETIME *pTime)
-{
-	const int iDays = pTime->uYear ? DayNumber(pTime->uYear, pTime->uMonth, pTime->uDay) : 0;
-	if(iDays <= 0)
-	{
-		return 0;
-	}
-	const uint uLocal = (uint)iDays * DAY_SECONDS + (pTime->uHour * 60 + pTime->uMinute) * MINUTES + pTime->uSecond;
-	//The offset depends on the time in UTC, so the first one can be wrong in the hours around the start or end of summer time.
-	const uint uAbout = uLocal - this->Prefs.UtcOffset(uLocal) * MINUTES;
-	return uLocal - this->Prefs.UtcOffset(uAbout) * MINUTES;
-}
-
-void SftpServer::FromUnix(uint uTime, SYSFILETIME *pOut)
-{
-	const uint uLocal = uTime + this->Prefs.UtcOffset(uTime) * MINUTES;
-	const uint uSeconds = uLocal % DAY_SECONDS;
-	SystemDate Date;
-	DateOfDay(uLocal / DAY_SECONDS, &Date);
-	memset(pOut, 0, sizeof(SYSFILETIME));
-	pOut->uYear = (ushort)Date.Year;
-	pOut->uMonth = (byte)Date.Month;
-	pOut->uDay = (byte)Date.Date;
-	pOut->uHour = (byte)(uSeconds / 3600);
-	pOut->uMinute = (byte)(uSeconds / 60 % 60);
-	pOut->uSecond = (byte)(uSeconds % 60);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Files:
 
 //The root and the disks are not entries of a file system, so they are directories if they can be read.
@@ -476,10 +377,10 @@ void SftpServer::OnOpen(void)
 		return;
 	}
 	const uint uHow = this->Reader.Number();
-	const bool bWrite = (uHow & OPEN_WRITE) != 0;
+	const bool bWrite = (uHow & SFTP_OPEN_WRITE) != 0;
 	SYSFILEINFO Info;
 	const bool bExists = GetInfo(sPath, &Info);
-	if(bExists && ((Info.uAttributes & FILEATTRIB_DIRECTORY) || ((uHow & OPEN_CREATE) && (uHow & OPEN_NEW))))
+	if(bExists && ((Info.uAttributes & FILEATTRIB_DIRECTORY) || ((uHow & SFTP_OPEN_CREATE) && (uHow & SFTP_OPEN_NEW))))
 	{
 		this->SendError((Info.uAttributes & FILEATTRIB_DIRECTORY) ? SFSERROR_IS_DIRECTORY : SFSERROR_EXISTS);
 		return;
@@ -490,10 +391,10 @@ void SftpServer::OnOpen(void)
 	{
 		return;
 	}
-	uint uMode = (uHow & OPEN_READ) ? FILE_READ : 0;
+	uint uMode = (uHow & SFTP_OPEN_READ) ? FILE_READ : 0;
 	if(bWrite)
 	{
-		uMode |= FILE_WRITE | ((uHow & OPEN_CREATE) ? FILE_CREATE : 0) | ((uHow & OPEN_TRUNCATE) ? FILE_TRUNCATE : 0);
+		uMode |= FILE_WRITE | ((uHow & SFTP_OPEN_CREATE) ? FILE_CREATE : 0) | ((uHow & SFTP_OPEN_TRUNCATE) ? FILE_TRUNCATE : 0);
 	}
 	pNew->pFile = new File();
 	if(!pNew->pFile->Open(sPath, uMode))
@@ -503,7 +404,7 @@ void SftpServer::OnOpen(void)
 		return;
 	}
 	pNew->bWrite = bWrite;
-	pNew->bAppend = (uHow & OPEN_APPEND) != 0;
+	pNew->bAppend = (uHow & SFTP_OPEN_APPEND) != 0;
 	pNew->uSize = (bExists && !(uMode & FILE_TRUNCATE)) ? Info.uSize : 0;
 	if(bWrite)
 	{
@@ -518,7 +419,7 @@ void SftpServer::OnClose(void)
 	if(pOld)
 	{
 		this->FreeHandle(pOld);
-		this->SendStatus(STATUS_OK, "Done");
+		this->SendStatus(SFTP_STATUS_OK, "Done");
 	}
 }
 
@@ -529,12 +430,12 @@ void SftpServer::OnRead(void)
 	{
 		return;
 	}
-	const ui64 uPosition = this->GetLong();
+	const ui64 uPosition = this->Reader.Long();
 	uint uBytes = this->Reader.Number();
 	uBytes = (uBytes < SFTP_MAX_DATA) ? uBytes : SFTP_MAX_DATA;
 	if(uPosition >= pFrom->uSize || uBytes == 0)
 	{
-		this->SendStatus(STATUS_EOF, "The end of the file");
+		this->SendStatus(SFTP_STATUS_EOF, "The end of the file");
 		return;
 	}
 
@@ -613,16 +514,16 @@ void SftpServer::OnWrite(void)
 		return;
 	}
 	uint uBytes;
-	const ui64 uPosition = this->GetLong();
+	const ui64 uPosition = this->Reader.Long();
 	const byte *pData = this->Reader.String(&uBytes);
 	if(this->Reader.bBad)
 	{
-		this->SendStatus(STATUS_BAD_MESSAGE, "The request is not complete");
+		this->SendStatus(SFTP_STATUS_BAD_MESSAGE, "The request is not complete");
 		return;
 	}
 	if(!pTo->bWrite)
 	{
-		this->SendStatus(STATUS_DENIED, "It was opened for reading");
+		this->SendStatus(SFTP_STATUS_DENIED, "It was opened for reading");
 		return;
 	}
 	this->SendResult(this->WriteAt(pTo, pTo->bAppend ? pTo->uSize : uPosition, pData, uBytes));
@@ -636,15 +537,15 @@ void SftpServer::OnCopyData(void)
 	{
 		return;
 	}
-	ui64 uFrom = this->GetLong();
-	ui64 uLeft = this->GetLong();
+	ui64 uFrom = this->Reader.Long();
+	ui64 uLeft = this->Reader.Long();
 	uLeft = uLeft ? uLeft : 0xFFFFFFFFFFFFFFFFull; //0 is until the end.
 	OPEN *pTo = this->GetHandle(true);
 	if(!pTo)
 	{
 		return;
 	}
-	ui64 uTo = this->GetLong();
+	ui64 uTo = this->Reader.Long();
 	if(!pTo->bWrite || pFrom == pTo || this->Reader.bBad)
 	{
 		this->SendError(SFSERROR_INVALID_PARAMETER);
@@ -703,16 +604,16 @@ void SftpServer::OnSetStat(bool bHandle)
 	//WinSCP says the path of a file that it still has open, which TediOS does not change by its path.
 	pFile = bHandle ? pFile : this->FindWritten(sPath);
 	const uint uWhich = this->Reader.Number();
-	const ui64 uSize = (uWhich & ATTR_SIZE) ? this->GetLong() : 0;
-	this->Reader.Bytes(((uWhich & ATTR_OWNER) ? 8 : 0) + ((uWhich & ATTR_MODE) ? 4 : 0) + ((uWhich & ATTR_TIME) ? 4 : 0));
-	const uint uTime = (uWhich & ATTR_TIME) ? this->Reader.Number() : 0; //After the one when it was read, which is skipped.
+	const ui64 uSize = (uWhich & SFTP_ATTR_SIZE) ? this->Reader.Long() : 0;
+	this->Reader.Bytes(((uWhich & SFTP_ATTR_OWNER) ? 8 : 0) + ((uWhich & SFTP_ATTR_MODE) ? 4 : 0) + ((uWhich & SFTP_ATTR_TIME) ? 4 : 0));
+	const uint uTime = (uWhich & SFTP_ATTR_TIME) ? this->Reader.Number() : 0; //After the one when it was read, which is skipped.
 	if(this->Reader.bBad)
 	{
-		this->SendStatus(STATUS_BAD_MESSAGE, "The request is not complete");
+		this->SendStatus(SFTP_STATUS_BAD_MESSAGE, "The request is not complete");
 		return;
 	}
 
-	if(uWhich & ATTR_SIZE)
+	if(uWhich & SFTP_ATTR_SIZE)
 	{
 		OPEN *pChange = pFile;
 		if(!pFile)
@@ -746,10 +647,10 @@ void SftpServer::OnSetStat(bool bHandle)
 		}
 	}
 	bool bSet = true;
-	if(uWhich & ATTR_TIME)
+	if(uWhich & SFTP_ATTR_TIME)
 	{
 		SYSFILETIME Modified;
-		this->FromUnix(uTime, &Modified);
+		SftpTime::FromUnix(&this->Prefs, uTime, &Modified);
 		if(pFile)
 		{
 			pFile->Modified = Modified;
@@ -845,7 +746,7 @@ void SftpServer::OnReadDirectory(void)
 	}
 	else if(uCount == 0)
 	{
-		this->SendStatus(STATUS_EOF, "The end of the directory");
+		this->SendStatus(SFTP_STATUS_EOF, "The end of the directory");
 	}
 	else{
 		this->Begin(SFTP_NAME);
@@ -872,7 +773,7 @@ void SftpServer::OnMakeDirectory(void)
 	}
 	if(strlen(sPath) <= ROOT_LENGTH)
 	{
-		this->SendStatus(STATUS_FAILURE, "Only disks can be there");
+		this->SendStatus(SFTP_STATUS_FAILURE, "Only disks can be there");
 		return;
 	}
 	const bool bMade = FileSystem::CreateDirectory(sPath);
@@ -893,7 +794,7 @@ void SftpServer::OnRemove(bool bDirectory)
 	}
 	if(strlen(sPath) <= ROOT_LENGTH)
 	{
-		this->SendStatus(STATUS_DENIED, "A disk can not be deleted");
+		this->SendStatus(SFTP_STATUS_DENIED, "A disk can not be deleted");
 		return;
 	}
 	const bool bGone = bDirectory ? FileSystem::DeleteDirectory(sPath) : FileSystem::DeleteFile(sPath);
@@ -947,7 +848,7 @@ void SftpServer::OnRename(bool bReplace)
 	}
 	if(strlen(sFrom) <= ROOT_LENGTH || strlen(sTo) <= ROOT_LENGTH)
 	{
-		this->SendStatus(STATUS_DENIED, "A disk can not be renamed");
+		this->SendStatus(SFTP_STATUS_DENIED, "A disk can not be renamed");
 		return;
 	}
 	SYSFILEINFO From, To;
@@ -1005,7 +906,7 @@ void SftpServer::OnExtended(void)
 		this->OnLimits();
 	}
 	else{
-		this->SendStatus(STATUS_UNSUPPORTED, "TediOS can not do that");
+		this->SendStatus(SFTP_STATUS_UNSUPPORTED, "TediOS can not do that");
 	}
 }
 
@@ -1013,10 +914,10 @@ void SftpServer::OnExtended(void)
 void SftpServer::OnLimits(void)
 {
 	this->Begin(SFTP_EXTENDED_REPLY);
-	this->PutLong(SFTP_MAX_MESSAGE);
-	this->PutLong(SFTP_MAX_DATA); //To read.
-	this->PutLong(SFTP_MAX_DATA); //To write.
-	this->PutLong(0); //There is no limit to how many files are open.
+	this->Writer.Long(SFTP_MAX_MESSAGE);
+	this->Writer.Long(SFTP_MAX_DATA); //To read.
+	this->Writer.Long(SFTP_MAX_DATA); //To write.
+	this->Writer.Long(0); //There is no limit to how many files are open.
 	this->Send();
 }
 
@@ -1041,17 +942,17 @@ void SftpServer::OnFreeSpace(void)
 		return;
 	}
 	this->Begin(SFTP_EXTENDED_REPLY);
-	this->PutLong(BLOCK_SIZE);
-	this->PutLong(BLOCK_SIZE);
-	this->PutLong(Disks[uDisk].uCapacity / BLOCK_SIZE);
-	this->PutLong(Disks[uDisk].uFree / BLOCK_SIZE);
-	this->PutLong(Disks[uDisk].uFree / BLOCK_SIZE); //For somebody who is not an administrator.
-	this->PutLong(0); //How many files there can be, and two times how many more. There is no limit.
-	this->PutLong(0);
-	this->PutLong(0);
-	this->PutLong(Disks[uDisk].cLetter); //A number that only this disk has.
-	this->PutLong(Disks[uDisk].bReadOnly ? 1 : 0);
-	this->PutLong(FILE_MAX_NAME - 1);
+	this->Writer.Long(BLOCK_SIZE);
+	this->Writer.Long(BLOCK_SIZE);
+	this->Writer.Long(Disks[uDisk].uCapacity / BLOCK_SIZE);
+	this->Writer.Long(Disks[uDisk].uFree / BLOCK_SIZE);
+	this->Writer.Long(Disks[uDisk].uFree / BLOCK_SIZE); //For somebody who is not an administrator.
+	this->Writer.Long(0); //How many files there can be, and two times how many more. There is no limit.
+	this->Writer.Long(0);
+	this->Writer.Long(0);
+	this->Writer.Long(Disks[uDisk].cLetter); //A number that only this disk has.
+	this->Writer.Long(Disks[uDisk].bReadOnly ? 1 : 0);
+	this->Writer.Long(FILE_MAX_NAME - 1);
 	this->Send();
 }
 

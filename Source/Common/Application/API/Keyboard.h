@@ -33,6 +33,9 @@ namespace Keyboard {
 
 	bool KillCommand(void);			//CTRL+C has been pressed.
 	bool KillCommand(bool bValue);	//Returns the previous value.
+	//With true, CTRL+C is a KEY_C with KEYMOD_CTRL like all other keys, and KillCommand() stays false: for an application that passes the keys on,
+	//	like Ssh. Returns the previous value.
+	bool SetBreakAsKey(bool bKey);
 };
 
 

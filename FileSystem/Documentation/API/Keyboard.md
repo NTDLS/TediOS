@@ -49,6 +49,7 @@ extern "C" int ApplicationMain(void)
 | `IsDown(&State, uKey)` | One of them |
 | `KillCommand()` | Ctrl+C was pressed |
 | `KillCommand(bValue)` | Sets that, and returns what it was. `false` forgets a Ctrl+C |
+| `SetBreakAsKey(bKey)` | `true`: Ctrl+C is a key like all others, see [below](#ctrlc). Returns what it was |
 
 ## KEYPRESS
 
@@ -103,3 +104,6 @@ for(uint uBlock = 0; uBlock < uBlocks && !Keyboard::KillCommand(); uBlock++)
 ```
 
 `KillCommand(false)` forgets it, to go on after asking the user something.
+
+`SetBreakAsKey(true)` turns all of this off: Ctrl+C is then a `KEY_C` with `KEYMOD_CTRL`, and ends no wait. It is for an application that passes the keys on to another system, like
+[`ssh`](../Guide/Applications.md#ssh). Such an application needs another way to stop it. The next process starts without it.

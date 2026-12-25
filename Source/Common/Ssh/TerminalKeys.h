@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _SSHSERV_TERMINALKEYS_H_
-#define _SSHSERV_TERMINALKEYS_H_
+#ifndef _SSH_TERMINALKEYS_H_
+#define _SSH_TERMINALKEYS_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Turns what a terminal sends for its keys into the keys of TediOS. Most keys are their character, in UTF-8. The others are
@@ -8,7 +8,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/SysCall.H"
+#include "../SysCall.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -32,6 +32,10 @@ private:
 	byte Text[KEYS_SEQUENCE];	//Of a key that is not complete.
 	uint uLength;
 };
+
+//The other way around: what a terminal sends for a key. At most KEYS_SEQUENCE bytes, 0 if it has none. bApplication is a mode that applications can set for
+//	the arrows.
+uint KeyToTerminal(const KEYPRESS *pKey, bool bApplication, char *sOut);
 
 //The characters of the screen of TediOS, code page 437, as the numbers of Unicode.
 extern const ushort gCodePage[256];

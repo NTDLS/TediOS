@@ -46,6 +46,7 @@ public:
 	bool GetLastKey(KEYPRESS *pKeyPress);
 	bool TakeKey(KEYPRESS *pKeyPress);	//Like GetLastKey(), for whichever console is in front. For the desktops.
 	void ClearKeys(void);
+	void AddKey(const KEYPRESS *pKeyPress);	//As if it was pressed, for the console in front.
 
 	bool HasKey(void) { return this->iCurrentChars > 0; }
 	bool HasRoom(void) { return this->iCurrentChars < SOFT_BUFFER_SIZE; }	//The next key does not push the oldest one out.
@@ -72,6 +73,7 @@ public:
 
 private:
 	void HandleKey(ushort uKey);
+	void StoreKey(const KEYPRESS *pKeyPress);	//With gInputLock.
 	bool HandleModifier(ushort uKey, bool bDown);
 	void HandleWindowsKey(bool bDown, bool bRepeated);
 	uchar GetCharacter(ushort uKey);

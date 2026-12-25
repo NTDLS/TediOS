@@ -10,10 +10,8 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
-#include "../../../Common/Base64.h"
-#include "../../../Common/Crypto/Sha256.h"
 #include "../../../Common/Text/Text.h"
-#include "SshPacket.h"
+#include "../../../Common/Ssh/SshKeys.h"
 #include "SshSettings.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -22,11 +20,6 @@
 #define HOST_KEY_FILE	"HostKey.yaml"
 #define PUBLIC_FILE		"HostKey.pub"
 #define KEYS_FILE		"authorized_keys"
-
-#define KEY_TYPE		"ssh-ed25519"
-#define KEY_BLOB		(4 + 11 + 4 + ED25519_PUBLIC_KEY)	//The type and the key, as strings of SSH.
-
-#define MAX_KEYS_FILE	(256 * 1024)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -88,146 +81,31 @@ bool SshSettings::Load(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void ToHex(const byte *pIn, uint uBytes, char *sOut)
-{
-	static const char sDigits[] = "0123456789abcdef";
-	for(uint uByte = 0; uByte < uBytes; uByte++)
-	{
-		*sOut++ = sDigits[pIn[uByte] >> 4];
-		*sOut++ = sDigits[pIn[uByte] & 15];
-	}
-	*sOut = '\0';
-}
-
-//False if it is not exactly so many bytes.
-static bool FromHex(const char *sHex, byte *pOut, uint uBytes)
-{
-	if(!sHex || strlen(sHex) != uBytes * 2)
-	{
-		return false;
-	}
-	for(uint uDigit = 0; uDigit < uBytes * 2; uDigit++)
-	{
-		const char cDigit = sHex[uDigit];
-		if(!isxdigit(cDigit))
-		{
-			return false;
-		}
-		const uint uValue = (cDigit <= '9') ? cDigit - '0' : (cDigit | 0x20) - 'a' + 10;
-		pOut[uDigit / 2] = (byte)((uDigit % 2) ? pOut[uDigit / 2] | uValue : uValue << 4);
-	}
-	return true;
-}
-
-//Writes a whole file, with its directory if that is not there yet.
-static bool WriteText(const char *sFile, const char *sText)
-{
-	char sPath[APPLICATION_MAX_PATH];
-	AppSettings::GetPath(SSH_NAME, "", sPath);
-	const uint uDirectory = strlen(sPath);
-	if(uDirectory && sPath[uDirectory - 1] == '\\')
-	{
-		sPath[uDirectory - 1] = '\0';
-	}
-	FileSystem::CreateDirectory(sPath); //It can exist already.
-	AppSettings::GetPath(SSH_NAME, sFile, sPath);
-	File Output;
-	const uint uLength = strlen(sText);
-	return Output.Open(sPath, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE) && Output.Write(sText, uLength) == uLength;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The type and the key, as SSH sends it and as it is in the files of OpenSSH.
-static void MakeBlob(const byte *pPublicKey, byte *pOut)
-{
-	SshWriter Blob(pOut, KEY_BLOB);
-	Blob.Text(KEY_TYPE);
-	Blob.String(pPublicKey, ED25519_PUBLIC_KEY);
-}
-
-void SshSettings::GetFingerprint(const byte *pPublicKey, char *sOut)
-{
-	byte Blob[KEY_BLOB];
-	byte Hash[SHA256_SIZE];
-	MakeBlob(pPublicKey, Blob);
-	Sha256::Hash(Blob, sizeof(Blob), Hash);
-	strcpy(sOut, "SHA256:");
-	ToBase64(Hash, sizeof(Hash), sOut + strlen(sOut));
-	sOut[strlen(sOut) - 1] = '\0'; //The = at the end is left out.
-}
-
 bool SshSettings::LoadHostKey(void)
 {
-	DataDocument Data;
-	if(!LoadData(&Data, HOST_KEY_FILE))
+	bool bMade;
+	if(!SshKeys::LoadOrMake(SSH_NAME, HOST_KEY_FILE, PUBLIC_FILE,
+		"The secret key by which clients know this system again. Who has it can pretend to be this system.", "TediOS", this->Key, &bMade))
 	{
 		return false;
 	}
-	const char *sKey = Data.GetText("key");
-	if(sKey)
+	if(bMade)
 	{
-		if(FromHex(sKey, this->Key, sizeof(this->Key)))
-		{
-			return true;
-		}
-		printf(HOST_KEY_FILE ": that is not a key. Delete the file to get a new one.\n");
-		return false;
+		printf("A new host key was made.\n");
 	}
-
-	byte Public[ED25519_PUBLIC_KEY];
-	byte Blob[KEY_BLOB];
-	char sHex[ED25519_SECRET_KEY * 2 + 1];
-	char sBase64[BASE64_SIZE(KEY_BLOB)];
-	char sText[512];
-	Ed25519::MakeKeys(Public, this->Key);
-	ToHex(this->Key, sizeof(this->Key), sHex);
-	snprintf(sText, sizeof(sText), "# The secret key by which clients know this system again. Who has it can pretend to be this system.\r\n"
-		"key: %s\r\n", sHex);
-	if(!WriteText(HOST_KEY_FILE, sText))
-	{
-		printf("The new host key could not be written to AppData\\" SSH_NAME ": %s\n"
-			"It is only for this time, and clients will warn that it changed.\n", FileSystem::LastErrorText());
-		return true;
-	}
-	MakeBlob(Public, Blob);
-	ToBase64(Blob, sizeof(Blob), sBase64);
-	snprintf(sText, sizeof(sText), KEY_TYPE " %s TediOS\r\n", sBase64);
-	WriteText(PUBLIC_FILE, sText);
-	WipeBytes(sHex, sizeof(sHex));
-	printf("A new host key was made.\n");
 	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The text of authorized_keys, NULL if there is none. For free().
-static char *ReadKeys(void)
-{
-	char sPath[APPLICATION_MAX_PATH];
-	SYSFILEINFO Info;
-	AppSettings::GetPath(SSH_NAME, KEYS_FILE, sPath);
-	if(!FileSystem::GetFileInfo(sPath, &Info) || (Info.uAttributes & FILEATTRIB_DIRECTORY) || Info.uSize == 0
-		|| Info.uSize > MAX_KEYS_FILE)
-	{
-		return NULL;
-	}
-	File Input(sPath, FILE_READ);
-	char *pText = (char *)calloc(Info.uSize + 1, 1);
-	if(pText && (!Input.IsOpen() || Input.Read(pText, (uint)Info.uSize) != Info.uSize))
-	{
-		free(pText);
-		pText = NULL;
-	}
-	return pText;
-}
-
-//Takes the next key from the text: its KEY_BLOB bytes, and what is after it on its line. False after the last. A line that is
-//	empty, starts with #, or has a key of another kind is skipped.
-static bool NextKey(const char **pText, byte *pBlob, const char **pName, uint *pNameLength)
+//Takes the next key from the text of authorized_keys, and what is after it on its line. False after the last. A line that is empty, starts with #, or
+//	has a key of another kind is skipped.
+static bool NextKey(const char **pText, byte *pKey, const char **pName, uint *pNameLength)
 {
 	const char *sLine = *pText;
 	while(*sLine)
 	{
 		uint uLength = 0;
+		uint uAfter;
 		while(sLine[uLength] && sLine[uLength] != '\r' && sLine[uLength] != '\n')
 		{
 			uLength++;
@@ -237,24 +115,12 @@ static bool NextKey(const char **pText, byte *pBlob, const char **pName, uint *p
 		{
 			sNext++;
 		}
-
-		const uint uType = strlen(KEY_TYPE);
-		if(uLength > uType && strncmp(sLine, KEY_TYPE, uType) == 0 && sLine[uType] == ' ')
+		if(SshKeys::ReadLine(sLine, uLength, pKey, &uAfter))
 		{
-			const uint uStart = uType + 1;
-			uint uEnd = uStart;
-			while(uEnd < uLength && sLine[uEnd] != ' ')
-			{
-				uEnd++;
-			}
-			if(FromBase64(sLine + uStart, uEnd - uStart, pBlob, KEY_BLOB) == KEY_BLOB)
-			{
-				uEnd += (uEnd < uLength) ? 1 : 0;
-				*pName = sLine + uEnd;
-				*pNameLength = uLength - uEnd;
-				*pText = sNext;
-				return true;
-			}
+			*pName = sLine + uAfter;
+			*pNameLength = uLength - uAfter;
+			*pText = sNext;
+			return true;
 		}
 		sLine = sNext;
 	}
@@ -263,29 +129,27 @@ static bool NextKey(const char **pText, byte *pBlob, const char **pName, uint *p
 
 bool SshSettings::HasKeys(void)
 {
-	char *pKeys = ReadKeys();
+	char *pKeys = SshKeys::ReadText(SSH_NAME, KEYS_FILE);
 	const char *sText = pKeys;
 	const char *sName;
 	uint uName;
-	byte Blob[KEY_BLOB];
-	const bool bAny = pKeys && NextKey(&sText, Blob, &sName, &uName);
+	byte Found[ED25519_PUBLIC_KEY];
+	const bool bAny = pKeys && NextKey(&sText, Found, &sName, &uName);
 	free(pKeys);
 	return bAny;
 }
 
 bool SshSettings::IsAuthorized(const byte *pPublicKey, char *sName, uint uMaxName)
 {
-	byte Wanted[KEY_BLOB];
-	byte Blob[KEY_BLOB];
-	char *pKeys = ReadKeys();
+	byte Found[ED25519_PUBLIC_KEY];
+	char *pKeys = SshKeys::ReadText(SSH_NAME, KEYS_FILE);
 	const char *sText = pKeys;
 	const char *sFound;
 	uint uFound;
 	bool bFound = false;
-	MakeBlob(pPublicKey, Wanted);
-	while(pKeys && !bFound && NextKey(&sText, Blob, &sFound, &uFound))
+	while(pKeys && !bFound && NextKey(&sText, Found, &sFound, &uFound))
 	{
-		bFound = memcmp(Blob, Wanted, KEY_BLOB) == 0;
+		bFound = SameBytes(Found, pPublicKey, sizeof(Found));
 	}
 	if(bFound)
 	{
