@@ -793,7 +793,7 @@ static void WriteTile(RdpWriter *pWriter, const Surface *pSurface, int iX, int i
 }
 
 /*
-    There are two ways to make it smaller. A BulkCompressor alone is best for windows and text, of which it finds most in the tiles before. When a
+    There are two ways to make it smaller. A BulkCompressor alone is best for forms and text, of which it finds most in the tiles before. When a
         PlanarCodec makes it smaller than that, like for photos, the BulkCompressor gets what that one made.
 */
 void RdpSession::PutTile(RdpWriter *pWriter, int iX, int iY)

@@ -72,23 +72,23 @@ void Tasks::UpdateCpus(void)
 	}
 }
 
-//The window that is the furthest in front, of those that the taskbar displays.
-void Tasks::FindWindows(void)
+//The form that is the furthest in front, of those that the taskbar displays.
+void Tasks::FindForms(void)
 {
 	SYSDESKTOPINFO Desktop;
 	const uint uOwner = Desktop::GetInfo(&Desktop) ? Desktop.uOwnerId : 0;
-	uint uWindows = Desktop::List(this->Windows, TASKS_MAX);
-	uWindows = (uWindows > TASKS_MAX) ? TASKS_MAX : uWindows;
+	uint uForms = Desktop::List(this->Windows, TASKS_MAX);
+	uForms = (uForms > TASKS_MAX) ? TASKS_MAX : uForms;
 	for(int iTask = 0; iTask < this->iCount; iTask++)
 	{
 		TASK *pTask = &this->List[iTask];
-		for(uint uWindow = 0; uWindow < uWindows && !pTask->uWindow && pTask->Info.uId != uOwner; uWindow++)
+		for(uint uForm = 0; uForm < uForms && !pTask->uForm && pTask->Info.uId != uOwner; uForm++)
 		{
-			const SYSWINDOWINFO *pWindow = &this->Windows[uWindow];
-			if(pWindow->uProcessId == pTask->Info.uId && !(pWindow->uFlags & WINDOW_NOTASKBAR) && pWindow->uState != WINDOWSTATE_HIDDEN)
+			const SYSFORMINFO *pForm = &this->Windows[uForm];
+			if(pForm->uProcessId == pTask->Info.uId && !(pForm->uFlags & FORM_NOTASKBAR) && pForm->uState != FORMSTATE_HIDDEN)
 			{
-				pTask->uWindow = pWindow->uWindow;
-				strcpy(pTask->sTitle, pWindow->sTitle);
+				pTask->uForm = pForm->uForm;
+				strcpy(pTask->sTitle, pForm->sTitle);
 			}
 		}
 	}
@@ -136,7 +136,7 @@ void Tasks::Update(void)
 		this->uLastTimes[iTask][1] = this->List[iTask].Info.uCpuTime;
 	}
 	this->iLastCount = this->iCount;
-	this->FindWindows();
+	this->FindForms();
 	this->UpdateCpus();
 	GetMemoryInfo(&this->Memory);
 }
@@ -152,7 +152,7 @@ int Tasks::Compare(const TASK *pA, const TASK *pB, int iField)
 {
 	switch(iField)
 	{
-		case TASKFIELD_NAME: return strcmpi(pA->uWindow ? pA->sTitle : FileName(pA), pB->uWindow ? pB->sTitle : FileName(pB));
+		case TASKFIELD_NAME: return strcmpi(pA->uForm ? pA->sTitle : FileName(pA), pB->uForm ? pB->sTitle : FileName(pB));
 		case TASKFIELD_APPLICATION: return strcmpi(FileName(pA), FileName(pB));
 		case TASKFIELD_STATE: return CompareNumbers(pA->Info.uState, pB->Info.uState);
 		case TASKFIELD_CPU: return CompareNumbers((uint)pA->iCpu, (uint)pB->iCpu);
@@ -195,10 +195,10 @@ void Tasks::Sort(int iField, bool bDown)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//An application without windows has a console of its own, or shares the one of the application that started it.
+//An application without forms has a console of its own, or shares the one of the application that started it.
 bool Tasks::BringToFront(const TASK *pTask)
 {
-	return pTask->uWindow ? Desktop::Activate(pTask->uWindow) : ShowProcess(pTask->Info.uId);
+	return pTask->uForm ? Desktop::Activate(pTask->uForm) : ShowProcess(pTask->Info.uId);
 }
 
 bool Tasks::End(const TASK *pTask)

@@ -46,10 +46,10 @@ public:
 	void RenderNow(void);
 	int FramesPerSecond(void) { return this->iFramesPerSecond; }	//In the last second.
 
-	bool HasKeyboard(void) { return this->bHasKeyboard; }	//False while another window is active: time for a pause.
+	bool HasKeyboard(void) { return this->bHasKeyboard; }	//False while another form is active: time for a pause.
 	bool IsKeyDown(uint uKey) { return Keyboard::IsDown(&this->Keys, uKey); }	//KEY_*, when the frame started.
 
-	//Hides the pointer, and counts how the mouse moves: for looking around. It ends when another window becomes active.
+	//Hides the pointer, and counts how the mouse moves: for looking around. It ends when another form becomes active.
 	bool CaptureMouse(void);
 	void ReleaseMouse(void);
 	bool IsMouseCaptured(void) { return this->bCaptured; }

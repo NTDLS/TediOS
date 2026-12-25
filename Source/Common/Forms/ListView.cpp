@@ -35,7 +35,7 @@ ListView::ListView(void)
 	this->iWidth = 320;
 	this->iHeight = 160;
 	this->SetTabStop(true);
-	this->SetBackColor(COLOR_WINDOW);
+	this->SetBackColor(COLOR_CONTENT);
 	this->Bar.Scroll.Add(this, &ListView::OnScroll);
 	this->Bar.SetVisible(false);
 	Control::Add(&this->Bar);

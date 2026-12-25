@@ -128,7 +128,7 @@ void GameView::OnTick(Component *pSender)
 		this->bCaptured = Mouse::GetMotion(&this->Motion);
 		if(!this->bCaptured)
 		{
-			this->SetMouseOwner(false); //Another window became active.
+			this->SetMouseOwner(false); //Another form became active.
 		}
 	}
 
@@ -141,7 +141,7 @@ void GameView::OnTick(Component *pSender)
 
 	if(this->iFrameRate <= 0)
 	{
-		this->Clock.SetInterval(0); //No limit: the next frame as soon as the events are handled and the window is painted, not after a wait for the timer.
+		this->Clock.SetInterval(0); //No limit: the next frame as soon as the events are handled and the form is painted, not after a wait for the timer.
 		return;
 	}
 
@@ -170,7 +170,7 @@ void GameView::RenderNow(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//False if there is no mouse, or another window is active. Esc should always call ReleaseMouse(), else there is no way to
+//False if there is no mouse, or another form is active. Esc should always call ReleaseMouse(), else there is no way to
 //	get the pointer back.
 //The clicks have to come here too, although the hidden pointer can be anywhere.
 void GameView::SetMouseOwner(bool bOwner)
@@ -236,7 +236,7 @@ int GameView::ToViewY(int iY)
 	return rTarget.iHeight ? (iY - rTarget.iY) * this->iViewHeight / rTarget.iHeight : 0;
 }
 
-//Copies the picture that OnRender() drew to the window. This does not call the game.
+//Copies the picture that OnRender() drew to the form. This does not call the game.
 void GameView::OnPaint(Painter *pPainter)
 {
 	const Rect rTarget = this->Target();

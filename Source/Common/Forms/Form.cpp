@@ -3,7 +3,7 @@
 #define _FORMS_FORM_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The functions of Form.h: the frame, and sending the events of the window to the controls.
+    The functions of Form.h: the frame, and sending the events of the form to the controls.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -18,7 +18,7 @@ char MenuKeyLetter(uint uKey); //In Menu.cpp.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//What is at a place in the window.
+//What is at a place in the form.
 #define HIT_NONE		0
 #define HIT_CLIENT		1
 #define HIT_CAPTION		2
@@ -59,8 +59,8 @@ Form::Form(void)
 	this->iMinWidth = 3 * TITLE_BUTTON_WIDTH + 60;
 	this->iMinHeight = FORM_TITLE_HEIGHT + 2 * SIZABLE_BORDER;
 
-	this->uState = WINDOWSTATE_NORMAL;
-	this->uStateBeforeMinimize = WINDOWSTATE_NORMAL;
+	this->uState = FORMSTATE_NORMAL;
+	this->uStateBeforeMinimize = FORMSTATE_NORMAL;
 	this->bActive = false;
 
 	this->pFocus = NULL;
@@ -104,7 +104,7 @@ Form::Form(void)
 Form::~Form(void)
 {
 	ApplicationLoop::RemoveForm(this);
-	this->Win.Destroy();
+	this->Surface.Destroy();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -185,14 +185,14 @@ void Form::SetBounds(int iX, int iY, int iWidth, int iHeight)
 
 	if(!bResized)
 	{
-		if(this->Win.SetBounds(iX, iY, iWidth, iHeight))
+		if(this->Surface.SetBounds(iX, iY, iWidth, iHeight))
 		{
 			this->MoveTo(iX, iY, iWidth, iHeight);
 		}
 		return;
 	}
 
-	if(!this->Win.SetBounds(iX, iY, iWidth, iHeight))
+	if(!this->Surface.SetBounds(iX, iY, iWidth, iHeight))
 	{
 		return; //Not enough memory.
 	}
@@ -239,13 +239,13 @@ bool Form::Show(void)
 		this->SetSize(this->iWidth, this->iHeight);
 	}
 
-	const uint uFlags = this->uLayer | (this->bShowInTaskbar ? 0 : WINDOW_NOTASKBAR) | (this->bCanActivate ? 0 : WINDOW_NOACTIVATE);
-	if(!this->Win.Create(this->iX, this->iY, this->iWidth, this->iHeight, this->Text(), uFlags))
+	const uint uFlags = this->uLayer | (this->bShowInTaskbar ? 0 : FORM_NOTASKBAR) | (this->bCanActivate ? 0 : FORM_NOACTIVATE);
+	if(!this->Surface.Create(this->iX, this->iY, this->iWidth, this->iHeight, this->Text(), uFlags))
 	{
 		return false;
 	}
 
-	this->uState = WINDOWSTATE_NORMAL;
+	this->uState = FORMSTATE_NORMAL;
 	if(!this->pFocus)
 	{
 		Control *pFirst = this->NextTabStop(NULL, true);
@@ -256,7 +256,7 @@ bool Form::Show(void)
 	}
 	this->InvalidateAll();
 	this->Paint();
-	this->Win.SetState(WINDOWSTATE_NORMAL); //Visible now, and active.
+	this->Surface.SetState(FORMSTATE_NORMAL); //Visible now, and active.
 	return true;
 }
 
@@ -277,7 +277,7 @@ void Form::Close(void)
 	this->uHotButton = HIT_NONE;
 	this->uPressedButton = HIT_NONE;
 	this->bActive = false;
-	this->Win.Destroy();
+	this->Surface.Destroy();
 	this->iDirty = 0;
 	this->OnClosed();
 }
@@ -286,11 +286,11 @@ void Form::Activate(void)
 {
 	if(this->IsOpen())
 	{
-		if(this->uState == WINDOWSTATE_MINIMIZED)
+		if(this->uState == FORMSTATE_MINIMIZED)
 		{
 			this->Restore();
 		}
-		this->Win.Activate();
+		this->Surface.Activate();
 	}
 }
 
@@ -298,27 +298,27 @@ void Form::Activate(void)
 
 void Form::Minimize(void)
 {
-	if(!this->IsOpen() || this->uState == WINDOWSTATE_MINIMIZED)
+	if(!this->IsOpen() || this->uState == FORMSTATE_MINIMIZED)
 	{
 		return;
 	}
 	this->uStateBeforeMinimize = this->uState;
-	this->uState = WINDOWSTATE_MINIMIZED;
-	this->Win.SetState(WINDOWSTATE_MINIMIZED);
+	this->uState = FORMSTATE_MINIMIZED;
+	this->Surface.SetState(FORMSTATE_MINIMIZED);
 }
 
 void Form::Maximize(void)
 {
-	if(!this->IsOpen() || this->uState == WINDOWSTATE_MAXIMIZED)
+	if(!this->IsOpen() || this->uState == FORMSTATE_MAXIMIZED)
 	{
 		return;
 	}
-	if(this->uState == WINDOWSTATE_NORMAL)
+	if(this->uState == FORMSTATE_NORMAL)
 	{
 		this->rRestore = this->Bounds();
 	}
-	this->uState = WINDOWSTATE_MAXIMIZED;
-	this->Win.SetState(WINDOWSTATE_MAXIMIZED);
+	this->uState = FORMSTATE_MAXIMIZED;
+	this->Surface.SetState(FORMSTATE_MAXIMIZED);
 	const Rect rWork = Application::WorkArea();
 	this->SetBounds(rWork.iX, rWork.iY, rWork.iWidth, rWork.iHeight);
 	this->Invalidate();
@@ -330,15 +330,15 @@ void Form::Restore(void)
 	{
 		return;
 	}
-	if(this->uState == WINDOWSTATE_MINIMIZED)
+	if(this->uState == FORMSTATE_MINIMIZED)
 	{
 		this->uState = this->uStateBeforeMinimize;
-		this->Win.SetState(this->uState);
+		this->Surface.SetState(this->uState);
 	}
-	else if(this->uState == WINDOWSTATE_MAXIMIZED)
+	else if(this->uState == FORMSTATE_MAXIMIZED)
 	{
-		this->uState = WINDOWSTATE_NORMAL;
-		this->Win.SetState(WINDOWSTATE_NORMAL);
+		this->uState = FORMSTATE_NORMAL;
+		this->Surface.SetState(FORMSTATE_NORMAL);
 		this->SetBounds(this->rRestore.iX, this->rRestore.iY, this->rRestore.iWidth, this->rRestore.iHeight);
 		this->Invalidate();
 	}
@@ -351,32 +351,32 @@ void Form::HandleState(uint uState)
 	{
 		return;
 	}
-	if(uState == WINDOWSTATE_MINIMIZED)
+	if(uState == FORMSTATE_MINIMIZED)
 	{
 		this->uStateBeforeMinimize = this->uState;
-		this->uState = WINDOWSTATE_MINIMIZED;
+		this->uState = FORMSTATE_MINIMIZED;
 	}
-	else if(uState == WINDOWSTATE_NORMAL && this->uState == WINDOWSTATE_MINIMIZED)
+	else if(uState == FORMSTATE_NORMAL && this->uState == FORMSTATE_MINIMIZED)
 	{
-		this->uState = WINDOWSTATE_NORMAL;
-		if(this->uStateBeforeMinimize == WINDOWSTATE_MAXIMIZED)
+		this->uState = FORMSTATE_NORMAL;
+		if(this->uStateBeforeMinimize == FORMSTATE_MAXIMIZED)
 		{
-			this->uState = WINDOWSTATE_MAXIMIZED;
-			this->Win.SetState(WINDOWSTATE_MAXIMIZED);
+			this->uState = FORMSTATE_MAXIMIZED;
+			this->Surface.SetState(FORMSTATE_MAXIMIZED);
 		}
 	}
-	else if(uState == WINDOWSTATE_NORMAL)
+	else if(uState == FORMSTATE_NORMAL)
 	{
-		this->uState = WINDOWSTATE_NORMAL;
+		this->uState = FORMSTATE_NORMAL;
 		this->SetBounds(this->rRestore.iX, this->rRestore.iY, this->rRestore.iWidth, this->rRestore.iHeight);
 	}
-	else if(uState == WINDOWSTATE_MAXIMIZED)
+	else if(uState == FORMSTATE_MAXIMIZED)
 	{
-		if(this->uState == WINDOWSTATE_NORMAL)
+		if(this->uState == FORMSTATE_NORMAL)
 		{
 			this->rRestore = this->Bounds();
 		}
-		this->uState = WINDOWSTATE_MAXIMIZED;
+		this->uState = FORMSTATE_MAXIMIZED;
 		const Rect rWork = Application::WorkArea();
 		this->SetBounds(rWork.iX, rWork.iY, rWork.iWidth, rWork.iHeight);
 	}
@@ -510,7 +510,7 @@ void Form::OnMenuKey(void)
 {
 }
 
-void Form::OnDesktopChanged(uint uWindow)
+void Form::OnDesktopChanged(uint uForm)
 {
 }
 
@@ -537,8 +537,8 @@ Rect Form::FitIn(const Rect &rWork, const Rect &rBounds)
 void Form::OnScreenSize(void)
 {
 	const Rect rWork = Application::WorkArea();
-	const uint uShown = (this->uState == WINDOWSTATE_MINIMIZED) ? this->uStateBeforeMinimize : this->uState;
-	if(uShown == WINDOWSTATE_MAXIMIZED)
+	const uint uShown = (this->uState == FORMSTATE_MINIMIZED) ? this->uStateBeforeMinimize : this->uState;
+	if(uShown == FORMSTATE_MAXIMIZED)
 	{
 		this->rRestore = this->FitIn(rWork, this->rRestore);
 		this->SetBounds(rWork.iX, rWork.iY, rWork.iWidth, rWork.iHeight);
@@ -556,7 +556,7 @@ void Form::OnTextChanged(void)
 {
 	if(this->IsOpen())
 	{
-		this->Win.SetTitle(this->Text());
+		this->Surface.SetTitle(this->Text());
 	}
 	Control::OnTextChanged();
 }
@@ -576,7 +576,7 @@ static int Pixels(const Rect &rArea)
 
 //Remembers what to draw. Two changes far from each other stay apart, so that nothing between them is drawn. They become one when that
 //	costs no more pixels than both, or when there is no room for another one: then with the one that grows the least.
-void Form::InvalidateWindow(const Rect &rArea)
+void Form::InvalidateForm(const Rect &rArea)
 {
 	Rect rNew = rArea.Intersect(Rect(0, 0, this->iWidth, this->iHeight));
 	if(rNew.IsEmpty())
@@ -631,9 +631,9 @@ void Form::Paint(void)
 		const Rect rArea = rAreas[iArea];
 		if(!rArea.IsEmpty())
 		{
-			Painter Paint(this->Win.Pixels(), this->iWidth, this->iHeight);
+			Painter Paint(this->Surface.Pixels(), this->iWidth, this->iHeight);
 			Control::Paint(&Paint, rArea);
-			this->Win.Draw(rArea.iX, rArea.iY, rArea.iWidth, rArea.iHeight);
+			this->Surface.Draw(rArea.iX, rArea.iY, rArea.iWidth, rArea.iHeight);
 		}
 	}
 }
@@ -730,7 +730,7 @@ void Form::PaintTitleButton(Painter *pPainter, uint uHit)
 	{
 		pPainter->FillRect(iX - 5, iY + 3, 10, 1, uGlyph);
 	}
-	else if(uHit == HIT_MAXIMIZE && this->uState == WINDOWSTATE_MAXIMIZED)
+	else if(uHit == HIT_MAXIMIZE && this->uState == FORMSTATE_MAXIMIZED)
 	{
 		pPainter->DrawRect(iX - 3, iY - 5, 8, 8, uGlyph);
 		pPainter->FillRect(iX - 5, iY - 3, 8, 8, uBack);
@@ -767,7 +767,7 @@ uint Form::HitTest(int iX, int iY)
 	}
 	const int iBorder = this->Border();
 
-	if(this->uBorder == FORMBORDER_SIZABLE && this->uState != WINDOWSTATE_MAXIMIZED)
+	if(this->uBorder == FORMBORDER_SIZABLE && this->uState != FORMSTATE_MAXIMIZED)
 	{
 		uint uSides = 0;
 		uSides |= (iX < iBorder) ? ANCHOR_LEFT : 0;
@@ -805,12 +805,12 @@ uint Form::HitTest(int iX, int iY)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void Form::HandleEvent(const WINDOWEVENT *pEvent)
+void Form::HandleEvent(const FORMEVENT *pEvent)
 {
 	//While a dialog of it is open, a click or a key brings the dialog to the front instead.
-	if(this->pModal && this->pModal->IsOpen() && (pEvent->uType == WINDOWEVENT_MOUSE || pEvent->uType == WINDOWEVENT_KEY))
+	if(this->pModal && this->pModal->IsOpen() && (pEvent->uType == FORMEVENT_MOUSE || pEvent->uType == FORMEVENT_KEY))
 	{
-		if(pEvent->uType == WINDOWEVENT_KEY || (pEvent->Mouse.uChanged & pEvent->Mouse.uButtons))
+		if(pEvent->uType == FORMEVENT_KEY || (pEvent->Mouse.uChanged & pEvent->Mouse.uButtons))
 		{
 			this->pModal->Activate();
 		}
@@ -818,10 +818,10 @@ void Form::HandleEvent(const WINDOWEVENT *pEvent)
 	}
 	switch(pEvent->uType)
 	{
-		case WINDOWEVENT_MOUSE:
+		case FORMEVENT_MOUSE:
 			this->HandleMouse(pEvent);
 			break;
-		case WINDOWEVENT_MOUSELEAVE:
+		case FORMEVENT_MOUSELEAVE:
 			if(!this->pCapture && this->pHover)
 			{
 				Control *pOld = this->pHover;
@@ -833,22 +833,22 @@ void Form::HandleEvent(const WINDOWEVENT *pEvent)
 				this->SetHotButton(HIT_NONE);
 			}
 			break;
-		case WINDOWEVENT_KEY:
+		case FORMEVENT_KEY:
 			this->HandleKey(&pEvent->Key);
 			break;
-		case WINDOWEVENT_ACTIVATED:
+		case FORMEVENT_ACTIVATED:
 			this->SetActive(true);
 			break;
-		case WINDOWEVENT_DEACTIVATED:
+		case FORMEVENT_DEACTIVATED:
 			this->SetActive(false);
 			break;
-		case WINDOWEVENT_SCREENSIZE:
+		case FORMEVENT_SCREENSIZE:
 			this->OnScreenSize();
 			break;
-		case WINDOWEVENT_STATE:
+		case FORMEVENT_STATE:
 			this->HandleState(pEvent->uData);
 			break;
-		case WINDOWEVENT_CLOSE:
+		case FORMEVENT_CLOSE:
 			if(!(this->pModal && this->pModal->IsOpen())) //Its dialog got one too.
 			{
 				this->Close();
@@ -891,8 +891,8 @@ void Form::DragTo(const MOUSEEVENT *pMouse)
 	this->uDragEffect = DRAG_NONE;
 	if(pUnder)
 	{
-		this->iDragX = pMouse->iX - pUnder->WindowX();
-		this->iDragY = pMouse->iY - pUnder->WindowY();
+		this->iDragX = pMouse->iX - pUnder->FormX();
+		this->iDragY = pMouse->iY - pUnder->FormY();
 		pUnder->OnDragOver(this->iDragX, this->iDragY);
 		pUnder->DragOver.Raise(pUnder);
 		pUnder->Invalidate();
@@ -943,8 +943,8 @@ void Form::EndDrag(bool bDrop)
 bool Form::SendMouse(Control *pControl, const MOUSEEVENT *pMouse, uint uWhat)
 {
 	MOUSEEVENT Mouse = *pMouse;
-	Mouse.iX -= pControl->WindowX();
-	Mouse.iY -= pControl->WindowY();
+	Mouse.iX -= pControl->FormX();
+	Mouse.iY -= pControl->FormY();
 	switch(uWhat)
 	{
 		case MOUSE_DOWN:
@@ -962,7 +962,7 @@ bool Form::SendMouse(Control *pControl, const MOUSEEVENT *pMouse, uint uWhat)
 	return true;
 }
 
-void Form::HandleMouse(const WINDOWEVENT *pEvent)
+void Form::HandleMouse(const FORMEVENT *pEvent)
 {
 	const MOUSEEVENT *pMouse = &pEvent->Mouse;
 	const uint uPressed = pMouse->uChanged & pMouse->uButtons;
@@ -1023,7 +1023,7 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 				else if(bInside && uButton == HIT_MAXIMIZE)
 				{
 					this->SetHotButton(HIT_NONE);
-					(this->uState == WINDOWSTATE_MAXIMIZED) ? this->Restore() : this->Maximize();
+					(this->uState == FORMSTATE_MAXIMIZED) ? this->Restore() : this->Maximize();
 				}
 				return;
 			}
@@ -1063,11 +1063,11 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 			if(this->bCanMaximize && this->uLastTitleClick && uNow - this->uLastTitleClick < Application::Prefs()->DoubleClickTime())
 			{
 				this->uLastTitleClick = 0;
-				(this->uState == WINDOWSTATE_MAXIMIZED) ? this->Restore() : this->Maximize();
+				(this->uState == FORMSTATE_MAXIMIZED) ? this->Restore() : this->Maximize();
 				return;
 			}
 			this->uLastTitleClick = uNow;
-			if(this->uState == WINDOWSTATE_MAXIMIZED)
+			if(this->uState == FORMSTATE_MAXIMIZED)
 			{
 				return;
 			}
@@ -1130,7 +1130,7 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 	}
 	if(this->pCapture)
 	{
-		const bool bInside = Rect(this->pCapture->WindowX(), this->pCapture->WindowY(), this->pCapture->iWidth,
+		const bool bInside = Rect(this->pCapture->FormX(), this->pCapture->FormY(), this->pCapture->iWidth,
 			this->pCapture->iHeight).Contains(pMouse->iX, pMouse->iY);
 		if(bInside != this->bCaptureInside)
 		{
@@ -1218,7 +1218,7 @@ void Form::HandleMouse(const WINDOWEVENT *pEvent)
 				ContextMenu *pMenu = pOwner->ClickMenu();
 				if(pMenu)
 				{
-					pMenu->Show(pOwner, pMouse->iX - pOwner->WindowX(), pMouse->iY - pOwner->WindowY());
+					pMenu->Show(pOwner, pMouse->iX - pOwner->FormX(), pMouse->iY - pOwner->FormY());
 					break;
 				}
 			}

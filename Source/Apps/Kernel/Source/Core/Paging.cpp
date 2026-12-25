@@ -41,7 +41,7 @@
 #define PROCESS_ENTRY		(PROCESS_IMAGE_ADDRESS >> FIRST_LEVEL_SHIFT) //In the first table. Has everything of the process.
 #define PROCESS_TABLES		16u		//At most, for a process that starts. Only for the check if there is enough memory.
 
-#if PROCESS_ENTRY < 1 || PROCESS_ENTRY != ((PROCESS_WINDOWS_LIMIT - 1) >> FIRST_LEVEL_SHIFT) || PROCESS_WINDOWS_LIMIT % (1ull << FIRST_LEVEL_SHIFT)
+#if PROCESS_ENTRY < 1 || PROCESS_ENTRY != ((PROCESS_FORMS_LIMIT - 1) >> FIRST_LEVEL_SHIFT) || PROCESS_FORMS_LIMIT % (1ull << FIRST_LEVEL_SHIFT)
 	#error "A process must have an entry of the first table for itself: the kernel has nothing in it."
 #endif
 
@@ -389,16 +389,16 @@ uintptr_t Paging_GrowHeap(PAGEENTRY *pSpace, uintptr_t *pHeapEnd, uint uPages)
 void *Paging_MapShared(PAGEENTRY *pSpace, uint uBytes, uintptr_t *pProcessAddress)
 {
 	const uint uPages = (uBytes + MEMORY_PAGE_SIZE - 1) / MEMORY_PAGE_SIZE;
-	if(uBytes < 1 || uBytes > PROCESS_WINDOWS_LIMIT - PROCESS_WINDOWS_ADDRESS || uPages * MEMORY_PAGE_SIZE > GetFreeMemory())
+	if(uBytes < 1 || uBytes > PROCESS_FORMS_LIMIT - PROCESS_FORMS_ADDRESS || uPages * MEMORY_PAGE_SIZE > GetFreeMemory())
 	{
 		return NULL;
 	}
 
 	//The first place in the address space that is large enough. The tables that are missing are made on the way.
-	uintptr_t uStart = PROCESS_WINDOWS_ADDRESS;
+	uintptr_t uStart = PROCESS_FORMS_ADDRESS;
 	for(uintptr_t uAddress = uStart; uAddress < uStart + (uPages * MEMORY_PAGE_SIZE); uAddress += MEMORY_PAGE_SIZE)
 	{
-		PAGEENTRY *pEntry = (uAddress < PROCESS_WINDOWS_LIMIT) ? GetEntry(pSpace, uAddress, true) : NULL;
+		PAGEENTRY *pEntry = (uAddress < PROCESS_FORMS_LIMIT) ? GetEntry(pSpace, uAddress, true) : NULL;
 		if(!pEntry)
 		{
 			return NULL;

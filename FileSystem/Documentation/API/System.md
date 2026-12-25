@@ -35,7 +35,7 @@ than it happened.
 |---|---|
 | `Exit(iExitCode)` | Terminates the process from anywhere. Destructors do not run |
 | `Abort(sReason)` | Ends it as crashed, with a message |
-| `ShutDown(bRestart)` | Turns the PC off, or restarts it. Returns at once: every window is [asked to close](../Kernel/HyperV.md#shutting-down) first, also those of this application |
+| `ShutDown(bRestart)` | Turns the PC off, or restarts it. Returns at once: every form is [asked to close](../Kernel/HyperV.md#shutting-down) first, also those of this application |
 | `Reboot()` | Restarts the PC, at once and without asking anybody. Save and close files first |
 
 ## Random numbers

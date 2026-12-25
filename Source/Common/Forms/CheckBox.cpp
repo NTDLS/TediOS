@@ -53,7 +53,7 @@ void CheckBox::Fit(void)
 
 void CheckBox::DrawBox(Painter *pPainter, int iX, int iY, bool bChecked, bool bEnabled, bool bHot, bool bPressed)
 {
-	pPainter->FillRect(iX, iY, CHECKBOX_SIZE, CHECKBOX_SIZE, bPressed ? COLOR_BUTTON_PRESSED : bHot ? COLOR_BUTTON_HOT : COLOR_WINDOW);
+	pPainter->FillRect(iX, iY, CHECKBOX_SIZE, CHECKBOX_SIZE, bPressed ? COLOR_BUTTON_PRESSED : bHot ? COLOR_BUTTON_HOT : COLOR_CONTENT);
 	pPainter->DrawRect(iX, iY, CHECKBOX_SIZE, CHECKBOX_SIZE, bHot ? COLOR_SELECT : COLOR_CHECK_BORDER);
 	if(bChecked)
 	{

@@ -28,7 +28,7 @@ Every application gets this library. Nothing has to be named in its `Build.bat`.
 | [Network](Network.md) | `Network`, `TcpConnection`, `TcpListener`, `UdpSocket` |
 | [Serial ports](SerialPort.md) | `SerialPort` |
 | [Graphics](Graphics.md) | `Graphics`: the whole screen |
-| [Desktop and windows](Desktop.md) | `Desktop`, `Window`, `HostedConsole` |
+| [Desktop and forms](Desktop.md) | `Desktop`, `FormSurface`, `HostedConsole` |
 | [Text and numbers](Text.md) | What a standard library would have |
 | [Debugging](Debugging.md) | `ProcessDebugger`: stops another process, and looks at its memory and registers |
 | [System calls](SystemCalls.md) | The contract with the kernel, with every structure |
@@ -50,5 +50,5 @@ Files, applications, threads, time and the network work the same. These do not, 
 | `Keyboard::GetKey()`, `Mouse`, `WaitForInput()` | Events of controls |
 | `Graphics` | [Painter](../Forms/Painter.md) |
 | `Console` | Controls. `printf()` still writes to the log |
-| `Desktop`, `Window` | [Form](../Forms/Form.md) |
+| `Desktop`, `FormSurface` | [Form](../Forms/Form.md) |
 | A long `Sleep()` or timeout in a handler | A [Timer](../Controls/Timer.md), or a thread |

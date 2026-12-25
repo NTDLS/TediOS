@@ -7,7 +7,7 @@
 
         CardGame.h    The rules: piles of cards, moves, and undo. A game derives from it.
         CardTable.h   The control that draws the piles, and lets the cards be dragged and clicked.
-        CardForm.h    The window around it, with the menus, the score and the statistics.
+        CardForm.h    The form around it, with the menus, the score and the statistics.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

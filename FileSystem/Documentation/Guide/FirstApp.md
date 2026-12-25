@@ -242,7 +242,7 @@ What to see in it:
 - The constructor sets the size first, then places the controls for that size, and anchors them. The form can now be resized.
 - A handler is a method with `(Component *pSender)`. `Click.Add(this, &TodoForm::OnAdd)` connects it.
 - `OnClosing()` is not an event but a function to override, because it has an answer.
-- Every application with a window has *About* in its menu, with what `TOSVersion.H` says.
+- Every application with a form has *About* in its menu, with what `TOSVersion.H` says.
 - Errors are return values. There are no exceptions.
 
 ## 3. Build it

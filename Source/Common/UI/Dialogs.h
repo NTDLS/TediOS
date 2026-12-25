@@ -3,7 +3,7 @@
 #define _DIALOGS_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Windows that ask the user something, for applications in graphics mode: messages, questions, typing a text, menus, and
+    Dialogs that ask the user something, for applications in graphics mode: messages, questions, typing a text, menus, and
         the progress of long operations.
 
     They are drawn over whatever is on the canvas and wait for an answer. The application redraws everything afterwards.

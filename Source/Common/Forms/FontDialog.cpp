@@ -33,7 +33,7 @@ static const int gSizes[] = { 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 
 void FontSample::OnPaint(Painter *pPainter)
 {
 	static const char *gLines[] = { "AaBbYyZz 0123456789", "The quick brown fox (0O 1lI) {};" };
-	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_WINDOW);
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_CONTENT);
 	const int iLine = this->pFont ? this->pFont->Height() : Painter::LineHeight();
 	int iY = (this->iHeight - 2 * iLine) / 2;
 	iY = (iY < 4) ? 4 : iY;

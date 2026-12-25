@@ -170,8 +170,8 @@ offers the usual sizes up to that, all with 32 bits per pixel. In text mode, and
 `Power::ShutDown(bRestart)` in `Core/Power.cpp` turns the system off or restarts it. Hyper-V calls it, and so do the power button and [`ShutDown()`](../API/System.md#ending) of an application, like
 *End Session* on the desktop.
 
-1. Every window gets `WINDOWEVENT_CLOSE`, and a form closes as if its X was clicked. Notepad asks about changes that are not saved.
-2. After 15 seconds (`CLOSE_TIME`), or when all windows are closed, the other processes are terminated.
+1. Every form gets `FORMEVENT_CLOSE`, and a form closes as if its X was clicked. Notepad asks about changes that are not saved.
+2. After 15 seconds (`CLOSE_TIME`), or when all forms are closed, the other processes are terminated.
 3. The kernel waits until no file is being written.
 4. The system turns off or restarts. If it can not turn itself off, it says that it is safe to do so.
 

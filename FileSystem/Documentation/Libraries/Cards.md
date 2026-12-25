@@ -1,6 +1,6 @@
 # Cards
 
-What card games for one player have in common: the rules, the table and the window. Solitaire, FreeCell, Cruel, Spider, TriPeaks and Tut's Tomb are
+What card games for one player have in common: the rules, the table and the form. Solitaire, FreeCell, Cruel, Spider, TriPeaks and Tut's Tomb are
 made with it. A game says where its piles are and which moves are right. Dragging, clicking, undo, the numbers of the games and the statistics come with the library.
 
 Name `Forms Imaging Game Cards` in the `Build.bat`, and include `Cards/Cards.h`.
@@ -9,7 +9,7 @@ Name `Forms Imaging Game Cards` in the `Build.bat`, and include `Cards/Cards.h`.
 |---|---|
 | `CardGame` | The rules, without any drawing |
 | `CardTable` | The control with the cards |
-| `CardForm` | The window with the menus, the score and the statistics |
+| `CardForm` | The form with the menus, the score and the statistics |
 
 `Source\Apps\Cruel` is the shortest example.
 
@@ -31,7 +31,7 @@ The cards are in piles, numbered from 0. A card is a number from 0 to 51: `CARD_
 `Undo()` takes back everything in the table, up to `CARDGAME_MAX_UNDO` (1000) moves: the cards, `iScore`, and `iExtra` for what else a game has to remember.
 There can be `CARDGAME_MAX_PILES` (32) piles with `CARDGAME_MAX_CARDS` (104) cards each.
 
-A test needs no window: `Deal()`, `Move()`, `Click()` and `Undo()` do all that the mouse does.
+A test needs no form: `Deal()`, `Move()`, `Click()` and `Undo()` do all that the mouse does.
 
 ## CardTable
 

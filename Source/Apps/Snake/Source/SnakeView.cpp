@@ -111,7 +111,7 @@ void SnakeView::OnUpdate(float fSeconds)
 	}
 	if(this->uState == SNAKE_PLAYING && !this->HasKeyboard())
 	{
-		this->uState = SNAKE_PAUSED; //Another window is active.
+		this->uState = SNAKE_PAUSED; //Another form is active.
 	}
 	if(this->uState != SNAKE_PLAYING)
 	{

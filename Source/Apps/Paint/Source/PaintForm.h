@@ -3,7 +3,7 @@
 #define _PAINT_PAINTFORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The window of Paint: the menus, the tools on the left, the colors below, and the picture. Drawing.h changes the picture, Controls.h has
+    The form of Paint: the menus, the tools on the left, the colors below, and the picture. Drawing.h changes the picture, Controls.h has
         the controls, this has the files and the menus.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -138,7 +138,7 @@ use it.
 | Member | What it does |
 |---|---|
 | `AddForm()`, `RemoveForm()`, `AddTimer()`, `RemoveTimer()` | Constructors and destructors of `Form` and `Timer` call them |
-| `NextPlace(&iX, &iY)` | Where `Show()` puts a form without a position: 40, 30 and then 30 pixels further for each window, up to eight |
+| `NextPlace(&iX, &iY)` | Where `Show()` puts a form without a position: 40, 30 and then 30 pixels further for each form, up to eight |
 | `SetOpenMenu()`, `OpenMenu()`, `OpenMenuOwner()` | The menu that is open |
 | `SetPopupOwner()`, `PopupOwner()` | The form whose drop down list is open. It is drawn active |
 | `HandleOne()` | Draws, waits and handles one event. `Run()` and `ShowDialog()` are loops around it |

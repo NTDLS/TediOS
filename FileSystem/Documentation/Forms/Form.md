@@ -1,6 +1,6 @@
 # Form
 
-`Forms/Form.h`. A window on the desktop, with a title bar and a frame. It is a [Control](../Controls/Control.md), so everything there
+`Forms/Form.h`. What an application displays on the desktop, with a title bar and a frame. It is a [Control](../Controls/Control.md), so everything there
 works on it too: `SetText()` is the title, and `Add()` puts controls on it.
 
 ## Example
@@ -67,7 +67,7 @@ extern "C" int ApplicationMain(void)
 
 ## Before Show()
 
-Set these in the constructor. They are used when the window is opened.
+Set these in the constructor. They are used when the form is opened.
 
 | Member | What it does | Default |
 |---|---|---|
@@ -76,7 +76,7 @@ Set these in the constructor. They are used when the window is opened.
 | `SetCanMaximize(bCan)` | The button to maximize, and a double click on the title | `true` |
 | `SetCanClose(bCan)` | The button to close, and Alt+F4. `Close()` still works | `true` |
 | `SetShowInTaskbar(bShow)` | A button on the taskbar. Dialogs use `false` | `true` |
-| `SetLayer(uLayer)` | 0, or `WINDOW_BOTTOM` (below all others, like the background of Desktop) or `WINDOW_TOPMOST` (above all others, like a menu) | 0 |
+| `SetLayer(uLayer)` | 0, or `FORM_BOTTOM` (below all others, like the background of Desktop) or `FORM_TOPMOST` (above all others, like a menu) | 0 |
 | `SetCanActivate(bCan)` | `false`: a click leaves the keys where they are, like the taskbar does | `true` |
 | `SetMinimumSize(iWidth, iHeight)` | The user can not make it smaller, and neither can `SetBounds()`. Includes the frame | Room for the title bar |
 
@@ -99,21 +99,21 @@ Set these in the constructor. They are used when the window is opened.
 | `ClientRect()` | The inside of the frame, as a [Rect](Painter.md#rect). Positions of controls are relative to its corner |
 | `ContentRect()` | The client area without the menu bar and the status bar, with its corner relative to the client area |
 
-Without a place, forms are put a little further to the right and below for each window that is open. A dialog goes over its owner.
+Without a place, forms are put a little further to the right and below for each form that is open. A dialog goes over its owner.
 
 ## Display and close
 
 | Member | What it does |
 |---|---|
-| `Show()` | Opens it, or activates it if it is open. `false` if no window could be made |
+| `Show()` | Opens it, or activates it if it is open. `false` if no form could be made |
 | `ShowDialog(pOwner)` | Opens it over its owner and waits until it is closed, see [Dialogs](Dialogs.md) |
 | `SetDialogResult(iResult)`, `DialogResult()` | What `ShowDialog()` returns. Setting it closes the form |
-| `Close()` | Closes the window, unless `OnClosing()` returns `false`. The object stays, and `Show()` opens it again with everything in it |
-| `IsOpen()` | It has a window, also when it is minimized |
+| `Close()` | Closes it, unless `OnClosing()` returns `false`. The object stays, and `Show()` opens it again with everything in it |
+| `IsOpen()` | It has a form, also when it is minimized |
 | `IsBusy()` | A dialog or a menu of it is open, or something is dragged. A timer should not change what is displayed then |
 | `Activate()`, `IsActive()` | To the top, with the keys |
 | `Minimize()`, `Maximize()`, `Restore()` | Its state |
-| `WindowState()` | `WINDOWSTATE_HIDDEN` (0), `WINDOWSTATE_NORMAL` (1), `WINDOWSTATE_MINIMIZED` (2) or `WINDOWSTATE_MAXIMIZED` (3) |
+| `FormState()` | `FORMSTATE_HIDDEN` (0), `FORMSTATE_NORMAL` (1), `FORMSTATE_MINIMIZED` (2) or `FORMSTATE_MAXIMIZED` (3) |
 
 Only an open form can be minimized and maximized: do it after `Show()`.
 
@@ -130,7 +130,7 @@ Both stay there when the form is resized. The form does not own them: make them 
 
 | Event | When |
 |---|---|
-| `Closed` | The window was closed |
+| `Closed` | The form was closed |
 | `Activated`, `Deactivated` | It got or lost the keys |
 | `Resize`, `TextChanged`, ... | Those of [Control](../Controls/Control.md#events) |
 
@@ -143,11 +143,11 @@ There is no event for the first `Show()`. Do it in the constructor, or in a publ
 | `OnClosing()` | Return `false` to stay open. Also called when the system shuts down, which terminates the process 15 seconds later. Not asked for the main form when Ctrl+C or `Application::Exit()` terminates the process |
 | `OnClosed()` | Raises `Closed` |
 | `OnKeyDown(pKey)` | Keys that no control used. Return `true` if you did |
-| `OnPaint(pPainter)` | Fills the client area and draws the frame. Call `Form::OnPaint()` first, then draw. Positions are in the window, so add `ClientRect().iX` and `iY` |
+| `OnPaint(pPainter)` | Fills the client area and draws the frame. Call `Form::OnPaint()` first, then draw. Positions are in the form, so add `ClientRect().iX` and `iY` |
 | `OnResize()` | Place controls that anchors can not handle. Call `Form::OnResize()` as well |
-| `OnTextChanged()` | Also changes the title of the window |
-| `OnDesktopChanged(uWindow)` | Only for the owner of the desktop, like a taskbar: a window was created, closed, activated, or changed its title or state |
-| `OnMenuKey()` | Only for the owner of the desktop: the Windows key was pressed, in any window |
+| `OnTextChanged()` | Also changes the title of the form |
+| `OnDesktopChanged(uForm)` | Only for the owner of the desktop, like a taskbar: a form was created, closed, activated, or changed its title or state |
+| `OnMenuKey()` | Only for the owner of the desktop: the Windows key was pressed, in any form |
 | `OnScreenSize()` | The desktop has another size. `Form::OnScreenSize()` moves the form back onto the screen, makes it smaller if it has to, and gives a maximized one the new work area |
 | `OnConsoleChanged(uProcessId)` | A console that the application hosts changed. Give it to [ConsoleView::ConsoleChanged()](../Controls/ConsoleView.md) |
 
@@ -196,6 +196,6 @@ control has it yet: call `Focus()` in the constructor, after `Add()`, for anothe
 | `SIZABLE_BORDER` | `Form.cpp` | 4 | The width of the frame of a sizable form. A fixed one has 1 |
 | `CORNER_SIZE` | `Form.cpp` | 16 | How close to a corner the frame resizes in both directions |
 | `DRAG_DISTANCE` | `Form.cpp` | 5 | Pixels that the mouse moves with a button down before it drags an item |
-| `HIT_NONE`, `HIT_CLIENT`, `HIT_CAPTION`, `HIT_MINIMIZE`, `HIT_MAXIMIZE`, `HIT_CLOSE`, `HIT_FRAME` | `Form.cpp` | 0 to 6 | Which part of the window is under the mouse |
+| `HIT_NONE`, `HIT_CLIENT`, `HIT_CAPTION`, `HIT_MINIMIZE`, `HIT_MAXIMIZE`, `HIT_CLOSE`, `HIT_FRAME` | `Form.cpp` | 0 to 6 | Which part of the form is under the mouse |
 | `HIT_RESIZE` | `Form.cpp` | 0x100 | Added to the sides that are resized |
 | `MOUSE_DOWN`, `MOUSE_UP`, `MOUSE_MOVE`, `MOUSE_WHEEL` | `Form.cpp` | 1 to 4 | Which `OnMouse...()` function is called |

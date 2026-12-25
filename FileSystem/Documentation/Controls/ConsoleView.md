@@ -58,7 +58,7 @@ extern "C" int ApplicationMain(void)
 | Member | What it does |
 |---|---|
 | `Start(sPath, sArguments)` | Starts an application on a console that this control displays. Only once. Returns `PROCESS_EXITED` if it started, otherwise another [PROCESSRESULT](../API/Applications.md#processresult) |
-| `SetScreenSize(iColumns, iLines)` | The size of the screen of the application, before `Start()`. Otherwise it is that of the first console, which can be larger than a window should be |
+| `SetScreenSize(iColumns, iLines)` | The size of the screen of the application, before `Start()`. Otherwise it is that of the first console, which can be larger than a form should be |
 | `ConsoleChanged(uProcessId)` | Call it from `OnConsoleChanged()` of the form. Without it, nothing is drawn |
 | `FullWidth()`, `FullHeight()` | The size that displays the whole screen of the application, after `Start()` |
 | `Copy()`, `Paste()`, `SelectAll()`, `CanCopy()`, `CanPaste()` | For a menu. The [clipboard](../API/Clipboard.md) is that of all applications |

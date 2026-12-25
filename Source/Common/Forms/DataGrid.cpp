@@ -47,7 +47,7 @@ DataGrid::DataGrid(void)
 	this->iWidth = 320;
 	this->iHeight = 200;
 	this->SetTabStop(true);
-	this->SetBackColor(COLOR_WINDOW);
+	this->SetBackColor(COLOR_CONTENT);
 	this->VBar.Scroll.Add(this, &DataGrid::OnScroll);
 	this->HBar.Scroll.Add(this, &DataGrid::OnScroll);
 	this->HBar.SetSmallChange(WHEEL_PIXELS);

@@ -69,8 +69,8 @@ static void ApplyAccent(uint *pColors, uint uAccent)
 {
 	pColors[THEME_SELECT] = uAccent;
 	pColors[THEME_SELECT_TEXT] = TextOn(uAccent);
-	pColors[THEME_SELECT_DIM] = Mix(pColors[THEME_WINDOW], uAccent, 20);
-	pColors[THEME_MENU_HOT] = Mix(pColors[THEME_WINDOW], uAccent, 40);
+	pColors[THEME_SELECT_DIM] = Mix(pColors[THEME_CONTENT], uAccent, 20);
+	pColors[THEME_MENU_HOT] = Mix(pColors[THEME_CONTENT], uAccent, 40);
 	pColors[THEME_BUTTON_HOT] = Mix(pColors[THEME_BUTTON], uAccent, 15);
 	pColors[THEME_BUTTON_PRESSED] = Mix(pColors[THEME_BUTTON], uAccent, 35);
 	const uint uTitle = Mix(uAccent, 0x000000, 28);

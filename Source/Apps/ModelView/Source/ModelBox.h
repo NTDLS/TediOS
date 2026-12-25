@@ -18,7 +18,7 @@ public:
 
 	bool Load(const char *sPath);		//False: ErrorText() says why, and it is displayed too.
 	const char *ErrorText(void) const { return this->Model.ErrorText(); }
-	void Restart(void);					//Seen from the front, at the size of the window.
+	void Restart(void);					//Seen from the front, at the size of the form.
 	void Zoom(float fFactor);			//Above 1 is closer.
 	void SetColor(uint uColor) { this->uColor = uColor; }
 

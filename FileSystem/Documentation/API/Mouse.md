@@ -75,6 +75,6 @@ For games where the mouse turns the player: it can move on and on, without an ed
 A mouse that only sends positions, like in a generation 2 machine of Hyper-V, stops at the edge of the screen. There the movement goes on by itself,
 until the mouse moves back.
 
-It also ends when another window or console gets the keyboard, and with the application. Clicks still come, to the active window. In a form,
+It also ends when another form or console gets the keyboard, and with the application. Clicks still come, to the active form. In a form,
 [GameView](../Libraries/Game.md#gameview) does all of this. Another control calls `Form::SetMouseOwner(this)` too, to get the clicks wherever
 the hidden pointer is.

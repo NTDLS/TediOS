@@ -31,7 +31,7 @@ Tools                            The tools for Windows, in C#
 | `VirtualBox` | The [mouse integration](../Kernel/VirtualBox.md) of VirtualBox |
 | `Network` | Network cards and TCP/IP |
 | `USB` | [USB](../Kernel/USB.md): controllers, hubs, keyboards, mice and disks |
-| `Desktop` | Desktops: the windows of several applications on one screen. `RemoteScreen`: the screen for `rdpserv` |
+| `Desktop` | Desktops: the forms of several applications on one screen. `RemoteScreen`: the screen for `rdpserv` |
 | `Sound` | `Mixer`: adds up what the applications play |
 
 See [Kernel](../Kernel/README.md).
@@ -102,5 +102,5 @@ Each library is compiled in a directory of its own, so the names of its files ne
 | `RunHyperV` | Starts TediOS in Hyper-V |
 | `RunVirtualBox` | Starts TediOS in VirtualBox |
 | `SendFile` | Sends a file over a serial port |
-| `FileTransfer` | The client of `fileserv`: `App` with windows, `Cli` for the command line (`tft`), `Protocol` for both |
+| `FileTransfer` | The client of `fileserv`: `App` with forms, `Cli` for the command line (`tft`), `Protocol` for both |
 | `Bin` | All of them, built |

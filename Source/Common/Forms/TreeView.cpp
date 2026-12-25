@@ -261,7 +261,7 @@ TreeView::TreeView(void)
 	this->iWidth = 200;
 	this->iHeight = 200;
 	this->SetTabStop(true);
-	this->SetBackColor(COLOR_WINDOW);
+	this->SetBackColor(COLOR_CONTENT);
 	this->Bar.Scroll.Add(this, &TreeView::OnScroll);
 	this->Bar.SetVisible(false);
 	Control::Add(&this->Bar);
@@ -679,7 +679,7 @@ void TreeView::OnPaint(Painter *pPainter)
 		if(pNode->HasChildren())
 		{
 			//A box with "+" or "-".
-			pPainter->FillRect(iX + 3, iMiddle - 4, 9, 9, COLOR_WINDOW);
+			pPainter->FillRect(iX + 3, iMiddle - 4, 9, 9, COLOR_CONTENT);
 			pPainter->DrawRect(iX + 3, iMiddle - 4, 9, 9, COLOR_BORDER);
 			pPainter->FillRect(iX + 5, iMiddle, 5, 1, COLOR_GLYPH);
 			if(!pNode->bExpanded)

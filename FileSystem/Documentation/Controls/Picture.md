@@ -26,7 +26,7 @@ public:
 		this->Photo.SetBounds(64, 16, 180, 110);
 		this->Photo.SetSizeMode(PICTURE_ZOOM);
 		this->Photo.SetBorder(true);
-		this->Photo.SetBackColor(COLOR_WINDOW);
+		this->Photo.SetBackColor(COLOR_CONTENT);
 		this->Add(&this->Photo);
 
 		this->Open.SetText("&Open...");

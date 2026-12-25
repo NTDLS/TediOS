@@ -23,7 +23,7 @@ public:
 	void SetLog(bool bLog) { this->bLog = bLog; }
 	void Write(const char *sText);			//A line with the time in front.
 
-	//False if it could not be started now, but has to be tried again: it has windows, and there is no desktop yet.
+	//False if it could not be started now, but has to be tried again: it has forms, and there is no desktop yet.
 	bool Run(const TASK *pTask);
 	void Collect(void);						//Frees what the processes that exited used.
 	uint Running(void);						//How many processes run.

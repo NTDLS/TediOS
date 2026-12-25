@@ -1,7 +1,7 @@
 {
-  "title": "Application with windows",
+  "title": "Application with forms",
   "order": 1,
-  "description": "A window with a button, made with the Forms library of TediOS. C++.",
+  "description": "A form with a button, made with the Forms library of TediOS. C++.",
   "name": "$name$",
   "output": "Bin/$name$.bxe",
   "intermediate": "Obj",

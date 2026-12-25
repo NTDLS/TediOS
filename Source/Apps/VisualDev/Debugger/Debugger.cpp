@@ -580,7 +580,7 @@ bool Debugger::Poll(void)
 		}
 		if(!bQuick)
 		{
-			return false;	//The window needs its turn too.
+			return false;	//The form needs its turn too.
 		}
 	}
 	return false;

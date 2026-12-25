@@ -1,7 +1,7 @@
 # The shell
 
 The shell is the command line of TediOS. It is an ordinary application, `Shell.bxe`, that the kernel starts first. On the desktop, *Cmd* displays
-it in a window.
+it in a form.
 
 A line is one of the commands below, or starts the application with that name, with the rest as its arguments: `sha1 abc`. Capitals do not
 matter. Names with spaces go in double quotes: `copy "My file.txt" C:\Backup`. In quotes, `""` is one
@@ -118,7 +118,7 @@ What it changes does not come back.
 | `cls` | Clears the screen |
 | `help` | Displays the commands |
 | `reboot` | Restarts the PC, at once |
-| `exit` | Ends the shell. In *Cmd*, that closes the window. The first one ends TediOS: the PC restarts |
+| `exit` | Ends the shell. In *Cmd*, that closes the form. The first one ends TediOS: the PC restarts |
 
 For tests: `@crash` and `@crash2` crash the shell, `prints` prints a lot, and `@createfiles` makes many files.
 
@@ -174,7 +174,7 @@ startup:
 - `install /StartIfNotInstalled` ends at once when a disk has TediOS installed on it. Otherwise, as on the CD and on the USB stick, it displays
   [the installer](Installing.md#on-a-hard-disk). When the user chooses *Exit (Run Live)*, the next entries run.
 - With `desktop` disabled, TediOS starts with the shell.
-- An application with windows needs the desktop, so it starts as soon as there is one, wherever it is in the list. A second shell in the background waits
+- An application with forms needs the desktop, so it starts as soon as there is one, wherever it is in the list. A second shell in the background waits
   for that: `ps` displays it as long as there is no desktop.
 - For shell commands, like `ipconfig /static ... && fileserv`, make a batch file and add that, before `desktop`.
 - `sshserv` needs [a password or a key](Applications.md#sshserv) first, and `rdpserv` [a password](Applications.md#rdpserv).
@@ -198,7 +198,7 @@ Everything else about `.bat` files is in [Batch files](BatchFiles.md).
 |---|---|---|
 | `STARTUPFILE_NAME` | `System\Startup.yaml` | What runs at the start, on the disk that TediOS started from or else on `C:`. In [StartupFile.h](../Libraries/StartupFile.md) |
 | `NO_STARTUP_FILE` | `NOSTARTUP` | The argument that leaves it out |
-| `STARTUP_WINDOWS` | `STARTUPWINDOWS` | The argument of the shell that waits for the desktop, and starts what has windows |
+| `STARTUP_FORMS` | `STARTUPFORMS` | The argument of the shell that waits for the desktop, and starts what has forms |
 | `ONE_COMMAND` | `/C ` | The argument to run one command |
 | `DEFAULT_PATH` | `C:\Apps;D:\Apps;X:\Apps` | The `PATH` before the startup file |
 | `DIR_ENTRIES_PER_CALL` | 16 | How many files `dir` asks for at once |

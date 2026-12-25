@@ -3,12 +3,12 @@
 #define _CMD_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Cmd: the command line in a window of the desktop. It is the shell itself, on a console that a ConsoleView displays, so
+    Cmd: the command line in a form of the desktop. It is the shell itself, on a console that a ConsoleView displays, so
         everything works as it does without a desktop: its commands, PATH, and the applications that it starts. "Exit"
-        closes the window, and closing the window ends the shell and what it runs.
+        closes the form, and closing the form ends the shell and what it runs.
 
         cmd                 The prompt.
-        cmd <command>       Only runs this command. The window stays until a key is pressed, so its text can be read.
+        cmd <command>       Only runs this command. The form stays until a key is pressed, so its text can be read.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -23,7 +23,7 @@
 #define SHELL_NAME		"Shell"
 #define SCREEN_COLUMNS	100				//Of the shell, whatever the size of the first console is.
 #define SCREEN_LINES	30
-#define WINDOW_BORDERS	60				//Pixels, more than the title, the borders and the scroll bar need.
+#define FORM_BORDERS	60				//Pixels, more than the title, the borders and the scroll bar need.
 #define SHELL_ARGUMENTS	"NOSTARTUP"		//See CommandShell.h of the shell.
 #define SHELL_COMMAND	"/C "
 
@@ -40,7 +40,7 @@ public:
 		this->pPasteItem = pEdit->Add("&Paste", this, &CmdForm::OnPaste);
 		pEdit->AddSeparator();
 		pEdit->Add("Select &all", this, &CmdForm::OnSelectAll);
-		//No "&" in the names: Alt and a letter are for the application in the window.
+		//No "&" in the names: Alt and a letter are for the application in the form.
 		this->Bar.Add("Help")->Add("&About " TOS_APP_NAME, this, &CmdForm::OnAbout);
 		this->SetMainMenu(&this->Bar);
 		this->View.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
@@ -54,8 +54,8 @@ public:
 		char sPath[APPLICATION_MAX_PATH];
 		//As large as SCREEN_COLUMNS and SCREEN_LINES, or as the desktop has room for.
 		const Rect rWork = Application::WorkArea();
-		const int iColumns = (rWork.iWidth - WINDOW_BORDERS) / CHAR_WIDTH;
-		const int iLines = (rWork.iHeight - MAINMENU_HEIGHT - WINDOW_BORDERS) / LINE_HEIGHT;
+		const int iColumns = (rWork.iWidth - FORM_BORDERS) / CHAR_WIDTH;
+		const int iLines = (rWork.iHeight - MAINMENU_HEIGHT - FORM_BORDERS) / LINE_HEIGHT;
 		this->View.SetScreenSize((iColumns < SCREEN_COLUMNS) ? iColumns : SCREEN_COLUMNS, (iLines < SCREEN_LINES) ? iLines : SCREEN_LINES);
 		const char *sCommand = GetArguments();
 		this->bCommand = sCommand[0] != '\0';

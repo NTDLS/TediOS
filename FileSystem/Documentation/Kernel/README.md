@@ -17,7 +17,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | [USB](USB.md) | Keyboards, mice, hubs and disks on USB |
 | [Hyper-V and shutting down](HyperV.md) | The disks, keyboard, mouse, network adapter, heartbeat and shutdown of Hyper-V, and the power button |
 | [VirtualBox](VirtualBox.md) | Mouse integration |
-| [Forms: how it works](../Forms/Design.md) | Desktops and windows |
+| [Forms: how it works](../Forms/Design.md) | Desktops and forms |
 
 ## The directories
 
@@ -54,7 +54,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | `HyperV` | `VMBus`, `Integration`, `SyntheticDisks`, `SyntheticKeyboard`, `SyntheticMouse`, `SyntheticNetwork`, `SyntheticVideo` | See [Hyper-V](HyperV.md) |
 | `VirtualBox` | `VirtualMouse` | See [VirtualBox](VirtualBox.md) |
 | `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
-| `Desktop` | `Desktops` | Windows of several processes on one screen |
+| `Desktop` | `Desktops` | Forms of several processes on one screen |
 | `Sound` | `Mixer` | [Adds up](#sound) what the processes play |
 
 ## The start
@@ -101,7 +101,7 @@ with the same kernel part: everything of a process is in its own entry of the fi
 | 0x800FFF0000 | Its stack, until 0x8010000000 (`PROCESS_LIMIT_ADDRESS`) |
 | 0x8010000000 | The [libraries](Libraries.md), at the same address in every process (`PROCESS_LIBRARY_ADDRESS`) |
 | 0x8080000000 | The heap of the process (`PROCESS_HEAP_ADDRESS`) |
-| 0xC000000000 | The pixels of its windows (`PROCESS_WINDOWS_ADDRESS`). The kernel uses the same memory |
+| 0xC000000000 | The pixels of its forms (`PROCESS_FORMS_ADDRESS`). The kernel uses the same memory |
 | 0x10000000000 | The memory of the video card (`DEVICE_ADDRESS`), up to 32 MB (`DEVICE_MAX_BYTES`) |
 
 There are four levels of page tables. The memory of the PC is mapped with pages of 2 MB, the first 2 MB and everything of a process with pages of
@@ -168,7 +168,7 @@ listens, `rdpserv` for now. The driver of a sound card would take its place. Eve
 | `SOUND_MAX_STREAMS`, `SOUND_MAX_BUFFER` | `SysCall.H` | 64, 220500 | Streams of all processes, and the frames of one: 5 seconds |
 | `LISTEN_FRAMES` | `Sound/Mixer.cpp` | 22050 | What the process that hears everything can be late: half a second |
 | `MAX_EVENTS` | `Desktop/Desktops.cpp` | 64 | Events that wait for one process. Then the oldest ones are dropped |
-| `MAX_WINDOW_SIZE` | `Desktop/Desktops.cpp` | 4096 | Pixels on a side of a window |
+| `MAX_FORM_SIZE` | `Desktop/Desktops.cpp` | 4096 | Pixels on a side of a form |
 | `HOSTED_KEYS` | `Drivers/Consoles.h` | 32 | Keys that wait for a process in a hosted console |
 | `MAX_GRAPHICS_MODES` | `Drivers/GraphicsScreen.h` | 48 | Screen sizes that are listed |
 | `ATA_TIMEOUT`, `CD_TIMEOUT` | `Drivers` | 2000, 10000 | Milliseconds to wait for a disk or a CD |

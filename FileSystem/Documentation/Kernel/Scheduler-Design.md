@@ -43,7 +43,7 @@ A `PROCESS` describes a process: its address space, its threads and everything i
 - `SYS_PROCESS_RUN` makes a child process and waits for it. The child shares the console of its parent, and the parent frees it.
 - `SYS_PROCESS_START` gives the process a console of its own, and returns. The Reaper frees both when it has ended.
 - A process starts with a copy of the variables of the process that started it, in the same directory, and on the same desktop.
-- Files, ports, connections and windows belong to the process, and are closed when it exits.
+- Files, ports, connections and forms belong to the process, and are closed when it exits.
 
 **How one ends.** When `ApplicationMain()` returns, a thread exits or crashes, or the process is killed, the first reason is kept and every thread is
 marked and interrupted. Each ends on its way back to the process, never in the middle of a system call, so that locks and buffers of the kernel

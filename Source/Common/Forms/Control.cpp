@@ -203,14 +203,14 @@ Rect Control::ClientRect(void)
 	return Rect(0, 0, this->iWidth, this->iHeight);
 }
 
-int Control::WindowX(void)
+int Control::FormX(void)
 {
-	return this->pParent ? this->pParent->WindowX() + this->pParent->ClientRect().iX + this->iX : 0;
+	return this->pParent ? this->pParent->FormX() + this->pParent->ClientRect().iX + this->iX : 0;
 }
 
-int Control::WindowY(void)
+int Control::FormY(void)
 {
-	return this->pParent ? this->pParent->WindowY() + this->pParent->ClientRect().iY + this->iY : 0;
+	return this->pParent ? this->pParent->FormY() + this->pParent->ClientRect().iY + this->iY : 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -374,7 +374,7 @@ void Control::Invalidate(const Rect &rArea)
 	Form *pForm = this->FindForm();
 	if(pForm)
 	{
-		pForm->InvalidateWindow(rArea.Offset(this->WindowX(), this->WindowY()));
+		pForm->InvalidateForm(rArea.Offset(this->FormX(), this->FormY()));
 	}
 }
 
@@ -388,18 +388,18 @@ void Control::PerformClick(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-Control *Control::ChildAt(int iWindowX, int iWindowY)
+Control *Control::ChildAt(int iFormX, int iFormY)
 {
-	const Rect rClient = this->ClientRect().Offset(this->WindowX(), this->WindowY());
-	if(!rClient.Contains(iWindowX, iWindowY))
+	const Rect rClient = this->ClientRect().Offset(this->FormX(), this->FormY());
+	if(!rClient.Contains(iFormX, iFormY))
 	{
 		return this;
 	}
 	for(Control *pChild = this->pLastChild; pChild; pChild = pChild->pPrevious)
 	{
-		if(pChild->bVisible && Rect(pChild->WindowX(), pChild->WindowY(), pChild->iWidth, pChild->iHeight).Contains(iWindowX, iWindowY))
+		if(pChild->bVisible && Rect(pChild->FormX(), pChild->FormY(), pChild->iWidth, pChild->iHeight).Contains(iFormX, iFormY))
 		{
-			return pChild->ChildAt(iWindowX, iWindowY);
+			return pChild->ChildAt(iFormX, iFormY);
 		}
 	}
 	return this;
@@ -407,18 +407,18 @@ Control *Control::ChildAt(int iWindowX, int iWindowY)
 
 void Control::Paint(Painter *pPainter, const Rect &rClip)
 {
-	const int iWindowX = this->WindowX();
-	const int iWindowY = this->WindowY();
-	const Rect rArea = Rect(iWindowX, iWindowY, this->iWidth, this->iHeight).Intersect(rClip);
+	const int iFormX = this->FormX();
+	const int iFormY = this->FormY();
+	const Rect rArea = Rect(iFormX, iFormY, this->iWidth, this->iHeight).Intersect(rClip);
 	if(rArea.IsEmpty())
 	{
 		return;
 	}
-	pPainter->SetOrigin(iWindowX, iWindowY);
+	pPainter->SetOrigin(iFormX, iFormY);
 	pPainter->SetClip(rArea);
 	this->OnPaint(pPainter);
 
-	const Rect rClient = this->ClientRect().Offset(iWindowX, iWindowY).Intersect(rArea);
+	const Rect rClient = this->ClientRect().Offset(iFormX, iFormY).Intersect(rArea);
 	for(Control *pChild = this->pFirstChild; pChild; pChild = pChild->pNext)
 	{
 		if(pChild->bVisible)

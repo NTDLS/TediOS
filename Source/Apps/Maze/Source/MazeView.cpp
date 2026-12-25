@@ -152,7 +152,7 @@ void MazeView::OnUpdate(float fSeconds)
 	this->fMessage = GameMath::Max(this->fMessage - fSeconds, 0.0f);
 	if(!this->HasKeyboard())
 	{
-		this->bPaused = true; //Another window is active.
+		this->bPaused = true; //Another form is active.
 		this->bButton = false;
 	}
 	if(this->bPaused || this->Game.State() != MAZE_PLAYING)

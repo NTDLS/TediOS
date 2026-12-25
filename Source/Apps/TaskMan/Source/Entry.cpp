@@ -70,7 +70,7 @@ public:
 
 		ContextMenu *pView = this->Bar.Add("&View");
 		this->pEachItem = pView->Add("One chart for each &CPU", this, &TaskForm::OnEachCpu);
-		this->pAllItem = pView->Add("&Also processes without a window", this, &TaskForm::OnAll);
+		this->pAllItem = pView->Add("&Also processes without a form", this, &TaskForm::OnAll);
 		pView->AddSeparator();
 		for(int iItem = 0; iItem <= SPEED_PAUSED; iItem++)
 		{
@@ -129,13 +129,13 @@ public:
 protected:
 	virtual bool OnClosing(void)
 	{
-		if(this->WindowState() == WINDOWSTATE_NORMAL)
+		if(this->FormState() == FORMSTATE_NORMAL)
 		{
-			const Rect rWindow = this->Bounds();
-			this->Saved.Set("x", rWindow.iX);
-			this->Saved.Set("y", rWindow.iY);
-			this->Saved.Set("width", rWindow.iWidth);
-			this->Saved.Set("height", rWindow.iHeight);
+			const Rect rForm = this->Bounds();
+			this->Saved.Set("x", rForm.iX);
+			this->Saved.Set("y", rForm.iY);
+			this->Saved.Set("width", rForm.iWidth);
+			this->Saved.Set("height", rForm.iHeight);
 		}
 		this->Saved.Save();
 		return Form::OnClosing();
@@ -246,7 +246,7 @@ private:
 		uint uThreads = 0;
 		for(int iTask = 0; iTask < this->Running.Count(); iTask++)
 		{
-			iRows += (this->bAll || this->Running.Get(iTask)->uWindow) ? 1 : 0;
+			iRows += (this->bAll || this->Running.Get(iTask)->uForm) ? 1 : 0;
 			uThreads += this->Running.Get(iTask)->Info.uThreads;
 		}
 		this->List.SetRowCount(iRows);
@@ -255,13 +255,13 @@ private:
 		for(int iTask = 0; iTask < this->Running.Count(); iTask++)
 		{
 			const TASK *pTask = this->Running.Get(iTask);
-			if(!this->bAll && !pTask->uWindow)
+			if(!this->bAll && !pTask->uForm)
 			{
 				continue;
 			}
 			const PROCESSINFO *pInfo = &pTask->Info;
 			this->List.SetRowTag(iRow, pInfo->uId);
-			this->List.SetCell(iRow, TASKFIELD_NAME, pTask->uWindow ? pTask->sTitle : Tasks::FileName(pTask));
+			this->List.SetCell(iRow, TASKFIELD_NAME, pTask->uForm ? pTask->sTitle : Tasks::FileName(pTask));
 			this->List.SetCell(iRow, TASKFIELD_APPLICATION, Tasks::FileName(pTask));
 			snprintf(sText, sizeof(sText), "%u", pInfo->uId);
 			this->List.SetCell(iRow, TASKFIELD_ID, sText);
@@ -288,7 +288,7 @@ private:
 	void OnSelected(Component *pSender)
 	{
 		const TASK *pTask = this->Selected();
-		const bool bFront = pTask && (pTask->uWindow || !pTask->bSystem);
+		const bool bFront = pTask && (pTask->uForm || !pTask->bSystem);
 		const bool bEnd = pTask && !pTask->bSystem;
 		if(this->Front.Enabled() != bFront || this->EndTask.Enabled() != bEnd)
 		{
@@ -318,7 +318,7 @@ private:
 		//The list goes on while the question is open, so remember which one it was.
 		const uint uId = pTask->Info.uId;
 		char sText[200];
-		snprintf(sText, sizeof(sText), "Terminate %s?", pTask->uWindow ? pTask->sTitle : Tasks::FileName(pTask));
+		snprintf(sText, sizeof(sText), "Terminate %s?", pTask->uForm ? pTask->sTitle : Tasks::FileName(pTask));
 		if(MessageBox::Show(this, sText, "End task", MB_YESNO, ICON_WARNING) != DIALOG_YES)
 		{
 			return;

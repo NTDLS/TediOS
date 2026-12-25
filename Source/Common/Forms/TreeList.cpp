@@ -66,7 +66,7 @@ TreeList::TreeList(void)
 	this->iWidth = 320;
 	this->iHeight = 160;
 	this->SetTabStop(true);
-	this->SetBackColor(COLOR_WINDOW);
+	this->SetBackColor(COLOR_CONTENT);
 	this->Bar.Scroll.Add(this, &TreeList::OnScroll);
 	this->Bar.SetVisible(false);
 	Control::Add(&this->Bar);
@@ -403,7 +403,7 @@ void TreeList::PaintRow(Painter *pPainter, int iRow, int iY)
 		//A box with "+" or "-".
 		const int iX = this->TextLeft(iRow) - PLUS_WIDTH;
 		const int iMiddle = iY + Painter::RowHeight() / 2;
-		pPainter->FillRect(iX + 1, iMiddle - 4, 9, 9, COLOR_WINDOW);
+		pPainter->FillRect(iX + 1, iMiddle - 4, 9, 9, COLOR_CONTENT);
 		pPainter->DrawRect(iX + 1, iMiddle - 4, 9, 9, COLOR_BORDER);
 		pPainter->FillRect(iX + 3, iMiddle, 5, 1, COLOR_GLYPH);
 		if(!pRow->bExpanded)

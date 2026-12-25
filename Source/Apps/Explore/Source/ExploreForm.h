@@ -6,7 +6,7 @@
     Explore, a Forms application laid out like the Explorer of Windows: the disks and their directories in a tree on the
         left, what is in the selected directory on the right.
 
-    ExploreForm.cpp has the window, the tree and the list. Operations.cpp changes files: new directory, rename, delete,
+    ExploreForm.cpp has the form, the tree and the list. Operations.cpp changes files: new directory, rename, delete,
         copy, cut and paste, and zip files. Refresh.cpp keeps the tree and the list the same as the disks.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

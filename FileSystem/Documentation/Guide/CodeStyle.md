@@ -70,7 +70,7 @@ of a class says how to use it, with an example. `//Like this.`, without a space.
 
 ## Tools in C#
 
-.NET 10, with a class `Program` and a `Main()` method: no top-level statements. The windows of FileTransfer are made in the WinForms
+.NET 10, with a class `Program` and a `Main()` method: no top-level statements. The forms of FileTransfer are made in the WinForms
 designer, not in code.
 
 ## Documentation

@@ -30,7 +30,7 @@ TextBox::TextBox(void)
 	this->cPassword = 0;
 	this->pEditMenu = NULL;
 	this->SetTabStop(true);
-	this->SetBackColor(COLOR_WINDOW);
+	this->SetBackColor(COLOR_CONTENT);
 }
 
 TextBox::~TextBox(void)

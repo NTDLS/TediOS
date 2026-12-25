@@ -1,7 +1,7 @@
 # The settings of the user for all applications. The settings of one application are in AppData\<application>.
-# The Preferences window of Desktop changes them here: a right click on the desktop, or in the task menu. Every window shows a change at once.
+# The Preferences form of Desktop changes them here: a right click on the desktop, or in the task menu. Every form shows a change at once.
 
-# The colors of all windows: a file of AppData\Desktop\Themes, without the .yaml.
+# The colors of all forms: a file of AppData\Desktop\Themes, without the .yaml.
 theme: Light
 # A color of your own for title bars and what is selected, like "#0078D7". Without one, they have the colors of the theme.
 accent:
@@ -27,7 +27,7 @@ summerTime: none
 doubleClickTime: 500
 wheelLines: 3
 
-# The font of all windows: one of System\Fonts by its name, like Roboto or Cascadia Mono, or System for the one of the BIOS.
+# The font of all forms: one of System\Fonts by its name, like Roboto or Cascadia Mono, or System for the one of the BIOS.
 # The size is in points, from 8 to 12.
 font: Roboto
 fontSize: 10

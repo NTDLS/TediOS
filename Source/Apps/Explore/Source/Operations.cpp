@@ -139,7 +139,7 @@ void ExploreForm::Open(int iItem)
 	}
 }
 
-//Runs at the same time: a Forms application opens its windows on this desktop, a text application gets a console of its own.
+//Runs at the same time: an application with forms opens its forms on this desktop, a text application gets a console of its own.
 void ExploreForm::StartWith(const char *sApplication, const char *sArguments)
 {
 	SetCurrentDirectory(this->sDirectory);

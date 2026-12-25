@@ -3,7 +3,7 @@
 #define _CARDS_CARDFORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    CardForm: the window of a card game for one player. It has the menus, a number for each game, the score, the time and the
+    CardForm: the form of a card game for one player. It has the menus, a number for each game, the score, the time and the
         statistics. A game derives from it, puts the piles on this->Table, and has the rest in a CARDFORM:
 
             class CruelForm : public CardForm {

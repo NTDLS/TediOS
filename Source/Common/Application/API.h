@@ -22,7 +22,7 @@
 #include "API/Desktop.h"
 #include "API/DriveServer.h"
 #include "API/RemoteScreen.h"
-#include "API/Window.h"
+#include "API/FormSurface.h"
 #include "API/Keyboard.h"
 #include "API/Mouse.h"
 #include "API/SerialPort.h"

@@ -1,7 +1,7 @@
 # TediOS developer guide
 
 TediOS is an operating system for the PC, written in C++ and assembly. It needs a 64-bit processor: the kernel and the applications are 64-bit. It has its own boot loader, kernel and file system, runs
-applications in user mode on every CPU, and has TCP/IP and a desktop with windows. It started as a way to reverse SHA1 hashes on bare metal,
+applications in user mode on every CPU, and has TCP/IP and a desktop with forms. It started as a way to reverse SHA1 hashes on bare metal,
 without the overhead of an operating system. Pre-emptive scheduling turned out to be better than expected.
 
 This guide is for writing applications for it, and for changing it.
@@ -10,7 +10,7 @@ This guide is for writing applications for it, and for changing it.
 
 | You want to | Read |
 |---|---|
-| Write an application with windows | [Building](Building.md), [Running](Running.md), [Your first app](FirstApp.md), then [Forms](../Forms/README.md) and [Controls](../Controls/README.md) |
+| Write an application with forms | [Building](Building.md), [Running](Running.md), [Your first app](FirstApp.md), then [Forms](../Forms/README.md) and [Controls](../Controls/README.md) |
 | Write an application in TediOS itself | [Visual Dev](VisualDev.md), and [the SDK](SDK.md) for the command line |
 | Write an application for the command line | [Building](Building.md), [Running](Running.md), [Your first app](FirstApp.md#an-application-for-the-command-line), then the [API](../API/README.md) |
 | Put TediOS on a PC | [Installing](Installing.md) |
@@ -36,7 +36,7 @@ Everything about the kernel can be skipped when writing an application.
 | [Batch files](BatchFiles.md) | `.bat` files: `if`, `for`, `call`, and what is different from Windows |
 | [Setting up the network](Network.md) | A fixed address, the gateway and the DNS servers |
 | [Desktop](Desktop.md) | The desktop, its shortcuts, its menu and the preferences |
-| [Themes](Themes.md) | The colors of all windows: light, dark, or your own |
+| [Themes](Themes.md) | The colors of all forms: light, dark, or your own |
 | [Applications](Applications.md) | Every application that comes with TediOS, and what its source displays |
 | [Source map](SourceMap.md) | What is in each directory |
 
@@ -45,7 +45,7 @@ Everything about the kernel can be skipped when writing an application.
 | Page | What is in it |
 |---|---|
 | [Application](../Forms/Application.md) | Running the application, long work |
-| [Form](../Forms/Form.md) | Windows |
+| [Form](../Forms/Form.md) | Its frame, size, state and events |
 | [Events](../Forms/Events.md) | `Component` and `EventHandler` |
 | [Layout](../Forms/Layout.md) | Positions and anchors |
 | [Dialogs](../Forms/Dialogs.md) | `MessageBox`, `InputBox`, the file dialogs, and your own |
@@ -79,7 +79,7 @@ Everything about the kernel can be skipped when writing an application.
 | [Network](../API/Network.md) | TCP, UDP, names, ping |
 | [Serial ports](../API/SerialPort.md) | COM1 and COM2 |
 | [Graphics](../API/Graphics.md) | The whole screen, without forms |
-| [Desktop and windows](../API/Desktop.md) | What the Forms library is built on |
+| [Desktop and forms](../API/Desktop.md) | What the Forms library is built on |
 | [Text and numbers](../API/Text.md) | Strings, formatting, math |
 | [System calls](../API/SystemCalls.md) | All of them, with their structures |
 

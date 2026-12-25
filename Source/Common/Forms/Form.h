@@ -3,10 +3,10 @@
 #define _FORMS_FORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Form: a window on the desktop, with a title bar and a frame that it draws itself. It can be moved by its title bar,
+    Form: what an application displays on the desktop, with a title bar and a frame that it draws itself. It can be moved by its title bar,
         resized by its frame, minimized, maximized (or a double click on the title) and closed, each if it allows it.
     Its text is the title. Its bounds are on the desktop and include the frame, the children are in the client area.
-    Set the border, the buttons and the layer before Show(). Show() opens the window and Close() closes it again, the
+    Set the border, the buttons and the layer before Show(). Show() opens the form and Close() closes it again, the
         object stays. Application::Run(&Form) displays a form and handles the events until it is closed.
     Keys go to the control with the focus, then to OnKeyDown() of the form. Tab moves the focus, Enter clicks the
         AcceptButton, Escape the CancelButton and Alt+F4 closes the form.
@@ -49,7 +49,7 @@ public:
 	void SetCanMaximize(bool bCan) { this->bCanMaximize = bCan; }
 	void SetCanClose(bool bCan) { this->bCanClose = bCan; }
 	void SetShowInTaskbar(bool bShow) { this->bShowInTaskbar = bShow; }
-	void SetLayer(uint uLayer) { this->uLayer = uLayer; }		//0, WINDOW_BOTTOM or WINDOW_TOPMOST.
+	void SetLayer(uint uLayer) { this->uLayer = uLayer; }		//0, FORM_BOTTOM or FORM_TOPMOST.
 	void SetCanActivate(bool bCan) { this->bCanActivate = bCan; }	//False: a click leaves the keys where they are.
 
 	void SetMinimumSize(int iWidth, int iHeight);
@@ -65,14 +65,14 @@ public:
 	void SetStatusBar(StatusBar *pBar);
 	Rect ContentRect(void);
 
-	bool Show(void);			//Opens it, or activates it if it is open. False if no window could be made.
+	bool Show(void);			//Opens it, or activates it if it is open. False if no form could be made.
 	//Displays it over pOwner, which takes no input until it is closed, and returns how it was closed: DIALOG_*. Other
 	//forms keep working meanwhile, also timers.
 	int ShowDialog(Form *pOwner);
 	void SetDialogResult(int iResult) { this->iDialogResult = iResult; this->Close(); }
 	int DialogResult(void) { return this->iDialogResult; }
 	void Close(void);			//Unless OnClosing() refuses.
-	bool IsOpen(void) { return this->Win.IsOpen(); }
+	bool IsOpen(void) { return this->Surface.IsOpen(); }
 	bool IsBusy(void);			//A dialog or a menu of it is open, or something is dragged: not the time to change by itself what it displays.
 	void Activate(void);
 	bool IsActive(void) { return this->bActive; }
@@ -80,7 +80,7 @@ public:
 	void Minimize(void);
 	void Maximize(void);
 	void Restore(void);
-	uint WindowState(void) { return this->uState; }	//WINDOWSTATE_*
+	uint FormState(void) { return this->uState; }	//FORMSTATE_*
 
 	virtual void SetBounds(int iX, int iY, int iWidth, int iHeight);
 	virtual Rect ClientRect(void);
@@ -97,12 +97,12 @@ protected:
 	virtual bool OnClosing(void);	//False keeps it open.
 	virtual void OnClosed(void);
 	virtual void OnPaint(Painter *pPainter);
-	virtual void OnTextChanged(void);		//Also the title of the window.
+	virtual void OnTextChanged(void);		//Also the title of the form.
 	virtual void OnFontChanged(void);		//Raises Resize: the application may place controls by the height of the text.
-	//For the owner of the desktop, like a taskbar: a window was created, closed, changed its title or state, or was
-	//activated. Every form of the application gets it. Desktop::List() tells what the windows are now.
-	virtual void OnDesktopChanged(uint uWindow);
-	//Only for the owner of the desktop: the Windows key was pressed, in any window.
+	//For the owner of the desktop, like a taskbar: a form was created, closed, changed its title or state, or was
+	//activated. Every form of the application gets it. Desktop::List() tells what the forms are now.
+	virtual void OnDesktopChanged(uint uForm);
+	//Only for the owner of the desktop: the Windows key was pressed, in any form.
 	virtual void OnMenuKey(void);
 	//The desktop has another size. This one keeps the form on the screen, and a maximized one in the work area.
 	virtual void OnScreenSize(void);
@@ -126,15 +126,15 @@ private:
 	friend class Control;
 	friend class ApplicationLoop;
 
-	void HandleEvent(const WINDOWEVENT *pEvent);
-	void HandleMouse(const WINDOWEVENT *pEvent);
+	void HandleEvent(const FORMEVENT *pEvent);
+	void HandleMouse(const FORMEVENT *pEvent);
 	void HandleKey(const KEYPRESS *pKey);
 	void HandleState(uint uState);
 	Rect FitIn(const Rect &rWork, const Rect &rBounds);
 	void SetActive(bool bActive);
 
 	void Paint(void);								//What was invalidated.
-	void InvalidateWindow(const Rect &rArea);
+	void InvalidateForm(const Rect &rArea);
 	void InvalidateAll(void);
 	void Forget(Control *pControl);					//It goes away: it can not have the focus or the mouse.
 	bool SetFocusTo(Control *pControl);
@@ -144,7 +144,7 @@ private:
 
 	int Border(void);								//The width of the frame.
 	int TitleHeight(void);
-	uint HitTest(int iX, int iY);					//HIT_*, in the window.
+	uint HitTest(int iX, int iY);					//HIT_*, in the form.
 	Rect TitleButton(uint uHit);					//HIT_MINIMIZE, HIT_MAXIMIZE or HIT_CLOSE.
 	void PaintFrame(Painter *pPainter);
 	void PaintTitleButton(Painter *pPainter, uint uHit);
@@ -154,8 +154,8 @@ private:
 	void EndDrag(bool bDrop);
 	bool IsDrawnActive(void);						//Active, or a menu of it is open.
 
-	Window Win;
-	Rect rDirty[FORM_DIRTY_AREAS];	//To draw again, in the window.
+	FormSurface Surface;
+	Rect rDirty[FORM_DIRTY_AREAS];	//To draw again, in the form.
 	int iDirty;				//How many of them.
 
 	uint uBorder;
@@ -180,7 +180,7 @@ private:
 	Control *pCapture;		//A button was pressed on it, and is still down.
 	bool bCaptureLeft;		//With the left button.
 	bool bCaptureInside;	//And the mouse is over it now.
-	int iPressX;			//Where it was pressed, in the window.
+	int iPressX;			//Where it was pressed, in the form.
 	int iPressY;
 	bool bDragging;			//DoDragDrop() was called, the button is still down.
 	uint uDragButton;

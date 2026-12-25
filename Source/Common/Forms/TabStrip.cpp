@@ -224,7 +224,7 @@ void TabStrip::OnPaint(Painter *pPainter)
 		if(bSelected)
 		{
 			//White, like what is under it, with a line in the color of the selection at the top.
-			pPainter->FillRect(iX, 0, iTab, this->iHeight, COLOR_WINDOW);
+			pPainter->FillRect(iX, 0, iTab, this->iHeight, COLOR_CONTENT);
 			pPainter->DrawRect(iX, 0, iTab, this->iHeight + 1, COLOR_BORDER);
 			pPainter->FillRect(iX, 0, iTab, 2, COLOR_SELECT);
 		}

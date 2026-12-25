@@ -102,7 +102,7 @@ Enter, Escape and Tab are not used: they go to the form, for its `AcceptButton`,
 
 ## Defaults
 
-160 x 24 pixels, a tab stop, `COLOR_WINDOW` behind the text.
+160 x 24 pixels, a tab stop, `COLOR_CONTENT` behind the text.
 
 ## Constants
 

@@ -19,7 +19,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define WINDOWS_LIBRARY	"FORMS.BXL"	//Every application with windows uses it.
+#define FORMS_LIBRARY	"FORMS.BXL"	//Every application with forms uses it.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -128,7 +128,7 @@ static bool FindSegment(File *pInput, const ELFHEADER *pHeader, uint uType, ui64
 	return false;
 }
 
-bool IsWindowApplication(const char *sPath)
+bool IsFormApplication(const char *sPath)
 {
 	File Input;
 	ELFHEADER Header;
@@ -163,9 +163,9 @@ bool IsWindowApplication(const char *sPath)
 	}
 	for(uint uName = 0; uName < uCount; uName++)
 	{
-		char sName[sizeof(WINDOWS_LIBRARY)];
+		char sName[sizeof(FORMS_LIBRARY)];
 		if(ReadAt(&Input, Strings.uOffset + (uStrings - Strings.uAddress) + uNames[uName], sName, sizeof(sName))
-			&& memcmp(sName, (void *)WINDOWS_LIBRARY, sizeof(sName)) == 0)
+			&& memcmp(sName, (void *)FORMS_LIBRARY, sizeof(sName)) == 0)
 		{
 			return true;
 		}

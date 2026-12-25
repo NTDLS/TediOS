@@ -146,7 +146,7 @@ bool MainForm::IsRunning(void)
 	return this->pApplication || this->uConsoleId;
 }
 
-//AFTER_EXECUTE runs it on its own, the others debug it: one with windows gives its text to the output then. One without gets a window with a console,
+//AFTER_EXECUTE runs it on its own, the others debug it: one with forms gives its text to the output then. One without gets a form with a console,
 //	which stays until a key is pressed.
 void MainForm::Run(AFTERBUILD eHow)
 {
@@ -163,7 +163,7 @@ void MainForm::Run(AFTERBUILD eHow)
 		return;
 	}
 	uint uResult;
-	if(!IsWindowApplication(Path.Text()))
+	if(!IsFormApplication(Path.Text()))
 	{
 		char sConsole[APPLICATION_MAX_PATH];
 		if(!FindSystemFile(CONSOLE, sConsole))
@@ -256,7 +256,7 @@ bool MainForm::StopApplication(bool bAsk)
 	{
 		return true;
 	}
-	//After debugging, only the window of its console is still there.
+	//After debugging, only the form of its console is still there.
 	const bool bFinished = this->bDebugged && this->uConsoleId && this->Target.State() == DEBUG_NONE;
 	if(bAsk && !bFinished && MessageBox::Show(this, (Files::Name(this->Work.Output) + " is still running.\n\nStop it?").Text(), TOS_APP_NAME, MB_YESNO,
 		ICON_QUESTION) != DIALOG_YES)

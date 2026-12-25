@@ -339,13 +339,13 @@ static uint StartProcess(struct regs *r)
 	return uResult;
 }
 
-static uint CreateWindow(struct regs *r, uintptr_t uAddress)
+static uint CreateForm(struct regs *r, uintptr_t uAddress)
 {
-	WINDOWCREATE Create;
-	RequireOutput(r, uAddress, sizeof(WINDOWCREATE));
-	memcpy(&Create, (const void *)uAddress, sizeof(WINDOWCREATE));
-	Create.sTitle[WINDOW_TITLE_SIZE - 1] = '\0';
-	return Desktops::CreateWindow(&Create);
+	FORMCREATE Create;
+	RequireOutput(r, uAddress, sizeof(FORMCREATE));
+	memcpy(&Create, (const void *)uAddress, sizeof(FORMCREATE));
+	Create.sTitle[FORM_TITLE_SIZE - 1] = '\0';
+	return Desktops::CreateForm(&Create);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -612,7 +612,7 @@ static uintptr_t Dispatch(struct regs *r)
 	uintptr_t uResult = 0;
 
 	//The disk drivers wait in the middle of their work. A process that crashes in the call gives the lock back.
-	//A call for a file or the network can use the pixels of a window of its process, to read a picture to it. While one runs in another thread,
+	//A call for a file or the network can use the pixels of a form of its process, to read a picture to it. While one runs in another thread,
 	//	these must not go away, so the two calls that free pixels wait for it.
 	bool bStorage = IsStorageCall(r->rax);
 	if(bStorage && IsServedCall(r))
@@ -636,7 +636,7 @@ static uintptr_t Dispatch(struct regs *r)
 		}
 		Scheduler::Lock(&gNetworkLock);
 	}
-	else if((r->rax == SYS_WINDOW_DESTROY || r->rax == SYS_WINDOW_SETBOUNDS) && CurrentProcess()->uLiveThreads > 1)
+	else if((r->rax == SYS_FORM_DESTROY || r->rax == SYS_FORM_SETBOUNDS) && CurrentProcess()->uLiveThreads > 1)
 	{
 		Scheduler::Lock(&gStorageLock);
 		Network::LockAll();
@@ -743,7 +743,7 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 		}
 
-		//Desktops and windows:
+		//Desktops and forms:
 		case SYS_DESKTOP_CREATE:
 			SyntheticVideo::WaitUntilReady();
 			uResult = Desktops::Create(uP1, uP2, uP3);
@@ -796,41 +796,41 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Desktops::SetWorkArea((int)uP1, (int)uP2, uP3, uP4);
 			break;
 		case SYS_DESKTOP_LIST:
-			if(uP2 > 0xFFFFFFFFu / sizeof(SYSWINDOWINFO))
+			if(uP2 > 0xFFFFFFFFu / sizeof(SYSFORMINFO))
 			{
 				CrashProcess("Invalid pointer passed to the kernel", r, 0);
 			}
-			RequireOutput(r, uP1, uP2 * sizeof(SYSWINDOWINFO));
-			uResult = Desktops::List((SYSWINDOWINFO *)uP1, uP2);
+			RequireOutput(r, uP1, uP2 * sizeof(SYSFORMINFO));
+			uResult = Desktops::List((SYSFORMINFO *)uP1, uP2);
 			break;
-		case SYS_WINDOW_CREATE:
-			uResult = CreateWindow(r, uP1);
+		case SYS_FORM_CREATE:
+			uResult = CreateForm(r, uP1);
 			break;
-		case SYS_WINDOW_DESTROY:
-			uResult = Desktops::DestroyWindow(uP1);
+		case SYS_FORM_DESTROY:
+			uResult = Desktops::DestroyForm(uP1);
 			break;
-		case SYS_WINDOW_SETBOUNDS:
+		case SYS_FORM_SETBOUNDS:
 			uResult = Desktops::SetBounds(uP1, (int)uP2, (int)uP3, uP4, uP5);
 			break;
-		case SYS_WINDOW_SETSTATE:
+		case SYS_FORM_SETSTATE:
 			uResult = Desktops::SetState(uP1, uP2);
 			break;
-		case SYS_WINDOW_SETTITLE:
+		case SYS_FORM_SETTITLE:
 			RequireText(r, uP2);
 			uResult = Desktops::SetTitle(uP1, (const char *)uP2);
 			break;
-		case SYS_WINDOW_ACTIVATE:
+		case SYS_FORM_ACTIVATE:
 			uResult = Desktops::Activate(uP1);
 			break;
-		case SYS_WINDOW_GETPIXELS:
+		case SYS_FORM_GETPIXELS:
 			uResult = Desktops::GetPixels(uP1);
 			break;
-		case SYS_WINDOW_DRAW:
+		case SYS_FORM_DRAW:
 			uResult = Desktops::Draw(uP1, uP2, uP3, uP4, uP5);
 			break;
-		case SYS_WINDOW_WAITEVENT:
-			RequireOutput(r, uP1, sizeof(WINDOWEVENT));
-			uResult = Desktops::WaitEvent((WINDOWEVENT *)uP1, uP2);
+		case SYS_FORM_WAITEVENT:
+			RequireOutput(r, uP1, sizeof(FORMEVENT));
+			uResult = Desktops::WaitEvent((FORMEVENT *)uP1, uP2);
 			break;
 
 		//Keyboard:
@@ -1135,7 +1135,7 @@ static uintptr_t Dispatch(struct regs *r)
 		{
 			RequireText(r, uP1);
 			RequireOutput(r, uP2, sizeof(uint));
-			//Copies, because the memory of the process can be gone after the wait: the pixels of a window.
+			//Copies, because the memory of the process can be gone after the wait: the pixels of a form.
 			char sName[256];
 			uint uAddress = 0;
 			strncpy(sName, (const char *)uP1, sizeof(sName) - 1);

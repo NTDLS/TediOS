@@ -36,7 +36,7 @@ typedef struct _tag_Process {
 	PAGEENTRY *pDirectory;					//Its address space, see Paging.H.
 	uintptr_t uHeapEnd;
 	uintptr_t uStackStart;				//The lowest address of the stack of the first thread, see Paging_GrowStack().
-	uint uWindowBytes;			//Of the pixels of its windows, see Desktops.cpp.
+	uint uFormBytes;			//Of the pixels of its forms, see Desktops.cpp.
 	APPLICATIONIMAGE *pImage;			//The application, with its libraries. NULL for the kernel.
 	char sFailedLibrary[LIBRARY_NAME_SIZE];	//See SYS_LIBRARY_GETFAILED.
 	char sPath[APPLICATION_MAX_PATH];

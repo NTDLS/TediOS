@@ -521,7 +521,7 @@ void Layout::Block(HTMLNODE *pNode, FLOW *pFlow, HTMLNODE *pLink)
 	}
 	const int iMost = (pStyle->iMaxWidth >= 0) ? pStyle->iMaxWidth + iExtra : CSS_IS_PERCENT(pStyle->iMaxWidth) ? iRoom * CSS_TO_PERCENT(pStyle->iMaxWidth) / 100 : iRoom;
 	iWidth = (iWidth > iMost) ? iMost : iWidth;
-	iWidth = (iWidth > iRoom || iWidth < 0) ? iRoom : iWidth; //Wider than the window is no use here.
+	iWidth = (iWidth > iRoom || iWidth < 0) ? iRoom : iWidth; //Wider than the form is no use here.
 	if(iWidth < iRoom)
 	{
 		const bool bCenter = pStyle->bMarginAuto || (pNode->uTag == TAG_HR && pStyle->uAlign != TEXTALIGN_RIGHT && !HtmlDocument::Attribute(pNode, "align"))

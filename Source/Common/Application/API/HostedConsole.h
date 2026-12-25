@@ -3,9 +3,9 @@
 #define _API_HOSTEDCONSOLE_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The console of a process that this one starts and displays itself, like Cmd does in a window. The ConsoleView of the Forms
+    The console of a process that this one starts and displays itself, like Cmd does in a form. The ConsoleView of the Forms
         library is the control for it, with these.
-    After GetInfo(), the next change posts a WINDOWEVENT_CONSOLE, see Desktop::WaitEvent(). When this process exits, so does
+    After GetInfo(), the next change posts a FORMEVENT_CONSOLE, see Desktop::WaitEvent(). When this process exits, so does
         the other one. KillProcess() ends it before that, and frees the text of one that ended.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -21,7 +21,7 @@ namespace HostedConsole {
 	bool ReadLines(uint uId, uint uLine, uint uCount, ushort *pOut);
 	bool SendKey(uint uId, const KEYPRESS *pKey);
 	bool Break(uint uId);							//CTRL+C
-	//For an application without windows: waits for the next change after GetInfo(). False if the time was up, or it is gone.
+	//For an application without forms: waits for the next change after GetInfo(). False if the time was up, or it is gone.
 	bool WaitForChange(uint uId, uint uTimeout);
 }
 

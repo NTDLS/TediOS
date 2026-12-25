@@ -77,7 +77,7 @@ void Dialogs::Initialize(Canvas *pScreen)
 
 void Dialogs::DrawButton(int iX, int iY, int iWidth, int iHeight, const char *sText, bool bEnabled, bool bDefault)
 {
-	this->pScreen->FillRect(iX, iY, iWidth, iHeight, bDefault ? COLOR_SELECT_DIM : COLOR_WINDOW);
+	this->pScreen->FillRect(iX, iY, iWidth, iHeight, bDefault ? COLOR_SELECT_DIM : COLOR_CONTENT);
 	this->pScreen->DrawRect(iX, iY, iWidth, iHeight, bDefault ? COLOR_SELECT : COLOR_BORDER);
 	this->pScreen->DrawText(iX + (iWidth - (int)strlen(sText) * GRAPHICS_FONT_WIDTH) / 2, iY + (iHeight - GRAPHICS_FONT_HEIGHT) / 2,
 		sText, bEnabled ? COLOR_TEXT : COLOR_GRAY_TEXT, 1);
@@ -232,7 +232,7 @@ bool Dialogs::InputText(const char *sTitle, const char *sPrompt, char *sInOut, i
 	{
 		this->DrawDialog(iX, iY, DIALOG_WIDTH, iHeight, sTitle);
 		this->pScreen->DrawTextFit(iBoxX, iY + DIALOG_TITLE + DIALOG_MARGIN, sPrompt, COLOR_TEXT, iBoxWidth);
-		this->pScreen->FillRect(iBoxX, iBoxY, iBoxWidth, iBoxHeight, COLOR_WINDOW);
+		this->pScreen->FillRect(iBoxX, iBoxY, iBoxWidth, iBoxHeight, COLOR_CONTENT);
 		this->pScreen->DrawRect(iBoxX, iBoxY, iBoxWidth, iBoxHeight, COLOR_SELECT);
 
 		//Scroll the text so that the cursor stays visible.
@@ -397,7 +397,7 @@ void Dialogs::ShowProgress(const char *sTitle, const char *sText, ui64 uDone, ui
 
 	this->DrawDialog(iX, iY, DIALOG_WIDTH, iHeight, sTitle);
 	this->pScreen->DrawTextFit(iX + DIALOG_MARGIN, iTop, sText, COLOR_TEXT, iBarWidth);
-	this->pScreen->FillRect(iX + DIALOG_MARGIN, iTop + UI_ROW_HEIGHT + 4, iBarWidth, 16, COLOR_WINDOW);
+	this->pScreen->FillRect(iX + DIALOG_MARGIN, iTop + UI_ROW_HEIGHT + 4, iBarWidth, 16, COLOR_CONTENT);
 	this->pScreen->FillRect(iX + DIALOG_MARGIN, iTop + UI_ROW_HEIGHT + 4, iFilled, 16, COLOR_SELECT);
 	this->pScreen->DrawRect(iX + DIALOG_MARGIN, iTop + UI_ROW_HEIGHT + 4, iBarWidth, 16, COLOR_BORDER);
 	this->pScreen->DrawText(iX + DIALOG_MARGIN, iTop + UI_ROW_HEIGHT * 2 + 8, "Esc stops it.", COLOR_GRAY_TEXT, 1);
@@ -490,7 +490,7 @@ int Dialogs::Menu(int iX, int iY, const char **sItems, const bool *pEnabled, int
 	int iHover = -1;
 	while(true)
 	{
-		this->pScreen->FillRect(iX, iY, iMenuWidth, iMenuHeight, COLOR_WINDOW);
+		this->pScreen->FillRect(iX, iY, iMenuWidth, iMenuHeight, COLOR_CONTENT);
 		this->pScreen->DrawRect(iX, iY, iMenuWidth, iMenuHeight, COLOR_BORDER);
 		int iItemY = iY + 2;
 		for(int iItem = 0; iItem < iCount; iItem++)

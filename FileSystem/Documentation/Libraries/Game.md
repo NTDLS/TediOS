@@ -75,7 +75,7 @@ A [Control](../Controls/Control.md) that is drawn again 60 times a second.
 | `FramesPerSecond()` | In the last second |
 | `IsKeyDown(uKey)` | A `KEY_*` is held down. For what one press does, use `OnKeyDown()` like in every control |
 | `DrawMessage(pPainter, sTitle, sText)` | Large text in the middle and a line below it, on a dark band: for a pause or the end of a game |
-| `HasKeyboard()` | `false` while another window is active: time for a pause |
+| `HasKeyboard()` | `false` while another form is active: time for a pause |
 | `CaptureMouse()`, `ReleaseMouse()`, `IsMouseCaptured()` | Hides the pointer, to look around with the mouse. Clicks still come to this control. Let Esc release it |
 | `MouseMoveX()`, `MouseMoveY()` | How far the captured mouse moved since the last frame |
 | `ToViewX(iX)`, `ToViewY(iY)` | A place of a mouse event as one in the picture |

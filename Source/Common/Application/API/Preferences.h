@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Preferences: the settings of the user that all applications share, like how the time is displayed. They are lines "name: value" in
-        "System\Preferences.yaml". The Preferences window of Desktop changes them. The settings of one application are in AppSettings.
+        "System\Preferences.yaml". The Preferences form of Desktop changes them. The settings of one application are in AppSettings.
 
             Preferences Prefs;						//Reads the file.
             char sTime[PREFERENCES_TEXT_SIZE];
@@ -53,7 +53,7 @@ public:
 	uint DoubleClickTime(void) const { return this->GetInt("doubleClickTime", 500, 100, 5000); }
 	int WheelLines(void) const { return this->GetInt("wheelLines", 3, 1, 100); }
 
-	//The font of the windows, one of System\Fonts, and its size in points. Any other name, like "System", is the font of the BIOS.
+	//The font of the forms, one of System\Fonts, and its size in points. Any other name, like "System", is the font of the BIOS.
 	const char *FontName(void) const { return this->Get("font", "System"); }
 	int FontSize(void) const { return this->GetInt("fontSize", 10, 8, 12); }
 

@@ -112,7 +112,7 @@ extern "C" int ApplicationMain(void)
 |---|---|
 | `SetReadOnly(bReadOnly)`, `ReadOnly()` | The user can select and copy, but not change the text. Tab goes to the next control then. `false` by default |
 | `SetOverwrite(bOverwrite)`, `Overwrite()` | Typing replaces the characters after the cursor. `false` by default |
-| `SetFont(pFont)`, `TextFont()` | A [font](../Libraries/Fonts.md) with a fixed width. `false` for another one. `NULL`, the default, is the font of all windows if that has a fixed width, or else the one of the BIOS |
+| `SetFont(pFont)`, `TextFont()` | A [font](../Libraries/Fonts.md) with a fixed width. `false` for another one. `NULL`, the default, is the font of all forms if that has a fixed width, or else the one of the BIOS |
 | `SetLineNumbers(bShow)`, `LineNumbers()` | Numbers at the left. `false` by default |
 | `SetMarks(bShow)` | Room at the left for marks. `false` by default |
 | `SetMark(iLine, uMark)`, `Mark(iLine)` | `TEXTMARK_BOOKMARK` (blue), `TEXTMARK_ERROR` (red), `TEXTMARK_WARNING` (yellow), or 0. For a debugger: `TEXTMARK_BREAKPOINT` (a red circle), `TEXTMARK_CURRENT` and `TEXTMARK_CALLER` (a yellow and a green arrow, and the line has a color too). `iLine` is from 0. A mark moves with its line |
@@ -157,7 +157,7 @@ Tab does not go to the next control here.
 
 ### Defaults
 
-320 x 200 pixels, a tab stop, `COLOR_WINDOW`.
+320 x 200 pixels, a tab stop, `COLOR_CONTENT`.
 
 ### Constants
 

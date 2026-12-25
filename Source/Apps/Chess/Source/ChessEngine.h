@@ -3,7 +3,7 @@
 #define _CHESS_CHESSENGINE_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ChessEngine: the computer player. It thinks in a thread of its own, so that the window keeps working:
+    ChessEngine: the computer player. It thinks in a thread of its own, so that the form keeps working:
 
             this->Engine.Start(this->Board, iLevel);
             ...

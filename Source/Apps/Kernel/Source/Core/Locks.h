@@ -62,7 +62,7 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 #define LOCK_RANK_USB			30	//The transfers of a USB controller, see UsbHost.h. Never two.
 #define LOCK_RANK_INPUT			40	//The keyboard, the mouse and its pointer: what their interrupts share with the threads.
 #define LOCK_RANK_VIDEO			45	//The parts of the screen that changed, see SyntheticVideo.cpp. The pointer is drawn with the one above.
-#define LOCK_RANK_EVENTS		50	//The queues of WINDOWEVENTs, see Desktops.cpp.
+#define LOCK_RANK_EVENTS		50	//The queues of FORMEVENTs, see Desktops.cpp.
 #define LOCK_RANK_NETWORK		60	//The addresses in the local network (ARP), and the listening handles of TCP. Never both.
 #define LOCK_RANK_MEMORY		70	//The pages of MemoryManager.
 #define LOCK_RANK_PCI			80	//The two ports of PCI.cpp.
@@ -75,7 +75,7 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 //		gNetworkLock		The network, except the connections of TCP.
 //		NETLANE::Lock		The connections of one lane, see NetStack.h. More than one only in the order of the lanes.
 //		gDeviceLock			The registers of a network card, if its driver can not work on several CPUs.
-//		gDisplayLock		The screen, the table of consoles, desktops and windows.
+//		gDisplayLock		The screen, the table of consoles, desktops and forms.
 //		TextConsole::Lock	The text of one console.
 //		gPipesLock			The pipes, see Pipes.cpp.
 //		gClipboardLock		The clipboard, and what consoles still have to type of it.

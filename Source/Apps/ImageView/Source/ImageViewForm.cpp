@@ -79,7 +79,7 @@ ImageViewForm::ImageViewForm(void)
 	pView->Add("Zoom &out", this, &ImageViewForm::OnZoomOut);
 	pView->AddSeparator();
 	this->ActualItem = pView->Add("&Actual size", this, &ImageViewForm::OnActual);
-	this->FitItem = pView->Add("&Fit to the window", this, &ImageViewForm::OnFit);
+	this->FitItem = pView->Add("&Fit to the form", this, &ImageViewForm::OnFit);
 	this->FitItem->SetShortcut(KEY_F, 0);
 
 	ContextMenu *pHelp = this->Menu.Add("&Help");

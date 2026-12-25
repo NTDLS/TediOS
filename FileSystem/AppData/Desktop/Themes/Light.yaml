@@ -1,11 +1,11 @@
-# A theme: the colors of all windows. The Preferences window of Desktop lists the files of this directory by their name.
-# For a theme of your own, copy one of them and change it. Open windows display a change within a second or two when it is the theme that is used.
+# A theme: the colors of all forms. The Preferences form of Desktop lists the files of this directory by their name.
+# For a theme of your own, copy one of them and change it. Open forms display a change within a second or two when it is the theme that is used.
 # A color is red, green and blue, each from 00 to FF. In quotes, because # starts a comment. One that is not here is that of the light theme.
 # Documentation\Guide\Themes.md says what each one is for.
 name: Light
 
 # Text, lists and dialogs.
-window: "#FFFFFF"
+content: "#FFFFFF"
 text: "#000000"
 grayText: "#808080"
 face: "#F0F0F0"

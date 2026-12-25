@@ -130,7 +130,7 @@ void RattlerView::OnUpdate(float fSeconds)
 	}
 	if(this->uState == RACE_PLAYING && !this->HasKeyboard())
 	{
-		this->uState = RACE_PAUSED; //Another window is active.
+		this->uState = RACE_PAUSED; //Another form is active.
 	}
 	if(this->uState != RACE_PLAYING)
 	{

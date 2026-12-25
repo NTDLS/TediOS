@@ -9,7 +9,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MyApp Forms Imaging Text
 
 | Library | What it does | Name in `Build.bat` | Include |
 |---|---|---|---|
-| [Forms](../Forms/README.md) | Windows and controls | `Forms Imaging` | `Forms/Forms.h` |
+| [Forms](../Forms/README.md) | Forms and controls | `Forms Imaging` | `Forms/Forms.h` |
 | [Imaging](Imaging.md) | Reads PNG and BMP pictures, icons | `Imaging` | `Imaging/Imaging.h` |
 | [Sound](Sound.md) | Plays WAV files | `Sound` | `Sound/SoundEffect.h`, `Sound/WaveFile.h` |
 | [Fonts](Fonts.md) | TrueType fonts | `Forms Imaging Fonts` | `Fonts/Font.h` |

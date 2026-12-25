@@ -167,7 +167,7 @@ static uint ChecksumOf(byte *pTable, uint uLength)
 }
 
 //Whether every table is in the file, without a change. stb_truetype trusts the file, so a damaged one would read past its end, and no
-//	window could be opened when it is the font of the user.
+//	form could be opened when it is the font of the user.
 static bool IsUndamaged(const byte *pData, uint uSize)
 {
 	if(uSize < FIRST_TABLE)

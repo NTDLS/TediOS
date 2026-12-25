@@ -95,7 +95,7 @@ bool TaskRunner::Run(const TASK *pTask)
 		this->Write(sLine);
 		return true;
 	}
-	if(IsWindowApplication(sPath) && !Desktop::IsRunning())
+	if(IsFormApplication(sPath) && !Desktop::IsRunning())
 	{
 		if(!pTask->bAtStartup)
 		{

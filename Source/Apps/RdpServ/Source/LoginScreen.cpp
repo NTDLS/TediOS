@@ -70,7 +70,7 @@ void LoginScreen::Draw(Surface *pSurface, const Font *pFont, const Font *pLargeF
 	pSurface->DrawText(pFont, iX + PANEL_MARGIN, iY + LABEL_TOP, "Password for Remote Desktop:", COLOR_TEXT);
 
 	const int iBoxWidth = PANEL_WIDTH - 2 * PANEL_MARGIN;
-	pSurface->FillRect(iX + PANEL_MARGIN, iY + BOX_TOP, iBoxWidth, BOX_HEIGHT, COLOR_WINDOW);
+	pSurface->FillRect(iX + PANEL_MARGIN, iY + BOX_TOP, iBoxWidth, BOX_HEIGHT, COLOR_CONTENT);
 	pSurface->DrawRect(iX + PANEL_MARGIN, iY + BOX_TOP, iBoxWidth, BOX_HEIGHT, COLOR_SELECT);
 	const uint uRoom = (iBoxWidth - 2 * DOT_STEP) / DOT_STEP;
 	const uint uDots = (this->uLength < uRoom) ? this->uLength : uRoom;

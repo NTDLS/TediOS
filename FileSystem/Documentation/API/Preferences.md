@@ -3,7 +3,7 @@
 `API/Preferences.h`. The settings of the user that all applications share. They are in `System\Preferences.yaml`, on the disk that the application is on or else
 on `C:`. The settings of one application are in [its own directory](Settings.md).
 
-The *Preferences...* window of [Desktop](../Guide/Desktop.md#preferences) changes them, and so does an editor.
+The *Preferences...* form of [Desktop](../Guide/Desktop.md#preferences) changes them, and so does an editor.
 
 ```yaml
 theme: Light
@@ -32,12 +32,12 @@ fontSize: 10
 | `summerTime` | `none` | When it is an hour more: `us` for the rules of the USA and Canada, `eu` for those of Europe |
 | `doubleClickTime` | `500` | The longest time between the clicks of a double click, in milliseconds. From 100 to 5000 |
 | `wheelLines` | `3` | How many lines one step of the wheel scrolls. From 1 to 100 |
-| `font` | `System` | The [font](../Libraries/Fonts.md) of all windows, one of `System\Fonts` by its name: `Roboto`, `Cascadia Mono`. `System` is the one of the BIOS. TediOS comes with `Roboto` in the file |
+| `font` | `System` | The [font](../Libraries/Fonts.md) of all forms, one of `System\Fonts` by its name: `Roboto`, `Cascadia Mono`. `System` is the one of the BIOS. TediOS comes with `Roboto` in the file |
 | `fontSize` | `10` | Its size in points, from 8 to 12. The font of the BIOS has only one size |
 
 The time zone does not change the clock of the PC, which already has the time of the user. It is for times that come in UTC, like in `ntptime`, and in the certificates of [HTTPS](../Libraries/Tls.md#who-the-server-is).
 
-All windows display a change at once when it is made in the Preferences window, and within a second or two after a change of the file. A font that is not there or is damaged gives the
+All forms display a change at once when it is made in the Preferences form, and within a second or two after a change of the file. A font that is not there or is damaged gives the
 font of the BIOS. The console, `edit`, and the pages of the browser always have that one.
 
 Dates and times are written as in C#:
@@ -90,14 +90,14 @@ extern "C" int ApplicationMain(void)
 | `FileTimeWidth()` | How many characters the longest one of those has, for a column |
 | `UtcOffset(uTime)` | The minutes that the user is ahead of UTC at a time in seconds since 1970, with summer time |
 | `DoubleClickTime()`, `WheelLines()` | The settings of the mouse |
-| `FontName()`, `FontSize()` | The font of all windows. An application with forms uses `Painter::TextFont()` |
+| `FontName()`, `FontSize()` | The font of all forms. An application with forms uses `Painter::TextFont()` |
 | `GetInt(sName, iDefault, iMin, iMax)` | A number, or the default if it is none or outside of the limits |
 | `Get(sName, sDefault)` | The text of any setting, or the default if it is not there or empty |
 
 `PREFERENCES_TEXT_SIZE` (320) has room for a date with a time. An application with forms has the object already: `Application::Prefs()`, which is read again
 when the user changes something. Do not make a global `Preferences` or put one in a global object, because their constructors do not run. Use a pointer.
 
-An application that calls `Save()` tells the others with `Desktop::PreferencesChanged()`: each reads the file again and draws its windows.
+An application that calls `Save()` tells the others with `Desktop::PreferencesChanged()`: each reads the file again and draws its forms.
 
 Use it for a date or time that a person reads. Logs, the history of the browser and the guest book keep `2026-12-20 16:47`, which sorts by itself and does
 not change when the setting does.

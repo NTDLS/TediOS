@@ -65,7 +65,7 @@ The build makes them, they are not in git.
 ## What is missing
 
 - C++. That needs [GCC](GCC.md).
-- The [API](../API/README.md) of TediOS: it is C++, so [the SDK](../Guide/SDK.md) is for `g++`. An application of `tcc` has the C library, and no windows.
+- The [API](../API/README.md) of TediOS: it is C++, so [the SDK](../Guide/SDK.md) is for `g++`. An application of `tcc` has the C library, and no forms.
 - Thread-local variables, `_Thread_local`: a link error. TediOS has none.
 - Assembly in the code with the absolute address of something, like `movl $variable, %eax`: a link error, because processes share the code. `leaq variable(%rip), %rax` works.
 - `-b` and `-bt`, which check memory and list the calls after a crash. They need signals that TediOS does not have.

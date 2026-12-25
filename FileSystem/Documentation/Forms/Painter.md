@@ -13,7 +13,7 @@ class Drawing : public Control {
 protected:
 	virtual void OnPaint(Painter *pPainter)
 	{
-		pPainter->FillRect(0, 0, this->Width(), this->Height(), COLOR_WINDOW);
+		pPainter->FillRect(0, 0, this->Width(), this->Height(), COLOR_CONTENT);
 		pPainter->DrawRect(0, 0, this->Width(), this->Height(), COLOR_BORDER);
 		pPainter->FillCircle(50, 50, 30, RGB(255, 180, 60));
 		pPainter->DrawLine(10, 100, 190, 110, RGB(0, 90, 200));
@@ -109,7 +109,7 @@ Pixels of an [Image](../Libraries/Imaging.md) that are not opaque are blended wi
 | `ICON_NONE` | 0 | | Nothing |
 | `ICON_DIRECTORY` | 1 | 16 | Directory |
 | `ICON_FILE` | 2 | 16 | Document |
-| `ICON_APPLICATION` | 3 | 16 | Window |
+| `ICON_APPLICATION` | 3 | 16 | Form |
 | `ICON_DISK` | 4 | 16 | HardDisk |
 | `ICON_CD` | 5 | 16 | CDROM |
 | `ICON_INFORMATION` | 16 | 32 | Information |
@@ -125,10 +125,10 @@ the directory `System\Icons`, simple ones are drawn instead. `Icons::Get()` has 
 
 | Member | What it does |
 |---|---|
-| `Painter(pPixels, iWidth, iHeight)` | Draws in these pixels. `Form` makes one, with the pixels of its window |
+| `Painter(pPixels, iWidth, iHeight)` | Draws in these pixels. `Form` makes one, with its own pixels |
 | `LoadFont()` | Static: gets the font of the BIOS from the kernel. `Application::Initialize()` does it |
 | `UpdateTextFont()` | Static: reads which font the user chose. `true` if it is another one. `Application::RefreshPrefs()` does it |
-| `SetOrigin(iX, iY)`, `SetClip(rClip)` | Where the control is, and what may change, both in the window |
+| `SetOrigin(iX, iY)`, `SetClip(rClip)` | Where the control is, and what may change, both in the form |
 | `Clip()` | What may change, relative to the control. A control with a lot to draw can skip what is outside of it |
 
 ## Rect
@@ -151,7 +151,7 @@ come from, which has the list of all of them. The ones that are used the most:
 
 | Name | For |
 |---|---|
-| `COLOR_WINDOW`, `COLOR_TEXT` | Behind lists and text boxes, and the text |
+| `COLOR_CONTENT`, `COLOR_TEXT` | Behind lists and text boxes, and the text |
 | `COLOR_FACE` | Behind the controls of a form, also with `COLOR_TEXT` |
 | `COLOR_GRAY_TEXT` | Disabled text, details |
 | `COLOR_BORDER`, `COLOR_LINE` | Lines around controls, and weaker ones |
@@ -159,13 +159,13 @@ come from, which has the list of all of them. The ones that are used the most:
 | `COLOR_SELECT_DIM` | Selected, but something else has the focus. With `COLOR_TEXT` |
 | `COLOR_ERROR` | Text about an error |
 | `COLOR_LINK` | A link |
-| `COLOR_DESKTOP` | 48, 96, 128, behind the windows. The same in all themes |
+| `COLOR_DESKTOP` | 48, 96, 128, behind the forms. The same in all themes |
 | `COLOR_PARENT` | In `Control.h`: the color of the parent, only for `SetBackColor()` and `SetForeColor()` |
 
-They are no colors but names, which the functions of `Painter` look up. To calculate with one, use `Theme::Color(COLOR_WINDOW)`. A text of a fixed color
+They are no colors but names, which the functions of `Painter` look up. To calculate with one, use `Theme::Color(COLOR_CONTENT)`. A text of a fixed color
 needs a fixed color behind it, and the other way around: `COLOR_TEXT` is light in a dark theme.
 
 `UI_ROW_HEIGHT` (18), also in `Theme.h`, is the height of a line in lists.
 
-The window keeps 24 bits for each color, and the kernel converts them to the screen. On a screen of 15 or 16 bits the lowest bits are
+The form keeps 24 bits for each color, and the kernel converts them to the screen. On a screen of 15 or 16 bits the lowest bits are
 dropped.

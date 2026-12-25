@@ -335,7 +335,7 @@ void FileManager::DrawDiskIcon(int iX, int iY, const SYSDISKINFO *pDisk)
 void FileManager::DrawTree(void)
 {
 	const int iRowWidth = this->iTreeWidth - SCROLL_WIDTH;
-	this->Screen.FillRect(0, this->iPaneTop, this->iTreeWidth, this->iPaneBottom - this->iPaneTop, COLOR_WINDOW);
+	this->Screen.FillRect(0, this->iPaneTop, this->iTreeWidth, this->iPaneBottom - this->iPaneTop, COLOR_CONTENT);
 	this->Screen.FillRect(this->iTreeWidth, this->iPaneTop, this->iListX - this->iTreeWidth, this->iPaneBottom - this->iPaneTop, COLOR_FACE);
 
 	for(int iRow = 0; iRow < this->iTreeRows; iRow++)
@@ -392,7 +392,7 @@ void FileManager::DrawTree(void)
 void FileManager::DrawList(void)
 {
 	const int iRowWidth = this->iWidth - SCROLL_WIDTH - this->iListX;
-	this->Screen.FillRect(this->iListX, this->iPaneTop, this->iWidth - this->iListX, this->iPaneBottom - this->iPaneTop, COLOR_WINDOW);
+	this->Screen.FillRect(this->iListX, this->iPaneTop, this->iWidth - this->iListX, this->iPaneBottom - this->iPaneTop, COLOR_CONTENT);
 
 	this->Screen.FillRect(this->iListX, this->iPaneTop, iRowWidth, HEADER_HEIGHT, COLOR_HEADER);
 	this->Screen.FillRect(this->iListX, this->iListRowsTop - 1, iRowWidth, 1, COLOR_BORDER);

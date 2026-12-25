@@ -69,27 +69,27 @@ Every process starts in text mode, and the kernel returns to it when the process
 | 15 | `SYS_GRAPHICS_DRAW` | `(const GRAPHICSIMAGE *pImage)` -> bool, false in text mode or if it does not fit on the screen |
 | 16 | `SYS_GRAPHICS_GETFONT` | `(void *pOut)` -> bool, the font of the BIOS, `GRAPHICS_FONT_BYTES` in size |
 
-### Desktops and windows
+### Desktops and forms
 
-See [Desktop and windows](Desktop.md). A process belongs to the desktop of the process that started it, or joins the one that runs.
+See [Desktop and forms](Desktop.md). A process belongs to the desktop of the process that started it, or joins the one that runs.
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
 | 17 | `SYS_DESKTOP_CREATE` | `(uint uWidth, uint uHeight, uint uColor)` -> bool. Turns the console of this process into a desktop, in a size of `SYS_GRAPHICS_GETMODE`. False if it is on a desktop already. |
 | 18 | `SYS_DESKTOP_GETINFO` | `(SYSDESKTOPINFO *pOut)` -> bool, false if this process is on no desktop. |
-| 19 | `SYS_DESKTOP_LIST` | `(SYSWINDOWINFO *pOut, uint uMaxCount)` -> number of windows on the desktop of this process, from the top down, also those that did not fit. |
-| 20 | `SYS_DESKTOP_SETWORKAREA` | `(int iX, int iY, uint uWidth, uint uHeight)` -> bool. For the owner of the desktop: the part of the screen that maximized windows get, all but the taskbar. |
-| 21 | `SYS_WINDOW_CREATE` | `(const WINDOWCREATE *pIn)` -> the handle of a new window, 0 if it failed. It is hidden. |
-| 22 | `SYS_WINDOW_DESTROY` | `(uint uWindow)` -> bool |
-| 23 | `SYS_WINDOW_SETBOUNDS` | `(uint uWindow, int iX, int iY, uint uWidth, uint uHeight)` -> bool. A new size keeps the pixels at the top left, and it is displayed in that size when it is drawn. |
-| 24 | `SYS_WINDOW_SETSTATE` | `(uint uWindow, uint uState)` -> bool, `WINDOWSTATE_*`. Also for the owner of the desktop. |
-| 25 | `SYS_WINDOW_SETTITLE` | `(uint uWindow, const char *sTitle)` -> bool |
-| 26 | `SYS_WINDOW_ACTIVATE` | `(uint uWindow)` -> bool. To the top of its layer, it gets the keys. For any window of the desktop that this process is on, a minimized one is displayed again. |
-| 27 | `SYS_WINDOW_GETPIXELS` | `(uint uWindow)` -> address of the pixels of the window, `uWidth * uHeight` of 0x00RRGGBB. The kernel uses the same memory. It moves when the window gets a new size. |
-| 28 | `SYS_WINDOW_DRAW` | `(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)` -> bool. Displays a part of the window, after the process has changed its pixels. |
-| 29 | `SYS_WINDOW_WAITEVENT` | `(WINDOWEVENT *pOut, uint uTimeout)` -> bool, false if the time was up or CTRL+C came. For all windows of this process. |
-| 148 | `SYS_DESKTOP_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. For the owner of the desktop: another size of `SYS_GRAPHICS_GETMODE`. The windows stay, and get a `WINDOWEVENT_SCREENSIZE`. False if it could not be set: it keeps the size that it had. |
-| 151 | `SYS_DESKTOP_PREFERENCES` | `()` -> bool, false if this process is on no desktop. Each process with a window on it gets a `WINDOWEVENT_PREFERENCES`. |
+| 19 | `SYS_DESKTOP_LIST` | `(SYSFORMINFO *pOut, uint uMaxCount)` -> number of forms on the desktop of this process, from the top down, also those that did not fit. |
+| 20 | `SYS_DESKTOP_SETWORKAREA` | `(int iX, int iY, uint uWidth, uint uHeight)` -> bool. For the owner of the desktop: the part of the screen that maximized forms get, all but the taskbar. |
+| 21 | `SYS_FORM_CREATE` | `(const FORMCREATE *pIn)` -> the handle of a new form, 0 if it failed. It is hidden. |
+| 22 | `SYS_FORM_DESTROY` | `(uint uForm)` -> bool |
+| 23 | `SYS_FORM_SETBOUNDS` | `(uint uForm, int iX, int iY, uint uWidth, uint uHeight)` -> bool. A new size keeps the pixels at the top left, and it is displayed in that size when it is drawn. |
+| 24 | `SYS_FORM_SETSTATE` | `(uint uForm, uint uState)` -> bool, `FORMSTATE_*`. Also for the owner of the desktop. |
+| 25 | `SYS_FORM_SETTITLE` | `(uint uForm, const char *sTitle)` -> bool |
+| 26 | `SYS_FORM_ACTIVATE` | `(uint uForm)` -> bool. To the top of its layer, it gets the keys. For any form of the desktop that this process is on, a minimized one is displayed again. |
+| 27 | `SYS_FORM_GETPIXELS` | `(uint uForm)` -> address of the pixels of the form, `uWidth * uHeight` of 0x00RRGGBB. The kernel uses the same memory. It moves when the form gets a new size. |
+| 28 | `SYS_FORM_DRAW` | `(uint uForm, uint uX, uint uY, uint uWidth, uint uHeight)` -> bool. Displays a part of the form, after the process has changed its pixels. |
+| 29 | `SYS_FORM_WAITEVENT` | `(FORMEVENT *pOut, uint uTimeout)` -> bool, false if the time was up or CTRL+C came. For all forms of this process. |
+| 148 | `SYS_DESKTOP_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. For the owner of the desktop: another size of `SYS_GRAPHICS_GETMODE`. The forms stay, and get a `FORMEVENT_SCREENSIZE`. False if it could not be set: it keeps the size that it had. |
+| 151 | `SYS_DESKTOP_PREFERENCES` | `()` -> bool, false if this process is on no desktop. Each process with a form on it gets a `FORMEVENT_PREFERENCES`. |
 | 135 | `SYS_DESKTOP_JOIN` | `(bool bJoin)` -> bool, false if no desktop runs. With `bJoin`, a process that is on no desktop gets on the one that runs, else it only looks. |
 
 ### Keyboard
@@ -100,7 +100,7 @@ See [Desktop and windows](Desktop.md). A process belongs to the desktop of the p
 | 31 | `SYS_KBD_GETKEY` | `(KEYPRESS *pOut, bool bWait)` -> bool, false if no key has been pressed and bWait is false |
 | 32 | `SYS_KBD_GETBREAK` | `()` -> bool, CTRL+C has been pressed |
 | 33 | `SYS_KBD_SETBREAK` | `(bool bValue)` -> previous value |
-| 34 | `SYS_KBD_GETSTATE` | `(KEYSTATE *pOut)` -> bool, the keys that are down now. False, and no keys, if another process has the keyboard: its console must be in front, or on a desktop, the active window must be its own. |
+| 34 | `SYS_KBD_GETSTATE` | `(KEYSTATE *pOut)` -> bool, the keys that are down now. False, and no keys, if another process has the keyboard: its console must be in front, or on a desktop, the active form must be its own. |
 
 ### Mouse
 
@@ -110,7 +110,7 @@ Only in graphics mode.
 |---|---|---|
 | 35 | `SYS_MOUSE_SHOWPOINTER` | `(bool bShow)` -> bool, false if there is no mouse. Every process starts without the pointer. |
 | 36 | `SYS_MOUSE_GETEVENT` | `(MOUSEEVENT *pOut)` -> bool, false if nothing has happened. Does not wait. |
-| 37 | `SYS_MOUSE_CAPTURE` | `(bool bCapture)` -> bool. Hides the pointer and keeps it where it is, for `SYS_MOUSE_GETMOTION`. Only for the process that has the keyboard, see `SYS_KBD_GETSTATE`. Ends when another window or console gets it. |
+| 37 | `SYS_MOUSE_CAPTURE` | `(bool bCapture)` -> bool. Hides the pointer and keeps it where it is, for `SYS_MOUSE_GETMOTION`. Only for the process that has the keyboard, see `SYS_KBD_GETSTATE`. Ends when another form or console gets it. |
 | 38 | `SYS_MOUSE_GETMOTION` | `(MOUSEMOTION *pOut)` -> bool, how far the mouse moved since the last time. False when it is not captured (anymore). |
 | 39 | `SYS_INPUT_WAIT` | `()` Waits for a key or a mouse event, which the process can then get without waiting. Also returns when CTRL+C has been pressed, see `SYS_KBD_GETBREAK`. |
 
@@ -211,11 +211,11 @@ A process that displays the console of another one, see [HostedConsole](Desktop.
 | Number | Call | Parameters, result and notes |
 |---|---|---|
 | 96 | `SYS_CONSOLE_START` | `(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions)` -> PROCESSRESULT, like `SYS_PROCESS_START`, but this process is the host of its console. A process on it that uses graphics gets the whole screen until it stops. |
-| 97 | `SYS_CONSOLE_GETINFO` | `(uint uId, SYSCONSOLEINFO *pOut)` -> bool. After this, the next change of the console posts a `WINDOWEVENT_CONSOLE`. False once it was killed, its text is gone then. |
+| 97 | `SYS_CONSOLE_GETINFO` | `(uint uId, SYSCONSOLEINFO *pOut)` -> bool. After this, the next change of the console posts a `FORMEVENT_CONSOLE`. False once it was killed, its text is gone then. |
 | 98 | `SYS_CONSOLE_READ` | `(uint uId, uint uLine, uint uCount, ushort *pOut)` -> bool. Lines as SYSCONSOLEINFO counts them, uWidth characters each: the low byte is the character, the high one its colors. |
 | 99 | `SYS_CONSOLE_SENDKEY` | `(uint uId, const KEYPRESS *pKey)` -> bool, false if it ended or does not read its keys. |
 | 100 | `SYS_CONSOLE_BREAK` | `(uint uId)` -> bool. CTRL+C, for the process that runs on the console now. |
-| 101 | `SYS_CONSOLE_WAIT` | `(uint uId, uint uTimeout)` -> bool. Waits for the next change after `SYS_CONSOLE_GETINFO`, for a process without windows. False if the time was up, or the console is gone. |
+| 101 | `SYS_CONSOLE_WAIT` | `(uint uId, uint uTimeout)` -> bool. Waits for the next change after `SYS_CONSOLE_GETINFO`, for a process without forms. False if the time was up, or the console is gone. |
 
 ### Pipes
 
@@ -351,10 +351,10 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 | Number | Call | Parameters, result and notes |
 |---|---|---|
 | 131 | `SYS_RANDOM_GET` | `(void *pOut, uint uBytes)` random numbers that nobody can guess, for keys. |
-| 132 | `SYS_REBOOT` | `()` At once, without asking the windows. Does not return. |
+| 132 | `SYS_REBOOT` | `()` At once, without asking the forms. Does not return. |
 | 133 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
 | 134 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
-| 183 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every window is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
+| 183 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every form is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
 
 ### Debugging
 
@@ -389,8 +389,8 @@ kernel does with them, and `Source/Common/Elf.h` for the structures.
 | `PROCESS_LIBRARY_LIMIT` | 0x8070000000 | Where they end |
 | `PROCESS_HEAP_ADDRESS` | 0x8080000000 | Where the heap starts |
 | `PROCESS_HEAP_LIMIT` | 0xC000000000 | Where it ends |
-| `PROCESS_WINDOWS_ADDRESS` | 0xC000000000 | Where the pixels of its windows start |
-| `PROCESS_WINDOWS_LIMIT` | 0x10000000000 | Where they end |
+| `PROCESS_FORMS_ADDRESS` | 0xC000000000 | Where the pixels of its forms start |
+| `PROCESS_FORMS_LIMIT` | 0x10000000000 | Where they end |
 | `MEMORY_PAGE_SIZE` | 4096 | |
 | `BINARY_MAX_LIBRARIES` | 32 | Libraries in one process |
 
@@ -413,7 +413,7 @@ They are on the page of the part that uses them:
 | `SystemTime`, `SystemDate` | [Time](Time.md) |
 | `SYSNETINFO`, `SYSNETPEER`, `NET_*` | [Network](Network.md) |
 | `GRAPHICSMODE`, `GRAPHICS_FONT_*` | [Graphics](Graphics.md) |
-| `SYSDESKTOPINFO`, `SYSWINDOWINFO`, `WINDOWEVENT`, `SYSCONSOLEINFO`, `SYSCONSOLESTART`, `WINDOW_*`, `WINDOWSTATE_*` | [Desktop and windows](Desktop.md) |
+| `SYSDESKTOPINFO`, `SYSFORMINFO`, `FORMEVENT`, `SYSCONSOLEINFO`, `SYSCONSOLESTART`, `FORM_*`, `FORMSTATE_*` | [Desktop and forms](Desktop.md) |
 
 Only these are not used by processes, since the API has them inside:
 
@@ -422,5 +422,5 @@ Only these are not used by processes, since the API has them inside:
 | `SYSSCREENINFO` | The text screen: `uWidth`, `uHeight`, `uX`, `uY`, `uAttrib`, and `uPageBytes`, the size of the buffer for `SYS_SCREEN_READ` and `SYS_SCREEN_WRITE` |
 | `SYSCHANNELINFO` | A channel of the disk controller: `uDisks`, `uMaxDisks`, `bPresent` |
 | `GRAPHICSIMAGE` | What to draw: `pPixels`, the image of the whole screen, and the part of it: `uX`, `uY`, `uWidth`, `uHeight` |
-| `WINDOWCREATE` | A new window: `iX`, `iY`, `uWidth`, `uHeight`, `uFlags`, `sTitle` |
+| `FORMCREATE` | A new form: `iX`, `iY`, `uWidth`, `uHeight`, `uFlags`, `sTitle` |
 | `WAITON_WOKEN`, `WAITON_TIMEOUT`, `WAITON_INTERRUPTED` | 0, 1 and 2, the results of `SYS_THREAD_WAITON`. The last one is Ctrl+C, or that the process is exiting |

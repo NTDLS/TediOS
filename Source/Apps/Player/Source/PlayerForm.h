@@ -3,7 +3,7 @@
 #define _PLAYER_PLAYERFORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The window of Player: a tool bar, what is played, and a slider for the place in it. At the end of a file it goes on with the next one of
+    The form of Player: a tool bar, what is played, and a slider for the place in it. At the end of a file it goes on with the next one of
         the directory.
 
     A timer keeps a second of sound in the stream, so nothing else has to wait and a busy moment is not heard.

@@ -194,9 +194,9 @@ bool WebSettings::AddApplication(const char *sUrl, const char *sCommand)
 		printf("applications: there is no application %s for /%s.\n", sApplication, sUrl);
 		return false;
 	}
-	if(IsWindowApplication(pNew->sPath))
+	if(IsFormApplication(pNew->sPath))
 	{
-		printf("applications: %s has a window, so it can not make a page.\n", sApplication);
+		printf("applications: %s has a form, so it can not make a page.\n", sApplication);
 		return false;
 	}
 	while(*sCommand == ' ')

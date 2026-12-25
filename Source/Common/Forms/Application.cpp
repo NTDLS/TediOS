@@ -248,7 +248,7 @@ bool ApplicationLoop::HandleOne(void)
 	}
 	PaintAll();
 
-	WINDOWEVENT Event;
+	FORMEVENT Event;
 	if(!Desktop::WaitEvent(&Event, bEventsFirst ? 0 : TimeToNextTimer()))
 	{
 		gEventsInRow = 0;
@@ -261,8 +261,8 @@ bool ApplicationLoop::HandleOne(void)
 				if(pForm->IsOpen() && pForm->IsActive())
 				{
 					memset(&Event, 0, sizeof(Event));
-					Event.uType = WINDOWEVENT_KEY;
-					Event.uWindow = pForm->Win.Handle();
+					Event.uType = FORMEVENT_KEY;
+					Event.uForm = pForm->Surface.Handle();
 					Event.Key.uKey = KEY_C;
 					Event.Key.uModifiers = KEYMOD_CTRL;
 					Event.Key.cCharacter = 0;
@@ -275,27 +275,27 @@ bool ApplicationLoop::HandleOne(void)
 		return !Keyboard::KillCommand(); //Else the time was up, for a timer.
 	}
 	gEventsInRow++;
-	if(Event.uType == WINDOWEVENT_ACTIVATED)
+	if(Event.uType == FORMEVENT_ACTIVATED)
 	{
 		Application::RefreshPrefs();
 	}
-	if(Event.uType == WINDOWEVENT_PREFERENCES)
+	if(Event.uType == FORMEVENT_PREFERENCES)
 	{
 		Application::RefreshPrefs(true);
 		return true;
 	}
-	if(Event.uType == WINDOWEVENT_DESKTOP)
+	if(Event.uType == FORMEVENT_DESKTOP)
 	{
 		for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
 		{
 			if(pForm->IsOpen())
 			{
-				pForm->OnDesktopChanged(Event.uWindow);
+				pForm->OnDesktopChanged(Event.uForm);
 			}
 		}
 		return true;
 	}
-	if(Event.uType == WINDOWEVENT_MENUKEY)
+	if(Event.uType == FORMEVENT_MENUKEY)
 	{
 		for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
 		{
@@ -306,7 +306,7 @@ bool ApplicationLoop::HandleOne(void)
 		}
 		return true;
 	}
-	if(Event.uType == WINDOWEVENT_CONSOLE)
+	if(Event.uType == FORMEVENT_CONSOLE)
 	{
 		for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
 		{
@@ -318,7 +318,7 @@ bool ApplicationLoop::HandleOne(void)
 		return true;
 	}
 	SYSDESKTOPINFO Info;
-	if(Event.uType == WINDOWEVENT_SCREENSIZE && Desktop::GetInfo(&Info))
+	if(Event.uType == FORMEVENT_SCREENSIZE && Desktop::GetInfo(&Info))
 	{
 		gDesktopWidth = Info.uWidth;
 		gDesktopHeight = Info.uHeight;
@@ -326,7 +326,7 @@ bool ApplicationLoop::HandleOne(void)
 	}
 	for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
 	{
-		if(pForm->IsOpen() && pForm->Win.Handle() == Event.uWindow)
+		if(pForm->IsOpen() && pForm->Surface.Handle() == Event.uForm)
 		{
 			pForm->HandleEvent(&Event);
 			break;
@@ -368,10 +368,10 @@ void ApplicationLoop::RemoveForm(Form *pForm)
 	}
 }
 
-//Down and to the right of the last one, also of other applications: by the number of windows on the desktop.
+//Down and to the right of the last one, also of other applications: by the number of forms on the desktop.
 void ApplicationLoop::NextPlace(int *pX, int *pY)
 {
-	SYSWINDOWINFO Info;
+	SYSFORMINFO Info;
 	const uint uPlace = Desktop::List(&Info, 1);
 	*pX = 40 + (uPlace % 8) * 30;
 	*pY = 30 + (uPlace % 8) * 30;
@@ -453,7 +453,7 @@ void ApplicationLoop::RunTimers(void)
 		{
 			break;
 		}
-		pDue->uRound = gTimerRound; //Each timer once in a call, so that one with an interval of 0 is not again before the windows are painted.
+		pDue->uRound = gTimerRound; //Each timer once in a call, so that one with an interval of 0 is not again before the forms are painted.
 		pDue->uDue = uNow + pDue->uInterval;
 		pDue->Tick.Raise(pDue);
 	}

@@ -48,7 +48,7 @@ class Display : public Control {
 protected:
 	virtual void OnPaint(Painter *pPainter)
 	{
-		pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_WINDOW);
+		pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_CONTENT);
 		pPainter->DrawRect(0, 0, this->iWidth, this->iHeight, COLOR_BORDER);
 		pPainter->DrawTextAligned(Rect(8, 0, this->iWidth - 16, this->iHeight), this->Text(), COLOR_TEXT, TEXTALIGN_RIGHT);
 	}
