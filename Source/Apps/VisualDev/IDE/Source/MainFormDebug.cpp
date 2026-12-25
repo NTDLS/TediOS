@@ -250,6 +250,22 @@ void MainForm::ShowBreakpoints(Document *pDocument)
 	}
 }
 
+//The file has another name now.
+void MainForm::MoveBreakpoints(const String &From, const String &To)
+{
+	List<uint> Lines;
+	for(uint uBreakpoint = 0; uBreakpoint < this->Target.BreakpointCount(); uBreakpoint++)
+	{
+		const BREAKPOINT &Breakpoint = this->Target.BreakpointAt(uBreakpoint);
+		if(Breakpoint.Path.IsSameName(From.Text()))
+		{
+			Lines.Add(Breakpoint.uLine);
+		}
+	}
+	this->Target.SetBreakpoints(From.Text(), List<uint>());
+	this->Target.SetBreakpoints(To.Text(), Lines);
+}
+
 void MainForm::ToggleBreakpoint(int iLine)
 {
 	Document *pDocument = this->Current();

@@ -484,6 +484,7 @@ void MainForm::OnRenameItem(Component *pSender)
 		}
 		pFolder->Name = sName;
 		(void)this->SaveProject();
+		this->Pane.SelectFolder(uFolder);
 		return;
 	}
 
@@ -495,23 +496,23 @@ void MainForm::OnRenameItem(Component *pSender)
 		this->ShowError(To + " is not possible: it exists already, or it is in another directory.");
 		return;
 	}
-	//The tab closes and opens again, with the new name.
-	const int iTab = this->IndexOfPath(From);
-	if(iTab >= 0 && !this->CloseDocument(iTab))
-	{
-		return;
-	}
 	if(!FileSystem::Rename(From.Text(), To.Text()))
 	{
 		this->ShowError(From + " could not be renamed: " + FileSystem::LastErrorText() + ".");
 		return;
 	}
-	pFolder->Files[uFile] = this->Work.RelativePath(To);
-	(void)this->SaveProject();
+	//Its tab stays as it is, with what was not saved.
+	const int iTab = this->IndexOfPath(From);
 	if(iTab >= 0)
 	{
-		(void)this->OpenDocument(To);
+		this->ReadBreakpoints(this->Documents[iTab]);
+		this->Documents[iTab]->SetPath(To);
+		this->ShowTabText(iTab);
 	}
+	this->MoveBreakpoints(From, To);
+	pFolder->Files[uFile] = this->Work.RelativePath(To);
+	(void)this->SaveProject();
+	this->Pane.SelectFile(uFolder, uFile);
 }
 
 //Only from the project: the files stay on the disk.
@@ -520,6 +521,8 @@ void MainForm::OnRemoveItem(Component *pSender)
 	uint uFolder;
 	uint uFile;
 	const PROJECTITEM eItem = this->Pane.Selected(&uFolder, &uFile);
+	uint uNext = 0;
+	const bool bNext = this->Pane.FileNextTo(&uNext);
 	if(eItem == ITEM_FILE)
 	{
 		this->Work.RemoveFile(uFolder, uFile);
@@ -537,6 +540,15 @@ void MainForm::OnRemoveItem(Component *pSender)
 		return;
 	}
 	(void)this->SaveProject();
+	//What was next to it, so that Del can go on.
+	if(bNext)
+	{
+		this->Pane.SelectFile(uFolder, (uNext > uFile) ? uNext - 1 : uNext);
+	}
+	else if(this->Work.Folders.Count())
+	{
+		this->Pane.SelectFolder((uFolder < this->Work.Folders.Count()) ? uFolder : this->Work.Folders.Count() - 1);
+	}
 }
 
 //A file can be dragged to another folder.

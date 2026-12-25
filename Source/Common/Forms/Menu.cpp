@@ -454,9 +454,8 @@ ContextMenu::ContextMenu(void)
 
 ContextMenu::~ContextMenu(void)
 {
-	this->Close();
-	delete this->pPopup;
 	this->Clear();
+	delete this->pPopup;
 }
 
 MenuItem *ContextMenu::Add(const char *sText)
@@ -506,7 +505,7 @@ void ContextMenu::OpenSubMenu(MenuItem *pItem, bool bSelectFirst)
 		return;
 	}
 	pSub->Opening.Raise(pSub);
-	if(!pSub->pFirst)
+	if(!pSub->pFirst || !this->pPopup->IsOpen())
 	{
 		return;
 	}
@@ -578,7 +577,15 @@ void ContextMenu::AddSeparator(void)
 
 void ContextMenu::Clear(void)
 {
-	this->Close();
+	//Close() of a submenu closes the whole menu. That has to stay open, because the application fills a submenu when it opens.
+	if(!this->pParentMenu)
+	{
+		this->Close();
+	}
+	else if(this->pParentMenu->pOpenSub == this)
+	{
+		this->pParentMenu->CloseSubMenu();
+	}
 	while(this->pFirst)
 	{
 		MenuItem *pItem = this->pFirst;

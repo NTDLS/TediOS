@@ -189,6 +189,7 @@ private:
 	void ShowPlace(void);
 	void ReadBreakpoints(Document *pDocument);
 	void ShowBreakpoints(Document *pDocument);
+	void MoveBreakpoints(const String &From, const String &To);
 	void ToggleBreakpoint(int iLine);
 	void OnFrameChosen(Component *pSender);
 	void OnMarkClicked(Component *pSender);
