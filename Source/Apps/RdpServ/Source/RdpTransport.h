@@ -22,6 +22,12 @@
 #define RDP_SERVER_USER		1002
 #define RDP_SHARE			0x000103EA	//The number of the one session that a connection has.
 
+//The channels of the client have messages in pieces, each with a header of its own: "Channel PDU Header".
+#define PIECE_FIRST			0x0001
+#define PIECE_LAST			0x0002
+#define PIECE_SHOW			0x0010	//For a client that wants to see the pieces.
+#define PIECE_COMPRESSED	0x00200000
+
 //What Receive() returns.
 #define RDP_NOTHING			0		//The time is up.
 #define RDP_PACKET			1		//A message of T.125.
@@ -46,6 +52,7 @@ public:
 	static void End(RdpWriter *pWriter);
 	static void BeginData(RdpWriter *pWriter, uint uChannel);	//With data for a channel.
 	static void EndData(RdpWriter *pWriter);
+	static void BeginPiece(RdpWriter *pWriter, uint uChannel, uint uTotal, uint uFlags);	//The same, for the channels of the client.
 
 	uint Protocols(void) const { return this->uProtocols; }		//What the client asked for: it wants to hear that again.
 	const char *Error(void) const { return this->sError; }		//"" if the client just went away.

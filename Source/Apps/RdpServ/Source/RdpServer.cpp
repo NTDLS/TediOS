@@ -98,13 +98,14 @@ void RdpServer::StartDesktop(void)
 	ShowProcess(this->uDesktopId); //It can only become a desktop in front.
 }
 
-bool RdpServer::LoggedIn(RdpSession *pSession)
+bool RdpServer::LoggedIn(RdpSession *pSession, uint uWidth, uint uHeight)
 {
 	MutexGuard Guard(&this->ActiveLock);
 	if(!RemoteScreen::Start())
 	{
 		return false;
 	}
+	RemoteScreen::SetSize(uWidth, uHeight); //Before there is a desktop, so that it starts with it.
 	this->StartDesktop();
 	if(this->pActive)
 	{
@@ -112,6 +113,15 @@ bool RdpServer::LoggedIn(RdpSession *pSession)
 	}
 	this->pActive = pSession;
 	return true;
+}
+
+void RdpServer::SetScreenSize(const RdpSession *pSession, uint uWidth, uint uHeight)
+{
+	MutexGuard Guard(&this->ActiveLock);
+	if(this->pActive == pSession)
+	{
+		RemoteScreen::SetSize(uWidth, uHeight);
+	}
 }
 
 bool RdpServer::ReadScreen(const RdpSession *pSession, SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText)

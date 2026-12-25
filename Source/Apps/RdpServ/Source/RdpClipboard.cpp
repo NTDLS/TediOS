@@ -28,11 +28,6 @@
 #define CLIPBOARD_VERSION		2
 #define CLIPBOARD_LONG_NAMES	0x0002
 
-//Each piece of a message has its own header, "Channel PDU Header".
-#define PIECE_FIRST				0x0001
-#define PIECE_LAST				0x0002
-#define PIECE_SHOW				0x0010
-#define PIECE_COMPRESSED		0x00200000
 #define PIECE_SIZE				1600
 #define PIECE_ROOM				(PIECE_SIZE + 64)	//With all headers.
 
@@ -202,14 +197,6 @@ bool RdpClipboard::Update(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//One piece of a message, after its header.
-static void BeginPiece(RdpWriter *pWriter, uint uChannel, uint uTotal, uint uFlags)
-{
-	RdpTransport::BeginData(pWriter, uChannel);
-	pWriter->Dword(uTotal);
-	pWriter->Dword(uFlags);
-}
-
 bool RdpClipboard::SendWaiting(void)
 {
 	for(uint uMessage = 0; uMessage < this->uWaiting; uMessage++)
@@ -217,7 +204,7 @@ bool RdpClipboard::SendWaiting(void)
 		byte Packet[CLIPBOARD_SMALL + 64];
 		RdpWriter Writer(Packet, sizeof(Packet));
 		const SMALLMESSAGE *pMessage = &this->Waiting[uMessage];
-		BeginPiece(&Writer, this->uChannel, pMessage->uBytes, PIECE_FIRST | PIECE_LAST | (this->bShow ? PIECE_SHOW : 0));
+		RdpTransport::BeginPiece(&Writer, this->uChannel, pMessage->uBytes, PIECE_FIRST | PIECE_LAST | (this->bShow ? PIECE_SHOW : 0));
 		Writer.Bytes(pMessage->Data, pMessage->uBytes);
 		RdpTransport::EndData(&Writer);
 		if(!this->pTransport->Send(&Writer))
@@ -337,7 +324,7 @@ bool RdpClipboard::SendText(void)
 		const uint uUnits = (this->uUnitsLeft < uRoom) ? this->uUnitsLeft : uRoom;
 		const uint uStart = Writer.Length();
 		RdpWriter Piece(this->pPacket + uStart, PACKET_BUFFER - uStart);
-		BeginPiece(&Piece, this->uChannel, this->uTextTotal, (bFirst ? PIECE_FIRST : 0) | ((uUnits == this->uUnitsLeft) ? PIECE_LAST : 0)
+		RdpTransport::BeginPiece(&Piece, this->uChannel, this->uTextTotal, (bFirst ? PIECE_FIRST : 0) | ((uUnits == this->uUnitsLeft) ? PIECE_LAST : 0)
 			| (this->bShow ? PIECE_SHOW : 0));
 		if(bFirst)
 		{

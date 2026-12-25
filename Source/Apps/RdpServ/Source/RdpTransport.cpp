@@ -250,6 +250,13 @@ void RdpTransport::BeginData(RdpWriter *pWriter, uint uChannel)
 	pWriter->BigWord(0);	//The length of the rest, by EndData().
 }
 
+void RdpTransport::BeginPiece(RdpWriter *pWriter, uint uChannel, uint uTotal, uint uFlags)
+{
+	BeginData(pWriter, uChannel);
+	pWriter->Dword(uTotal);
+	pWriter->Dword(uFlags);
+}
+
 void RdpTransport::EndData(RdpWriter *pWriter)
 {
 	const uint uStart = DATA_HEADER + 8;

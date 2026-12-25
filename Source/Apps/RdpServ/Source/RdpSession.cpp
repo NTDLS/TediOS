@@ -10,6 +10,7 @@
 #include "../../../Common/STDLib.H"
 #include "../../../Common/sprintf.H"
 #include "../../../Common/TweetNaCl/NaCl.h"
+#include "PlanarCodec.h"
 #include "RdpServer.h"
 #include "RdpSession.h"
 
@@ -20,6 +21,9 @@
 #define SCREEN_TIME			10		//The same, while somebody is logged in: how old the picture can be.
 #define INPUT_TIME			500		//That nobody takes the keys, until they push others out.
 #define SEND_AT_ONCE		(512 * 1024)	//Bytes of the picture, then the keys and the mouse get their turn.
+#define TILES_AT_ONCE		100		//The same: compressing them takes time too.
+#define TOO_LARGE_TIME		500		//That the screen is larger than the window, until the picture is too: a desktop could be starting.
+#define FOLLOW_TIME			100		//Between two sizes of the desktop, while somebody drags the window.
 #define PACKETS_AT_ONCE		INPUT_EVENTS	//From the client, then the picture gets its turn.
 #define STUCK_TIME			5000
 #define PICTURE_BUFFER		65536
@@ -54,12 +58,17 @@
 #define CONTROL_COOPERATE	4
 
 #define UPDATE_BITMAP		1
+#define PICTURE_COMPRESSED	0x0401	//"BITMAP_COMPRESSION", without a header of its own.
+#define UPDATE_COMPRESSED	0x80	//All of the update, by a BulkCompressor.
 #define UPDATE_NO_POINTER	5
 #define UPDATE_POINTER		6
 #define POINTER_SYSTEM		1
 #define POINTER_DEFAULT		0x7F00
 #define CAPABILITY_GENERAL	1
 #define GENERAL_FAST		0x0001
+#define GENERAL_NO_HEADER	0x0400
+#define CAPABILITY_BITMAP	2
+#define BITMAP_NO_ALPHA		0x08
 
 //Why a connection ends, "errorInfo". Remote Desktop has a sentence for each.
 #define REASON_STOPPED		1		//Somebody ended it on this side.
@@ -69,7 +78,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-RdpSession::RdpSession(void) : Clip(&this->Transport)
+RdpSession::RdpSession(void) : Clip(&this->Transport), WindowSize(&this->Transport)
 {
 	this->pServer = NULL;
 	this->uIp = 0;
@@ -78,9 +87,18 @@ RdpSession::RdpSession(void) : Clip(&this->Transport)
 	this->pFont = NULL;
 	this->pLargeFont = NULL;
 	this->pPacket = (byte *)malloc(PICTURE_BUFFER);
+	this->pTile = (byte *)malloc(TILE_ROOM);
+	this->pPlanar = (byte *)malloc(TILE_ROOM);
+	this->pBulk = (byte *)malloc(TILE_ROOM);
 	this->bFastPicture = false;
+	this->bNoHeader = false;
+	this->bNoAlpha = false;
+	this->uWantedWidth = 0;
+	this->uWantedHeight = 0;
+	this->uFollowedAt = 0;
+	this->bTooLarge = false;
+	this->uTooLargeAt = 0;
 	this->pText = (ushort *)malloc(SCREEN_TEXT_BYTES);
-	this->bTextMode = false;
 	this->bReady = false;
 	this->bPointer = true;
 	this->bMore = false;
@@ -100,6 +118,9 @@ RdpSession::~RdpSession(void)
 {
 	WipeBytes(&this->Client, sizeof(this->Client));
 	free(this->pPacket);
+	free(this->pTile);
+	free(this->pPlanar);
+	free(this->pBulk);
 	free(this->pText);
 }
 
@@ -159,7 +180,7 @@ void RdpSession::Run(void)
 	this->pFont = this->pServer->TextFont();
 	this->pLargeFont = this->pServer->LargeFont();
 	const uint uTime = this->pServer->Settings()->uLoginTime;
-	if(!this->pPacket || !this->pText || !this->Transport.Open(this->pServer->Certificate(), uTime)
+	if(!this->pPacket || !this->pTile || !this->pPlanar || !this->pBulk || !this->pText || !this->Transport.Open(this->pServer->Certificate(), uTime)
 		|| !RdpHandshake::Run(&this->Transport, &this->Client, uTime, &sWhy)
 		|| !this->Picture.Create(this->Client.uWidth, this->Client.uHeight)
 		|| !RdpHandshake::SendCapabilities(&this->Transport, &this->Client))
@@ -269,6 +290,10 @@ bool RdpSession::HandlePacket(uint uKind, RdpReader *pIn, byte uFirst)
 	{
 		this->Clip.Receive(&Data);
 	}
+	if(uChannel == this->Client.uDynamic && this->bLoggedIn)
+	{
+		return this->WindowSize.Receive(&Data);
+	}
 	if(uChannel != RDP_CHANNEL)
 	{
 		return true;
@@ -300,7 +325,14 @@ void RdpSession::ReadAnswer(RdpReader *pIn)
 		if(uNumber == CAPABILITY_GENERAL)
 		{
 			Set.Skip(10);
-			this->bFastPicture = (Set.Word() & GENERAL_FAST) != 0;
+			const uint uExtra = Set.Word();
+			this->bFastPicture = (uExtra & GENERAL_FAST) != 0;
+			this->bNoHeader = (uExtra & GENERAL_NO_HEADER) != 0;
+		}
+		else if(uNumber == CAPABILITY_BITMAP)
+		{
+			Set.Skip(19);
+			this->bNoAlpha = (Set.Byte() & BITMAP_NO_ALPHA) != 0;
 		}
 	}
 }
@@ -402,7 +434,10 @@ bool RdpSession::TryPassword(const char *sPassword)
 		this->Login.SetMessage("That password is wrong.", true);
 		return false;
 	}
-	if(!this->pServer->LoggedIn(this))
+	const bool bFollow = this->pServer->Settings()->bFollowWindow;
+	this->uWantedWidth = bFollow ? this->Client.uWidth : 0;
+	this->uWantedHeight = bFollow ? this->Client.uHeight : 0;
+	if(!this->pServer->LoggedIn(this, this->uWantedWidth, this->uWantedHeight))
 	{
 		this->Log("can not see the screen: another application has it");
 		this->Login.SetMessage("Another application has the screen.", true);
@@ -412,6 +447,10 @@ bool RdpSession::TryPassword(const char *sPassword)
 	if(this->Client.uClipboard && this->pServer->Settings()->bClipboard)
 	{
 		(void)this->Clip.Start(this->Client.uClipboard, this->Client.bShowClipboard);
+	}
+	if(this->Client.uDynamic && bFollow)
+	{
+		(void)this->WindowSize.Start(this->Client.uDynamic, this->Client.bShowDynamic); //If the client has gone, the next message fails too.
 	}
 	this->Input.RepeatLocks();
 	this->Log("logged in");
@@ -461,6 +500,11 @@ void RdpSession::SendInput(void)
 			{
 				return;
 			}
+			if(this->Pending.Input.uType == SCREENINPUT_MOUSE)
+			{
+				this->Pending.Input.iX -= this->View.Left();
+				this->Pending.Input.iY -= this->View.Top();
+			}
 			this->bPending = true;
 			this->uPendingSince = GetTickCount();
 		}
@@ -472,33 +516,69 @@ void RdpSession::SendInput(void)
 	}
 }
 
+//Gives the desktop the size of the window of the client, if that has changed.
+void RdpSession::FollowWindow(void)
+{
+	const uint uNow = GetTickCount();
+	if(!this->WindowSize.HasSize() || uNow - this->uFollowedAt < FOLLOW_TIME)
+	{
+		return;
+	}
+	uint uWidth, uHeight;
+	this->WindowSize.TakeSize(&uWidth, &uHeight);
+	if(uWidth == this->uWantedWidth && uHeight == this->uWantedHeight)
+	{
+		return; //Somebody can have set another size in the preferences since then.
+	}
+	this->uFollowedAt = uNow;
+	this->uWantedWidth = uWidth;
+	this->uWantedHeight = uHeight;
+	this->pServer->SetScreenSize(this, uWidth, uHeight);
+}
+
 //What the screen of the system displays now. False if it is not for this client any more.
 bool RdpSession::UpdateScreen(void)
 {
 	SYSSCREENSTATE State;
-	if(!this->pServer->ReadScreen(this, &State, this->Picture.Pixels(), this->Picture.Width(), this->Picture.Height(), this->pText))
+	this->FollowWindow();
+	for(;;)
 	{
-		return false;
+		if(!this->pServer->ReadScreen(this, &State, this->View.Pixels(), this->View.Width(), this->View.Height(), this->pText))
+		{
+			return false;
+		}
+		if(State.bText || (State.uWidth == this->View.Width() && State.uHeight == this->View.Height()))
+		{
+			break;
+		}
+		if(!this->View.Create(State.uWidth, State.uHeight))
+		{
+			return false;
+		}
 	}
+
+	//The picture keeps the size of the window, unless the screen is larger.
 	const uint uWidth = State.bText ? State.uWidth * TEXT_CELL_WIDTH : State.uWidth;
 	const uint uHeight = State.bText ? State.uHeight * TEXT_CELL_HEIGHT : State.uHeight;
-	const bool bSameSize = uWidth == (uint)this->Picture.Width() && uHeight == (uint)this->Picture.Height();
-	if(!bSameSize || State.bText != this->bTextMode)
+	const bool bFits = uWidth <= this->uWantedWidth && uHeight <= this->uWantedHeight;
+	if(!bFits && !this->bTooLarge)
 	{
-		this->bTextMode = State.bText;
-		this->Text.Reset();
+		this->uTooLargeAt = GetTickCount();
 	}
-	if(!bSameSize)
+	this->bTooLarge = !bFits;
+	if(!bFits && this->uWantedWidth && GetTickCount() - this->uTooLargeAt < TOO_LARGE_TIME)
 	{
-		return this->Resize(uWidth, uHeight); //The picture comes when the client has agreed.
+		this->View.DrawAll(); //Later, what has changed now counts too.
+		return true;
 	}
-	if(State.bText)
+	const uint uPictureWidth = bFits ? this->uWantedWidth : uWidth;
+	const uint uPictureHeight = bFits ? this->uWantedHeight : uHeight;
+	if(uPictureWidth != (uint)this->Picture.Width() || uPictureHeight != (uint)this->Picture.Height())
 	{
-		this->Text.Draw(&this->Picture, &State, this->pText);
+		this->View.DrawAll();
+		return this->Resize(uPictureWidth, uPictureHeight); //The picture comes when the client has agreed.
 	}
-	else{
-		this->Picture.TilesChanged(State.uTiles);
-	}
+	this->View.Draw(&this->Picture, &State, this->pText);
 	const bool bShow = State.bText || State.bPointer;
 	return bShow == this->bPointer || this->SendPointer(bShow);
 }
@@ -530,6 +610,7 @@ bool RdpSession::Resize(uint uWidth, uint uHeight)
 	this->bReady = false;
 	this->bPointer = true;
 	this->bMore = false;
+	this->Bulk.Forget();
 	this->Client.uWidth = uWidth;
 	this->Client.uHeight = uHeight;
 	return this->Picture.Create(uWidth, uHeight) && this->Transport.Send(&Writer) && RdpHandshake::SendCapabilities(&this->Transport, &this->Client);
@@ -603,23 +684,47 @@ void RdpSession::Goodbye(uint uReason)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The pixels of one tile as a "Bitmap Update", with the lowest row first. Not compressed.
-static void WriteTile(RdpWriter *pWriter, const Surface *pSurface, int iX, int iY, uint uBits)
+//Without what is outside of the picture.
+static int TileWidth(const Surface *pSurface, int iX)
 {
-	const int iWidth = (pSurface->Width() - iX < TILE_WIDTH) ? pSurface->Width() - iX : TILE_WIDTH;
-	const int iHeight = (pSurface->Height() - iY < TILE_HEIGHT) ? pSurface->Height() - iY : TILE_HEIGHT;
-	const int iPadded = (iWidth + 3) & ~3;
+	return (pSurface->Width() - iX < TILE_WIDTH) ? pSurface->Width() - iX : TILE_WIDTH;
+}
+
+static int TileHeight(const Surface *pSurface, int iY)
+{
+	return (pSurface->Height() - iY < TILE_HEIGHT) ? pSurface->Height() - iY : TILE_HEIGHT;
+}
+
+static int PaddedWidth(int iWidth)
+{
+	return (iWidth + 3) & ~3;
+}
+
+//A "Bitmap Update" with one tile, without its uBytes of pixels.
+static void WriteTileHeader(RdpWriter *pWriter, const Surface *pSurface, int iX, int iY, uint uBits, uint uFlags, uint uBytes)
+{
+	const int iWidth = TileWidth(pSurface, iX);
+	const int iHeight = TileHeight(pSurface, iY);
 	pWriter->Word(UPDATE_BITMAP);
 	pWriter->Word(1);
 	pWriter->Word(iX);
 	pWriter->Word(iY);
 	pWriter->Word(iX + iWidth - 1);
 	pWriter->Word(iY + iHeight - 1);
-	pWriter->Word(iPadded);
+	pWriter->Word(PaddedWidth(iWidth));
 	pWriter->Word(iHeight);
 	pWriter->Word(uBits);
-	pWriter->Word(0);
-	pWriter->Word(iPadded * iHeight * uBits / 8);
+	pWriter->Word(uFlags);
+	pWriter->Word(uBytes);
+}
+
+//Its pixels as they are, with the lowest row first.
+static void WriteTile(RdpWriter *pWriter, const Surface *pSurface, int iX, int iY, uint uBits)
+{
+	const int iWidth = TileWidth(pSurface, iX);
+	const int iHeight = TileHeight(pSurface, iY);
+	const int iPadded = PaddedWidth(iWidth);
+	WriteTileHeader(pWriter, pSurface, iX, iY, uBits, 0, iPadded * iHeight * uBits / 8);
 	for(int iRow = iHeight - 1; iRow >= 0; iRow--)
 	{
 		const uint *pRow = pSurface->Row(iY + iRow) + iX;
@@ -647,11 +752,59 @@ static void WriteTile(RdpWriter *pWriter, const Surface *pSurface, int iX, int i
 	}
 }
 
+/*
+    There are two ways to make it smaller. A BulkCompressor alone is best for windows and text, of which it finds most in the tiles before. When a
+        PlanarCodec makes it smaller than that, like for photos, the BulkCompressor gets what that one made.
+*/
+void RdpSession::PutTile(RdpWriter *pWriter, int iX, int iY)
+{
+	const uint uBits = this->Client.uBits;
+	RdpWriter Tile(this->pTile, TILE_ROOM);
+	WriteTile(&Tile, &this->Picture, iX, iY, uBits);
+
+	const uint uHeader = 22;
+	const int iWidth = TileWidth(&this->Picture, iX);
+	const int iHeight = TileHeight(&this->Picture, iY);
+	RdpWriter Planar(this->pPlanar, TILE_ROOM);
+	uint uPlanar = 0;
+	if(uBits == 32 && this->bNoHeader)
+	{
+		uPlanar = PlanarCodec::Compress(this->Picture.Row(iY) + iX, this->Picture.Width(), iWidth, iHeight, PaddedWidth(iWidth), !this->bNoAlpha,
+			this->pPlanar + uHeader, Tile.Length() - uHeader - 1);
+	}
+	if(uPlanar)
+	{
+		WriteTileHeader(&Planar, &this->Picture, iX, iY, uBits, PICTURE_COMPRESSED, uPlanar);
+		Planar.Skip(uPlanar);
+	}
+	const RdpWriter *pBest = uPlanar ? &Planar : &Tile;
+
+	//A fast packet: its length, and then the kind of update with its length.
+	uint uFlags = 0;
+	uint uBulk = 0;
+	if(this->Client.bBulk)
+	{
+		uBulk = this->Bulk.Compress(Tile.Data(), Tile.Length(), this->pBulk, pBest->Length(), &uFlags);
+		uBulk = (uBulk || !uPlanar) ? uBulk : this->Bulk.Compress(Planar.Data(), Planar.Length(), this->pBulk, TILE_ROOM, &uFlags);
+	}
+	const uint uBytes = uBulk ? uBulk : pBest->Length();
+	pWriter->Byte(0);
+	pWriter->BigWord(0x8000 | (6 + (uBulk ? 1 : 0) + uBytes));
+	pWriter->Byte(UPDATE_BITMAP | (uBulk ? UPDATE_COMPRESSED : 0));
+	if(uBulk)
+	{
+		pWriter->Byte(uFlags);
+	}
+	pWriter->Word(uBytes);
+	pWriter->Bytes(uBulk ? this->pBulk : pBest->Data(), uBytes);
+}
+
 //The tiles that have changed, several packets at once. Not too many of them, so that keys and the mouse do not wait, but for bAll.
 bool RdpSession::SendPicture(bool bAll)
 {
 	int iX, iY;
 	uint uSent = 0;
+	uint uTiles = 0;
 	this->bMore = false;
 	if(this->bHidden)
 	{
@@ -660,17 +813,18 @@ bool RdpSession::SendPicture(bool bAll)
 	RdpWriter Writer(this->pPacket, PICTURE_BUFFER);
 	while(this->Picture.NextTile(&iX, &iY))
 	{
-		uSent += TILE_WIDTH * TILE_HEIGHT * this->Client.uBits / 8;
+		uTiles++;
 		if(!this->bFastPicture)
 		{
 			RdpWriter Slow(this->pPacket, PICTURE_BUFFER);
 			this->BeginShare(&Slow, DATA_UPDATE);
 			WriteTile(&Slow, &this->Picture, iX, iY, this->Client.uBits);
+			uSent += Slow.Length();
 			if(!this->SendShare(&Slow))
 			{
 				return false;
 			}
-			if(!bAll && uSent >= SEND_AT_ONCE)
+			if(!bAll && (uSent >= SEND_AT_ONCE || uTiles >= TILES_AT_ONCE))
 			{
 				this->bMore = true;
 				break;
@@ -678,15 +832,9 @@ bool RdpSession::SendPicture(bool bAll)
 			continue;
 		}
 
-		//A fast packet: its length, and then the kind of update with its length.
 		const uint uStart = Writer.Length();
-		Writer.Byte(0);
-		Writer.BigWord(0);
-		Writer.Byte(UPDATE_BITMAP);
-		Writer.Word(0);
-		WriteTile(&Writer, &this->Picture, iX, iY, this->Client.uBits);
-		Writer.SetBigWord(uStart + 1, 0x8000 | (Writer.Length() - uStart));
-		Writer.SetWord(uStart + 4, Writer.Length() - uStart - 6);
+		this->PutTile(&Writer, iX, iY);
+		uSent += Writer.Length() - uStart;
 		if(Writer.Length() > FULL_ENOUGH)
 		{
 			if(!this->Transport.Send(&Writer))
@@ -695,7 +843,7 @@ bool RdpSession::SendPicture(bool bAll)
 			}
 			Writer = RdpWriter(this->pPacket, PICTURE_BUFFER);
 		}
-		if(!bAll && uSent >= SEND_AT_ONCE)
+		if(!bAll && (uSent >= SEND_AT_ONCE || uTiles >= TILES_AT_ONCE))
 		{
 			this->bMore = true;
 			break;

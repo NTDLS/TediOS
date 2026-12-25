@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			52
+#define SYSCALL_VERSION			53
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -334,7 +334,10 @@ enum SYSCALLNUMBER {
 								//	them, and pText SCREEN_TEXT_BYTES.
 	SYS_REMOTE_INPUT,			//(const SCREENINPUT *pIn, bool bForce) -> bool, false if there is no room for more keys, but not with bForce.
 
-	SYS_CLIPBOARD_GETCHANGES	//() -> a number that is another one after each SYS_CLIPBOARD_SET, never 0.
+	SYS_CLIPBOARD_GETCHANGES,	//() -> a number that is another one after each SYS_CLIPBOARD_SET, never 0.
+
+	SYS_REMOTE_SETSIZE			//(uint uWidth, uint uHeight) -> bool. The desktop in front gets this size, from SCREEN_MIN_SIZE to SCREEN_MAX_SIZE,
+								//	also when SYS_GRAPHICS_GETMODE does not have it. 0 and 0, or the end of the process, gives it back its own.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -738,6 +741,7 @@ typedef struct _tag_Window_Event {
 //The screen for another system:
 
 #define SCREEN_MAX_SIZE			4096	//Width and height, in pixels.
+#define SCREEN_MIN_SIZE			200		//The least that SYS_REMOTE_SETSIZE takes.
 #define SCREEN_TILE_WIDTH		64
 #define SCREEN_TILE_HEIGHT		60
 #define SCREEN_TILE_WORDS		138		//A bit for each tile of the largest screen: 64 * 69.

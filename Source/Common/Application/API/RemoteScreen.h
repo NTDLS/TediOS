@@ -24,6 +24,10 @@ namespace RemoteScreen {
 	//False if the screen can not be read, without memory or without Start().
 	bool Read(SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText);
 
+	//The desktop in front gets this size, from SCREEN_MIN_SIZE to SCREEN_MAX_SIZE, whatever the video card can do. Read() has the size that it really is.
+	//	0 and 0, or Stop(), gives the desktop its own size again.
+	bool SetSize(uint uWidth, uint uHeight);
+
 	//False if nobody has taken the last keys yet: try it again soon. With bForce, the oldest key is lost then.
 	bool Send(const SCREENINPUT *pIn, bool bForce = false);
 }

@@ -37,7 +37,6 @@ public:
 	void DrawText(const Font *pFont, int iX, int iY, const char *sText, uint uColor);
 
 	void Changed(int iX, int iY, int iRectWidth, int iRectHeight);
-	void TilesChanged(const uint *pTiles);	//SYSSCREENSTATE::uTiles
 	void AllChanged(void) { this->Changed(0, 0, this->iWidth, this->iHeight); }
 	//The next tile that has changed, as its place in pixels. It counts as sent then. False if there is none.
 	bool NextTile(int *pX, int *pY);

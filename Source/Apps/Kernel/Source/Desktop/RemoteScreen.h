@@ -10,6 +10,9 @@
         remembers what has changed in tiles. Without one, this costs nothing. The pointer is not in the copy: the other system has its own.
     The keys and the mouse go to the drivers, as if they came from another keyboard and mouse. So they do what those do, also Alt+F1 and CTRL+C.
 
+    The desktop in front gets the size that the other system asks for, also one that the video card does not have: see GraphicsScreen::StartAny().
+        When nobody watches any more, it gets its own one again.
+
     All of it has gDisplayLock.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -24,6 +27,7 @@ namespace RemoteScreen {
 	bool Start(void);
 	void Stop(void);
 	bool Read(SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText);
+	bool SetSize(uint uWidth, uint uHeight);
 	bool Input(const SCREENINPUT *pIn, bool bForce);
 
 	void CloseProcess(uint uProcessId);		//It has ended.

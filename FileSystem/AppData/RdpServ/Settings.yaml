@@ -12,6 +12,9 @@ loginSeconds: 120
 # Start a desktop when somebody logs in and none is running. Without it, they see the shell.
 startDesktop: true
 
+# The desktop gets the size of the window of the client, also when that changes. Without it, the window has the size of the screen of TediOS.
+followWindow: true
+
 # Text that is copied on one side can be pasted on the other one.
 clipboard: true
 

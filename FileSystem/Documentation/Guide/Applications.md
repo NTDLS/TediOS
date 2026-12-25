@@ -588,7 +588,11 @@ type the address that `rdpserv` prints or that `ipconfig` displays.
 - You see the screen as it is, with the windows that are open, as if you sat in front of it. Who does sit there sees what you do.
 - When no desktop runs, it starts one. That stays when you disconnect, and so do its windows: you find them again the next time.
 - Alt+F1 goes to the shell, and `desktop` or `switch` there goes back to a desktop. Applications that use the whole screen work too.
-- The picture has the size of the screen of TediOS. Change that in *Preferences*, *Display*, also while you are connected.
+- The desktop gets the size of the window, also when you change that or fill the screen, up to 3840 x 2160. Whoever sits in front of TediOS sees the same desktop:
+  smaller if it does not fit on that screen, or with black around it. When you disconnect, it has its own size again.
+- What has a size of its own is in the middle of the window: the text of the shell, applications that use the whole screen, and a size that you choose in
+  *Preferences*, *Display*. That one stays until you change the window.
+- The picture is compressed, as far as the client knows how.
 - One client at a time is logged in. When another one logs in, it takes the place of the first.
 - The clipboard is shared, for text up to 16 MB. TediOS gets what you copy on the PC at once, not only when you paste it, also passwords. To
   keep it apart, clear *Clipboard* in *Local Resources* of the client, or set `clipboard` to `false`.
@@ -602,6 +606,7 @@ The settings are in `AppData\RdpServ\Settings.yaml`, and are read at the start:
 | `port` | 3389 | With another one, the client needs it: `10.0.0.5:3390` |
 | `loginSeconds` | 120 | A client that has not logged in by then is disconnected |
 | `startDesktop` | `true` | Start a desktop when somebody logs in and none is running. Without it, they see the shell |
+| `followWindow` | `true` | Give the desktop the size of the window. Without it, the window has the size of the screen of TediOS |
 | `clipboard` | `true` | Share the clipboard with the client |
 | `log` | `true` | Print who connects |
 | `logFile` | `true` | Write that to `AppData\RdpServ\Log.txt` too |
@@ -625,7 +630,10 @@ In the source, `Source\Apps\RdpServ\Source`. The protocol is that of the documen
 | `RdpHandshake` | What both sides tell each other at the start |
 | `RdpInput` | The keys and the mouse |
 | `RdpClipboard` | The clipboard, a channel of its own: MS-RDPECLIP |
+| `RdpWindowSize` | Hears when the window gets another size: MS-RDPEDISP, in a channel of MS-RDPEDYC |
 | `Surface` | The picture, and which parts of it have changed |
+| `ScreenView` | Puts the screen of the system in that picture |
+| `BulkCompressor`, `PlanarCodec` | Make the picture smaller. The first finds what was sent before, which is best for windows and text. The second is for photos: MS-RDPEGDI |
 | `LoginScreen`, `TextView` | What is drawn on it: the question for the password, and the screen in text mode |
 | `RdpSettings` | The files in `AppData\RdpServ` |
 

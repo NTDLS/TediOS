@@ -102,6 +102,20 @@ void RunForm::OnCancel(Component *pSender)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Does the screen have this size? When somebody at another system looks at it, the desktop can have another one than it asked for.
+static bool HasSize(uint uWidth, uint uHeight)
+{
+	GRAPHICSMODE Mode;
+	for(uint uIndex = 0; Graphics::GetMode(uIndex, &Mode); uIndex++)
+	{
+		if(Mode.uWidth == uWidth && Mode.uHeight == uHeight)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 extern "C" int ApplicationMain(void)
 {
 	SYSDESKTOPINFO Info;
@@ -119,7 +133,7 @@ extern "C" int ApplicationMain(void)
 
 	const int iWidth = Application::DesktopWidth();
 	const int iHeight = Application::DesktopHeight();
-	if(iWidth != (int)uWidth || iHeight != (int)uHeight)
+	if(!HasSize(uWidth, uHeight))
 	{
 		printf("The desktop is %d x %d: this screen has no %u x %u. \"VidTest Modes\" lists the sizes that it has.\n", iWidth, iHeight, uWidth, uHeight);
 	}

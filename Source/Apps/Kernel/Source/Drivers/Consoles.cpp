@@ -474,7 +474,8 @@ static void Switch(VCONSOLE *pNew)
 	Desktops::FrontChanged();
 	KBD->ClearKeys();
 
-	if(pNew->uGraphicsWidth && Graphics->Start(pNew->uGraphicsWidth, pNew->uGraphicsHeight))
+	if(pNew->uGraphicsWidth && (pNew->pDesktop ? Graphics->StartAny(pNew->uGraphicsWidth, pNew->uGraphicsHeight)
+		: Graphics->Start(pNew->uGraphicsWidth, pNew->uGraphicsHeight)))
 	{
 		if(pNew->pSaved)
 		{

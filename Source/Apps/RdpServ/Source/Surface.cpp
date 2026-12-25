@@ -74,14 +74,6 @@ void Surface::Changed(int iX, int iY, int iRectWidth, int iRectHeight)
 	}
 }
 
-void Surface::TilesChanged(const uint *pTiles)
-{
-	for(uint uTile = 0; uTile < this->uTiles; uTile++)
-	{
-		this->pChanged[uTile] |= (pTiles[uTile / 32] >> (uTile % 32)) & 1;
-	}
-}
-
 bool Surface::NextTile(int *pX, int *pY)
 {
 	for(uint uTile = 0; uTile < this->uTiles; uTile++)

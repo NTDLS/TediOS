@@ -36,7 +36,9 @@ public:
 	ServicePassword *Password(void) { return this->pPassword; }
 	bool Stopping(void) const { return this->bStopping; }
 	void Log(const char *sText);
-	bool LoggedIn(RdpSession *pSession);	//The one that was logged in ends. False if the screen is not available.
+	//The one that was logged in ends. The size is the one for the desktop, 0 to leave it alone. False if the screen is not available.
+	bool LoggedIn(RdpSession *pSession, uint uWidth, uint uHeight);
+	void SetScreenSize(const RdpSession *pSession, uint uWidth, uint uHeight);
 	//The screen of the system, for the one that is logged in. See RemoteScreen.h.
 	bool ReadScreen(const RdpSession *pSession, SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText);
 	bool SendInput(const RdpSession *pSession, const SCREENINPUT *pIn, bool bForce);

@@ -39,12 +39,17 @@ extern "C" int ApplicationMain(void)
 | `Start()` | `false` if another application does this. In the one that does it already, everything counts as changed again |
 | `Stop()` | Ends it, and releases the keys and the buttons that are down. This also happens when the application ends |
 | `Read(&State, pPixels, uWidth, uHeight, pText)` | What is on the screen now. It does not wait for a change. `false` without `Start()` or without memory |
+| `SetSize(uWidth, uHeight)` | Gives the desktops this size, from 200 x 200 to 4096 x 4096. 0, 0 gives them their own size again, and so does `Stop()` |
 | `Send(&Input, bForce)` | A key or the mouse. `false` if nobody has taken the last ones yet: try it again soon. With `bForce`, the oldest is lost then |
 
 ## The picture
 
 In graphics mode, `Read()` copies the tiles that have changed since the last time to `pPixels`, a buffer for the whole screen with 0x00RRGGBB. `uTiles` has
 a bit for each of them. They are `SCREEN_TILE_WIDTH` x `SCREEN_TILE_HEIGHT` pixels, 64 x 60. What was drawn again without being different does not count.
+
+`SetSize()` also works for a size that the screen does not have. The card then gets the smallest one in which it fits, with black around the desktop, or the
+largest one, on which the desktop is drawn smaller. The pixels of `Read()` are always those of the desktop itself. A new desktop starts with this size too. The user
+can still choose another one in *Preferences*, until the next `SetSize()`.
 
 The size can change at any time. When that of the buffer is not that of the screen, only the state comes back: make a new buffer, and call it again.
 Then everything has changed.

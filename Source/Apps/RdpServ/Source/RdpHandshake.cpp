@@ -9,6 +9,7 @@
 
 #include "RdpClipboard.h"
 #include "RdpHandshake.h"
+#include "RdpWindowSize.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -42,6 +43,8 @@
 #define SECURITY_INFO			0x0040		//The security header of a message.
 #define SECURITY_LICENSE		0x0080
 #define INFO_UNICODE			0x0010
+#define INFO_COMPRESSION		0x0080
+#define INFO_COMPRESSION_KIND	0x1E00		//0 is the oldest one, with a smaller memory.
 
 #define MAX_MESSAGE				4096
 
@@ -92,10 +95,11 @@ static void ReadCore(RdpReader Core, RDPCLIENT *pOut)
 	pOut->bTellsErrors = (uFlags & CLIENT_TELLS_ERRORS) != 0;
 }
 
-//"Client Network Data", after the number of channels: a name and options for each. Only the clipboard is used.
+//"Client Network Data", after the number of channels: a name and options for each.
 static void ReadChannels(RdpReader Channels, RDPCLIENT *pOut)
 {
 	pOut->uClipboard = 0;
+	pOut->uDynamic = 0;
 	for(uint uChannel = 0; uChannel < pOut->uChannels && Channels.Left() >= CHANNEL_NAME + 4; uChannel++)
 	{
 		const char *pName = (const char *)Channels.Bytes(CHANNEL_NAME);
@@ -104,6 +108,11 @@ static void ReadChannels(RdpReader Channels, RDPCLIENT *pOut)
 		{
 			pOut->uClipboard = RDP_CHANNEL + 1 + uChannel;
 			pOut->bShowClipboard = (uOptions & CHANNEL_SHOWS_PIECES) != 0;
+		}
+		else if(strncmp(pName, DYNAMIC_CHANNEL, CHANNEL_NAME) == 0)
+		{
+			pOut->uDynamic = RDP_CHANNEL + 1 + uChannel;
+			pOut->bShowDynamic = (uOptions & CHANNEL_SHOWS_PIECES) != 0;
 		}
 	}
 }
@@ -245,6 +254,7 @@ static bool ReadInfo(RdpReader *pIn, RDPCLIENT *pOut)
 	{
 		return false;
 	}
+	pOut->bBulk = (uFlags & INFO_COMPRESSION) && (uFlags & INFO_COMPRESSION_KIND);
 	pOut->bPassword = uPassword > 0;
 	if(!ToAscii(Password, pOut->sPassword, sizeof(pOut->sPassword)))
 	{
@@ -380,7 +390,7 @@ bool RdpHandshake::SendCapabilities(RdpTransport *pTransport, const RDPCLIENT *p
 	Data.Word(1);
 	Data.Word(1);
 	Data.Byte(0);
-	Data.Byte(0);
+	Data.Byte(0x08);				//Pictures without the fourth byte of a pixel.
 	Data.Word(1);
 	Data.Word(0);
 

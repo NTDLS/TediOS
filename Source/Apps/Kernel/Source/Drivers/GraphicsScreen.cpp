@@ -141,6 +141,10 @@ void GraphicsScreen::AddMode(const VIDEOMODE *pMode)
 		this->uModeCount++;
 	}
 	memcpy(&this->Modes[uIndex], pMode, sizeof(VIDEOMODE));
+	this->Modes[uIndex].uScreenWidth = pMode->Size.uWidth;
+	this->Modes[uIndex].uScreenHeight = pMode->Size.uHeight;
+	this->Modes[uIndex].uShownWidth = pMode->Size.uWidth;
+	this->Modes[uIndex].uShownHeight = pMode->Size.uHeight;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -336,73 +340,147 @@ bool GraphicsScreen::SetEfiSize(const VIDEOMODE *pMode)
 		return !this->pCurrent || !this->pCurrent->bSetSize
 			|| SyntheticVideo::SetSize(pEfi->uScreenWidth, pEfi->uScreenHeight, pEfi->uScreenLine);
 	}
-	const uint uBytes = pMode->uBytesPerLine * pMode->Size.uHeight;
+	const uint uBytes = pMode->uBytesPerLine * pMode->uScreenHeight;
 	byte *pMemory = (byte *)Paging_MapDevice(pMode->uMemoryAddress, uBytes);
-	if(!pMemory || !SyntheticVideo::SetSize(pMode->Size.uWidth, pMode->Size.uHeight, pMode->uBytesPerLine))
+	if(!pMemory || !SyntheticVideo::SetSize(pMode->uScreenWidth, pMode->uScreenHeight, pMode->uBytesPerLine))
 	{
 		return false;
 	}
 	memset(pMemory, 0, uBytes);
-	SyntheticVideo::Changed(0, 0, pMode->Size.uWidth, pMode->Size.uHeight);
+	SyntheticVideo::Changed(0, 0, pMode->uScreenWidth, pMode->uScreenHeight);
 	return true;
+}
+
+//NULL if there is none with this size.
+VIDEOMODE *GraphicsScreen::FindMode(uint uWidth, uint uHeight)
+{
+	this->FindModes();
+	for(uint uIndex = 0; uIndex < this->uModeCount; uIndex++)
+	{
+		if(this->Modes[uIndex].Size.uWidth == uWidth && this->Modes[uIndex].Size.uHeight == uHeight)
+		{
+			return &this->Modes[uIndex];
+		}
+	}
+	return NULL;
+}
+
+//A mode for a size that is not in the list. NULL if there is no graphics mode at all.
+VIDEOMODE *GraphicsScreen::MakeMode(uint uWidth, uint uHeight)
+{
+	if(this->uModeCount == 0 || uWidth == 0 || uHeight == 0)
+	{
+		return NULL;
+	}
+	VIDEOMODE *pMade = &this->MadeModes[this->pCurrent == &this->MadeModes[0] ? 1 : 0];
+	if(Efi::Info() && SyntheticVideo::HasSize(uWidth, uHeight))
+	{
+		memcpy(pMade, &this->Modes[0], sizeof(VIDEOMODE)); //All of them have the same colors.
+		pMade->Size.uWidth = uWidth;
+		pMade->Size.uHeight = uHeight;
+		pMade->uMemoryAddress = Efi::Info()->uScreen;
+		pMade->uBytesPerLine = uWidth * sizeof(uint);
+		pMade->uScreenWidth = uWidth;
+		pMade->uScreenHeight = uHeight;
+		pMade->uShownWidth = uWidth;
+		pMade->uShownHeight = uHeight;
+		pMade->bSetSize = true;
+		return pMade;
+	}
+
+	//The smallest one that it fits in, or else the largest one.
+	const VIDEOMODE *pBest = NULL;
+	bool bBestFits = false;
+	for(uint uIndex = 0; uIndex < this->uModeCount; uIndex++)
+	{
+		const VIDEOMODE *pMode = &this->Modes[uIndex];
+		const bool bFits = pMode->Size.uWidth >= uWidth && pMode->Size.uHeight >= uHeight;
+		const uint uPixels = pMode->Size.uWidth * pMode->Size.uHeight;
+		const uint uBestPixels = pBest ? pBest->Size.uWidth * pBest->Size.uHeight : 0;
+		if(!pBest || (bFits && !bBestFits) || (bFits == bBestFits && (bFits ? uPixels < uBestPixels : uPixels > uBestPixels)))
+		{
+			pBest = pMode;
+			bBestFits = bFits;
+		}
+	}
+	memcpy(pMade, pBest, sizeof(VIDEOMODE));
+	const uint uScreenWidth = pBest->Size.uWidth;
+	const uint uScreenHeight = pBest->Size.uHeight;
+	pMade->Size.uWidth = uWidth;
+	pMade->Size.uHeight = uHeight;
+	pMade->uShownWidth = uWidth;
+	pMade->uShownHeight = uHeight;
+	if(!bBestFits)
+	{
+		const bool bWide = uWidth * uScreenHeight > uHeight * uScreenWidth; //As high as it is wide, still.
+		pMade->uShownWidth = bWide ? uScreenWidth : uWidth * uScreenHeight / uHeight;
+		pMade->uShownHeight = bWide ? uHeight * uScreenWidth / uWidth : uScreenHeight;
+		pMade->uShownWidth = pMade->uShownWidth ? pMade->uShownWidth : 1;
+		pMade->uShownHeight = pMade->uShownHeight ? pMade->uShownHeight : 1;
+	}
+	pMade->uOffset = (uScreenHeight - pMade->uShownHeight) / 2 * pMade->uBytesPerLine
+		+ (uScreenWidth - pMade->uShownWidth) / 2 * ((pMade->Size.uBitsPerPixel + 7) / 8);
+	return pMade;
 }
 
 bool GraphicsScreen::Start(uint uWidth, uint uHeight)
 {
-	this->FindModes();
+	VIDEOMODE *pMode = this->FindMode(uWidth, uHeight);
+	return pMode && this->SetMode(pMode);
+}
 
-	for(uint uIndex = 0; uIndex < this->uModeCount; uIndex++)
+bool GraphicsScreen::StartAny(uint uWidth, uint uHeight)
+{
+	VIDEOMODE *pMode = this->FindMode(uWidth, uHeight);
+	pMode = pMode ? pMode : this->MakeMode(uWidth, uHeight);
+	return pMode && this->SetMode(pMode);
+}
+
+bool GraphicsScreen::SetMode(VIDEOMODE *pMode)
+{
+	const uint uWidth = pMode->Size.uWidth;
+	const uint uHeight = pMode->Size.uHeight;
+	this->ShowPointer(false);
+
+	if(Efi::Info())
 	{
-		VIDEOMODE *pMode = &this->Modes[uIndex];
-		if(pMode->Size.uWidth != uWidth || pMode->Size.uHeight != uHeight)
+		//Its memory is always there, only a larger screen needs more of it.
+		TextScreen::Clear();
+		if(!this->SetEfiSize(pMode))
 		{
-			continue;
-		}
-
-		this->ShowPointer(false);
-
-		if(Efi::Info())
-		{
-			//Its memory is always there, only a larger screen needs more of it.
-			TextScreen::Clear();
-			if(!this->SetEfiSize(pMode))
-			{
-				return false;
-			}
-			this->pCurrent = pMode;
-			this->pVideoMemory = Efi::ScreenMemory() + (pMode->uMemoryAddress - Efi::Info()->uScreen);
-			Mouse->Start(uWidth, uHeight);
-			RemoteScreen::SizeChanged(uWidth, uHeight);
-			Serial->Log("Graphics mode: %u x %u of the screen", uWidth, uHeight);
-			return true;
-		}
-
-		byte *pMemory = (byte *)Paging_MapDevice(pMode->uMemoryAddress, pMode->uBytesPerLine * uHeight);
-		if(!pMemory)
-		{
-			//The memory of the previous mode may no longer be mapped.
-			if(this->pCurrent)
-			{
-				this->SetTextMode();
-			}
 			return false;
 		}
-
-		if(!CallVBE(0x4F02, pMode->uNumber | VBE_USE_LINEAR_MEMORY, 0, BIOS_BUFFER_ADDRESS))
-		{
-			this->SetTextMode(); //There is no way to know what state the failed call has left.
-			return false;
-		}
-
 		this->pCurrent = pMode;
-		this->pVideoMemory = pMemory;
+		this->pVideoMemory = Efi::ScreenMemory() + (pMode->uMemoryAddress - Efi::Info()->uScreen) + pMode->uOffset;
 		Mouse->Start(uWidth, uHeight);
 		RemoteScreen::SizeChanged(uWidth, uHeight);
-		Serial->Log("Graphics mode: %u x %u, %u bits per pixel", uWidth, uHeight, pMode->Size.uBitsPerPixel);
+		Serial->Log("Graphics mode: %u x %u of the screen", uWidth, uHeight);
 		return true;
 	}
 
-	return false;
+	byte *pMemory = (byte *)Paging_MapDevice(pMode->uMemoryAddress, pMode->uOffset + pMode->uBytesPerLine * pMode->uShownHeight);
+	if(!pMemory)
+	{
+		//The memory of the previous mode may no longer be mapped.
+		if(this->pCurrent)
+		{
+			this->SetTextMode();
+		}
+		return false;
+	}
+
+	if(!CallVBE(0x4F02, pMode->uNumber | VBE_USE_LINEAR_MEMORY, 0, BIOS_BUFFER_ADDRESS))
+	{
+		this->SetTextMode(); //There is no way to know what state the failed call has left.
+		return false;
+	}
+
+	this->pCurrent = pMode;
+	this->pVideoMemory = pMemory + pMode->uOffset;
+	Mouse->Start(uWidth, uHeight);
+	RemoteScreen::SizeChanged(uWidth, uHeight);
+	Serial->Log("Graphics mode: %u x %u, %u bits per pixel", uWidth, uHeight, pMode->Size.uBitsPerPixel);
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -550,10 +628,10 @@ void GraphicsScreen::DrawPointer(void)
 	const uint uBorder = this->GetPixelValue(0x00000000);
 	const uint uInside = this->GetPixelValue(0x00FFFFFF);
 
-	this->uDrawnX = this->iPointerX;
-	this->uDrawnY = this->iPointerY;
-	this->uDrawnWidth = this->pCurrent->Size.uWidth - this->uDrawnX;
-	this->uDrawnHeight = this->pCurrent->Size.uHeight - this->uDrawnY;
+	this->uDrawnX = this->PointerX();
+	this->uDrawnY = this->PointerY();
+	this->uDrawnWidth = this->pCurrent->uShownWidth - this->uDrawnX;
+	this->uDrawnHeight = this->pCurrent->uShownHeight - this->uDrawnY;
 	if(this->uDrawnWidth > POINTER_WIDTH)
 	{
 		this->uDrawnWidth = POINTER_WIDTH;
@@ -627,12 +705,29 @@ bool GraphicsScreen::IsUnderPointer(const GRAPHICSIMAGE *pImage)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//Where a part of the picture is on the screen: at the same place, unless the picture is made smaller.
+void GraphicsScreen::ToShown(const GRAPHICSIMAGE *pImage, GRAPHICSIMAGE *pOut)
+{
+	const uint uWidth = this->pCurrent->Size.uWidth;
+	const uint uHeight = this->pCurrent->Size.uHeight;
+	const uint uShownWidth = this->pCurrent->uShownWidth;
+	const uint uShownHeight = this->pCurrent->uShownHeight;
+	pOut->pPixels = pImage->pPixels;
+	pOut->uX = pImage->uX * uShownWidth / uWidth;
+	pOut->uY = pImage->uY * uShownHeight / uHeight;
+	pOut->uWidth = ((pImage->uX + pImage->uWidth) * uShownWidth + uWidth - 1) / uWidth - pOut->uX;
+	pOut->uHeight = ((pImage->uY + pImage->uHeight) * uShownHeight + uHeight - 1) / uHeight - pOut->uY;
+}
+
 void GraphicsScreen::Draw(const GRAPHICSIMAGE *pImage)
 {
+	GRAPHICSIMAGE Shown;
+	this->ToShown(pImage, &Shown);
+
 	//The pointer stays where it is until this is done, so that it does not save or overwrite half finished pixels.
 	uint uFlags = KLock_Acquire(&gInputLock);
 	this->bDrawing = true;
-	if(this->IsUnderPointer(pImage))
+	if(this->IsUnderPointer(&Shown))
 	{
 		this->ErasePointer();
 	}
@@ -644,20 +739,24 @@ void GraphicsScreen::Draw(const GRAPHICSIMAGE *pImage)
 		&& this->pCurrent->Green.uBits == 8 && this->pCurrent->Green.uPosition == 8
 		&& this->pCurrent->Blue.uBits == 8 && this->pCurrent->Blue.uPosition == 0;
 
-	for(uint uLine = pImage->uY; uLine < pImage->uY + pImage->uHeight; uLine++)
+	const uint uWidth = this->pCurrent->Size.uWidth;
+	const uint uShownWidth = this->pCurrent->uShownWidth;
+	const bool bSmaller = uShownWidth != uWidth || this->pCurrent->uShownHeight != this->pCurrent->Size.uHeight;
+	for(uint uLine = Shown.uY; uLine < Shown.uY + Shown.uHeight; uLine++)
 	{
-		const uint *pIn = pImage->pPixels + (uLine * this->pCurrent->Size.uWidth) + pImage->uX;
-		byte *pOut = this->pVideoMemory + (uLine * this->pCurrent->uBytesPerLine) + (pImage->uX * uPixelBytes);
+		const uint uFrom = bSmaller ? uLine * this->pCurrent->Size.uHeight / this->pCurrent->uShownHeight : uLine;
+		const uint *pIn = pImage->pPixels + (uFrom * uWidth);
+		byte *pOut = this->pVideoMemory + (uLine * this->pCurrent->uBytesPerLine) + (Shown.uX * uPixelBytes);
 
-		if(bSameFormat)
+		if(bSameFormat && !bSmaller)
 		{
-			memcpy(pOut, pIn, pImage->uWidth * sizeof(uint));
+			memcpy(pOut, pIn + Shown.uX, Shown.uWidth * sizeof(uint));
 			continue;
 		}
 
-		for(uint uPixel = 0; uPixel < pImage->uWidth; uPixel++)
+		for(uint uPixel = Shown.uX; uPixel < Shown.uX + Shown.uWidth; uPixel++)
 		{
-			uint uValue = this->GetPixelValue(*pIn++);
+			uint uValue = this->GetPixelValue(pIn[bSmaller ? uPixel * uWidth / uShownWidth : uPixel]);
 
 			for(uint uByte = 0; uByte < uPixelBytes; uByte++)
 			{
@@ -667,13 +766,13 @@ void GraphicsScreen::Draw(const GRAPHICSIMAGE *pImage)
 		}
 	}
 
-	this->Changed(pImage->uX, pImage->uY, pImage->uWidth, pImage->uHeight);
+	this->Changed(Shown.uX, Shown.uY, Shown.uWidth, Shown.uHeight);
 	RemoteScreen::Drawn(pImage);
 
 	uFlags = KLock_Acquire(&gInputLock);
 	this->bDrawing = false;
 	if(this->bPointerVisible && (!this->bPointerDrawn
-		|| this->uDrawnX != (uint)this->iPointerX || this->uDrawnY != (uint)this->iPointerY))
+		|| this->uDrawnX != this->PointerX() || this->uDrawnY != this->PointerY()))
 	{
 		this->MovePointer(this->iPointerX, this->iPointerY);
 	}

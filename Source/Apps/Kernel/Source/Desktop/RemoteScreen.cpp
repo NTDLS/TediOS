@@ -202,10 +202,25 @@ void RemoteScreen::CloseProcess(uint uProcessId)
 	gWidth = 0;
 	gHeight = 0;
 	FreeCopy();
+	Desktops::SetRemoteSize(0, 0);
 	Serial->Log("Process %u does not watch the screen anymore", uProcessId);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Both 0 for no size.
+bool RemoteScreen::SetSize(uint uWidth, uint uHeight)
+{
+	MutexGuard Guard(&gDisplayLock);
+	const bool bNone = uWidth == 0 && uHeight == 0;
+	if(!gWatcher || gWatcher != CurrentProcessId() || uWidth > SCREEN_MAX_SIZE || uHeight > SCREEN_MAX_SIZE
+		|| (!bNone && (uWidth < SCREEN_MIN_SIZE || uHeight < SCREEN_MIN_SIZE)))
+	{
+		return false;
+	}
+	Desktops::SetRemoteSize(uWidth, uHeight);
+	return true;
+}
 
 //Copies the tiles that have changed, and says which ones.
 static void CopyTiles(uint *pPixels, uint *pTiles)

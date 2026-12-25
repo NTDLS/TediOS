@@ -19,10 +19,10 @@ public:
 	TextView(void);
 
 	void Reset(void) { this->bAll = true; }	//The picture has something else on it: the next Draw() draws everything.
-	void Draw(Surface *pSurface, const SYSSCREENSTATE *pState, const ushort *pText);
+	void Draw(Surface *pSurface, int iX, int iY, const SYSSCREENSTATE *pState, const ushort *pText);
 
 private:
-	void DrawCell(Surface *pSurface, uint uColumn, uint uLine, ushort uCell, bool bCursor) const;
+	void DrawCell(Surface *pSurface, uint uX, uint uY, ushort uCell, bool bCursor) const;
 
 	bool bAll;
 	uint uCursor;

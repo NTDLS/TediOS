@@ -7,13 +7,15 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#include "BulkCompressor.h"
 #include "LoginScreen.h"
 #include "RdpClipboard.h"
 #include "RdpHandshake.h"
 #include "RdpInput.h"
 #include "RdpTransport.h"
+#include "RdpWindowSize.h"
+#include "ScreenView.h"
 #include "Surface.h"
-#include "TextView.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -45,6 +47,7 @@ private:
 	void SendInput(void);
 	bool UpdateScreen(void);
 	bool UpdateClipboard(void);
+	void FollowWindow(void);
 	bool Resize(uint uWidth, uint uHeight);
 	bool SendPointer(bool bShow);
 	bool TryPassword(const char *sPassword);
@@ -53,6 +56,7 @@ private:
 	void BeginShare(RdpWriter *pWriter, uint uType);			//A "Share Data" message.
 	bool SendShare(RdpWriter *pWriter);
 	bool SendPicture(bool bAll);
+	void PutTile(RdpWriter *pWriter, int iX, int iY);			//As a fast packet, as small as it can be.
 	void Goodbye(uint uReason);
 
 	RdpServer *pServer;
@@ -63,14 +67,25 @@ private:
 	Surface Picture;
 	RdpInput Input;
 	RdpClipboard Clip;
+	RdpWindowSize WindowSize;
 	LoginScreen Login;
-	TextView Text;
+	ScreenView View;
+	uint uWantedWidth;				//What the desktop should have, 0 if it does not follow the window.
+	uint uWantedHeight;
+	uint uFollowedAt;
+	bool bTooLarge;					//The screen is larger than the window, since:
+	uint uTooLargeAt;
 	ushort *pText;					//Of the screen in text mode, SCREEN_TEXT_BYTES.
-	bool bTextMode;
 	const Font *pFont;
 	const Font *pLargeFont;
 	byte *pPacket;					//For the picture, PICTURE_BUFFER bytes.
+	byte *pTile;					//One tile as it is, with a PlanarCodec, and with the BulkCompressor: TILE_ROOM bytes each.
+	byte *pPlanar;
+	byte *pBulk;
+	BulkCompressor Bulk;
 	bool bFastPicture;				//The client takes fast packets.
+	bool bNoHeader;					//And compressed pictures without another header.
+	bool bNoAlpha;					//And without the fourth byte of a pixel.
 	bool bReady;					//It has said everything, and wants the picture. Not while the size changes.
 	bool bPointer;					//The client displays its pointer.
 	bool bMore;						//Not all of the picture was sent.
