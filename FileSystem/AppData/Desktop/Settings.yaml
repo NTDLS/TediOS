@@ -11,3 +11,6 @@ resolution: 1024x768
 # The volume of the system, 0 to 100. The loudspeaker on the taskbar writes it here.
 volume: 50
 muted: false
+
+# Are the names of shortcuts displayed with ".lnk"? For the icons of the desktop and the files in Explore, which has it in its View menu.
+showShortcutExtensions: false

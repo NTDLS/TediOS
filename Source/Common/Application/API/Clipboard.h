@@ -26,5 +26,11 @@ namespace Clipboard {
 	uint Changes(void);								//Another number after each change by any application, never 0.
 }
 
+//For the library: paths in one piece, in the format of CLIPBOARD_FILES. Release both with one free().
+namespace PackedPaths {
+	char *Pack(const char *const *sPaths, uint uCount, bool bMove, uint *pBytes);	//NULL if there are none, or without memory.
+	char **Unpack(const char *pData, uint uBytes, uint *pCount);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

@@ -22,6 +22,7 @@ copy-headers ..\Associations Development\Includes\TediOS\Associations
 copy-headers ..\Cards Development\Includes\TediOS\Cards
 copy-headers ..\Crypto Development\Includes\TediOS\Crypto
 copy-headers ..\DiskTools Development\Includes\TediOS\DiskTools
+copy-headers ..\FileTools Development\Includes\TediOS\FileTools
 copy-headers ..\Forms Development\Includes\TediOS\Forms
 copy-headers ..\Game Development\Includes\TediOS\Game
 copy-headers ..\Game3D Development\Includes\TediOS\Game3D

@@ -51,7 +51,7 @@ Everything about the kernel can be skipped when writing an application.
 | [Dialogs](../Forms/Dialogs.md) | `MessageBox`, `InputBox`, the file dialogs, and your own |
 | [Painter](../Forms/Painter.md) | Drawing, icons, and all colors |
 | [Custom controls](../Forms/CustomControls.md) | A control of your own |
-| [Drag and drop](../Forms/DragAndDrop.md) | Inside a form |
+| [Drag and drop](../Forms/DragAndDrop.md) | Inside a form, and files to other applications |
 | [How it works](../Forms/Design.md) | The design, down to the kernel |
 
 ### [Controls](../Controls/README.md)
@@ -96,6 +96,7 @@ Everything about the kernel can be skipped when writing an application.
 | [Game3D](../Libraries/Game3D.md) | 3D objects |
 | [Packets](../Libraries/Packets.md) | Messages over TCP |
 | [Associations](../Libraries/Associations.md) | Which application opens a file, "Open with" |
+| [FileTools](../Libraries/FileTools.md) | The menu for files, shortcuts, the properties of a disk |
 | [StartupFile](../Libraries/StartupFile.md) | What runs when TediOS starts |
 | [UI](../Libraries/UI.md) | Drawing the whole screen yourself |
 | [SHA1 and CRC-32](../Libraries/Hashes.md) | Hashes |

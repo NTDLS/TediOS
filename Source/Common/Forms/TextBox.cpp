@@ -322,6 +322,25 @@ void TextBox::OnPaint(Painter *pPainter)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool TextBox::TakesKey(const KEYPRESS *pKey)
+{
+	switch(pKey->uKey)
+	{
+		case KEY_INSERT:
+		case KEY_DELETE:
+		case KEY_BACKSPACE:
+		case KEY_HOME:
+		case KEY_END:
+			return !(pKey->uModifiers & KEYMOD_ALT);
+		case KEY_A:
+		case KEY_X:
+		case KEY_C:
+		case KEY_V:
+			return (pKey->uModifiers & (KEYMOD_CTRL | KEYMOD_ALT | KEYMOD_SHIFT)) == KEYMOD_CTRL;
+	}
+	return false;
+}
+
 bool TextBox::OnKeyDown(const KEYPRESS *pKey)
 {
 	const bool bShift = (pKey->uModifiers & KEYMOD_SHIFT) != 0;

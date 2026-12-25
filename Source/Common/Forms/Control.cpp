@@ -29,6 +29,7 @@ Control::Control(void)
 	this->bTabStop = false;
 	this->bForm = false;
 	this->bAllowDrop = false;
+	this->bAllowDropFiles = false;
 	this->bItemPressed = false;
 	this->uAnchor = ANCHOR_LEFT | ANCHOR_TOP;
 	this->uBackColor = COLOR_PARENT;

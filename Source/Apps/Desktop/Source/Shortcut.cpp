@@ -28,13 +28,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool HasExtension(const char *sName, const char *sExtension)
-{
-	const uint uName = strlen(sName);
-	const uint uExtension = strlen(sExtension);
-	return uName > uExtension && strcmpi(sName + uName - uExtension, sExtension) == 0;
-}
-
 static void CopyText(char *sOut, uint uSize, const char *sText)
 {
 	strncpy(sOut, sText ? sText : "", uSize - 1);
@@ -180,43 +173,6 @@ void DesktopFiles::Directory(const char *sSub, char *sOut)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool DesktopFiles::LoadShortcut(const char *sPath, Shortcut *pOut, char *sError, uint uErrorSize)
-{
-	DataDocument Document;
-	if(!Document.Load(sPath))
-	{
-		if(Document.ErrorLine())
-		{
-			snprintf(sError, uErrorSize, "%s: %s, line %u.", sPath, Document.ErrorText(), Document.ErrorLine());
-		}
-		else
-		{
-			snprintf(sError, uErrorSize, "%s: %s.", sPath, Document.ErrorText());
-		}
-		return false;
-	}
-	CopyText(pOut->sName, sizeof(pOut->sName), Document.GetText("name", ""));
-	CopyText(pOut->sApplication, sizeof(pOut->sApplication), Document.GetText("application", ""));
-	free(pOut->sArguments);
-	pOut->sArguments = DuplicateText(Document.GetText("arguments", ""));
-	if(!pOut->sArguments)
-	{
-		snprintf(sError, uErrorSize, "%s: there is not enough memory.", sPath);
-		return false;
-	}
-	CopyText(pOut->sDirectory, sizeof(pOut->sDirectory), Document.GetText("directory", ""));
-	CopyText(pOut->sIcon, sizeof(pOut->sIcon), Document.GetText("icon", ""));
-	Trim(pOut->sApplication);
-	if(!pOut->sApplication[0])
-	{
-		snprintf(sError, uErrorSize, "%s does not say which application to start: it needs \"application:\".", sPath);
-		return false;
-	}
-	return true;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
 //An icon of System\Icons. Not all have every size: then it is the large one, and who draws it makes it fit.
 static const Image *FindIcon(const char *sName, int iSize)
 {
@@ -231,7 +187,7 @@ static void ShortcutIcon(DesktopEntry *pEntry, const char *sIcon, int iSize)
 	{
 		return;
 	}
-	if(!HasExtension(sIcon, ".png")) //A name can have a directory of System\Icons before it.
+	if(!FilePaths::HasExtension(sIcon, ".png")) //A name can have a directory of System\Icons before it.
 	{
 		pEntry->pIcon = FindIcon(sIcon, iSize);
 		return;
@@ -260,7 +216,7 @@ static void ShortcutIcon(DesktopEntry *pEntry, const char *sIcon, int iSize)
 }
 
 //Fills in what an entry is, how it is called and its icon.
-static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSize)
+static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSize, bool bExtensions)
 {
 	const char *sDefaultIcon = "Document";
 	CopyText(pEntry->sLabel, sizeof(pEntry->sLabel), pInfo->sName);
@@ -269,26 +225,33 @@ static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSi
 		pEntry->uKind = ENTRY_DIRECTORY;
 		sDefaultIcon = "Folder";
 	}
-	else if(HasExtension(pInfo->sName, SHORTCUT_EXTENSION))
+	else if(FilePaths::IsShortcut(pInfo->sName))
 	{
 		pEntry->uKind = ENTRY_SHORTCUT;
 		sDefaultIcon = "Form";
-		pEntry->sLabel[strlen(pEntry->sLabel) - strlen(SHORTCUT_EXTENSION)] = '\0';
+		if(!bExtensions)
+		{
+			pEntry->sLabel[strlen(pEntry->sLabel) - strlen(SHORTCUT_EXTENSION)] = '\0';
+		}
 
 		//A shortcut that can not be read still displays, and says why when it is opened.
 		Shortcut *pShortcut = new Shortcut;
 		char sError[8];
-		if(DesktopFiles::LoadShortcut(pEntry->sPath, pShortcut, sError, sizeof(sError)))
+		if(pShortcut->Load(pEntry->sPath, sError, sizeof(sError)))
 		{
-			if(pShortcut->sName[0])
+			if(pShortcut->sName[0] && !bExtensions)
 			{
 				CopyText(pEntry->sLabel, sizeof(pEntry->sLabel), pShortcut->sName);
 			}
 			ShortcutIcon(pEntry, pShortcut->sIcon, iIconSize);
+			if(pShortcut->sFile[0] && !pShortcut->sApplication[0])
+			{
+				sDefaultIcon = FilePaths::IsDirectory(pShortcut->sFile) ? "Folder" : "Document";
+			}
 		}
 		delete pShortcut;
 	}
-	else if(HasExtension(pInfo->sName, APPLICATION_EXTENSION))
+	else if(FilePaths::IsApplication(pInfo->sName))
 	{
 		pEntry->uKind = ENTRY_APPLICATION;
 		sDefaultIcon = "Form";
@@ -315,7 +278,7 @@ static bool Before(const DesktopEntry *pA, const DesktopEntry *pB)
 	return strcmpi(pA->sLabel, pB->sLabel) < 0;
 }
 
-DesktopEntry *DesktopFiles::ReadEntries(const char *sDirectory, int iIconSize, uint *pCount)
+DesktopEntry *DesktopFiles::ReadEntries(const char *sDirectory, int iIconSize, uint *pCount, bool bExtensions)
 {
 	*pCount = 0;
 	SYSFILEINFO *pFiles = (SYSFILEINFO *)malloc(FILES_PER_READ * sizeof(SYSFILEINFO));
@@ -343,7 +306,7 @@ DesktopEntry *DesktopFiles::ReadEntries(const char *sDirectory, int iIconSize, u
 			CopyText(pEntry->sFile, sizeof(pEntry->sFile), pInfo->sName);
 			pEntry->iColumn = -1;
 			pEntry->iRow = -1;
-			Describe(pEntry, pInfo, iIconSize);
+			Describe(pEntry, pInfo, iIconSize, bExtensions);
 			(*pCount)++;
 		}
 	}
@@ -419,80 +382,15 @@ void DesktopFiles::FreeEntries(DesktopEntry *pEntries, uint uCount)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Starts an application, in sDirectory when it is not "". sApplication is a name found like the shell finds it, or a path.
-static bool StartIn(const char *sApplication, const char *sArguments, const char *sDirectory, Form *pOwner, Taskbar *pTaskbar)
-{
-	char sPath[APPLICATION_MAX_PATH];
-	char sText[APPLICATION_MAX_PATH + 96];
-	if(!FindApplication(sApplication, sPath))
-	{
-		snprintf(sText, sizeof(sText), "There is no application \"%s\".", sApplication);
-		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
-		return false;
-	}
-
-	char sKept[APPLICATION_MAX_PATH];
-	CopyText(sKept, sizeof(sKept), GetCurrentDirectory());
-	if(sDirectory[0] && !SetCurrentDirectory(sDirectory))
-	{
-		snprintf(sText, sizeof(sText), "The directory %s is not there.", sDirectory);
-		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
-		return false;
-	}
-	uint uId = 0;
-	const uint uResult = StartApplication(sPath, sArguments, &uId);
-	if(sDirectory[0] && sKept[0])
-	{
-		SetCurrentDirectory(sKept);
-	}
-
-	if(uResult != PROCESS_EXITED)
-	{
-		snprintf(sText, sizeof(sText), "%s %s.", sPath, StartErrorText(uResult));
-		MessageBox::Show(pOwner, sText, "Desktop", MB_OK, ICON_ERROR);
-		return false;
-	}
-	//printf("Desktop: started %s, application %u\n", sPath, uId);
-	pTaskbar->Started(uId);
-	return true;
-}
-
 bool DesktopFiles::Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTaskbar)
 {
-	switch(pEntry->uKind)
+	uint uId;
+	if(!FileOpener::Open(pEntry->sPath, NULL, pOwner, &uId))
 	{
-		case ENTRY_SHORTCUT:
-		{
-			//Read again: it may have changed since it was displayed.
-			Shortcut *pShortcut = new Shortcut;
-			char sError[APPLICATION_MAX_PATH + 96];
-			bool bStarted = false;
-			if(LoadShortcut(pEntry->sPath, pShortcut, sError, sizeof(sError)))
-			{
-				bStarted = StartIn(pShortcut->sApplication, pShortcut->sArguments, pShortcut->sDirectory, pOwner, pTaskbar);
-			}
-			else
-			{
-				MessageBox::Show(pOwner, sError, "Desktop", MB_OK, ICON_ERROR);
-			}
-			delete pShortcut;
-			return bStarted;
-		}
-		case ENTRY_DIRECTORY:
-			return OpenWith("Explore", pEntry->sPath, pOwner, pTaskbar);
-		case ENTRY_APPLICATION:
-			return StartIn(pEntry->sPath, "", "", pOwner, pTaskbar);
+		return false;
 	}
-	char sApplication[APPLICATION_MAX_PATH];
-	return OpenWithDialog::Find(pOwner, pEntry->sPath, sApplication)
-		&& OpenWith(sApplication, pEntry->sPath, pOwner, pTaskbar);
-}
-
-bool DesktopFiles::OpenWith(const char *sApplication, const char *sFile, Form *pOwner, Taskbar *pTaskbar)
-{
-	char sArguments[PATH_ARGUMENT_SIZE] = "";
-	(void)AddArgument(sArguments, sizeof(sArguments), sFile);
-	return StartIn(sApplication, sArguments, "", pOwner, pTaskbar);
+	pTaskbar->Started(uId);
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

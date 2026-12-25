@@ -67,6 +67,8 @@ extern "C" int ApplicationMain(void)
 | `SetWorkArea(iX, iY, uWidth, uHeight)` | What maximized forms get. Only for the owner of the desktop, the application that created it |
 | `SetSize(uWidth, uHeight)` | Another size of `Graphics::GetMode()`, only for the owner of the desktop. The forms stay, and get `FORMEVENT_SCREENSIZE`. The work area leaves out as much as before. `false` if it could not be set, then the desktop keeps the size that it had |
 | `PreferencesChanged()` | After a change of the [preferences](Preferences.md) or the theme: each application with a form gets `FORMEVENT_PREFERENCES` |
+| `StartDrag(uForm, sPaths, uCount, uButton)` | Drags files, while this button is down on the form. Until it is released, or Esc, the forms get the drag events below instead of the mouse. [Forms](../Forms/DragAndDrop.md) do this with `DoDragFiles()` |
+| `GetDrag(uId, &uCount)` | The paths that are dragged, `uId` is the `uData` of the event. Release them with one `free()`. `NULL` when something else is dragged since then |
 | `Activate(uForm)`, `SetState(uForm, uState)` | Any form, for the owner of the desktop, like a taskbar |
 
 | Member of `SYSDESKTOPINFO` | Meaning |
@@ -94,6 +96,7 @@ extern "C" int ApplicationMain(void)
 | `FORM_TOPMOST` | 2 | Always above the others, like a menu |
 | `FORM_NOTASKBAR` | 4 | Not on the taskbar |
 | `FORM_NOACTIVATE` | 8 | A click does not take the keys from the active form |
+| `FORM_NOMOUSE` | 16 | The mouse goes to what is below it |
 
 | State | Value | Meaning |
 |---|---|---|
@@ -123,6 +126,10 @@ extern "C" int ApplicationMain(void)
 | `FORMEVENT_CLOSE` | 10 | The system [shuts down](../Kernel/HyperV.md#shutting-down): close the form. If it is still open after 15 seconds, the process is terminated |
 | `FORMEVENT_SCREENSIZE` | 11 | The desktop has another size, see `GetInfo()`. The form is where it was, which can be off the screen. [Forms](../Forms/Form.md) move themselves |
 | `FORMEVENT_PREFERENCES` | 12 | The user changed the preferences or the theme. Once for each process, for any form of it. [Forms](../Guide/Themes.md) read them and draw everything again |
+| `FORMEVENT_DRAG` | 13 | Files are dragged over it: `Mouse`, with the button that drags as `uChanged`. `uData` is for `GetDrag()` |
+| `FORMEVENT_DROP` | 14 | They were dropped on it, the same |
+| `FORMEVENT_DRAGLEAVE` | 15 | They are not over it any more, or Esc was pressed |
+| `FORMEVENT_DRAGEND` | 16 | For the form that called `StartDrag()`: it is over |
 
 There is no event to draw: the kernel has the pixels of every form.
 

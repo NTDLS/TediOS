@@ -97,8 +97,10 @@ public:
 
 	void SetContextMenu(ContextMenu *pMenu) { this->pContextMenu = pMenu; }	//Displayed on a right click.
 	ContextMenu *GetContextMenu(void) { return this->pContextMenu; }
-	void SetAllowDrop(bool bAllow) { this->bAllowDrop = bAllow; }	//It gets DragOver and DragDrop.
+	void SetAllowDrop(bool bAllow) { this->bAllowDrop = bAllow; }	//It gets DragOver and DragDrop, for Form::DoDragDrop().
 	bool AllowDrop(void) { return this->bAllowDrop; }
+	void SetAllowDropFiles(bool bAllow) { this->bAllowDropFiles = bAllow; }	//The same for Form::DoDragFiles(), from any form.
+	bool AllowDropFiles(void) { return this->bAllowDropFiles; }
 	void SetTag(void *pTag) { this->pTag = pTag; }	//Anything, for the application.
 	void *Tag(void) { return this->pTag; }
 
@@ -137,6 +139,7 @@ protected:
 	virtual void OnMouseEnter(void);
 	virtual void OnMouseLeave(void);
 	virtual bool OnKeyDown(const KEYPRESS *pKey);			//False: the form gets it.
+	virtual bool TakesKey(const KEYPRESS *) { return false; }	//Its own, also when it is the shortcut of a menu item: Ctrl+C in a text box.
 	virtual void OnClick(void);								//These raise the events.
 	virtual void OnDoubleClick(void);
 	virtual bool OnMnemonic(char cLetter);					//Alt with a letter: true if it was for this one.
@@ -183,6 +186,7 @@ private:
 	bool bTabStop;
 	bool bForm;			//This is a Form.
 	bool bAllowDrop;
+	bool bAllowDropFiles;
 	uint uAnchor;
 	uint uBackColor;
 	uint uForeColor;

@@ -89,6 +89,10 @@ typedef struct _tag_Desktop {
 	KFORM *pActive;				//Gets the keys, NULL if no form can be seen.
 	KFORM *pCapture;			//Gets the mouse while a button is down.
 	KFORM *pHover;				//The form under the pointer, for FORMEVENT_MOUSELEAVE.
+	uint uButtons;				//Of the mouse, that are down.
+	KFORM *pDragSource;			//Files are dragged from it, see SYS_DRAG_START. NULL if there are none.
+	KFORM *pDragTarget;			//The form that they are over.
+	uint uDragButton;
 	struct _tag_Desktop *pNext;
 } DESKTOP;
 
@@ -122,6 +126,11 @@ static volatile bool gDesktopInFront;
 static volatile uint gFrontProcess;
 static uint gNextDesktopId = 1;
 static uint gNextFormId = 1;
+
+//What is dragged, or was dragged last: whoever gets it can still ask for it. With gDisplayLock.
+static void *gDragData;
+static uint gDragBytes;
+static uint gDragId;
 
 //What the user at another system wants, see RemoteScreen.h. 0 if there is none.
 static uint gRemoteWidth;
@@ -226,7 +235,7 @@ static EVENTQUEUE *GetQueue(uint uProcessId, bool bCreate)
 
 static bool IsMove(const FORMEVENT *pEvent)
 {
-	return pEvent->uType == FORMEVENT_MOUSE && pEvent->Mouse.uChanged == 0 && pEvent->Mouse.iWheel == 0;
+	return pEvent->uType == FORMEVENT_DRAG || (pEvent->uType == FORMEVENT_MOUSE && pEvent->Mouse.uChanged == 0 && pEvent->Mouse.iWheel == 0);
 }
 
 //Puts an event in the queue of a process. Movements of the mouse in a row become one event.
@@ -241,7 +250,7 @@ static void Post(uint uProcessId, const FORMEVENT *pEvent)
 	}
 
 	FORMEVENT *pLast = (pQueue->uCount > 0) ? &pQueue->Events[pQueue->uCount - 1] : NULL;
-	if(pLast && IsMove(pLast) && IsMove(pEvent) && pLast->uForm == pEvent->uForm)
+	if(pLast && IsMove(pLast) && IsMove(pEvent) && pLast->uForm == pEvent->uForm && pLast->uType == pEvent->uType)
 	{
 		memcpy(pLast, pEvent, sizeof(FORMEVENT));
 	}
@@ -538,6 +547,21 @@ static void BringToTop(KFORM *pForm)
 	}
 }
 
+//Nothing is dragged any more. The form that it was over gets a FORMEVENT_DRAGLEAVE, unless it was dropped there.
+static void EndDrag(DESKTOP *pDesktop, bool bDropped)
+{
+	if(pDesktop->pDragTarget && !bDropped)
+	{
+		PostSimple(pDesktop->pDragTarget, FORMEVENT_DRAGLEAVE, gDragId);
+	}
+	if(pDesktop->pDragSource)
+	{
+		PostSimple(pDesktop->pDragSource, FORMEVENT_DRAGEND, gDragId);
+	}
+	pDesktop->pDragSource = NULL;
+	pDesktop->pDragTarget = NULL;
+}
+
 //It goes away: its desktop forgets it. Does not free it.
 static void Forget(KFORM *pForm)
 {
@@ -546,6 +570,14 @@ static void Forget(KFORM *pForm)
 	if(pDesktop->pCapture == pForm)
 	{
 		pDesktop->pCapture = NULL;
+	}
+	if(pDesktop->pDragTarget == pForm)
+	{
+		pDesktop->pDragTarget = NULL;
+	}
+	if(pDesktop->pDragSource == pForm)
+	{
+		EndDrag(pDesktop, false);
 	}
 	if(pDesktop->pHover == pForm)
 	{
@@ -599,7 +631,7 @@ static KFORM *FormAt(DESKTOP *pDesktop, int iX, int iY)
 	KFORM *pFound = NULL;
 	for(KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 	{
-		if(IsVisible(pForm) && iX >= pForm->iX && iY >= pForm->iY
+		if(IsVisible(pForm) && !(pForm->uFlags & FORM_NOMOUSE) && iX >= pForm->iX && iY >= pForm->iY
 			&& iX < pForm->iX + (int)pForm->uWidth && iY < pForm->iY + (int)pForm->uHeight)
 		{
 			pFound = pForm; //The last one is the highest.
@@ -608,8 +640,58 @@ static KFORM *FormAt(DESKTOP *pDesktop, int iX, int iY)
 	return pFound;
 }
 
+static void PostMouse(const KFORM *pForm, uint uType, uint uData, const MOUSEEVENT *pMouse, uint uChanged)
+{
+	FORMEVENT Event;
+	memset(&Event, 0, sizeof(Event));
+	Event.uType = uType;
+	Event.uForm = pForm->uId;
+	Event.uData = uData;
+	memcpy(&Event.Mouse, pMouse, sizeof(MOUSEEVENT));
+	Event.iScreenX = pMouse->iX;
+	Event.iScreenY = pMouse->iY;
+	Event.Mouse.iX -= pForm->iX;
+	Event.Mouse.iY -= pForm->iY;
+	Event.Mouse.uChanged = uChanged;
+	Post(pForm->uProcessId, &Event);
+}
+
+//While files are dragged: the form under the pointer gets them, whose ever it is.
+static void RouteDrag(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
+{
+	KFORM *pTarget = FormAt(pDesktop, pMouse->iX, pMouse->iY);
+	if(pTarget != pDesktop->pDragTarget)
+	{
+		if(pDesktop->pDragTarget)
+		{
+			PostSimple(pDesktop->pDragTarget, FORMEVENT_DRAGLEAVE, gDragId);
+		}
+		pDesktop->pDragTarget = pTarget;
+	}
+	const bool bDown = (pMouse->uButtons & pDesktop->uDragButton) != 0;
+	const bool bDrop = !bDown && (pMouse->uChanged & pDesktop->uDragButton);	//Else it went up while another console was in front.
+	if(pTarget && (bDown || bDrop))
+	{
+		PostMouse(pTarget, bDrop ? FORMEVENT_DROP : FORMEVENT_DRAG, gDragId, pMouse, pDesktop->uDragButton);
+	}
+	if(!bDown)
+	{
+		EndDrag(pDesktop, bDrop);
+	}
+	if(pMouse->uButtons == 0)
+	{
+		pDesktop->pCapture = NULL;
+	}
+}
+
 static void RouteMouse(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
 {
+	pDesktop->uButtons = pMouse->uButtons;
+	if(pDesktop->pDragSource)
+	{
+		RouteDrag(pDesktop, pMouse);
+		return;
+	}
 	KFORM *pTarget = pDesktop->pCapture ? pDesktop->pCapture : FormAt(pDesktop, pMouse->iX, pMouse->iY);
 	if(Mouse->Captor() && pDesktop->pActive)
 	{
@@ -642,16 +724,7 @@ static void RouteMouse(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
 		}
 	}
 
-	FORMEVENT Event;
-	memset(&Event, 0, sizeof(Event));
-	Event.uType = FORMEVENT_MOUSE;
-	Event.uForm = pTarget->uId;
-	memcpy(&Event.Mouse, pMouse, sizeof(MOUSEEVENT));
-	Event.iScreenX = pMouse->iX;
-	Event.iScreenY = pMouse->iY;
-	Event.Mouse.iX -= pTarget->iX;
-	Event.Mouse.iY -= pTarget->iY;
-	Post(pTarget->uProcessId, &Event);
+	PostMouse(pTarget, FORMEVENT_MOUSE, 0, pMouse, pMouse->uChanged);
 
 	if(pMouse->uButtons == 0)
 	{
@@ -662,6 +735,14 @@ static void RouteMouse(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
 //For the active form, except the Windows key: that is for the owner of the desktop.
 static void RouteKey(DESKTOP *pDesktop, const KEYPRESS *pKey)
 {
+	if(pDesktop->pDragSource)
+	{
+		if(pKey->uKey == KEY_ESCAPE)
+		{
+			EndDrag(pDesktop, false);
+		}
+		return; //No keys while dragging.
+	}
 	if(pKey->uKey == KEY_LWIN)
 	{
 		FORMEVENT Event;
@@ -1260,7 +1341,7 @@ uint Desktops::CreateForm(const FORMCREATE *pIn)
 	pForm->iY = pIn->iY;
 	pForm->uWidth = pIn->uWidth;
 	pForm->uHeight = pIn->uHeight;
-	pForm->uFlags = pIn->uFlags & (FORM_BOTTOM | FORM_TOPMOST | FORM_NOTASKBAR | FORM_NOACTIVATE);
+	pForm->uFlags = pIn->uFlags & (FORM_BOTTOM | FORM_TOPMOST | FORM_NOTASKBAR | FORM_NOACTIVATE | FORM_NOMOUSE);
 	pForm->uState = FORMSTATE_HIDDEN;
 	pForm->pPixels = pPixels;
 	pForm->uProcessPixels = uProcessPixels;
@@ -1412,6 +1493,50 @@ bool Desktops::Activate(uint uForm)
 	}
 	BringToTop(pForm);
 	return true;
+}
+
+bool Desktops::StartDrag(uint uForm, const void *pData, uint uBytes, uint uButton)
+{
+	void *pCopy = (uBytes && uBytes <= CLIPBOARD_MAX_SIZE) ? malloc(uBytes) : NULL;
+	if(!pCopy)
+	{
+		return false;
+	}
+	memcpy(pCopy, pData, uBytes);
+	bool bStarted = false;
+	{
+		MutexGuard Guard(&gDisplayLock);
+		KFORM *pForm = GetForm(uForm, false);
+		DESKTOP *pDesktop = pForm ? pForm->pDesktop : NULL;
+		if(pDesktop && pDesktop->pCapture == pForm && !pDesktop->pDragSource && (pDesktop->uButtons & uButton))
+		{
+			void *pOld = gDragData;
+			gDragData = pCopy;
+			gDragBytes = uBytes;
+			gDragId += (gDragId == 0xFFFFFFFFu) ? 2 : 1;	//Never 0.
+			pDesktop->pDragSource = pForm;
+			pDesktop->pDragTarget = NULL;
+			pDesktop->uDragButton = uButton;
+			pCopy = pOld;
+			bStarted = true;
+		}
+	}
+	if(pCopy)
+	{
+		free(pCopy);
+	}
+	return bStarted;
+}
+
+uint Desktops::GetDrag(uint uId, void *pOut, uint uBytes)
+{
+	MutexGuard Guard(&gDisplayLock);
+	if(uId != gDragId || !gDragData)
+	{
+		return 0;
+	}
+	memcpy(pOut, gDragData, (uBytes < gDragBytes) ? uBytes : gDragBytes);
+	return gDragBytes;
 }
 
 uintptr_t Desktops::GetPixels(uint uForm)

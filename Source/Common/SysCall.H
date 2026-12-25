@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			59
+#define SYSCALL_VERSION			60
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -387,6 +387,12 @@ enum SYSCALLNUMBER {
 	SYS_DRIVER_LIST,			//(DRIVERLISTITEM *pOut, uint uMaxCount) -> count, also those that did not fit. By name.
 	SYS_KBD_BREAKASKEY,			//(bool bKey) -> previous value. With true, CTRL+C is a KEYPRESS for this process like all others, and ends no wait: for an
 								//	application that passes the keys on to another system. Every process starts without it.
+	SYS_DRAG_START,				//(uint uForm, const void *pIn, uint uBytes, uint uButton) -> bool. While this button is down on a form of this process: files
+								//	are dragged, in the format of CLIPBOARD_FILES. Until it is released, or Esc, no form gets the mouse or keys: the one
+								//	under the pointer gets FORMEVENT_DRAG, FORMEVENT_DRAGLEAVE and FORMEVENT_DROP, and in the end this one gets
+								//	FORMEVENT_DRAGEND. False if the button is up already.
+	SYS_DRAG_GET,				//(uint uId, void *pOut, uint uBytes) -> how many bytes were dragged, also if they did not fit. uId is the uData of the
+								//	event. 0 if something else is dragged since then.
 	SYS_SHUTDOWN				//(bool bRestart) Returns at once. Every form is asked to close, so that changes can be saved, and after at most 15
 								//	seconds the processes are terminated. Then the system turns off, or restarts.
 };
@@ -764,6 +770,7 @@ typedef struct _tag_Graphics_Image {
 #define FORM_TOPMOST			0x0002	//Always above the others, like the taskbar.
 #define FORM_NOTASKBAR			0x0004	//Not displayed on the taskbar, for dialogs and menus.
 #define FORM_NOACTIVATE			0x0008	//A click does not take the keys from the active form, like the taskbar.
+#define FORM_NOMOUSE			0x0010	//The mouse goes to what is below it, like for a text that follows the pointer.
 
 //States of a form. Only normal and maximized ones can be seen.
 #define FORMSTATE_HIDDEN		0
@@ -816,6 +823,11 @@ typedef struct _tag_Form_Info {
 #define FORMEVENT_CLOSE			10	//The system shuts down. If the form does not close soon, its process is terminated.
 #define FORMEVENT_SCREENSIZE	11	//The desktop has another size, see SYS_DESKTOP_GETINFO. The form is where it was, which can be off the screen.
 #define FORMEVENT_PREFERENCES	12	//The user changed the preferences or the theme. Once for each process, uForm is any form of it.
+//See SYS_DRAG_START. uData is the id of the drag. For the first two, Mouse is valid, with the button that drags as its uChanged.
+#define FORMEVENT_DRAG			13	//Files are dragged over it.
+#define FORMEVENT_DROP			14	//The button was released there.
+#define FORMEVENT_DRAGLEAVE		15	//They are not over it any more, or Esc was pressed.
+#define FORMEVENT_DRAGEND		16	//For the form that the drag started from: it is over.
 
 typedef struct _tag_Form_Event {
 	uint uType;			//FORMEVENT_*
