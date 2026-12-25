@@ -1,6 +1,6 @@
 # Drag and drop
 
-Things can be dragged from one control to another inside a form. Not to another form or application.
+Things can be dragged from one control to another inside a form, and [files](#files) to every form, also of other applications.
 
 ## Example: from one list to another
 
@@ -83,14 +83,51 @@ extern "C" int ApplicationMain(void)
 
 Releasing the button after a drag is not a `Click`.
 
-## Members of Form
+## Files
 
-They are `protected`: use them in the form itself.
+`DoDragFiles()` drags files and directories to any form on the desktop, like from Explore to the desktop or the other way:
+
+```cpp
+void OnItemDrag(Component *pSender)
+{
+	const char *sPaths[1] = { "C:\\Files\\Notes.txt" };
+	this->DoDragFiles((Control *)pSender, sPaths, 1);
+}
+```
+
+The control under the mouse gets the same events, in whichever form it is, when it has `SetAllowDropFiles(true)`. There, `DragFileCount()` is not 0:
+
+```cpp
+void OnDragOver(Component *pSender)
+{
+	this->SetDragEffect(DRAG_COPY);
+	this->SetDragText("Open it here");			//At the pointer.
+}
+
+void OnDragDrop(Component *pSender)
+{
+	for(uint uFile = 0; uFile < this->DragFileCount(); uFile++)
+	{
+		this->Open(this->DragFiles()[uFile]);
+	}
+}
+```
+
+Nothing happens to the files by themselves: the one that gets them copies or moves them. [FileTools](../Libraries/FileTools.md) does that with the questions and the
+menu of Explore. The one that they come from is not told what was done, so it has to look at its directory again. While a dialog of a form is open, nothing can be
+dropped on that form.
+
+The kernel sends the mouse to the form under the pointer meanwhile, see [`Desktop::StartDrag()`](../API/Desktop.md).
+
+## Members of Form
 
 | Member | What it does |
 |---|---|
 | `DoDragDrop(pSource)` | Starts dragging. Only from a handler of `ItemDrag`, while a button is down. It returns at once, the events come later |
-| `DragSource()` | The control that the drag started from |
+| `DoDragFiles(pSource, sPaths, uCount)` | The same for files, with complete paths. It copies them |
+| `DragFileCount()`, `DragFiles()` | The files, for the form that they are over. 0 after `DoDragDrop()`. The paths stay until the next drag |
+| `SetDragText(sText)` | In `DragOver`: a text at the pointer, displayed while there is an effect |
+| `DragSource()` | The control that the drag started from. `NULL` when it is in another form |
 | `DragButton()` | `MOUSEBUTTON_LEFT` or `MOUSEBUTTON_RIGHT` |
 | `DragX()`, `DragY()` | The mouse, in the control under it |
 | `DragModifiers()` | The `KEYMOD_*` that are down: `KEYMOD_CTRL` and `KEYMOD_SHIFT` |
@@ -100,8 +137,10 @@ They are `protected`: use them in the form itself.
 
 | Member | What it does |
 |---|---|
-| `Control::SetAllowDrop(bAllow)`, `AllowDrop()` | It takes drops |
+| `Control::SetAllowDrop(bAllow)`, `AllowDrop()` | It takes drops of `DoDragDrop()` |
+| `Control::SetAllowDropFiles(bAllow)`, `AllowDropFiles()` | It takes files |
 | `ListBox::DropIndex()` | The item under the mouse, or -1 |
+| `ListView::DropRow()` | The row under the mouse, or -1 |
 | `TreeView::DropNode()` | The node under the mouse, or `NULL` |
 
 ## With the right button
@@ -124,7 +163,7 @@ The menu is still open when the handler returns, so remember what was dropped, a
 
 ## Good to know
 
-- There is no special mouse pointer while dragging. Explore says in its status bar what a drop would do.
+- There is no special mouse pointer while dragging. `SetDragText()` says what a drop would do.
 - With several items selected, pressing one of them keeps the selection, so that all can be dragged.
 - A control of your own raises `ItemDrag` when its `OnMouseDown()` sets `bItemPressed`. Override `OnDragOver()` and `OnDragLeave()`, and
   use `DropShown()` in `OnPaint()`, to display where a drop goes.

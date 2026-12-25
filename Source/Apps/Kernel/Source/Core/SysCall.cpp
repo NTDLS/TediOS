@@ -834,6 +834,18 @@ static uintptr_t Dispatch(struct regs *r)
 			uResult = Desktops::WaitEvent((FORMEVENT *)uP1, uP2);
 			break;
 
+		case SYS_DRAG_START:
+			RequireInput(r, uP2, uP3);
+			uResult = Desktops::StartDrag(uP1, (const void *)uP2, uP3, uP4);
+			break;
+		case SYS_DRAG_GET:
+			if(uP3)
+			{
+				RequireOutput(r, uP2, uP3);
+			}
+			uResult = Desktops::GetDrag(uP1, (void *)uP2, uP3);
+			break;
+
 		//Keyboard:
 		case SYS_KBD_GETTEXT:
 			RequireOutput(r, uP1, uP2);

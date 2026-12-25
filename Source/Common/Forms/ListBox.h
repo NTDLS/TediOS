@@ -113,6 +113,7 @@ private:
 	bool bMultiSelect;
 	int iAnchor;						//Where Shift selects from: the item clicked before.
 	bool bClickPending;					//A selected item was pressed: on release only it is selected, if not dragged.
+	bool bClickDeselects;				//When Ctrl was down with it.
 	ScrollBar Bar;
 };
 

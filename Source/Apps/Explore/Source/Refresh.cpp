@@ -16,6 +16,7 @@
 #include "../../../Common/String.H"
 #include "../../../Common/sprintf.H"
 
+#include "../../../Common/FileTools/Shortcut.h"
 #include "ExploreForm.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -26,6 +27,7 @@
 #define WATCH_MAX_REST		30000
 #define WATCH_SILENT		2000	//A drive that has not answered for so long is left out of Refresh().
 #define WATCH_BATCH			8
+#define SETTING_TIME		2000	//Milliseconds between two looks at the settings of Desktop, for the extensions.
 
 enum{
 	WATCH_LOCAL,			//The disks of this PC.
@@ -73,7 +75,11 @@ static uint NameNumber(const char *sName)
 //Of what the list displays of an item.
 static uint ItemNumber(const SYSFILEINFO *pInfo)
 {
-	const uint uNumber = NameNumber(pInfo->sName) * 33 + (uint)pInfo->uSize + (uint)(pInfo->uSize >> 32) * 31 + pInfo->uAttributes * 7;
+	const SYSFILETIME *pTime = &pInfo->Modified;
+	const uint uDate = (pTime->uYear * 16u + pTime->uMonth) * 32u + pTime->uDay;
+	const uint uTime = (pTime->uHour * 64u + pTime->uMinute) * 64u + pTime->uSecond;
+	const uint uNumber = NameNumber(pInfo->sName) * 33 + (uint)pInfo->uSize + (uint)(pInfo->uSize >> 32) * 31 + pInfo->uAttributes * 7
+		+ uDate * 65599u + uTime * 127u;
 	return (uNumber ^ (uNumber >> 15)) * 2654435761u;
 }
 
@@ -371,7 +377,7 @@ void ExploreForm::UpdateDirectories(TreeNode *pNode)
 	}
 	this->SyncNodes(pNode, sNames, NULL, iDirectories);
 	pNode->SetHasChildren(iDirectories > 0);
-	this->FreePaths(sNames, iDirectories);
+	this->FreeNames(sNames, iDirectories);
 }
 
 //All open directories, from this node and those after it with the same parent.
@@ -410,7 +416,7 @@ void ExploreForm::UpdateDisks(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Reads the current directory again, and changes the items that are different. False if it could not be read.
+//Reads the current directory again. What was selected stays selected. False if it could not be read.
 bool ExploreForm::UpdateList(void)
 {
 	int iCount = 0;
@@ -421,51 +427,48 @@ bool ExploreForm::UpdateList(void)
 	}
 	SYSFILEINFO *pOld = this->pItems;
 	const int iOldCount = this->iItemCount;
+	const int iOldRow = this->List.SelectedRow();
+	bool *pSelected = (bool *)calloc(iOldCount + 1, sizeof(bool));
+	bool bSame = (iCount == 0) == (iOldCount == 0);	//What the status bar says.
+	for(int iItem = 0; iItem < iOldCount && pSelected; iItem++)
+	{
+		pSelected[iItem] = this->List.IsSelected(iItem);
+		this->List.SetRowSelected(iItem, false);
+	}
 	this->pItems = pNew;
 	this->iItemCount = iCount;
-	this->bUpdatingList = true;		//OnListSelect() only remembers it: the items are not all in their place.
-	this->bListSelected = (iCount == 0) != (iOldCount == 0);
-
-	//Both are in the same order. Up to iItem, the list is as it has to be.
-	int iOld = 0;
-	int iItem = 0;
-	while(iOld < iOldCount || iItem < iCount)
+	this->List.SetRowCount(iCount);
+	this->List.SetCurrentRow(-1);
+	for(int iItem = 0; iItem < iOldCount && pSelected; iItem++)
 	{
-		const SYSFILEINFO *pWas = (iOld < iOldCount) ? &pOld[iOld] : NULL;
-		const SYSFILEINFO *pIs = (iItem < iCount) ? &pNew[iItem] : NULL;
-		if(pWas && (!pIs || Before(pWas, pIs)))
+		if(!pSelected[iItem] && iItem != iOldRow)
 		{
-			this->List.Remove(iItem);
-			iOld++;
 			continue;
 		}
-		if(!pWas || Before(pIs, pWas))
+		int iAt = 0;
+		while(iAt < iCount && strcmpi(pNew[iAt].sName, pOld[iItem].sName) != 0)
 		{
-			this->AddItem(iItem, pIs);
+			iAt++;
 		}
-		else{
-			if(strcmp(pWas->sName, pIs->sName) != 0)
+		bSame = bSame && iAt < iCount && pNew[iAt].uSize == pOld[iItem].uSize;
+		if(iAt < iCount)
+		{
+			this->List.SetRowSelected(iAt, pSelected[iItem]);
+			if(iItem == iOldRow)
 			{
-				this->List.SetItemText(iItem, pIs->sName); //Only upper and lower case.
-				this->bListSelected = this->bListSelected || this->List.IsSelected(iItem);
+				this->List.SetCurrentRow(iAt);
 			}
-			if(pWas->uSize != pIs->uSize)
-			{
-				this->SetItemSize(iItem, pIs);
-				this->bListSelected = this->bListSelected || this->List.IsSelected(iItem);
-			}
-			iOld++;
 		}
-		iItem++;
 	}
+	free(pSelected);
 	free(pOld);
-	this->bUpdatingList = false;
-	if(this->bListSelected)
+	this->FillList();
+	if(bSame)
 	{
-		this->UpdateStatus();
+		this->UpdatePanels(); //What the status bar says about something else stays.
 	}
 	else{
-		this->UpdatePanels(); //What the status bar says about something else stays.
+		this->UpdateStatus();
 	}
 	return true;
 }
@@ -533,6 +536,14 @@ void ExploreForm::OnDiskTimer(Component *pSender)
 	}
 	memcpy(this->Disks, Now, iCount * sizeof(SYSDISKINFO)); //The free space.
 	this->UpdatePanels();
+	if(GetTickCount() - this->uSettingChecked >= SETTING_TIME)
+	{
+		this->uSettingChecked = GetTickCount();
+		if(Shortcut::CheckSetting())
+		{
+			this->FillList();
+		}
+	}
 	this->CheckChanges();
 }
 

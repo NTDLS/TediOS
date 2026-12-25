@@ -372,7 +372,7 @@ void Keyboard::HandleKey(ushort uKey)
 
     const ushort uModifiers = this->uModifiers | this->uRightModifiers;
 
-    if(uKey == KEY_C && (uModifiers & KEYMOD_CTRL))
+    if(uKey == KEY_C && (uModifiers & (KEYMOD_CTRL | KEYMOD_ALT | KEYMOD_SHIFT)) == KEYMOD_CTRL)
     {
         Consoles::Break();
         return; //This is not text, so do not store it as a key.

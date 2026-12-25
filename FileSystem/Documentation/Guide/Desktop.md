@@ -19,6 +19,13 @@ The color is red, green and blue, each from `00` to `FF`, in quotes because `#` 
 color: "#306080"
 ```
 
+Shortcuts are displayed without `.lnk`, on the desktop and in [Explore](Applications.md#explore), which can change it in its View menu. With this
+they have the whole name of their file, and not the one that they say:
+
+```yaml
+showShortcutExtensions: true
+```
+
 The [Preferences](#preferences) form changes the color, and the size of the screen.
 
 The size is in the same file, as the width and the height in pixels. A change that you make in the file counts the next time that Desktop starts:
@@ -54,8 +61,8 @@ that change are written, so your comments in them stay. On the CD nothing can be
 
 ## Shortcuts
 
-A shortcut is a text file with the extension `.lnk`, in YAML or JSON, that only Desktop reads (with
-[the Text library](../Libraries/Text.md)):
+A shortcut is a text file with the extension `.lnk`, in YAML or JSON, that Desktop and Explore open (with
+the library [FileTools](../Libraries/FileTools.md)):
 
 ```yaml
 name: Computer          # What is displayed. Without it: the name of the file, without .lnk.
@@ -69,8 +76,16 @@ icon: Computer          # An icon of System\Icons by its name, or the path of a 
 without the size. On the taskbar it is the one of 24 pixels, or the one of 32 made smaller. An icon in a directory of `System\Icons` has that directory before it: `icon: Games\Dice`. The path of a PNG file, complete or next to the shortcut like `icon: Mine.png`, is one picture, made as large
 as needed. Without an icon, or when it is not there, a shortcut displays `Form`.
 
-A shortcut is read again each time it is opened, so a change works at once. One that can not be read, or names no
-application, still displays, and says what is wrong when it is opened.
+A shortcut can also be for a file or a directory, which opens like it was double-clicked itself:
+
+```yaml
+file: C:\Files\Notes.txt
+```
+
+To make one, drag something with the right button to the desktop or in Explore, and choose *Create shortcut here*.
+
+A shortcut is read again each time it is opened, so a change works at once. One that can not be read, or names nothing to open,
+still displays, and says what is wrong when it is opened.
 
 ## What else can be there
 
@@ -84,14 +99,19 @@ These directories can have more than shortcuts:
 
 Directories come first, then everything by the name that is displayed.
 
-The right button on an icon of the desktop displays a menu: *Open* does the same as a double click, *Open with* has the applications for the
+The right button on an icon of the desktop displays the same menu as in Explore: *Open* does the same as a double click, *Open with* has the applications for the
 file, and *Open with...* any other one, see [Associations](../Libraries/Associations.md). For a shortcut that is the `.lnk` file itself, so Notepad edits it.
+The menu also cuts, copies, pastes, renames, deletes and zips, and *Copy name* and *Copy path* put the name of the file or its complete path on the clipboard as text. F2, Del, Ctrl+X, Ctrl+C, Ctrl+V and
+Ctrl+Shift+C work without it. Where there is no icon, the menu has *Paste* and *New directory*, for that place.
 
 ## The desktop
 
 The icons are on a grid of cells of 88 by 84 pixels, in columns from the top left. A double click or Enter opens one.
 An icon dragged with the mouse goes to the cell under its middle when it is released; an icon that was there swaps
-with it. Escape while dragging puts it back. `Layout.yaml` keeps the cell of each icon by the name of its file:
+with it. Escape while dragging puts it back.
+
+Files can be dragged between the desktop and Explore. That moves them, with Ctrl it copies, and with the right button a menu asks. On a directory they go into it. A new
+icon gets the place where it was dropped. `Layout.yaml` keeps the cell of each icon by the name of its file:
 
 ```yaml
 icons:
@@ -101,7 +121,7 @@ icons:
 ```
 
 A file that is not in it gets the first free cell, down the first column and then the next, and is added. A cell that
-is off the screen at a smaller resolution is given again. Desktop looks at Contents every 2 seconds, so a file that is
+is off the screen at a smaller resolution is given again. Desktop looks at Contents twice a second, so a file that is
 copied there, renamed or deleted displays at once; F5 reads everything again.
 
 ## The Task menu
@@ -152,14 +172,15 @@ all the [games](Applications.md#games) and Cube, `Tools` with [SQL Studio](Appli
 
 ## The code
 
-`Source/Apps/Desktop/Source`: `Shortcut.cpp` reads shortcuts and the directories and opens what they are for,
-`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Volume.cpp` the volume, `EndSession.cpp` the form that exits, restarts or shuts down, `Display.cpp` the form for the size of the screen. The submenus and the pictures of
+`Source/Apps/Desktop/Source`: `Shortcut.cpp` reads the directories and the settings,
+`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Volume.cpp` the volume, `EndSession.cpp` the form that exits, restarts or shuts down, `Display.cpp` the form for the size of the screen. Shortcuts, the menu for files and dragging them
+are in the library [FileTools](../Libraries/FileTools.md). The submenus and the pictures of
 menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::SetImage()`.
 
 | Constant | Where | Value | Meaning |
 |---|---|---|---|
 | `CELL_WIDTH`, `CELL_HEIGHT` | `Background.cpp` | 88, 84 | The size of the place of an icon |
-| `CHECK_INTERVAL` | `Background.cpp` | 2000 | Milliseconds between looking at Contents |
+| `CHECK_INTERVAL` | `Background.cpp` | 500 | Milliseconds between looking at Contents |
 | `TASKBAR_HEIGHT` | `Desktop.h` | 34 | Pixels |
 | `KEEP_SECONDS` | `Display.cpp` | 15 | Seconds until the old size comes back |
 | `MAX_TASK_BUTTONS` | `Desktop.h` | 32 | Buttons of forms |

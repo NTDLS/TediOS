@@ -77,7 +77,8 @@ All in pixels, relative to the client area of the parent. For a form they are on
 | `Focused()` | It has the focus of its form |
 | `SetContextMenu(pMenu)`, `GetContextMenu()` | The [ContextMenu](Menu.md) for a right click |
 | `PerformClick()` | Does what a click does. Nothing if it is disabled |
-| `SetAllowDrop(bAllow)`, `AllowDrop()` | Things can be dropped on it. See [Drag and drop](../Forms/DragAndDrop.md) |
+| `SetAllowDrop(bAllow)`, `AllowDrop()` | Things of the same form can be dropped on it. See [Drag and drop](../Forms/DragAndDrop.md) |
+| `SetAllowDropFiles(bAllow)`, `AllowDropFiles()` | [Files](../Forms/DragAndDrop.md#files) can be dropped on it, from any form |
 
 ## Drawing
 
@@ -100,7 +101,7 @@ Every event is an [EventHandler](../Forms/Events.md). Handlers get the control a
 | `TextChanged` | `Text()` changed, by the user or by the application |
 | `Resize` | Its size changed |
 | `GotFocus`, `LostFocus` | It got or lost the keys |
-| `ItemDrag` | An item was pressed and moved: the time to call `Form::DoDragDrop()` |
+| `ItemDrag` | An item was pressed and moved: the time to call `Form::DoDragDrop()` or `DoDragFiles()` |
 | `DragOver` | Something is dragged over it: say with `Form::SetDragEffect()` what a drop does |
 | `DragLeave` | It is not over it any more, or it was dropped |
 | `DragDrop` | It was dropped on it. `Form::DragEffect()` says what to do |
@@ -127,6 +128,7 @@ relative to the control.
 | `OnMouseDown(pMouse)`, `OnMouseUp(pMouse)`, `OnMouseMove(pMouse)` | The control that a button was pressed on gets everything until all buttons are up |
 | `OnMouseWheel(pMouse)` | Return `false` to give it to the parent |
 | `OnMouseEnter()`, `OnMouseLeave()` | The mouse came over it, or left |
+| `TakesKey(pKey)` | Return `true` for keys that are its own, also when a menu item has them as its shortcut. `OnKeyDown()` gets those before the menu |
 | `OnKeyDown(pKey)` | Only with the focus. Return `false` to give the key to the form |
 | `OnMnemonic(cLetter)` | Alt with a letter was pressed. Return `true` if it was for this one |
 | `OnClick()`, `OnDoubleClick()` | Raise `Click` and `DoubleClick` |

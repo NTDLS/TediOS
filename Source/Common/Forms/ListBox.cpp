@@ -41,6 +41,7 @@ ListBox::ListBox(void)
 	this->bMultiSelect = false;
 	this->iAnchor = -1;
 	this->bClickPending = false;
+	this->bClickDeselects = false;
 	this->iWidth = 160;
 	this->iHeight = 120;
 	this->SetTabStop(true);
@@ -602,16 +603,18 @@ void ListBox::OnMouseDown(const MOUSEEVENT *pMouse)
 	{
 		this->Select(iIndex, (uModifiers & KEYMOD_CTRL) ? SELECT_RANGE_ADD : SELECT_RANGE);
 	}
-	else if(bLeft && (uModifiers & KEYMOD_CTRL))
+	else if(bLeft && (uModifiers & KEYMOD_CTRL) && !this->pItems[iIndex].bSelected)
 	{
 		this->Select(iIndex, SELECT_TOGGLE);
 	}
 	else if(this->pItems[iIndex].bSelected)
 	{
-		//The selection stays, so that all of it can be dragged. A click selects only this one when it is released.
+		//The selection stays, so that all of it can be dragged. A click selects only this one when it is
+		//released, and with Ctrl all but this one.
 		this->Select(iIndex, SELECT_CURRENT);
 		this->iAnchor = iIndex;
 		this->bClickPending = bLeft;
+		this->bClickDeselects = (uModifiers & KEYMOD_CTRL) != 0;
 	}
 	else{
 		this->Select(iIndex, SELECT_ONLY);
@@ -625,7 +628,7 @@ void ListBox::OnMouseUp(const MOUSEEVENT *pMouse)
 	//bItemPressed is cleared when the item is dragged.
 	if(this->bClickPending && this->bItemPressed && (pMouse->uChanged & MOUSEBUTTON_LEFT))
 	{
-		this->Select(this->iSelected, SELECT_ONLY);
+		this->Select(this->iSelected, this->bClickDeselects ? SELECT_TOGGLE : SELECT_ONLY);
 	}
 	this->bClickPending = false;
 	this->bDragging = false;

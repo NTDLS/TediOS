@@ -39,6 +39,8 @@ char MenuKeyLetter(uint uKey); //In Menu.cpp.
 #define MOUSE_MOVE		3
 #define MOUSE_WHEEL		4
 
+static void HideDragLabel(void);
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 Form::Form(void)
@@ -50,6 +52,8 @@ Form::Form(void)
 
 	this->uBorder = FORMBORDER_SIZABLE;
 	this->uLayer = 0;
+	this->bDraggingFiles = false;
+	this->bDragStarted = false;
 	this->bCanMinimize = true;
 	this->bCanMaximize = true;
 	this->bCanClose = true;
@@ -268,9 +272,14 @@ void Form::Close(void)
 	}
 	ContextMenu::CloseAll(); //A menu belongs to the active form.
 
+	if(this->bDragging)
+	{
+		HideDragLabel();
+	}
 	this->pHover = NULL;
 	this->pCapture = NULL;
 	this->bDragging = false;
+	this->bDragStarted = false;
 	this->pDragSource = NULL;
 	this->pDragTarget = NULL;
 	this->uFrameAction = HIT_NONE;
@@ -406,7 +415,7 @@ void Form::SetActive(bool bActive)
 
 bool Form::IsBusy(void)
 {
-	return (this->pModal && this->pModal->IsOpen()) || this->pDragSource || ApplicationLoop::OpenMenuOwner() == this || ApplicationLoop::PopupOwner() == this;
+	return (this->pModal && this->pModal->IsOpen()) || this->bDragging || ApplicationLoop::OpenMenuOwner() == this || ApplicationLoop::PopupOwner() == this;
 }
 
 bool Form::IsDrawnActive(void)
@@ -807,7 +816,11 @@ uint Form::HitTest(int iX, int iY)
 
 void Form::HandleEvent(const FORMEVENT *pEvent)
 {
-	//While a dialog of it is open, a click or a key brings the dialog to the front instead.
+	//While a dialog of it is open, nothing can be dropped on it, and a click or a key brings the dialog to the front instead.
+	if(this->pModal && this->pModal->IsOpen() && (pEvent->uType == FORMEVENT_DRAG || pEvent->uType == FORMEVENT_DROP))
+	{
+		return;
+	}
 	if(this->pModal && this->pModal->IsOpen() && (pEvent->uType == FORMEVENT_MOUSE || pEvent->uType == FORMEVENT_KEY))
 	{
 		if(pEvent->uType == FORMEVENT_KEY || (pEvent->Mouse.uChanged & pEvent->Mouse.uButtons))
@@ -848,6 +861,12 @@ void Form::HandleEvent(const FORMEVENT *pEvent)
 		case FORMEVENT_STATE:
 			this->HandleState(pEvent->uData);
 			break;
+		case FORMEVENT_DRAG:
+		case FORMEVENT_DROP:
+		case FORMEVENT_DRAGLEAVE:
+		case FORMEVENT_DRAGEND:
+			this->HandleDrag(pEvent);
+			break;
 		case FORMEVENT_CLOSE:
 			if(!(this->pModal && this->pModal->IsOpen())) //Its dialog got one too.
 			{
@@ -865,37 +884,188 @@ void Form::DoDragDrop(Control *pSource)
 	}
 	ContextMenu::CloseAll();
 	this->bDragging = true;
+	this->bDraggingFiles = false;
 	this->pDragSource = pSource;
 	this->pDragTarget = NULL;
 	this->uDragEffect = DRAG_NONE;
+}
+
+void Form::DoDragFiles(Control *pSource, const char *const *sPaths, uint uCount)
+{
+	if(!this->pCapture || !pSource || pSource->FindForm() != this || !Desktop::StartDrag(this->Surface.Handle(), sPaths, uCount, this->uDragButton))
+	{
+		return;
+	}
+	this->DoDragDrop(pSource);
+	this->bDraggingFiles = true;
+	this->bDragStarted = true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The files that are dragged, and the text at the pointer. One of each for all forms of the application.
+
+static char **gDragFiles;
+static uint gDragFileCount;
+static uint gDragId;		//The drag that they are of.
+
+class DragLabel : public Form {
+public:
+	DragLabel(void)
+	{
+		this->SetBorderStyle(FORMBORDER_NONE);
+		this->SetShowInTaskbar(false);
+		this->SetCanActivate(false);
+		this->SetLayer(FORM_TOPMOST | FORM_NOMOUSE);
+		this->SetMinimumSize(1, 1);
+		this->SetBackColor(COLOR_CONTENT);
+	}
+
+	void ShowAt(int iX, int iY)
+	{
+		//Below the pointer, and on the screen.
+		const int iWidth = Painter::TextWidth(this->Text()) + 12;
+		const int iHeight = Painter::LineHeight() + 6;
+		iX += 14;
+		iY += 20;
+		iX = (iX + iWidth > Application::DesktopWidth()) ? Application::DesktopWidth() - iWidth : iX;
+		iY = (iY + iHeight > Application::DesktopHeight()) ? iY - iHeight - 24 : iY;
+		this->SetBounds(iX, iY, iWidth, iHeight);
+		if(!this->IsOpen())
+		{
+			(void)this->Show();
+		}
+	}
+
+protected:
+	virtual void OnPaint(Painter *pPainter)
+	{
+		pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_CONTENT);
+		pPainter->DrawRect(0, 0, this->iWidth, this->iHeight, COLOR_BORDER);
+		pPainter->DrawText(6, 3, this->Text(), COLOR_TEXT);
+	}
+};
+
+static DragLabel *gDragLabel;		//Made when it is needed, and never destroyed.
+
+static void HideDragLabel(void)
+{
+	if(gDragLabel && gDragLabel->IsOpen())
+	{
+		gDragLabel->Close();
+	}
+}
+
+void Form::SetDragText(const char *sText)
+{
+	if(!gDragLabel)
+	{
+		gDragLabel = new DragLabel();
+	}
+	if(strcmp(gDragLabel->Text(), sText) != 0)
+	{
+		gDragLabel->SetText(sText);
+		gDragLabel->Invalidate();
+	}
+}
+
+uint Form::DragFileCount(void)
+{
+	return this->bDraggingFiles ? gDragFileCount : 0;
+}
+
+const char *const *Form::DragFiles(void)
+{
+	return gDragFiles;
+}
+
+//While files are dragged, this comes instead of the mouse. The form can be the one that they are dragged from, or any other.
+void Form::HandleDrag(const FORMEVENT *pEvent)
+{
+	if(pEvent->uType == FORMEVENT_DRAGEND)
+	{
+		this->bDragStarted = false;
+		if(this->bDragging && this->bDraggingFiles)
+		{
+			this->EndDrag(false);
+		}
+		return;
+	}
+	if(pEvent->uType == FORMEVENT_DRAGLEAVE)
+	{
+		if(this->bDragging && this->bDraggingFiles)
+		{
+			this->LeaveDragTarget();
+			this->bDragging = this->bDragStarted; //The one that they come from waits for the end.
+		}
+		return;
+	}
+	if(pEvent->uData != gDragId)
+	{
+		free(gDragFiles);
+		gDragFiles = Desktop::GetDrag(pEvent->uData, &gDragFileCount);
+		gDragId = pEvent->uData;
+	}
+	if(!this->bDragging)
+	{
+		ContextMenu::CloseAll();
+		this->bDragging = true;
+		this->pDragSource = NULL;
+		this->pDragTarget = NULL;
+	}
+	this->bDraggingFiles = true;
+	this->uDragButton = pEvent->Mouse.uChanged;
+	this->DragTo(&pEvent->Mouse);
+	if(pEvent->uType == FORMEVENT_DROP)
+	{
+		this->bDragStarted = false;
+		this->EndDrag(true);
+	}
 }
 
 void Form::DragTo(const MOUSEEVENT *pMouse)
 {
 	this->uDragModifiers = pMouse->uModifiers;
 	Control *pUnder = (this->HitTest(pMouse->iX, pMouse->iY) == HIT_CLIENT) ? this->ChildAt(pMouse->iX, pMouse->iY) : NULL;
-	while(pUnder && !(pUnder->bAllowDrop && pUnder->Enabled()))
+	while(pUnder && !((this->bDraggingFiles ? pUnder->bAllowDropFiles : pUnder->bAllowDrop) && pUnder->Enabled()))
 	{
 		pUnder = pUnder->pParent;
 	}
-	if(pUnder != this->pDragTarget && this->pDragTarget)
+	if(pUnder != this->pDragTarget)
 	{
-		Control *pOld = this->pDragTarget;
-		this->pDragTarget = NULL;
-		this->uDragEffect = DRAG_NONE;
-		pOld->OnDragLeave();
-		pOld->Invalidate();
-		pOld->DragLeave.Raise(pOld);
+		this->LeaveDragTarget();
 	}
 	this->pDragTarget = pUnder;
 	this->uDragEffect = DRAG_NONE;
 	if(pUnder)
 	{
+		this->SetDragText("");
 		this->iDragX = pMouse->iX - pUnder->FormX();
 		this->iDragY = pMouse->iY - pUnder->FormY();
 		pUnder->OnDragOver(this->iDragX, this->iDragY);
 		pUnder->DragOver.Raise(pUnder);
 		pUnder->Invalidate();
+		if(this->uDragEffect != DRAG_NONE && gDragLabel->Text()[0])
+		{
+			gDragLabel->ShowAt(this->iX + pMouse->iX, this->iY + pMouse->iY);
+		}
+		else{
+			HideDragLabel();
+		}
+	}
+}
+
+//What is dragged is not over a control any more.
+void Form::LeaveDragTarget(void)
+{
+	Control *pOld = this->pDragTarget;
+	HideDragLabel();
+	if(pOld)
+	{
+		this->pDragTarget = NULL;
+		this->uDragEffect = DRAG_NONE;
+		pOld->OnDragLeave();
+		pOld->Invalidate();
+		pOld->DragLeave.Raise(pOld);
 	}
 }
 
@@ -904,6 +1074,7 @@ void Form::EndDrag(bool bDrop)
 	Control *pTarget = this->pDragTarget;
 	Control *pSource = this->pDragSource;
 	const uint uEffect = bDrop ? this->uDragEffect : DRAG_NONE;
+	HideDragLabel();
 
 	//The button is up: the source gets it, but no click.
 	this->bDragging = false;
@@ -926,6 +1097,7 @@ void Form::EndDrag(bool bDrop)
 		if(uEffect != DRAG_NONE)
 		{
 			this->uDragEffect = uEffect;
+			this->Activate();	//The files can come from another form.
 			pTarget->DragDrop.Raise(pTarget);
 		}
 		if(this->pDragTarget == pTarget && this->pDragSource == pSource) //A handler may have removed them.
@@ -967,6 +1139,16 @@ void Form::HandleMouse(const FORMEVENT *pEvent)
 	const MOUSEEVENT *pMouse = &pEvent->Mouse;
 	const uint uPressed = pMouse->uChanged & pMouse->uButtons;
 	const uint uReleased = pMouse->uChanged & ~pMouse->uButtons;
+
+	if(this->bDragStarted)
+	{
+		if(pMouse->uButtons)
+		{
+			return; //It was sent before the drag started.
+		}
+		this->bDragStarted = false;
+		this->EndDrag(false);
+	}
 
 	//The title bar or the frame is being dragged, or a title bar button is held down.
 	if(this->uFrameAction != HIT_NONE)
@@ -1154,7 +1336,10 @@ void Form::HandleMouse(const FORMEVENT *pEvent)
 			pSource->ItemDrag.Raise(pSource);
 			if(this->bDragging)
 			{
-				this->DragTo(pMouse);
+				if(!this->bDraggingFiles)
+				{
+					this->DragTo(pMouse);
+				}
 				return;
 			}
 		}
@@ -1245,6 +1430,10 @@ void Form::HandleKey(const KEYPRESS *pKey)
 		{
 			this->Close();
 		}
+		return;
+	}
+	if(this->pFocus && this->pFocus->Enabled() && this->pFocus->TakesKey(pKey) && this->pFocus->OnKeyDown(pKey))
+	{
 		return;
 	}
 	if(this->pMainMenu && this->pMainMenu->IsShown() && this->pMainMenu->HandleKey(pKey))

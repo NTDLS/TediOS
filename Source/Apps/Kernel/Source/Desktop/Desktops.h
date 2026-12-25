@@ -44,6 +44,8 @@ namespace Desktops {
 	uintptr_t GetPixels(uint uForm); //Where the process has them.
 	bool Draw(uint uForm, uint uX, uint uY, uint uWidth, uint uHeight);
 	bool WaitEvent(FORMEVENT *pOut, uint uTimeout);
+	bool StartDrag(uint uForm, const void *pData, uint uBytes, uint uButton);	//See SYS_DRAG_START.
+	uint GetDrag(uint uId, void *pOut, uint uBytes);	//See SYS_DRAG_GET.
 
 	//For shutting down: asks every form but those of the owner of its desktop to close, with FORMEVENT_CLOSE.
 	void AskToClose(void);

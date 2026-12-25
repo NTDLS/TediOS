@@ -11,8 +11,8 @@
 
     Background  The whole screen above the taskbar, below every other form, with the icons of
                 AppData\Desktop\Contents: an IconView.
-    IconView    The icons: a double click opens one, the right button displays its menu, and they can be dragged to another place
-                of the grid, which is kept in AppData\Desktop\Layout.yaml.
+    IconView    The icons: a double click opens one, the right button displays the menu for files that Explore has too, and they can be
+                dragged to another place of the grid, which is kept in AppData\Desktop\Layout.yaml, or to and from other forms.
     Taskbar     The shortcuts of AppData\Desktop\Taskbar are icons beside the clock.
                 Always on top, and a click on it leaves the keys with the active form: a click on the button of a
                 form activates it, minimizes it when it is active, and displays it again when it is minimized.
@@ -20,13 +20,14 @@
     RunForm     Asks for the name of an application, and starts it.
     EndSessionForm  Exits Desktop, or restarts or shuts down the system, after a question. See EndSession.cpp.
     PreferencesForm  The settings of the user, see PreferencesForm.h.
-    Shortcut.cpp  The files that Desktop displays, shortcuts (*.lnk), and opening them.
+    Shortcut.cpp  The files that Desktop displays, and its settings. Shortcuts (*.lnk) are in the FileTools library.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/Forms/Forms.h"
 #include "../../../Common/Imaging/Icons.h"
-#include "../../../Common/Associations/OpenWith.h"
+#include "../../../Common/FileTools/FileCommands.h"
+#include "../../../Common/FileTools/Shortcut.h"
 #include "PreferencesForm.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -37,7 +38,6 @@
 #define MAX_MENU_DEPTH		8		//Directories in directories of Menu.
 #define MAX_SHORTCUTS		16		//Beside the clock.
 
-#define SHORTCUT_EXTENSION	".lnk"
 #define DESKTOP_CONTENTS	"Contents"
 #define DESKTOP_MENU		"Menu"
 #define DESKTOP_TASKBAR		"Taskbar"
@@ -49,22 +49,6 @@ class Taskbar;
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //  Shortcut.cpp
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//What a .lnk file says. Only the application is needed.
-struct Shortcut {
-	Shortcut(void) : sArguments(NULL) { }
-	~Shortcut(void) { free(this->sArguments); }
-
-	char sName[FILE_MAX_NAME];				//name: what is displayed, "" for the name of the file.
-	char sApplication[APPLICATION_MAX_PATH];	//program: a name found like the shell finds it, or a path.
-	char *sArguments;						//arguments, allocated
-	char sDirectory[APPLICATION_MAX_PATH];	//folder: the current directory of the application, "" for Desktop's.
-	char sIcon[APPLICATION_MAX_PATH];		//icon: the name of an icon of System\Icons, or the path of a PNG file.
-
-private:
-	Shortcut(const Shortcut &);
-	Shortcut &operator=(const Shortcut &);
-};
 
 #define ENTRY_SHORTCUT		0
 #define ENTRY_DIRECTORY		1
@@ -101,22 +85,16 @@ namespace DesktopFiles {
 	void Volume(uint *pVolume, bool *pMuted);
 	bool SaveVolume(uint uVolume, bool bMuted);
 
-	//False with the reason in sError when it can not be read or names no application.
-	bool LoadShortcut(const char *sPath, Shortcut *pOut, char *sError, uint uErrorSize);
-
 	//The files and directories in sDirectory, directories first, each in the order of its label. Icons of iIconSize pixels.
-	//NULL and 0 when there are none. FreeEntries() frees them.
-	DesktopEntry *ReadEntries(const char *sDirectory, int iIconSize, uint *pCount);
+	//With bExtensions, the label of a shortcut is the whole name of its file. NULL and 0 when there are none. FreeEntries() frees them.
+	DesktopEntry *ReadEntries(const char *sDirectory, int iIconSize, uint *pCount, bool bExtensions = false);
 	void FreeEntries(DesktopEntry *pEntries, uint uCount);
 	//Changes when the files in a directory of AppData\Desktop change, and with bSubDirectories those in its directories. To see that
 	//without reading all of them again.
 	uint Signature(const char *sSub, bool bSubDirectories = false);
 
-	//Starts what the entry is for: the application of a shortcut, an application, Explore for a directory, or the application for a file.
-	//Displays a message on pOwner when it fails. Applications that start get a button on the taskbar.
+	//Opens it like FileOpener::Open(). An application that starts gets a button on the taskbar.
 	bool Open(const DesktopEntry *pEntry, Form *pOwner, Taskbar *pTaskbar);
-	//Starts sApplication, a complete path, with the file sFile. A shortcut is a file too: that opens the shortcut itself.
-	bool OpenWith(const char *sApplication, const char *sFile, Form *pOwner, Taskbar *pTaskbar);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -334,7 +312,7 @@ private:
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //The icons of the desktop, on a grid of cells. Drawn on the color of the desktop.
-class IconView : public Control {
+class IconView : public Control, private FileView {
 public:
 	IconView(Taskbar *pTaskbar);
 	virtual ~IconView(void);
@@ -345,25 +323,44 @@ public:
 protected:
 	virtual void OnPaint(Painter *pPainter);
 	virtual void OnMouseDown(const MOUSEEVENT *pMouse);
-	virtual void OnMouseMove(const MOUSEEVENT *pMouse);
 	virtual void OnMouseUp(const MOUSEEVENT *pMouse);
 	virtual void OnDoubleClick(void);
+	virtual void OnDragOver(int iX, int iY);
+	virtual void OnDragLeave(void);
+	virtual ContextMenu *ClickMenu(void);
 	virtual bool OnKeyDown(const KEYPRESS *pKey);
 
 private:
+	//For FileCommands:
+	virtual Form *OwnerForm(void) { return this->FindForm(); }
+	virtual void SelectedFiles(PathList *pOut);
+	virtual void CurrentDirectory(char *sOut);
+	virtual void OpenSelected(void);
+	virtual void FileMoved(const char *sFrom, const char *sTo);
+	virtual void FilesChanged(const char *sSelect);
+	virtual void ProcessStarted(uint uId);
+	virtual bool CanArrange(void) { return true; }
+	virtual void Arrange(const char *const *sPaths, uint uCount);
+
 	int Columns(void);
 	int Rows(void);
 	Rect CellRect(int iColumn, int iRow);
 	int EntryAt(int iX, int iY);				//-1 if there is none.
 	int EntryInCell(int iColumn, int iRow);		//-1 if the cell is free.
+	int EntryOf(const char *sFile);				//-1 if there is none.
+	bool IsOwnDrag(void);						//One of its icons is dragged, to any form.
+	void DropCell(int iX, int iY, int *pColumn, int *pRow);	//Where something goes that is dropped there.
+	bool DropDirectory(char *sOut);				//The directory that a drop goes into. False if it is the one of the desktop.
 	void Place(void);							//Gives the entries without a place the first free cells.
 	void LoadLayout(void);
 	bool SaveLayout(void);
 	void CheckSettings(void);					//Reads Settings.yaml if it has changed.
 	void DrawEntry(Painter *pPainter, const DesktopEntry *pEntry, int iX, int iY, bool bSelected, uint uOpacity);
 	void OnCheck(Component *pSender);
-	void OnOpen(Component *pSender);
-	void OnOpenWith(Component *pSender);
+	void OnRefresh(Component *pSender);
+	void OnIconDrag(Component *pSender);
+	void OnIconOver(Component *pSender);
+	void OnIconDrop(Component *pSender);
 	void OnPreferences(Component *pSender);
 	void OnSettingsSaved(Component *pSender);
 
@@ -372,23 +369,24 @@ private:
 	uint uCount;
 	int iSelected;			//-1 for none.
 	uint uSignature;
+	uint uChanges;			//Of the disk when Contents was read, 0 if it does not tell.
 	ui64 uSettingsSize;		//Of Settings.yaml when it was read, 0 without the file.
 	SYSFILETIME SettingsTime;
 	Timer Checker;			//Looks for new files in Contents, and at Settings.yaml.
 	ContextMenu Menu;		//Of the icon that is selected.
 	ContextMenu EmptyMenu;	//Where there is no icon.
-	OpenWithMenu OpenWith;
+	FileCommands Files;
 
-	//Dragging an icon.
-	bool bPressed;
-	bool bDragging;
-	int iPressX;
-	int iPressY;
-	int iMouseX;
-	int iMouseY;
+	//Dragging, with the mouse in the control.
+	bool bPressed;			//A button is down on it.
+	bool bDropping;			//Something is dragged over it, here:
+	int iDropX;
+	int iDropY;
 	int iGrabX;				//Where the icon was taken, in its cell.
 	int iGrabY;
 	int iPressedEntry;		//Of the last press, for the double click.
+	int iNewColumn;			//Where new icons go, -1 for the first free cell.
+	int iNewRow;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

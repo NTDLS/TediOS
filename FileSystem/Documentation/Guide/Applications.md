@@ -47,18 +47,29 @@ The disks and directories in a tree, the selected directory in a list.
 | Enter, a double click | Opens. Applications start next to it, other files open in the application that [Associations.yaml](../Libraries/Associations.md) has for them |
 | A click on a directory in the tree | Displays it in the list. The `+`, or a double click, opens it in the tree |
 | Backspace | Goes up |
+| Ctrl+L, a click on the path at the top | Another path can be typed or pasted there, also one that starts in the current directory. Enter goes to a directory, or opens a file. Esc puts the old path back |
+| The right button | The menu for files, which the [desktop](Desktop.md) has too. On a disk in the tree it has *Disk properties* |
 | Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste |
+| Ctrl+Shift+C | Copies the complete path as text. *Copy name* in the menu copies only the name |
 | Del, F2 | Delete, rename |
+| A click on the head of a column | Sorts by it, and again in the other direction. Directories always come first |
+| Dragging a line in that head, or the bar beside the tree | Gives one side more room |
 | F5, the button *Refresh* | Reads the disks, the open directories and the list again |
 | Ctrl+click, Shift+click, Ctrl+A | Select more than one, in the list and in the tree |
-| Dragging | Moves on the same disk, copies to another one. Ctrl copies, Shift moves, the right button asks. The status bar says what a drop does |
+| Dragging | Moves, also to the desktop or another Explore. Ctrl copies. The right button asks: move, copy, or make a [shortcut](Desktop.md#shortcuts). A text at the pointer says what a drop does. Files of a CD are always copied |
 
 What other applications add, change or delete appears by itself, within about a second. On a drive of a Remote Desktop client it takes a few seconds.
 The selection, the open directories and the scroll bars stay as they are. If the directory that is displayed is deleted, Explore goes to the one that held it.
 Nothing changes by itself while a dialog or a menu is open, or while you drag. A CD is only read again with F5.
 
 *Extract here* unpacks the selected zip files into the directory they are in, and *Add to zip* makes one of what is selected. *Open with* has
-the other applications for a file.
+the other applications for a file. What takes longer than a moment displays how far it is, with a button to cancel it.
+
+A shortcut (`.lnk`) opens what it is for. Its extension is only displayed with *Extensions of shortcuts* in the View menu, a setting that
+[Desktop](Desktop.md) has too. The widths and the order of the list are kept in `AppData\Explore\Settings.yaml`.
+
+*Disk properties* displays how full a disk is, how many files and directories it has and the largest one, the blocks of its
+[file system](../Kernel/SFS-Format.md) with the fragmentation, and the drive itself. The files and the blocks are counted while the form is open.
 
 ### browser
 

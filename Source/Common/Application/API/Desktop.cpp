@@ -8,6 +8,8 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Desktop.h"
+#include "Clipboard.h"
+#include "Heap.h"
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -68,6 +70,31 @@ bool Desktop::Activate(uint uForm)
 bool Desktop::SetState(uint uForm, uint uState)
 {
 	return SysCall(SYS_FORM_SETSTATE, uForm, uState) != 0;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Desktop::StartDrag(uint uForm, const char *const *sPaths, uint uCount, uint uButton)
+{
+	uint uBytes;
+	char *pData = PackedPaths::Pack(sPaths, uCount, false, &uBytes);
+	const bool bStarted = pData && SysCall(SYS_DRAG_START, uForm, (uintptr_t)pData, uBytes, uButton) != 0;
+	free(pData);
+	return bStarted;
+}
+
+char **Desktop::GetDrag(uint uId, uint *pCount)
+{
+	*pCount = 0;
+	const uint uBytes = SysCall(SYS_DRAG_GET, uId, 0, 0);
+	char *pData = uBytes ? (char *)malloc(uBytes) : NULL;
+	char **sPaths = NULL;
+	if(pData && SysCall(SYS_DRAG_GET, uId, (uintptr_t)pData, uBytes) == uBytes)
+	{
+		sPaths = PackedPaths::Unpack(pData, uBytes, pCount);
+	}
+	free(pData);
+	return sPaths;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

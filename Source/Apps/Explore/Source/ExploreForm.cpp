@@ -13,22 +13,26 @@
 #include "../../../Common/sprintf.H"
 #include "../../../Common/Application/API.h"
 
+#include "../../../Common/FileTools/Shortcut.h"
 #include "ExploreForm.h"
 #include "TOSVersion.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void JoinPath(char *sOut, const char *sDirectory, const char *sName)
-{
-	const uint uLength = strlen(sDirectory);
-	snprintf(sOut, MAX_PATH_SIZE, "%s%s%s", sDirectory, (uLength > 0 && sDirectory[uLength - 1] == '\\') ? "" : "\\", sName);
-}
+enum{
+	COLUMN_NAME,
+	COLUMN_SIZE,
+	COLUMN_TYPE,
+	COLUMN_MODIFIED,
+	COLUMNS
+};
 
-static bool IsApplication(const char *sName)
-{
-	const int iDot = LastIndexOf(sName, '.');
-	return iDot >= 0 && strcmpi(sName + iDot, APPLICATION_EXTENSION) == 0;
-}
+#define MIN_TREE_WIDTH	80
+#define MIN_LIST_WIDTH	160
+
+//The names in Settings.yaml. The first column gets the rest of the width.
+static const char *gWidthSettings[COLUMNS] = { "", "sizeWidth", "typeWidth", "modifiedWidth" };
+static const int gWidths[COLUMNS] = { 0, 90, 110, 0 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -40,50 +44,29 @@ ExploreForm::ExploreForm(void)
 	this->iDiskCount = 0;
 	this->bSyncing = false;
 	this->sListed[0] = '\0';
-	this->bUpdatingList = false;
-	this->bListSelected = false;
-	this->sZipWhat = "";
-	this->uZipDone = 0;
-	this->uZipFile = 0;
-	this->uZipTotal = 0;
-	this->uZipShown = 0;
-	this->bZipStop = false;
-	this->sDragged = NULL;
-	this->iDragCount = 0;
-	this->sDropDirectory[0] = '\0';
+	this->uSettingChecked = GetTickCount();
 	this->SetText("Explore");
 	this->SetSize(800, 540);
 	this->SetMinimumSize(480, 300);
 
-	//The menus. The same commands are on the menu of the right button, [0] is the menu bar and [1] that menu.
+	//The menus. The commands for files are the same ones on the menu bar and on the menus of the right button.
+	this->Files.SetView(this);
 	ContextMenu *pFile = this->Menu.Add("&File");
-	pFile->Opening.Add(this, &ExploreForm::OnFileOpening);
-	this->OpenItem[0] = pFile->Add("&Open", this, &ExploreForm::OnOpen);
-	this->OpenWith[0].AddTo(pFile);
-	pFile->AddSeparator();
-	this->NewDirectoryItem[0] = pFile->Add("&New directory...", this, &ExploreForm::OnNewDirectory);
-	this->RenameItem[0] = pFile->Add("&Rename...", this, &ExploreForm::OnRename);
-	this->RenameItem[0]->SetShortcut(KEY_F2, 0);
-	this->DeleteItem[0] = pFile->Add("&Delete", this, &ExploreForm::OnDelete);
-	this->DeleteItem[0]->SetShortcut(KEY_DELETE, 0);
-	pFile->AddSeparator();
-	this->ExtractItem[0] = pFile->Add("&Extract here", this, &ExploreForm::OnExtract);
-	this->AddToZipItem[0] = pFile->Add("Add to &zip...", this, &ExploreForm::OnAddToZip);
+	this->Files.AddTo(pFile, FILECOMMAND_OPEN | FILECOMMAND_OPEN_WITH | FILECOMMAND_NEW_DIRECTORY | FILECOMMAND_RENAME | FILECOMMAND_DELETE
+		| FILECOMMAND_EXTRACT | FILECOMMAND_ADD_TO_ZIP | FILECOMMAND_DISK_PROPERTIES, true);
 	pFile->AddSeparator();
 	pFile->Add("E&xit", this, &ExploreForm::OnExit);
 
 	ContextMenu *pEdit = this->Menu.Add("&Edit");
-	pEdit->Opening.Add(this, &ExploreForm::OnFileOpening);
-	this->CutItem[0] = pEdit->Add("Cu&t", this, &ExploreForm::OnCut);
-	this->CutItem[0]->SetShortcut(KEY_X, KEYMOD_CTRL);
-	this->CopyItem[0] = pEdit->Add("&Copy", this, &ExploreForm::OnCopy);
-	this->CopyItem[0]->SetShortcut(KEY_C, KEYMOD_CTRL);
-	this->PasteItem[0] = pEdit->Add("&Paste", this, &ExploreForm::OnPaste);
-	this->PasteItem[0]->SetShortcut(KEY_V, KEYMOD_CTRL);
+	this->Files.AddTo(pEdit, FILECOMMAND_CUT | FILECOMMAND_COPY | FILECOMMAND_PASTE | FILECOMMAND_COPY_NAME | FILECOMMAND_COPY_PATH, true);
 
 	ContextMenu *pView = this->Menu.Add("&View");
+	pView->Opening.Add(this, &ExploreForm::OnViewOpening);
 	pView->Add("&Up one directory", this, &ExploreForm::OnUp);
+	pView->Add("&Go to a path", this, &ExploreForm::OnAddress)->SetShortcut(KEY_L, KEYMOD_CTRL);
 	pView->Add("&Refresh", this, &ExploreForm::OnRefresh)->SetShortcut(KEY_F5, 0);
+	pView->AddSeparator();
+	this->pExtensionsItem = pView->Add("&Extensions of shortcuts", this, &ExploreForm::OnShowExtensions);
 
 	ContextMenu *pHelp = this->Menu.Add("&Help");
 	pHelp->Add("&Keys", this, &ExploreForm::OnKeys)->SetShortcut(KEY_F1, 0);
@@ -91,31 +74,9 @@ ExploreForm::ExploreForm(void)
 	pHelp->Add("&About " TOS_APP_NAME, this, &ExploreForm::OnAbout);
 	this->SetMainMenu(&this->Menu);
 
-	this->ItemMenu.Opening.Add(this, &ExploreForm::OnFileOpening);
-	this->OpenItem[1] = this->ItemMenu.Add("&Open", this, &ExploreForm::OnOpen);
-	this->OpenWith[1].AddTo(&this->ItemMenu);
-	this->ItemMenu.AddSeparator();
-	this->CutItem[1] = this->ItemMenu.Add("Cu&t", this, &ExploreForm::OnCut);
-	this->CopyItem[1] = this->ItemMenu.Add("&Copy", this, &ExploreForm::OnCopy);
-	this->PasteItem[1] = this->ItemMenu.Add("&Paste", this, &ExploreForm::OnPaste);
-	this->ItemMenu.AddSeparator();
-	this->RenameItem[1] = this->ItemMenu.Add("&Rename...", this, &ExploreForm::OnRename);
-	this->DeleteItem[1] = this->ItemMenu.Add("&Delete", this, &ExploreForm::OnDelete);
-	this->ItemMenu.AddSeparator();
-	this->ExtractItem[1] = this->ItemMenu.Add("&Extract here", this, &ExploreForm::OnExtract);
-	this->AddToZipItem[1] = this->ItemMenu.Add("Add to &zip...", this, &ExploreForm::OnAddToZip);
-	this->ItemMenu.AddSeparator();
-	this->NewDirectoryItem[1] = this->ItemMenu.Add("&New directory...", this, &ExploreForm::OnNewDirectory);
-
-	for(int iMenu = 0; iMenu < 2; iMenu++)
-	{
-		this->OpenWith[iMenu].Chosen.Add(this, &ExploreForm::OnOpenWith);
-	}
-
-	this->DropMoveItem = this->DropMenu.Add("&Move here", this, &ExploreForm::OnDropMove);
-	this->DropCopyItem = this->DropMenu.Add("&Copy here", this, &ExploreForm::OnDropCopy);
-	this->DropMenu.AddSeparator();
-	this->DropMenu.Add("Cancel");
+	this->Files.AddTo(&this->ItemMenu, FILECOMMANDS_ITEM, false);
+	this->Files.AddTo(&this->DiskMenu, FILECOMMAND_OPEN | FILECOMMAND_PASTE | FILECOMMAND_COPY_PATH | FILECOMMAND_NEW_DIRECTORY
+		| FILECOMMAND_DISK_PROPERTIES, false);
 
 	this->Status.SetText("Ready");
 	this->iCountPanel = this->Status.AddPanel(110);
@@ -132,51 +93,101 @@ ExploreForm::ExploreForm(void)
 	this->Reload.SetBounds(rContent.iX + 70, rContent.iY + 4, 72, 24);
 	this->Reload.SetTabStop(false);
 	this->Reload.Click.Add(this, &ExploreForm::OnRefresh);
-	this->PathLabel.SetLocation(rContent.iX + 152, rContent.iY + 9);
-	this->PathLabel.SetSize(rContent.iWidth - 158, Painter::LineHeight());
-	this->PathLabel.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT);
+	this->Address.SetMaxLength(MAX_PATH_SIZE - 1);
 
-	const int iTop = rContent.iY + TOOLBAR_HEIGHT;
-	const int iHeight = rContent.iHeight - TOOLBAR_HEIGHT;
-	this->Tree.SetBounds(rContent.iX, iTop, TREE_WIDTH, iHeight);
-	this->Tree.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_BOTTOM);
+	AppSettings Settings("Explore");
+	this->iTreeWidth = Settings.Get("treeWidth", TREE_WIDTH);
+	this->Bar.Moved.Add(this, &ExploreForm::OnBar);
 	this->Tree.AfterSelect.Add(this, &ExploreForm::OnTreeSelect);
 	this->DiskTimer.Tick.Add(this, &ExploreForm::OnDiskTimer);
 	this->DiskTimer.SetInterval(DISK_TIME);
 	this->DiskTimer.Start();
 	this->Tree.BeforeExpand.Add(this, &ExploreForm::OnTreeExpand);
 	this->Tree.SetContextMenu(&this->ItemMenu);
-	this->Tree.SetAllowDrop(true);
+	this->Tree.SetAllowDropFiles(true);
 	this->Tree.SetMultiSelect(true);
 	this->Tree.ItemDrag.Add(this, &ExploreForm::OnItemDrag);
 	this->Tree.DragOver.Add(this, &ExploreForm::OnDragOver);
-	this->Tree.DragLeave.Add(this, &ExploreForm::OnDragLeave);
 	this->Tree.DragDrop.Add(this, &ExploreForm::OnDragDrop);
-	this->List.SetBounds(rContent.iX + TREE_WIDTH + 2, iTop, rContent.iWidth - TREE_WIDTH - 2, iHeight);
-	this->List.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
-	this->List.SelectedIndexChanged.Add(this, &ExploreForm::OnListSelect);
-	this->List.ItemActivated.Add(this, &ExploreForm::OnListActivate);
+	const int iTimeWidth = Painter::TextWidth("0") * (Application::Prefs()->FileTimeWidth() + 2) + 8;
+	this->List.AddColumn("Name", 0);
+	this->List.AddColumn("Size", Settings.Get(gWidthSettings[COLUMN_SIZE], gWidths[COLUMN_SIZE]), true);
+	this->List.AddColumn("Type", Settings.Get(gWidthSettings[COLUMN_TYPE], gWidths[COLUMN_TYPE]));
+	this->List.AddColumn("Modified", Settings.Get(gWidthSettings[COLUMN_MODIFIED], iTimeWidth));
+	this->List.SetColumnUnits(COLUMN_SIZE);
+	const int iSort = Settings.Get("sortColumn", COLUMN_NAME);
+	this->List.SetSort((iSort >= 0 && iSort < COLUMNS) ? iSort : COLUMN_NAME, Settings.Get("sortDown", 0) != 0);
+	this->List.SelectedRowChanged.Add(this, &ExploreForm::OnListSelect);
+	this->List.RowActivated.Add(this, &ExploreForm::OnListActivate);
+	this->List.SortClicked.Add(this, &ExploreForm::OnListSort);
+	this->List.ColumnResized.Add(this, &ExploreForm::OnColumnResized);
 	this->List.SetContextMenu(&this->ItemMenu);
 	this->List.SetMultiSelect(true);
-	this->List.SetAlignUnits(true);
-	this->List.SetAllowDrop(true);
+	this->List.SetAllowDropFiles(true);
 	this->List.ItemDrag.Add(this, &ExploreForm::OnItemDrag);
 	this->List.DragOver.Add(this, &ExploreForm::OnDragOver);
-	this->List.DragLeave.Add(this, &ExploreForm::OnDragLeave);
 	this->List.DragDrop.Add(this, &ExploreForm::OnDragDrop);
 
 	this->Add(&this->Up);
 	this->Add(&this->Reload);
-	this->Add(&this->PathLabel);
+	this->Add(&this->Address);
 	this->Add(&this->Tree);
+	this->Add(&this->Bar);
 	this->Add(&this->List);
+	this->PlaceControls();
 	this->StartWatching();
 }
 
 ExploreForm::~ExploreForm(void)
 {
 	free(this->pItems);
-	this->FreePaths(this->sDragged, this->iDragCount);
+}
+
+void ExploreForm::PlaceControls(void)
+{
+	const Rect rContent = this->ContentRect();
+	const int iTop = rContent.iY + TOOLBAR_HEIGHT;
+	const int iHeight = rContent.iHeight - TOOLBAR_HEIGHT;
+	const int iMost = rContent.iWidth - MIN_LIST_WIDTH - SPLITTER_SIZE;
+	int iTree = (this->iTreeWidth > iMost) ? iMost : this->iTreeWidth;
+	iTree = (iTree < MIN_TREE_WIDTH) ? MIN_TREE_WIDTH : iTree;
+	this->Address.SetBounds(rContent.iX + 150, rContent.iY + 4, rContent.iWidth - 156, 24);
+	this->Tree.SetBounds(rContent.iX, iTop, iTree, iHeight);
+	this->Bar.SetLimits(rContent.iX + MIN_TREE_WIDTH, rContent.iX + iMost);
+	this->Bar.SetBounds(rContent.iX + iTree, iTop, SPLITTER_SIZE, iHeight);
+	const int iLeft = iTree + SPLITTER_SIZE;
+	this->List.SetBounds(rContent.iX + iLeft, iTop, rContent.iWidth - iLeft, iHeight);
+}
+
+void ExploreForm::OnResize(void)
+{
+	Form::OnResize();
+	this->PlaceControls();
+}
+
+void ExploreForm::OnBar(Component *pSender)
+{
+	this->iTreeWidth = this->Bar.Position() - this->ContentRect().iX;
+	this->PlaceControls();
+	this->SaveView();
+}
+
+void ExploreForm::OnColumnResized(Component *pSender)
+{
+	this->SaveView();
+}
+
+void ExploreForm::SaveView(void)
+{
+	AppSettings Settings("Explore");
+	Settings.Set("treeWidth", this->iTreeWidth);
+	for(int iColumn = COLUMN_SIZE; iColumn < COLUMNS; iColumn++)
+	{
+		Settings.Set(gWidthSettings[iColumn], this->List.ColumnWidth(iColumn));
+	}
+	Settings.Set("sortColumn", this->List.SortColumn());
+	Settings.Set("sortDown", this->List.SortDown() ? 1 : 0);
+	(void)Settings.Save();	//On a CD it can not be kept.
 }
 
 void ExploreForm::Start(const char *sStart)
@@ -245,7 +256,7 @@ void ExploreForm::NodePath(TreeNode *pNode, char *sOut)
 	}
 	char *sParent = (char *)malloc(MAX_PATH_SIZE);
 	this->NodePath(pNode->Parent(), sParent);
-	JoinPath(sOut, sParent, pNode->Text());
+	FilePaths::Join(sOut, sParent, pNode->Text());
 	free(sParent);
 }
 
@@ -308,6 +319,7 @@ void ExploreForm::OnTreeExpand(Component *pSender)
 void ExploreForm::OnTreeSelect(Component *pSender)
 {
 	TreeNode *pNode = this->Tree.SelectedNode();
+	this->Tree.SetContextMenu((pNode && !pNode->Parent()) ? &this->DiskMenu : &this->ItemMenu);
 	if(this->bSyncing || !pNode)
 	{
 		return;
@@ -357,7 +369,7 @@ bool ExploreForm::Navigate(const char *sPath, bool bQuiet)
 	}
 
 	strcpy(this->sDirectory, sNew);
-	this->PathLabel.SetText(this->sDirectory);
+	this->Address.SetText(this->sDirectory);
 	this->Up.SetEnabled(strlen(this->sDirectory) > 3);
 	this->LoadList();
 
@@ -408,15 +420,7 @@ bool ExploreForm::ReadItems(SYSFILEINFO **pOut, int *iOut)
 				iSpace += 64;
 				pItems = pNew;
 			}
-			//Sorted as they come in.
-			int iAt = iItemCount;
-			while(iAt > 0 && Before(&Batch[uItem], &pItems[iAt - 1]))
-			{
-				pItems[iAt] = pItems[iAt - 1];
-				iAt--;
-			}
-			pItems[iAt] = Batch[uItem];
-			iItemCount++;
+			pItems[iItemCount++] = Batch[uItem];
 		}
 	}
 	if(!bResult)
@@ -425,12 +429,25 @@ bool ExploreForm::ReadItems(SYSFILEINFO **pOut, int *iOut)
 		pItems = NULL;
 		iItemCount = 0;
 	}
+	this->SortItems(pItems, iItemCount);
 	*pOut = pItems;
 	*iOut = iItemCount;
 	return bResult;
 }
 
-//Directories first, then by name.
+static int CompareTimes(const SYSFILETIME *pA, const SYSFILETIME *pB)
+{
+	const int iA[6] = { pA->uYear, pA->uMonth, pA->uDay, pA->uHour, pA->uMinute, pA->uSecond };
+	const int iB[6] = { pB->uYear, pB->uMonth, pB->uDay, pB->uHour, pB->uMinute, pB->uSecond };
+	int iPart = 0;
+	while(iPart < 5 && iA[iPart] == iB[iPart])
+	{
+		iPart++;
+	}
+	return iA[iPart] - iB[iPart];
+}
+
+//Directories first, then by the column that the user chose, and items that are the same there by name.
 bool ExploreForm::Before(const SYSFILEINFO *pA, const SYSFILEINFO *pB)
 {
 	const bool bDirectoryA = (pA->uAttributes & FILEATTRIB_DIRECTORY) != 0;
@@ -439,24 +456,94 @@ bool ExploreForm::Before(const SYSFILEINFO *pA, const SYSFILEINFO *pB)
 	{
 		return bDirectoryA;
 	}
-	return strcmpi(pA->sName, pB->sName) < 0;
-}
-
-void ExploreForm::AddItem(int iIndex, const SYSFILEINFO *pInfo)
-{
-	const bool bDirectory = (pInfo->uAttributes & FILEATTRIB_DIRECTORY) != 0;
-	this->List.Insert(iIndex, pInfo->sName, NULL, bDirectory ? ICON_DIRECTORY : IsApplication(pInfo->sName) ? ICON_APPLICATION : ICON_FILE);
-	this->SetItemSize(iIndex, pInfo);
-}
-
-void ExploreForm::SetItemSize(int iIndex, const SYSFILEINFO *pInfo)
-{
-	if(!(pInfo->uAttributes & FILEATTRIB_DIRECTORY))
+	int iCompare = 0;
+	const int iColumn = this->List.SortColumn();
+	if(iColumn == COLUMN_SIZE)
 	{
-		char sSize[24];
-		FileSizeText(sSize, sizeof(sSize), pInfo->uSize);
-		this->List.SetItemDetail(iIndex, sSize);
+		iCompare = (pA->uSize < pB->uSize) ? -1 : (pA->uSize > pB->uSize) ? 1 : 0;
 	}
+	else if(iColumn == COLUMN_TYPE)
+	{
+		char sA[FILE_MAX_NAME + 8];
+		char sB[FILE_MAX_NAME + 8];
+		FilePaths::TypeText(pA, sA, sizeof(sA));
+		FilePaths::TypeText(pB, sB, sizeof(sB));
+		iCompare = strcmpi(sA, sB);
+	}
+	else if(iColumn == COLUMN_MODIFIED)
+	{
+		iCompare = CompareTimes(&pA->Modified, &pB->Modified);
+	}
+	if(iCompare == 0)
+	{
+		const int iNames = strcmpi(pA->sName, pB->sName);
+		return (iColumn == COLUMN_NAME && this->List.SortDown()) ? iNames > 0 : iNames < 0;
+	}
+	return this->List.SortDown() ? iCompare > 0 : iCompare < 0;
+}
+
+//A merge sort: pieces of one, two, four and so on that are in order become one that is.
+void ExploreForm::SortItems(SYSFILEINFO *pFiles, int iCount)
+{
+	SYSFILEINFO *pOther = (iCount > 1) ? (SYSFILEINFO *)malloc(iCount * sizeof(SYSFILEINFO)) : NULL;
+	if(!pOther)
+	{
+		return;
+	}
+	for(int iPiece = 1; iPiece < iCount; iPiece *= 2)
+	{
+		for(int iStart = 0; iStart < iCount; iStart += 2 * iPiece)
+		{
+			const int iMiddle = (iStart + iPiece < iCount) ? iStart + iPiece : iCount;
+			const int iEnd = (iStart + 2 * iPiece < iCount) ? iStart + 2 * iPiece : iCount;
+			int iLeft = iStart;
+			int iRight = iMiddle;
+			for(int iTo = iStart; iTo < iEnd; iTo++)
+			{
+				const bool bRight = iLeft >= iMiddle || (iRight < iEnd && this->Before(&pFiles[iRight], &pFiles[iLeft]));
+				pOther[iTo] = bRight ? pFiles[iRight++] : pFiles[iLeft++];
+			}
+		}
+		memcpy(pFiles, pOther, iCount * sizeof(SYSFILEINFO));
+	}
+	free(pOther);
+}
+
+void ExploreForm::FillList(void)
+{
+	char sText[FILE_MAX_NAME + 8];
+	this->List.SetRowCount(this->iItemCount);
+	for(int iItem = 0; iItem < this->iItemCount; iItem++)
+	{
+		const SYSFILEINFO *pInfo = &this->pItems[iItem];
+		const bool bDirectory = (pInfo->uAttributes & FILEATTRIB_DIRECTORY) != 0;
+		this->List.SetRowIcon(iItem, bDirectory ? ICON_DIRECTORY : FilePaths::IsApplication(pInfo->sName) ? ICON_APPLICATION : ICON_FILE);
+		if(bDirectory)
+		{
+			strcpy(sText, pInfo->sName);
+		}
+		else{
+			FilePaths::DisplayName(pInfo->sName, sText);
+		}
+		this->List.SetCell(iItem, COLUMN_NAME, sText);
+		sText[0] = '\0';
+		if(!bDirectory)
+		{
+			FileSizeText(sText, sizeof(sText), pInfo->uSize);
+		}
+		this->List.SetCell(iItem, COLUMN_SIZE, sText);
+		FilePaths::TypeText(pInfo, sText, sizeof(sText));
+		this->List.SetCell(iItem, COLUMN_TYPE, sText);
+		Application::Prefs()->FormatFileTime(&pInfo->Modified, sText, sizeof(sText));
+		this->List.SetCell(iItem, COLUMN_MODIFIED, sText);
+	}
+}
+
+//The same files, in another order.
+void ExploreForm::OnListSort(Component *pSender)
+{
+	(void)this->UpdateList();
+	this->SaveView();
 }
 
 //The current directory is another one.
@@ -468,24 +555,23 @@ void ExploreForm::LoadList(void)
 	(void)this->ReadItems(&this->pItems, &this->iItemCount);
 	strcpy(this->sListed, this->sDirectory);
 
-	this->List.Clear();
-	for(int iItem = 0; iItem < this->iItemCount; iItem++)
-	{
-		this->AddItem(iItem, &this->pItems[iItem]);
-	}
+	this->List.SetRowCount(0);
+	this->FillList();
 	if(this->iItemCount > 0)
 	{
-		this->List.SetSelectedIndex(0);
+		this->List.SetSelectedRow(0);
 	}
 }
 
 void ExploreForm::SelectName(const char *sName)
 {
-	const int iIndex = this->List.IndexOf(sName);
-	if(iIndex >= 0)
+	for(int iItem = 0; iItem < this->iItemCount; iItem++)
 	{
-		this->List.SetSelectedIndex(iIndex);
-		this->List.EnsureVisible(iIndex);
+		if(strcmpi(this->pItems[iItem].sName, sName) == 0)
+		{
+			this->List.SetSelectedRow(iItem);
+			return;
+		}
 	}
 }
 
@@ -493,7 +579,7 @@ void ExploreForm::UpdateStatus(void)
 {
 	char sText[MAX_PATH_SIZE];
 	const int iCount = this->List.SelectedCount();
-	const int iSelected = this->List.SelectedIndex();
+	const int iSelected = this->List.SelectedRow();
 	if(iCount > 1)
 	{
 		snprintf(sText, sizeof(sText), "%d items selected", iCount);
@@ -546,17 +632,12 @@ void ExploreForm::UpdatePanels(void)
 
 void ExploreForm::OnListSelect(Component *pSender)
 {
-	if(this->bUpdatingList)
-	{
-		this->bListSelected = true;
-		return;
-	}
 	this->UpdateStatus();
 }
 
 void ExploreForm::OnListActivate(Component *pSender)
 {
-	this->Open(this->List.SelectedIndex());
+	this->Open(this->List.SelectedRow());
 }
 
 bool ExploreForm::TreeIsSource(void)
@@ -567,132 +648,31 @@ bool ExploreForm::TreeIsSource(void)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The commands:
 
-//Only what can be done is enabled.
-void ExploreForm::OnFileOpening(Component *pSender)
+void ExploreForm::OnViewOpening(Component *pSender)
 {
-	const bool bTree = this->TreeIsSource();
-	const bool bReadOnly = this->IsReadOnly();
-	char **sSources = NULL;
-	const int iSources = this->GetSources(&sSources);
-	const bool bZips = this->AreZips(sSources, iSources);
-	this->FreePaths(sSources, iSources);
-	const bool bHasSource = iSources > 0;
-	const bool bOne = iSources == 1;	//Rename works on one item, and Open in the list.
-	//One file, not a directory.
-	const int iItem = this->List.SelectedIndex();
-	const bool bFile = !bTree && bOne && this->List.SelectedCount() == 1 && iItem >= 0 && iItem < this->iItemCount
-		&& !(this->pItems[iItem].uAttributes & FILEATTRIB_DIRECTORY);
-	char sFile[MAX_PATH_SIZE];
-	if(bFile)
-	{
-		JoinPath(sFile, this->sDirectory, this->pItems[iItem].sName);
-	}
-	for(int iMenu = 0; iMenu < 2; iMenu++)
-	{
-		this->OpenWith[iMenu].SetFile(this, bFile ? sFile : NULL);
-		this->OpenItem[iMenu]->SetEnabled(bTree || (bOne && this->List.SelectedCount() == 1));
-		this->NewDirectoryItem[iMenu]->SetEnabled(!bReadOnly);
-		this->RenameItem[iMenu]->SetEnabled(!bReadOnly && bOne);
-		this->DeleteItem[iMenu]->SetEnabled(!bReadOnly && bHasSource);
-		this->CopyItem[iMenu]->SetEnabled(bHasSource);
-		this->CutItem[iMenu]->SetEnabled(!bReadOnly && bHasSource);
-		this->PasteItem[iMenu]->SetEnabled(!bReadOnly && Clipboard::HasFiles());
-		this->ExtractItem[iMenu]->SetEnabled(!bReadOnly && bZips);
-		this->AddToZipItem[iMenu]->SetEnabled(!bReadOnly && bHasSource);
-	}
+	this->pExtensionsItem->SetChecked(Shortcut::ShowExtensions());
 }
 
-void ExploreForm::OnEditOpening(Component *pSender)
+//For Desktop too: the setting is one of its own.
+void ExploreForm::OnShowExtensions(Component *pSender)
 {
-	this->OnFileOpening(pSender);
-}
-
-void ExploreForm::OnOpen(Component *pSender)
-{
-	if(this->TreeIsSource())
+	if(!Shortcut::SetShowExtensions(!Shortcut::ShowExtensions()))
 	{
-		TreeNode *pNode = this->Tree.SelectedNode();
-		if(pNode)
-		{
-			pNode->Toggle();
-		}
+		this->Fail("Could not write", "AppData\\Desktop\\Settings.yaml");
 		return;
 	}
-	this->Open(this->List.SelectedIndex());
+	this->FillList();
 }
 
-void ExploreForm::OnOpenWith(Component *pSender)
+void ExploreForm::OnAddress(Component *pSender)
 {
-	OpenWithMenu *pChosen = (OpenWithMenu *)pSender;
-	char sArguments[PATH_ARGUMENT_SIZE] = "";
-	(void)AddArgument(sArguments, sizeof(sArguments), pChosen->File());
-	this->StartWith(pChosen->ApplicationPath(), sArguments);
-}
-
-void ExploreForm::OnNewDirectory(Component *pSender)
-{
-	if(!this->IsReadOnly())
-	{
-		this->NewDirectory();
-	}
-}
-
-void ExploreForm::OnRename(Component *pSender)
-{
-	if(!this->IsReadOnly())
-	{
-		this->Rename();
-	}
-}
-
-void ExploreForm::OnDelete(Component *pSender)
-{
-	if(!this->IsReadOnly())
-	{
-		this->Delete();
-	}
+	this->Address.Focus();
+	this->Address.SelectAll();
 }
 
 void ExploreForm::OnExit(Component *pSender)
 {
 	this->Close();
-}
-
-void ExploreForm::OnCopy(Component *pSender)
-{
-	this->ToClipboard(false);
-}
-
-void ExploreForm::OnCut(Component *pSender)
-{
-	if(!this->IsReadOnly())
-	{
-		this->ToClipboard(true);
-	}
-}
-
-void ExploreForm::OnPaste(Component *pSender)
-{
-	if(!this->IsReadOnly())
-	{
-		this->Paste(this->sDirectory);
-	}
-}
-
-void ExploreForm::OnExtract(Component *pSender)
-{
-	if(!this->IsReadOnly())
-	{
-		this->ExtractHere();
-	}
-}
-
-void ExploreForm::OnAddToZip(Component *pSender)
-{
-	if(!this->IsReadOnly())
-	{
-		this->AddToZip();
-	}
 }
 
 void ExploreForm::OnUp(Component *pSender)
@@ -708,7 +688,7 @@ void ExploreForm::OnRefresh(Component *pSender)
 void ExploreForm::OnKeys(Component *pSender)
 {
 	MessageBox::Show(this, "Enter opens, Backspace goes up, F2 renames, Del deletes, F5 refreshes. Ctrl+X, Ctrl+C and "
-		"Ctrl+V cut, copy and paste files.", "Keys", MB_OK, ICON_INFORMATION);
+		"Ctrl+V cut, copy and paste files, Ctrl+Shift+C copies their paths. Ctrl+L goes to the path at the top, where you can type another one.", "Keys", MB_OK, ICON_INFORMATION);
 }
 
 void ExploreForm::OnAbout(Component *pSender)
@@ -724,6 +704,17 @@ void ExploreForm::OnAbout(Component *pSender)
 
 bool ExploreForm::OnKeyDown(const KEYPRESS *pKey)
 {
+	if(this->Address.Focused() && pKey->uKey == KEY_RETURN)
+	{
+		this->OpenAddress();
+		return true;
+	}
+	if(this->Address.Focused() && pKey->uKey == KEY_ESCAPE)
+	{
+		this->Address.SetText(this->sDirectory);
+		this->List.Focus();
+		return true;
+	}
 	if(pKey->uKey == KEY_BACKSPACE && !(pKey->uModifiers & (KEYMOD_CTRL | KEYMOD_ALT)))
 	{
 		this->GoUp();

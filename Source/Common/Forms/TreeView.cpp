@@ -257,6 +257,7 @@ TreeView::TreeView(void)
 	this->bMultiSelect = false;
 	this->pAnchor = NULL;
 	this->bClickPending = false;
+	this->bClickDeselects = false;
 	this->iTop = 0;
 	this->iWidth = 200;
 	this->iHeight = 200;
@@ -747,16 +748,18 @@ void TreeView::OnMouseDown(const MOUSEEVENT *pMouse)
 	{
 		this->Select(pNode, (uModifiers & KEYMOD_CTRL) ? TREESELECT_RANGE_ADD : TREESELECT_RANGE);
 	}
-	else if(bLeft && (uModifiers & KEYMOD_CTRL))
+	else if(bLeft && (uModifiers & KEYMOD_CTRL) && !pNode->bSelected)
 	{
 		this->Select(pNode, TREESELECT_TOGGLE);
 	}
 	else if(pNode->bSelected)
 	{
-		//The selection stays, so that all of it can be dragged. A click selects only this one when it is released.
+		//The selection stays, so that all of it can be dragged. A click selects only this one when it is
+		//released, and with Ctrl all but this one.
 		this->Select(pNode, TREESELECT_CURRENT);
 		this->pAnchor = pNode;
 		this->bClickPending = bLeft;
+		this->bClickDeselects = (uModifiers & KEYMOD_CTRL) != 0;
 	}
 	else{
 		this->Select(pNode, TREESELECT_ONLY);
@@ -769,7 +772,7 @@ void TreeView::OnMouseUp(const MOUSEEVENT *pMouse)
 	//bItemPressed is cleared when the node is dragged.
 	if(this->bClickPending && this->bItemPressed && this->pSelected && (pMouse->uChanged & MOUSEBUTTON_LEFT))
 	{
-		this->Select(this->pSelected, TREESELECT_ONLY);
+		this->Select(this->pSelected, this->bClickDeselects ? TREESELECT_TOGGLE : TREESELECT_ONLY);
 	}
 	this->bClickPending = false;
 }

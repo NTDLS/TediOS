@@ -118,6 +118,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" Notepad Forms Imaging
 | Cryptography | `TweetNaCl Crypto` | [Crypto](../Libraries/Crypto.md) |
 | Commands and files on another system | `Ssh Text TweetNaCl Crypto` | [SSH](../Libraries/Ssh.md) |
 | "Open with" | `Forms Imaging Text Associations` | [Associations](../Libraries/Associations.md) |
+| The menu for files, shortcuts | `Forms Imaging Text Associations FileTools` | [FileTools](../Libraries/FileTools.md) |
 | What runs at the start | `Text StartupFile` | [StartupFile](../Libraries/StartupFile.md) |
 | The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |
 

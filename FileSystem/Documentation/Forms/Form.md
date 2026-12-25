@@ -151,7 +151,7 @@ There is no event for the first `Show()`. Do it in the constructor, or in a publ
 | `OnScreenSize()` | The desktop has another size. `Form::OnScreenSize()` moves the form back onto the screen, makes it smaller if it has to, and gives a maximized one the new work area |
 | `OnConsoleChanged(uProcessId)` | A console that the application hosts changed. Give it to [ConsoleView::ConsoleChanged()](../Controls/ConsoleView.md) |
 
-`DoDragDrop()`, `DragSource()`, `DragButton()`, `DragX()`, `DragY()`, `DragModifiers()`, `SetDragEffect()` and `DragEffect()` are in
+`DoDragDrop()`, `DoDragFiles()`, `DragFiles()`, `SetDragText()`, `DragSource()`, `DragButton()`, `DragX()`, `DragY()`, `DragModifiers()`, `SetDragEffect()` and `DragEffect()` are in
 [Drag and drop](DragAndDrop.md).
 
 ## Keys
@@ -160,12 +160,13 @@ A key goes to the first of these that uses it:
 
 1. While something is dragged: Escape stops the drag, and all other keys are ignored.
 2. Alt+F4: closes the form, if it can be closed.
-3. The menu bar: Alt with a letter, F10, and the shortcuts of its items.
-4. The control with the focus, `OnKeyDown()`.
-5. Tab and Shift+Tab: the next or previous tab stop, in the order the controls were added.
-6. The form, `OnKeyDown()`.
-7. Alt with a letter: the [Button](../Controls/Button.md) with that `&` letter.
-8. Enter: the `AcceptButton`. Escape: the `CancelButton`.
+3. The control with the focus, for its own keys that a menu item can have too: Ctrl+C in a [TextBox](../Controls/TextBox.md). See `TakesKey()` of [Control](../Controls/Control.md).
+4. The menu bar: Alt with a letter, F10, and the shortcuts of its items.
+5. The control with the focus, `OnKeyDown()`.
+6. Tab and Shift+Tab: the next or previous tab stop, in the order the controls were added.
+7. The form, `OnKeyDown()`.
+8. Alt with a letter: the [Button](../Controls/Button.md) with that `&` letter.
+9. Enter: the `AcceptButton`. Escape: the `CancelButton`.
 
 | Member | What it does |
 |---|---|

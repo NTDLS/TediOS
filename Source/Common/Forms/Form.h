@@ -89,6 +89,25 @@ public:
 	EventHandler Activated;
 	EventHandler Deactivated;
 
+	//Drag and drop. A handler of ItemDrag calls DoDragDrop(): until the button is released, the control
+	//under the mouse that allows a drop gets DragOver, where SetDragEffect() says what a drop there does. When the
+	//button is released with an effect, it gets DragDrop. Esc stops it. With the right button, DragDrop usually displays a
+	//menu to choose what to do, at DragX() and DragY().
+	//DoDragDrop() stays in the form. DoDragFiles() drags files to every form, also of other applications: they get the same events, with the
+	//paths in DragFiles(). The files are not touched: whoever gets them copies or moves them.
+	void DoDragDrop(Control *pSource);
+	void DoDragFiles(Control *pSource, const char *const *sPaths, uint uCount);
+	Control *DragSource(void) { return this->pDragSource; }		//Also during DragDrop. NULL if it is dragged from another form.
+	uint DragFileCount(void);									//0 after DoDragDrop().
+	const char *const *DragFiles(void);							//Complete paths, until the next drag.
+	uint DragButton(void) { return this->uDragButton; }			//MOUSEBUTTON_LEFT or MOUSEBUTTON_RIGHT.
+	int DragX(void) { return this->iDragX; }					//The mouse, in the control under it.
+	int DragY(void) { return this->iDragY; }
+	uint DragModifiers(void) { return this->uDragModifiers; }	//KEYMOD_* that are down.
+	void SetDragEffect(uint uEffect) { this->uDragEffect = uEffect; }	//DRAG_*.
+	uint DragEffect(void) { return this->uDragEffect; }
+	void SetDragText(const char *sText);						//In DragOver: displayed at the pointer while there is an effect, like "Move to Files".
+
 	//This control gets everything that the mouse does, wherever the pointer is. For Mouse::Capture(), which hides the
 	//pointer. NULL ends it.
 	void SetMouseOwner(Control *pControl) { this->pMouseOwner = pControl; }
@@ -108,19 +127,6 @@ protected:
 	virtual void OnScreenSize(void);
 	//A console that the application hosts changed, uProcessId runs on it. Give it to ConsoleView::ConsoleChanged().
 	virtual void OnConsoleChanged(uint uProcessId);
-
-	//Drag and drop in the form. A handler of ItemDrag calls DoDragDrop(): until the button is released, the control
-	//under the mouse that allows a drop gets DragOver, where SetDragEffect() says what a drop there does. When the
-	//button is released with an effect, it gets DragDrop. Esc stops it. With the right button, DragDrop usually displays a
-	//menu to choose what to do, at DragX() and DragY().
-	void DoDragDrop(Control *pSource);
-	Control *DragSource(void) { return this->pDragSource; }		//Also during DragDrop.
-	uint DragButton(void) { return this->uDragButton; }			//MOUSEBUTTON_LEFT or MOUSEBUTTON_RIGHT.
-	int DragX(void) { return this->iDragX; }					//The mouse, in the control under it.
-	int DragY(void) { return this->iDragY; }
-	uint DragModifiers(void) { return this->uDragModifiers; }	//KEYMOD_* that are down.
-	void SetDragEffect(uint uEffect) { this->uDragEffect = uEffect; }	//DRAG_*.
-	uint DragEffect(void) { return this->uDragEffect; }
 
 private:
 	friend class Control;
@@ -152,6 +158,8 @@ private:
 	bool SendMouse(Control *pControl, const MOUSEEVENT *pMouse, uint uWhat);
 	void DragTo(const MOUSEEVENT *pMouse);			//The mouse moved while dragging.
 	void EndDrag(bool bDrop);
+	void LeaveDragTarget(void);
+	void HandleDrag(const FORMEVENT *pEvent);		//Files, from any form.
 	bool IsDrawnActive(void);						//Active, or a menu of it is open.
 
 	FormSurface Surface;
@@ -182,7 +190,9 @@ private:
 	bool bCaptureInside;	//And the mouse is over it now.
 	int iPressX;			//Where it was pressed, in the form.
 	int iPressY;
-	bool bDragging;			//DoDragDrop() was called, the button is still down.
+	bool bDragging;			//DoDragDrop() was called, the button is still down. Or files of another form are over this one.
+	bool bDraggingFiles;	//They are files: the kernel says where the mouse is.
+	bool bDragStarted;		//By DoDragFiles() of this form, and it is not over yet.
 	uint uDragButton;
 	int iDragX;
 	int iDragY;

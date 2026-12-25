@@ -75,7 +75,7 @@ bool Clipboard::HasText(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Clipboard::SetFiles(const char *const *sPaths, uint uCount, bool bMove, uint *pChange)
+char *PackedPaths::Pack(const char *const *sPaths, uint uCount, bool bMove, uint *pBytes)
 {
 	uint uBytes = 2;
 	for(uint uPath = 0; uPath < uCount; uPath++)
@@ -85,7 +85,7 @@ bool Clipboard::SetFiles(const char *const *sPaths, uint uCount, bool bMove, uin
 	char *pData = uCount ? (char *)malloc(uBytes + 1) : NULL;
 	if(!pData)
 	{
-		return false;
+		return NULL;
 	}
 	pData[0] = bMove ? CLIPFILES_MOVE : CLIPFILES_COPY;
 	pData[1] = '\n';
@@ -96,18 +96,14 @@ bool Clipboard::SetFiles(const char *const *sPaths, uint uCount, bool bMove, uin
 		uAt += strlen(sPaths[uPath]);
 		pData[uAt++] = '\n';
 	}
-	const bool bResult = Set(pData, uBytes, CLIPBOARD_FILES, pChange);
-	free(pData);
-	return bResult;
+	*pBytes = uBytes;
+	return pData;
 }
 
 //The pointers and then the paths, in one piece.
-char **Clipboard::GetFiles(uint *pCount, bool *pMove)
+char **PackedPaths::Unpack(const char *pData, uint uBytes, uint *pCount)
 {
-	uint uBytes;
-	char *pData = Get(CLIPBOARD_FILES, &uBytes);
 	*pCount = 0;
-	*pMove = pData && pData[0] == CLIPFILES_MOVE;
 	uint uLines = 0;
 	for(uint uAt = 0; uAt < uBytes; uAt++)
 	{
@@ -129,6 +125,24 @@ char **Clipboard::GetFiles(uint *pCount, bool *pMove)
 			}
 		}
 	}
+	return sPaths;
+}
+
+bool Clipboard::SetFiles(const char *const *sPaths, uint uCount, bool bMove, uint *pChange)
+{
+	uint uBytes;
+	char *pData = PackedPaths::Pack(sPaths, uCount, bMove, &uBytes);
+	const bool bResult = pData && Set(pData, uBytes, CLIPBOARD_FILES, pChange);
+	free(pData);
+	return bResult;
+}
+
+char **Clipboard::GetFiles(uint *pCount, bool *pMove)
+{
+	uint uBytes;
+	char *pData = Get(CLIPBOARD_FILES, &uBytes);
+	*pMove = pData && pData[0] == CLIPFILES_MOVE;
+	char **sPaths = PackedPaths::Unpack(pData, uBytes, pCount);
 	free(pData);
 	return sPaths;
 }
