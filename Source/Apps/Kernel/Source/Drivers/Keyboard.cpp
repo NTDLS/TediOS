@@ -400,6 +400,11 @@ void Keyboard::HandleKey(ushort uKey)
         }
     }
 
+    this->StoreKey(&NewKey);
+}
+
+void Keyboard::StoreKey(const KEYPRESS *pKeyPress)
+{
     if(this->iCurrentChars == SOFT_BUFFER_SIZE)
     {
         //Forget the oldest one.
@@ -409,7 +414,15 @@ void Keyboard::HandleKey(ushort uKey)
         }
         this->iCurrentChars--;
     }
-    memcpy(&this->KeyPress[this->iCurrentChars++], &NewKey, sizeof(KEYPRESS));
+    memcpy(&this->KeyPress[this->iCurrentChars++], pKeyPress, sizeof(KEYPRESS));
+}
+
+void Keyboard::AddKey(const KEYPRESS *pKeyPress)
+{
+    const uint uFlags = KLock_Acquire(&gInputLock);
+    this->StoreKey(pKeyPress);
+    KLock_Release(&gInputLock, uFlags);
+    PS2Controller::WakeWaiters();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

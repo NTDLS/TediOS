@@ -854,6 +854,10 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_KBD_SETBREAK:
 			uResult = KBD->KillCommand(uP1 != 0);
 			break;
+		case SYS_KBD_BREAKASKEY:
+			uResult = CurrentProcess()->bBreakAsKey;
+			CurrentProcess()->bBreakAsKey = uP1 != 0;
+			break;
 		case SYS_KBD_GETSTATE:
 			RequireOutput(r, uP1, sizeof(KEYSTATE));
 			uResult = KBD->GetState((KEYSTATE *)uP1);

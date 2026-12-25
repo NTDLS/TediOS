@@ -33,6 +33,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MyApp Forms Imaging Text
 | [UI](UI.md) | The whole screen, without forms | `UI` | `UI/Canvas.h`, `UI/Dialogs.h` |
 | [SHA1](Hashes.md) | SHA1 hashes | `SHA1` | `SHA1/SHA1.h` |
 | [Crypto](Crypto.md) | Keys, signatures, encryption, SHA-256 and SHA-512 | `TweetNaCl Crypto` | `TweetNaCl/NaCl.h`, `Crypto/ChaCha20.h`, `Crypto/Sha256.h` |
+| [Ssh](Ssh.md) | Commands and files on another system | `Ssh Text TweetNaCl Crypto` | `Ssh/SshLogin.h`, `Ssh/SftpClient.h` |
 | [Tls](Tls.md) | Encrypted connections, like for HTTPS | `Tls` | `Tls/TlsConnection.h` |
 | [ServiceLog](#the-log-of-a-service) | The log of an application in the background | `ServiceLog` | `ServiceLog/ServiceLog.h` |
 | [ServiceLogin](#the-password-of-a-service) | The password that the clients of a server need | `ServiceLogin Text TweetNaCl` | `ServiceLogin/ServicePassword.h` |

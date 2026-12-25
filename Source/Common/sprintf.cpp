@@ -88,6 +88,14 @@ static void AddChar(TEXTOUTPUT *pOut, char cChar)
 	pOut->iLength++;
 }
 
+static void AddPart(TEXTOUTPUT *pOut, const char *sText, int iLength)
+{
+	for(int iChar = 0; iChar < iLength; iChar++)
+	{
+		AddChar(pOut, sText[iChar]);
+	}
+}
+
 static void AddText(TEXTOUTPUT *pOut, const char *sText)
 {
 	for(sText = sText ? sText : "(null)"; *sText; sText++)
@@ -102,35 +110,56 @@ static void AddText(TEXTOUTPUT *pOut, const char *sText)
 	Formats text of any length, and passes it to Writer in one or more pieces. Returns the length of all of them.
 
 	Supports: %s %c %d %l %u %x %X %p %f %%
-	%.2f sets the number of decimal places (15 at most). %8u and %08u set the minimum width of a number, also for %d, %x
-	and %X, and %20s that of a text. %-20s and %-8u put the spaces after it instead. %llu, %lld and %llx (or with one l)
-	take 64 bits, like ui64.
+	%.2f sets the number of decimal places (15 at most), and %.20s how much of a text is used at most. %8u and %08u set the minimum
+	width of a number, and %20s that of a text. %-20s and %-8u put the spaces after it instead. A * takes the number from the
+	arguments, as int: %-*.*s. %llu, %lld and %llx (or with one l) take 64 bits, like ui64.
 */
-static void AddPadded(TEXTOUTPUT *pOut, const char *sValue, int iMinWidth, char cPadWith, bool bLeft = false)
+static void AddPadded(TEXTOUTPUT *pOut, const char *sValue, int iMinWidth, char cPadWith, bool bLeft = false, int iMaxLength = 0x7FFFFFFF)
 {
-	int iLength = strlen(sValue);
+	int iLength = 0;
+	while(iLength < iMaxLength && sValue[iLength]) //Such a text can have no zero at its end.
+	{
+		iLength++;
+	}
+	const int iText = iLength;
 	if(bLeft)
 	{
-		AddText(pOut, sValue);
+		AddPart(pOut, sValue, iText);
 		for(; iLength < iMinWidth; iLength++)
 		{
 			AddChar(pOut, ' ');
 		}
 		return;
 	}
-	if(*sValue == '-' && cPadWith == '0')
+	const bool bMinus = cPadWith == '0' && *sValue == '-';
+	if(bMinus)
 	{
 		AddChar(pOut, '-'); //-0042, not 00-42.
-		sValue++;
 	}
 	for(; iLength < iMinWidth; iLength++)
 	{
 		AddChar(pOut, cPadWith);
 	}
-	AddText(pOut, sValue);
+	AddPart(pOut, sValue + (bMinus ? 1 : 0), iText - (bMinus ? 1 : 0));
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//A number in the format, or a * for the next argument. The list is changed for the caller too.
+static int TakeNumber(const char **psFormat, va_list *pArgs)
+{
+	int iValue = 0;
+	if(**psFormat == '*')
+	{
+		(*psFormat)++;
+		return va_arg(*pArgs, int);
+	}
+	for(; isdigit(**psFormat); (*psFormat)++)
+	{
+		iValue = (iValue * 10) + (**psFormat - '0');
+	}
+	return iValue;
+}
 
 int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list args)
 {
@@ -139,6 +168,8 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 	Out.pContext = pContext;
 	Out.iPieceLength = 0;
 	Out.iLength = 0;
+	va_list Arguments; //As a parameter it can be a pointer, which TakeNumber() could not change.
+	va_copy(Arguments, args);
 
 	for(; *sFormat; sFormat++)
 	{
@@ -148,16 +179,6 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 			continue;
 		}
 		sFormat++;
-
-		ushort iDecPlaces = 8;
-		if(*sFormat == '.')
-		{
-			sFormat++;
-			for(iDecPlaces = 0; isdigit(*sFormat); sFormat++)
-			{
-				iDecPlaces = (iDecPlaces * 10) + (*sFormat - '0');
-			}
-		}
 
 		bool bLeft = false;
 		if(*sFormat == '-')
@@ -172,11 +193,19 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 			sFormat++;
 		}
 
-		int iMinWidth = 0;
-		for(; isdigit(*sFormat); sFormat++)
+		int iMinWidth = TakeNumber(&sFormat, &Arguments);
+		if(iMinWidth < 0) //Only with a *.
 		{
-			iMinWidth = (iMinWidth * 10) + (*sFormat - '0');
+			bLeft = true;
+			iMinWidth = -iMinWidth;
 		}
+		int iPrecision = -1;
+		if(*sFormat == '.')
+		{
+			sFormat++;
+			iPrecision = TakeNumber(&sFormat, &Arguments);
+		}
+		const ushort iDecPlaces = (iPrecision < 0) ? 8 : iPrecision;
 
 		bool b64 = false; //%ll and %l before d, u, x or X.
 		if(sFormat[0] == 'l' && (sFormat[1] == 'l' || sFormat[1] == 'd' || sFormat[1] == 'u' || sFormat[1] == 'x' || sFormat[1] == 'X'))
@@ -188,7 +217,7 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 		char sValue[_CVTBUFSIZE]; //Large enough for any number.
 		if(b64 && (*sFormat == 'd' || *sFormat == 'u' || *sFormat == 'x' || *sFormat == 'X'))
 		{
-			const ui64 uValue = va_arg(args, ui64);
+			const ui64 uValue = va_arg(Arguments, ui64);
 			const bool bNegative = *sFormat == 'd' && (si64)uValue < 0;
 			const uint uBase = (*sFormat == 'x' || *sFormat == 'X') ? 16 : 10;
 			Int64ToText(bNegative ? (ui64)(-(si64)uValue) : uValue, bNegative, uBase, *sFormat == 'X', sValue);
@@ -202,31 +231,31 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 				break;
 			case 's':
 			{
-				const char *sText = va_arg(args, const char *);
-				AddPadded(&Out, sText ? sText : "(null)", iMinWidth, ' ', bLeft);
+				const char *sText = va_arg(Arguments, const char *);
+				AddPadded(&Out, sText ? sText : "(null)", iMinWidth, ' ', bLeft, (iPrecision < 0) ? 0x7FFFFFFF : iPrecision);
 				break;
 			}
 			case 'c':
-				AddChar(&Out, (char)va_arg(args, int));
+				AddChar(&Out, (char)va_arg(Arguments, int));
 				break;
 			case 'd':
 			case 'l':
-				itoa(va_arg(args, int), sValue);
+				itoa(va_arg(Arguments, int), sValue);
 				AddPadded(&Out, sValue, iMinWidth, cPadWith, bLeft);
 				break;
 			case 'u':
-				utoa(va_arg(args, uint), sValue);
+				utoa(va_arg(Arguments, uint), sValue);
 				AddPadded(&Out, sValue, iMinWidth, cPadWith, bLeft);
 				break;
 			case 'x':
 			case 'X':
-				(void)HexToText(va_arg(args, uint), sValue, *sFormat == 'X');
+				(void)HexToText(va_arg(Arguments, uint), sValue, *sFormat == 'X');
 				AddPadded(&Out, sValue, iMinWidth, cPadWith, bLeft);
 				break;
 			case 'p':
 			{
 				//At least 8 digits, and 16 if the address does not fit in them. In two parts, HexToText() takes 32 bits.
-				const uintptr_t uAddress = (uintptr_t)va_arg(args, void *);
+				const uintptr_t uAddress = (uintptr_t)va_arg(Arguments, void *);
 				const uint uHigh = (uint)(uAddress >> 16 >> 16);
 				if(uHigh)
 				{
@@ -239,8 +268,8 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 			}
 #ifndef KERNEL //It has no floating point.
 			case 'f':
-				ftoa(va_arg(args, double), iDecPlaces, sValue);
-				AddText(&Out, sValue);
+				ftoa(va_arg(Arguments, double), iDecPlaces, sValue);
+				AddPadded(&Out, sValue, iMinWidth, cPadWith, bLeft);
 				break;
 #endif
 			case '\0':
@@ -249,6 +278,7 @@ int FormatText(TEXTWRITER Writer, void *pContext, const char *sFormat, va_list a
 		}
 	}
 
+	va_end(Arguments);
 	Flush(&Out);
 	return Out.iLength;
 }

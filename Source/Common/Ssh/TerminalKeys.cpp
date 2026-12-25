@@ -1,13 +1,13 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _SSHSERV_TERMINALKEYS_CPP_
-#define _SSHSERV_TERMINALKEYS_CPP_
+#ifndef _SSH_TERMINALKEYS_CPP_
+#define _SSH_TERMINALKEYS_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The functions of TerminalKeys.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/STDLib.H"
+#include "../STDLib.H"
 #include "TerminalKeys.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -292,6 +292,120 @@ bool TerminalKeys::End(KEYPRESS *pOut)
 	this->uLength = 0;
 	SetKey(pOut, KEY_ESCAPE, 0, ESCAPE);
 	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//ESC [ number ; modifiers letter, where 1 is no modifier. sprintf.H is not needed for that.
+static uint WriteSequence(char *sOut, char cKind, uint uNumber, uint uModifiers, char cLetter)
+{
+	uint uLength = 0;
+	sOut[uLength++] = ESCAPE;
+	sOut[uLength++] = (uModifiers > 1) ? '[' : cKind;
+	if(uModifiers > 1 && uNumber == 0)
+	{
+		uNumber = 1;
+	}
+	if(uNumber >= 10)
+	{
+		sOut[uLength++] = (char)('0' + uNumber / 10);
+	}
+	if(uNumber)
+	{
+		sOut[uLength++] = (char)('0' + uNumber % 10);
+	}
+	if(uModifiers > 1)
+	{
+		sOut[uLength++] = ';';
+		sOut[uLength++] = (char)('0' + uModifiers);
+	}
+	sOut[uLength++] = cLetter;
+	return uLength;
+}
+
+uint KeyToTerminal(const KEYPRESS *pKey, bool bApplication, char *sOut)
+{
+	const bool bShift = (pKey->uModifiers & KEYMOD_SHIFT) != 0;
+	const bool bAlt = (pKey->uModifiers & KEYMOD_ALT) != 0;
+	const bool bCtrl = (pKey->uModifiers & KEYMOD_CTRL) != 0;
+	const uint uModifiers = 1 + (bShift ? 1 : 0) + (bAlt ? 2 : 0) + (bCtrl ? 4 : 0);
+	uint uLength = 0;
+	if(bAlt)
+	{
+		sOut[uLength++] = ESCAPE; //For all that has a character. The others have it in their sequence.
+	}
+	switch(pKey->uKey)
+	{
+		case KEY_BACKSPACE:
+			sOut[uLength++] = bCtrl ? '\b' : DELETE_CODE;
+			return uLength;
+		case KEY_TAB:
+			if(bShift)
+			{
+				return WriteSequence(sOut, '[', 0, 1, 'Z');
+			}
+			sOut[uLength++] = '\t';
+			return uLength;
+		case KEY_ESCAPE:
+			sOut[uLength++] = ESCAPE;
+			return uLength;
+		case KEY_RETURN:
+			sOut[uLength++] = '\r';
+			return uLength;
+		case KEY_SPACE:
+			sOut[uLength++] = bCtrl ? '\0' : ' ';
+			return uLength;
+	}
+	for(uint uAt = 0; uAt < sizeof(gLetters) / sizeof(gLetters[0]); uAt++)
+	{
+		if(gLetters[uAt].uKey == pKey->uKey)
+		{
+			const bool bFunction = gLetters[uAt].cLetter >= 'P' && gLetters[uAt].cLetter <= 'S';
+			return WriteSequence(sOut, (bFunction || bApplication) ? 'O' : '[', 0, uModifiers, gLetters[uAt].cLetter);
+		}
+	}
+	for(uint uAt = 0; uAt < sizeof(gNumbers) / sizeof(gNumbers[0]); uAt++)
+	{
+		if(gNumbers[uAt].uKey == pKey->uKey)
+		{
+			return WriteSequence(sOut, '[', gNumbers[uAt].uNumber, uModifiers, '~');
+		}
+	}
+
+	char cCharacter = pKey->cCharacter;
+	if(!cCharacter || bCtrl || bAlt)
+	{
+		for(uint uRow = 0; uRow < sizeof(gRows) / sizeof(gRows[0]); uRow++) //Ctrl and Alt can leave the character out.
+		{
+			const uint uAt = pKey->uKey - gRows[uRow].uFirstKey;
+			if(pKey->uKey >= gRows[uRow].uFirstKey && uAt < strlen(gRows[uRow].sPlain))
+			{
+				cCharacter = (bShift ? gRows[uRow].sShift : gRows[uRow].sPlain)[uAt];
+				break;
+			}
+		}
+		if(bCtrl && cCharacter && !(pKey->cCharacter && bAlt)) //With both and a character it is AltGr, which types one.
+		{
+			const char cUpper = (cCharacter >= 'a' && cCharacter <= 'z') ? cCharacter - 32 : cCharacter;
+			if((cUpper >= '@' && cUpper <= '_') || cUpper == '/' || cUpper == '-')
+			{
+				sOut[uLength++] = (cUpper == '/' || cUpper == '-') ? 31 : (char)(cUpper & 31); //Ctrl+/ is Undo in many applications.
+				return uLength;
+			}
+			return 0;
+		}
+		if(bCtrl && pKey->cCharacter && bAlt)
+		{
+			cCharacter = pKey->cCharacter;
+			uLength = 0;
+		}
+	}
+	if((uchar)cCharacter < ' ')
+	{
+		sOut[uLength] = cCharacter; //Like the Enter of the numeric keypad.
+		return cCharacter ? uLength + 1 : 0;
+	}
+	return uLength + ToUtf8(gCodePage[(uchar)cCharacter], sOut + uLength);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

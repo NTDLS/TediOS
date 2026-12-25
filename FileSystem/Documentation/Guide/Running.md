@@ -139,6 +139,8 @@ When [`sshserv`](Applications.md#sshserv) runs, the `scp` of Windows does it too
 scp FileSystem\Apps\MyApp.bxe tedios@192.168.1.50:C:/Apps/
 ```
 
+To get it from TediOS instead, use its own [`scp`](Applications.md#scp), if the PC has an SSH server.
+
 **From the CD**, in Hyper-V: run `BuildAndChangeCD.bat`. Then start the application with `d:\apps\myapp`, or copy all of them to the disk with
 `install`. An application that is also in `C:\Apps` starts from there first. Right after the change, the drive can report for a moment that it
 is empty.

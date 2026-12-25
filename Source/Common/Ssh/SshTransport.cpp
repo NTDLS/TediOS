@@ -1,25 +1,24 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _SSHSERV_SSHTRANSPORT_CPP_
-#define _SSHSERV_SSHTRANSPORT_CPP_
+#ifndef _SSH_SSHTRANSPORT_CPP_
+#define _SSH_SSHTRANSPORT_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The functions of SshTransport.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/String.H"
-#include "../../../Common/Crypto/ChaCha20.h"
+#include "../String.H"
+#include "../Crypto/ChaCha20.h"
 #include "SshTransport.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SERVER_VERSION		"SSH-2.0-TediOS_1.0"
+#define OUR_VERSION		"SSH-2.0-TediOS_1.0"
 
 #define KEX_NAME			"curve25519-sha256"
 #define KEX_OLD_NAME		"curve25519-sha256@libssh.org"		//The same, before it was in a standard.
 #define STRICT_SERVER		"kex-strict-s-v00@openssh.com"
 #define STRICT_CLIENT		"kex-strict-c-v00@openssh.com"
-#define HOST_KEY_NAME		"ssh-ed25519"
 #define CIPHER_NAME			"chacha20-poly1305@openssh.com"
 #define MAC_NAME			"hmac-sha2-256"						//Not used with this cipher, but the list can not be empty.
 
@@ -27,7 +26,8 @@
 #define COOKIE_SIZE			16
 #define MIN_PADDING			4
 #define BLOCK_SIZE			8
-#define SETUP_TIMEOUT		20000	//Milliseconds that the client can be silent during a key exchange.
+#define SETUP_TIMEOUT		20000	//Milliseconds that the other side can be silent during a key exchange.
+#define MAX_GREETING		100		//Lines that a server can send before its version.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -35,8 +35,11 @@ SshTransport::SshTransport(void)
 {
 	memset(&this->SendLock, 0, sizeof(this->SendLock));
 	memset(&this->SendAllowed, 0, sizeof(this->SendAllowed));
+	this->bServer = false;
+	this->sPeerReason[0] = '\0';
 	this->pHostKey = NULL;
-	this->sClientVersion[0] = '\0';
+	memset(this->ServerPublicKey, 0, sizeof(this->ServerPublicKey));
+	this->sPeerVersion[0] = '\0';
 	this->sError = "";
 	this->bFirstDone = false;
 	this->bStrict = false;
@@ -64,10 +67,22 @@ bool SshTransport::Fail(const char *sWhy)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool SshTransport::Open(const byte *pHostKey)
+bool SshTransport::OpenServer(const byte *pHostKey)
 {
+	this->bServer = true;
 	this->pHostKey = pHostKey;
-	if(!this->Connection.SendText(SERVER_VERSION "\r\n") || !this->ReadVersion() || !this->SendKeyInit())
+	return this->Start();
+}
+
+bool SshTransport::OpenClient(void)
+{
+	this->bServer = false;
+	return this->Start();
+}
+
+bool SshTransport::Start(void)
+{
+	if(!this->Connection.SendText(OUR_VERSION "\r\n") || !this->ReadVersion() || !this->SendKeyInit())
 	{
 		return false;
 	}
@@ -75,18 +90,22 @@ bool SshTransport::Open(const byte *pHostKey)
 	return this->ReadKeyMessage(SSH_KEXINIT, &Init) && this->ExchangeKeys(&Init);
 }
 
+//A server can send other lines before it.
 bool SshTransport::ReadVersion(void)
 {
-	if(!this->Connection.ReceiveLine(this->sClientVersion, sizeof(this->sClientVersion), SETUP_TIMEOUT))
+	for(uint uLine = 0; uLine < (this->bServer ? 1 : MAX_GREETING); uLine++)
 	{
-		this->sClientVersion[0] = '\0';
-		return this->Fail("it did not say its version");
+		if(!this->Connection.ReceiveLine(this->sPeerVersion, sizeof(this->sPeerVersion), SETUP_TIMEOUT))
+		{
+			this->sPeerVersion[0] = '\0';
+			return this->Fail("it did not say its version");
+		}
+		if(strncmp(this->sPeerVersion, "SSH-2.0-", 8) == 0 || strncmp(this->sPeerVersion, "SSH-1.99-", 9) == 0)
+		{
+			return true;
+		}
 	}
-	if(strncmp(this->sClientVersion, "SSH-2.0-", 8) != 0 && strncmp(this->sClientVersion, "SSH-1.99-", 9) != 0)
-	{
-		return this->Fail("it is not a client of SSH 2");
-	}
-	return true;
+	return this->Fail("it does not know SSH 2");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -256,6 +275,22 @@ void SshTransport::Close(void)
 	this->SendAllowed.Set();
 }
 
+void SshTransport::MakePrintable(char *sText)
+{
+	for(; *sText; sText++)
+	{
+		*sText = (*sText >= ' ' && *sText < 127) ? *sText : '?';
+	}
+}
+
+void SshTransport::TakeReason(SshReader *pMessage)
+{
+	pMessage->Byte();
+	pMessage->Number();
+	pMessage->Text(this->sPeerReason, sizeof(this->sPeerReason));
+	MakePrintable(this->sPeerReason);
+}
+
 void SshTransport::Disconnect(uint uReason, const char *sText)
 {
 	SshMessage Message(SSH_DISCONNECT);
@@ -283,6 +318,7 @@ uint SshTransport::Receive(SshReader *pOut, uint uTimeout)
 			case SSH_UNIMPLEMENTED:
 				break;
 			case SSH_DISCONNECT:
+				this->TakeReason(pOut);
 				return SSH_CLOSED;
 			case SSH_KEXINIT:
 				if(!this->ExchangeKeys(pOut))
@@ -310,6 +346,11 @@ bool SshTransport::ReadKeyMessage(byte uMessage, SshReader *pOut)
 		if(uGot == uMessage)
 		{
 			return true;
+		}
+		if(uGot == SSH_DISCONNECT)
+		{
+			this->TakeReason(pOut);
+			return false;
 		}
 		const bool bOther = uGot == SSH_IGNORE || uGot == SSH_DEBUG || uGot == SSH_UNIMPLEMENTED;
 		if(!bOther || (this->bStrict && !this->bFirstDone))
@@ -356,8 +397,9 @@ bool SshTransport::SendKeyInit(void)
 	GetRandomBytes(Cookie, sizeof(Cookie));
 	Init.Start(SSH_KEXINIT);
 	Init.Bytes(Cookie, sizeof(Cookie));
-	Init.Text(this->bFirstDone ? KEX_NAME "," KEX_OLD_NAME : KEX_NAME "," KEX_OLD_NAME "," STRICT_SERVER);
-	Init.Text(HOST_KEY_NAME);
+	Init.Text(this->bFirstDone ? KEX_NAME "," KEX_OLD_NAME
+		: this->bServer ? KEX_NAME "," KEX_OLD_NAME "," STRICT_SERVER : KEX_NAME "," KEX_OLD_NAME "," STRICT_CLIENT);
+	Init.Text(SSH_KEY_TYPE);
 	Init.Text(CIPHER_NAME);	//To the server, and to the client.
 	Init.Text(CIPHER_NAME);
 	Init.Text(MAC_NAME);
@@ -399,29 +441,17 @@ static void AddString(Sha256 *pHash, const void *pData, uint uBytes)
 	pHash->Add(pData, uBytes);
 }
 
-bool SshTransport::ExchangeKeys(SshReader *pClientInit)
+bool SshTransport::CheckAlgorithms(SshReader *pPeerInit, bool *pSkip)
 {
-	if(!this->uOurInit && !this->SendKeyInit())
-	{
-		return false;
-	}
-
-	//The hash that both sides sign: everything that was sent in the open, so that nobody can have changed it.
-	Sha256 Exchange;
-	AddString(&Exchange, this->sClientVersion, strlen(this->sClientVersion));
-	AddString(&Exchange, SERVER_VERSION, strlen(SERVER_VERSION));
-	AddString(&Exchange, pClientInit->pData, pClientInit->uLeft);
-	AddString(&Exchange, this->OurInit, this->uOurInit);
-
-	pClientInit->Bytes(1 + COOKIE_SIZE);
-	SshReader KexList = *pClientInit;
-	SshReader OldList = *pClientInit;
-	SshReader StrictList = *pClientInit;
+	pPeerInit->Bytes(1 + COOKIE_SIZE);
+	SshReader KexList = *pPeerInit;
+	SshReader OldList = *pPeerInit;
+	SshReader StrictList = *pPeerInit;
 	bool bFirstKex, bFirstHostKey;
 	const bool bKex = InList(&KexList, KEX_NAME, &bFirstKex) || InList(&OldList, KEX_OLD_NAME);
 	if(!this->bFirstDone)
 	{
-		this->bStrict = InList(&StrictList, STRICT_CLIENT);
+		this->bStrict = InList(&StrictList, this->bServer ? STRICT_CLIENT : STRICT_SERVER);
 		if(this->bStrict && this->uReceiveNumber != 1)
 		{
 			return this->Fail("it sent another message before the key exchange");
@@ -432,101 +462,195 @@ bool SshTransport::ExchangeKeys(SshReader *pClientInit)
 		return this->Fail("it does not know the key exchange " KEX_NAME);
 	}
 	uint uSkipped;
-	pClientInit->String(&uSkipped);
-	if(!InList(pClientInit, HOST_KEY_NAME, &bFirstHostKey))
+	pPeerInit->String(&uSkipped);
+	if(!InList(pPeerInit, SSH_KEY_TYPE, &bFirstHostKey))
 	{
-		return this->Fail("it does not know host keys of " HOST_KEY_NAME);
+		return this->Fail("it does not know host keys of " SSH_KEY_TYPE);
 	}
-	const bool bCiphers = InList(pClientInit, CIPHER_NAME) & InList(pClientInit, CIPHER_NAME); //Reads both.
+	const bool bCiphers = InList(pPeerInit, CIPHER_NAME) & InList(pPeerInit, CIPHER_NAME); //Reads both.
 	if(!bCiphers)
 	{
 		return this->Fail("it does not know the encryption " CIPHER_NAME);
 	}
-	pClientInit->String(&uSkipped); //The seals, which this encryption does itself.
-	pClientInit->String(&uSkipped);
-	const bool bPlain = InList(pClientInit, "none") & InList(pClientInit, "none");
+	pPeerInit->String(&uSkipped); //The seals, which this encryption does itself.
+	pPeerInit->String(&uSkipped);
+	const bool bPlain = InList(pPeerInit, "none") & InList(pPeerInit, "none");
 	if(!bPlain)
 	{
 		return this->Fail("it only wants compression");
 	}
-	pClientInit->String(&uSkipped); //Languages
-	pClientInit->String(&uSkipped);
-	const bool bGuess = pClientInit->Byte() != 0;
-	if(pClientInit->bBad)
+	pPeerInit->String(&uSkipped); //Languages
+	pPeerInit->String(&uSkipped);
+	const bool bGuess = pPeerInit->Byte() != 0;
+	if(pPeerInit->bBad)
 	{
 		return this->Fail("its list of algorithms is not complete");
 	}
+	*pSkip = bGuess && !(bFirstKex && bFirstHostKey);
+	return true;
+}
 
-	//The client can have sent its key already, for the algorithm that it guessed. A wrong one is not used.
+//The public key of the server, with its type.
+static void WriteHostKey(SshWriter *pOut, const byte *pPublicKey)
+{
+	pOut->Text(SSH_KEY_TYPE);
+	pOut->String(pPublicKey, ED25519_PUBLIC_KEY);
+}
+
+//The part of a server: gets the key of the client, and sends its own one, signed. Its new keys are for what it sends after that.
+bool SshTransport::AnswerClient(Sha256 *pExchange, const byte *pPublic, const byte *pSecret, SshWriter *pShared, byte *pHash)
+{
 	SshReader Reader;
-	if(bGuess && !(bFirstKex && bFirstHostKey) && !this->ReadKeyMessage(SSH_KEX_ECDH_INIT, &Reader))
-	{
-		return false;
-	}
 	if(!this->ReadKeyMessage(SSH_KEX_ECDH_INIT, &Reader))
 	{
 		return false;
 	}
-	uint uClientKey;
+	uint uPeerKey;
 	Reader.Byte();
-	const byte *pClientKey = Reader.String(&uClientKey);
-	byte Secret[CURVE25519_SIZE];
-	byte Public[CURVE25519_SIZE];
+	const byte *pPeerKey = Reader.String(&uPeerKey);
 	byte Shared[CURVE25519_SIZE];
-	Curve25519::MakeKeys(Public, Secret);
-	if(uClientKey != CURVE25519_SIZE || !Curve25519::GetSecret(Secret, pClientKey, Shared))
+	if(uPeerKey != CURVE25519_SIZE || !Curve25519::GetSecret(pSecret, pPeerKey, Shared))
 	{
 		return this->Fail("its key is not valid");
 	}
-	WipeBytes(Secret, sizeof(Secret));
+	pShared->BigNumber(Shared, sizeof(Shared));
+	WipeBytes(Shared, sizeof(Shared));
 
 	byte HostKeyMemory[128];
 	SshWriter HostKey(HostKeyMemory, sizeof(HostKeyMemory));
-	HostKey.Text(HOST_KEY_NAME);
-	HostKey.String(this->pHostKey + ED25519_SECRET_KEY - ED25519_PUBLIC_KEY, ED25519_PUBLIC_KEY);
-	byte SharedMemory[64];
-	SshWriter SharedNumber(SharedMemory, sizeof(SharedMemory));
-	SharedNumber.BigNumber(Shared, sizeof(Shared));
-
-	byte Hash[SHA256_SIZE];
-	AddString(&Exchange, HostKey.pData, HostKey.uUsed);
-	AddString(&Exchange, pClientKey, uClientKey);
-	AddString(&Exchange, Public, sizeof(Public));
-	Exchange.Add(SharedNumber.pData, SharedNumber.uUsed);
-	Exchange.Finish(Hash);
-	if(!this->bFirstDone)
-	{
-		memcpy(this->SessionHash, Hash, sizeof(Hash));
-	}
+	WriteHostKey(&HostKey, this->pHostKey + ED25519_SECRET_KEY - ED25519_PUBLIC_KEY);
+	AddString(pExchange, HostKey.pData, HostKey.uUsed);
+	AddString(pExchange, pPeerKey, uPeerKey);
+	AddString(pExchange, pPublic, CURVE25519_SIZE);
+	pExchange->Add(pShared->pData, pShared->uUsed);
+	pExchange->Finish(pHash);
 
 	byte Signature[ED25519_SIGNATURE];
-	if(!Ed25519::Sign(this->pHostKey, Hash, sizeof(Hash), Signature))
+	if(!Ed25519::Sign(this->pHostKey, pHash, SHA256_SIZE, Signature))
 	{
 		return this->Fail("there is no memory");
 	}
 	byte SignatureMemory[128];
 	SshWriter Signed(SignatureMemory, sizeof(SignatureMemory));
-	Signed.Text(HOST_KEY_NAME);
+	Signed.Text(SSH_KEY_TYPE);
 	Signed.String(Signature, sizeof(Signature));
 	SshMessage Reply(SSH_KEX_ECDH_REPLY);
 	Reply.String(HostKey.pData, HostKey.uUsed);
-	Reply.String(Public, sizeof(Public));
+	Reply.String(pPublic, CURVE25519_SIZE);
 	Reply.String(Signed.pData, Signed.uUsed);
+	return this->SendDirect(&Reply);
+}
 
+//The part of a client: sends its key, and checks that the answer is signed with the key of the server.
+bool SshTransport::AskServer(Sha256 *pExchange, const byte *pPublic, const byte *pSecret, SshWriter *pShared, byte *pHash)
+{
+	SshMessage Question(SSH_KEX_ECDH_INIT);
+	Question.String(pPublic, CURVE25519_SIZE);
+	SshReader Reader;
+	if(!this->SendDirect(&Question) || !this->ReadKeyMessage(SSH_KEX_ECDH_REPLY, &Reader))
+	{
+		return false;
+	}
+	uint uHostKey, uPeerKey, uSigned, uPublicKey, uSignature;
+	Reader.Byte();
+	const byte *pHostBlob = Reader.String(&uHostKey);
+	const byte *pPeerKey = Reader.String(&uPeerKey);
+	const byte *pSigned = Reader.String(&uSigned);
+	SshReader HostKey, Signed;
+	HostKey.Set(pHostBlob, uHostKey);
+	Signed.Set(pSigned, uSigned);
+	const bool bTypes = HostKey.Is(SSH_KEY_TYPE) & Signed.Is(SSH_KEY_TYPE); //Reads both.
+	const byte *pPublicKey = HostKey.String(&uPublicKey);
+	const byte *pSignature = Signed.String(&uSignature);
+	byte Shared[CURVE25519_SIZE];
+	if(!bTypes || uPublicKey != ED25519_PUBLIC_KEY || uSignature != ED25519_SIGNATURE || uPeerKey != CURVE25519_SIZE
+		|| !Curve25519::GetSecret(pSecret, pPeerKey, Shared))
+	{
+		return this->Fail("its key is not valid");
+	}
+	pShared->BigNumber(Shared, sizeof(Shared));
+	WipeBytes(Shared, sizeof(Shared));
+
+	AddString(pExchange, pHostBlob, uHostKey);
+	AddString(pExchange, pPublic, CURVE25519_SIZE);
+	AddString(pExchange, pPeerKey, uPeerKey);
+	pExchange->Add(pShared->pData, pShared->uUsed);
+	pExchange->Finish(pHash);
+	if(!Ed25519::Verify(pPublicKey, pHash, SHA256_SIZE, pSignature))
+	{
+		return this->Fail("it could not prove that its key is its own");
+	}
+	if(this->bFirstDone && !SameBytes(this->ServerPublicKey, pPublicKey, ED25519_PUBLIC_KEY))
+	{
+		return this->Fail("it has another key than at the start");
+	}
+	memcpy(this->ServerPublicKey, pPublicKey, ED25519_PUBLIC_KEY);
+	return true;
+}
+
+bool SshTransport::ExchangeKeys(SshReader *pPeerInit)
+{
+	if(!this->uOurInit && !this->SendKeyInit())
+	{
+		return false;
+	}
+
+	//The hash that the server signs: everything that was sent in the open, so that nobody can have changed it. The client is always first.
+	Sha256 Exchange;
+	const char *sFirst = this->bServer ? this->sPeerVersion : OUR_VERSION;
+	const char *sSecond = this->bServer ? OUR_VERSION : this->sPeerVersion;
+	AddString(&Exchange, sFirst, strlen(sFirst));
+	AddString(&Exchange, sSecond, strlen(sSecond));
+	if(this->bServer)
+	{
+		AddString(&Exchange, pPeerInit->pData, pPeerInit->uLeft);
+		AddString(&Exchange, this->OurInit, this->uOurInit);
+	}
+	else{
+		AddString(&Exchange, this->OurInit, this->uOurInit);
+		AddString(&Exchange, pPeerInit->pData, pPeerInit->uLeft);
+	}
+
+	bool bSkip;
+	SshReader Reader;
+	if(!this->CheckAlgorithms(pPeerInit, &bSkip)
+		|| (bSkip && !this->ReadKeyMessage(this->bServer ? SSH_KEX_ECDH_INIT : SSH_KEX_ECDH_REPLY, &Reader)))
+	{
+		return false;
+	}
+
+	byte Secret[CURVE25519_SIZE];
+	byte Public[CURVE25519_SIZE];
+	byte Hash[SHA256_SIZE];
+	byte SharedMemory[64];
+	SshWriter Shared(SharedMemory, sizeof(SharedMemory));
+	Curve25519::MakeKeys(Public, Secret);
+	const bool bShared = this->bServer ? this->AnswerClient(&Exchange, Public, Secret, &Shared, Hash)
+		: this->AskServer(&Exchange, Public, Secret, &Shared, Hash);
+	WipeBytes(Secret, sizeof(Secret));
+	if(!bShared)
+	{
+		return false;
+	}
+	if(!this->bFirstDone)
+	{
+		memcpy(this->SessionHash, Hash, sizeof(Hash));
+	}
+
+	//C is for what the client sends, and D for what the server sends.
 	byte NewReceiveKeys[SSH_KEYS_SIZE];
-	this->MakeKeys('C', SharedNumber.pData, SharedNumber.uUsed, Hash, NewReceiveKeys);
+	this->MakeKeys(this->bServer ? 'C' : 'D', Shared.pData, Shared.uUsed, Hash, NewReceiveKeys);
 	{
 		MutexGuard Guard(&this->SendLock);
 		SshMessage NewKeys(SSH_NEWKEYS);
-		if(!this->SendPacket(&Reply) || !this->SendPacket(&NewKeys))
+		if(!this->SendPacket(&NewKeys))
 		{
 			return false;
 		}
-		this->MakeKeys('D', SharedNumber.pData, SharedNumber.uUsed, Hash, this->SendKeys);
+		this->MakeKeys(this->bServer ? 'D' : 'C', Shared.pData, Shared.uUsed, Hash, this->SendKeys);
 		this->bSendKeys = true;
 		this->uSendNumber = this->bStrict ? 0 : this->uSendNumber;
 	}
-	WipeBytes(Shared, sizeof(Shared));
 	WipeBytes(SharedMemory, sizeof(SharedMemory));
 
 	if(!this->ReadKeyMessage(SSH_NEWKEYS, &Reader))

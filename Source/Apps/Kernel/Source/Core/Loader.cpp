@@ -34,6 +34,7 @@
 
 #include "../Drivers/Consoles.h"
 #include "../Drivers/GraphicsScreen.h"
+#include "../Drivers/Keyboard.h"
 #include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
 
@@ -159,8 +160,34 @@ static void Unlink(PROCESS *pProcess)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+bool PassBreakAsKey(VCONSOLE *pConsole)
+{
+	const uint uFlags = KLock_Acquire(&gProcessLock);
+	const bool bAsKey = pConsole->pForeground && pConsole->pForeground->bBreakAsKey;
+	KLock_Release(&gProcessLock, uFlags);
+	if(bAsKey)
+	{
+		KEYPRESS Key;
+		memset(&Key, 0, sizeof(Key));
+		Key.uKey = KEY_C;
+		Key.uModifiers = KEYMOD_CTRL;
+		if(pConsole->bHosted)
+		{
+			(void)Consoles::SendKey(pConsole, &Key);
+		}
+		else{
+			KBD->AddKey(&Key);
+		}
+	}
+	return bAsKey;
+}
+
 void BreakConsole(VCONSOLE *pConsole, uint uActive)
 {
+	if(!uActive && PassBreakAsKey(pConsole))
+	{
+		return;
+	}
 	const uint uFlags = KLock_Acquire(&gProcessLock);
 	PROCESS *pProcess = uActive ? FindProcess(uActive) : NULL;
 	if(pProcess)

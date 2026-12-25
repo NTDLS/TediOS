@@ -48,10 +48,13 @@ extern "C" int ApplicationMain(void)
 | `%p` | A pointer: 8 hexadecimal digits, or 16 if it does not fit. Cast a `uintptr_t` to `void *` |
 | `%f`, `%.2f` | `double`, with this many decimals. 8 if not given, 15 at most |
 | `%%` | A `%` |
-| `%8u`, `%08u` | A minimum width for a number, with spaces or zeros in front. Not for text |
+| `%8u`, `%08u` | A minimum width for a number, with spaces or zeros in front |
+| `%20s`, `%-20s`, `%-8u` | A minimum width for text too. With the `-` the spaces come after it |
+| `%.20s` | At most so many characters of the text |
+| `%*u`, `%-*.*s` | Each `*` takes the number from the arguments, before the value, as `int` |
+| `%llu`, `%lld`, `%llx` | 64 bits, like `ui64`. One `l` is the same |
 
-**Others do not exist**, like `%i`, `%lu`, `%lld`, `%-10s`, `%10s` and `%*d`. To line up text, use `PadRight()`. There is no
-`sprintf()`, `sscanf()` or `strtok()`.
+**Others do not exist**, like `%i`, `%o`, `%e` and `%+d`. There is no `sprintf()`, `sscanf()` or `strtok()`.
 
 ## STDLib.H
 

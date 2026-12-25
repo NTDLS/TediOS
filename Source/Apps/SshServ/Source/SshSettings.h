@@ -25,7 +25,6 @@
 #define SSH_DEFAULT_CLIENTS		8
 #define SSH_MAX_CLIENTS			64
 #define SSH_DEFAULT_LOGIN		60			//Seconds
-#define SSH_FINGERPRINT_SIZE	64
 
 class SshSettings {
 public:
@@ -37,9 +36,6 @@ public:
 
 	static bool HasKeys(void);
 	static bool IsAuthorized(const byte *pPublicKey, char *sName, uint uMaxName);	//sName gets what is after the key in the file.
-
-	//As OpenSSH displays it: "SHA256:" and the hash of the key.
-	static void GetFingerprint(const byte *pPublicKey, char *sOut);	//Room for SSH_FINGERPRINT_SIZE.
 
 	const byte *HostKey(void) const { return this->Key; }			//ED25519_SECRET_KEY bytes.
 	const byte *PublicKey(void) const { return this->Key + ED25519_SECRET_KEY - ED25519_PUBLIC_KEY; }

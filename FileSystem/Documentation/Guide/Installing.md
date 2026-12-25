@@ -113,6 +113,7 @@ Applications are in a directory `Apps` on each disk. The `PATH` has those of `C:
 | `C:\AppData\Scheduler` | [The scheduler](Applications.md#scheduler): the tasks and the log |
 | `C:\AppData\WebServ` | [The web server](Applications.md#webserv): its settings, the site and the log |
 | `C:\AppData\SshServ` | [The SSH server](Applications.md#sshserv): its settings, password, keys and log |
+| `C:\AppData\Ssh` | [`ssh` and `scp`](Applications.md#ssh): your key and those of the servers |
 | `C:\AppData\RdpServ` | [The Remote Desktop server](Applications.md#rdpserv): its settings, password, certificate and log |
 | `C:\AppData\GuestBook` | [The guest book](Applications.md#webserv) of the web server: its messages |
 | `C:\AppData\NTPTime` | The time server of [`ntptime`](Applications.md) |

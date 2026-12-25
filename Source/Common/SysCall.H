@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			58
+#define SYSCALL_VERSION			59
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -385,6 +385,8 @@ enum SYSCALLNUMBER {
 
 	//System:
 	SYS_DRIVER_LIST,			//(DRIVERLISTITEM *pOut, uint uMaxCount) -> count, also those that did not fit. By name.
+	SYS_KBD_BREAKASKEY,			//(bool bKey) -> previous value. With true, CTRL+C is a KEYPRESS for this process like all others, and ends no wait: for an
+								//	application that passes the keys on to another system. Every process starts without it.
 	SYS_SHUTDOWN				//(bool bRestart) Returns at once. Every form is asked to close, so that changes can be saved, and after at most 15
 								//	seconds the processes are terminated. Then the system turns off, or restarts.
 };
@@ -628,7 +630,7 @@ typedef struct _tag_Key_State {
 #define KEYMOD_CTRL		 0x0002
 #define KEYMOD_ALT		 0x0004
 
-//The kernel does not pass on Shift, Ctrl, Alt and the lock keys themselves, and not CTRL+C (see SYS_KBD_GETBREAK).
+//The kernel does not pass on Shift, Ctrl, Alt and the lock keys themselves, and not CTRL+C (see SYS_KBD_GETBREAK and SYS_KBD_BREAKASKEY).
 //	The numeric keypad types numbers. Without Num Lock, or with Shift, it has the arrows and the keys around them.
 #define KEY_ESCAPE        1
 #define KEY_BACKSPACE    14

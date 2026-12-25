@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _SSHSERV_SSHPACKET_H_
-#define _SSHSERV_SSHPACKET_H_
+#ifndef _SSH_SSHPACKET_H_
+#define _SSH_SSHPACKET_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The messages of SSH: their numbers, and writing and reading what is in them (RFC 4251, 5). Numbers have their highest byte
@@ -8,7 +8,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../Common/STDLib.H"
+#include "../STDLib.H"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -28,7 +28,10 @@
 #define SSH_USERAUTH_REQUEST	50
 #define SSH_USERAUTH_FAILURE	51
 #define SSH_USERAUTH_SUCCESS	52
+#define SSH_USERAUTH_BANNER		53	//Text for the user.
 #define SSH_USERAUTH_PK_OK		60
+#define SSH_USERAUTH_QUESTIONS	60	//The same number, after a request for "keyboard-interactive" (RFC 4256).
+#define SSH_USERAUTH_ANSWERS	61
 
 //Channels, RFC 4254:
 #define SSH_GLOBAL_REQUEST		80
@@ -54,6 +57,10 @@
 #define SSH_REASON_TOO_MANY		12
 #define SSH_REASON_NO_LOGIN		14
 
+#define SSH_KEY_TYPE			"ssh-ed25519"	//Of the keys of servers and users.
+#define SSH_SERVICE_LOGIN		"ssh-userauth"
+#define SSH_SERVICE_CHANNELS	"ssh-connection"
+#define SSH_DATA_ERRORS			1		//The kind of extra data.
 #define SSH_MAX_DATA			32768	//Of one message for a channel.
 #define SSH_MAX_PAYLOAD			(SSH_MAX_DATA + 1024)
 
@@ -66,6 +73,7 @@ public:
 	void Start(byte uMessage);	//A new message.
 	void Byte(byte uValue);
 	void Number(uint uValue);
+	void Long(ui64 uValue);
 	void Bytes(const void *pIn, uint uBytes);
 	void String(const void *pIn, uint uBytes);
 	void Text(const char *sText);
@@ -97,6 +105,7 @@ public:
 	void Set(const byte *pIn, uint uBytes);
 	byte Byte(void);
 	uint Number(void);
+	ui64 Long(void);
 	const byte *Bytes(uint uBytes);				//NULL if there are not so many.
 	const byte *String(uint *pBytes);			//Never NULL, but 0 bytes if it is bad.
 	bool Text(char *sOut, uint uMaxSize);		//A string as text. False if it is cut off, or there is a zero in it.

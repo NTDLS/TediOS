@@ -100,6 +100,7 @@ Everything about the kernel can be skipped when writing an application.
 | [UI](../Libraries/UI.md) | Drawing the whole screen yourself |
 | [SHA1 and CRC-32](../Libraries/Hashes.md) | Hashes |
 | [Crypto](../Libraries/Crypto.md) | Keys, signatures and encryption |
+| [Ssh](../Libraries/Ssh.md) | Commands and files on another system |
 
 ### [Kernel](../Kernel/README.md)
 
@@ -116,7 +117,7 @@ Everything about the kernel can be skipped when writing an application.
 
 | Page | What is in it |
 |---|---|
-| [FileServ protocol](../Protocols/FileServ-Protocol.md) | Files over the network: `fileserv`, `tft` and FileTransfer. For `scp` and `sftp`, see [`sshserv`](Applications.md#sshserv) |
+| [FileServ protocol](../Protocols/FileServ-Protocol.md) | Files over the network: `fileserv`, `tft` and FileTransfer. For `scp` and `sftp`, see [`sshserv`](Applications.md#sshserv) and [`scp`](Applications.md#scp) |
 | [Serial file transfer](../Protocols/Serial-Transfer.md) | `comrecv` and `SendFile` |
 
 ## License

@@ -116,6 +116,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" Notepad Forms Imaging
 | Messages over TCP | `Packets SHA1` | [Packets](../Libraries/Packets.md) |
 | SHA1 | `SHA1` | [Hashes](../Libraries/Hashes.md) |
 | Cryptography | `TweetNaCl Crypto` | [Crypto](../Libraries/Crypto.md) |
+| Commands and files on another system | `Ssh Text TweetNaCl Crypto` | [SSH](../Libraries/Ssh.md) |
 | "Open with" | `Forms Imaging Text Associations` | [Associations](../Libraries/Associations.md) |
 | What runs at the start | `Text StartupFile` | [StartupFile](../Libraries/StartupFile.md) |
 | The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |

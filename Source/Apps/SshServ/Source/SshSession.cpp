@@ -19,10 +19,6 @@
 #define ALIVE_INTERVAL		60000	//Milliseconds of silence before the client is asked if it is still there.
 #define ALIVE_TRIES			3
 
-#define KEY_TYPE			"ssh-ed25519"
-#define SERVICE_LOGIN		"ssh-userauth"
-#define SERVICE_CHANNELS	"ssh-connection"
-
 //Why a channel was refused:
 #define REFUSED_FORBIDDEN	1
 #define REFUSED_TOO_MANY	4
@@ -55,10 +51,7 @@ void SshSession::Log(const char *sFormat, ...)
 	va_start(Arguments, sFormat);
 	vsnprintf(sText + uStart, sizeof(sText) - uStart, sFormat, Arguments);
 	va_end(Arguments);
-	for(char *sChar = sText; *sChar; sChar++)
-	{
-		*sChar = (*sChar >= ' ' && *sChar < 127) ? *sChar : '?';
-	}
+	SshTransport::MakePrintable(sText);
 	this->pServer->Log(sText);
 }
 
@@ -83,7 +76,7 @@ void SshSession::Run(void)
 	Network::FormatIp(Peer.uRemoteIp, sIp);
 	snprintf(this->sPeer, sizeof(this->sPeer), "%s:%u", sIp, Peer.uRemotePort);
 
-	if(!this->Transport.Open(this->pServer->Settings()->HostKey()))
+	if(!this->Transport.OpenServer(this->pServer->Settings()->HostKey()))
 	{
 		const char *sWhy = this->Transport.Error();
 		if(*sWhy)
@@ -130,13 +123,13 @@ bool SshSession::Login(void)
 		const byte uMessage = Reader.Byte();
 		if(uMessage == SSH_SERVICE_REQUEST)
 		{
-			if(!Reader.Is(SERVICE_LOGIN))
+			if(!Reader.Is(SSH_SERVICE_LOGIN))
 			{
 				this->Transport.Disconnect(SSH_REASON_SERVICE, "Log in first.");
 				return false;
 			}
 			SshMessage Accept(SSH_SERVICE_ACCEPT);
-			Accept.Text(SERVICE_LOGIN);
+			Accept.Text(SSH_SERVICE_LOGIN);
 			this->Transport.Send(&Accept);
 			continue;
 		}
@@ -149,7 +142,7 @@ bool SshSession::Login(void)
 
 		char sMethod[32];
 		Reader.Text(this->sUser, sizeof(this->sUser));
-		const bool bService = Reader.Is(SERVICE_CHANNELS);
+		const bool bService = Reader.Is(SSH_SERVICE_CHANNELS);
 		Reader.Text(sMethod, sizeof(sMethod));
 		bool bGood = false;
 		bool bAnswered = false;
@@ -207,14 +200,14 @@ bool SshSession::TryKey(SshReader *pReader, bool *pAnswered)
 	uint uBlob;
 	pReader->Text(sType, sizeof(sType));
 	const byte *pBlob = pReader->String(&uBlob);
-	if(strcmp(sType, KEY_TYPE) != 0)
+	if(strcmp(sType, SSH_KEY_TYPE) != 0)
 	{
 		return false; //A RSA key, for example. The client goes on with the next one.
 	}
 	SshReader Blob;
 	uint uKey;
 	Blob.Set(pBlob, uBlob);
-	const bool bType = Blob.Is(KEY_TYPE);
+	const bool bType = Blob.Is(SSH_KEY_TYPE);
 	const byte *pKey = Blob.String(&uKey);
 	if(!bType || uKey != ED25519_PUBLIC_KEY || !SshSettings::IsAuthorized(pKey, sName, sizeof(sName)))
 	{
@@ -233,7 +226,7 @@ bool SshSession::TryKey(SshReader *pReader, bool *pAnswered)
 	const byte *pSignature = pReader->String(&uSignature);
 	SshReader Signature;
 	Signature.Set(pSignature, uSignature);
-	const bool bSignatureType = Signature.Is(KEY_TYPE);
+	const bool bSignatureType = Signature.Is(SSH_KEY_TYPE);
 	const byte *pSign = Signature.String(&uBytes);
 
 	byte Memory[512];
@@ -241,7 +234,7 @@ bool SshSession::TryKey(SshReader *pReader, bool *pAnswered)
 	Signed.String(this->Transport.SessionId(), SHA256_SIZE);
 	Signed.Byte(SSH_USERAUTH_REQUEST);
 	Signed.Text(this->sUser);
-	Signed.Text(SERVICE_CHANNELS);
+	Signed.Text(SSH_SERVICE_CHANNELS);
 	Signed.Text("publickey");
 	Signed.Byte(true);
 	Signed.Text(sType);

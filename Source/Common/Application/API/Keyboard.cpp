@@ -196,5 +196,10 @@ bool Keyboard::KillCommand(bool bValue)
 	return SysCall(SYS_KBD_SETBREAK, bValue) != 0;
 }
 
+bool Keyboard::SetBreakAsKey(bool bKey)
+{
+	return SysCall(SYS_KBD_BREAKASKEY, bKey) != 0;
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif
