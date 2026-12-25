@@ -19,6 +19,7 @@
 #include "MemoryManager.h"
 #include "Paging.H"
 #include "Pipes.h"
+#include "Power.h"
 #include "Clipboard.h"
 #include "Processor.h"
 #include "Random.h"
@@ -1418,6 +1419,9 @@ static uintptr_t Dispatch(struct regs *r)
 			(void)IOCache->Flush(NULL);
 			Reboot();
 			Hang();
+			break;
+		case SYS_SHUTDOWN:
+			Power::ShutDown(uP1 != 0);
 			break;
 		case SYS_EXIT:
 			ExitProcess(uP1); //Does not return.

@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 55. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 56. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -351,9 +351,10 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 | Number | Call | Parameters, result and notes |
 |---|---|---|
 | 131 | `SYS_RANDOM_GET` | `(void *pOut, uint uBytes)` random numbers that nobody can guess, for keys. |
-| 132 | `SYS_REBOOT` | `()` Does not return. |
+| 132 | `SYS_REBOOT` | `()` At once, without asking the windows. Does not return. |
 | 133 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
 | 134 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
+| 172 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every window is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
 
 ## Applications and libraries
 

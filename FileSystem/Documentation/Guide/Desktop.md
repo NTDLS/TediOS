@@ -22,7 +22,7 @@ color: "#306080"
 The [Preferences](#preferences) window changes the color, and the size of the screen.
 
 The size is in the same file, as the width and the height in pixels. A change that you make in the file counts the next time that Desktop starts:
-*Exit* in the Task menu, then `desktop`.
+*End Session*, *Exit* in the Task menu, then `desktop`.
 
 ```yaml
 resolution: 1600x1200
@@ -106,8 +106,8 @@ copied there, renamed or deleted displays at once; F5 reads everything again.
 
 ## The Task menu
 
-Pressing Task opens the shortcuts of Menu, then `Run...` to start an application by its name, `Preferences...`, and `Exit` to
-end Desktop and the applications on it. One click on an item opens it. A directory opens its submenu when the mouse is on it,
+Pressing Task opens the shortcuts of Menu, then `Run...` to start an application by its name, `Preferences...`, and
+[`End Session`](#ending-the-session). One click on an item opens it. A directory opens its submenu when the mouse is on it,
 on a click, or with the right arrow; the left arrow or Escape closes it again.
 Pressing Task again closes the menu. Desktop reads the files of Menu when it starts, so that the menu opens at once, and looks every 2 seconds whether they
 have changed.
@@ -123,6 +123,19 @@ The clock displays the time like `shortTime` in [`System\Preferences.yaml`](../A
 
 At the left of the clock is the [volume](#volume), and then the shortcuts of `AppData\Desktop\Taskbar`, up to 16, in the order of their names. One click opens one. Desktop looks at the
 directory every second, so a shortcut that is copied there or deleted displays at once. Task Manager comes with TediOS.
+
+### Ending the session
+
+*End Session* in the Task menu opens a window with three buttons. Each asks *Yes* or *No* first, and Esc closes the window.
+
+| Button | What it does |
+|---|---|
+| *Exit* | Ends Desktop and goes back to the shell. The applications on it are closed at once: changes that are not saved are lost |
+| *Restart* | Restarts the system |
+| *Shutdown* | Turns the system off |
+
+Before *Restart* and *Shutdown*, every window is asked to close, so Notepad asks about changes that are not saved. After 15 seconds, the system
+[goes on anyway](../Kernel/HyperV.md#shutting-down).
 
 ### Volume
 
@@ -140,7 +153,7 @@ all the [games](Applications.md#games) and Cube, `Tools` with [SQL Studio](Appli
 ## The code
 
 `Source/Apps/Desktop/Source`: `Shortcut.cpp` reads shortcuts and the directories and opens what they are for,
-`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Volume.cpp` the volume, `Display.cpp` the window for the size of the screen. The submenus and the pictures of
+`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Volume.cpp` the volume, `EndSession.cpp` the window that exits, restarts or shuts down, `Display.cpp` the window for the size of the screen. The submenus and the pictures of
 menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::SetImage()`.
 
 | Constant | Where | Value | Meaning |

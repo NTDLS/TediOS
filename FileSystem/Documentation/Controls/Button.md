@@ -60,6 +60,8 @@ extern "C" int ApplicationMain(void)
 | Member | What it does |
 |---|---|
 | `SetText(sText)` | The text, in the middle. A `&` underlines the next letter, and Alt with that letter clicks the button. `&&` is one `&` |
+| `SetImage(pImage)` | A picture at the left of the text, both in the middle. The button does not own it: it has to stay, like one of `Icons::Get()`. `NULL` for none |
+| `ContentWidth()` | Of the picture and the text, to make the button wide enough |
 | `SetDialogResult(iResult)` | A click also closes the form, after the handlers of `Click`, and `Form::ShowDialog()` returns this. `DIALOG_NONE`, the default, leaves the form open |
 | `DialogResult()` | What was set |
 | `Click` | Event of [Control](Control.md#events) |

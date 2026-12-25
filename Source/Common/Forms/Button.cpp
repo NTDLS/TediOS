@@ -12,12 +12,29 @@
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#define IMAGE_GAP			8		//Between the picture and the text.
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 Button::Button(void)
 {
 	this->iWidth = 88;
 	this->iHeight = 26;
 	this->SetTabStop(true);
 	this->iDialogResult = 0;
+	this->pImage = NULL;
+}
+
+void Button::SetImage(const Image *pImage)
+{
+	this->pImage = pImage;
+	this->Invalidate();
+}
+
+int Button::ContentWidth(void)
+{
+	const int iTextWidth = Painter::MnemonicWidth(this->Text());
+	return iTextWidth + (this->pImage ? this->pImage->Width() + (iTextWidth ? IMAGE_GAP : 0) : 0);
 }
 
 bool Button::OnMnemonic(char cLetter)
@@ -56,8 +73,13 @@ void Button::OnPaint(Painter *pPainter)
 		pPainter->DrawRect(1, 1, this->iWidth - 2, this->iHeight - 2, uBorder);
 	}
 	//A "&" underlines the letter after it, like "&Yes".
-	const int iTextWidth = Painter::MnemonicWidth(this->Text());
-	pPainter->DrawMnemonic((this->iWidth - iTextWidth) / 2, (this->iHeight - Painter::LineHeight()) / 2, this->Text(),
+	int iX = (this->iWidth - this->ContentWidth()) / 2;
+	if(this->pImage)
+	{
+		pPainter->DrawImage(iX, (this->iHeight - this->pImage->Height()) / 2, this->pImage, bEnabled ? 255 : 128);
+		iX += this->pImage->Width() + IMAGE_GAP;
+	}
+	pPainter->DrawMnemonic(iX, (this->iHeight - Painter::LineHeight()) / 2, this->Text(),
 		bEnabled ? this->ForeColor() : COLOR_GRAY_TEXT);
 }
 

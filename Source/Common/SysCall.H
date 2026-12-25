@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			55
+#define SYSCALL_VERSION			56
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -284,7 +284,7 @@ enum SYSCALLNUMBER {
 
 	//System:
 	SYS_RANDOM_GET,				//(void *pOut, uint uBytes), random numbers that nobody can guess, for keys.
-	SYS_REBOOT,					//() Does not return.
+	SYS_REBOOT,					//() At once, without asking the windows. Does not return. See SYS_SHUTDOWN.
 	SYS_EXIT,					//(int iExitCode) Terminates the process, does not return.
 	SYS_ABORT,					//(const char *sReason) Terminates the process as crashed, does not return.
 
@@ -365,8 +365,12 @@ enum SYSCALLNUMBER {
 	SYS_DRIVE_SETSPACE,			//(uint uId, ui64 uCapacity, ui64 uFree) -> bool, for SYS_SFS_LISTDISKS, which does not ask.
 	SYS_DRIVE_NEXT,				//(uint uId, DRIVEREQUEST *pOut, void *pData, uint uTimeout) -> bool, the next thing that somebody wants to know. pData has
 								//	DRIVE_MAX_DATA bytes, for DRIVE_WRITE. False if the time ran out first, or the drive is gone.
-	SYS_DRIVE_ANSWER			//(uint uId, const DRIVEANSWER *pIn, const void *pData) -> bool, in any order. False if nobody waits for it any more:
+	SYS_DRIVE_ANSWER,			//(uint uId, const DRIVEANSWER *pIn, const void *pData) -> bool, in any order. False if nobody waits for it any more:
 								//	what DRIVE_OPEN has opened can be closed then.
+
+	//System:
+	SYS_SHUTDOWN				//(bool bRestart) Returns at once. Every window is asked to close, so that changes can be saved, and after at most 15
+								//	seconds the processes are terminated. Then the system turns off, or restarts.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
