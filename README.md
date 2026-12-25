@@ -2,9 +2,9 @@
 
 TediOS (pronounced tedious, because it was a pain in the a$$ to write taking me over 26 years), is a 64bit hybrid GUI/console-based operating system that is so simple that you can literally read the source-code, in its entirety, inside of a few hours.
 
-__Desktop Environment__
+__TediOS building itself, yeah - it can do that__
 
-<img width="1026" height="767" alt="image" src="https://github.com/user-attachments/assets/5eb5fa74-5a70-434c-ada0-52bcb18a6372" />
+<img width="1020" height="764" alt="image" src="https://github.com/user-attachments/assets/7f1710be-fbc9-4d40-9c59-f63c1475bd45" />
 
 (more screenshots below)
 
