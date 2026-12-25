@@ -43,7 +43,7 @@ If it finds them, there is no `X:`. The init line says which disk it is, like `B
 The CD must stay in the drive while TediOS runs from it. Applications that run go on without it, but no others can be started. If the shell crashes while the disc is out,
 the kernel asks for the disc and starts the shell when it is back.
 
-`FileSystem::GetBootDisk()` (`SYS_SYSTEM_GETBOOTDISK`) gives the letter, which the shell uses to find `System\Startup.bat` and to put the disk first in
+`FileSystem::GetBootDisk()` (`SYS_SYSTEM_GETBOOTDISK`) gives the letter, which the shell uses to find `System\Startup.yaml` and to put the disk first in
 the `PATH`.
 
 What the kernel does after that is in [Kernel](README.md#the-start).

@@ -148,7 +148,7 @@ it starts. Where the sound goes is in [Sound](../API/Sound.md).
 Ctrl+C does not end Desktop. Alt+F1 goes to the shell, and `switch` there comes back.
 
 What ships in `AppData\Desktop\Menu`, from `FileSystem\AppData` of the source: Cmd, Explore and Notepad, Task Manager, `Accessories` with Calculator, Clock, ImageView, [MarkDown](Applications.md#markdown), ModelView, Paint and [Player](Applications.md#player), `Games` with
-all the [games](Applications.md#games) and Cube, `Tools` with [SQL Studio](Applications.md#sqlstudio) and [Visual Dev](VisualDev.md), and `Tests` with the form test and the 3D demo.
+all the [games](Applications.md#games) and Cube, `Tools` with [SQL Studio](Applications.md#sqlstudio), [Startup](Applications.md#startup) and [Visual Dev](VisualDev.md), and `Tests` with the form test and the 3D demo.
 
 ## The code
 

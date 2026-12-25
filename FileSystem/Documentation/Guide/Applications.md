@@ -18,6 +18,7 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `modelview [file]` | Displays 3D models, from OBJ files | Loading a [Mesh](../Libraries/Game3D.md#mesh), dragging it around |
 | `paint [file]` | Picture editor | Drawing in an `Image`, custom controls, undo |
 | `sqlstudio [file]` | [SQL Studio](#sqlstudio): SQLite databases | `DataGrid`, `SyntaxEditor`, `TabStrip`, `Splitter`, SQL in a thread that can be stopped |
+| `startup` | [Startup](#startup): what runs when TediOS starts | `ListView` with check boxes, a dialog, [StartupFile](../Libraries/StartupFile.md) |
 | `visualdev [file]` | [Visual Dev](VisualDev.md): writes, builds, runs and debugs applications | `ToolBar`, `TabStrip` with tabs that can be closed, a `SyntaxEditor` of its own, `PipedProcess` with a `Timer`, `TreeList` |
 | `cmd [command]` | The shell in a window | `ConsoleView` |
 | `calc` | Calculator for whole numbers | Many buttons with one handler, keys of the form |
@@ -187,6 +188,26 @@ begin a transaction, so what they change is saved at once. `BEGIN`, `COMMIT` and
 
 A result displays up to 100,000 rows. Databases with a write-ahead log, from other systems, can not be opened: the message says how to change
 them. On a CD they are read-only.
+
+### startup
+
+Startup displays what runs when TediOS starts, which is in [System\Startup.yaml](Shell.md#startupyaml). It is in the menu *Tools*. Each change is in the file at
+once, and counts from the next start of TediOS.
+
+| To do | How |
+|---|---|
+| Enable or disable an application | Its check box, or Space |
+| Add one | *Add...*, or Insert. *Browse...* finds its file. Without a name, it gets that of the application |
+| Change its arguments, name or directory | *Edit...*, Enter, or a double click |
+| Take it out of the list | *Delete*, or Delete. The application itself stays on the disk |
+| Change the order | *Move up* and *Move down*, or Alt+Up and Alt+Down |
+
+- They start from the first to the last. An application with *Wait* has to exit before the next one starts, like the installer, and *Desktop*.
+- An application with windows starts when the desktop is there, wherever it is in the list. So it can be after *Desktop*.
+- With *Desktop* disabled, TediOS starts with the shell. The command `desktop` starts it then.
+- The comments in the file stay, except those in the lines of an entry that you edit.
+- When the file has a mistake, Startup displays which one, and does not change the file. Correct it with Notepad: Startup reads it again by itself.
+- On the CD the file can not be changed.
 
 ### taskman
 
@@ -458,8 +479,7 @@ deleted and a new one, and the line breaks of files are never changed.
 
 ### scheduler
 
-Runs applications at the times in `AppData\Scheduler\Tasks.yaml`. [Startup.bat](Shell.md#startupbat) starts it in the background with
-`start scheduler`. The tasks that come with TediOS are examples, and off.
+Runs applications at the times in `AppData\Scheduler\Tasks.yaml`. [Startup.yaml](Shell.md#startupyaml) starts it in the background. The tasks that come with TediOS are examples, and off.
 
 ```yaml
 tasks:
@@ -503,7 +523,7 @@ sshserv password
 start sshserv
 ```
 
-To have it always, remove the `#` before `start sshserv` in [Startup.bat](Shell.md#startupbat). On the other system:
+To have it always, check *SSH server* in [Startup](#startup). On the other system:
 
 | Command | What it does |
 |---|---|
@@ -604,7 +624,7 @@ rdpserv password
 start rdpserv
 ```
 
-To have it always, remove the `REM` before `start rdpserv` in [Startup.bat](Shell.md#startupbat). On Windows, start *Remote Desktop Connection*, and
+To have it always, check *Remote Desktop server* in [Startup](#startup). On Windows, start *Remote Desktop Connection*, and
 type the address that `rdpserv` prints or that `ipconfig` displays.
 
 - Windows warns that it does not know the certificate, because TediOS made it itself at the first start. It can remember it. *View certificate* has a
@@ -678,8 +698,8 @@ In the source, `Source\Apps\RdpServ\Source`. The protocol is that of the documen
 
 ### webserv
 
-Serves the files of a directory to browsers, until Ctrl+C. With `start webserv` it runs in the background, also from
-[Startup.bat](Shell.md#startupbat): there it comes with TediOS, behind a `#`. It waits for an address when the network is not ready yet.
+Serves the files of a directory to browsers, until Ctrl+C. With `start webserv` it runs in the background. To have it
+always, check *Web server* in [Startup](#startup). It waits for an address when the network is not ready yet.
 
 The site is in `AppData\WebServ\Site`, and the settings are in `AppData\WebServ\Settings.yaml`. They are read at the start: end it with
 `kill` and start it again after a change. Changed files of the site appear at once.

@@ -51,6 +51,8 @@ extern "C" int ApplicationMain(void)
 | `SetRowCount(iRows)`, `RowCount()` | New rows are empty |
 | `SetCell(iRow, iColumn, sText)`, `Cell(iRow, iColumn)` | Text of up to 63 characters (`LISTVIEW_CELL_SIZE`). The same text again draws nothing |
 | `SetRowTag(iRow, uTag)`, `RowTag(iRow)` | A number of the application for each row, like an id |
+| `SetCheckBoxes(bCheckBoxes)` | Each row starts with a check box |
+| `SetRowChecked(iRow, bChecked)`, `RowChecked(iRow)` | The check box of a row. Raises no event |
 | `SetSelectedRow(iRow)`, `SelectedRow()` | -1 for none |
 | `SelectTag(uTag)` | Selects the row with this tag, for rows that were sorted again. Does not scroll |
 | `EnsureVisible(iRow)` | Scrolls to it |
@@ -60,6 +62,7 @@ extern "C" int ApplicationMain(void)
 |---|---|
 | `SelectedRowChanged` | Another row was selected |
 | `RowActivated` | A double click on a row, or Enter |
+| `RowCheckChanged` | The user clicked the check box of `SelectedRow()`, or pressed Space |
 | `SortClicked` | A click on the head of a column: sort by `SortColumn()` and `SortDown()` |
 
-`Source\Apps\TaskMan` displays a list that changes every second.
+`Source\Apps\TaskMan` displays a list that changes every second, and `Source\Apps\Startup` one with check boxes.

@@ -1,0 +1,41 @@
+# What runs when TediOS starts, from the first to the last. The application Startup changes this file too, and keeps the comments.
+#
+# Each entry has an application: a name that is in PATH, or a path, also of a batch file. The others may be left out:
+#   name:       what is displayed for it
+#   arguments:  a text, or a list of texts
+#   directory:  where the application starts
+#   wait:       true starts the next entry only when this one has exited
+#   enabled:    false turns the entry off
+#
+# An application with windows starts as soon as there is a desktop, wherever it is in the list. Without the desktop there is only the shell.
+
+path: C:\Tools      # Directories to put before the ones of PATH, a text or a list of texts.
+
+startup:
+  - name: Web server
+    application: webserv
+    enabled: false
+
+  - name: SSH server
+    application: sshserv
+    enabled: false
+
+  - name: Remote Desktop server
+    application: rdpserv
+    enabled: false
+
+  # Ends at once when TediOS is installed on a disk, and displays the installer when it is not, like on the CD.
+  - name: Installer
+    application: install
+    arguments: /StartIfNotInstalled
+    wait: true
+    enabled: true
+
+  - name: Scheduler
+    application: scheduler
+    enabled: true
+
+  - name: Desktop
+    application: desktop
+    wait: true
+    enabled: true

@@ -130,33 +130,59 @@ For tests: `@crash` and `@crash2` crash the shell, `prints` prints a lot, and `@
 | Ctrl+V, Shift+Insert | Types what is in [the clipboard](../API/Clipboard.md). Several lines run one after the other |
 | Alt+F1 | Goes to the first shell, from any console |
 
-## Startup.bat
+## Startup.yaml
 
-When the shell starts, it runs the commands in `System\Startup.bat` of the disk that TediOS started from (the CD, the USB stick or the
-hard disk). It is a [batch file](BatchFiles.md). This is what comes with TediOS:
+When the shell starts, it runs the applications in `System\Startup.yaml` of the disk that TediOS started from (the CD, the USB stick or the
+hard disk). The application [Startup](Applications.md#startup) displays and changes them. This is a part of the file that comes with TediOS:
 
-```bat
-@ECHO OFF
-REM Commands that run when TediOS starts. Remove the REM from a line to use it.
-PATH C:\Tools;%PATH%
-REM start webserv
-REM start sshserv
-REM start rdpserv
-install /StartIfNotInstalled
-start scheduler
-desktop
+```yaml
+path: C:\Tools
+
+startup:
+  - name: Web server
+    application: webserv
+    enabled: false
+
+  - name: Installer
+    application: install
+    arguments: /StartIfNotInstalled
+    wait: true
+    enabled: true
+
+  - name: Scheduler
+    application: scheduler
+    enabled: true
+
+  - name: Desktop
+    application: desktop
+    wait: true
+    enabled: true
 ```
 
-`install /StartIfNotInstalled` ends at once when a disk has TediOS installed on it. Otherwise, as on the CD and on the USB stick, it shows
-[the installer](Installing.md#on-a-hard-disk). When the user chooses *Exit (Run Live)*, the next lines run. So TediOS starts with the desktop.
-Remove the last line to start with the shell. Things to add: `ipconfig /static ...` for a fixed
-address, or `start fileserv`, before `desktop`. `sshserv` needs [a password or a key](Applications.md#sshserv) first, and `rdpserv` [a password](Applications.md#rdpserv).
+| Setting of an entry | What it is |
+|---|---|
+| `application` | A name that is in `PATH`, or a path. Also of a [batch file](BatchFiles.md). The only one that must be there |
+| `name` | What is displayed for it. Without it, the name of the application |
+| `arguments` | A text, or a list of texts: `[C:\My Files, /quiet]` gives the quotes that they need |
+| `directory` | Where the application starts |
+| `wait` | `true`: the next entry starts when this one has exited. Otherwise it gets a console of its own in the background, and the next one starts at once. `false` without it |
+| `enabled` | `false`: it does not start. `true` without it |
 
-Use `start` for an application that keeps running, like a server: it gets a console of its own in the background, and the next line runs at
-once. Without `start`, the lines after it wait until it has ended. `ps` displays its id, `switch` its text, and `kill` ends it.
+`path` has directories that come before the others in the `PATH`, a text or a list. Without it, the `PATH` has `\Apps`, `\Apps\VisualDev\IDE` and
+`\Apps\VisualDev\Compiler` of the disk that TediOS started from, `C:`, `D:` and `X:`.
 
-The file comes from `FileSystem\System` of the source. `install` does not replace one that is there. If the disk that TediOS started from has none, `C:` is used, and without that it does not run,
-and the `PATH` has `\Apps`, `\Apps\VisualDev\IDE` and `\Apps\VisualDev\Compiler` of the disk that TediOS started from, `C:`, `D:` and `X:`. The shell in *Cmd* does not run it either: `shell NOSTARTUP` leaves it out.
+- `install /StartIfNotInstalled` ends at once when a disk has TediOS installed on it. Otherwise, as on the CD and on the USB stick, it displays
+  [the installer](Installing.md#on-a-hard-disk). When the user chooses *Exit (Run Live)*, the next entries run.
+- With `desktop` disabled, TediOS starts with the shell.
+- An application with windows needs the desktop, so it starts as soon as there is one, wherever it is in the list. A second shell in the background waits
+  for that: `ps` displays it as long as there is no desktop.
+- For shell commands, like `ipconfig /static ... && fileserv`, make a batch file and add that, before `desktop`.
+- `sshserv` needs [a password or a key](Applications.md#sshserv) first, and `rdpserv` [a password](Applications.md#rdpserv).
+- An application that is not there, or does not start, is skipped. The first shell displays why: Alt+F1.
+- A mistake in the file, like a setting that does not exist, starts nothing: the shell displays what is wrong, and its prompt. Correct it with `edit`.
+
+The file comes from `FileSystem\System` of the source. `install` does not replace one that is there. If the disk that TediOS started from has none, `C:`
+is used, and without that nothing starts. The shell in *Cmd* does not run it either: `shell NOSTARTUP` leaves it out.
 
 `shell /C <command>` runs one command and ends, with the exit code of the application. It is 127 for an unknown command, and 126 if the application
 could not be started or crashed. `sshserv` uses this.
@@ -170,8 +196,9 @@ Everything else about `.bat` files is in [Batch files](BatchFiles.md).
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `STARTUP_FILE` | `System\Startup.bat` | What runs at the start, on the disk that TediOS started from or else on `C:` |
+| `STARTUPFILE_NAME` | `System\Startup.yaml` | What runs at the start, on the disk that TediOS started from or else on `C:`. In [StartupFile.h](../Libraries/StartupFile.md) |
 | `NO_STARTUP_FILE` | `NOSTARTUP` | The argument that leaves it out |
+| `STARTUP_WINDOWS` | `STARTUPWINDOWS` | The argument of the shell that waits for the desktop, and starts what has windows |
 | `ONE_COMMAND` | `/C ` | The argument to run one command |
 | `DEFAULT_PATH` | `C:\Apps;D:\Apps;X:\Apps` | The `PATH` before the startup file |
 | `DIR_ENTRIES_PER_CALL` | 16 | How many files `dir` asks for at once |

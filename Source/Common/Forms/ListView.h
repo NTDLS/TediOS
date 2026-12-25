@@ -13,6 +13,8 @@
             this->List.SetCell(iRow, 0, "Readme.txt");
             this->List.SetCell(iRow, 1, "12 KB");
 
+    With SetCheckBoxes(true) each row starts with a check box. A click on it, or Space, changes it and raises RowCheckChanged for the selected row.
+
     Setting a cell to the text that it has already draws nothing, so all rows can be set again every second. The selection stays
         at the row with the same tag, if the application gives each row a tag of its own.
 */
@@ -39,6 +41,10 @@ public:
 	void SetRowTag(int iRow, uint uTag);
 	uint RowTag(int iRow);					//0 if there is no such row.
 
+	void SetCheckBoxes(bool bCheckBoxes);	//Before the text of the first column.
+	void SetRowChecked(int iRow, bool bChecked);	//Raises no event.
+	bool RowChecked(int iRow);
+
 	void SetSelectedRow(int iRow);			//-1 for none.
 	int SelectedRow(void) { return this->iSelected; }
 	void EnsureVisible(int iRow);
@@ -50,6 +56,7 @@ public:
 
 	EventHandler SelectedRowChanged;
 	EventHandler RowActivated;				//A double click on a row, or Enter.
+	EventHandler RowCheckChanged;			//The user changed the check box of SelectedRow().
 	EventHandler SortClicked;				//SortColumn() and SortDown() are the new ones.
 
 protected:
@@ -72,6 +79,7 @@ private:
 
 	typedef struct _tag_List_Row {
 		uint uTag;
+		bool bChecked;
 		char sCells[LISTVIEW_MAX_COLUMNS][LISTVIEW_CELL_SIZE];
 	} ROW;
 
@@ -81,6 +89,8 @@ private:
 	void Layout(void);						//The scroll bar.
 	int VisibleRows(void);
 	int ColumnWidth(int iColumn);
+	void InvalidateRow(int iRow);
+	void ToggleCheck(void);					//Of the selected row.
 	void PaintCell(Painter *pPainter, int iX, int iY, int iColumn, const char *sText, uint uColor);
 	void PaintHead(Painter *pPainter);
 	void OnScroll(Component *pSender);
@@ -94,6 +104,7 @@ private:
 	int iTop;								//The first row that is displayed.
 	int iSort;
 	bool bSortDown;
+	bool bCheckBoxes;
 	bool bOnRow;							//The last click was on a row: a double click on the head is none on a row.
 	ScrollBar Bar;
 };

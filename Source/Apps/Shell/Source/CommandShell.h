@@ -7,17 +7,18 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define STARTUP_FILE	"System\\Startup.bat"	//On the disk that TediOS started from, or else on C:.
-#define NO_STARTUP_FILE	"NOSTARTUP"	//The argument that leaves it out, for a shell that another application starts, like Cmd.
+#define NO_STARTUP_FILE	"NOSTARTUP"	//The argument that leaves out System\Startup.yaml, for a shell that another application starts, like Cmd.
+#define STARTUP_WINDOWS	"STARTUPWINDOWS"	//The argument to only start its applications with windows, once there is a desktop.
 #define ONE_COMMAND		"/C "		//Before a command: the shell only runs that, and returns its exit code. Like for SshServ.
 #define EXIT_UNKNOWN	127			//The exit code for a command that does not exist, as elsewhere.
-#define DEFAULT_DISKS	"CDX"		//The disks in PATH until the startup file sets it: installed, CD, boot disk.
+#define DEFAULT_DISKS	"CDX"		//The disks in PATH that the startup file adds to: installed, CD, boot disk.
 #define DEFAULT_PATH	"%c:\\Apps;%c:\\Apps\\VisualDev\\IDE;%c:\\Apps\\VisualDev\\Compiler"	//Of each disk.
 
 #include "BatchFile.h"
 #include "Command.h"
 #include "Completion.h"
 #include "FileCommands.h"
+#include "../../../Common/StartupFile/StartupFile.h"
 
 //What runs after a command.
 enum FLOW {
@@ -41,8 +42,8 @@ public:
 private:
 	void DisplayHelp(void);
 	void SetDefaultPath(void);
-	void RunStartupFile(void);
-	static bool FindStartupFile(char *sOut, uint uMaxSize);
+	void RunStartupFile(bool bWindows);
+	void RunStartupEntry(const StartupEntry *pEntry, const char *sPath, bool bBatch);
 	uint ExecuteCommand(char *sCommand);	//One, with the variables replaced. Sets iResult.
 	void EchoCommand(const char *sText);
 	void EchoState(const char *sText);
@@ -78,7 +79,6 @@ private:
 	Completion Completer;				//For Tab.
 	bool bRaw;							//Started by a Pipeline.
 	bool bEcho;							//A batch file displays its commands.
-	bool bStartup;						//The startup file runs.
 	int iResult;						//Of the last command, for "&&" and "||": 0 is good.
 	int iErrorLevel;					//The same, but only of applications and commands that can fail.
 	BatchFile *pBatch;					//That runs now, or NULL.

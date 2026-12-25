@@ -12,12 +12,17 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#define CHECKBOX_SIZE	14
+
 class CheckBox : public Control {
 public:
 	CheckBox(void);
 
 	void SetChecked(bool bChecked);
 	bool Checked(void) { return this->bChecked; }
+
+	//Only the box, CHECKBOX_SIZE wide and high, for other controls that have them.
+	static void DrawBox(Painter *pPainter, int iX, int iY, bool bChecked, bool bEnabled, bool bHot = false, bool bPressed = false);
 	void SetAutoSize(bool bAutoSize);
 
 	EventHandler CheckedChanged;

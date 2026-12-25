@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     WEBSERV: a web server for files. What it serves and how is in AppData\WebServ\Settings.yaml, see WebSettings.h. It
-        runs until CTRL+C. To have it in the background, use "start webserv", also in Startup.bat.
+        runs until CTRL+C. To have it in the background, use "start webserv", or enable it in the application Startup.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

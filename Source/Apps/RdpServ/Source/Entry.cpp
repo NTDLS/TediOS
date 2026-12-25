@@ -5,8 +5,8 @@
 /*
     RDPSERV: a Remote Desktop server, to use this system from another one with the Remote Desktop Connection of Windows, or another client
         for RDP.
-        RdpServ                     runs the server until CTRL+C. To have it in the background: "start rdpserv", also in
-                                    Startup.bat.
+        RdpServ                     runs the server until CTRL+C. To have it in the background: "start rdpserv", or always, by
+                                    enabling it in the application Startup.
         RdpServ password            asks for the password that clients need, and stores it.
         RdpServ password <text>     stores this one, for a startup file.
 

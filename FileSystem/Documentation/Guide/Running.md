@@ -152,7 +152,7 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 | What to do | How |
 |---|---|
 | Stop it | Ctrl+C, if it looks at [Keyboard::KillCommand()](../API/Keyboard.md#ctrlc) and has no windows. Close the others |
-| Leave it | Alt+F1 goes to the first shell, also from the desktop. With `desktop` in `Startup.bat`, `start` applications from *Cmd* instead |
+| Leave it | Alt+F1 goes to the first shell, also from the desktop. When the desktop starts with TediOS, `start` applications from *Cmd* instead |
 | End it | `ps` displays all processes, `kill <id>` terminates one |
 
 ## Applications that test TediOS

@@ -32,7 +32,7 @@ Everything about the kernel can be skipped when writing an application.
 | [Visual Dev](VisualDev.md) | Writes, builds and runs them, with projects and the keys of Visual C++ 6.0 |
 | [Programming for TediOS](Programming.md) | What every application has to know: the compiler, memory, limits, paths |
 | [Code style](CodeStyle.md) | Names, files and comments |
-| [The shell](Shell.md) | All commands, variables, `Startup.bat` |
+| [The shell](Shell.md) | All commands, variables, `Startup.yaml` |
 | [Batch files](BatchFiles.md) | `.bat` files: `if`, `for`, `call`, and what is different from Windows |
 | [Setting up the network](Network.md) | A fixed address, the gateway and the DNS servers |
 | [Desktop](Desktop.md) | The desktop, its shortcuts, its menu and the preferences |
@@ -96,6 +96,7 @@ Everything about the kernel can be skipped when writing an application.
 | [Game3D](../Libraries/Game3D.md) | 3D objects |
 | [Packets](../Libraries/Packets.md) | Messages over TCP |
 | [Associations](../Libraries/Associations.md) | Which application opens a file, "Open with" |
+| [StartupFile](../Libraries/StartupFile.md) | What runs when TediOS starts |
 | [UI](../Libraries/UI.md) | Drawing the whole screen yourself |
 | [SHA1 and CRC-32](../Libraries/Hashes.md) | Hashes |
 | [Crypto](../Libraries/Crypto.md) | Keys, signatures and encryption |

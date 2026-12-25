@@ -8,7 +8,7 @@
         first with PhysicalDisks::Format().
 
         - Everything that is on the disk of TediOS is copied, with all directories.
-        - In Apps, System and Documentation the files that are there already are replaced. Only Startup.bat, Associations.yaml, Network.yaml and
+        - In Apps, System and Documentation the files that are there already are replaced. Only Startup.yaml, Associations.yaml, Network.yaml and
           Preferences.yaml stay as they are: those are the user's.
         - In all other directories, like AppData with what applications start with, only the files that are not there yet are copied: the
           others are the user's now.

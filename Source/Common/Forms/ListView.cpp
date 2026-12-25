@@ -10,11 +10,13 @@
 #include "../STDLib.H"
 #include "ListView.h"
 #include "Application.h"
+#include "CheckBox.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define CELL_LEFT		6
 #define HEAD_HEIGHT		22
+#define CHECK_WIDTH		(CHECKBOX_SIZE + 6)		//What a check box takes from the first cell.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -29,6 +31,7 @@ ListView::ListView(void)
 	this->iSort = -1;
 	this->bSortDown = false;
 	this->bOnRow = false;
+	this->bCheckBoxes = false;
 	this->iWidth = 320;
 	this->iHeight = 160;
 	this->SetTabStop(true);
@@ -105,11 +108,44 @@ void ListView::SetRowCount(int iRows)
 
 void ListView::SetCell(int iRow, int iColumn, const char *sText)
 {
-	if(iRow >= 0 && iRow < this->iRows && iColumn >= 0 && iColumn < this->iColumns && CopyCell(this->pRows[iRow].sCells[iColumn], sText)
-		&& iRow >= this->iTop)
+	if(iRow >= 0 && iRow < this->iRows && iColumn >= 0 && iColumn < this->iColumns && CopyCell(this->pRows[iRow].sCells[iColumn], sText))
+	{
+		this->InvalidateRow(iRow);
+	}
+}
+
+void ListView::InvalidateRow(int iRow)
+{
+	if(iRow >= this->iTop)
 	{
 		this->Invalidate(Rect(0, 1 + HEAD_HEIGHT + (iRow - this->iTop) * Painter::RowHeight(), this->iWidth, Painter::RowHeight()));
 	}
+}
+
+void ListView::SetCheckBoxes(bool bCheckBoxes)
+{
+	this->bCheckBoxes = bCheckBoxes;
+	this->Invalidate();
+}
+
+void ListView::SetRowChecked(int iRow, bool bChecked)
+{
+	if(iRow >= 0 && iRow < this->iRows && this->pRows[iRow].bChecked != bChecked)
+	{
+		this->pRows[iRow].bChecked = bChecked;
+		this->InvalidateRow(iRow);
+	}
+}
+
+bool ListView::RowChecked(int iRow)
+{
+	return iRow >= 0 && iRow < this->iRows && this->pRows[iRow].bChecked;
+}
+
+void ListView::ToggleCheck(void)
+{
+	this->SetRowChecked(this->iSelected, !this->RowChecked(this->iSelected));
+	this->RowCheckChanged.Raise(this);
 }
 
 const char *ListView::Cell(int iRow, int iColumn)
@@ -228,10 +264,11 @@ void ListView::OnScroll(Component *pSender)
 
 void ListView::PaintCell(Painter *pPainter, int iX, int iY, int iColumn, const char *sText, uint uColor)
 {
-	const int iRoom = this->ColumnWidth(iColumn) - 2 * CELL_LEFT;
+	const int iCheck = (this->bCheckBoxes && iColumn == 0) ? CHECK_WIDTH : 0;
+	const int iRoom = this->ColumnWidth(iColumn) - 2 * CELL_LEFT - iCheck;
 	const int iText = Painter::TextWidth(sText);
 	const int iLeft = (this->Columns[iColumn].bRight && iText < iRoom) ? iRoom - iText : 0;
-	pPainter->DrawTextFit(iX + CELL_LEFT + iLeft, iY, sText, uColor, iRoom);
+	pPainter->DrawTextFit(iX + CELL_LEFT + iCheck + iLeft, iY, sText, uColor, iRoom);
 }
 
 void ListView::PaintHead(Painter *pPainter)
@@ -275,6 +312,10 @@ void ListView::OnPaint(Painter *pPainter)
 			pPainter->FillRect(1, iY, iRight - 1, Painter::RowHeight(), bFocused ? COLOR_SELECT : COLOR_SELECT_DIM);
 			uColor = bFocused ? COLOR_SELECT_TEXT : uColor;
 		}
+		if(this->bCheckBoxes)
+		{
+			CheckBox::DrawBox(pPainter, 1 + CELL_LEFT, iY + (Painter::RowHeight() - CHECKBOX_SIZE) / 2, this->pRows[iRow].bChecked, this->Enabled());
+		}
 		int iX = 1;
 		for(int iColumn = 0; iColumn < this->iColumns; iColumn++)
 		{
@@ -300,6 +341,11 @@ void ListView::OnMouseDown(const MOUSEEVENT *pMouse)
 		const int iRow = this->iTop + (pMouse->iY - 1 - HEAD_HEIGHT) / Painter::RowHeight();
 		this->bOnRow = iRow < this->iRows;
 		this->SetSelectedRow(this->bOnRow ? iRow : -1);
+		if(this->bCheckBoxes && this->bOnRow && (pMouse->uChanged & MOUSEBUTTON_LEFT) && pMouse->iX < 1 + CELL_LEFT + CHECK_WIDTH)
+		{
+			this->bOnRow = false;	//Two quick clicks change it twice, and do not open the row.
+			this->ToggleCheck();
+		}
 		return;
 	}
 	int iX = 1;
@@ -358,6 +404,13 @@ bool ListView::OnKeyDown(const KEYPRESS *pKey)
 				return false; //For the accept button of the form.
 			}
 			this->RowActivated.Raise(this);
+			return true;
+		case KEY_SPACE:
+			if(!this->bCheckBoxes || this->iSelected < 0)
+			{
+				return false;
+			}
+			this->ToggleCheck();
 			return true;
 		default: return false;
 	}

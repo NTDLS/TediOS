@@ -4,8 +4,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     SSHSERV: an SSH server, to use this system from another one with any SSH client, like the ssh of Windows.
-        SshServ                     runs the server until CTRL+C. To have it in the background: "start sshserv", also in
-                                    Startup.bat.
+        SshServ                     runs the server until CTRL+C. To have it in the background: "start sshserv", or always, by
+                                    enabling it in the application Startup.
         SshServ password            asks for the password that clients need, and stores it.
         SshServ password <text>     stores this one, for a startup file.
 

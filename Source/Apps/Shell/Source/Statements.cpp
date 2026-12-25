@@ -751,11 +751,6 @@ uint CommandShell::RunLines(BatchFile *pFile)
 			Parser.GoTo(pFile->sPos);
 			uFlow = FLOW_NEXT;
 		}
-		else if(uFlow == FLOW_STOP && this->bStartup && !pFile->pCaller)
-		{
-			Keyboard::KillCommand(false); //CTRL+C in an application does not keep the desktop from starting.
-			uFlow = FLOW_NEXT;
-		}
 	}
 	this->pBatch = pFile->pCaller;
 	this->Loops = Outer;

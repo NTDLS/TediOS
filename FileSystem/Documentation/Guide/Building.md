@@ -78,7 +78,7 @@ the next build.
 | `System\Preferences.yaml` | `\System\Preferences.yaml` | [The settings that all applications share](../API/Preferences.md) |
 | `System\Network.yaml` | `\System\Network.yaml` | [Where the system gets its address](Network.md) |
 | `System\TrustedRoots.pem` | `\System\TrustedRoots.pem` | [Who may sign certificates](../Libraries/Tls.md#the-trusted-roots) |
-| `System\Startup.bat` | `\System\Startup.bat` | [What runs at the start](Shell.md#startupbat) |
+| `System\Startup.yaml` | `\System\Startup.yaml` | [What runs at the start](Shell.md#startupyaml) |
 | `AppData` | `\AppData` | What applications start with, like the [shortcuts of Desktop](Desktop.md) |
 
 Names are letters, digits, `_`, `-`, `+` and dots, up to 95 characters.
@@ -116,6 +116,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" Notepad Forms Imaging
 | SHA1 | `SHA1` | [Hashes](../Libraries/Hashes.md) |
 | Cryptography | `TweetNaCl Crypto` | [Crypto](../Libraries/Crypto.md) |
 | "Open with" | `Forms Imaging Text Associations` | [Associations](../Libraries/Associations.md) |
+| What runs at the start | `Text StartupFile` | [StartupFile](../Libraries/StartupFile.md) |
 | The whole screen, without forms | `UI` | [UI](../Libraries/UI.md) |
 
 Every application uses `TEDIOS.BXL`, which is `Source\Common` itself with `Source\Common\Application\API`, without naming it. All `.cpp`, `.c`

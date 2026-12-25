@@ -6,8 +6,9 @@
     The command prompt. Reads the commands that the user types and executes them. A command that the shell does not know
         itself is started as a process, from the current directory or a directory in PATH.
 
-    At the start it runs the batch file System\Startup.bat of the disk that TediOS started from. That is the CD, the USB stick or the hard disk, so the CD can start the
-        installer. Without one there, C: is used. "shell nostartup" does not, which is what Cmd starts in its window: that happened already when TediOS started.
+    At the start it runs the applications of System\Startup.yaml, of the disk that TediOS started from. That is the CD, the USB stick or the hard disk, so the CD can
+        start the installer. Without one there, C: is used. "shell nostartup" does not, which is what Cmd starts in its window: that happened already when
+        TediOS started.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -20,6 +21,11 @@
 
 #include "CommandShell.h"
 #include "Pipeline.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#define DESKTOP_APPLICATION	"Desktop.bxe"
+#define DESKTOP_WAIT		200		//Milliseconds between two looks if there is a desktop.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -84,14 +90,13 @@ CommandShell::CommandShell(void)
 {
 	this->bRaw = false;
 	this->bEcho = false;
-	this->bStartup = false;
 	this->iResult = 0;
 	this->iErrorLevel = 0;
 	this->pBatch = NULL;
 	memset(&this->Loops, 0, sizeof(this->Loops));
 }
 
-//Where Install puts the applications, then those on the CD and the boot disk, until Startup.bat says otherwise. First those of the disk that TediOS
+//Where Install puts the applications, then those on the CD and the boot disk, and Startup.yaml can put others before them. First those of the disk that TediOS
 //	started from, when that is not one of these.
 void CommandShell::SetDefaultPath(void)
 {
@@ -141,10 +146,16 @@ int CommandShell::Run(void)
 		return this->iResult;
 	}
 
+	if(strcmpi(GetArguments(), STARTUP_WINDOWS) == 0)
+	{
+		this->RunStartupFile(true);
+		return 0;
+	}
+
 	StartLine();
 	if(strcmpi(GetArguments(), NO_STARTUP_FILE) != 0)
 	{
-		this->RunStartupFile();
+		this->RunStartupFile(false);
 	}
 
 	while(true)
@@ -172,36 +183,144 @@ int CommandShell::Run(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Where the startup file is: on the disk that TediOS started from, otherwise on C:. False if there is none.
-bool CommandShell::FindStartupFile(char *sOut, uint uMaxSize)
+//The entries of System\Startup.yaml:
+
+//What an entry starts: an application, or a batch file. False if there is no such file.
+static bool FindStartupApplication(const StartupEntry *pEntry, char *sOut, bool *pBatch)
 {
-	const char cBoot = FileSystem::GetBootDisk();
-	const char cDisks[2] = { cBoot, 'C' };
-	for(uint uTry = 0; uTry < 2; uTry++)
+	//FindApplication() takes a path with any extension.
+	const int iDot = LastIndexOf(pEntry->sApplication, '.');
+	*pBatch = iDot >= 0 && strcmpi(pEntry->sApplication + iDot, BATCH_EXTENSION) == 0;
+	if(!*pBatch && FindApplication(pEntry->sApplication, sOut))
 	{
-		SYSFILEINFO Info;
-		if(cDisks[uTry])
-		{
-			snprintf(sOut, uMaxSize, "%c:\\%s", cDisks[uTry], STARTUP_FILE);
-			if(FileSystem::GetFileInfo(sOut, &Info) && !(Info.uAttributes & FILEATTRIB_DIRECTORY))
-			{
-				return true;
-			}
-		}
+		return true;
 	}
-	return false;
+	*pBatch = ::FindBatchFile(pEntry->sApplication, sOut);
+	return *pBatch;
 }
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-void CommandShell::RunStartupFile(void)
+//Applications with windows wait for the desktop, except the desktop itself.
+static bool NeedsDesktop(const char *sPath)
 {
-	char sStartup[32];
-	if(FindStartupFile(sStartup, sizeof(sStartup)))
+	return strcmpi(sPath + LastIndexOf(sPath, '\\') + 1, DESKTOP_APPLICATION) != 0 && IsWindowApplication(sPath);
+}
+
+//Starts what is enabled, in the order of the file. This shell waits for the desktop, so another one starts what needs it: with bWindows, this is that one.
+void CommandShell::RunStartupFile(bool bWindows)
+{
+	StartupFile *pFile = new StartupFile(); //Too large for the stack.
+	char sWhy[STARTUPFILE_WHY_SIZE];
+	if(!pFile->Load(sWhy))
 	{
-		this->bStartup = true;
-		(void)this->RunBatchFile(sStartup, sStartup, "");
-		this->bStartup = false;
+		StartLine();
+		printf("Nothing was started: %s\n", sWhy);
+		delete pFile;
+		return;
+	}
+	if(pFile->SearchPath()[0] && !bWindows)
+	{
+		TextBuffer Path;
+		char *sOld = GetEnv("PATH");
+		Path.Add(pFile->SearchPath());
+		Path.Add((sOld && *sOld) ? ";" : "");
+		Path.Add(sOld ? sOld : "");
+		free(sOld);
+		if(!SetEnv("PATH", Path.Text()))
+		{
+			StartLine();
+			printf("The path of %s is too long.", pFile->Path());
+		}
+	}
+
+	bool bOtherShell = bWindows;
+	while(bWindows && !Desktop::IsRunning())
+	{
+		if(!Sleep(DESKTOP_WAIT))
+		{
+			delete pFile;
+			return; //CTRL+C.
+		}
+	}
+	char *sHere = DuplicateText(GetCurrentDirectory());
+	for(uint uEntry = 0; uEntry < pFile->Count(); uEntry++)
+	{
+		const StartupEntry *pEntry = pFile->Entry(uEntry);
+		char sPath[APPLICATION_MAX_PATH];
+		bool bBatch;
+		if(!pEntry->bEnabled)
+		{
+			continue;
+		}
+		if(pEntry->sDirectory[0] && !SetCurrentDirectory(pEntry->sDirectory))
+		{
+			StartLine();
+			printf("%s: there is no directory %s.", pEntry->sName, pEntry->sDirectory);
+			continue;
+		}
+		this->Files.RefreshDirectory();
+		if(!FindStartupApplication(pEntry, sPath, &bBatch))
+		{
+			if(!bWindows)
+			{
+				StartLine();
+				printf("%s: there is no application %s.", pEntry->sName, pEntry->sApplication);
+			}
+		}
+		else if((!bBatch && NeedsDesktop(sPath)) == bWindows)
+		{
+			this->RunStartupEntry(pEntry, sPath, bBatch);
+		}
+		else if(!bOtherShell)
+		{
+			uint uId;
+			bOtherShell = true;
+			(void)::StartApplication(GetApplicationPath(), STARTUP_WINDOWS, &uId);
+		}
+		if(sHere && *sHere)
+		{
+			(void)SetCurrentDirectory(sHere);
+		}
+		this->Files.RefreshDirectory();
+	}
+	free(sHere);
+	delete pFile;
+}
+
+void CommandShell::RunStartupEntry(const StartupEntry *pEntry, const char *sPath, bool bBatch)
+{
+	uint uResult = PROCESS_EXITED;
+	uint uId = 0;
+	if(pEntry->bWait && bBatch)
+	{
+		(void)this->RunBatchFile(sPath, sPath, pEntry->Arguments());
+	}
+	else if(pEntry->bWait)
+	{
+		uResult = ::RunApplication(sPath, pEntry->Arguments(), &this->iResult);
+	}
+	else if(bBatch)
+	{
+		//In a shell of its own: "/C "C:\Tools\Backup.bat" arguments".
+		TextBuffer Command;
+		Command.Add(ONE_COMMAND "\"");
+		Command.Add(sPath);
+		Command.Add("\" ");
+		Command.Add(pEntry->Arguments());
+		uResult = ::StartApplication(GetApplicationPath(), Command.Text(), &uId);
+	}
+	else{
+		uResult = ::StartApplication(sPath, pEntry->Arguments(), &uId);
+	}
+	Keyboard::KillCommand(false); //CTRL+C in an application does not keep the desktop from starting.
+	if(uResult != PROCESS_EXITED)
+	{
+		StartLine();
+		printf("%s: %s %s.", pEntry->sName, sPath, StartErrorText(uResult));
+	}
+	else if(uId)
+	{
+		StartLine();
+		printf("%s: started as process %u.", pEntry->sName, uId);
 	}
 }
 

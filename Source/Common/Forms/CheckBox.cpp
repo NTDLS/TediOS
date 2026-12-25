@@ -12,7 +12,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define BOX_SIZE	14
 #define TEXT_GAP	6
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -46,31 +45,36 @@ void CheckBox::Fit(void)
 {
 	if(this->bAutoSize)
 	{
-		this->SetSize(BOX_SIZE + TEXT_GAP + Painter::TextWidth(this->Text()) + 4, this->iHeight);
+		this->SetSize(CHECKBOX_SIZE + TEXT_GAP + Painter::TextWidth(this->Text()) + 4, this->iHeight);
 	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void CheckBox::DrawBox(Painter *pPainter, int iX, int iY, bool bChecked, bool bEnabled, bool bHot, bool bPressed)
+{
+	pPainter->FillRect(iX, iY, CHECKBOX_SIZE, CHECKBOX_SIZE, bPressed ? COLOR_BUTTON_PRESSED : bHot ? COLOR_BUTTON_HOT : COLOR_WINDOW);
+	pPainter->DrawRect(iX, iY, CHECKBOX_SIZE, CHECKBOX_SIZE, bHot ? COLOR_SELECT : COLOR_CHECK_BORDER);
+	if(bChecked)
+	{
+		//A check mark of two lines, three pixels thick.
+		const uint uMark = bEnabled ? COLOR_TEXT : COLOR_GRAY_TEXT;
+		for(int iThick = 0; iThick < 2; iThick++)
+		{
+			pPainter->DrawLine(iX + 3, iY + 6 + iThick, iX + 5, iY + 8 + iThick, uMark);
+			pPainter->DrawLine(iX + 5, iY + 8 + iThick, iX + 10, iY + 3 + iThick, uMark);
+		}
+	}
+}
 
 void CheckBox::OnPaint(Painter *pPainter)
 {
 	Control::OnPaint(pPainter);
 	const bool bEnabled = this->Enabled();
 	const bool bHot = bEnabled && (this->IsMouseOver() || this->IsPressed());
-	const int iBoxY = (this->iHeight - BOX_SIZE) / 2;
-	pPainter->FillRect(0, iBoxY, BOX_SIZE, BOX_SIZE, this->IsPressed() ? COLOR_BUTTON_PRESSED : bHot ? COLOR_BUTTON_HOT : COLOR_WINDOW);
-	pPainter->DrawRect(0, iBoxY, BOX_SIZE, BOX_SIZE, bHot ? COLOR_SELECT : COLOR_CHECK_BORDER);
-	if(this->bChecked)
-	{
-		//A check mark of two lines, three pixels thick.
-		const uint uMark = bEnabled ? COLOR_TEXT : COLOR_GRAY_TEXT;
-		for(int iThick = 0; iThick < 2; iThick++)
-		{
-			pPainter->DrawLine(3, iBoxY + 6 + iThick, 5, iBoxY + 8 + iThick, uMark);
-			pPainter->DrawLine(5, iBoxY + 8 + iThick, 10, iBoxY + 3 + iThick, uMark);
-		}
-	}
-	const int iTextX = BOX_SIZE + TEXT_GAP;
+	const int iBoxY = (this->iHeight - CHECKBOX_SIZE) / 2;
+	DrawBox(pPainter, 0, iBoxY, this->bChecked, bEnabled, bHot, this->IsPressed());
+	const int iTextX = CHECKBOX_SIZE + TEXT_GAP;
 	const int iTextY = (this->iHeight - Painter::LineHeight()) / 2;
 	pPainter->DrawTextFit(iTextX, iTextY, this->Text(), bEnabled ? this->ForeColor() : COLOR_GRAY_TEXT, this->iWidth - iTextX);
 	if(this->ShowsFocus())
