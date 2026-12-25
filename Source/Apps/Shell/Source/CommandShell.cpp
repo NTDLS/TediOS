@@ -99,14 +99,19 @@ void CommandShell::SetDefaultPath(void)
 	{
 		return;
 	}
-	char sDefault[sizeof(DEFAULT_PATH) + 16];
+	char sDisks[sizeof(DEFAULT_DISKS) + 1] = "";
 	const char cBoot = FileSystem::GetBootDisk();
-	if(cBoot && cBoot != 'C' && cBoot != CD_DISK_LETTER && cBoot != BOOT_DISK_LETTER)
+	if(cBoot && IndexOf(DEFAULT_DISKS, cBoot) < 0)
 	{
-		snprintf(sDefault, sizeof(sDefault), "%c:\\Apps;%s", cBoot, DEFAULT_PATH);
+		sDisks[0] = cBoot;
+		sDisks[1] = '\0';
 	}
-	else{
-		strcpy(sDefault, DEFAULT_PATH);
+	strcat(sDisks, DEFAULT_DISKS);
+	char sDefault[(sizeof(DEFAULT_PATH) + 1) * (sizeof(DEFAULT_DISKS) + 1)] = "";
+	for(const char *sDisk = sDisks; *sDisk; sDisk++)
+	{
+		const uint uLength = strlen(sDefault);
+		snprintf(sDefault + uLength, sizeof(sDefault) - uLength, "%s" DEFAULT_PATH, uLength ? ";" : "", *sDisk, *sDisk, *sDisk);
 	}
 	SetEnv("PATH", sDefault);
 }

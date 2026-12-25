@@ -25,6 +25,7 @@ typedef struct _tag_Text_Line {
 	char *pText;	//Not ended by a null.
 	int iLength;
 	int iCapacity;
+	uint uMark;		//Anything, for the control. It stays with the line when others are added or deleted.
 } TEXTLINE;
 
 typedef struct _tag_Undo_Step {
@@ -36,6 +37,11 @@ typedef struct _tag_Undo_Step {
 	uint uGroup;	//Steps of one action have the same group, and are undone together.
 	uint uId;		//Tells if the document is still as it was saved.
 } UNDOSTEP;
+
+//For Find().
+#define FIND_CASE			0x0001	//Upper and lower case are different.
+#define FIND_WORD			0x0002	//Not a part of a longer word.
+#define FIND_UP				0x0004	//Backwards.
 
 //How the last change can grow, so that typing a word is one step to undo.
 enum MERGEKIND {
@@ -62,6 +68,9 @@ public:
 	int LineCount(void) { return this->iLineCount; }
 	const char *LineText(int iLine) { return this->pLines[iLine].pText; }
 	int LineLength(int iLine) { return this->pLines[iLine].iLength; }
+	uint LineMark(int iLine) { return this->pLines[iLine].uMark; }
+	void SetLineMark(int iLine, uint uMark) { this->pLines[iLine].uMark = uMark; }
+	static bool IsWordChar(char cChar);			//A letter, a digit or _.
 
 	//Makes the position valid: inside the document, and inside its line.
 	TEXTPOS Clamp(TEXTPOS Pos);
@@ -86,14 +95,15 @@ public:
 	bool IsModified(void);
 	void SetSaved(void);	//The text is as it is on the disk now.
 
-	//Finds sText from From, forwards, ignoring upper and lower case. Wraps to the top. Lines are searched one by one.
-	bool Find(const char *sText, TEXTPOS From, TEXTPOS *pStart, TEXTPOS *pEnd, bool *pWrapped);
+	//Finds sText from From, or before it with FIND_UP. Wraps to the top, or to the end. Lines are searched one by one. uFlags: FIND_*.
+	bool Find(const char *sText, TEXTPOS From, TEXTPOS *pStart, TEXTPOS *pEnd, bool *pWrapped, uint uFlags = 0);
 
 private:
 	//The changes themselves, without undo.
 	bool RawInsert(TEXTPOS At, const char *pText, int iLength, TEXTPOS *pEnd);
 	void RawDelete(TEXTPOS Start, TEXTPOS End);
 
+	bool Matches(int iLine, int iColumn, const char *sText, int iLength, uint uFlags);
 	void LineChanged(int iLine) { this->iFirstChanged = (iLine < this->iFirstChanged) ? iLine : this->iFirstChanged; }
 	bool Reserve(TEXTLINE *pLine, int iCapacity);
 	bool InsertLines(int iAt, int iCount);	//Empty lines.

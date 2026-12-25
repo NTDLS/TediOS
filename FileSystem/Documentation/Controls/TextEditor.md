@@ -102,8 +102,8 @@ extern "C" int ApplicationMain(void)
 | `Cut()`, `Copy()`, `Paste()`, `Delete()` | `Delete()` removes the selection, or the character after the cursor |
 | `CanCut()`, `CanCopy()`, `CanPaste()` | Whether that would do something. The [clipboard](../API/Clipboard.md) is that of all applications |
 | `InsertText(sText)` | Puts it in place of the selection, as if it was pasted |
-| `Find(sText, &bWrapped)` | Finds the text after the selection, and selects it. Capitals do not matter. `bWrapped`: it started again at the top. `false` if it is not there |
-| `ReplaceAll(sFind, sReplace)` | Returns how many. One step to undo |
+| `Find(sText, &bWrapped, uFlags)` | Finds the text after the selection, and selects it. `bWrapped`: it started again at the top. `false` if it is not there. `uFlags`: `FIND_CASE`, capitals matter; `FIND_WORD`, not a part of a longer word; `FIND_UP`, backwards. 0 by default |
+| `ReplaceAll(sFind, sReplace, uFlags)` | Returns how many. One step to undo |
 
 ### Looks
 
@@ -113,6 +113,9 @@ extern "C" int ApplicationMain(void)
 | `SetOverwrite(bOverwrite)`, `Overwrite()` | Typing replaces the characters after the cursor. `false` by default |
 | `SetFont(pFont)`, `TextFont()` | A [font](../Libraries/Fonts.md) with a fixed width. `false` for another one. `NULL`, the default, is the font of all windows if that has a fixed width, or else the one of the BIOS |
 | `SetLineNumbers(bShow)`, `LineNumbers()` | Numbers at the left. `false` by default |
+| `SetMarks(bShow)` | Room at the left for marks. `false` by default |
+| `SetMark(iLine, uMark)`, `Mark(iLine)` | `TEXTMARK_BOOKMARK` (blue), `TEXTMARK_ERROR` (red), `TEXTMARK_WARNING` (yellow), or 0. `iLine` is from 0. A mark moves with its line |
+| `ClearMarks(uMarks)` | These, of all lines |
 
 ### Events
 
@@ -148,7 +151,7 @@ Tab does not go to the next control here.
 
 ### In a class of your own
 
-`PaintText()` draws a part of a line that is not selected, and can be overridden. `SyntaxEditor` does that for its colors.
+`IndentLine()` can be overridden to change the start of the line that Enter makes, like Visual Dev does after a `{`. `PaintText()` draws a part of a line that is not selected, and can be overridden. `SyntaxEditor` does that for its colors.
 
 ### Defaults
 
@@ -207,7 +210,8 @@ line and a byte in that line, both from 0. Lines do not include their line break
 | `CanUndo()`, `CanRedo()`, `Undo(&Cursor)`, `Redo(&Cursor)` | The steps. `Cursor` gets the place of the change |
 | `IsModified()`, `SetSaved()` | As in `TextEditor` |
 | `TakeFirstChanged()` | The first line that was changed since the last call, or a number after the last line. `SyntaxEditor` uses it |
-| `Find(sText, From, &Start, &End, &bWrapped)` | Finds a text in one line, forwards from a position |
+| `Find(sText, From, &Start, &End, &bWrapped, uFlags)` | Finds a text in one line, from a position. The flags are those of the editor |
+| `LineMark(iLine)`, `SetLineMark(iLine, uMark)` | A number that stays with the line |
 
 After changing the document of a `TextEditor` directly, the control does not know it. Use the functions of the control for that.
 
@@ -227,7 +231,7 @@ How a change can become part of the last step to undo, instead of a new one:
 | Name | Meaning |
 |---|---|
 | `TEXTPOS` | `iLine` and `iColumn`. A tab is one column here, and up to four on the screen |
-| `TEXTLINE` | How a line is kept: `pText`, `iLength`, `iCapacity` |
+| `TEXTLINE` | How a line is kept: `pText`, `iLength`, `iCapacity`, `uMark` |
 | `UNDOSTEP` | How a step to undo is kept |
 | `MAX_UNDO_STEPS` (2000) | The most steps. The oldest ones are forgotten |
 | `NO_SAVED_STATE` | In `TextDocument.cpp`: the saved text can not be reached any more with undo and redo |

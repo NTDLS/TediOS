@@ -1,0 +1,31 @@
+{
+  "title": "Application with windows",
+  "order": 1,
+  "description": "A window with a button, made with the Forms library of TediOS. C++.",
+  "name": "$name$",
+  "output": "Bin/$name$.bxe",
+  "intermediate": "Obj",
+  "headers": [],
+  "compiler": {
+    "standard": "gnu++17"
+  },
+  "layout": [
+    {
+      "folder": "Source Files",
+      "files": [
+        "Source/Main.cpp",
+        "Source/MainForm.cpp"
+      ]
+    },
+    {
+      "folder": "Header Files",
+      "files": [
+        "Source/MainForm.h"
+      ]
+    },
+    {
+      "folder": "Other Files",
+      "files": []
+    }
+  ]
+}

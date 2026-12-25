@@ -17,7 +17,8 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `modelview [file]` | Displays 3D models, from OBJ files | Loading a [Mesh](../Libraries/Game3D.md#mesh), dragging it around |
 | `paint [file]` | Picture editor | Drawing in an `Image`, custom controls, undo |
 | `sqlstudio [file]` | [SQL Studio](#sqlstudio): SQLite databases | `DataGrid`, `SyntaxEditor`, `TabStrip`, `Splitter`, SQL in a thread that can be stopped |
-| `cmd` | The shell in a window | `ConsoleView` |
+| `visualdev [file]` | [Visual Dev](VisualDev.md): writes, builds and runs applications | `ToolBar`, `TabStrip` with tabs that can be closed, a `SyntaxEditor` of its own, `PipedProcess` with a `Timer` |
+| `cmd [command]` | The shell in a window | `ConsoleView` |
 | `calc` | Calculator for whole numbers | Many buttons with one handler, keys of the form |
 | `clock` | Clock with hands | A small custom control, a timer |
 | `taskman` | [Task Manager](#taskman) | `ListView`, `LineChart`, applications and CPUs |
@@ -237,7 +238,7 @@ Alt+F1 comes back before that, and Enter in Cmd displays the application again. 
 lines that scrolled off. `exit` closes the window.
 
 Select text with the mouse, and copy it with Ctrl+C, the menu *Edit* or a right click. Without a selection, Ctrl+C stops the application. Ctrl+V pastes, also
-several commands at once. The screen has 100 x 30 characters, or fewer if the desktop is smaller. That is `SCREEN_COLUMNS` and `SCREEN_LINES` in its `Entry.cpp`.
+several commands at once. `cmd <command>` only runs that command, and the window stays until a key is pressed. The screen has 100 x 30 characters, or fewer if the desktop is smaller. That is `SCREEN_COLUMNS` and `SCREEN_LINES` in its `Entry.cpp`.
 
 ## The whole screen
 

@@ -23,9 +23,7 @@
 #define BOOTRECORD_SECTOR	17
 #define END_SECTOR			18
 #define CATALOG_SECTOR		19
-#define LITTLETABLE_SECTOR	20
-#define BIGTABLE_SECTOR		21
-#define FIRST_FREE_SECTOR	22
+#define LITTLETABLE_SECTOR	20		//The other table comes after it, and then the directories.
 
 //The list of files in the header of the boot loader, see Loader.asm.
 #define KERNEL_START		0x100000
@@ -47,22 +45,23 @@ void CdImage::Create(const String &Path, const List<String> &Sources)
 		Loaded.Add(Cd.pFiles->GetFile(BootFiles[uFile]));
 	}
 	Cd.pEfi = FatImage::CreateForCd(Cd.pFiles->GetFile(EFI_LOADER_FILE), Loaded, &Cd.uEfiBytes);
+	Cd.uTableSectors = DivideUp(Cd.WritePathTable(NULL, false), CD_SECTOR);
 	Cd.uEfiSector = Cd.PlaceFiles();
 	Cd.uSectorCount = Cd.uEfiSector + DivideUp(Cd.uEfiBytes, CD_SECTOR);
 	byte *pBoot = Cd.GetBootFile(Loaded);
 
-	byte *pTable = (byte *)calloc(2, CD_SECTOR);
+	byte *pTable = (byte *)calloc(2 * Cd.uTableSectors, CD_SECTOR);
 	if(!pTable)
 	{
 		FailBuild("There is not enough memory.");
 	}
 	const uint uTableBytes = Cd.WritePathTable(pTable, false);
-	(void)Cd.WritePathTable(pTable + CD_SECTOR, true);
+	(void)Cd.WritePathTable(pTable + Cd.uTableSectors * CD_SECTOR, true);
 
 	ImageWriter Writer(Path);
 	Cd.WriteVolume(&Writer, uTableBytes);
 	Cd.WriteBootRecord(&Writer);
-	Writer.WriteAt(LITTLETABLE_SECTOR * CD_SECTOR, pTable, 2 * CD_SECTOR);
+	Writer.WriteAt(LITTLETABLE_SECTOR * CD_SECTOR, pTable, 2 * Cd.uTableSectors * CD_SECTOR);
 	free(pTable);
 	for(uint uDirectory = 0; uDirectory < Cd.pFiles->Directories.Count(); uDirectory++)
 	{
@@ -96,7 +95,7 @@ CdImage::CdImage(ImageFiles *pFiles)
 //Gives every directory and then every file its sectors. Returns the next free one.
 uint CdImage::PlaceFiles(void)
 {
-	uint uNext = FIRST_FREE_SECTOR;
+	uint uNext = LITTLETABLE_SECTOR + 2 * this->uTableSectors;
 	for(uint uDirectory = 0; uDirectory < this->pFiles->Directories.Count(); uDirectory++)
 	{
 		//What is in it does not matter yet, only how large it is.
@@ -216,9 +215,10 @@ uint CdImage::WritePathTable(byte *pOut, bool bBig)
 		const uint uParent = pDirectory->pParent ? pDirectory->pParent->uNumber : pDirectory->uNumber;
 		const uint uLength = pDirectory->pParent ? pDirectory->DisplayName.Length() : 1; //The root has a 0.
 		const uint uBytes = 8 + (uLength + 1) / 2 * 2;
-		if(uUsed + uBytes > CD_SECTOR)
+		if(!pOut)
 		{
-			FailBuild("There are too many directories.");
+			uUsed += uBytes;
+			continue;
 		}
 		byte *pEntry = pOut + uUsed;
 		pEntry[0] = (byte)uLength;
@@ -254,7 +254,7 @@ void CdImage::WriteVolume(ImageWriter *pWriter, uint uTableBytes)
 	PutBoth16(Volume + 128, CD_SECTOR);
 	PutBoth32(Volume + 132, uTableBytes);
 	Put32(Volume + 140, LITTLETABLE_SECTOR);
-	PutBig32(Volume + 148, BIGTABLE_SECTOR);
+	PutBig32(Volume + 148, LITTLETABLE_SECTOR + this->uTableSectors);
 	(void)WriteRecord(Volume + 156, "\0", 1, pRoot->uStart, pRoot->uSize, true);
 	PutText(Volume + 190, "", 623); //Publisher, copyright and so on.
 	for(uint uDate = 0; uDate < 4; uDate++)

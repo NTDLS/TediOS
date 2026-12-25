@@ -43,7 +43,8 @@ uint StartApplication(const char *sPath, const char *sArguments, uint *pId)
 
 uint WaitProcess(uint uId, uint uTimeout, int *pExitCode)
 {
-	return SysCall(SYS_PROCESS_WAIT, uId, uTimeout, (uintptr_t)pExitCode);
+	int iExitCode;
+	return SysCall(SYS_PROCESS_WAIT, uId, uTimeout, (uintptr_t)(pExitCode ? pExitCode : &iExitCode));
 }
 
 bool KillProcess(uint uId)
@@ -565,18 +566,14 @@ bool FindSystemFile(const char *sName, char *sOut)
 	int iSlashes = 0;
 	for(int iChar = (int)strlen(sApplication) - 1; iChar >= 0; iChar--)
 	{
-		if(sApplication[iChar] == '\\' && ++iSlashes == 2)
+		if(sApplication[iChar] == '\\' && ++iSlashes >= 2 && iChar + 1 + strlen(sName) < APPLICATION_MAX_PATH)
 		{
-			if(iChar + 1 + strlen(sName) < APPLICATION_MAX_PATH)
+			memcpy(sOut, sApplication, iChar + 1);
+			strcpy(sOut + iChar + 1, sName);
+			if(FileSystem::GetFileInfo(sOut, &Info))
 			{
-				memcpy(sOut, sApplication, iChar + 1);
-				strcpy(sOut + iChar + 1, sName);
-				if(FileSystem::GetFileInfo(sOut, &Info))
-				{
-					return true;
-				}
+				return true;
 			}
-			break;
 		}
 	}
 

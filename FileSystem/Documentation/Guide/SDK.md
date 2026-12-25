@@ -1,5 +1,7 @@
 # The SDK: applications made in TediOS
 
+[Visual Dev](VisualDev.md) uses the SDK with projects and a window. This page is about what is in it, and how to use it from the command line.
+
 An application with windows can be written and compiled in TediOS, without the source of TediOS. Everything for it is in `C:\Development`:
 
 | Directory | What it is |

@@ -11,7 +11,7 @@ This guide is for writing applications for it, and for changing it.
 | You want to | Read |
 |---|---|
 | Write an application with windows | [Building](Building.md), [Running](Running.md), [Your first app](FirstApp.md), then [Forms](../Forms/README.md) and [Controls](../Controls/README.md) |
-| Write an application in TediOS itself | [The SDK](SDK.md) |
+| Write an application in TediOS itself | [Visual Dev](VisualDev.md), and [the SDK](SDK.md) for the command line |
 | Write an application for the command line | [Building](Building.md), [Running](Running.md), [Your first app](FirstApp.md#an-application-for-the-command-line), then the [API](../API/README.md) |
 | Put TediOS on a PC | [Installing](Installing.md) |
 | Change the kernel | [Building](Building.md), then [Kernel](../Kernel/README.md) |
@@ -29,6 +29,7 @@ Everything about the kernel can be skipped when writing an application.
 | [Running and debugging](Running.md) | Emulators, the log, crashes, putting a new application in a running TediOS |
 | [Your first app](FirstApp.md) | Step by step: an application with a form, and one for the command line |
 | [The SDK](SDK.md) | Applications made in TediOS, in `C:\Development` |
+| [Visual Dev](VisualDev.md) | Writes, builds and runs them, with projects and the keys of Visual C++ 6.0 |
 | [Programming for TediOS](Programming.md) | What every application has to know: the compiler, memory, limits, paths |
 | [Code style](CodeStyle.md) | Names, files and comments |
 | [The shell](Shell.md) | All commands, variables, `Startup.bat` |
@@ -59,7 +60,7 @@ Everything about the kernel can be skipped when writing an application.
 [Label](../Controls/Label.md), [ListBox](../Controls/ListBox.md), [Menus](../Controls/Menu.md), [Panel](../Controls/Panel.md),
 [Picture](../Controls/Picture.md), [ProgressBar](../Controls/ProgressBar.md), [ScrollBar](../Controls/ScrollBar.md),
 [StatusBar](../Controls/StatusBar.md), [TextBox](../Controls/TextBox.md), [TextEditor](../Controls/TextEditor.md),
-[Timer](../Controls/Timer.md), [TreeView](../Controls/TreeView.md)
+[Timer](../Controls/Timer.md), [ToolBar](../Controls/ToolBar.md), [TreeView](../Controls/TreeView.md)
 
 ### [API reference](../API/README.md)
 

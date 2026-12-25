@@ -24,13 +24,11 @@ public:
 
 	//Runs jobs at the same time. After one fails no others start, and the build ends when those that run have ended.
 	static void RunAll(const List<Job *> &Jobs, void (*pWhenDone)(const Job *pJob) = NULL);
-
-private:
-	bool Run(void);
+	bool Run(String *pText);	//Only this one. False if it failed. pText gets what it said, without the line breaks at the end.
 };
 
-//Calls pDo with each number below uCount, on all CPUs at once. Returns when all are done.
-void RunParallel(uint uCount, void (*pDo)(void *pContext, uint uIndex), void *pContext);
+//Calls pDo with each number below uCount, on all CPUs at once, or on uMost of them. Returns when all are done.
+void RunParallel(uint uCount, void (*pDo)(void *pContext, uint uIndex), void *pContext, uint uMost = 0);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

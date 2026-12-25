@@ -1,0 +1,28 @@
+{
+  "title": "Console application in C++",
+  "order": 2,
+  "description": "Text in a console, with the C++ library.",
+  "name": "$name$",
+  "output": "Bin/$name$.bxe",
+  "intermediate": "Obj",
+  "headers": [],
+  "compiler": {
+    "standard": "gnu++17"
+  },
+  "layout": [
+    {
+      "folder": "Source Files",
+      "files": [
+        "Source/Main.cpp"
+      ]
+    },
+    {
+      "folder": "Header Files",
+      "files": []
+    },
+    {
+      "folder": "Other Files",
+      "files": []
+    }
+  ]
+}

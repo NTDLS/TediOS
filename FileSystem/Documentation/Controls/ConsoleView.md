@@ -64,6 +64,7 @@ extern "C" int ApplicationMain(void)
 | `Copy()`, `Paste()`, `SelectAll()`, `CanCopy()`, `CanPaste()` | For a menu. The [clipboard](../API/Clipboard.md) is that of all applications |
 | `IsRunning()` | The process has not exited |
 | `Result()` | How it ended, a `PROCESSRESULT` |
+| `ExitCode()` | Its exit code, if the result is `PROCESS_EXITED` |
 | `Ended` | Event: the process has exited. Its last text is still displayed |
 
 The process is terminated when the control is destroyed.

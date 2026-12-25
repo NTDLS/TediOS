@@ -1,0 +1,40 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _VISUALDEV_CODEHIGHLIGHTER_H_
+#define _VISUALDEV_CODEHIGHLIGHTER_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    CodeHighlighter: the colors of C, C++, assembly and JSON, and those of what the compiler says. See Highlighter.h.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/Forms/Highlighter.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+enum LANGUAGE {
+	LANGUAGE_CPP = 0,	//Also C.
+	LANGUAGE_NASM,		//Comments start with ";".
+	LANGUAGE_GAS,		//With "#". Also those of C.
+	LANGUAGE_JSON,
+	LANGUAGE_COUNT
+};
+
+class CodeHighlighter : public Highlighter {
+public:
+	CodeHighlighter(LANGUAGE eLanguage) { this->eLanguage = eLanguage; }
+	virtual int HighlightLine(const char *pText, int iLength, int iState, byte *pKinds);
+
+private:
+	bool IsKeyword(const char *pWord, int iLength);
+
+	LANGUAGE eLanguage;
+};
+
+//Whole lines: errors, warnings and titles.
+class OutputHighlighter : public Highlighter {
+public:
+	virtual int HighlightLine(const char *pText, int iLength, int iState, byte *pKinds);
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

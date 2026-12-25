@@ -77,4 +77,4 @@ be asked for at any time.
 The editor keeps the state of each line, so after a change only the lines from there to the bottom of the view are looked at again.
 
 `Source\Apps\SQLStudio\Source\SQLHighlighter.cpp` is the one for SQL, with comments, strings and names of more than one line.
-`Source\Apps\MarkDown\Source\MarkdownHighlighter.cpp` is the one for Markdown.
+`Source\Apps\MarkDown\Source\MarkdownHighlighter.cpp` is the one for Markdown, and `Source\Apps\VisualDev\IDE\Source\CodeHighlighter.cpp` has C, C++, assembly and JSON.

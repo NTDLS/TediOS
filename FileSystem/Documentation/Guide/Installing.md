@@ -99,7 +99,7 @@ The shell runs `System\Startup.bat` of the disk that TediOS started from, so the
 IDE disks come first, then SATA disks in AHCI mode, then USB disks, then the disks that are used through the BIOS. A USB disk that is plugged in later gets the next free
 letter. It is gone when the disk is unplugged.
 
-Applications are in a directory `Apps` on each disk. The `PATH` starts as `C:\Apps;D:\Apps;X:\Apps`, so an application starts by its name.
+Applications are in a directory `Apps` on each disk. The `PATH` has those of `C:`, `D:` and `X:`, so an application starts by its name.
 
 ## After installing
 

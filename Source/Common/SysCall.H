@@ -540,6 +540,7 @@ typedef struct _tag_Key_State {
 
 //The Windows keys. Passed on when they are released without another key in between, both as KEY_LWIN. On a desktop, its
 //	owner gets a WINDOWEVENT_MENUKEY instead.
+#define KEY_BREAK       198 // Pause, together with Ctrl.
 #define KEY_LWIN        219
 #define KEY_RWIN        220
 
@@ -553,6 +554,13 @@ typedef struct _tag_Key_State {
 #define KEY_PAGEDOWN    209
 #define KEY_INSERT      210
 #define KEY_DELETE      211
+
+#define KEY_0            11
+#define KEY_1             2 // And so on until KEY_9.
+#define KEY_2             3
+#define KEY_9            10
+#define KEY_BRACKET_LEFT 26
+#define KEY_BRACKET_RIGHT 27
 
 #define KEY_F1           59
 #define KEY_F2           60

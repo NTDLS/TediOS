@@ -19,7 +19,7 @@ const char *GetArguments(void);								//What was typed after the name of this a
 //Starts a process that runs at the same time, on a console of its own. Returns PROCESS_EXITED and its id if it
 //	started, see SYS_PROCESS_START, WAIT, KILL, DISPLAY and LIST.
 uint StartApplication(const char *sPath, const char *sArguments, uint *pId);
-uint WaitProcess(uint uId, uint uTimeout, int *pExitCode);	//PROCESS_RUNNING if the time was up or CTRL+C came.
+uint WaitProcess(uint uId, uint uTimeout, int *pExitCode);	//PROCESS_RUNNING if the time was up or CTRL+C came. pExitCode can be NULL.
 bool KillProcess(uint uId);
 bool ShowProcess(uint uId);	//Brings its console to the front, Alt+F1 goes back to the shell. False if there is no such application.
 uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount);		//All of them, also those that did not fit.
@@ -74,7 +74,8 @@ bool FindApplication(const char *sName, char *sOut);
 bool FindBatchFile(const char *sName, char *sOut);
 
 //Finds a file or directory that comes with TediOS, like "System\Icons": next to the directory of this application ("D:\Apps\EDIT.BXE"
-//	gives "D:\System\Icons"), or else on C:, the CD or the boot disk. sOut must have room for APPLICATION_MAX_PATH characters.
+//	gives "D:\System\Icons"), or next to one that it is in ("D:\Apps\VisualDev\IDE\VISUALDEV.BXE" gives the same), or else on C:, the CD or the
+//	boot disk. sOut must have room for APPLICATION_MAX_PATH characters.
 bool FindSystemFile(const char *sName, char *sOut);
 
 //Like FindApplication(), or else next to this application: for one that comes with TediOS, also when there is no PATH.

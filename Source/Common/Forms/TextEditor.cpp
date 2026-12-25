@@ -19,6 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define TEXT_MARGIN			4		//Pixels between the gutter or the left edge and the text.
+#define MARKS_WIDTH			8		//Of the marks, in the gutter.
 #define MAX_VISIBLE			512		//Screen columns drawn on one line.
 #define COLOR_GUTTER		COLOR_FACE
 #define COLOR_CURRENT_LINE	RGB(242, 247, 252)
@@ -31,12 +32,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static bool IsWordChar(char cChar)
-{
-	return (cChar >= 'a' && cChar <= 'z') || (cChar >= 'A' && cChar <= 'Z') || (cChar >= '0' && cChar <= '9') || cChar == '_'
-		|| (unsigned char)cChar >= 128;
-}
-
 static bool IsSpace(char cChar)
 {
 	return cChar == ' ' || cChar == '\t';
@@ -48,6 +43,7 @@ TextEditor::TextEditor(void)
 	: VBar(true), HBar(false)
 {
 	this->Doc.Initialize();
+	this->bMarks = false;
 	this->iGutterWidth = 0;
 	this->iRows = 1;
 	this->iColumns = 1;
@@ -200,6 +196,32 @@ void TextEditor::SetLineNumbers(bool bShow)
 	this->Invalidate();
 }
 
+void TextEditor::SetMarks(bool bShow)
+{
+	this->bMarks = bShow;
+	this->Layout();
+	this->ScrollToCursor();
+	this->Invalidate();
+}
+
+void TextEditor::SetMark(int iLine, uint uMark)
+{
+	if(iLine >= 0 && iLine < this->Doc.LineCount())
+	{
+		this->Doc.SetLineMark(iLine, uMark);
+		this->Invalidate();
+	}
+}
+
+void TextEditor::ClearMarks(uint uMarks)
+{
+	for(int iLine = 0; iLine < this->Doc.LineCount(); iLine++)
+	{
+		this->Doc.SetLineMark(iLine, this->Doc.LineMark(iLine) & ~uMarks);
+	}
+	this->Invalidate();
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The layout: the gutter, the text and the scroll bars, which are always there.
 
@@ -219,7 +241,7 @@ void TextEditor::Layout(void)
 		this->iLongest = this->Doc.LineLength(this->Cursor.iLine);
 	}
 
-	this->iGutterWidth = 0;
+	this->iGutterWidth = this->bMarks ? MARKS_WIDTH : 0;
 	if(this->bLineNumbers)
 	{
 		int iDigits = 1;
@@ -227,7 +249,7 @@ void TextEditor::Layout(void)
 		{
 			iDigits++;
 		}
-		this->iGutterWidth = ((iDigits < 3) ? 3 : iDigits) * this->iCharWidth + 2 * TEXT_MARGIN;
+		this->iGutterWidth += ((iDigits < 3) ? 3 : iDigits) * this->iCharWidth + 2 * TEXT_MARGIN;
 	}
 
 	const int iInsideWidth = this->iWidth - 2 - SCROLLBAR_SIZE;
@@ -321,7 +343,17 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 		pPainter->FillRect(this->rText.iX - TEXT_MARGIN, iY, this->rText.iWidth + TEXT_MARGIN, this->iLineHeight, COLOR_CURRENT_LINE);
 	}
 
-	if(this->iGutterWidth)
+	const uint uMark = this->bMarks ? this->Doc.LineMark(iLine) : 0;
+	if(uMark)
+	{
+		const uint uColor = (uMark & TEXTMARK_ERROR) ? RGB(208, 32, 32) : (uMark & TEXTMARK_WARNING) ? RGB(232, 168, 0) : RGB(32, 96, 208);
+		pPainter->FillRect(2, iY + 1, MARKS_WIDTH - 3, this->iLineHeight - 2, uColor);
+		if((uMark & TEXTMARK_BOOKMARK) && uMark != TEXTMARK_BOOKMARK)
+		{
+			pPainter->FillRect(2, iY + 1, MARKS_WIDTH - 3, this->iLineHeight / 2 - 1, RGB(32, 96, 208)); //Both.
+		}
+	}
+	if(this->bLineNumbers)
 	{
 		char sNumber[16];
 		snprintf(sNumber, sizeof(sNumber), "%d", iLine + 1);
@@ -533,8 +565,8 @@ TEXTPOS TextEditor::WordLeft(TEXTPOS Pos)
 	{
 		Pos.iColumn--;
 	}
-	const bool bWord = Pos.iColumn > 0 && IsWordChar(pText[Pos.iColumn - 1]);
-	while(Pos.iColumn > 0 && !IsSpace(pText[Pos.iColumn - 1]) && IsWordChar(pText[Pos.iColumn - 1]) == bWord)
+	const bool bWord = Pos.iColumn > 0 && TextDocument::IsWordChar(pText[Pos.iColumn - 1]);
+	while(Pos.iColumn > 0 && !IsSpace(pText[Pos.iColumn - 1]) && TextDocument::IsWordChar(pText[Pos.iColumn - 1]) == bWord)
 	{
 		Pos.iColumn--;
 	}
@@ -556,8 +588,8 @@ TEXTPOS TextEditor::WordRight(TEXTPOS Pos)
 	const char *pText = this->Doc.LineText(Pos.iLine);
 	if(!IsSpace(pText[Pos.iColumn]))
 	{
-		const bool bWord = IsWordChar(pText[Pos.iColumn]);
-		while(Pos.iColumn < iLength && !IsSpace(pText[Pos.iColumn]) && IsWordChar(pText[Pos.iColumn]) == bWord)
+		const bool bWord = TextDocument::IsWordChar(pText[Pos.iColumn]);
+		while(Pos.iColumn < iLength && !IsSpace(pText[Pos.iColumn]) && TextDocument::IsWordChar(pText[Pos.iColumn]) == bWord)
 		{
 			Pos.iColumn++;
 		}
@@ -575,13 +607,13 @@ void TextEditor::SelectWord(TEXTPOS Pos)
 	const int iLength = this->Doc.LineLength(Pos.iLine);
 	TEXTPOS Start = Pos;
 	TEXTPOS End = Pos;
-	if(Pos.iColumn < iLength && IsWordChar(pText[Pos.iColumn]))
+	if(Pos.iColumn < iLength && TextDocument::IsWordChar(pText[Pos.iColumn]))
 	{
-		while(Start.iColumn > 0 && IsWordChar(pText[Start.iColumn - 1]))
+		while(Start.iColumn > 0 && TextDocument::IsWordChar(pText[Start.iColumn - 1]))
 		{
 			Start.iColumn--;
 		}
-		while(End.iColumn < iLength && IsWordChar(pText[End.iColumn]))
+		while(End.iColumn < iLength && TextDocument::IsWordChar(pText[End.iColumn]))
 		{
 			End.iColumn++;
 		}
@@ -767,8 +799,10 @@ void TextEditor::NewLine(void)
 	{
 		sText[iLength++] = pText[iByte];
 	}
+	int iIndent = iLength - 1;
+	this->IndentLine(sText + 1, &iIndent, sizeof(sText) - 1);
 	TEXTPOS End;
-	if(!this->Doc.Insert(this->Cursor, sText, iLength, &End))
+	if(!this->Doc.Insert(this->Cursor, sText, iIndent + 1, &End))
 	{
 		this->OutOfMemory();
 		return;
@@ -975,7 +1009,7 @@ ContextMenu *TextEditor::ClickMenu(void)
 	return this->pEditMenu;
 }
 
-bool TextEditor::Find(const char *sText, bool *pWrapped)
+bool TextEditor::Find(const char *sText, bool *pWrapped, uint uFlags)
 {
 	bool bWrapped = false;
 	if(pWrapped)
@@ -990,7 +1024,7 @@ bool TextEditor::Find(const char *sText, bool *pWrapped)
 	TEXTPOS Start;
 	TEXTPOS End;
 	this->GetSelection(&Start, &End);
-	if(!this->Doc.Find(sText, End, &Start, &End, &bWrapped))
+	if(!this->Doc.Find(sText, (uFlags & FIND_UP) ? Start : End, &Start, &End, &bWrapped, uFlags))
 	{
 		return false;
 	}
@@ -1003,7 +1037,7 @@ bool TextEditor::Find(const char *sText, bool *pWrapped)
 	return true;
 }
 
-int TextEditor::ReplaceAll(const char *sFind, const char *sReplace)
+int TextEditor::ReplaceAll(const char *sFind, const char *sReplace, uint uFlags)
 {
 	if(!sFind || !sFind[0] || this->bReadOnly)
 	{
@@ -1019,7 +1053,7 @@ int TextEditor::ReplaceAll(const char *sFind, const char *sReplace)
 		TEXTPOS Start;
 		TEXTPOS End;
 		bool bWrapped;
-		if(!this->Doc.Find(sFind, From, &Start, &End, &bWrapped) || bWrapped)
+		if(!this->Doc.Find(sFind, From, &Start, &End, &bWrapped, uFlags & ~FIND_UP) || bWrapped)
 		{
 			break;
 		}
