@@ -143,7 +143,7 @@ Use `start` for an application that keeps running, like a server: it gets a cons
 once. Without `start`, the lines after it wait until it has ended. `ps` displays its id, `switch` its text, and `kill` ends it.
 
 The file comes from `FileSystem\System` of the source. `install` does not replace one that is there. If the disk that TediOS started from has none, `C:` is used, and without that it does not run,
-and the `PATH` is `C:\Apps;D:\Apps;X:\Apps`. The shell in *Cmd* does not run it either: `shell NOSTARTUP` leaves it out.
+and the `PATH` has `\Apps`, `\Apps\VisualDev\IDE` and `\Apps\VisualDev\Compiler` of the disk that TediOS started from, `C:`, `D:` and `X:`. The shell in *Cmd* does not run it either: `shell NOSTARTUP` leaves it out.
 
 `shell /C <command>` runs one command and ends, with the exit code of the application. It is 127 for an unknown command, and 126 if the application
 could not be started or crashed. `sshserv` uses this.

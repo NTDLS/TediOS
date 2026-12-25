@@ -575,8 +575,8 @@ static void ReaperThread(void *pArgument)
 		//Nothing is kept of a process that exited, except while its host displays the last text.
 		MutexGuard Guard(&gDisplayLock);
 		const bool bKeep = pConsole->uHostId && uResult != PROCESS_KILLED;
-		//The host of one that is text only tells it itself.
-		const bool bTell = !pConsole->bTextOnly || uResult != PROCESS_EXITED;
+		//A host sees it when it exited, and says so itself if that matters.
+		const bool bTell = !pConsole->bHosted || uResult != PROCESS_EXITED;
 		if(bTell && (bKeep || pConsole == Consoles::Front()))
 		{
 			pConsole->Text.PutS(sText);

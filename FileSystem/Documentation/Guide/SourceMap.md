@@ -11,6 +11,7 @@ Source
     Apps                         A directory for each application
         Kernel                   The operating system itself
         Shell                    The command line
+        VisualDev                Two applications: the IDE, and vdbuild in Compiler
         ...
     Common                       What applications share
         Application              The library for applications: the start, and API

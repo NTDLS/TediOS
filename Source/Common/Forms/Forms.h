@@ -53,6 +53,7 @@
 #include "DataGrid.h"
 #include "Splitter.h"
 #include "TabStrip.h"
+#include "ToolBar.h"
 #include "LineChart.h"
 #include "ComboBox.h"
 #include "TreeView.h"

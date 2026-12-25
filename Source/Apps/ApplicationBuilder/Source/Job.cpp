@@ -39,10 +39,11 @@ static int Worker(void *pArgument)
 	return 0;
 }
 
-void RunParallel(uint uCount, void (*pDo)(void *pContext, uint uIndex), void *pContext)
+void RunParallel(uint uCount, void (*pDo)(void *pContext, uint uIndex), void *pContext, uint uMost)
 {
 	PARALLELWORK Work = { 0, uCount, pDo, pContext };
 	uint uWorkers = GetCpuCount();
+	uWorkers = (uMost && uWorkers > uMost) ? uMost : uWorkers;
 	uWorkers = (uWorkers > MAX_WORKERS) ? MAX_WORKERS : uWorkers;
 	uWorkers = (uWorkers > uCount) ? uCount : uWorkers;
 	uint Ids[MAX_WORKERS];
@@ -82,7 +83,15 @@ void Job::RunAll(const List<Job *> &Jobs, void (*pWhenDone)(const Job *pJob))
 			{
 				return;
 			}
-			if(pJob->Run())
+			String Text;
+			const bool bOK = pJob->Run(&Text);
+			if(!Text.IsEmpty())
+			{
+				ScreenMutex.Lock();
+				printf("%s\n", Text.Text());
+				ScreenMutex.Unlock();
+			}
+			if(bOK)
 			{
 				if(pWork->pWhenDone)
 				{
@@ -158,8 +167,7 @@ static char *ConvertArguments(const String &Arguments)
 	return sResult;
 }
 
-//Displays what the application says when it has ended.
-bool Job::Run(void)
+bool Job::Run(String *pText)
 {
 	char *sArguments = ConvertArguments(this->Arguments);
 	PipedProcess Process;
@@ -196,12 +204,7 @@ bool Job::Run(void)
 	{
 		uLength--;
 	}
-	if(uLength)
-	{
-		ScreenMutex.Lock();
-		printf("%s\n", Text.Start(uLength).Text());
-		ScreenMutex.Unlock();
-	}
+	*pText = Text.Start(uLength);
 	return uResult == PROCESS_EXITED && iExitCode == 0;
 }
 

@@ -6,6 +6,9 @@
     Cmd: the command line in a window of the desktop. It is the shell itself, on a console that a ConsoleView displays, so
         everything works as it does without a desktop: its commands, PATH, and the applications that it starts. "Exit"
         closes the window, and closing the window ends the shell and what it runs.
+
+        cmd                 The prompt.
+        cmd <command>       Only runs this command. The window stays until a key is pressed, so its text can be read.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -22,6 +25,7 @@
 #define SCREEN_LINES	30
 #define WINDOW_BORDERS	60				//Pixels, more than the title, the borders and the scroll bar need.
 #define SHELL_ARGUMENTS	"NOSTARTUP"		//See CommandShell.h of the shell.
+#define SHELL_COMMAND	"/C "
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -53,7 +57,21 @@ public:
 		const int iColumns = (rWork.iWidth - WINDOW_BORDERS) / CHAR_WIDTH;
 		const int iLines = (rWork.iHeight - MAINMENU_HEIGHT - WINDOW_BORDERS) / LINE_HEIGHT;
 		this->View.SetScreenSize((iColumns < SCREEN_COLUMNS) ? iColumns : SCREEN_COLUMNS, (iLines < SCREEN_LINES) ? iLines : SCREEN_LINES);
-		const uint uResult = FindApplication(SHELL_NAME, sPath) ? this->View.Start(sPath, SHELL_ARGUMENTS) : (uint)PROCESS_FILE_ERROR;
+		const char *sCommand = GetArguments();
+		this->bCommand = sCommand[0] != '\0';
+		char *sArguments = (char *)malloc(strlen(sCommand) + sizeof(SHELL_ARGUMENTS) + sizeof(SHELL_COMMAND));
+		if(sArguments)
+		{
+			strcpy(sArguments, this->bCommand ? SHELL_COMMAND : SHELL_ARGUMENTS);
+			strcat(sArguments, sCommand);
+		}
+		if(this->bCommand)
+		{
+			this->SetText(sCommand);
+		}
+		const uint uResult = !sArguments ? (uint)PROCESS_NO_MEMORY : FindApplication(SHELL_NAME, sPath) ? this->View.Start(sPath, sArguments)
+			: (uint)PROCESS_FILE_ERROR;
+		free(sArguments);
 		if(uResult != PROCESS_EXITED)
 		{
 			MessageBox::Show(NULL, (uResult == PROCESS_NO_MEMORY) ? "There is not enough memory."
@@ -75,7 +93,7 @@ protected:
 
 	virtual bool OnKeyDown(const KEYPRESS *pKey)
 	{
-		if(pKey->uKey == KEY_RETURN && !this->View.IsRunning())
+		if((pKey->uKey == KEY_RETURN || this->bCommand) && !this->View.IsRunning())
 		{
 			this->Close();
 			return true;
@@ -106,7 +124,14 @@ private:
 
 	void OnEnded(Component *pSender)
 	{
-		if(this->View.Result() == PROCESS_EXITED)
+		if(this->bCommand)
+		{
+			//The shell exits with the code of what it ran.
+			char sText[64];
+			snprintf(sText, sizeof(sText), "Finished with code %d - press any key to close", this->View.ExitCode());
+			this->SetText((this->View.Result() == PROCESS_EXITED) ? sText : "Finished - press any key to close");
+		}
+		else if(this->View.Result() == PROCESS_EXITED)
 		{
 			this->Close(); //"Exit"
 		}
@@ -115,6 +140,7 @@ private:
 		}
 	}
 
+	bool bCommand;			//It was started to run one.
 	MainMenu Bar;
 	ConsoleView View;
 	MenuItem *pCopyItem;

@@ -23,12 +23,13 @@ private:
 	byte *GetBootFile(const List<ImageItem *> &Loaded);
 	void WriteVolume(ImageWriter *pWriter, uint uTableBytes);
 	void WriteBootRecord(ImageWriter *pWriter);
-	uint WritePathTable(byte *pOut, bool bBig);
+	uint WritePathTable(byte *pOut, bool bBig);	//Returns its size. With NULL, that is all it does.
 
 	ImageFiles *pFiles;
 	ImageItem *pBootFile;
 	byte *pEfi;
 	uint uEfiBytes;
+	uint uTableSectors;		//Of one of the two.
 	uint uEfiSector;		//After all files, it is not one of them.
 	uint uSectorCount;
 };

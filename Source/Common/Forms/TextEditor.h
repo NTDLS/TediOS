@@ -25,6 +25,11 @@
 
 #define TEXTEDITOR_TAB_SIZE		4
 
+//For SetMark(), at the left of a line.
+#define TEXTMARK_BOOKMARK		0x0001	//Blue.
+#define TEXTMARK_ERROR			0x0002	//Red.
+#define TEXTMARK_WARNING		0x0004	//Yellow.
+
 class TextEditor : public Control, public EditTarget {
 public:
 	TextEditor(void);
@@ -57,10 +62,10 @@ public:
 	void Delete(void);			//The selection, or the character after the cursor.
 	void InsertText(const char *sText);	//In place of the selection, as if it was pasted. Also when it is read-only.
 
-	//Finds the text after the selection, ignoring upper and lower case, and selects it. pWrapped: it started again at
-	//	the top.
-	bool Find(const char *sText, bool *pWrapped);
-	int ReplaceAll(const char *sFind, const char *sReplace);	//How many, one step to undo.
+	//Finds the text after the selection, or before it with FIND_UP, and selects it. pWrapped: it started again at the top, or at the end.
+	//	uFlags: FIND_* of TextDocument.h. Without them, upper and lower case are the same.
+	bool Find(const char *sText, bool *pWrapped, uint uFlags = 0);
+	int ReplaceAll(const char *sFind, const char *sReplace, uint uFlags = 0);	//How many, one step to undo.
 
 	//The user can select and copy, but not change the text. The application still can, with LoadText() and InsertText().
 	void SetReadOnly(bool bReadOnly) { this->bReadOnly = bReadOnly; }
@@ -69,6 +74,11 @@ public:
 	bool Overwrite(void) { return this->bOverwrite; }
 	void SetLineNumbers(bool bShow);
 	bool LineNumbers(void) { return this->bLineNumbers; }
+	//Marks at the left of the lines, like bookmarks and errors: TEXTMARK_*, several can be added together. They move with their lines.
+	void SetMarks(bool bShow);
+	void SetMark(int iLine, uint uMark);		//From 0.
+	uint Mark(int iLine) { return this->Doc.LineMark(iLine); }
+	void ClearMarks(uint uMarks);				//These, of all lines.
 	//One of System\Fonts. False if its characters do not all have the same width. NULL, as at first, is the font of the user if that one has
 	//	a fixed width, or else the one of the BIOS: see Painter::FixedFont().
 	bool SetFont(const Font *pFont);
@@ -94,6 +104,8 @@ protected:
 	//Draws a part of a line that is not selected, see SyntaxEditor. pText is what can be seen of it, with spaces for the tabs, and
 	//	iScreenColumn is where that starts in the line, with the tabs.
 	virtual void PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn);
+	//The start of the line that Enter makes. sText has *pLength characters, at first the indentation of the line before. For an editor of code.
+	virtual void IndentLine(char *sText, int *pLength, int iSize) { }
 	int CharWidth(void) { return this->iCharWidth; }
 	const Font *DrawFont(void) { return this->pDrawFont; }	//The one that the text has, NULL for the font of the BIOS.
 
@@ -148,6 +160,7 @@ private:
 	bool bReadOnly;
 	bool bOverwrite;
 	bool bLineNumbers;
+	bool bMarks;
 	bool bDragging;
 	EditMenu *pEditMenu;	//Made when it is needed.
 };

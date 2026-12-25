@@ -284,6 +284,12 @@ bool TextDocument::RawInsert(TEXTPOS At, const char *pText, int iLength, TEXTPOS
 	}
 
 	free(pTail);
+	if(At.iColumn == 0)
+	{
+		//The whole line moved down, with its mark.
+		this->pLines[At.iLine + iBreaks].uMark = this->pLines[At.iLine].uMark;
+		this->pLines[At.iLine].uMark = 0;
+	}
 	return bOK;
 }
 
@@ -308,6 +314,7 @@ void TextDocument::RawDelete(TEXTPOS Start, TEXTPOS End)
 		memcpy(pFirst->pText + Start.iColumn, pLast->pText + End.iColumn, iTail);
 		pFirst->iLength = Start.iColumn + iTail;
 	}
+	pFirst->uMark = (Start.iColumn == 0) ? pLast->uMark : pFirst->uMark;	//Whole lines went: what is left is the last one.
 
 	for(int iLine = Start.iLine + 1; iLine <= End.iLine; iLine++)
 	{
@@ -623,9 +630,27 @@ static bool SameText(const char *pA, const char *pB, int iLength)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool TextDocument::Find(const char *sText, TEXTPOS From, TEXTPOS *pStart, TEXTPOS *pEnd, bool *pWrapped)
+bool TextDocument::IsWordChar(char cChar)
+{
+	return (cChar >= 'a' && cChar <= 'z') || (cChar >= 'A' && cChar <= 'Z') || (cChar >= '0' && cChar <= '9') || cChar == '_'
+		|| (unsigned char)cChar >= 128;
+}
+
+bool TextDocument::Matches(int iLine, int iColumn, const char *sText, int iLength, uint uFlags)
+{
+	const TEXTLINE *pLine = &this->pLines[iLine];
+	const char *pText = pLine->pText + iColumn;
+	if((uFlags & FIND_CASE) ? strncmp(pText, sText, iLength) != 0 : !SameText(pText, sText, iLength))
+	{
+		return false;
+	}
+	return !(uFlags & FIND_WORD) || ((iColumn == 0 || !IsWordChar(pText[-1])) && (iColumn + iLength == pLine->iLength || !IsWordChar(pText[iLength])));
+}
+
+bool TextDocument::Find(const char *sText, TEXTPOS From, TEXTPOS *pStart, TEXTPOS *pEnd, bool *pWrapped, uint uFlags)
 {
 	const int iFind = strlen(sText);
+	const bool bUp = (uFlags & FIND_UP) != 0;
 	*pWrapped = false;
 	if(iFind == 0)
 	{
@@ -633,23 +658,31 @@ bool TextDocument::Find(const char *sText, TEXTPOS From, TEXTPOS *pStart, TEXTPO
 	}
 
 	From = this->Clamp(From);
-	//Every line once, and the first line a second time for the part before From.
+	//Every line once, and the first line a second time for the part at the other side of From.
 	for(int iStep = 0; iStep <= this->iLineCount; iStep++)
 	{
-		const int iLine = (From.iLine + iStep) % this->iLineCount;
-		const TEXTLINE *pLine = &this->pLines[iLine];
-		const int iFirst = (iStep == 0) ? From.iColumn : 0;
-		const int iLast = (iStep == this->iLineCount) ? From.iColumn - 1 : pLine->iLength - iFind; //The last start.
-
-		for(int iColumn = iFirst; iColumn <= iLast && iColumn + iFind <= pLine->iLength; iColumn++)
+		const int iLine = (From.iLine + (bUp ? this->iLineCount - iStep : iStep)) % this->iLineCount;
+		const int iEnd = this->pLines[iLine].iLength - iFind;	//The last place where it fits.
+		int iFirst = 0;
+		int iLast = iEnd;
+		if(iStep == 0 || iStep == this->iLineCount)
 		{
-			if(SameText(pLine->pText + iColumn, sText, iFind))
+			const bool bBefore = bUp == (iStep == 0);
+			const int iSplit = bUp ? From.iColumn - iFind + 1 : From.iColumn;
+			iFirst = bBefore ? 0 : (iSplit > 0) ? iSplit : 0;
+			iLast = (bBefore && iSplit - 1 < iEnd) ? iSplit - 1 : iEnd;
+		}
+
+		for(int iCount = 0; iCount <= iLast - iFirst; iCount++)
+		{
+			const int iColumn = bUp ? iLast - iCount : iFirst + iCount;
+			if(this->Matches(iLine, iColumn, sText, iFind, uFlags))
 			{
 				pStart->iLine = iLine;
 				pStart->iColumn = iColumn;
 				pEnd->iLine = iLine;
 				pEnd->iColumn = iColumn + iFind;
-				*pWrapped = (iStep > 0 && iLine <= From.iLine);
+				*pWrapped = iStep > 0 && (bUp ? iLine >= From.iLine : iLine <= From.iLine);
 				return true;
 			}
 		}

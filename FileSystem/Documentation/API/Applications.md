@@ -58,7 +58,7 @@ The arguments can have any length up to `PROCESS_MAX_ARGUMENTS`, 1 MB with the 0
 |---|---|
 | `RunApplication(sPath, sArguments, &iExitCode, uInputId)` | Runs it on the console of this process, and returns when it has ended, with a [result](#processresult). The exit code can be left out, and the input: then it has that of this process |
 | `StartApplication(sPath, sArguments, &uId)` | Starts it at the same time, on a console of its own. `PROCESS_EXITED` means that it started |
-| `WaitProcess(uId, uTimeout, &iExitCode)` | Waits until it has ended. `PROCESS_RUNNING` if the time was up, or after Ctrl+C |
+| `WaitProcess(uId, uTimeout, &iExitCode)` | Waits until it has ended. `&iExitCode` can be `NULL`. `PROCESS_RUNNING` if the time was up, or after Ctrl+C |
 | `KillProcess(uId)` | Terminates it, and the applications that it runs |
 | `ShowProcess(uId)` | Brings its console to the front. Alt+F1 goes back to the shell |
 | `ListProcesses(pOut, uMaxCount)` | All running processes, as `PROCESSINFO`. Returns how many there are, also those that did not fit |
@@ -193,7 +193,7 @@ if(Input.Create() && Process.StartWithInput(sPath, "", Input.Id()) == PROCESS_EX
 | `FindApplication(sName, sOut)` | Finds an application like the shell: a path, or a name in the current directory and in the `PATH`. Adds `.BXE`. `x86_64-elf-ld.exe` finds `ld`, see [Batch files](../Guide/BatchFiles.md#different-from-windows) |
 | `FindBatchFile(sName, sOut)` | The same for a [batch file](../Guide/BatchFiles.md). Only the shell can run it |
 | `FindInstalledApplication(sName, sOut)` | The same, and then next to this application: for one that comes with TediOS |
-| `FindSystemFile(sName, sOut)` | A file or directory that comes with TediOS, like `System\Icons`: on the disk of this application, or else on `C:`, the CD or `X:` |
+| `FindSystemFile(sName, sOut)` | A file or directory that comes with TediOS, like `System\Icons`: on the disk of this application, next to one of the directories that it is in, or else on `C:`, the CD or `X:` |
 
 `sOut` needs room for `APPLICATION_MAX_PATH` (512) characters. `APPLICATION_EXTENSION` is `".BXE"`.
 

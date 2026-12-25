@@ -1,0 +1,32 @@
+{
+  "title": "Library",
+  "order": 4,
+  "description": "Functions for other applications, a .bxl that is loaded when they start. C++.",
+  "name": "$name$",
+  "output": "Bin/$name$.bxl",
+  "intermediate": "Obj",
+  "headers": [
+    "Include"
+  ],
+  "compiler": {
+    "standard": "gnu++17"
+  },
+  "layout": [
+    {
+      "folder": "Source Files",
+      "files": [
+        "Source/$name$.cpp"
+      ]
+    },
+    {
+      "folder": "Header Files",
+      "files": [
+        "Include/$name$.h"
+      ]
+    },
+    {
+      "folder": "Other Files",
+      "files": []
+    }
+  ]
+}

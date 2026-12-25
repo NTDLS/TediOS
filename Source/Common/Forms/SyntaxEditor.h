@@ -25,9 +25,9 @@ public:
 protected:
 	virtual void PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn);
 
-private:
-	const byte *Highlight(int iLine);	//SYNTAX_* of each byte of the line, NULL without a highlighter or memory.
+	const byte *Highlight(int iLine);	//SYNTAX_* of each byte of the line, until the next call. NULL without a highlighter or memory.
 
+private:
 	Highlighter *pHighlighter;
 	int *pStates;						//What the highlighter gave for the line before each line.
 	int iStates;						//How many of them are right.

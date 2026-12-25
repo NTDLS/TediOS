@@ -109,7 +109,7 @@ A shortcut can be `Ctrl+`, `Alt+` and `Shift+` with a letter, `F1` to `F12`, an 
 | `Close()` | Closes it. For a submenu: the whole menu that it is part of |
 | `IsOpen()` | It is displayed now |
 | `CloseAll()` | Static: closes the menu that is open, if any |
-| `HandleShortcut(pKey)` | Chooses the item with this shortcut, `false` if there is none. `MainMenu` calls it. Call it yourself from `OnKeyDown()` to give a context menu working shortcuts |
+| `HandleShortcut(pKey)` | Chooses the item with this shortcut, also in a submenu, `false` if there is none. `MainMenu` calls it. Call it yourself from `OnKeyDown()` to give a context menu working shortcuts |
 | `WasJustClosed()` | The click that is being handled now closed this menu. A button that opens a menu uses it to not open it again |
 | `Opening` | Event: before it is displayed, and before a shortcut looks for its item. The time to enable, disable or check items |
 

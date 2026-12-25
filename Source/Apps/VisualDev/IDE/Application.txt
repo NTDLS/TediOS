@@ -1,0 +1,7 @@
+# See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+output Apps\VisualDev\IDE
+
+# What the compiler side also uses.
+sources ..\Project
+source ..\..\ApplicationBuilder\Source\Files.cpp
+source ..\..\ApplicationBuilder\Source\Strings.cpp

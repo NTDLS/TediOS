@@ -17,6 +17,10 @@ associations:
   - extensions: [md]
     applications: [MarkDown, Notepad]
 
+  # Projects and source, for Visual Dev
+  - extensions: [vdproj, c, cc, cpp, cxx, h, hh, hpp, inl, asm, s]
+    applications: [VisualDev, Notepad]
+
   # Text files
   - extensions: [txt, log, ini, csv, json, yaml, xml, sh, lnk]
     applications: [Notepad]

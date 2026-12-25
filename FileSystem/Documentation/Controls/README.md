@@ -25,6 +25,7 @@ Start with [Control](Control.md): what is there works on every other control.
 | [TreeView](TreeView.md) | Items in a tree |
 | [Menus](Menu.md) | `MainMenu`, the menu bar; `ContextMenu`, a menu that pops up; `MenuItem` |
 | [StatusBar](StatusBar.md) | The line at the bottom of a form |
+| [ToolBar](ToolBar.md) | Buttons with small pictures, under the menu bar |
 | [TabStrip](TabStrip.md) | A row of tabs, one of them selected |
 | [Splitter](Splitter.md) | A bar between two controls, to give one of them more room |
 | [Panel](Panel.md) | Holds other controls, with or without a border |
@@ -38,7 +39,7 @@ Start with [Control](Control.md): what is there works on every other control.
 
 Forms that are ready to use, like message boxes and the dialogs to open and save a file, are in [Dialogs](../Forms/Dialogs.md).
 
-`formtest` displays nearly all of these at work, `taskman` has a `ListView` and `LineChart`s, and `sqlstudio` has `DataGrid`s, a `SyntaxEditor`, `TabStrip`s and `Splitter`s. The source
+`formtest` displays nearly all of these at work, `taskman` has a `ListView` and `LineChart`s, `sqlstudio` has `DataGrid`s, a `SyntaxEditor`, `TabStrip`s and `Splitter`s, and `visualdev` a `ToolBar`. The source
 of `formtest`, `Source\Apps\FormTest`, is the largest example.
 
 ## Which ones can have the focus

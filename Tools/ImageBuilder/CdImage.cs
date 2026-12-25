@@ -20,12 +20,11 @@ namespace ImageBuilder
         private const int BootRecordSector = 17;
         private const int EndSector = 18;
         private const int CatalogSector = 19;
-        private const int LittleTableSector = 20;
-        private const int BigTableSector = 21;
-        private const int FirstFreeSector = 22;
+        private const int LittleTableSector = 20;       //The other table comes after it, and then the directories.
 
         private readonly ImageFiles _files;
         private readonly ImageFile _bootFile;
+        private readonly int _bigTableSector;
         private readonly byte[] _efi;
         private readonly int _efiSector;                //After all files, it is not one of them.
         private readonly int _sectorCount;
@@ -56,6 +55,7 @@ namespace ImageBuilder
             _bootFile = files.GetFile(BootFilePath);
             ImageFile[] loaded = [files.GetFile(ImageFiles.KernelPath), .. ImageFiles.BootFilePaths.Select(files.GetFile)];
             _efi = FatImage.CreateForCd(files.GetFile(EfiLoaderPath).Data, loaded);
+            _bigTableSector = LittleTableSector + GetSectorCount(GetPathTable(false).Count);
             _efiSector = PlaceFiles();
             _sectorCount = _efiSector + GetSectorCount(_efi.Length);
             _image = new byte[_sectorCount * SectorSize];
@@ -65,7 +65,7 @@ namespace ImageBuilder
         /// <summary>Gives every directory and then every file its sectors. Returns the next free one.</summary>
         private int PlaceFiles()
         {
-            int next = FirstFreeSector;
+            int next = _bigTableSector + (_bigTableSector - LittleTableSector);
             foreach (var directory in _files.Directories)
             {
                 //What is in it does not matter yet, only how large it is.
@@ -97,8 +97,16 @@ namespace ImageBuilder
         /// <summary>The list of all directories, once in each byte order. Returns the size of one.</summary>
         private int WritePathTables()
         {
-            var little = new List<byte>();
-            var big = new List<byte>();
+            var little = GetPathTable(false);
+            little.CopyTo(_image, LittleTableSector * SectorSize);
+            GetPathTable(true).CopyTo(_image, _bigTableSector * SectorSize);
+            return little.Count;
+        }
+
+        /// <summary>Its size does not depend on where the directories are.</summary>
+        private List<byte> GetPathTable(bool bigEndian)
+        {
+            var table = new List<byte>();
             byte[] sector = new byte[4];
             byte[] parent = new byte[2];
             foreach (var directory in _files.Directories)
@@ -107,21 +115,19 @@ namespace ImageBuilder
                 byte[] name = directory.Parent == null ? [0] : Encoding.ASCII.GetBytes(directory.DisplayName);
                 byte[] padding = name.Length % 2 != 0 ? [0] : [];
 
-                BinaryPrimitives.WriteInt32LittleEndian(sector, directory.Start);
-                BinaryPrimitives.WriteInt16LittleEndian(parent, parentNumber);
-                little.AddRange([(byte)name.Length, 0, .. sector, .. parent, .. name, .. padding]);
-
-                BinaryPrimitives.WriteInt32BigEndian(sector, directory.Start);
-                BinaryPrimitives.WriteInt16BigEndian(parent, parentNumber);
-                big.AddRange([(byte)name.Length, 0, .. sector, .. parent, .. name, .. padding]);
+                if (bigEndian)
+                {
+                    BinaryPrimitives.WriteInt32BigEndian(sector, directory.Start);
+                    BinaryPrimitives.WriteInt16BigEndian(parent, parentNumber);
+                }
+                else
+                {
+                    BinaryPrimitives.WriteInt32LittleEndian(sector, directory.Start);
+                    BinaryPrimitives.WriteInt16LittleEndian(parent, parentNumber);
+                }
+                table.AddRange([(byte)name.Length, 0, .. sector, .. parent, .. name, .. padding]);
             }
-            if (little.Count > SectorSize)
-            {
-                throw new ImageException("There are too many directories.");
-            }
-            little.CopyTo(_image, LittleTableSector * SectorSize);
-            big.CopyTo(_image, BigTableSector * SectorSize);
-            return little.Count;
+            return table;
         }
 
         /// <summary>The primary volume descriptor, and the end of the descriptors.</summary>
@@ -137,7 +143,7 @@ namespace ImageBuilder
             WriteBoth16(volume[128..], SectorSize);
             WriteBoth32(volume[132..], tableSize);
             BinaryPrimitives.WriteInt32LittleEndian(volume[140..], LittleTableSector);
-            BinaryPrimitives.WriteInt32BigEndian(volume[148..], BigTableSector);
+            BinaryPrimitives.WriteInt32BigEndian(volume[148..], _bigTableSector);
             GetRecord([0], _files.Root.Start, _files.Root.Size, true).CopyTo(volume[156..]);
             WriteText(volume[190..], "", 623);                  //Publisher, copyright and so on.
             for (int date = 0; date < 4; date++)

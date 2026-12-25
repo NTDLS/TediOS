@@ -1,0 +1,26 @@
+{
+  "title": "Empty project",
+  "order": 5,
+  "description": "No files.",
+  "name": "$name$",
+  "output": "Bin/$name$.bxe",
+  "intermediate": "Obj",
+  "headers": [],
+  "compiler": {
+    "standard": "gnu++17"
+  },
+  "layout": [
+    {
+      "folder": "Source Files",
+      "files": []
+    },
+    {
+      "folder": "Header Files",
+      "files": []
+    },
+    {
+      "folder": "Other Files",
+      "files": []
+    }
+  ]
+}

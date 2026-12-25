@@ -76,7 +76,7 @@ void ObjectState::Remove(const Job *pJob)
 	Files::Delete(pJob->Output);
 }
 
-void ObjectState::Save(const Job *pJob)
+void ObjectState::Save(const Job *pJob, bool bSavedBefore)
 {
 	String Text = pJob->CommandLine() + "\r\n";
 	const List<String> Paths = ReadList(pJob);
@@ -84,7 +84,7 @@ void ObjectState::Save(const Job *pJob)
 	{
 		ui64 uTime;
 		const String FileStamp = Stamp(Paths[uPath], &uTime);
-		if(FileStamp.IsEmpty() || uTime >= pJob->uStartTime)
+		if(FileStamp.IsEmpty() || uTime > pJob->uStartTime || (uTime == pJob->uStartTime && !bSavedBefore))
 		{
 			return; //Changed while it was compiled. Without a .state, it is compiled again next time.
 		}
@@ -94,13 +94,13 @@ void ObjectState::Save(const Job *pJob)
 }
 
 //The compiler writes it for a makefile: "object: source header header", on several lines that end with \. A space in a name has a \ before
-//	it, and a $ is $$.
+//	it, and a $ is $$. nasm has a space before the ":".
 List<String> ObjectState::ReadList(const Job *pJob)
 {
 	List<String> Paths;
 	const String Text = Files::ReadText(ListPath(pJob->Output));
 	const char *sNext = Text.Text();
-	bool bFirst = true;
+	bool bObject = true;
 	for(;;)
 	{
 		while((*sNext && IsWhiteSpace(*sNext)) || (*sNext == '\\' && (sNext[1] == '\n' || sNext[1] == '\r')))
@@ -120,11 +120,11 @@ List<String> ObjectState::ReadList(const Job *pJob)
 			}
 			Name += *sNext++;
 		}
-		if(!bFirst) //The object.
+		if(!bObject)
 		{
 			Paths.Add(Files::Combine(pJob->Directory, Name));
 		}
-		bFirst = false;
+		bObject = bObject && Name.Text()[Name.Length() - 1] != ':';
 	}
 }
 

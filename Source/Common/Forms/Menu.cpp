@@ -409,7 +409,8 @@ void MenuItem::ShortcutText(char *sOut)
 		{ KEY_F7, "F7" }, { KEY_F8, "F8" }, { KEY_F9, "F9" }, { KEY_F10, "F10" }, { KEY_F11, "F11" }, { KEY_F12, "F12" },
 		{ KEY_ARROWLEFT, "Left" }, { KEY_ARROWRIGHT, "Right" }, { KEY_ARROWUP, "Up" }, { KEY_ARROWDOWN, "Down" },
 		{ KEY_HOME, "Home" }, { KEY_END, "End" }, { KEY_PAGEUP, "PgUp" }, { KEY_PAGEDOWN, "PgDn" },
-		{ KEY_DELETE, "Del" }, { KEY_INSERT, "Ins" }, { KEY_SPACE, "Space" }, { KEY_RETURN, "Enter" }
+		{ KEY_DELETE, "Del" }, { KEY_INSERT, "Ins" }, { KEY_SPACE, "Space" }, { KEY_RETURN, "Enter" },
+		{ KEY_BREAK, "Break" }, { KEY_BRACKET_RIGHT, "]" }, { KEY_0, "0" }, { KEY_2, "2" }
 	};
 	for(uint uName = 0; uName < sizeof(gNames) / sizeof(gNames[0]); uName++)
 	{
@@ -693,6 +694,10 @@ bool ContextMenu::HandleShortcut(const KEYPRESS *pKey)
 	bool bAny = false;
 	for(MenuItem *pItem = this->pFirst; pItem && !bAny; pItem = pItem->pNext)
 	{
+		if(pItem->pSubMenu && pItem->pSubMenu->HandleShortcut(pKey))
+		{
+			return true;
+		}
 		bAny = pItem->IsShortcut(pKey);
 	}
 	if(!bAny)

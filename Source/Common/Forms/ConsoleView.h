@@ -41,6 +41,7 @@ public:
 
 	bool IsRunning(void) { return this->Info.uResult == PROCESS_RUNNING; }
 	uint Result(void) { return this->Info.uResult; }	//How it ended: PROCESSRESULT.
+	int ExitCode(void) { return this->Info.iExitCode; }	//After PROCESS_EXITED.
 
 	virtual bool CanCut(void) { return false; }
 	virtual bool CanCopy(void);

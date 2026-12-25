@@ -29,7 +29,11 @@ IF NOT EXIST "%FILES%\KERNEL.BIN" (
 	GOTO Failed
 )
 FOR /D %%A IN (..\Source\Apps\*) DO (
-	IF /I NOT "%%~nxA"=="Kernel" IF EXIST "%%A\Build.bat" CALL :CheckApplication "%%A" || GOTO Failed
+	IF /I NOT "%%~nxA"=="Kernel" IF /I NOT "%%~nxA"=="VisualDev" IF EXIST "%%A\Build.bat" CALL :CheckApplication "%%A" || GOTO Failed
+)
+REM Visual Dev is made of several.
+FOR /D %%A IN (..\Source\Apps\VisualDev\*) DO (
+	IF EXIST "%%A\Build.bat" CALL :CheckApplication "%%A" || GOTO Failed
 )
 
 REM Temp\CD has the files that only the CD needs: its boot loaders.
@@ -68,10 +72,13 @@ Echo *** BUILD FAILED ***
 EXIT /B 1
 
 REM ----------------------------------------------------------------------------------------------------------------------
-REM Fails if the application in that directory of Source\Apps is not there. It is in Apps, or where "output" in its Application.txt says.
+REM Fails if the application in that directory of Source\Apps is not there. It has the name that Build.bat gives it, the word after "%~dp0". It is in
+REM Apps, or where "output" in its Application.txt says.
 :CheckApplication
 SET OUTPUT=Apps
+SET NAME=
+FOR /F "usebackq tokens=1,4" %%B IN ("%~1\Build.bat") DO IF /I "%%B"=="CALL" SET NAME=%%C
 IF EXIST "%~1\Application.txt" FOR /F "usebackq tokens=1,2" %%B IN ("%~1\Application.txt") DO IF "%%B"=="output" SET OUTPUT=%%C
-IF EXIST "%FILES%\%OUTPUT%\%~nx1.BXE" EXIT /B 0
-Echo %~nx1 has not been built yet.
+IF EXIST "%FILES%\%OUTPUT%\%NAME%.BXE" EXIT /B 0
+Echo %NAME% has not been built yet.
 EXIT /B 1

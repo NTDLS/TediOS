@@ -16,7 +16,10 @@ public:
 	ObjectState(void) : Paths(true) { }
 	bool IsCurrent(const Job *pJob);			//The same command made the object from the same files.
 	static void Remove(const Job *pJob);		//Before compiling: what is there is not used again, also if the build is stopped.
-	static void Save(const Job *pJob);			//After compiling.
+	//After compiling. A file that was changed in the second in which the job started can have been read before or after that: normally the object is then
+	//	compiled again the next time. bSavedBefore: it was before, like when an editor saves and then builds.
+	static void Save(const Job *pJob, bool bSavedBefore);
+	static void Save(const Job *pJob) { Save(pJob, false); }
 	static String ListPath(const String &Object);	//The file in which the compiler lists the files that it used, with -MMD.
 
 private:
