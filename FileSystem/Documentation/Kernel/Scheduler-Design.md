@@ -101,8 +101,13 @@ too, with `fxsave`, and processes may use it.
 
 ## Time
 
-The timer interrupts every millisecond. `GetTickCount()` comes from the time stamp counter of the CPU, measured against the timer at the start: Hyper-V
+The timer interrupts every millisecond. `GetTickCount()` comes from the time stamp counter of the CPU: Hyper-V
 leaves out most interrupts while the CPU halts, so a clock that counted them ran ten times too slow. Counting is only for a CPU without that counter.
+
+A virtual machine says how fast that counter is: Hyper-V in a register, VirtualBox, KVM and VMware with `cpuid`. Otherwise it comes from the loader for UEFI, or `Timer_Install()` measures it with the timer
+chip. A virtual machine on a busy PC can stand still for some milliseconds meanwhile, and then the counter seems to be faster than it is: that once made every second three seconds long. So it measures
+12 times for 4 ms, and takes those that agree.
+The log has the result: `Timer: the time stamp counter has 3187200 counts in a millisecond`.
 
 How long a thread ran is counted in microseconds, with `GetMicroseconds()`, which reads the same counter without rounding to milliseconds. A thread that
 waits for other threads, like the workers of a game, runs for a fraction of a millisecond at a time: with whole milliseconds such slices were counted

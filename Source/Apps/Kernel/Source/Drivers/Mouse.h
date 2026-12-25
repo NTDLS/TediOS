@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/SysCall.H"
+#include "../Core/Startup.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -43,9 +44,10 @@ public:
 	//From a mouse that knows where it is, like the one of Hyper-V.
 	//	bOnly: it never sends movements, so they are made of its positions while it is captured.
 	void HandlePosition(uint uX, uint uY, byte uButtons, int iWheel, bool bOnly = false);
-	void FollowHost(void);						//Goes to VirtualMouse::GetPosition(). The buttons stay as they are. With gInputLock.
+	void FollowHost(void);						//Goes to MOUSEHOST::GetPosition(). The buttons stay as they are. With gInputLock.
 	void HandleMovement(int iMoveX, int iMoveY, byte uButtons, int iWheel);	//From a mouse that does not. Down is positive.
 	bool HasPS2(void) { return this->uPacketSize != 0; }
+	static void FindHost(BootStatusMsg bootStatusMsg);	//Starts the driver for the pointer of a virtual machine, if there is one. Then it can call FollowHost().
 	bool Arrived(void);							//One was plugged in. Returns true if there was none before.
 
 private:

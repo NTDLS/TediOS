@@ -167,8 +167,9 @@ static int Volume(const char *sArguments)
 	Sound::GetState(&State);
 	if(!NextArgument(&sArguments, sValue, sizeof(sValue)))
 	{
-		printf("\nThe volume is %u%s. %s\n", State.uVolume, State.bMuted ? ", and the sound is off" : "",
-			State.uListener ? "The sound goes to somebody." : "Nobody can hear anything now.");
+		printf("\nThe volume is %u%s. ", State.uVolume, State.bMuted ? ", and the sound is off" : "");
+		printf(State.sCard[0] ? "The sound card is %s." : "There is no sound card%s.", State.sCard);
+		printf("%s\n", State.uListener ? " Another application gets the sound, like rdpserv." : "");
 		return 0;
 	}
 	if(strcmpi(sValue, "mute") == 0 || strcmpi(sValue, "on") == 0)
@@ -214,7 +215,7 @@ static int Record(const char *sArguments)
 		printf("\n%s: %s\n", sName, FileSystem::LastErrorText());
 		return 1;
 	}
-	if(!Sound::Listen())
+	if(!Sound::Listen(false))
 	{
 		printf("\nAnother application has the sound, like rdpserv.\n");
 		return 1;

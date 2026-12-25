@@ -22,15 +22,36 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/STDLib.H"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
-#include "../Core/Paging.H"
-#include "../Drivers/PCI.h"
-#include "../Drivers/SerialPort.h"
-#include "../Drivers/Timer.H"
+#include "../Common/Intel.h"
 
-#include "Intel.h"
-#include "NetDevice.h"
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The same as in gVersions, which says what they are.
+static const DRIVERNOTE gNote DRIVER_NOTE = { DRIVER_HEADER, "Intel I217 to I219", DRIVERKIND_NETWORK, {
+	{ DRIVERBUS_PCI, { 0x8086, 0x153A } }, { DRIVERBUS_PCI, { 0x8086, 0x153B } }, { DRIVERBUS_PCI, { 0x8086, 0x155A } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x1559 } }, { DRIVERBUS_PCI, { 0x8086, 0x15A0 } }, { DRIVERBUS_PCI, { 0x8086, 0x15A1 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x15A2 } }, { DRIVERBUS_PCI, { 0x8086, 0x15A3 } }, { DRIVERBUS_PCI, { 0x8086, 0x156F } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x1570 } }, { DRIVERBUS_PCI, { 0x8086, 0x15B7 } }, { DRIVERBUS_PCI, { 0x8086, 0x15B8 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x15B9 } }, { DRIVERBUS_PCI, { 0x8086, 0x15D7 } }, { DRIVERBUS_PCI, { 0x8086, 0x15D8 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x15E3 } }, { DRIVERBUS_PCI, { 0x8086, 0x15D6 } }, { DRIVERBUS_PCI, { 0x8086, 0x0D53 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x0D55 } }, { DRIVERBUS_PCI, { 0x8086, 0x15BD } }, { DRIVERBUS_PCI, { 0x8086, 0x15BE } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x15BB } }, { DRIVERBUS_PCI, { 0x8086, 0x15BC } }, { DRIVERBUS_PCI, { 0x8086, 0x15DF } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x15E0 } }, { DRIVERBUS_PCI, { 0x8086, 0x15E1 } }, { DRIVERBUS_PCI, { 0x8086, 0x15E2 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x0D4E } }, { DRIVERBUS_PCI, { 0x8086, 0x0D4F } }, { DRIVERBUS_PCI, { 0x8086, 0x0D4C } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x0D4D } }, { DRIVERBUS_PCI, { 0x8086, 0x15FB } }, { DRIVERBUS_PCI, { 0x8086, 0x15FC } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x15F9 } }, { DRIVERBUS_PCI, { 0x8086, 0x15FA } }, { DRIVERBUS_PCI, { 0x8086, 0x15F4 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x15F5 } }, { DRIVERBUS_PCI, { 0x8086, 0x1A1E } }, { DRIVERBUS_PCI, { 0x8086, 0x1A1F } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x1A1C } }, { DRIVERBUS_PCI, { 0x8086, 0x1A1D } }, { DRIVERBUS_PCI, { 0x8086, 0x550C } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x550D } }, { DRIVERBUS_PCI, { 0x8086, 0x0DC7 } }, { DRIVERBUS_PCI, { 0x8086, 0x0DC8 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x0DC5 } }, { DRIVERBUS_PCI, { 0x8086, 0x0DC6 } }, { DRIVERBUS_PCI, { 0x8086, 0x550A } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x550B } }, { DRIVERBUS_PCI, { 0x8086, 0x550E } }, { DRIVERBUS_PCI, { 0x8086, 0x550F } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x5510 } }, { DRIVERBUS_PCI, { 0x8086, 0x5511 } }, { DRIVERBUS_PCI, { 0x8086, 0x57A0 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x57A1 } }, { DRIVERBUS_PCI, { 0x8086, 0x57B3 } }, { DRIVERBUS_PCI, { 0x8086, 0x57B4 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x57B5 } }, { DRIVERBUS_PCI, { 0x8086, 0x57B6 } }, { DRIVERBUS_PCI, { 0x8086, 0x57B7 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x57B8 } }, { DRIVERBUS_PCI, { 0x8086, 0x57B9 } }, { DRIVERBUS_PCI, { 0x8086, 0x57BA } }
+}};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -952,24 +973,21 @@ static void I217DisableInterrupts(uint uQueue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool I217_Probe(NETDEVICE *pDevice)
+bool StartDriver(DRIVERSTART *pStart)
 {
-	ushort uIds[VERSIONS + 1];
-	for(uint uVersion = 0; uVersion < VERSIONS; uVersion++)
-	{
-		uIds[uVersion] = gVersions[uVersion].uDeviceId;
-	}
-	uIds[VERSIONS] = 0;
-	if(!PCI::Find(0x8086, uIds, &gPci))
-	{
-		return false;
-	}
+	NETDEVICE *pDevice = pStart->pNetwork;
+	memcpy(&gPci, pStart->pPci, sizeof(gPci));
+	gVersion = NULL;
 	for(uint uVersion = 0; uVersion < VERSIONS; uVersion++)
 	{
 		if(gVersions[uVersion].uDeviceId == gPci.uDeviceId)
 		{
 			gVersion = &gVersions[uVersion];
 		}
+	}
+	if(!gVersion)
+	{
+		return false;
 	}
 	if(!gCard.Map(&gPci, (gVersion->uFamily >= FAMILY_SPT) ? gPagesI219 : gPages))
 	{

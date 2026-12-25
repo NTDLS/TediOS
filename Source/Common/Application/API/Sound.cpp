@@ -120,14 +120,14 @@ void Sound::GetState(SYSSOUNDSTATE *pOut)
 	SysCall(SYS_SOUND_GETSTATE, (uintptr_t)pOut);
 }
 
-bool Sound::Listen(void)
+bool Sound::Listen(bool bAlone)
 {
-	return SysCall(SYS_SOUND_LISTEN, true) != 0;
+	return SysCall(SYS_SOUND_LISTEN, bAlone ? SOUNDLISTEN_ALONE : SOUNDLISTEN_TOO) != 0;
 }
 
 void Sound::StopListening(void)
 {
-	SysCall(SYS_SOUND_LISTEN, false);
+	SysCall(SYS_SOUND_LISTEN, SOUNDLISTEN_STOP);
 }
 
 uint Sound::Read(short *pOut, uint uFrames)

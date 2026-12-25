@@ -80,6 +80,7 @@ These are made for the right side of a pipe:
 | `switch <id>` | Displays that console. Alt+F1 comes back to the shell |
 | `ps` | Displays the processes: the id, the one that started it, the CPU, threads, CPU time and memory |
 | `libs` | Displays the [libraries](../Kernel/Libraries.md) in memory: how many processes use each, and what they share |
+| `drivers` | Displays the [drivers](../Kernel/Drivers.md) in `System\Drivers`, and which of them are used |
 | `kill <id>` | Terminates a process, and those that it runs |
 | `wait <id>` | Waits until it has ended. Ctrl+C stops waiting |
 

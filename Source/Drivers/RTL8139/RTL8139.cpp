@@ -10,16 +10,13 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/STDLib.H"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
-#include "../Core/MemoryManager.h"
-#include "../Core/Paging.H"
-#include "../Core/Ports.h"
-#include "../Drivers/PCI.h"
-#include "../Drivers/SerialPort.h"
-#include "../Drivers/Timer.H"
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "NetDevice.h"
+static const DRIVERNOTE gNote DRIVER_NOTE = { DRIVER_HEADER, "Realtek 8139", DRIVERKIND_NETWORK, {
+	{ DRIVERBUS_PCI, { 0x10EC, 0x8139 } }
+}};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -58,7 +55,6 @@ static uint gRxOffset;
 static uint gTxNext;
 static bool gTxUsed[TX_BUFFERS];
 
-static const ushort gDeviceIds[] = { 0x8139, 0 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -151,14 +147,16 @@ static void RTL8139DisableInterrupts(uint uQueue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool RTL8139_Probe(NETDEVICE *pDevice)
+bool StartDriver(DRIVERSTART *pStart)
 {
-	PCIDEVICE Pci;
-	if(!PCI::Find(0x10EC, gDeviceIds, &Pci) || !(gBase = PCI::IOBase(&Pci)))
+	NETDEVICE *pDevice = pStart->pNetwork;
+	const PCIDEVICE *pPci = pStart->pPci;
+	gBase = PCI::IOBase(pPci);
+	if(!gBase)
 	{
 		return false;
 	}
-	PCI::Enable(&Pci, PCI_COMMAND_IO | PCI_COMMAND_BUSMASTER);
+	PCI::Enable(pPci, PCI_COMMAND_IO | PCI_COMMAND_BUSMASTER);
 
 	outportb(RTL_CONFIG1, 0);	//Power on.
 	outportb(RTL_CR, CR_RESET);
@@ -189,7 +187,7 @@ bool RTL8139_Probe(NETDEVICE *pDevice)
 
 	pDevice->sName = "Realtek 8139";
 	pDevice->uIOBase = gBase;
-	pDevice->uIrq = PCI::Irq(&Pci);
+	pDevice->uIrq = PCI::Irq(pPci);
 	pDevice->EnableInterrupts = RTL8139EnableInterrupts;
 	pDevice->DisableInterrupts = RTL8139DisableInterrupts;
 	pDevice->Acknowledge = RTL8139Acknowledge;

@@ -25,16 +25,19 @@ Tools                            The tools for Windows, in C#
 | Directory | What is in it |
 |---|---|
 | `Core` | The processor, memory, applications, threads, system calls, the start |
-| `Drivers` | The screen, keyboard, mouse, timer, serial ports, disks |
+| `Drivers` | Those that are always needed: the screen, keyboard, mouse, timer, serial ports, disks |
 | `FileSystems` | The [Simple File System](../Kernel/SFS-Format.md), the one of CDs, open files, and `Drives`: the [disks that a process provides](../API/DriveServer.md) |
-| `HyperV` | The disks, keyboard, mouse, network adapter, heartbeat and shutdown of [Hyper-V](../Kernel/HyperV.md) |
-| `VirtualBox` | The [mouse integration](../Kernel/VirtualBox.md) of VirtualBox |
-| `Network` | Network cards and TCP/IP |
+| `HyperV` | The disks, keyboard, mouse, heartbeat and shutdown of [Hyper-V](../Kernel/HyperV.md) |
+| `Network` | TCP/IP, and what the driver of a network card has to have |
 | `USB` | [USB](../Kernel/USB.md): controllers, hubs, keyboards, mice and disks |
 | `Desktop` | Desktops: the forms of several applications on one screen. `RemoteScreen`: the screen for `rdpserv` |
-| `Sound` | `Mixer`: adds up what the applications play |
+| `Sound` | `Mixer`: adds up what the applications play. `SoundCard`: brings it to the sound card |
 
 See [Kernel](../Kernel/README.md).
+
+## Source\Drivers
+
+A directory for each [driver](../Kernel/Drivers.md) that the kernel loads from `System\Drivers`, for network cards, sound cards and VirtualBox. `Common` has what several of them use.
 
 ## Source\Apps
 

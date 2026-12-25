@@ -38,7 +38,7 @@ typedef struct _tag_Copied_Directory {
 
 class SourcesFile {
 public:
-	//sBase: Source\Common or Source\Apps, where the compiler runs. sName: the name of the directory of the library or application in it.
+	//Base: Source\Common, Source\Drivers or Source\Apps, where the compiler runs. Name: of the directory of the library, driver or application in it.
 	SourcesFile(const String &Base, const String &Name, const char *sFileName);
 
 	List<SOURCEPATH> SourceDirectories;

@@ -12,34 +12,35 @@ TCP/IP is in `Source/Apps/Kernel/Source/Network`. What processes use is in [Netw
 
 ## Cards
 
-The first card that is found is used.
+Each driver is a [file](Drivers.md) in `System\Drivers`, with its source in a directory of `Source\Drivers`. The kernel only loads the one for the card that the PC has. With several cards, the first that works is used.
 
 | Driver | Card | Where |
 |---|---|---|
-| `../HyperV/SyntheticNetwork.cpp` | None, a device of the [VMBus](HyperV.md#the-network-adapter) | The network adapter of Hyper-V |
-| `Tulip.cpp` | DEC 21140 | The legacy network adapter of Hyper-V |
-| `NE2000.cpp` | NE2000, ISA or PCI (Realtek 8029) | Bochs, PCs of the 1990s |
-| `E1000.cpp` | Intel PRO/1000 for PCI: 82540, 82541, 82543, 82545, 82547 | Bochs, other virtual machines, PCs from about 2001 to 2006 |
-| `I217.cpp` | Intel I217, I218 and I219, 1 Gbit/s, all versions up to the Core Ultra | Part of Intel's chipsets since 2013, in many office PCs and notebooks |
-| `I225.cpp` | Intel I225 and I226, 2.5 Gbit/s, also the I220 and I221 | On mainboards since about 2020 |
-| `RTL8111.cpp` | Realtek 8111 and 8168, 1 Gbit/s, also the 8411 | On the mainboards of many PCs since about 2006 |
-| `RTL8125.cpp` | Realtek 8125, 2.5 Gbit/s, also the 8125K, the 9151A and the Killer E3000 | On the mainboards of many PCs since about 2019 |
-| `RTL8139.cpp` | Realtek RTL8139, 100 Mbit/s | PCs from about 1998 to 2008 |
+| `HyperVNetwork` | None, a device of the [VMBus](HyperV.md#the-network-adapter) | The network adapter of Hyper-V |
+| `Tulip` | DEC 21140 | The legacy network adapter of Hyper-V |
+| `NE2000` | NE2000, ISA or PCI (Realtek 8029) | Bochs, PCs of the 1990s |
+| `E1000` | Intel PRO/1000 for PCI: 82540, 82541, 82543, 82545, 82547 | VirtualBox, Bochs, other virtual machines, PCs from about 2001 to 2006 |
+| `I217` | Intel I217, I218 and I219, 1 Gbit/s, all versions up to the Core Ultra | Part of Intel's chipsets since 2013, in many office PCs and notebooks |
+| `I225` | Intel I225 and I226, 2.5 Gbit/s, also the I220 and I221 | On mainboards since about 2020 |
+| `RTL8111` | Realtek 8111 and 8168, 1 Gbit/s, also the 8411 | On the mainboards of many PCs since about 2006 |
+| `RTL8125` | Realtek 8125, 2.5 Gbit/s, also the 8125K, the 9151A and the Killer E3000 | On the mainboards of many PCs since about 2019 |
+| `RTL8139` | Realtek RTL8139, 100 Mbit/s | PCs from about 1998 to 2008 |
 
 Some newer PCs have a Realtek 8126 (5 Gbit/s) or an Intel I210 or I211, and there is no driver for those yet, nor for Wi-Fi. The start screen and the log then display which card it
-is, like `Network: no driver for the card 8086:100e.`
+is, like `Network: no driver works with the card 8086:1533.`
 
 | Driver | Tested with |
 |---|---|
-| `SyntheticNetwork.cpp`, `Tulip.cpp` | Hyper-V |
-| `E1000.cpp`, `NE2000.cpp` | Bochs: DHCP, ping, and connections in both directions with every byte checked |
-| `RTL8139.cpp` | Only a model of the card on Windows: 880,000 received frames, with damaged ones between them |
-| `I217.cpp` | Only a model of the card on Windows, for each of its 63 device numbers, with and without a management engine, asleep or awake: 6 million received and 8 million sent frames, with damaged frames, full rings, unplugged cables and a card that stops |
-| `I225.cpp` | Only a model of the card on Windows, for each of its 14 device numbers: 1.8 million received and 2.5 million sent frames, with the same trouble |
-| `RTL8111.cpp` | Only a model of the card on Windows, for each of its 17 versions: 5 million received and 8 million sent frames, with damaged frames, full rings and errors of the bus |
-| `RTL8125.cpp` | Only a model of the card on Windows, for each of its 8 versions, cold and warm: 2.4 million received and 4 million sent frames, with the same trouble. Its settings are compared with the source of Linux |
+| `HyperVNetwork`, `Tulip` | Hyper-V |
+| `E1000` | VirtualBox, with several CPUs and many connections at once. Bochs |
+| `NE2000` | Bochs: DHCP, ping, and connections in both directions with every byte checked |
+| `RTL8139` | Only a model of the card on Windows: 880,000 received frames, with damaged ones between them |
+| `I217` | Only a model of the card on Windows, for each of its 63 device numbers, with and without a management engine, asleep or awake: 6 million received and 8 million sent frames, with damaged frames, full rings, unplugged cables and a card that stops |
+| `I225` | Only a model of the card on Windows, for each of its 14 device numbers: 1.8 million received and 2.5 million sent frames, with the same trouble |
+| `RTL8111` | Only a model of the card on Windows, for each of its 17 versions: 5 million received and 8 million sent frames, with damaged frames, full rings and errors of the bus |
+| `RTL8125` | Only a model of the card on Windows, for each of its 8 versions, cold and warm: 2.4 million received and 4 million sent frames, with the same trouble. Its settings are compared with the source of Linux |
 
-No driver has run on a real card yet. [A real PC](../Guide/Installing.md#the-network-of-a-real-pc) says what to look at.
+No driver has run on a real card yet. The tests before December 2026 are from when the drivers were a part of the kernel. [A real PC](../Guide/Installing.md#the-network-of-a-real-pc) says what to look at.
 
 [Changing the kernel](Extending.md#a-new-network-card) says how to
 add a card.
@@ -66,7 +67,7 @@ log says which. `gVersions` in `RTL8111.cpp` has them all, in families that are 
 
 ## The Realtek 8125
 
-It is the successor of the 8111 and sends and receives in the same way. `Realtek.cpp` has that part, the rings of descriptors, for both drivers. The log displays the version too, for example
+It is the successor of the 8111 and sends and receives in the same way. `Common\Realtek.cpp` has that part, the rings of descriptors, for both drivers. The log displays the version too, for example
 `Network: Realtek 8125B`.
 
 - Its registers are memory and not I/O ports. `PCI::MemoryBase()` says where, and `Paging_MapRegisters()` makes the pages available that the driver uses. That must be below 512 GB.
@@ -79,7 +80,7 @@ It is the successor of the 8111 and sends and receives in the same way. `Realtek
 ## The Intel I217 to I219
 
 They have two halves: the MAC is a part of the chipset, and the PHY, which drives the cable, is a chip of its own. The log only displays the name, like `Network: Intel I219`. `gVersions` in `I217.cpp` has the
-device numbers and the generation of each. `Intel.cpp` has the registers and the rings of descriptors, for this driver and the next.
+device numbers and the generation of each. `Common\Intel.cpp` has the registers and the rings of descriptors, for this driver and the next.
 
 - The management engine of the chipset (ME) uses the PHY too. The driver takes a flag before each access and gives it back afterwards. The ME can also forbid to reset the PHY, then the driver leaves that out.
 - The PHY can be in a deep sleep, or on its slow connection, when TediOS starts. `WakePhy()` tries one way after the other until it answers. If it does not, the log says `the PHY of the Intel card does not answer`.

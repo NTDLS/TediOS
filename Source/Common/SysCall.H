@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			57
+#define SYSCALL_VERSION			58
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -354,7 +354,7 @@ enum SYSCALLNUMBER {
 	SYS_SOUND_CLOSE,			//(uint uId, bool bFinish) -> bool. With bFinish, what is left is still played, unless the process ends.
 	SYS_SOUND_SETVOLUME,		//(uint uVolume, bool bMuted) -> bool. Of everything, 0 to SOUND_MAX_VOLUME.
 	SYS_SOUND_GETSTATE,			//(SYSSOUNDSTATE *pOut)
-	SYS_SOUND_LISTEN,			//(bool bStart) -> bool, false if another process does this, or without memory.
+	SYS_SOUND_LISTEN,			//(uint uMode) -> bool, false if another process does this, or without memory. SOUNDLISTEN_*.
 	SYS_SOUND_READ,				//(short *pOut, uint uFrames) -> frames of everything together that were played since the last time, or SOUND_ERROR. Half
 								//	a second is kept.
 
@@ -384,6 +384,7 @@ enum SYSCALLNUMBER {
 	SYS_DEBUG_LISTMODULES,		//(uint uId, DEBUGMODULE *pOut, uint uMaxCount) -> count, the application first, and then its libraries.
 
 	//System:
+	SYS_DRIVER_LIST,			//(DRIVERLISTITEM *pOut, uint uMaxCount) -> count, also those that did not fit. By name.
 	SYS_SHUTDOWN				//(bool bRestart) Returns at once. Every form is asked to close, so that changes can be saved, and after at most 15
 								//	seconds the processes are terminated. Then the system turns off, or restarts.
 };
@@ -449,6 +450,30 @@ typedef struct _tag_Library_Info {
 	uint uPrivateBytes;			//In memory for each process.
 	uint uProcesses;			//That use it.
 } LIBRARYINFO, *LPLIBRARYINFO;
+
+//Drivers are files like "C:\System\Drivers\E1000.bxd". The kernel loads those that the PC has a device for when it starts.
+#define DRIVER_EXTENSION		".bxd" //Binary executable driver.
+#define DRIVER_DIRECTORY		"System\\Drivers"
+#define DRIVER_NAME_SIZE		32
+#define DRIVER_TITLE_SIZE		48
+
+#define DRIVERKIND_NETWORK		1
+#define DRIVERKIND_SOUND		2
+#define DRIVERKIND_MOUSE		3	//The pointer of the system that a virtual machine runs on.
+
+#define DRIVERSTATE_UNUSED		0	//There is no device for it, or another driver of the same kind works.
+#define DRIVERSTATE_STARTED		1
+#define DRIVERSTATE_FAILED		2	//It was loaded, but its device did not work.
+#define DRIVERSTATE_INVALID		3	//It could not be loaded: a damaged file, or one for another version of the kernel.
+
+typedef struct _tag_Driver_List_Item {
+	char sName[DRIVER_NAME_SIZE];	//The name of its file.
+	char sTitle[DRIVER_TITLE_SIZE];	//What it is for.
+	uint uKind;					//DRIVERKIND_*, 0 if it is not known.
+	uint uState;				//DRIVERSTATE_*
+	uintptr_t uAddress;			//In the memory of the kernel, 0 if it was not loaded.
+	uint uBytes;
+} DRIVERLISTITEM, *LPDRIVERLISTITEM;
 
 enum PROCESSSTATE {
 	PROCESSSTATE_RUNNING = 0,	//Or ready to run.
@@ -851,15 +876,22 @@ typedef struct _tag_Screen_Input {
 #define SOUND_MAX_VOLUME		100u		//As loud as the samples are.
 #define SOUND_ERROR				0xFFFFFFFFu
 
+#define SOUNDLISTEN_STOP		0
+#define SOUNDLISTEN_ALONE		1	//The sound is heard where this process sends it, and the sound card is silent.
+#define SOUNDLISTEN_TOO			2	//The sound card plays it as well.
+
 #define SOUNDCONTROL_VOLUME		1	//uValue is 0 to SOUND_MAX_VOLUME.
 #define SOUNDCONTROL_PAUSE		2	//uValue is 1 to stop for now, 0 to go on.
 #define SOUNDCONTROL_CLEAR		3	//Forgets what was not played yet.
+
+#define SOUND_CARD_NAME_SIZE	48
 
 typedef struct _tag_Sys_Sound_State {
 	uint uVolume;
 	bool bMuted;
 	uint uStreams;		//Of all processes.
-	uint uListener;		//The process that listens, 0 if nobody hears anything.
+	uint uListener;		//The process that listens, 0 for none.
+	char sCard[SOUND_CARD_NAME_SIZE];	//The sound card, "" if there is none that TediOS has a driver for.
 } SYSSOUNDSTATE, *LPSYSSOUNDSTATE;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -13,6 +13,7 @@
 #include "ISR.H"
 #include "Debugging.h"
 #include "BSOD.h"
+#include "DriverLoader.h"
 #include "GDT.H"
 #include "IDT.H"
 #include "Loader.H"
@@ -103,6 +104,18 @@ void ISR_Install(BootStatusMsg bootStatusMsg)
 
 static void HandleFault(struct regs *r);
 
+//Prints an address of kernel code. With where it is in the file of a driver, if it is in one: "objdump -d" displays that place.
+static void PrintCodeAddress(uintptr_t uAddress)
+{
+	uint uOffset;
+	const char *sDriver = DriverLoader::FindAddress(uAddress, &uOffset);
+	printf(" %p", (void *)uAddress);
+	if(sDriver)
+	{
+		printf(" (%s at 0x%x)", sDriver, uOffset);
+	}
+}
+
 extern "C" void ISR_FaultHandler(struct regs *r)
 {
     if(r->int_no == INT_DEVICE_NOT_AVAILABLE)
@@ -166,6 +179,8 @@ static void HandleFault(struct regs *r)
 		{
 			printf("\nThe kernel used invalid memory address 0x%p at 0x%p.", (void *)uFaultAddress, (void *)r->rip);
 		}
+		printf("\nCode at:");
+		PrintCodeAddress(r->rip);
 		//For finding the code with a map of the kernel: the registers, and the return addresses of the callers. The
 		//kernel is built without optimization, so every function has a frame.
 		printf("\nRAX %p RBX %p RCX %p RDX %p RSI %p RDI %p RBP %p RSP %p",
@@ -180,7 +195,7 @@ static void HandleFault(struct regs *r)
 		for(int iFrame = 0; iFrame < 8 && !(uFrame % sizeof(uintptr_t)) && uFrame >= uLowest && uFrame - r->rsp < MAX_KERNEL_STACK; iFrame++)
 		{
 			const uintptr_t *pFrame = (const uintptr_t *)uFrame;
-			printf(" %p", (void *)pFrame[1]);
+			PrintCodeAddress(pFrame[1]);
 			uLowest = uFrame + sizeof(uintptr_t);
 			uFrame = pFrame[0];
 		}

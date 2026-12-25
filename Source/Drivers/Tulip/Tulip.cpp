@@ -12,16 +12,15 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/STDLib.H"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
-#include "../Core/MemoryManager.h"
-#include "../Core/Paging.H"
-#include "../Core/Ports.h"
-#include "../Drivers/PCI.h"
-#include "../Drivers/SerialPort.h"
-#include "../Drivers/Timer.H"
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "NetDevice.h"
+static const DRIVERNOTE gNote DRIVER_NOTE = { DRIVER_HEADER, "DEC 21140 and 21143 (Tulip), Hyper-V legacy", DRIVERKIND_NETWORK, {
+	{ DRIVERBUS_PCI, { 0x1011, 0x0009 } },	//21140, also the legacy card of Hyper-V.
+	{ DRIVERBUS_PCI, { 0x1011, 0x0019 } },	//21142 and 21143.
+	{ DRIVERBUS_PCI, { 0x1011, 0x0014 } }	//21041.
+}};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -79,7 +78,6 @@ static byte *gTxBuffers;
 static uint gRxNext;
 static uint gTxNext;
 
-static const ushort gDeviceIds[] = { 0x0009, 0x0019, 0x0014, 0 }; //21140, 21142/43 and 21041.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -276,14 +274,16 @@ static void TulipDisableInterrupts(uint uQueue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Tulip_Probe(NETDEVICE *pDevice)
+bool StartDriver(DRIVERSTART *pStart)
 {
-	PCIDEVICE Pci;
-	if(!PCI::Find(0x1011, gDeviceIds, &Pci) || !(gBase = PCI::IOBase(&Pci)))
+	NETDEVICE *pDevice = pStart->pNetwork;
+	const PCIDEVICE *pPci = pStart->pPci;
+	gBase = PCI::IOBase(pPci);
+	if(!gBase)
 	{
 		return false;
 	}
-	PCI::Enable(&Pci, PCI_COMMAND_IO | PCI_COMMAND_BUSMASTER);
+	PCI::Enable(pPci, PCI_COMMAND_IO | PCI_COMMAND_BUSMASTER);
 
 	outportl(CSR(0), CSR0_RESET);
 	Sleep(10);
@@ -334,7 +334,7 @@ bool Tulip_Probe(NETDEVICE *pDevice)
 
 	pDevice->sName = "DEC 21140 (Tulip)";
 	pDevice->uIOBase = gBase;
-	pDevice->uIrq = PCI::Irq(&Pci);
+	pDevice->uIrq = PCI::Irq(pPci);
 	pDevice->EnableInterrupts = TulipEnableInterrupts;
 	pDevice->DisableInterrupts = TulipDisableInterrupts;
 	pDevice->Acknowledge = TulipAcknowledge;

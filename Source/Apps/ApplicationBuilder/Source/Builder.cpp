@@ -17,26 +17,31 @@
 #include "Files.h"
 #include "ObjectState.h"
 
-static const char *const KernelDirectories[] = { "Core", "Drivers", "FileSystems", "HyperV", "VirtualBox", "Network", "Desktop", "USB", "Sound" };
+static const char *const KernelDirectories[] = { "Core", "Drivers", "FileSystems", "HyperV", "Network", "Desktop", "USB", "Sound" };
 static const char *const KernelLibraries[] = { "", "Crypto" };
 static const char *const KernelAssemblies[] = { "Start", "BIOS", "ApStart" };	//The start comes first: it has the header.
 
 #define COUNT(List)	(sizeof(List) / sizeof(List[0]))
 
-//For the linker. Everything that a file needs must be in it or in its libraries (-z defs), and the kernel only has to put addresses in tables and data
-//	(-z text). It gets the names of the libraries that it really uses (--as-needed).
-#define SHARED_OPTIONS	"-z defs -z text -z now -z nocopyreloc -z noexecstack --as-needed --no-dynamic-linker --hash-style=sysv --build-id=sha1"
+//For the linker. The kernel only has to put addresses in tables and data (-z text). The file gets the names of the libraries that it really uses
+//	(--as-needed).
+#define LOAD_OPTIONS	"-z text -z now -z nocopyreloc -z noexecstack --as-needed --no-dynamic-linker --hash-style=sysv --build-id=sha1"
+//Everything that a file needs must be in it or in its libraries (-z defs).
+#define SHARED_OPTIONS	"-z defs " LOAD_OPTIONS
+#define LINKER_TABLE	"_GLOBAL_OFFSET_TABLE_"		//The linker makes it: where the addresses are that the kernel fills in.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 Builder::Builder(const String &Root)
-	: ApplicationTools(false), KernelTools(true), CompileOutputs(true)
+	: ApplicationTools("CFLAGS"), KernelTools("KERNEL_CFLAGS"), DriverTools("DRIVER_CFLAGS"), CompileOutputs(true)
 {
 	this->CommonDirectory = Root + "\\Source\\Common";
 	this->ObjectsDirectory = Root + "\\Obj";
 	this->SystemDirectory = Root + "\\FileSystem";
 	this->AppsDirectory = this->SystemDirectory + "\\Apps";
 	this->LibrariesDirectory = this->SystemDirectory + "\\System\\Libraries";
+	this->DriverSourcesDirectory = Root + "\\Source\\Drivers";
+	this->DriversDirectory = this->SystemDirectory + "\\" DRIVER_DIRECTORY;
 	this->VersionsDirectory = this->ObjectsDirectory + "\\Libraries";
 	this->DevelopmentDirectory = this->SystemDirectory + "\\Development\\Libraries";
 	this->StartObject = this->ObjectsDirectory + "\\start.obj";
@@ -107,9 +112,21 @@ void Builder::Build(List<BuildTarget *> &Targets, bool bAll, bool bClean)
 	List<Job *> LinkJobs;
 	for(uint uTarget = 0; uTarget < Targets.Count(); uTarget++)
 	{
+		if(Targets[uTarget]->IsKernel())
+		{
+			this->AddSymbols(Targets[uTarget]);
+		}
 		LinkJobs.Add(this->GetLinkJob(Targets[uTarget]));
 	}
+	for(uint uDriver = 0; uDriver < this->Drivers.Count(); uDriver++)
+	{
+		LinkJobs.Add(this->GetLinkJob(this->Drivers[uDriver]));
+	}
 	Job::RunAll(LinkJobs);
+	for(uint uDriver = 0; uDriver < this->Drivers.Count(); uDriver++)
+	{
+		this->CheckConstructors(this->Drivers[uDriver]->Name, this->GetOutput(this->Drivers[uDriver]));
+	}
 	for(uint uTarget = 0; uTarget < Targets.Count(); uTarget++)
 	{
 		if(!Targets[uTarget]->IsKernel() && this->GetUserObjects(Targets[uTarget]).Count() == 0)
@@ -128,8 +145,8 @@ void Builder::Build(List<BuildTarget *> &Targets, bool bAll, bool bClean)
 		printf("Build succeeded: %s, %u.%u seconds\n", Files::Name(this->GetOutput(Targets[0])).Text(), uTenths / 10, uTenths % 10);
 	}
 	else{
-		printf("Build succeeded: the kernel, %u applications and %u libraries, %u.%u seconds\n", Targets.Count() - 1, this->Libraries.Count(), uTenths / 10,
-			uTenths % 10);
+		printf("Build succeeded: the kernel, %u drivers, %u applications and %u libraries, %u.%u seconds\n", this->Drivers.Count(), Targets.Count() - 1,
+			this->Libraries.Count(), uTenths / 10, uTenths % 10);
 	}
 }
 
@@ -177,6 +194,18 @@ void Builder::DeleteApplications(const List<BuildTarget *> &Targets, bool bAll)
 	}
 	for(uint uTarget = 0; uTarget < Targets.Count(); uTarget++)
 	{
+		if(Targets[uTarget]->IsKernel())
+		{
+			Files::MakeDirectory(this->DriversDirectory);
+			const List<String> Old = Files::InDirectory(this->DriversDirectory);
+			for(uint uFile = 0; uFile < Old.Count(); uFile++)
+			{
+				if(Files::Extension(Old[uFile]).IsSameName(DRIVER_EXTENSION))
+				{
+					Files::Delete(Old[uFile]);
+				}
+			}
+		}
 		const String Output = this->GetOutput(Targets[uTarget]);
 		Files::MakeDirectory(Files::Directory(Output));
 		Files::Delete(Output);
@@ -194,6 +223,11 @@ String Builder::GetOutput(const Library *pLibrary)
 {
 	return pLibrary->bArchive ? this->VersionsDirectory + "\\" + pLibrary->Name + ".a"
 		: this->LibrariesDirectory + "\\" + pLibrary->Name + LIBRARY_EXTENSION;
+}
+
+String Builder::GetOutput(const Driver *pDriver)
+{
+	return this->DriversDirectory + "\\" + pDriver->Name + DRIVER_EXTENSION;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -396,6 +430,50 @@ void Builder::AddKernel(BuildTarget *pTarget, const String &ObjectDirectory)
 	}
 	Objects.Sort(CompareFileNames);
 	pTarget->Objects.Add(Objects);
+	this->AddDrivers();
+}
+
+//Each directory in Source\Drivers is a driver, except Common, which has what several of them use. Driver.txt in the directory can add more sources, see
+//	SourcesFile. They are always built together with the kernel.
+void Builder::AddDrivers(void)
+{
+	const List<String> Directories = Files::InDirectory(this->DriverSourcesDirectory, true);
+	for(uint uDirectory = 0; uDirectory < Directories.Count(); uDirectory++)
+	{
+		const String Name = Files::Name(Directories[uDirectory]);
+		if(!Name.IsSameName("Common"))
+		{
+			this->AddDriver(Name);
+		}
+	}
+}
+
+void Builder::AddDriver(const String &Name)
+{
+	const String ObjectDirectory = this->ObjectsDirectory + "\\Drivers\\" + Name;
+	Files::MakeDirectory(ObjectDirectory);
+	SourcesFile *pFile = new SourcesFile(this->DriverSourcesDirectory, Name, "Driver.txt");
+	COMPILEROPTIONS Options;
+	Options.All = pFile->CompilerOptions;
+	Options.Add(pFile->LastOptions);
+
+	Driver *pDriver = new Driver();
+	pDriver->Name = Name;
+	pDriver->Objects = this->AddSources(this->DriverTools, this->DriverSourcesDirectory, Name, ObjectDirectory, Options, String(), &pFile->ExcludedFiles);
+	for(uint uDirectory = 0; uDirectory < pFile->SourceDirectories.Count(); uDirectory++)
+	{
+		const SOURCEPATH &Directory = pFile->SourceDirectories[uDirectory];
+		pDriver->Objects.Add(this->AddSources(this->DriverTools, this->DriverSourcesDirectory, Directory.Path, ObjectDirectory, Options, Directory.Options,
+			&pFile->ExcludedFiles));
+	}
+	for(uint uFile = 0; uFile < pFile->SourceFiles.Count(); uFile++)
+	{
+		const SOURCEPATH &File = pFile->SourceFiles[uFile];
+		pDriver->Objects.Add(this->AddSource(this->DriverTools, this->DriverSourcesDirectory, File.Path, ObjectDirectory, Options, File.Options));
+	}
+	pDriver->Objects.Sort(CompareFileNames);
+	this->Drivers.Add(pDriver);
+	delete pFile;
 }
 
 void Builder::AddApplication(BuildTarget *pTarget, const String &ObjectDirectory)
@@ -682,13 +760,13 @@ void Builder::FindUsedLibraries(void)
 	delete[] pSymbols;
 }
 
-//See Library.Interface.
-String Builder::GetInterface(const Library *pLibrary)
+//A number for the headers in some directories, and for the interfaces of some libraries.
+static String HashHeaders(const List<String> &Directories, const List<Library *> &Libraries)
 {
 	List<String> Headers;
-	for(uint uDirectory = 0; uDirectory < pLibrary->HeaderDirectories.Count(); uDirectory++)
+	for(uint uDirectory = 0; uDirectory < Directories.Count(); uDirectory++)
 	{
-		const List<String> Paths = Files::InDirectory(Files::Combine(this->CommonDirectory, pLibrary->HeaderDirectories[uDirectory]));
+		const List<String> Paths = Files::InDirectory(Directories[uDirectory]);
 		for(uint uPath = 0; uPath < Paths.Count(); uPath++)
 		{
 			if(Files::Extension(Paths[uPath]).IsSameName(".h"))
@@ -707,21 +785,144 @@ String Builder::GetInterface(const Library *pLibrary)
 		Hash.Add(pData, uBytes);
 		free(pData);
 	}
-	for(uint uUsed = 0; uUsed < pLibrary->Libraries.Count(); uUsed++)
+	for(uint uUsed = 0; uUsed < Libraries.Count(); uUsed++)
 	{
-		const String &Interface = pLibrary->Libraries[uUsed]->Interface;
+		const String &Interface = Libraries[uUsed]->Interface;
 		Hash.Add(Interface.Text(), Interface.Length());
 	}
 	byte Result[SHA256_SIZE];
 	Hash.Finish(Result);
-	String Interface = pLibrary->Name + "_";
+	String Text;
 	for(uint uByte = 0; uByte < 8; uByte++)
 	{
 		char sByte[8];
 		snprintf(sByte, sizeof(sByte), "%02X", Result[uByte]);
-		Interface += sByte;
+		Text += sByte;
 	}
-	return Interface;
+	return Text;
+}
+
+//See Library.Interface.
+String Builder::GetInterface(const Library *pLibrary)
+{
+	List<String> Directories;
+	for(uint uDirectory = 0; uDirectory < pLibrary->HeaderDirectories.Count(); uDirectory++)
+	{
+		Directories.Add(Files::Combine(this->CommonDirectory, pLibrary->HeaderDirectories[uDirectory]));
+	}
+	return pLibrary->Name + "_" + HashHeaders(Directories, pLibrary->Libraries);
+}
+
+//Changes with every change in a header of the kernel. A driver knows its structures from them, so the kernel only loads one with the same interface.
+String Builder::GetInterface(const BuildTarget *pKernel)
+{
+	List<String> Directories;
+	for(uint uDirectory = 0; uDirectory < COUNT(KernelDirectories); uDirectory++)
+	{
+		Directories.Add(pKernel->SourceDirectory() + "\\" + KernelDirectories[uDirectory]);
+	}
+	Directories.Add(this->CommonDirectory);
+	return String("KERNEL_") + HashHeaders(Directories, List<Library *>());
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static int CompareSymbols(const String &First, const String &Second)
+{
+	return strcmp(First.Text(), Second.Text());
+}
+
+//Gives the kernel a table with the names and addresses of all its functions and variables, where it finds what a driver uses. It is a file for the
+//	assembler, because only the linker knows the addresses.
+void Builder::AddSymbols(BuildTarget *pKernel)
+{
+	StringSet Symbols;
+	for(uint uObject = 0; uObject < pKernel->Objects.Count(); uObject++)
+	{
+		if(Files::Extension(pKernel->Objects[uObject]).Is(".o"))
+		{
+			ElfFile(pKernel->Objects[uObject]).GetSymbols(true, &Symbols);
+		}
+	}
+	for(uint uDriver = 0; uDriver < this->Drivers.Count(); uDriver++)
+	{
+		this->CheckSymbols(this->Drivers[uDriver], Symbols);
+	}
+	List<String> Sorted;
+	for(uint uSymbol = 0; uSymbol < Symbols.Count(); uSymbol++)
+	{
+		Sorted.Add(Symbols.Text(uSymbol));
+	}
+	Sorted.Sort(CompareSymbols);
+
+	const String Interface = this->GetInterface(pKernel);
+	const String Source = this->ObjectsDirectory + "\\" + pKernel->Name + "\\Symbols.asm";
+	const String Output = this->ObjectsDirectory + "\\" + pKernel->Name + "\\symbols.obj";
+	char sNumber[16];
+	String Text("bits 64\nsection .rodata\nglobal gKernelSymbols, gKernelSymbolCount, gKernelInterface\nalign 8\ngKernelSymbols:\n");
+	for(uint uSymbol = 0; uSymbol < Sorted.Count(); uSymbol++)
+	{
+		snprintf(sNumber, sizeof(sNumber), "%u", uSymbol);
+		Text += String("extern $") + Sorted[uSymbol] + "\ndq N" + sNumber + ", $" + Sorted[uSymbol] + "\n";
+	}
+	snprintf(sNumber, sizeof(sNumber), "%u", Sorted.Count());
+	Text += String("gKernelSymbolCount: dd ") + sNumber + "\ngKernelInterface: db '" + Interface + "', 0\n";
+	for(uint uSymbol = 0; uSymbol < Sorted.Count(); uSymbol++)
+	{
+		snprintf(sNumber, sizeof(sNumber), "%u", uSymbol);
+		Text += String("N") + sNumber + ": db '" + Sorted[uSymbol] + "', 0\n";
+	}
+	Files::WriteText(Source, Text);
+	this->AssembleJobs.Clear();
+	this->AddAssembly(this->KernelTools, Output, Source);
+	Job::RunAll(this->AssembleJobs);
+	pKernel->Objects.Add(Output);
+
+	//Only StartDriver() can be seen from outside. The version is in a script, see GetLinkJob(Library).
+	Files::WriteText(this->DriverVersion(), Interface + " { global: StartDriver; local: *; };\r\n");
+}
+
+String Builder::DriverVersion(void)
+{
+	return this->ObjectsDirectory + "\\Drivers\\Drivers.ver";
+}
+
+//The linker does not know the kernel, so it can not say that something is missing.
+void Builder::CheckSymbols(const Driver *pDriver, const StringSet &KernelSymbols)
+{
+	StringSet Defined, Needed;
+	for(uint uObject = 0; uObject < pDriver->Objects.Count(); uObject++)
+	{
+		ElfFile File(pDriver->Objects[uObject]);
+		File.GetSymbols(true, &Defined);
+		File.GetSymbols(false, &Needed);
+	}
+	String Missing;
+	for(uint uSymbol = 0; uSymbol < Needed.Count(); uSymbol++)
+	{
+		const char *sSymbol = Needed.Text(uSymbol);
+		if(!Defined.Has(sSymbol) && !KernelSymbols.Has(sSymbol) && strcmp(sSymbol, LINKER_TABLE) != 0)
+		{
+			Missing += Missing.IsEmpty() ? "" : ", ";
+			Missing += sSymbol;
+		}
+	}
+	if(!Missing.IsEmpty())
+	{
+		FailBuild("The driver %s uses something that the kernel does not have: %s", pDriver->Name.Text(), Missing.Text());
+	}
+	if(!Defined.Has("StartDriver"))
+	{
+		FailBuild("The driver %s has no StartDriver().", pDriver->Name.Text());
+	}
+}
+
+//What it uses of the kernel stays open, see AddSymbols().
+Job *Builder::GetLinkJob(const Driver *pDriver)
+{
+	const String Output = this->GetOutput(pDriver);
+	return this->GetLinkJob(pDriver->Name, Output, this->LinkerScript, String("-shared -Bsymbolic -Ttext-segment=0 -soname ") + Files::Name(Output)
+		+ " --version-script " + Quoted(this->DriverVersion()) + " " LOAD_OPTIONS " ", pDriver->Objects, String());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

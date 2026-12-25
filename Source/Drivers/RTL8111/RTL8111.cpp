@@ -16,15 +16,16 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/STDLib.H"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
-#include "../Core/Ports.h"
-#include "../Drivers/PCI.h"
-#include "../Drivers/SerialPort.h"
-#include "../Drivers/Timer.H"
+#include "../Common/Realtek.h"
 
-#include "NetDevice.h"
-#include "Realtek.h"
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static const DRIVERNOTE gNote DRIVER_NOTE = { DRIVER_HEADER, "Realtek 8111 and 8168", DRIVERKIND_NETWORK, {
+	{ DRIVERBUS_PCI, { 0x10EC, 0x8168 } },
+	{ DRIVERBUS_PCI, { 0x10EC, 0x8161 } }
+}};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -103,7 +104,6 @@ static byte gMac[6];
 static RealtekRings gRings;
 static uint gErrors;
 
-static const ushort gDeviceIds[] = { 0x8168, 0x8161, 0 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -298,15 +298,17 @@ static void RTL8111DisableInterrupts(uint uQueue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool RTL8111_Probe(NETDEVICE *pDevice)
+bool StartDriver(DRIVERSTART *pStart)
 {
-	PCIDEVICE Pci;
-	if(!PCI::Find(0x10EC, gDeviceIds, &Pci) || !(gBase = PCI::IOBase(&Pci)))
+	NETDEVICE *pDevice = pStart->pNetwork;
+	const PCIDEVICE *pPci = pStart->pPci;
+	gBase = PCI::IOBase(pPci);
+	if(!gBase)
 	{
 		return false;
 	}
-	PCI::PowerOn(&Pci);
-	PCI::Enable(&Pci, PCI_COMMAND_IO | PCI_COMMAND_BUSMASTER);
+	PCI::PowerOn(pPci);
+	PCI::Enable(pPci, PCI_COMMAND_IO | PCI_COMMAND_BUSMASTER);
 
 	const uint uId = (inportl(REG_TX_CONFIG) >> 20) & VERSION_MASK;
 	gVersion = NULL;
@@ -357,7 +359,7 @@ bool RTL8111_Probe(NETDEVICE *pDevice)
 	pDevice->sName = gVersion->sName;
 	memcpy(pDevice->uMac, gMac, sizeof(gMac));
 	pDevice->uIOBase = gBase;
-	pDevice->uIrq = PCI::Irq(&Pci);
+	pDevice->uIrq = PCI::Irq(pPci);
 	pDevice->EnableInterrupts = RTL8111EnableInterrupts;
 	pDevice->DisableInterrupts = RTL8111DisableInterrupts;
 	pDevice->Acknowledge = RTL8111Acknowledge;

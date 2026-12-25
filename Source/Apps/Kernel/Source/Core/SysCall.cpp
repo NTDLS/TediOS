@@ -11,6 +11,7 @@
 
 #include "Efi.h"
 #include "Debugging.h"
+#include "DriverLoader.h"
 #include "SysCall.H"
 #include "GDT.H"
 #include "IoApic.h"
@@ -1253,7 +1254,7 @@ static uintptr_t Dispatch(struct regs *r)
 			Mixer::GetState((SYSSOUNDSTATE *)uP1);
 			break;
 		case SYS_SOUND_LISTEN:
-			uResult = Mixer::Listen(uP1 != 0);
+			uResult = Mixer::Listen(uP1);
 			break;
 		case SYS_SOUND_READ:
 		{
@@ -1309,6 +1310,16 @@ static uintptr_t Dispatch(struct regs *r)
 			break;
 
 		//Libraries:
+		case SYS_DRIVER_LIST:
+		{
+			const uint uMaxCount = (uP2 > 1024) ? 1024 : uP2;
+			if(uMaxCount > 0)
+			{
+				RequireOutput(r, uP1, uMaxCount * sizeof(DRIVERLISTITEM));
+			}
+			uResult = DriverLoader::List((DRIVERLISTITEM *)uP1, uMaxCount);
+			break;
+		}
 		case SYS_LIBRARY_LIST:
 		{
 			const uint uMaxCount = (uP2 > 1024) ? 1024 : uP2; //So that the size can not overflow.

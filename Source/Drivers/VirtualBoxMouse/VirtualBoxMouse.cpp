@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _VIRTUALMOUSE_CPP_
-#define _VIRTUALMOUSE_CPP_
+#ifndef _VIRTUALBOXMOUSE_CPP_
+#define _VIRTUALBOXMOUSE_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     "Mouse integration" of VirtualBox. The PS/2 mouse of a virtual machine only knows movements, so VirtualBox has to keep the pointer of Windows
@@ -17,22 +17,15 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/STDLib.H"
-
-#include "VirtualMouse.h"
-
-#include "../Core/IRQ.H"
-#include "../Core/Paging.H"
-#include "../Core/Ports.h"
-#include "../Drivers/Mouse.h"
-#include "../Drivers/PCI.h"
-#include "../Drivers/PS2Controller.h"
-#include "../Drivers/SerialPort.h"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define VIRTUALBOX_VENDOR		0x80EE
-#define VIRTUALBOX_DEVICE		0xCAFE
+static const DRIVERNOTE gNote DRIVER_NOTE = { DRIVER_HEADER, "VirtualBox mouse integration", DRIVERKIND_MOUSE, {
+	{ DRIVERBUS_PCI, { 0x80EE, 0xCAFE } }
+}};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //The kinds of requests:
 #define REQUEST_GET_MOUSE		1
@@ -166,29 +159,44 @@ static bool Service(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool VirtualMouse::IsPresent(void)
+//See MOUSEHOST.
+static bool GetPosition(uint *pX, uint *pY)
 {
-	static const ushort uDeviceIds[] = { VIRTUALBOX_DEVICE, 0 };
-	PCIDEVICE Pci;
-	return PCI::Find(VIRTUALBOX_VENDOR, uDeviceIds, &Pci);
-}
-
-bool VirtualMouse::Initialize(BootStatusMsg bootStatusMsg)
-{
-	static const ushort uDeviceIds[] = { VIRTUALBOX_DEVICE, 0 };
-	PCIDEVICE Pci;
-	if(!PCI::Find(VIRTUALBOX_VENDOR, uDeviceIds, &Pci))
+	//Without interrupts nobody says that it was turned on or off, so ask each time.
+	if(!gPort || (gInterrupts && !gSends) || !ReadMouse() || !gSends)
 	{
 		return false;
 	}
-	const uint uPort = PCI::IOBase(&Pci);
-	const uintptr_t uMemory = PCI::MemoryBase(&Pci);
+	*pX = (uint)gRequest.Mouse.iX >> POSITION_SHIFT;
+	*pY = (uint)gRequest.Mouse.iY >> POSITION_SHIFT;
+	return true;
+}
+
+static void SetWanted(bool bWanted)
+{
+	if(gPort)
+	{
+		const uint uFlags = KLock_Acquire(&gInputLock);
+		(void)SetFeatures(bWanted);
+		(void)ReadMouse();
+		KLock_Release(&gInputLock, uFlags);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Finds the device of VirtualBox, and tells it that we want positions.
+bool StartDriver(DRIVERSTART *pStart)
+{
+	const PCIDEVICE *pPci = pStart->pPci;
+	const uint uPort = PCI::IOBase(pPci);
+	const uintptr_t uMemory = PCI::MemoryBase(pPci);
 	if(!uPort)
 	{
 		Serial->Log("VirtualBox: its device has no I/O ports");
 		return false;
 	}
-	PCI::Enable(&Pci, PCI_COMMAND_IO | PCI_COMMAND_MEMORY | PCI_COMMAND_BUSMASTER);
+	PCI::Enable(pPci, PCI_COMMAND_IO | PCI_COMMAND_MEMORY | PCI_COMMAND_BUSMASTER);
 	const bool bMemory = uMemory && Paging_MapRegisters(uMemory);
 
 	uint uFlags = KLock_Acquire(&gInputLock);
@@ -207,11 +215,11 @@ bool VirtualMouse::Initialize(BootStatusMsg bootStatusMsg)
 		return false;
 	}
 
-	const byte uIrq = PCI::Irq(&Pci);
+	const byte uIrq = PCI::Irq(pPci);
 	if(bMemory)
 	{
 		gMemory = (const volatile DEVICEMEMORY *)RegistersToPointer(uMemory);
-		gInterrupts = IRQ_InstallPci(bootStatusMsg, uIrq, "VirtualBox", Service);
+		gInterrupts = IRQ_InstallPci(BootStatusMsgCallbak, uIrq, "VirtualBox", Service);
 	}
 
 	uFlags = KLock_Acquire(&gInputLock);
@@ -227,32 +235,9 @@ bool VirtualMouse::Initialize(BootStatusMsg bootStatusMsg)
 	else{
 		Serial->Log("VirtualBox: mouse integration %s, without an interrupt", !bResult ? "failed" : bSends ? "is on" : "is off in VirtualBox");
 	}
+	pStart->pMouse->GetPosition = GetPosition;
+	pStart->pMouse->SetWanted = SetWanted;
 	return bResult;
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool VirtualMouse::GetPosition(uint *pX, uint *pY)
-{
-	//Without interrupts nobody says that it was turned on or off, so ask each time.
-	if(!gPort || (gInterrupts && !gSends) || !ReadMouse() || !gSends)
-	{
-		return false;
-	}
-	*pX = (uint)gRequest.Mouse.iX >> POSITION_SHIFT;
-	*pY = (uint)gRequest.Mouse.iY >> POSITION_SHIFT;
-	return true;
-}
-
-void VirtualMouse::SetWanted(bool bWanted)
-{
-	if(gPort)
-	{
-		const uint uFlags = KLock_Acquire(&gInputLock);
-		(void)SetFeatures(bWanted);
-		(void)ReadMouse();
-		KLock_Release(&gInputLock, uFlags);
-	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

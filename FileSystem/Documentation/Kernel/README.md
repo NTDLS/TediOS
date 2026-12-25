@@ -1,11 +1,12 @@
 # Kernel
 
-The kernel of TediOS is `KERNEL.BIN`, in `Source/Apps/Kernel/Source`. It has no parts that are loaded later: drivers, file systems, the
-network and the desktops are all in it. It is 64-bit, like the applications. These run in user mode, and ask it for everything with [system calls](../API/SystemCalls.md).
+The kernel of TediOS is `KERNEL.BIN`, in `Source/Apps/Kernel/Source`. File systems, the network, the
+desktops and the drivers for disks, screens and keyboards are in it. The [drivers](Drivers.md) for network cards and sound are files of their own, which it loads when the PC has the device. It is 64-bit, like the applications. These run in user mode, and ask it for everything with [system calls](../API/SystemCalls.md).
 
 | Page | What is in it |
 |---|---|
-| [Changing the kernel](Extending.md) | A new system call, network card or message, and the rules for kernel code |
+| [Changing the kernel](Extending.md) | A new system call or message, and the rules for kernel code |
+| [Drivers](Drivers.md) | `System\Drivers`: how the kernel finds and loads them, and how to write one for a network card or a sound card |
 | [Boot](Boot.md) | From the BIOS or UEFI to the kernel: CD, hard disk and USB stick |
 | [Libraries](Libraries.md) | The files of applications and libraries, and how processes share libraries |
 | [Scheduler](Scheduler-Design.md) | Threads, processes, waiting, and several CPUs |
@@ -30,6 +31,7 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | | `Debugging` | Lets one process [stop another](#debugging-a-process), and look into it |
 | | `ElfImage` | Reads the files of applications and libraries, and puts the addresses in them |
 | | `Libraries` | Keeps the libraries that processes share |
+| | `DriverLoader`, `Driver.h` | Finds and loads [drivers](Drivers.md), and what a driver needs |
 | | `Pipes` | The text of a process, for the process that started it |
 | | `Random` | [Random numbers](../API/System.md#random-numbers) that nobody can guess |
 | | `SysCall` | Every system call |
@@ -51,11 +53,11 @@ network and the desktops are all in it. It is 64-bit, like the applications. The
 | `FileSystems` | `SimpleFileSystem`, `CDFileSystem`, `FileManager` | Disks of TediOS, CDs, and the one that picks between them by the letter |
 | | `DiskCache` | The [cache](DiskCache.md) under the file system |
 | `USB` | `USB`, `Hub`, `UsbInput`, `UsbDisks`, and a file for each kind of controller | See [USB](USB.md) |
-| `HyperV` | `VMBus`, `Integration`, `SyntheticDisks`, `SyntheticKeyboard`, `SyntheticMouse`, `SyntheticNetwork`, `SyntheticVideo` | See [Hyper-V](HyperV.md) |
-| `VirtualBox` | `VirtualMouse` | See [VirtualBox](VirtualBox.md) |
-| `Network` | `Network`, `TCP`, `UDP`, and a file for each card | See [Networking](Networking.md) |
+| `HyperV` | `VMBus`, `Integration`, `SyntheticDisks`, `SyntheticKeyboard`, `SyntheticMouse`, `SyntheticVideo` | See [Hyper-V](HyperV.md) |
+| `Network` | `Network`, `TCP`, `UDP` | See [Networking](Networking.md) |
 | `Desktop` | `Desktops` | Forms of several processes on one screen |
 | `Sound` | `Mixer` | [Adds up](#sound) what the processes play |
+| | `SoundCard`, `SoundDevice.h` | Feeds the sound card, and what its driver has to have |
 
 ## The start
 
@@ -137,9 +139,15 @@ memory is used again.
 
 ## Sound
 
-`Mixer` adds up the streams of all processes, see [Sound](../API/Sound.md) for what an application can do with them. It has no thread: the clock says how many samples were played since
-the last time, and whoever uses a stream or listens first makes it catch up. So a sound takes the time that it takes, whether somebody hears it or not. The sum goes to one process that
-listens, `rdpserv` for now. The driver of a sound card would take its place. Everything is locked with `gSoundLock`.
+`Mixer` adds up the streams of all processes, see [Sound](../API/Sound.md) for what an application can do with them. Everything is locked with `gSoundLock`.
+
+| Who plays | How |
+|---|---|
+| The sound card | The thread in `SoundCard` wakes every 10 ms, reads where the card is, and takes from the mixer what comes 50 ms later. The card is the clock then. If it has another rate, 48,000 for most that can not do 44,100, the thread converts. The card stops 2 seconds after the last stream |
+| Nobody: there is no card, or it is stopped | The clock of the system says how many frames were played since the last time, and whoever uses a stream or listens first makes the mixer catch up. So a sound takes the time that it takes, whether somebody hears it or not |
+
+One process can listen: it gets the sum too, for a file, or instead of the card like `rdpserv`. A card that stops by itself does not stop the streams: they go on with the clock, and the thread starts the card again
+after 2 seconds.
 
 ## Disks of a process
 

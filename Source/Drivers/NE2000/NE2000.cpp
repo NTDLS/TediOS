@@ -11,16 +11,15 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/STDLib.H"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
-#include "../Core/IRQ.H"
-#include "../Core/Ports.h"
-#include "../Core/Scheduler.h"
-#include "../Drivers/PCI.h"
-#include "../Drivers/SerialPort.h"
-#include "../Drivers/Timer.H"
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "NetDevice.h"
+static const DRIVERNOTE gNote DRIVER_NOTE = { DRIVER_HEADER, "NE2000", DRIVERKIND_NETWORK, {
+	{ DRIVERBUS_PCI, { 0x10EC, 0x8029 } },	//Realtek.
+	{ DRIVERBUS_PCI, { 0x1050, 0x5A5A } },	//Winbond.
+	{ DRIVERBUS_ISA }
+}};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -78,8 +77,6 @@ static byte gMac[6];
 static byte gImr;					//The interrupts that EnableInterrupts() turned on, StartCard() keeps them.
 
 static const ushort gIsaPorts[] = { 0x300, 0x280, 0x320, 0x340, 0x360, 0x240, 0 };
-static const ushort gRealtekIds[] = { 0x8029, 0 };
-static const ushort gWinbondIds[] = { 0x5A5A, 0 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -278,7 +275,7 @@ static void NE2000EnableInterrupts(uint uQueue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Which interrupt does an ISA card use? It is set with jumpers or a setup program, so the card is asked to interrupt
+    Which interrupt does an ISA card use? It is set with jumpers or a setup application, so the card is asked to interrupt
         while the lines are masked, and the interrupt controller displays which line it came on. Lines that a driver already
         uses are not tried. The masked request is delivered later, when the line is unmasked, which does no harm.
 
@@ -375,22 +372,21 @@ static bool Detect(uint uBase)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool NE2000_Probe(NETDEVICE *pDevice)
+bool StartDriver(DRIVERSTART *pStart)
 {
-	PCIDEVICE Pci;
+	NETDEVICE *pDevice = pStart->pNetwork;
+	const PCIDEVICE *pPci = pStart->pPci;
 	bool bFound = false;
-	bool bPci = false;
 	gImr = 0;
-	if(PCI::Find(0x10EC, gRealtekIds, &Pci) || PCI::Find(0x1050, gWinbondIds, &Pci))
+	if(pPci)
 	{
-		PCI::Enable(&Pci, PCI_COMMAND_IO);
-		bFound = PCI::IOBase(&Pci) && Detect(PCI::IOBase(&Pci));
-		bPci = bFound;
+		PCI::Enable(pPci, PCI_COMMAND_IO);
+		bFound = PCI::IOBase(pPci) && Detect(PCI::IOBase(pPci));
 		pDevice->sName = "NE2000 (PCI)";
 	}
 
 	//An ISA card that does not answer leaves the port at 0xFF, which never displays the reset bit.
-	for(uint uPort = 0; !bFound && gIsaPorts[uPort]; uPort++)
+	for(uint uPort = 0; !pPci && !bFound && gIsaPorts[uPort]; uPort++)
 	{
 		if(inportb(gIsaPorts[uPort] + 0x07) != 0xFF)
 		{
@@ -406,7 +402,7 @@ bool NE2000_Probe(NETDEVICE *pDevice)
 	StartCard();
 	memcpy(pDevice->uMac, gMac, 6);
 	pDevice->uIOBase = gBase;
-	pDevice->uIrq = bPci ? PCI::Irq(&Pci) : FindIsaIrq();
+	pDevice->uIrq = pPci ? PCI::Irq(pPci) : FindIsaIrq();
 	pDevice->EnableInterrupts = NE2000EnableInterrupts;
 	pDevice->Acknowledge = NE2000Acknowledge;
 	pDevice->Send = NE2000Send;

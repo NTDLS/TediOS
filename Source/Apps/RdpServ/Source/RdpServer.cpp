@@ -131,7 +131,7 @@ void RdpServer::StartSound(const RdpSession *pSession)
 	MutexGuard Guard(&this->ActiveLock);
 	if(this->pActive == pSession)
 	{
-		(void)Sound::Listen();
+		(void)Sound::Listen(true);
 	}
 }
 

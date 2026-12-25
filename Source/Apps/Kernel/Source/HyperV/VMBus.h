@@ -59,6 +59,11 @@ typedef struct _tag_Vmbus_Packet {	//What VMBus::Receive() found.
 
 namespace VMBus {
 	bool Initialize(BootStatusMsg bootStatusMsg);		//Before the file system, which needs the disks. Returns false if this is not Hyper-V. The rest goes by itself.
+	//For the drivers that are loaded, which are not in the table in VMBus.cpp. IsOffered() waits until it is known which devices there are, and uType is
+	//	that of VMBUSSERVICE. The service of AddService() stays for ever. The channel is opened soon after that, see WaitForOpen(). False if there is no room.
+	bool IsOffered(const byte *uType);
+	bool AddService(const VMBUSSERVICE *pService);
+
 	void StartOnOthers(void);							//After Smp::Start(): the other CPUs can get events too. Before a channel with a number is opened.
 
 	//Puts a packet in the channel. False if there is no space.
@@ -96,14 +101,13 @@ namespace VMBus {
 	void Poll(void);
 }
 
-//The devices that we know.
+//The devices that the kernel itself knows.
 extern const VMBUSSERVICE gHeartbeatService;	//Integration.cpp
 extern const VMBUSSERVICE gShutdownService;
 extern const VMBUSSERVICE gMouseService;		//SyntheticMouse.cpp
 extern const VMBUSSERVICE gVideoService;		//SyntheticVideo.cpp
 extern const VMBUSSERVICE gKeyboardService;		//SyntheticKeyboard.cpp
 extern const VMBUSSERVICE gDisksService;		//SyntheticDisks.cpp
-extern const VMBUSSERVICE gNetworkService;		//SyntheticNetwork.cpp
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

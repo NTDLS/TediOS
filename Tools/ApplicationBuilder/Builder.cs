@@ -11,7 +11,7 @@ namespace ApplicationBuilder
     /// </summary>
     internal sealed class Builder
     {
-        private static readonly string[] KernelDirectories = ["Core", "Drivers", "FileSystems", "HyperV", "VirtualBox", "Network", "Desktop", "USB", "Sound"];
+        private static readonly string[] KernelDirectories = ["Core", "Drivers", "FileSystems", "HyperV", "Network", "Desktop", "USB", "Sound"];
         private static readonly string[] KernelLibraries = ["", "Crypto"];
         private static readonly string[] KernelAssemblies = ["Start", "BIOS", "ApStart"];   //The start comes first: it has the header.
 
@@ -19,29 +19,36 @@ namespace ApplicationBuilder
 
         private readonly Toolchain _applicationTools;
         private readonly Toolchain _kernelTools;
+        private readonly Toolchain _driverTools;
         private readonly string _commonDirectory;
         private readonly string _objectsDirectory;
         private readonly string _systemDirectory;
         private readonly string _appsDirectory;
         private readonly string _librariesDirectory;
+        private readonly string _driverSourcesDirectory;
+        private readonly string _driversDirectory;
         private readonly string _versionsDirectory;
         private readonly string _developmentDirectory;          //For the linker in TediOS.
         private readonly List<string> _noteObjects = [];
         private readonly List<CopiedDirectory> _copiedDirectories = [];
         private readonly List<Library> _libraries = [];
+        private readonly List<Driver> _drivers = [];
         private readonly Dictionary<string, Job> _compile = new(StringComparer.OrdinalIgnoreCase);      //By the path of the object.
         private readonly List<Job> _assemble = [];
 
         /// <param name="root">The directory of TediOS.</param>
-        public Builder(string root, Toolchain applicationTools, Toolchain kernelTools)
+        public Builder(string root, Toolchain applicationTools, Toolchain kernelTools, Toolchain driverTools)
         {
             _applicationTools = applicationTools;
             _kernelTools = kernelTools;
+            _driverTools = driverTools;
             _commonDirectory = Path.Combine(root, @"Source\Common");
             _objectsDirectory = Path.Combine(root, "Obj");
             _systemDirectory = Path.Combine(root, "FileSystem");
             _appsDirectory = Path.Combine(_systemDirectory, "Apps");
             _librariesDirectory = Path.Combine(_systemDirectory, @"System\Libraries");
+            _driverSourcesDirectory = Path.Combine(root, @"Source\Drivers");
+            _driversDirectory = Path.Combine(_systemDirectory, @"System\Drivers");
             _versionsDirectory = Path.Combine(_objectsDirectory, "Libraries");
             _developmentDirectory = Path.Combine(_systemDirectory, @"Development\Libraries");
         }
@@ -81,7 +88,12 @@ namespace ApplicationBuilder
 
             Console.WriteLine("Linking...");
             LinkLibraries();
-            Job.RunAll(targets.Select(GetLinkJob));
+            if (targets.Find(target => target.IsKernel) is { } kernel)
+            {
+                AddSymbols(kernel);
+            }
+            Job.RunAll(targets.Select(GetLinkJob).Concat(_drivers.Select(GetLinkJob)));
+            _drivers.ForEach(driver => CheckConstructors(driver.Name, GetOutput(driver)));
             Parallel.ForEach(targets.Where(target => !target.IsKernel && GetUserObjects(target).Count == 0),
                 target => CheckConstructors(target.Name, GetOutput(target)));
             if (hasApplications)
@@ -90,7 +102,7 @@ namespace ApplicationBuilder
             }
 
             string what = targets.Count == 1 ? Path.GetFileName(GetOutput(targets[0]))
-                : $"the kernel, {targets.Count - 1} applications and {_libraries.Count} libraries";
+                : $"the kernel, {_drivers.Count} drivers, {targets.Count - 1} applications and {_libraries.Count} libraries";
             Console.WriteLine($"Build succeeded: {what}, {timer.Elapsed.TotalSeconds:0.0} seconds");
         }
 
@@ -103,6 +115,14 @@ namespace ApplicationBuilder
             if (all)
             {
                 foreach (string file in Directory.GetFiles(_appsDirectory, "*.bxe").Concat(Directory.GetFiles(_librariesDirectory, "*" + Library.Extension)))
+                {
+                    File.Delete(file);
+                }
+            }
+            if (targets.Any(target => target.IsKernel))
+            {
+                Directory.CreateDirectory(_driversDirectory);
+                foreach (string file in Directory.GetFiles(_driversDirectory, "*" + Driver.Extension))
                 {
                     File.Delete(file);
                 }
@@ -389,15 +409,21 @@ namespace ApplicationBuilder
         /// <summary>See Library.Interface.</summary>
         private string GetInterface(Library library)
         {
+            return $"{library.Name}_{HashHeaders(library.HeaderDirectories.Select(name => Path.Combine(_commonDirectory, name)), library.Libraries)}";
+        }
+
+        /// <param name="libraries">Their interfaces count too.</param>
+        private static string HashHeaders(IEnumerable<string> directories, List<Library> libraries)
+        {
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var headers = library.HeaderDirectories.SelectMany(name => Directory.GetFiles(Path.Combine(_commonDirectory, name)))
+            var headers = directories.SelectMany(path => Directory.GetFiles(path))
                 .Where(path => Path.GetExtension(path).Equals(".h", StringComparison.OrdinalIgnoreCase));
             foreach (string path in headers.Order(StringComparer.OrdinalIgnoreCase))
             {
                 hash.AppendData(File.ReadAllBytes(path));
             }
-            library.Libraries.ForEach(used => hash.AppendData(Encoding.ASCII.GetBytes(used.Interface)));
-            return $"{library.Name}_{Convert.ToHexString(hash.GetHashAndReset(), 0, 8)}";
+            libraries.ForEach(used => hash.AppendData(Encoding.ASCII.GetBytes(used.Interface)));
+            return Convert.ToHexString(hash.GetHashAndReset(), 0, 8);
         }
 
         /// <summary>The libraries that an application is linked with: those in its Build.bat, and the one that all of them use.</summary>
@@ -439,6 +465,7 @@ namespace ApplicationBuilder
 
                 var objects = KernelDirectories.SelectMany(name => AddSources(_kernelTools, target.SourceDirectory, name, directory));
                 target.Objects.AddRange(SortByName(objects.Concat(KernelLibraries.SelectMany(name => AddCommon(_kernelTools, "KernelCommon", name)))));
+                AddDrivers();
             }
             else
             {
@@ -463,6 +490,29 @@ namespace ApplicationBuilder
                 }
                 objects.AddRange(file.SourceFiles.Select(source => AddSource(_applicationTools, apps, source.Key, directory, options, source.Value)));
                 target.Objects.AddRange(SortByName(objects));
+            }
+        }
+
+        /// <summary>
+        /// Each directory in Source\Drivers is a driver, except Common, which has what several of them use. Driver.txt in the directory can add more
+        /// sources, see SourcesFile. They are always built together with the kernel.
+        /// </summary>
+        private void AddDrivers()
+        {
+            foreach (string name in Directory.GetDirectories(_driverSourcesDirectory).Select(path => Path.GetFileName(path)).Order(StringComparer.OrdinalIgnoreCase))
+            {
+                if (name.Equals("Common", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                string objectDirectory = Directory.CreateDirectory(Path.Combine(_objectsDirectory, "Drivers", name)).FullName;
+                var file = SourcesFile.ForDriver(_driverSourcesDirectory, name);
+                var options = new CompilerOptions(file.CompilerOptions) + new CompilerOptions(file.LastOptions, file.LastCppOptions);
+                file.ExcludedFiles.UnionWith(file.SourceFiles.Keys);
+                var objects = file.SourceDirectories.Prepend(new SourceDirectory(name)).SelectMany(source =>
+                    AddSources(_driverTools, _driverSourcesDirectory, source.Path, objectDirectory, options, source.Options, file.ExcludedFiles));
+                var files = file.SourceFiles.Select(source => AddSource(_driverTools, _driverSourcesDirectory, source.Key, objectDirectory, options, source.Value));
+                _drivers.Add(new Driver(name, SortByName(objects.Concat(files)).ToList()));
             }
         }
 
@@ -556,6 +606,89 @@ namespace ApplicationBuilder
             return output;
         }
 
+        /// <summary>
+        /// Gives the kernel a table with the names and addresses of all its functions and variables, where it finds what a driver uses. It is a file for
+        /// the assembler, because only the linker knows the addresses.
+        /// </summary>
+        private void AddSymbols(BuildTarget kernel)
+        {
+            var symbols = kernel.Objects.Where(path => path.EndsWith(".o", StringComparison.OrdinalIgnoreCase)).AsParallel()
+                .SelectMany(path => new ElfFile(path).Symbols).Where(symbol => symbol is { IsGlobal: true, IsDefined: true }).Select(symbol => symbol.Name)
+                .ToHashSet();
+            foreach (var driver in _drivers)
+            {
+                CheckSymbols(driver, symbols);
+            }
+
+            string source = Path.Combine(_objectsDirectory, kernel.Name, "Symbols.asm");
+            string output = Path.Combine(_objectsDirectory, kernel.Name, "symbols.obj");
+            string[] sorted = [.. symbols.Order(StringComparer.Ordinal)];
+            string kernelInterface = GetInterface(kernel);
+            var text = new StringBuilder("bits 64\nsection .rodata\nglobal gKernelSymbols, gKernelSymbolCount, gKernelInterface\nalign 8\ngKernelSymbols:\n");
+            for (int index = 0; index < sorted.Length; index++)
+            {
+                text.Append($"extern ${sorted[index]}\ndq N{index}, ${sorted[index]}\n");
+            }
+            text.Append($"gKernelSymbolCount: dd {sorted.Length}\ngKernelInterface: db '{kernelInterface}', 0\n");
+            for (int index = 0; index < sorted.Length; index++)
+            {
+                text.Append($"N{index}: db '{sorted[index]}', 0\n");
+            }
+            File.WriteAllText(source, text.ToString());
+            _assemble.Clear();
+            AddAssembly(_kernelTools, output, source);
+            Job.RunAll(_assemble);
+            kernel.Objects.Add(output);
+
+            //Only StartDriver() can be seen from outside. The version is in a script, see GetLinkJob(Library).
+            File.WriteAllText(DriverVersion, $"{kernelInterface} {{ global: StartDriver; local: *; }};{Environment.NewLine}");
+        }
+
+        private string DriverVersion => Path.Combine(_objectsDirectory, @"Drivers\Drivers.ver");
+
+        /// <summary>The linker makes it: where the addresses are that the kernel fills in.</summary>
+        private const string LinkerTable = "_GLOBAL_OFFSET_TABLE_";
+
+        /// <summary>The linker does not know the kernel, so it can not say that something is missing.</summary>
+        private static void CheckSymbols(Driver driver, HashSet<string> kernelSymbols)
+        {
+            var symbols = driver.Objects.SelectMany(path => new ElfFile(path).Symbols).Where(symbol => symbol.IsGlobal).ToList();
+            var defined = symbols.Where(symbol => symbol.IsDefined).Select(symbol => symbol.Name).ToHashSet();
+            string[] missing = symbols.Where(symbol => !symbol.IsDefined && !defined.Contains(symbol.Name) && !kernelSymbols.Contains(symbol.Name))
+                .Select(symbol => symbol.Name).Where(name => name != LinkerTable).Distinct().ToArray();
+            if (missing.Length > 0)
+            {
+                throw new BuildException($"The driver {driver.Name} uses something that the kernel does not have: {string.Join(", ", missing)}");
+            }
+            if (!defined.Contains("StartDriver"))
+            {
+                throw new BuildException($"The driver {driver.Name} has no StartDriver().");
+            }
+        }
+
+        /// <summary>
+        /// Changes with every change in a header of the kernel. A driver knows its structures from them, so the kernel only loads one with the same
+        /// interface.
+        /// </summary>
+        private string GetInterface(BuildTarget kernel)
+        {
+            var directories = KernelDirectories.Select(name => Path.Combine(kernel.SourceDirectory, name)).Append(_commonDirectory);
+            return $"KERNEL_{HashHeaders(directories, [])}";
+        }
+
+        private string GetOutput(Driver driver)
+        {
+            return Path.Combine(_driversDirectory, driver.Name + Driver.Extension);
+        }
+
+        /// <summary>What it uses of the kernel stays open, see AddSymbols.</summary>
+        private Job GetLinkJob(Driver driver)
+        {
+            string output = GetOutput(driver);
+            string options = $"-shared -Bsymbolic -Ttext-segment=0 -soname {Path.GetFileName(output)} --version-script \"{DriverVersion}\" {LoadOptions} ";
+            return GetLinkJob(driver.Name, output, LinkerScript, options, driver.Objects, "");
+        }
+
         private Job GetLinkJob(BuildTarget target)
         {
             if (target.IsKernel)
@@ -579,11 +712,13 @@ namespace ApplicationBuilder
         }
 
         /// <summary>
-        /// For the linker. Everything that a file needs must be in it or in its libraries (-z defs), and the kernel only has to put addresses in
-        /// tables and data (-z text). It gets the names of the libraries that it really uses (--as-needed).
+        /// For the linker. The kernel only has to put addresses in tables and data (-z text). The file gets the names of the libraries that it really
+        /// uses (--as-needed).
         /// </summary>
-        private const string SharedOptions = "-z defs -z text -z now -z nocopyreloc -z noexecstack --as-needed --no-dynamic-linker --hash-style=sysv"
-            + " --build-id=sha1";
+        private const string LoadOptions = "-z text -z now -z nocopyreloc -z noexecstack --as-needed --no-dynamic-linker --hash-style=sysv --build-id=sha1";
+
+        /// <summary>Everything that a file needs must be in it or in its libraries (-z defs).</summary>
+        private const string SharedOptions = "-z defs " + LoadOptions;
 
         /// <summary>For an application or a library.</summary>
         /// <param name="forOthers">It has code from others, which can need functions of the compiler. The linker only takes those that it uses.</param>

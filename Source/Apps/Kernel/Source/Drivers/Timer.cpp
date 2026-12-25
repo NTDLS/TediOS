@@ -22,6 +22,7 @@
 #include "../Core/Efi.h"
 #include "../Core/IRQ.H"
 #include "../Core/Ports.h"
+#include "../Core/Processor.h"
 #include "../Core/Scheduler.h"
 #include "../Core/Smp.h"
 #include "../Core/System.h"
@@ -33,6 +34,20 @@
 #define TIMER_DIVISOR		1193	//1,193,182 counts per second: 1,000.15 interrupts per second.
 #define PS2_POLL_INTERVAL	10		//Milliseconds.
 #define CHECK_TIME			100		//Milliseconds that the first interrupt gets.
+
+//Measuring the time stamp counter with the timer chip.
+#define TIMER_RATE			1193182	//Counts per second.
+#define MEASURE_COUNT		12		//Short measurements,
+#define MEASURE_TIME		4		//	of so many milliseconds.
+#define MEASURE_AGREE		3		//As many must have the same result.
+#define MEASURE_ROUNDS		10		//How often it tries that.
+
+//Virtual machines know how fast it is.
+#define CPUID_VIRTUAL			0x40000000u	//EAX: the last one that there is.
+#define CPUID_VIRTUAL_TIMING	0x40000010u	//EAX: counts per millisecond. VirtualBox, KVM and VMware.
+#define CPUID_HYPERV_FEATURES	0x40000003u
+#define HYPERV_HAS_FREQUENCY	0x800u		//In EAX.
+#define MSR_HYPERV_TSC_RATE		0x40000022	//Counts per second.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -125,6 +140,20 @@ static ushort ReadCounter(void)
 	return (uHigh << 8) | uLow;
 }
 
+//How far it has counted since uPrevious, which is the new value then. Must be called more often than it starts again. The chip of a virtual machine
+//	sometimes goes back a little. That is not nearly a whole round.
+static uint CountsSince(ushort *pPrevious)
+{
+	const ushort uCurrent = ReadCounter();
+	const uint uCounts = (uCurrent <= *pPrevious) ? *pPrevious - uCurrent : *pPrevious + TIMER_DIVISOR - uCurrent;
+	if(uCounts > TIMER_DIVISOR * 3 / 4)
+	{
+		return 0;
+	}
+	*pPrevious = uCurrent;
+	return uCounts;
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Waits for at least the given time by following a counter, so it also works with interrupts off: the time stamp counter, or the one of the
@@ -148,11 +177,91 @@ void Delay(uint uMilliSeconds)
 		uint uCounts = 0;
 		while(uCounts < TIMER_DIVISOR)
 		{
-			const ushort uCurrent = ReadCounter();
-			uCounts += (uCurrent <= uPrevious) ? uPrevious - uCurrent : uPrevious + TIMER_DIVISOR - uCurrent;
-			uPrevious = uCurrent;
+			uCounts += CountsSince(&uPrevious);
 		}
 	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The counts of the time stamp counter in a millisecond, from the virtual machine. 0 if this is a real PC, or if it does not say. Their timer chip is
+//	not a good clock: it runs up to 10 % wrong while the PC is busy.
+static uint AskVirtualMachine(void)
+{
+	cpu_info_t Info;
+	CPU->ID(1, &Info);
+	if(!(Info.cpuid_ecx & 0x80000000u))
+	{
+		return 0;
+	}
+	if(!CPU->IsHyperV())
+	{
+		CPU->ID(CPUID_VIRTUAL, &Info);
+		if(Info.cpuid_eax < CPUID_VIRTUAL_TIMING || Info.cpuid_eax > CPUID_VIRTUAL + 0xFFFF)
+		{
+			return 0;
+		}
+		CPU->ID(CPUID_VIRTUAL_TIMING, &Info);
+		return Info.cpuid_eax;
+	}
+	CPU->ID(CPUID_HYPERV_FEATURES, &Info);
+	if(!(Info.cpuid_eax & HYPERV_HAS_FREQUENCY))
+	{
+		return 0;
+	}
+	uint uLow, uHigh;
+	__asm__ __volatile__ ("rdmsr" : "=a" (uLow), "=d" (uHigh) : "c" (MSR_HYPERV_TSC_RATE));
+	return (uint)((((ui64)uHigh << 32) | uLow) / 1000);
+}
+
+//The same, measured with the timer chip. A virtual machine does not always run: when the PC is busy, it can stand still for some milliseconds, and
+//	then nobody has seen how often the counter of the chip has started again. The time stamp counter seems to be much too fast after that. So this
+//	measures many times. The measurements where nothing happened agree with each other, and the others are all different.
+static uint MeasureTsc(void)
+{
+	uint uResults[MEASURE_COUNT];
+	uint uBest = 0;
+	uint uMostAgree = 0;
+	for(uint uRound = 0; uRound < MEASURE_ROUNDS && uMostAgree < MEASURE_AGREE; uRound++)
+	{
+		const uint uFlags = Irq_Save();
+		for(uint uTurn = 0; uTurn < MEASURE_COUNT; uTurn++)
+		{
+			uint uLow1, uHigh1, uLow2, uHigh2;
+			uint uCounts = 0;
+			ushort uPrevious = ReadCounter();
+			ReadTsc(&uLow1, &uHigh1);
+			while(uCounts < MEASURE_TIME * TIMER_DIVISOR)
+			{
+				uCounts += CountsSince(&uPrevious);
+			}
+			ReadTsc(&uLow2, &uHigh2);
+			const ui64 uPassed = (((ui64)uHigh2 << 32) | uLow2) - (((ui64)uHigh1 << 32) | uLow1);
+			uResults[uTurn] = (uint)(uPassed * TIMER_RATE / uCounts / 1000);
+		}
+		Irq_Restore(uFlags);
+
+		for(uint uTurn = 0; uTurn < MEASURE_COUNT; uTurn++)
+		{
+			uint uAgree = 0;
+			ui64 uSum = 0;
+			for(uint uOther = 0; uOther < MEASURE_COUNT; uOther++)
+			{
+				const uint uDifference = (uResults[uOther] > uResults[uTurn]) ? uResults[uOther] - uResults[uTurn] : uResults[uTurn] - uResults[uOther];
+				if(uDifference <= uResults[uTurn] / 64)
+				{
+					uAgree++;
+					uSum += uResults[uOther];
+				}
+			}
+			if(uAgree > uMostAgree)
+			{
+				uMostAgree = uAgree;
+				uBest = (uint)(uSum / uAgree);
+			}
+		}
+	}
+	return uBest;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -192,34 +301,24 @@ bool Timer_Install(void)
 {
 	Timer_SetBiosRate(false);
 
-	const BOOTEFI *pEfi = Efi::Info();
-	if(pEfi && pEfi->uCountsPerMs >= 1000)
+	cpu_info_t Info;
+	CPU->ID(1, &Info);
+	if(Info.cpuid_edx & 0x10) //It has a time stamp counter.
 	{
-		//Measured with the clock of the firmware. The timer chip can be missing, and waiting for it would never end.
-		uint uLow, uHigh;
-		ReadTsc(&uLow, &uHigh);
-		guStartTsc = ((ui64)uHigh << 32) | uLow;
-		guTscPerMs = pEfi->uCountsPerMs;
-		IRQ_Install_Handler(0, "Timer", TimerHandler, false);
-		return true;
-	}
-
-	//Measure the time stamp counter over 50 milliseconds of the timer chip, if the CPU has one (CPUID 1, EDX bit 4).
-	uint uA = 1, uB, uC, uD;
-	__asm__ __volatile__ ("cpuid" : "+a" (uA), "=b" (uB), "=c" (uC), "=d" (uD));
-	if(uD & 0x10)
-	{
-		const uint uFlags = Irq_Save();
-		uint uLow1, uHigh1, uLow2, uHigh2;
-		ReadTsc(&uLow1, &uHigh1);
-		Delay(50);
-		ReadTsc(&uLow2, &uHigh2);
-		Irq_Restore(uFlags);
-		const uint uCounts = uLow2 - uLow1; //Fits easily: 50 ms at 10 GHz is 500 million.
-		if(uCounts >= 50 * 1000)
+		const BOOTEFI *pEfi = Efi::Info();
+		uint uCounts = AskVirtualMachine();
+		if(!uCounts)
 		{
-			guTscPerMs = uCounts / 50;
-			guStartTsc = ((ui64)uHigh2 << 32) | uLow2;
+			//With UEFI, the loader has measured it with the clock of the firmware. The timer chip can be missing, and waiting for it would never end.
+			uCounts = (pEfi && pEfi->uCountsPerMs >= 1000) ? pEfi->uCountsPerMs : MeasureTsc();
+		}
+		if(uCounts >= 1000)
+		{
+			uint uLow, uHigh;
+			ReadTsc(&uLow, &uHigh);
+			guStartTsc = ((ui64)uHigh << 32) | uLow;
+			guTscPerMs = uCounts;
+			Serial->Log("Timer: the time stamp counter has %u counts in a millisecond", uCounts);
 		}
 	}
 

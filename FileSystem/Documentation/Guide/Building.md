@@ -72,6 +72,7 @@ the next build.
 | `System\Libraries` | `\System\Libraries` | The [libraries](../Kernel/Libraries.md) that applications share. Built, not in git |
 | `boot` | `\boot` | The boot loaders for hard disks. Built, not in git |
 | `Development` | `\Development` | [The SDK](SDK.md): headers, compilers and what is linked into applications, for `gcc`, `tcc` and `ld` in TediOS. Built, not in git |
+| `System\Drivers` | `\System\Drivers` | The [drivers](../Kernel/Drivers.md) that the kernel loads. Built together with it, not in git |
 | `System\Icons` | `\System\Icons` | [Icons](../Libraries/Imaging.md#icons) |
 | `System\Fonts` | `\System\Fonts` | [Fonts](../Libraries/Fonts.md) |
 | `System\Associations.yaml` | `\System\Associations.yaml` | [Which application opens which file](../Libraries/Associations.md) |
@@ -166,7 +167,7 @@ In C#, in `Tools\TOSTools.slnx`:
 
 | Tool | What it does |
 |---|---|
-| `ApplicationBuilder <directory> <list> [--all] [--clean]` | Compiles and links the applications in the list, and all libraries |
+| `ApplicationBuilder <directory> <list> [--all] [--clean]` | Compiles and links the applications in the list, and all libraries. The kernel is in the list too, and brings its [drivers](../Kernel/Drivers.md#the-build) |
 | `ImageBuilder cd <iso> <directory>...` | Makes the CD |
 | `ImageBuilder usb <img> <MB> <directory>...` | Makes the USB image, with the [Simple File System](../Kernel/SFS-Format.md) |
 | `ImageBuilder efi <file> <loader>` | Makes the partition for UEFI, `efiboot.bin` |

@@ -31,6 +31,7 @@ bool IsFormApplication(const char *sPath);		//The file is an application with fo
 const char *StartErrorText(uint uResult);
 
 uint ListLibraries(LIBRARYINFO *pOut, uint uMaxCount);	//The libraries in memory. Returns how many, also those that did not fit.
+uint ListDrivers(DRIVERLISTITEM *pOut, uint uMaxCount);	//All in System\Drivers, also those that are not needed. The same.
 
 //The file that this application was loaded from, like "C:\Apps\FileMan.bxe".
 const char *GetApplicationPath(void);

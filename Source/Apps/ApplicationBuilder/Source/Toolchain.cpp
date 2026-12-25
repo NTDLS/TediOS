@@ -47,8 +47,8 @@ static String GetCompilerLibrary(void)
 	return String(sPath);
 }
 
-Toolchain::Toolchain(bool bKernel)
-	: Compiler(GetApplication("GXX")), CompilerOptions(GetVariable(bKernel ? "KERNEL_CFLAGS" : "CFLAGS")),
+Toolchain::Toolchain(const char *sCompilerOptions)
+	: Compiler(GetApplication("GXX")), CompilerOptions(GetVariable(sCompilerOptions)),
 	CCompiler(GetApplication("GCC")), CCompilerOptions(GetVariable("C_FLAGS")),
 	Linker(GetApplication("LD")), LinkerOptions(GetVariable("LDFLAGS")),
 	Assembler(GetApplication("NASM_EXE")), AssemblerOptions(GetVariable("NASMFLAGS")),

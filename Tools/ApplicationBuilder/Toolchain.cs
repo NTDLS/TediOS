@@ -1,19 +1,19 @@
 namespace ApplicationBuilder
 {
     /// <summary>
-    /// The compilers, linker and assembler, with the full path of each. The kernel and the applications have different options for the compiler.
+    /// The compilers, linker and assembler, with the full path of each. The kernel, its drivers and the applications have different options for the compiler.
     /// </summary>
     internal sealed record Toolchain(
         string Compiler, string CompilerOptions, string CCompiler, string CCompilerOptions,
         string Linker, string LinkerOptions, string Assembler, string AssemblerOptions, string Archiver, string Stripper, string CompilerLibrary)
     {
         /// <summary>From the variables that Source\Common\Toolchain.bat sets.</summary>
-        /// <param name="kernel">With the options for the kernel.</param>
-        public static Toolchain FromEnvironment(bool kernel)
+        /// <param name="compilerOptions">The variable with the options: CFLAGS, KERNEL_CFLAGS or DRIVER_CFLAGS.</param>
+        public static Toolchain FromEnvironment(string compilerOptions)
         {
             string cCompiler = FindApplication("GCC");
             return new Toolchain(
-                FindApplication("GXX"), GetVariable(kernel ? "KERNEL_CFLAGS" : "CFLAGS"),
+                FindApplication("GXX"), GetVariable(compilerOptions),
                 cCompiler, GetVariable("C_FLAGS"),
                 FindApplication("LD"), GetVariable("LDFLAGS"),
                 FindApplication("NASM_EXE"), GetVariable("NASMFLAGS"),

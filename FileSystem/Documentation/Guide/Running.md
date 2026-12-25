@@ -57,6 +57,11 @@ from the image again at each start, so what was written to it is lost.
 The mouse enters and leaves the window by itself, with [mouse integration](../Kernel/VirtualBox.md). That also works in a machine that you made yourself, with its normal PS/2 mouse. Only a
 game that captures the mouse needs a click in the window, and the right Ctrl key gives it back to Windows. *Input > Mouse Integration* in the menu of VirtualBox turns it off.
 
+It has a sound card, Intel HD Audio. In a machine that you made yourself, AC'97 works too. `play tone 440 1000` tries it.
+
+In your own machine, choose *System > Acceleration > Paravirtualization Interface > Minimal*. VirtualBox then tells how fast the CPU is. Without it, TediOS has to measure that at the start,
+and if the PC is busy at that moment, its clock can be some percent wrong until the next start.
+
 - TediOS gets the address 10.0.2.15. Port 12424 of Windows leads to its port 2424, like in Bochs, so `tft -s 127.0.0.1:12424 ls C:\` reaches `fileserv`.
 - A machine that you make yourself needs a type with 64 bits, like "Other Windows (64-bit)". With one of 32 bits, UEFI does not find the boot loader and says "Not Found".
 - UEFI does not follow the boot order of the machine. So the variables that it remembers are erased at each start, and the CD drive is empty with `--uefi --from-disk`.
