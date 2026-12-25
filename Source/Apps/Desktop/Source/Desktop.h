@@ -5,8 +5,8 @@
 /*
     Desktop: the desktop, with icons and a taskbar. The taskbar displays the windows of the applications that Desktop started,
         and those that they started, like from the command line of Cmd. The round button at its left, Task,
-        opens a menu with the shortcuts of AppData\Desktop\Menu, "Run..." to start an application by its name, "Display..." for
-        the size of the screen, and "Exit" to end Desktop and the applications on it. CTRL+C does not end it.
+        opens a menu with the shortcuts of AppData\Desktop\Menu, "Run..." to start an application by its name,
+        "Preferences..." for the settings of the user, and "Exit" to end Desktop and the applications on it. CTRL+C does not end it.
         See Documentation/Guide/Desktop.md.
 
     Background  The whole screen above the taskbar, below every other window, with the icons of
@@ -17,7 +17,7 @@
                 Always on top, and a click on it leaves the keys with the active window: a click on the button of a
                 window activates it, minimizes it when it is active, and displays it again when it is minimized.
     RunForm     Asks for the name of an application, and starts it.
-    DisplayForm Lists the sizes of the screen, and changes to another one. The old one comes back when nobody says to keep it.
+    PreferencesForm  The settings of the user, see PreferencesForm.h.
     Shortcut.cpp  The files that Desktop displays, shortcuts (*.lnk), and opening them.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -25,6 +25,7 @@
 #include "../../../Common/Forms/Forms.h"
 #include "../../../Common/Imaging/Icons.h"
 #include "../../../Common/Associations/OpenWith.h"
+#include "PreferencesForm.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -87,6 +88,8 @@ namespace DesktopFiles {
 
 	//The color of the desktop in Settings.yaml, COLOR_DESKTOP if there is none.
 	uint Color(void);
+	//Writes it there, like SaveResolution().
+	bool SaveColor(uint uColor);
 	//Its size in Settings.yaml. DESKTOP_WIDTH and DESKTOP_HEIGHT if there is none, or if it can not be read.
 	void Resolution(uint *pWidth, uint *pHeight);
 	//Writes it there. The rest of the file stays as it is. False with FileSystem::LastErrorText() when it failed.
@@ -131,44 +134,6 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Over DisplayForm after a change: ShowDialog() returns DIALOG_OK to keep the size. Without a click in KEEP_SECONDS it is DIALOG_CANCEL.
-class KeepForm : public Form {
-public:
-	KeepForm(void);
-	int Ask(Form *pOwner);
-
-private:
-	void OnTick(Component *pSender);
-	void ShowSeconds(void);
-
-	Label Question;
-	Label Remaining;
-	Button Keep;
-	Button GoBack;
-	Timer Ticker;
-	uint uStarted;			//GetTickCount() of Ask().
-};
-
-class DisplayForm : public Form {
-public:
-	DisplayForm(void);
-	void Open(void);			//With the sizes that the screen has now, in the middle of it.
-
-private:
-	void Fill(void);
-	void OnApply(Component *pSender);
-	void OnClose(Component *pSender);
-
-	Label Prompt;
-	ListBox Sizes;				//The Tag() of an item is its size, see SIZE_TAG in Display.cpp.
-	Label Message;
-	Button Apply;
-	Button CloseButton;
-	KeepForm Keep;
-};
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
 //A button of the taskbar that is an icon without a frame: Task, and the shortcuts. With its text if there is no icon.
 class IconButton : public Button {
 public:
@@ -209,7 +174,8 @@ public:
 	Taskbar(void);
 	virtual ~Taskbar(void);
 
-	void OpenDisplay(void);			//The window to choose the size of the screen.
+	void OpenPreferences(void);
+	EventHandler SettingsSaved;		//By the window of the preferences: AppData\Desktop\Settings.yaml may have changed.
 	void Started(uint uProcessId);	//An application that Desktop started: its windows get buttons.
 
 protected:
@@ -245,7 +211,8 @@ private:
 	void OnTask(Component *pSender);
 	void OnMenuEntry(Component *pSender);
 	void OnRun(Component *pSender);
-	void OnDisplay(Component *pSender);
+	void OnPreferences(Component *pSender);
+	void OnSettingsSaved(Component *pSender);
 	void OnAbout(Component *pSender);
 	void OnExit(Component *pSender);
 	void OnWindowButton(Component *pSender);
@@ -257,7 +224,7 @@ private:
 	int iClockWidth;
 	Timer Ticker;
 	RunForm Run;
-	DisplayForm Display;
+	PreferencesForm Prefs;
 
 	TaskButton *pButtons[MAX_TASK_BUTTONS];
 	uint uButtonCount;
@@ -314,7 +281,8 @@ private:
 	void OnCheck(Component *pSender);
 	void OnOpen(Component *pSender);
 	void OnOpenWith(Component *pSender);
-	void OnDisplay(Component *pSender);
+	void OnPreferences(Component *pSender);
+	void OnSettingsSaved(Component *pSender);
 
 	Taskbar *pTaskbar;
 	DesktopEntry *pEntries;

@@ -23,6 +23,9 @@ namespace Desktop {
 
 	bool SetSize(uint uWidth, uint uHeight);			//For the owner: another size of Graphics::GetMode(). The windows stay.
 
+	//Every application on the desktop reads the preferences and the theme again, and draws its windows with them. Call it after a change of the files.
+	bool PreferencesChanged(void);
+
 	//The next event for any window of this application. False if the time was up or CTRL+C came.
 	bool WaitEvent(WINDOWEVENT *pOut, uint uTimeout = WAIT_FOREVER);
 

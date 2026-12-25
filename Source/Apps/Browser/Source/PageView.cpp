@@ -14,6 +14,10 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The colors of a page that says nothing else. They are not of the theme: pages choose the color of a text and rely on a white background.
+#define COLOR_PAGE			RGB(255, 255, 255)
+#define COLOR_RULE			RGB(160, 160, 160)
+#define COLOR_RULE_LIGHT	RGB(228, 228, 228)
 #define COLOR_LINK			RGB(0, 0, 200)
 #define COLOR_LINK_HOVER	RGB(200, 60, 0)
 #define SCROLL_STEP			48		//Pixels of an arrow key.
@@ -115,7 +119,7 @@ PageView::PageView(void) : HBar(false)
 	this->bLocal = false;
 	this->bStylesChanged = false;
 	this->bLayoutChanged = false;
-	this->uBack = COLOR_WINDOW;
+	this->uBack = COLOR_PAGE;
 	this->pPictures = NULL;
 	this->iPictureCount = 0;
 	this->pSheets = NULL;
@@ -130,7 +134,7 @@ PageView::PageView(void) : HBar(false)
 	this->sTarget[0] = '\0';
 
 	this->Canvas.pView = this;
-	this->Canvas.SetBackColor(COLOR_WINDOW);
+	this->Canvas.SetBackColor(COLOR_PAGE);
 	this->Add(&this->Canvas);
 	this->VBar.SetSmallChange(SCROLL_STEP);
 	this->VBar.Scroll.Add(this, &PageView::OnScrolled);
@@ -380,7 +384,7 @@ void PageView::ApplyStyles(void)
 	}
 
 	//The color of <body>, or of something around it, is that of the whole page.
-	this->uBack = COLOR_WINDOW;
+	this->uBack = COLOR_PAGE;
 	for(HTMLNODE *pNode = this->pDocument->Body(); pNode; pNode = pNode->pParent)
 	{
 		if(pNode->pStyle->uBack != NO_COLOR)
@@ -607,7 +611,7 @@ void PageView::PaintBorder(Painter *pPainter, const LAYOUTITEM *pItem, int iX, i
 	const STYLE *pStyle = pItem->pStyle;
 	if(!pStyle)
 	{
-		pPainter->DrawRect(iX, iY, pItem->iWidth, pItem->iHeight, COLOR_BORDER);
+		pPainter->DrawRect(iX, iY, pItem->iWidth, pItem->iHeight, COLOR_RULE);
 		return;
 	}
 	pPainter->FillRect(iX, iY, pItem->iWidth, pStyle->uBorder[SIDE_TOP], pStyle->uBorderColor);
@@ -644,10 +648,10 @@ void PageView::Paint(Painter *pPainter)
 				this->PaintBorder(pPainter, pItem, iX, iY);
 				break;
 			case ITEM_RULE:
-				pPainter->FillRect(iX, iY, pItem->iWidth, pItem->iHeight, COLOR_BORDER);
+				pPainter->FillRect(iX, iY, pItem->iWidth, pItem->iHeight, COLOR_RULE);
 				if(pItem->iHeight > 1)
 				{
-					pPainter->FillRect(iX, iY + pItem->iHeight - 1, pItem->iWidth, 1, COLOR_HEADER);
+					pPainter->FillRect(iX, iY + pItem->iHeight - 1, pItem->iWidth, 1, COLOR_RULE_LIGHT);
 				}
 				break;
 			case ITEM_IMAGE:
@@ -664,7 +668,7 @@ void PageView::Paint(Painter *pPainter)
 					const char *sText = HtmlDocument::Attribute(pItem->pNode, "alt");
 					TextBuffer Text;
 					Charset::UTF8ToFont(&Text, sText ? sText : "");
-					pPainter->DrawRect(rPicture, COLOR_BORDER);
+					pPainter->DrawRect(rPicture, COLOR_RULE);
 					if(pItem->iHeight >= LINE_HEIGHT + 4)
 					{
 						pPainter->DrawTextFit(iX + 4, iY + 3, Text.Text(), pItem->pStyle->uColor, pItem->iWidth - 8);

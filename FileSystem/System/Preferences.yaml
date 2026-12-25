@@ -1,5 +1,10 @@
 # The settings of the user for all applications. The settings of one application are in AppData\<application>.
-# Applications see a change at once, when you click one of their windows, or the next time that they start.
+# The Preferences window of Desktop changes them here: a right click on the desktop, or in the task menu. Every window shows a change at once.
+
+# The colors of all windows: a file of AppData\Desktop\Themes, without the .yaml.
+theme: Light
+# A color of your own for title bars and what is selected, like "#0078D7". Without one, they have the colors of the theme.
+accent:
 
 # How the time and the date are displayed, as in C#. Everything else is displayed as it is here, also what is between two '.
 #   hh or h    The hour from 1 to 12, with or without a zero in front. HH or H: from 0 to 23

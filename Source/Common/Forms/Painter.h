@@ -5,7 +5,7 @@
 /*
     Rect: a rectangle in pixels.
     Painter: what Control::OnPaint() draws with. Positions are relative to the control, and nothing outside of the
-        part that is being drawn again changes. Colors are 0x00RRGGBB, see RGB() and "../UI/Theme.h".
+        part that is being drawn again changes. Colors are 0x00RRGGBB, see RGB(), or a COLOR_* of "../UI/Theme.h".
         Pictures are Images, see "../Imaging/Image.h": their pixels have an alpha, and are blended with what is
         there. Scaled ones take the nearest pixel of the picture, which keeps icons sharp.
     Text has the font that the user chose in System\Preferences.yaml: measure it with TextWidth() and LineHeight(), characters can all have

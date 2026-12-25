@@ -96,7 +96,7 @@ void ScrollBar::PaintArrow(Painter *pPainter, int iAt, bool bForward)
 	const int iX = this->bVertical ? 0 : iAt;
 	const int iY = this->bVertical ? iAt : 0;
 	pPainter->FillRect(iX, iY, ARROW_SIZE, ARROW_SIZE, COLOR_SCROLL);
-	const uint uColor = (this->IsNeeded() && this->Enabled()) ? RGB(96, 96, 96) : COLOR_THUMB;
+	const uint uColor = (this->IsNeeded() && this->Enabled()) ? COLOR_GLYPH : COLOR_THUMB;
 	for(int iLine = 0; iLine < 4; iLine++)
 	{
 		const int iSpread = bForward ? 3 - iLine : iLine;
@@ -120,7 +120,7 @@ void ScrollBar::OnPaint(Painter *pPainter)
 	this->Thumb(&iStart, &iSize);
 	if(iSize)
 	{
-		const uint uColor = (this->iDragOffset >= 0) ? RGB(130, 130, 130) : COLOR_THUMB;
+		const uint uColor = (this->iDragOffset >= 0) ? COLOR_THUMB_PRESSED : COLOR_THUMB;
 		if(this->bVertical)
 		{
 			pPainter->FillRect(2, ARROW_SIZE + iStart, this->iWidth - 4, iSize, uColor);

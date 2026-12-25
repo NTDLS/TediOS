@@ -43,13 +43,6 @@
 #define BOX_TASK			3
 #define BOX_DONE			4
 
-#define COLOR_LINK			RGB(0, 92, 184)
-#define COLOR_QUOTE			RGB(96, 96, 96)
-#define COLOR_QUOTE_BAR		RGB(200, 208, 216)
-#define COLOR_CODE_BACK		RGB(244, 245, 247)
-#define COLOR_INLINE_BACK	RGB(234, 237, 240)
-#define COLOR_LINES			RGB(208, 212, 218)
-#define COLOR_ITALIC		RGB(72, 72, 112)	//The font of the BIOS can not be slanted.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -627,7 +620,7 @@ int MarkdownView::LayoutTable(int iBlock, int iLeft, int iRight, int iY, uint uC
 		const int iBox = this->iBoxes;
 		if(iRow == 0 || (iRow & 1) == 0)
 		{
-			this->AddBox(Rect(iLeft, iY, iTotal, 0), BOX_FILL, (iRow == 0) ? COLOR_INLINE_BACK : COLOR_CODE_BACK);
+			this->AddBox(Rect(iLeft, iY, iTotal, 0), BOX_FILL, (iRow == 0) ? COLOR_CODE_WORD_BACK : COLOR_CODE_BACK);
 		}
 		int iX = iLeft + 1 + CELL_PADDING;
 		int iBottom = iY;
@@ -642,14 +635,14 @@ int MarkdownView::LayoutTable(int iBlock, int iLeft, int iRight, int iY, uint uC
 		{
 			this->pBoxes[iBox].rArea.iHeight = iBottom - iY;
 		}
-		this->AddBox(Rect(iLeft, iY, iTotal, 1), BOX_FILL, COLOR_LINES);
+		this->AddBox(Rect(iLeft, iY, iTotal, 1), BOX_FILL, COLOR_LINE);
 		iY = iBottom;
 	}
-	this->AddBox(Rect(iLeft, iY, iTotal, 1), BOX_FILL, COLOR_LINES);
+	this->AddBox(Rect(iLeft, iY, iTotal, 1), BOX_FILL, COLOR_LINE);
 	int iX = iLeft;
 	for(int iColumn = 0; iColumn <= iColumns; iColumn++)
 	{
-		this->AddBox(Rect(iX, iTop, 1, iY + 1 - iTop), BOX_FILL, COLOR_LINES);
+		this->AddBox(Rect(iX, iTop, 1, iY + 1 - iTop), BOX_FILL, COLOR_LINE);
 		iX += (iColumn < iColumns) ? iWidth[iColumn] + 2 * CELL_PADDING + 1 : 0;
 	}
 	return iY + 1;
@@ -701,7 +694,7 @@ void MarkdownView::LayoutBlocks(int iWidth)
 					(pBlock->iValue == 6) ? COLOR_QUOTE : uColor);
 				if(pBlock->iValue <= 2)
 				{
-					this->AddBox(Rect(iFrom, iY + 4, iRight - iFrom, 1), BOX_FILL, COLOR_LINES);
+					this->AddBox(Rect(iFrom, iY + 4, iRight - iFrom, 1), BOX_FILL, COLOR_LINE);
 					iY += 5;
 				}
 				iGap = PARAGRAPH_GAP;
@@ -713,7 +706,7 @@ void MarkdownView::LayoutBlocks(int iWidth)
 				break;
 
 			case MDBLOCK_RULE:
-				this->AddBox(Rect(iFrom, iY + 6, iRight - iFrom, 2), BOX_FILL, COLOR_LINES);
+				this->AddBox(Rect(iFrom, iY + 6, iRight - iFrom, 2), BOX_FILL, COLOR_LINE);
 				iY += 14;
 				iGap = PARAGRAPH_GAP;
 				break;
@@ -806,7 +799,7 @@ void MarkdownView::LayoutBlocks(int iWidth)
 				{
 					const int iStart = Outer[iDepth].iY;
 					iY = (iY > iStart) ? iY : iStart + iText;
-					this->AddBox(Rect((iLeft < iRight - MIN_LINE_WIDTH) ? iLeft : iRight - MIN_LINE_WIDTH, iStart, 4, iY - iStart), BOX_FILL, COLOR_QUOTE_BAR);
+					this->AddBox(Rect((iLeft < iRight - MIN_LINE_WIDTH) ? iLeft : iRight - MIN_LINE_WIDTH, iStart, 4, iY - iStart), BOX_FILL, COLOR_BORDER);
 					iGap = PARAGRAPH_GAP;
 				}
 				else{
@@ -913,10 +906,10 @@ void MarkdownView::PaintRun(Painter *pPainter, const RUN *pRun, int iY)
 	const FACE *pFace = this->Face(pRun->uFace);
 	const char *pText = this->Doc.Text(pRun->uText);
 	const bool bItalic = (pRun->uStyle & MDSTYLE_ITALIC) != 0;
-	const uint uColor = (bItalic && !pFace->pFont && pRun->iLink < 0) ? COLOR_ITALIC : pRun->uColor;
+	const uint uColor = (bItalic && !pFace->pFont && pRun->iLink < 0) ? COLOR_QUOTE : pRun->uColor; //The font of the BIOS can not be slanted.
 	if(pRun->uStyle & MDSTYLE_CODE)
 	{
-		pPainter->FillRect(pRun->iX - 2, iY, pRun->iWidth + 4, pRun->iHeight, COLOR_INLINE_BACK);
+		pPainter->FillRect(pRun->iX - 2, iY, pRun->iWidth + 4, pRun->iHeight, COLOR_CODE_WORD_BACK);
 	}
 	this->PaintText(pPainter, pFace, pRun->iX, iY, pText, pRun->iLength, uColor, bItalic);
 	if(pFace->bTwice)

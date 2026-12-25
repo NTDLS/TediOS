@@ -50,7 +50,7 @@ protected:
 	{
 		const int iCenter = this->iHeight / 2;
 		pPainter->FillRect(0, 0, this->iWidth, this->iHeight, this->BackColor());
-		pPainter->FillCircle(iCenter, iCenter, 6, this->ShowsFocus() ? COLOR_SELECT : RGB(51, 51, 51));
+		pPainter->FillCircle(iCenter, iCenter, 6, this->ShowsFocus() ? COLOR_SELECT : COLOR_CHECK_BORDER);
 		pPainter->FillCircle(iCenter, iCenter, 5, COLOR_WINDOW);
 		if(this->Checked())
 		{

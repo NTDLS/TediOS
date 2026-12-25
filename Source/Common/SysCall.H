@@ -320,7 +320,10 @@ enum SYSCALLNUMBER {
 
 	//The clipboard: one text for all processes.
 	SYS_CLIPBOARD_SET,			//(const void *pText, uint uBytes) -> bool. 0 bytes make it empty. At most CLIPBOARD_MAX_SIZE.
-	SYS_CLIPBOARD_GET			//(void *pOut, uint uBytes) -> how many bytes it has, also if they did not fit.
+	SYS_CLIPBOARD_GET,			//(void *pOut, uint uBytes) -> how many bytes it has, also if they did not fit.
+
+	//Desktop:
+	SYS_DESKTOP_PREFERENCES		//() -> bool, false if this process is on no desktop. Each process with a window on it gets a WINDOWEVENT_PREFERENCES.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -708,6 +711,7 @@ typedef struct _tag_Window_Info {
 #define WINDOWEVENT_MENUKEY		9	//Only for the owner of the desktop: the Windows key was pressed, in any window.
 #define WINDOWEVENT_CLOSE		10	//The system shuts down. If the window does not close soon, its process is terminated.
 #define WINDOWEVENT_SCREENSIZE	11	//The desktop has another size, see SYS_DESKTOP_GETINFO. The window is where it was, which can be off the screen.
+#define WINDOWEVENT_PREFERENCES	12	//The user changed the preferences or the theme. Once for each process, uWindow is any window of it.
 
 typedef struct _tag_Window_Event {
 	uint uType;			//WINDOWEVENT_*

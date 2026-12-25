@@ -14,12 +14,14 @@
 #include "FileSystem.h"
 #include "Applications.h"
 #include "Time.h"
+#include "SettingsFile.h"
 #include "Preferences.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define PREFERENCES_FILE		"System\\Preferences.yaml"
-#define PREFERENCES_MAX_FILE	8192
+#define PREFERENCES_DIRECTORY	"System"
+#define PREFERENCES_NAME		"Preferences.yaml"
+#define PREFERENCES_FILE		PREFERENCES_DIRECTORY "\\" PREFERENCES_NAME
 #define DEFAULT_SHORT_TIME		"hh:mm tt"
 #define DEFAULT_LONG_TIME		"hh:mm:ss tt"
 #define DEFAULT_SHORT_DATE		"yyyy-MM-dd"
@@ -40,7 +42,7 @@ Preferences::Preferences(void)
 	this->Refresh();
 }
 
-bool Preferences::Refresh(void)
+bool Preferences::Refresh(bool bAlways)
 {
 	SYSFILEINFO Info;
 	if(!this->sPath[0] || !FileSystem::GetFileInfo(this->sPath, &Info))
@@ -55,7 +57,7 @@ bool Preferences::Refresh(void)
 			return bHad;
 		}
 	}
-	if(Info.uSize == this->uFileSize && memcmp(&Info.Modified, &this->Modified, sizeof(this->Modified)) == 0)
+	if(!bAlways && Info.uSize == this->uFileSize && memcmp(&Info.Modified, &this->Modified, sizeof(this->Modified)) == 0)
 	{
 		return false;
 	}
@@ -67,83 +69,92 @@ bool Preferences::Refresh(void)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static char *SkipSpaces(char *sText)
+Preferences::VALUE *Preferences::Find(const char *sName)
 {
-	while(*sText == ' ' || *sText == '\t')
+	for(int iValue = 0; iValue < this->iCount; iValue++)
 	{
-		sText++;
-	}
-	return sText;
-}
-
-//Keeps "name: value", also with the value in quotes and with a # comment after it.
-void Preferences::AddLine(char *sLine)
-{
-	char *pColon = sLine;
-	while(*pColon && *pColon != ':' && *pColon != '#')
-	{
-		pColon++;
-	}
-	if(*pColon != ':' || this->iCount == PREFERENCES_MAX_VALUES)
-	{
-		return;
-	}
-	*pColon = '\0';
-	char *pValue = SkipSpaces(pColon + 1);
-	char *pEnd = pValue;
-	if(*pValue == '"' || *pValue == '\'')
-	{
-		const char cQuote = *pValue++;
-		pEnd = pValue;
-		while(*pEnd && *pEnd != cQuote)
+		if(strcmp(this->Values[iValue].sName, sName) == 0)
 		{
-			pEnd++;
+			return &this->Values[iValue];
 		}
 	}
-	else{
-		while(*pEnd && !(*pEnd == '#' && (pEnd[-1] == ' ' || pEnd[-1] == '\t')))
-		{
-			pEnd++;
-		}
-		while(pEnd > pValue && (pEnd[-1] == ' ' || pEnd[-1] == '\t' || pEnd[-1] == '\r'))
-		{
-			pEnd--;
-		}
-	}
-	*pEnd = '\0';
-
-	if(*sLine && strlen(sLine) < PREFERENCES_NAME_SIZE && strlen(pValue) < PREFERENCES_VALUE_SIZE)
-	{
-		strcpy(this->Values[this->iCount].sName, sLine);
-		strcpy(this->Values[this->iCount].sValue, pValue);
-		this->iCount++;
-	}
+	return NULL;
 }
 
 void Preferences::Load(void)
 {
 	this->iCount = 0;
-	File Input(this->sPath, FILE_READ);
-	if(!Input.IsOpen())
+	char *sText = SettingsFile::Read(this->sPath);
+	if(!sText)
 	{
 		return;
 	}
-	char *sText = new char[PREFERENCES_MAX_FILE + 1];
-	const uint uRead = Input.Read(sText, PREFERENCES_MAX_FILE);
-	sText[(uRead == FILE_ERROR) ? 0 : uRead] = '\0';
-	for(char *pLine = sText; *pLine;)
+	char *pNext = sText, *sName, *sValue;
+	while(SettingsFile::Next(&pNext, &sName, &sValue) && this->iCount < PREFERENCES_MAX_VALUES)
 	{
-		char *pEnd = pLine;
-		while(*pEnd && *pEnd != '\n')
+		if(strlen(sName) < PREFERENCES_NAME_SIZE && strlen(sValue) < PREFERENCES_VALUE_SIZE)
 		{
-			pEnd++;
+			VALUE *pValue = &this->Values[this->iCount++];
+			strcpy(pValue->sName, sName);
+			strcpy(pValue->sValue, sValue);
+			pValue->bChanged = false;
 		}
-		char *pNext = *pEnd ? pEnd + 1 : pEnd;
-		*pEnd = '\0';
-		this->AddLine(pLine);
-		pLine = pNext;
 	}
 	delete [] sText;
+}
+
+void Preferences::Set(const char *sName, const char *sValue)
+{
+	VALUE *pValue = this->Find(sName);
+	if(pValue && strcmp(pValue->sValue, sValue) == 0)
+	{
+		return;
+	}
+	if(strlen(sName) >= PREFERENCES_NAME_SIZE || strlen(sValue) >= PREFERENCES_VALUE_SIZE || (!pValue && this->iCount == PREFERENCES_MAX_VALUES))
+	{
+		return;
+	}
+	if(!pValue)
+	{
+		pValue = &this->Values[this->iCount++];
+		strcpy(pValue->sName, sName);
+	}
+	strcpy(pValue->sValue, sValue);
+	pValue->bChanged = true;
+}
+
+bool Preferences::Save(void)
+{
+	SETTING Changes[PREFERENCES_MAX_VALUES];
+	uint uCount = 0;
+	for(int iValue = 0; iValue < this->iCount; iValue++)
+	{
+		if(this->Values[iValue].bChanged)
+		{
+			Changes[uCount].sName = this->Values[iValue].sName;
+			Changes[uCount++].sValue = this->Values[iValue].sValue;
+		}
+	}
+	if(uCount == 0)
+	{
+		return true;
+	}
+	char sNew[APPLICATION_MAX_PATH];
+	strcpy(sNew, this->sPath);
+	if(!sNew[0]) //There is no file yet.
+	{
+		if(!FindSystemFile(PREFERENCES_DIRECTORY, sNew) || strlen(sNew) + strlen(PREFERENCES_NAME) + 2 > sizeof(sNew))
+		{
+			return false;
+		}
+		strcat(sNew, "\\" PREFERENCES_NAME);
+	}
+	if(!SettingsFile::Write(sNew, Changes, uCount))
+	{
+		return false;
+	}
+	this->Refresh(true);
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -183,8 +194,7 @@ int Preferences::GetInt(const char *sName, int iDefault, int iMin, int iMax) con
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Makes the text for a format as in C#. The letters of a date are only letters without pDate, and those of a time without pTime.
-//	What is between two ' is copied, so that it can have those letters.
+//Formats are as in C#. What is between two ' is copied, so that it can have those letters.
 void Preferences::Format(const char *sFormat, const SystemDate *pDate, const SystemTime *pTime, char *sOut, uint uSize)
 {
 	uint uLength = 0;

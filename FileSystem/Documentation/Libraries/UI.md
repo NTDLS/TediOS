@@ -41,7 +41,7 @@ extern "C" int ApplicationMain(void)
 
 ## Canvas
 
-An image of the whole screen in the memory of the process. Colors are `0x00RRGGBB`. Everything outside of it is ignored.
+An image of the whole screen in the memory of the process. Colors are `0x00RRGGBB`, or a `COLOR_*`. Everything outside of it is ignored.
 
 | Member | What it does |
 |---|---|
@@ -96,4 +96,4 @@ Private, in `Dialogs.cpp`:
 
 ## Theme.h
 
-The colors of all graphical applications, also those with forms. They are listed in [Painter](../Forms/Painter.md#colors).
+The names for the colors of all graphical applications, also those with forms. They are listed in [Themes](../Guide/Themes.md#the-colors). `Initialize()` of the canvas reads the theme.

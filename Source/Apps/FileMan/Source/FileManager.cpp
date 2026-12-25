@@ -304,7 +304,7 @@ void FileManager::DrawIcon(int iX, int iY, const SYSFILEINFO *pInfo)
 		return;
 	}
 
-	this->Screen.FillRect(iX + 2, iY + 1, 12, 14, COLOR_WINDOW);
+	this->Screen.FillRect(iX + 2, iY + 1, 12, 14, RGB(255, 255, 255));
 	this->Screen.DrawRect(iX + 2, iY + 1, 12, 14, COLOR_GRAY_TEXT);
 	if(IsApplication(pInfo->sName))
 	{

@@ -3,9 +3,9 @@
 #define _DESKTOP_DISPLAY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The window that lists the sizes of the screen, see Desktop.h: Task, Display..., or the right button on the desktop. A new size is there at
-        once, and the applications keep running. It is only written to Settings.yaml when the user says that it is good: after a size
-        that the screen can not display, nobody can click on anything, so the old one comes back by itself.
+    The page of the preferences with the sizes of the screen, see PreferencesForm.h. A new size is there at once, and the applications
+        keep running. It is only written to Settings.yaml when the user says that it is good: after a size that the screen
+        can not display, nobody can click on anything, so the old one comes back by itself.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -90,51 +90,16 @@ void KeepForm::OnTick(Component *pSender)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-DisplayForm::DisplayForm(void)
+DisplayPage::DisplayPage(void)
 {
-	this->SetText("Display");
-	this->SetBorderStyle(FORMBORDER_FIXED);
-	this->SetCanMinimize(false);
-	this->SetCanMaximize(false);
-	this->SetShowInTaskbar(false);
-	this->SetClientSize(330, 330);
-
-	this->Prompt.SetText("The size of the screen, in pixels:");
-	this->Prompt.SetLocation(12, 12);
-	this->Sizes.SetBounds(12, 36, 306, 220);
-	this->Sizes.ItemActivated.Add(this, &DisplayForm::OnApply);
-	this->Message.SetForeColor(COLOR_ERROR);
-	this->Message.SetLocation(12, 266);
-	this->Apply.SetText("Apply");
-	this->Apply.SetLocation(134, 294);
-	this->Apply.Click.Add(this, &DisplayForm::OnApply);
-	this->CloseButton.SetText("Close");
-	this->CloseButton.SetLocation(230, 294);
-	this->CloseButton.Click.Add(this, &DisplayForm::OnClose);
-
-	this->Add(&this->Prompt);
+	this->AddLabel(&this->Prompt, "The size of the screen, in pixels:", 0, 0);
+	this->Sizes.SetBounds(0, 24, 306, 220);
+	this->Sizes.ItemActivated.Add(this, &DisplayPage::OnActivated);
 	this->Add(&this->Sizes);
-	this->Add(&this->Message);
-	this->Add(&this->Apply);
-	this->Add(&this->CloseButton);
-	this->SetAcceptButton(&this->Apply);
-	this->SetCancelButton(&this->CloseButton);
-}
-
-void DisplayForm::Open(void)
-{
-	if(!this->IsOpen())
-	{
-		this->Message.SetText("");
-		this->Fill();
-		this->CenterToScreen();
-	}
-	this->Show();
-	this->Sizes.Focus();
 }
 
 //Each size once, also when the screen has it with several numbers of colors. The small ones first. Selects the one of the desktop.
-void DisplayForm::Fill(void)
+void DisplayPage::Load(Preferences *pPrefs)
 {
 	this->Sizes.Clear();
 	GRAPHICSMODE Mode;
@@ -176,47 +141,41 @@ void DisplayForm::Fill(void)
 	}
 }
 
-void DisplayForm::OnApply(Component *pSender)
+bool DisplayPage::Apply(Form *pOwner, char *sError, uint uErrorSize)
 {
-	this->Message.SetText("");
 	SYSDESKTOPINFO Old;
 	const int iItem = this->Sizes.SelectedIndex();
 	if(iItem < 0 || !Desktop::GetInfo(&Old))
 	{
-		return;
+		return true;
 	}
 	void *pTag = this->Sizes.ItemTag(iItem);
 	const uint uWidth = TAG_WIDTH(pTag);
 	const uint uHeight = TAG_HEIGHT(pTag);
 	if(uWidth == Old.uWidth && uHeight == Old.uHeight)
 	{
-		return;
+		return true;
 	}
 	if(!Desktop::SetSize(uWidth, uHeight))
 	{
-		this->Message.SetText("The screen can not be set to this size.");
-		return;
+		snprintf(sError, uErrorSize, "The screen can not be set to this size.");
+		return false;
 	}
 
-	if(this->Keep.Ask(this) != DIALOG_OK)
+	if(this->Keep.Ask(pOwner) != DIALOG_OK)
 	{
 		if(!Desktop::SetSize(Old.uWidth, Old.uHeight))
 		{
-			this->Message.SetText("The old size could not be set again.");
+			snprintf(sError, uErrorSize, "The old size could not be set again.");
 		}
+		return false;
 	}
-	else if(!DesktopFiles::SaveResolution(uWidth, uHeight))
+	if(!DesktopFiles::SaveResolution(uWidth, uHeight))
 	{
-		char sText[128];
-		snprintf(sText, sizeof(sText), "Not saved: %s", FileSystem::LastErrorText());
-		this->Message.SetText(sText);
+		snprintf(sError, uErrorSize, "Not saved: %s", FileSystem::LastErrorText());
+		return false;
 	}
-	this->Fill();
-}
-
-void DisplayForm::OnClose(Component *pSender)
-{
-	this->Close();
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

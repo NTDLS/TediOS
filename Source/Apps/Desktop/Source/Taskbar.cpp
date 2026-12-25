@@ -15,12 +15,8 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define COLOR_TASKBAR		RGB(32, 40, 52)
-#define COLOR_TASKBAR_LINE	RGB(80, 96, 120)
 #define BUTTON_TOP			4
 #define BUTTON_HEIGHT		(TASKBAR_HEIGHT - 2 * BUTTON_TOP)
-#define COLOR_TASKBAR_HOT	RGB(58, 72, 92)		//Behind the icon, with the mouse on it.
-#define COLOR_TASKBAR_PRESSED	RGB(84, 102, 128)
 #define TASK_WIDTH			40
 #define TASK_ICON			"Taskbar\\TaskButton"	//In System\Icons, see Icons::Get().
 #define TASKBAR_ICON_SIZE	24
@@ -28,9 +24,6 @@
 #define MENU_INTERVAL		2000	//Milliseconds between looks at the files of the menu.
 #define CLOCK_WIDTH			80		//Wider if the format of the time needs it.
 #define CLOCK_MARGIN		8
-#define COLOR_TASK_ACTIVE	COLOR_TASKBAR_HOT	//The button of the active window.
-#define COLOR_TASK_TEXT		RGB(226, 232, 240)
-#define COLOR_TASK_DIM		RGB(142, 154, 172)	//Of a minimized window.
 #define BUTTON_PADDING		10		//At the left and the right of the title.
 #define MAX_BUTTON_WIDTH	180		//Longer titles are cut off.
 #define MIN_BUTTON_WIDTH	24
@@ -105,10 +98,10 @@ void TaskButton::OnPaint(Painter *pPainter)
 	//Flat, like the icons beside it. The line at the bottom is for each open window, and bright for the active one.
 	const bool bHot = this->IsMouseOver();
 	pPainter->FillRect(0, 0, this->iWidth, this->iHeight,
-		(this->bActive && bHot) ? COLOR_TASKBAR_PRESSED : (this->bActive || bHot) ? COLOR_TASK_ACTIVE : COLOR_TASKBAR);
+		(this->bActive && bHot) ? COLOR_TASKBAR_PRESSED : (this->bActive || bHot) ? COLOR_TASKBAR_HOT : COLOR_TASKBAR);
 	pPainter->FillRect(0, this->iHeight - 2, this->iWidth, 2, this->bActive ? COLOR_SELECT : COLOR_TASKBAR_LINE);
 	pPainter->DrawTextFit(BUTTON_PADDING, (this->iHeight - Painter::LineHeight()) / 2, this->Text(),
-		(this->uState == WINDOWSTATE_MINIMIZED) ? COLOR_TASK_DIM : COLOR_TASK_TEXT, this->iWidth - 2 * BUTTON_PADDING);
+		(this->uState == WINDOWSTATE_MINIMIZED) ? COLOR_TASKBAR_DIM : COLOR_TASKBAR_TEXT, this->iWidth - 2 * BUTTON_PADDING);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -143,7 +136,7 @@ Taskbar::Taskbar(void)
 
 	this->Clock.SetAutoSize(false);
 	this->Clock.SetTextAlign(TEXTALIGN_CENTER);
-	this->Clock.SetForeColor(COLOR_WINDOW);
+	this->Clock.SetForeColor(COLOR_TASKBAR_TEXT);
 	this->iClockWidth = CLOCK_WIDTH;
 	this->Clock.SetAnchor(ANCHOR_TOP | ANCHOR_RIGHT);
 	this->Add(&this->Clock);
@@ -151,6 +144,7 @@ Taskbar::Taskbar(void)
 
 	this->Ticker.Tick.Add(this, &Taskbar::OnTick);
 	this->Ticker.Start();
+	this->Prefs.Saved.Add(this, &Taskbar::OnSettingsSaved);
 	this->MenuChecker.SetInterval(0); //The first time as soon as the desktop is on the screen.
 	this->MenuChecker.Tick.Add(this, &Taskbar::OnCheckMenu);
 	this->MenuChecker.Start();
@@ -434,7 +428,7 @@ void Taskbar::FreeMenuEntries(void)
 	}
 }
 
-//The shortcuts and the other files of AppData\Desktop\Menu, its directories as submenus, then Run..., Display... and Exit.
+//The shortcuts and the other files of AppData\Desktop\Menu, its directories as submenus, then Run..., Preferences... and Exit.
 void Taskbar::BuildMenu(void)
 {
 	this->Menu.Clear();
@@ -448,7 +442,7 @@ void Taskbar::BuildMenu(void)
 		this->Menu.AddSeparator();
 	}
 	this->Menu.Add("Run...", this, &Taskbar::OnRun);
-	this->Menu.Add("Display...", this, &Taskbar::OnDisplay);
+	this->Menu.Add("Preferences...", this, &Taskbar::OnPreferences);
 	this->Menu.AddSeparator();
 	//this->Menu.Add("About " TOS_APP_NAME, this, &Taskbar::OnAbout);
 	this->Menu.Add("Exit", this, &Taskbar::OnExit);
@@ -524,14 +518,19 @@ void Taskbar::OnRun(Component *pSender)
 	this->Run.Open();
 }
 
-void Taskbar::OpenDisplay(void)
+void Taskbar::OpenPreferences(void)
 {
-	this->Display.Open();
+	this->Prefs.Open();
 }
 
-void Taskbar::OnDisplay(Component *pSender)
+void Taskbar::OnPreferences(Component *pSender)
 {
-	this->OpenDisplay();
+	this->OpenPreferences();
+}
+
+void Taskbar::OnSettingsSaved(Component *pSender)
+{
+	this->SettingsSaved.Raise(this);
 }
 
 void Taskbar::OnAbout(Component *pSender)
@@ -598,7 +597,10 @@ void Taskbar::UpdateClock(void)
 {
 	SystemTime Time;
 	GetTime(&Time);
-	Application::RefreshPrefs();
+	if(Application::RefreshPrefs())
+	{
+		Desktop::PreferencesChanged(); //Someone changed the files, like with Notepad: the other applications do not look at them.
+	}
 	char sClock[PREFERENCES_TEXT_SIZE];
 	Application::Prefs()->FormatTime(&Time, false, sClock, sizeof(sClock));
 	this->Clock.SetText(sClock);

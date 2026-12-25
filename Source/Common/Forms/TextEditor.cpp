@@ -22,7 +22,6 @@
 #define MARKS_WIDTH			8		//Of the marks, in the gutter.
 #define MAX_VISIBLE			512		//Screen columns drawn on one line.
 #define COLOR_GUTTER		COLOR_FACE
-#define COLOR_CURRENT_LINE	RGB(242, 247, 252)
 
 //What the last key did.
 #define LASTEDIT_OTHER		0
@@ -346,11 +345,11 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 	const uint uMark = this->bMarks ? this->Doc.LineMark(iLine) : 0;
 	if(uMark)
 	{
-		const uint uColor = (uMark & TEXTMARK_ERROR) ? RGB(208, 32, 32) : (uMark & TEXTMARK_WARNING) ? RGB(232, 168, 0) : RGB(32, 96, 208);
+		const uint uColor = (uMark & TEXTMARK_ERROR) ? COLOR_MARK_ERROR : (uMark & TEXTMARK_WARNING) ? COLOR_MARK_WARNING : COLOR_MARK_BOOKMARK;
 		pPainter->FillRect(2, iY + 1, MARKS_WIDTH - 3, this->iLineHeight - 2, uColor);
 		if((uMark & TEXTMARK_BOOKMARK) && uMark != TEXTMARK_BOOKMARK)
 		{
-			pPainter->FillRect(2, iY + 1, MARKS_WIDTH - 3, this->iLineHeight / 2 - 1, RGB(32, 96, 208)); //Both.
+			pPainter->FillRect(2, iY + 1, MARKS_WIDTH - 3, this->iLineHeight / 2 - 1, COLOR_MARK_BOOKMARK); //Both.
 		}
 	}
 	if(this->bLineNumbers)

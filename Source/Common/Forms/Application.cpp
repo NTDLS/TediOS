@@ -100,6 +100,7 @@ bool Application::Initialize(void)
 		printf("The font could not be loaded.\n");
 		return false;
 	}
+	Theme::Refresh(Prefs());
 	gDesktopWidth = Info.uWidth;
 	gDesktopHeight = Info.uHeight;
 	Keyboard::KillCommand(false);
@@ -116,13 +117,19 @@ Preferences *Application::Prefs(void)
 	return gPreferences;
 }
 
-void Application::RefreshPrefs(void)
+bool Application::RefreshPrefs(bool bAlways)
 {
-	Prefs()->Refresh();
+	const bool bPrefs = Prefs()->Refresh(bAlways);
+	const bool bColors = Theme::Refresh(Prefs(), bAlways);
 	if(Painter::UpdateTextFont())
 	{
 		ApplicationLoop::FontChanged();
 	}
+	else if(bPrefs || bColors)
+	{
+		ApplicationLoop::InvalidateAll();
+	}
+	return bPrefs || bColors;
 }
 
 int Application::DesktopWidth(void)
@@ -221,6 +228,14 @@ void ApplicationLoop::FontChanged(void)
 	}
 }
 
+void ApplicationLoop::InvalidateAll(void)
+{
+	for(Form *pForm = gForms; pForm; pForm = pForm->pNextForm)
+	{
+		pForm->Invalidate();
+	}
+}
+
 //Runs the timers and handles one event. Events that wait already go before the timers: a game that needs longer for a frame than the time
 //	between two frames has a timer that is always due, and would handle one key or one move of the mouse for each frame.
 bool ApplicationLoop::HandleOne(void)
@@ -263,6 +278,11 @@ bool ApplicationLoop::HandleOne(void)
 	if(Event.uType == WINDOWEVENT_ACTIVATED)
 	{
 		Application::RefreshPrefs();
+	}
+	if(Event.uType == WINDOWEVENT_PREFERENCES)
+	{
+		Application::RefreshPrefs(true);
+		return true;
 	}
 	if(Event.uType == WINDOWEVENT_DESKTOP)
 	{

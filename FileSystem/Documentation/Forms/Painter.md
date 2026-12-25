@@ -1,7 +1,7 @@
 # Painter, Rect, icons and colors
 
 `Forms/Painter.h`. A `Painter` is what `OnPaint()` of a control draws with. Positions are relative to the control, and nothing outside of
-the part that is being drawn again changes. Colors are `0x00RRGGBB`: `RGB(255, 128, 0)` makes one.
+the part that is being drawn again changes. Colors are `0x00RRGGBB`: `RGB(255, 128, 0)` makes one, and [names](#colors) are for those of the theme.
 
 ## Example
 
@@ -146,30 +146,24 @@ the directory `System\Icons`, simple ones are drawn instead. `Icons::Get()` has 
 
 ## Colors
 
-The colors that all graphical applications share, in `Source/Common/UI/Theme.h`. Changing one there changes every application.
+The names for the colors that all graphical applications share are in `Source/Common/UI/Theme.h`. The user chooses the [theme](../Guide/Themes.md) that they
+come from, which has the list of all of them. The ones that are used the most:
 
-| Name | RGB | For |
-|---|---|---|
-| `COLOR_WINDOW` | 255, 255, 255 | Behind lists and text boxes |
-| `COLOR_TEXT` | 0, 0, 0 | Text |
-| `COLOR_GRAY_TEXT` | 128, 128, 128 | Disabled text, details |
-| `COLOR_FACE` | 240, 240, 240 | Behind the controls of a form |
-| `COLOR_HEADER` | 228, 228, 228 | The header of a list |
-| `COLOR_BORDER` | 160, 160, 160 | Lines around controls |
-| `COLOR_SELECT`, `COLOR_SELECT_TEXT` | 0, 120, 215 and 255, 255, 255 | What is selected |
-| `COLOR_SELECT_DIM` | 204, 228, 247 | Selected, but something else has the focus |
-| `COLOR_SCROLL`, `COLOR_THUMB` | 232, 232, 232 and 176, 176, 176 | A scroll bar and its thumb |
-| `COLOR_ERROR` | 192, 0, 0 | Text about an error |
-| `COLOR_TITLE`, `COLOR_TITLE_TEXT` | 0, 84, 153 and 255, 255, 255 | The title bar of the active form |
-| `COLOR_TITLE_INACTIVE`, `COLOR_TITLE_INACTIVE_TEXT` | 204, 204, 204 and 80, 80, 80 | The title bar of the others |
-| `COLOR_TITLE_HOT`, `COLOR_TITLE_PRESSED` | 30, 110, 180 and 0, 60, 110 | A button in the title bar, under the mouse and pressed |
-| `COLOR_CLOSE_HOT`, `COLOR_CLOSE_PRESSED` | 232, 17, 35 and 160, 10, 20 | The same for the button to close |
-| `COLOR_FRAME` | 100, 100, 100 | The line around a form |
-| `COLOR_BUTTON`, `COLOR_BUTTON_BORDER` | 225, 225, 225 and 173, 173, 173 | A button |
-| `COLOR_BUTTON_HOT`, `COLOR_BUTTON_PRESSED` | 229, 241, 251 and 204, 228, 247 | A button under the mouse, and pressed |
-| `COLOR_MENU_HOT` | 145, 201, 247 | The item of a menu under the mouse |
-| `COLOR_DESKTOP` | 48, 96, 128 | Behind the windows |
-| `COLOR_PARENT` | 0xFF000000, not a color | In `Control.h`: the color of the parent |
+| Name | For |
+|---|---|
+| `COLOR_WINDOW`, `COLOR_TEXT` | Behind lists and text boxes, and the text |
+| `COLOR_FACE` | Behind the controls of a form, also with `COLOR_TEXT` |
+| `COLOR_GRAY_TEXT` | Disabled text, details |
+| `COLOR_BORDER`, `COLOR_LINE` | Lines around controls, and weaker ones |
+| `COLOR_SELECT`, `COLOR_SELECT_TEXT` | What is selected |
+| `COLOR_SELECT_DIM` | Selected, but something else has the focus. With `COLOR_TEXT` |
+| `COLOR_ERROR` | Text about an error |
+| `COLOR_LINK` | A link |
+| `COLOR_DESKTOP` | 48, 96, 128, behind the windows. The same in all themes |
+| `COLOR_PARENT` | In `Control.h`: the color of the parent, only for `SetBackColor()` and `SetForeColor()` |
+
+They are no colors but names, which the functions of `Painter` look up. To calculate with one, use `Theme::Color(COLOR_WINDOW)`. A text of a fixed color
+needs a fixed color behind it, and the other way around: `COLOR_TEXT` is light in a dark theme.
 
 `UI_ROW_HEIGHT` (18), also in `Theme.h`, is the height of a line in lists.
 

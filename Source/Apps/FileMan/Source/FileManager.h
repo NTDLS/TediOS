@@ -35,7 +35,6 @@
 #define DRAG_DISTANCE		5
 
 //The other colors are in "Common/UI/Theme.h".
-#define COLOR_DROP			RGB(255, 226, 140)
 
 //Where the mouse button went down.
 #define PRESS_NONE			0

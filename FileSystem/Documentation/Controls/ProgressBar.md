@@ -82,10 +82,4 @@ for(int iFile = 0; iFile < iCount; iFile++)
 
 20 pixels high, not a tab stop.
 
-## Constants
-
-Private, in `ProgressBar.cpp`:
-
-| Constant | Value | Meaning |
-|---|---|---|
-| `COLOR_PROGRESS` | `RGB(6, 176, 37)` | The green of the bar |
+The green of the bar is `COLOR_PROGRESS` of the [theme](../Guide/Themes.md).

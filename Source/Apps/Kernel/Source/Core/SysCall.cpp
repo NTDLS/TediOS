@@ -610,6 +610,9 @@ static uintptr_t Dispatch(struct regs *r)
 			SyntheticVideo::WaitUntilReady();
 			uResult = Desktops::SetSize(uP1, uP2);
 			break;
+		case SYS_DESKTOP_PREFERENCES:
+			uResult = Desktops::PreferencesChanged();
+			break;
 		case SYS_DESKTOP_GETINFO:
 			RequireOutput(r, uP1, sizeof(SYSDESKTOPINFO));
 			uResult = Desktops::GetInfo((SYSDESKTOPINFO *)uP1);

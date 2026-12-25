@@ -45,10 +45,10 @@ namespace Application {
 	bool CreateDesktop(uint uColor = COLOR_DESKTOP, uint uWidth = DESKTOP_WIDTH, uint uHeight = DESKTOP_HEIGHT);
 	int DesktopWidth(void);
 	int DesktopHeight(void);
-	//What the user prefers in all applications. It is read again when a window of the application is activated. An application that
-	//	displays a clock can call RefreshPrefs() more often. That is quick when nothing changed, and draws everything again with another font.
+	//What the user prefers in all applications. It is read again when the user changes it, and when a window of the application is activated.
+	//	RefreshPrefs() reads it if the files have changed, or always with bAlways, and draws everything again. True if it did.
 	Preferences *Prefs(void);
-	void RefreshPrefs(void);
+	bool RefreshPrefs(bool bAlways = false);
 	Rect WorkArea(void);		//What a maximized form gets: the desktop without the taskbar.
 }
 
@@ -73,6 +73,7 @@ public:
 
 	static int Run(Form *pMainForm);
 	static void FontChanged(void);
+	static void InvalidateAll(void);	//Draws every form again.
 
 	static bool HandleOne(void);	//Draws, waits and handles one event. False when CTRL+C was pressed.
 	static void PaintAll(void);		//Draws what changed on every form.

@@ -23,7 +23,6 @@ static const short gSine[60] = {
 	-1000, -995, -978, -951, -914, -866, -809, -743, -669, -588, -500, -407, -309, -208, -105
 };
 
-#define COLOR_FACE_BACK		RGB(250, 250, 250)
 #define COLOR_SECOND_HAND	RGB(200, 30, 30)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -110,7 +109,7 @@ public:
 		this->Bar.Add("&Help")->Add("&About " TOS_APP_NAME, this, &ClockForm::OnAbout);
 		this->SetMainMenu(&this->Bar);
 
-		this->Face.SetBackColor(COLOR_FACE_BACK);
+		this->Face.SetBackColor(COLOR_WINDOW);
 		this->Face.SetBounds(0, MAINMENU_HEIGHT, 220, 220);
 		this->Face.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 		this->Digital.SetAutoSize(false);

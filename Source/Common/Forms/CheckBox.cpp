@@ -59,7 +59,7 @@ void CheckBox::OnPaint(Painter *pPainter)
 	const bool bHot = bEnabled && (this->IsMouseOver() || this->IsPressed());
 	const int iBoxY = (this->iHeight - BOX_SIZE) / 2;
 	pPainter->FillRect(0, iBoxY, BOX_SIZE, BOX_SIZE, this->IsPressed() ? COLOR_BUTTON_PRESSED : bHot ? COLOR_BUTTON_HOT : COLOR_WINDOW);
-	pPainter->DrawRect(0, iBoxY, BOX_SIZE, BOX_SIZE, bHot ? COLOR_SELECT : RGB(51, 51, 51));
+	pPainter->DrawRect(0, iBoxY, BOX_SIZE, BOX_SIZE, bHot ? COLOR_SELECT : COLOR_CHECK_BORDER);
 	if(this->bChecked)
 	{
 		//A check mark of two lines, three pixels thick.

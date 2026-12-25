@@ -165,7 +165,6 @@ Tab does not go to the next control here.
 | `TEXT_MARGIN` | `TextEditor.cpp` | 4 | Pixels at the left of the text |
 | `MAX_VISIBLE` | `TextEditor.cpp` | 512 | The most columns of one line that are drawn |
 | `COLOR_GUTTER` | `TextEditor.cpp` | | Behind the line numbers |
-| `COLOR_CURRENT_LINE` | `TextEditor.cpp` | | Behind the line with the cursor |
 | `LASTEDIT_*` | `TextEditor.cpp` | | What the last key did, so that typing a word is one step to undo |
 
 ## TextFile

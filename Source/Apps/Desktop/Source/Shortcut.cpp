@@ -25,8 +25,6 @@
 #define FILES_PER_READ	16	//Much faster than one at a time.
 #define MIN_DESKTOP_WIDTH	640
 #define MIN_DESKTOP_HEIGHT	480
-#define MAX_SETTINGS_BYTES	65536
-#define RESOLUTION_NAME		"resolution:"	//In Settings.yaml.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -49,30 +47,6 @@ static void ParentDirectory(const char *sPath, char *sOut, uint uSize)
 	CopyText(sOut, uSize, sPath);
 	const int iSlash = LastIndexOf(sOut, '\\');
 	sOut[(iSlash >= 0) ? iSlash : 0] = '\0';
-}
-
-//"#306080" as RGB(0x30, 0x60, 0x80), or the default if it is something else.
-static uint ParseColor(const char *sText, uint uDefault)
-{
-	sText += (*sText == '#') ? 1 : 0;
-	uint uColor = 0;
-	for(uint uChar = 0; uChar < 6; uChar++)
-	{
-		const char cDigit = sText[uChar];
-		const char cLetter = cDigit | 0x20;
-		if(cDigit >= '0' && cDigit <= '9')
-		{
-			uColor = uColor * 16 + (cDigit - '0');
-		}
-		else if(cLetter >= 'a' && cLetter <= 'f')
-		{
-			uColor = uColor * 16 + (cLetter - 'a' + 10);
-		}
-		else{
-			return uDefault;
-		}
-	}
-	return sText[6] ? uDefault : uColor;
 }
 
 //Reads a number of up to 4 digits, and moves behind it and the spaces after it.
@@ -127,85 +101,27 @@ void DesktopFiles::Resolution(uint *pWidth, uint *pHeight)
 	}
 }
 
-//The whole file, NULL if it can not be read. free() it.
-static char *ReadText(const char *sPath, uint *pLength)
-{
-	File Input;
-	if(!Input.Open(sPath, FILE_READ) || Input.Size() > MAX_SETTINGS_BYTES)
-	{
-		return NULL;
-	}
-	const uint uBytes = (uint)Input.Size();
-	char *sText = (char *)malloc(uBytes + 1);
-	if(sText && Input.Read(sText, uBytes) != uBytes)
-	{
-		free(sText);
-		return NULL;
-	}
-	if(sText)
-	{
-		sText[uBytes] = '\0';
-		*pLength = uBytes;
-	}
-	return sText;
-}
-
-//Where the line "resolution: ..." starts, the end of the text if there is none. The names of YAML have upper and lower case.
-static uint FindResolution(const char *sText, uint uLength)
-{
-	const uint uName = strlen(RESOLUTION_NAME);
-	for(uint uAt = 0; uAt < uLength; uAt++)
-	{
-		if((uAt == 0 || sText[uAt - 1] == '\n') && strncmp(sText + uAt, RESOLUTION_NAME, uName) == 0)
-		{
-			return uAt;
-		}
-	}
-	return uLength;
-}
-
-//The new file is complete before it takes the place of the old one.
-bool DesktopFiles::SaveResolution(uint uWidth, uint uHeight)
+//Changes one line of Settings.yaml.
+static bool SaveSetting(const char *sName, const char *sValue)
 {
 	char sPath[APPLICATION_MAX_PATH];
-	char sNew[APPLICATION_MAX_PATH];
 	DesktopFiles::Directory(DESKTOP_SETTINGS, sPath);
-	DesktopFiles::Directory(DESKTOP_SETTINGS ".new", sNew);
+	const SETTING Setting = { sName, sValue };
+	return SettingsFile::Write(sPath, &Setting, 1);
+}
 
-	uint uLength = 0;
-	SYSFILEINFO Info;
-	const bool bExists = FileSystem::GetFileInfo(sPath, &Info);
-	char *sText = bExists ? ReadText(sPath, &uLength) : NULL;
-	if(bExists && !sText)
-	{
-		return false; //It has more than the size, which would be lost.
-	}
-	const uint uStart = FindResolution(sText, uLength);
-	uint uEnd = uStart;
-	while(uEnd < uLength && sText[uEnd] != '\r' && sText[uEnd] != '\n')
-	{
-		uEnd++;
-	}
+bool DesktopFiles::SaveResolution(uint uWidth, uint uHeight)
+{
+	char sValue[32];
+	snprintf(sValue, sizeof(sValue), "%ux%u", uWidth, uHeight);
+	return SaveSetting("resolution", sValue);
+}
 
-	char sLine[64];
-	const bool bAdded = uStart == uLength;	//After the last line, which may have no end.
-	snprintf(sLine, sizeof(sLine), "%s" RESOLUTION_NAME " %ux%u%s", (bAdded && uLength > 0 && sText[uLength - 1] != '\n') ? "\r\n" : "",
-		uWidth, uHeight, bAdded ? "\r\n" : "");
-	const uint uLine = strlen(sLine);
-
-	FileSystem::DeleteFile(sNew);
-	File Output;
-	bool bSaved = Output.Open(sNew, FILE_WRITE | FILE_CREATE)
-		&& (uStart == 0 || Output.Write(sText, uStart) == uStart)
-		&& Output.Write(sLine, uLine) == uLine
-		&& (uEnd == uLength || Output.Write(sText + uEnd, uLength - uEnd) == uLength - uEnd);
-	Output.Close();
-	if(sText)
-	{
-		free(sText);
-	}
-	bSaved = bSaved && (!bExists || FileSystem::DeleteFile(sPath)) && FileSystem::Rename(sNew, sPath);
-	return bSaved;
+bool DesktopFiles::SaveColor(uint uColor)
+{
+	char sValue[12];
+	snprintf(sValue, sizeof(sValue), "#%06X", uColor);
+	return SaveSetting("color", sValue);
 }
 
 uint DesktopFiles::Color(void)
@@ -213,7 +129,12 @@ uint DesktopFiles::Color(void)
 	char sPath[APPLICATION_MAX_PATH];
 	DesktopFiles::Directory(DESKTOP_SETTINGS, sPath);
 	DataDocument Settings;
-	return Settings.Load(sPath) ? ParseColor(Settings.GetText("color", ""), COLOR_DESKTOP) : COLOR_DESKTOP;
+	uint uColor = COLOR_DESKTOP;
+	if(Settings.Load(sPath))
+	{
+		SettingsFile::ParseColor(Settings.GetText("color", ""), &uColor); //Anything else leaves the default.
+	}
+	return uColor;
 }
 
 void DesktopFiles::Directory(const char *sSub, char *sOut)

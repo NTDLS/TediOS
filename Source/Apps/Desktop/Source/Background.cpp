@@ -64,7 +64,8 @@ IconView::IconView(Taskbar *pTaskbar)
 	this->OpenWith.AddTo(&this->Menu);
 	this->OpenWith.Chosen.Add(this, &IconView::OnOpenWith);
 
-	this->EmptyMenu.Add("&Display...", this, &IconView::OnDisplay);
+	this->EmptyMenu.Add("&Preferences...", this, &IconView::OnPreferences);
+	pTaskbar->SettingsSaved.Add(this, &IconView::OnSettingsSaved);
 
 	this->Checker.SetInterval(CHECK_INTERVAL);
 	this->Checker.Tick.Add(this, &IconView::OnCheck);
@@ -286,9 +287,14 @@ void IconView::Reload(bool bSave)
 	this->Invalidate();
 }
 
-void IconView::OnDisplay(Component *pSender)
+void IconView::OnPreferences(Component *pSender)
 {
-	this->pTaskbar->OpenDisplay();
+	this->pTaskbar->OpenPreferences();
+}
+
+void IconView::OnSettingsSaved(Component *pSender)
+{
+	this->CheckSettings();
 }
 
 void IconView::OnCheck(Component *pSender)
