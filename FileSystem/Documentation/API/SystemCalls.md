@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 54. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 55. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -239,12 +239,24 @@ Bytes that this process writes and another one reads with `SYS_PIPE_GETINPUT`, b
 | 142 | `SYS_INPUT_WRITE` | `(uint uId, const void *pIn, uint uBytes)` -> bool. Waits while it is full. False if CTRL+C came, or if every process that had it has ended. |
 | 143 | `SYS_INPUT_END` | `(uint uId)`, that was all. It is freed once nobody reads it any more. When no process had it yet, it waits for one: then a second call frees it. |
 
+### Disks of a process
+
+See [A disk of your own](DriveServer.md).
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 167 | `SYS_DRIVE_CREATE` | `(SYSDISKINFO *pInOut, bool bHidden)` -> id, or 0 if it failed. `cLetter` is the one it should have, and becomes the one that it got. |
+| 168 | `SYS_DRIVE_REMOVE` | `(uint uId)` -> bool. Everything that somebody waits for on it fails with `SFSERROR_NO_DISK`. |
+| 169 | `SYS_DRIVE_SETSPACE` | `(uint uId, ui64 uCapacity, ui64 uFree)` -> bool. |
+| 170 | `SYS_DRIVE_NEXT` | `(uint uId, DRIVEREQUEST *pOut, void *pData, uint uTimeout)` -> bool. `pData` has `DRIVE_MAX_DATA` bytes. |
+| 171 | `SYS_DRIVE_ANSWER` | `(uint uId, const DRIVEANSWER *pIn, const void *pData)` -> bool, false if nobody waits for it any more. |
+
 ### Clipboard
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 149 | `SYS_CLIPBOARD_SET` | `(const void *pText, uint uBytes)` -> what `SYS_CLIPBOARD_GETCHANGES` is with this text, or 0 if it failed. One text for all processes. 0 bytes make it empty. At most `CLIPBOARD_MAX_SIZE`. |
-| 150 | `SYS_CLIPBOARD_GET` | `(void *pOut, uint uBytes)` -> how many bytes it has, also if they did not fit. |
+| 149 | `SYS_CLIPBOARD_SET` | `(const void *pIn, uint uBytes, uint uKind)` -> what `SYS_CLIPBOARD_GETCHANGES` is with this, or 0 if it failed. One for all processes. The kind is `CLIPBOARD_TEXT` or `CLIPBOARD_FILES`: `"C\n"` for copying or `"M\n"` for moving, and then each path with a `"\n"`. 0 bytes make it empty. At most `CLIPBOARD_MAX_SIZE`. |
+| 150 | `SYS_CLIPBOARD_GET` | `(void *pOut, uint uBytes, uint uKind)` -> how many bytes it has, also if they did not fit. 0 if it has another kind. |
 | 156 | `SYS_CLIPBOARD_GETCHANGES` | `()` -> a number that is another one after each `SYS_CLIPBOARD_SET`, never 0. |
 
 ### Remote screen
@@ -374,6 +386,7 @@ They are on the page of the part that uses them:
 | `MOUSEEVENT`, `MOUSEMOTION`, `MOUSEBUTTON_*` | [Mouse](Mouse.md) |
 | `SYSFILEINFO`, `SYSFILETIME`, `SYSDISKINFO`, `FILE_*`, `FILEATTRIB_*`, `DISKTYPE_*`, `SFSERROR_*` | [Files](Files.md) |
 | `ATADISKINFO`, `SYSSFSDISKINFO` | [Disks](Disks.md) |
+| `DRIVEREQUEST`, `DRIVEANSWER`, `DRIVE_*` | [A disk of your own](DriveServer.md) |
 | `SYSIOCACHESETTINGS`, `SYSIOCACHEINFO`, `IOCACHE_*` | [The write cache](../Kernel/DiskCache.md) |
 | `PROCESSINFO`, `PROCESSRESULT`, `PROCESSSTATE`, `APPLICATION_MAX_*`, `ENV_MAX_*` | [Processes](Applications.md) |
 | `SYSMEMORYINFO` | [Memory and system](System.md) |

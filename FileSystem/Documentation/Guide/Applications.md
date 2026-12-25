@@ -261,7 +261,7 @@ They draw the screen themselves, with the [UI library](../Libraries/UI.md), and 
 ### fileman
 
 Click, Ctrl+click and Shift+click select, a double click opens. Drag files onto a directory: on the same disk that moves them, to another
-disk it copies them. Ctrl copies, Shift moves, and the right button asks. Enter opens, Backspace goes up, Tab switches between the tree
+disk it copies them. Ctrl copies, Shift moves, and the right button asks. What you copy can also be pasted in `explore`. Enter opens, Backspace goes up, Tab switches between the tree
 and the list, Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, Del deletes, F2 renames, F7 makes a directory, F5 reads everything again, and
 Esc exits. A letter goes to the next name that starts with it. Other files than applications open in `edit`.
 
@@ -590,7 +590,7 @@ TediOS has no driver for a sound card yet: you hear it at a PC that is connected
 ### rdpserv
 
 A server for the Remote Desktop Connection that every Windows has (`mstsc`): the screen of TediOS in a window on your PC, with your mouse and keyboard.
-Text that you copy on one side can be pasted on the other one.
+Text and files that you copy on one side can be pasted on the other one, and the drives of your PC can be drives of TediOS too.
 
 Choose a password first, then start it:
 
@@ -614,7 +614,13 @@ type the address that `rdpserv` prints or that `ipconfig` displays.
   *Preferences*, *Display*. That one stays until you change the window.
 - The picture is compressed, as far as the client knows how.
 - One client at a time is logged in. When another one logs in, it takes the place of the first.
-- The clipboard is shared, for text up to 16 MB. TediOS gets what you copy on the PC at once, not only when you paste it, also passwords. To
+- **Drives of your PC.** In *Remote Desktop Connection*, choose *Show Options*, *Local Resources*, *More*, and the drives. They are in `explore` and for all other
+  applications as `M:` for C, `N:` for D and so on, or with the next free letter. They are gone when you disconnect. TediOS can do there what you may do on your PC,
+  also delete files: share only what you need. `drives: false` turns this off.
+- **Files on the clipboard.** Copy files or directories in the Explorer of Windows and paste them in `explore` or `fileman`, or the other way around. What is in them is only
+  sent when you paste, so stay connected until that is done. Drives do not have to be shared for it.
+- A name with characters that TediOS does not have, or longer than 95 characters, gets another one here, like `___~D6A3.txt`. On your PC it stays as it is.
+- The clipboard is shared, for files, and for text up to 16 MB. TediOS gets what you copy on the PC at once, not only when you paste it, also passwords. To
   keep it apart, clear *Clipboard* in *Local Resources* of the client, or set `clipboard` to `false`.
 - You hear what TediOS plays, about a tenth of a second later. *Local Resources*, *Remote audio* of the client turns that off, and so does `sound`.
 - TediOS has the 256 characters of code page 437. Others become something similar: a euro sign is `EUR`, and what has nothing similar is `?`.
@@ -628,7 +634,8 @@ The settings are in `AppData\RdpServ\Settings.yaml`, and are read at the start:
 | `loginSeconds` | 120 | A client that has not logged in by then is disconnected |
 | `startDesktop` | `true` | Start a desktop when somebody logs in and none is running. Without it, they see the shell |
 | `followWindow` | `true` | Give the desktop the size of the window. Without it, the window has the size of the screen of TediOS |
-| `clipboard` | `true` | Share the clipboard with the client |
+| `clipboard` | `true` | Share the clipboard with the client, text and files |
+| `drives` | `true` | Use the drives that the client shares |
 | `sound` | `true` | Play what TediOS plays at the client |
 | `log` | `true` | Print who connects |
 | `logFile` | `true` | Write that to `AppData\RdpServ\Log.txt` too |
@@ -651,7 +658,11 @@ In the source, `Source\Apps\RdpServ\Source`. The protocol is that of the documen
 | `RdpTransport`, `RdpPacket` | The encryption, and reading and writing messages |
 | `RdpHandshake` | What both sides tell each other at the start |
 | `RdpInput` | The keys and the mouse |
+| `RdpChannel` | Messages of any length in one of the channels that a client can have next to the picture |
 | `RdpClipboard` | The clipboard, a channel of its own: MS-RDPECLIP |
+| `RdpFilesIn`, `RdpFilesOut` | Files on it, from the client and to it. Those from the client are a hidden [disk](../API/DriveServer.md) |
+| `RdpDevices`, `RdpDrive` | The drives of the client, a channel too: MS-RDPEFS. Each is a [disk](../API/DriveServer.md) |
+| `RdpNames` | Names and times of files, as Windows and as TediOS have them |
 | `RdpSound` | What is played, a channel too: MS-RDPEA. See [Sound](../API/Sound.md) |
 | `RdpWindowSize` | Hears when the window gets another size: MS-RDPEDISP, in a channel of MS-RDPEDYC |
 | `Surface` | The picture, and which parts of it have changed |

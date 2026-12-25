@@ -23,12 +23,16 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			54
+#define SYSCALL_VERSION			55
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
 #define PIPE_MAX_INPUT			(16 * 1024 * 1024)
 #define CLIPBOARD_MAX_SIZE		(16 * 1024 * 1024)
+#define CLIPBOARD_TEXT			1			//What it has: characters, and lines that end with "\n".
+#define CLIPBOARD_FILES			2			//A CLIPFILES_* and a "\n", then complete paths, each with a "\n" after it.
+#define CLIPFILES_COPY			'C'
+#define CLIPFILES_MOVE			'M'			//Whoever pastes them moves them, and makes the clipboard empty.
 #define INPUT_NONE				0			//Instead of the id of an input.
 #define INPUT_OWN				0xFFFFFFFFu	//The input of this process, if it has one.
 #define PIPESTATE_OUTPUT		0x0001u		//SYS_PIPE_GETSTATE
@@ -319,10 +323,11 @@ enum SYSCALLNUMBER {
 	SYS_DESKTOP_SETSIZE,		//(uint uWidth, uint uHeight) -> bool. For the owner of the desktop: another size of SYS_GRAPHICS_GETMODE. The windows
 								//	stay, and get a WINDOWEVENT_SCREENSIZE. False if it could not be set: it keeps the size that it had.
 
-	//The clipboard: one text for all processes.
-	SYS_CLIPBOARD_SET,			//(const void *pText, uint uBytes) -> what SYS_CLIPBOARD_GETCHANGES is with this, or 0 if it failed. 0 bytes
-								//	make it empty. At most CLIPBOARD_MAX_SIZE.
-	SYS_CLIPBOARD_GET,			//(void *pOut, uint uBytes) -> how many bytes it has, also if they did not fit.
+	//The clipboard: one text for all processes, or the paths of files, see CLIPBOARD_*.
+	SYS_CLIPBOARD_SET,			//(const void *pIn, uint uBytes, uint uKind) -> what SYS_CLIPBOARD_GETCHANGES is with this, or 0 if it failed.
+								//	0 bytes make it empty. At most CLIPBOARD_MAX_SIZE.
+	SYS_CLIPBOARD_GET,			//(void *pOut, uint uBytes, uint uKind) -> how many bytes it has, also if they did not fit. 0 if it has another
+								//	kind.
 
 	//Desktop:
 	SYS_DESKTOP_PREFERENCES,	//() -> bool, false if this process is on no desktop. Each process with a window on it gets a WINDOWEVENT_PREFERENCES.
@@ -349,8 +354,19 @@ enum SYSCALLNUMBER {
 	SYS_SOUND_SETVOLUME,		//(uint uVolume, bool bMuted) -> bool. Of everything, 0 to SOUND_MAX_VOLUME.
 	SYS_SOUND_GETSTATE,			//(SYSSOUNDSTATE *pOut)
 	SYS_SOUND_LISTEN,			//(bool bStart) -> bool, false if another process does this, or without memory.
-	SYS_SOUND_READ				//(short *pOut, uint uFrames) -> frames of everything together that were played since the last time, or SOUND_ERROR. Half
+	SYS_SOUND_READ,				//(short *pOut, uint uFrames) -> frames of everything together that were played since the last time, or SOUND_ERROR. Half
 								//	a second is kept.
+
+	//Disks that a process provides, see API/DriveServer.h. All other processes use them with SYS_FILE_* and SYS_DIR_*, like any disk. They go away
+	//	with the process.
+	SYS_DRIVE_CREATE,			//(SYSDISKINFO *pInOut, bool bHidden) -> id, 0 if it failed. cLetter is the one it should have, and becomes the one that
+								//	it got. With bHidden, SYS_SFS_LISTDISKS does not have it, and its letter is a digit.
+	SYS_DRIVE_REMOVE,			//(uint uId) -> bool. Everything that somebody waits for on it fails with SFSERROR_NO_DISK.
+	SYS_DRIVE_SETSPACE,			//(uint uId, ui64 uCapacity, ui64 uFree) -> bool, for SYS_SFS_LISTDISKS, which does not ask.
+	SYS_DRIVE_NEXT,				//(uint uId, DRIVEREQUEST *pOut, void *pData, uint uTimeout) -> bool, the next thing that somebody wants to know. pData has
+								//	DRIVE_MAX_DATA bytes, for DRIVE_WRITE. False if the time ran out first, or the drive is gone.
+	SYS_DRIVE_ANSWER			//(uint uId, const DRIVEANSWER *pIn, const void *pData) -> bool, in any order. False if nobody waits for it any more:
+								//	what DRIVE_OPEN has opened can be closed then.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -951,7 +967,9 @@ enum SFSERROR {
 	SFSERROR_CHANGED,			//Something else was written to the disk, see SYS_SFS_REPAIR.
 	//The kernel uses these again.
 	SFSERROR_LOCKED,			//Another handle has a lock on those bytes, see SYS_FILE_LOCK.
-	SFSERROR_TOO_MANY_LOCKS		//The handle has FILE_MAX_LOCKS ranges already.
+	SFSERROR_TOO_MANY_LOCKS,	//The handle has FILE_MAX_LOCKS ranges already.
+	//Only from a disk of another process, see SYS_DRIVE_CREATE:
+	SFSERROR_NOT_ALLOWED
 };
 
 typedef struct _tag_File_Time { //Also the format on the disk, must be 8 bytes.
@@ -967,6 +985,8 @@ typedef struct _tag_File_Time { //Also the format on the disk, must be 8 bytes.
 #define DISKTYPE_HARD			1
 #define DISKTYPE_CD				2
 #define DISKTYPE_BOOT			3 //BOOT_DISK_LETTER
+#define DISKTYPE_SERVED			4 //Of a process, see SYS_DRIVE_CREATE.
+#define DISK_NAME_SIZE			48
 
 typedef struct _tag_Disk_Info {
 	char cLetter;
@@ -975,6 +995,7 @@ typedef struct _tag_Disk_Info {
 	byte uReserved;
 	ui64 uCapacity;		//In bytes, 0 if it is not known, like for a CD.
 	ui64 uFree;			//In bytes.
+	char sName[DISK_NAME_SIZE];	//Of DISKTYPE_SERVED, "" for the others.
 } SYSDISKINFO, *LPSYSDISKINFO;
 
 #define NET_ERROR				0xFFFFFFFFu
@@ -1010,6 +1031,51 @@ typedef struct _tag_File_Info {
 	SYSFILETIME Created;
 	SYSFILETIME Modified;
 } SYSFILEINFO, *LPSYSFILEINFO;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//What SYS_DRIVE_NEXT asks for. The kernel has checked the paths: they have no letter, start with "\", and have no "." or "..", empty names or another
+//	"\" at the end. The root directory is "\". It knows the position of each open file, and which process has it.
+
+#define DRIVE_MAX_DATA			(256u * 1024)	//Of one request. Reading a large file takes several.
+
+enum DRIVEREQUESTTYPE {
+	DRIVE_OPEN = 1,				//sPath, uMode (FILE_*). The answer has uFile, which must not be 0, and uSize.
+	DRIVE_CLOSE,				//uFile. Also when the process that had it has ended.
+	DRIVE_READ,					//uFile, uPosition, uBytes. The answer has uBytes and the data. Less than what was asked for is the end of the file.
+	DRIVE_WRITE,				//uFile, uPosition, uBytes and the data. The answer has uBytes.
+	DRIVE_GETSIZE,				//uFile. The answer has uSize. Only for FILE_SHARED.
+	DRIVE_SETSIZE,				//uFile, uPosition: the new size.
+	DRIVE_SYNC,					//uFile
+	DRIVE_GETINFO,				//sPath. The answer has one SYSFILEINFO as data. Never the root directory.
+	DRIVE_DELETE,				//sPath
+	DRIVE_MAKEDIRECTORY,		//sPath
+	DRIVE_DELETEDIRECTORY,		//sPath
+	DRIVE_READDIRECTORY,		//sPath, uPosition: 0, or what the previous answer had in uSize. uBytes: room for that many. The answer has uBytes, and
+								//	SYSFILEINFOs as data.
+	DRIVE_RENAME,				//sPath, sNewPath
+	DRIVE_SETTIME,				//sPath, Time
+	DRIVE_GETFREE				//The answer has uSize: the free space.
+};
+
+typedef struct _tag_Drive_Request {
+	uint uId;					//For the answer.
+	uint uType;					//DRIVE_*
+	uint uFile;
+	uint uMode;
+	ui64 uPosition;
+	uint uBytes;
+	SYSFILETIME Time;
+	char sPath[APPLICATION_MAX_PATH];
+	char sNewPath[APPLICATION_MAX_PATH];
+} DRIVEREQUEST;
+
+typedef struct _tag_Drive_Answer {
+	uint uId;
+	uint uError;				//SFSERROR_*
+	uint uFile;
+	uint uBytes;				//Of the data.
+	ui64 uSize;
+} DRIVEANSWER;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

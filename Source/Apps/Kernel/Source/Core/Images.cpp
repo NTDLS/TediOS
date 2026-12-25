@@ -14,7 +14,6 @@
 #include "MemoryManager.h"
 
 #include "../Drivers/SerialPort.h"
-#include "../FileSystems/FileManager.h"
 
 #define UNUSED_PART		8	//At most 1/8 of the memory is for applications that no process runs.
 
@@ -149,7 +148,7 @@ uint Images::Attach(const char *sPath, APPLICATIONIMAGE **ppOut, char *sFailed)
 			uResult = Load(sPath, &File, ppOut, sFailed);
 		}
 	}
-	Files->CloseFile(File.uHandle);
+	CloseElf(&File);
 	if(uResult != PROCESS_EXITED)
 	{
 		return uResult;

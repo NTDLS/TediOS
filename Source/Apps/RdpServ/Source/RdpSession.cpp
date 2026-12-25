@@ -19,6 +19,7 @@
 #define MAX_PASSWORDS		6		//Wrong ones, then the connection ends.
 #define POLL_TIME			50		//Milliseconds
 #define SCREEN_TIME			10		//The same, while somebody is logged in: how old the picture can be.
+#define DRIVE_TIME			1		//The same, while an application uses a file of the client, or the client one of this system: how long it can wait until the client hears of it.
 #define INPUT_TIME			500		//That nobody takes the keys, until they push others out.
 #define SEND_AT_ONCE		(512 * 1024)	//Bytes of the picture, then the keys and the mouse get their turn.
 #define TILES_AT_ONCE		100		//The same: compressing them takes time too.
@@ -78,7 +79,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-RdpSession::RdpSession(void) : Clip(&this->Transport), WindowSize(&this->Transport), Sounds(&this->Transport)
+RdpSession::RdpSession(void) : Clip(&this->Transport), WindowSize(&this->Transport), Sounds(&this->Transport), Devices(&this->Transport)
 {
 	this->pServer = NULL;
 	this->uIp = 0;
@@ -160,6 +161,9 @@ int RdpSession::ThreadProc(void *pArgument)
 {
 	RdpSession *pSession = (RdpSession *)pArgument;
 	pSession->Run();
+	pSession->Devices.Stop();
+	pSession->Clip.Stop();
+	pSession->pServer->ReleaseDrives(pSession);
 	pSession->pServer->LoggedOut(pSession);
 	pSession->Transport.Close();
 	AtomicSwap(&pSession->uFinished, 1); //Now the server may free it.
@@ -217,7 +221,8 @@ void RdpSession::Serve(void)
 		//Everything that has come, and only then the picture: a mouse that moves sends more than there could be pictures.
 		RdpReader Reader;
 		byte uFirst;
-		uint uWait = (this->bMore || this->Clip.HasMore()) ? 0 : this->bLoggedIn ? SCREEN_TIME : POLL_TIME;
+		uint uWait = (this->bMore || this->Clip.HasMore() || this->Devices.HasMore()) ? 0
+			: (this->Devices.IsBusy() || this->Clip.IsBusy()) ? DRIVE_TIME : this->bLoggedIn ? SCREEN_TIME : POLL_TIME;
 		for(uint uPacket = 0; uPacket < PACKETS_AT_ONCE; uPacket++)
 		{
 			const uint uKind = this->Transport.Receive(&Reader, &uFirst, uWait);
@@ -236,6 +241,10 @@ void RdpSession::Serve(void)
 			this->SendInput();
 		}
 		if(this->bLoggedIn && !this->Sounds.Update(this->pServer, this))
+		{
+			return;
+		}
+		if(this->bLoggedIn && !this->UpdateDevices())
 		{
 			return;
 		}
@@ -301,6 +310,10 @@ bool RdpSession::HandlePacket(uint uKind, RdpReader *pIn, byte uFirst)
 	if(uChannel == this->Client.uSound && this->bLoggedIn)
 	{
 		return this->Sounds.Receive(&Data);
+	}
+	if(uChannel == this->Client.uDevices && this->bLoggedIn)
+	{
+		this->Devices.Receive(&Data);
 	}
 	if(uChannel != RDP_CHANNEL)
 	{
@@ -454,11 +467,15 @@ bool RdpSession::TryPassword(const char *sPassword)
 	this->bLoggedIn = true;
 	if(this->Client.uClipboard && this->pServer->Settings()->bClipboard)
 	{
-		(void)this->Clip.Start(this->Client.uClipboard, this->Client.bShowClipboard);
+		(void)this->Clip.Start(this->Client.uClipboard, this->Client.bShowClipboard, &this->Client.Zone);
 	}
 	if(this->Client.uSound && this->pServer->Settings()->bSound)
 	{
 		(void)this->Sounds.Start(this->Client.uSound, this->Client.bShowSound);
+	}
+	if(this->Client.uDevices && this->pServer->Settings()->bDrives)
+	{
+		(void)this->Devices.Start(this->Client.uDevices, this->Client.bShowDevices, this->Client.sName, &this->Client.Zone);
 	}
 	if(this->Client.uDynamic && bFollow)
 	{
@@ -604,6 +621,17 @@ bool RdpSession::UpdateClipboard(void)
 		this->Log(sProblem);
 	}
 	return !this->bLoggedIn || this->Clip.Update();
+}
+
+//False if the client has gone.
+bool RdpSession::UpdateDevices(void)
+{
+	const bool bResult = this->Devices.Update(this->pServer->TakeDrives(this));
+	if(this->Devices.News())
+	{
+		this->Log("%s", this->Devices.News());
+	}
+	return bResult;
 }
 
 //RDP starts again for this, without a new connection: the client answers like the first time, until FinishStart().

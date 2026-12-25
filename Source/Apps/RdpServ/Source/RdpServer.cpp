@@ -31,6 +31,7 @@ RdpServer::RdpServer(const RdpSettings *pNewSettings, const TlsCertificate *pNew
 	memset(&this->ActiveLock, 0, sizeof(this->ActiveLock));
 	this->pActive = NULL;
 	this->uDesktopId = 0;
+	this->pWithDrives = NULL;
 	this->bStopping = false;
 	this->pLog = new ServiceLog(RDP_NAME, pNewSettings->bLogFile);
 	this->pPassword = new ServicePassword(RDP_NAME);
@@ -161,6 +162,24 @@ void RdpServer::LoggedOut(RdpSession *pSession)
 		RemoteScreen::Stop();
 		Sound::StopListening();
 	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool RdpServer::TakeDrives(const RdpSession *pSession)
+{
+	MutexGuard Guard(&this->ActiveLock);
+	if(!this->pWithDrives && this->pActive == pSession)
+	{
+		this->pWithDrives = pSession;
+	}
+	return this->pWithDrives == pSession;
+}
+
+void RdpServer::ReleaseDrives(const RdpSession *pSession)
+{
+	MutexGuard Guard(&this->ActiveLock);
+	this->pWithDrives = (this->pWithDrives == pSession) ? NULL : this->pWithDrives;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

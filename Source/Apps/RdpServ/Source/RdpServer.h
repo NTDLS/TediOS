@@ -45,6 +45,9 @@ public:
 	bool ReadScreen(const RdpSession *pSession, SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText);
 	bool SendInput(const RdpSession *pSession, const SCREENINPUT *pIn, bool bForce);
 	void LoggedOut(RdpSession *pSession);	//Also if it never was.
+	//Only one can have drives. A new one waits until those of the last one are gone, so that it gets the same letters.
+	bool TakeDrives(const RdpSession *pSession);
+	void ReleaseDrives(const RdpSession *pSession);
 
 private:
 	void Reap(void);		//Frees the sessions that ended, and ends those that are stuck.
@@ -61,6 +64,7 @@ private:
 	RdpSession *pSessions[RDP_MAX_CLIENTS];	//NULL where there is none.
 	Mutex ActiveLock;
 	RdpSession *pActive;	//That is logged in.
+	const RdpSession *pWithDrives;
 	volatile bool bStopping;
 	ServiceLog *pLog;
 	ServicePassword *pPassword;

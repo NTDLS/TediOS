@@ -149,7 +149,7 @@ const char *FileSystem::ErrorText(uint uError)
 	switch(uError)
 	{
 		case SFSERROR_NONE:				return "No error";
-		case SFSERROR_NO_DISK:			return "No formatted disk with that letter, use DiskMan to format one";
+		case SFSERROR_NO_DISK:			return "There is no formatted disk with that letter";
 		case SFSERROR_NOT_FOUND:		return "File or directory not found";
 		case SFSERROR_PATH_NOT_FOUND:	return "Path not found";
 		case SFSERROR_INVALID_NAME:		return "Invalid name";
@@ -173,6 +173,7 @@ const char *FileSystem::ErrorText(uint uError)
 		case SFSERROR_CHANGED:			return "Another application has changed the disk";
 		case SFSERROR_LOCKED:			return "Another application has locked that part of the file";
 		case SFSERROR_TOO_MANY_LOCKS:	return "Too many locks on the file";
+		case SFSERROR_NOT_ALLOWED:		return "The other system does not allow it";
 	}
 	return "Unknown error";
 }

@@ -12,6 +12,7 @@
 #include "../../../../Common/String.H"
 
 #include "CDFileSystem.h"
+#include "Drives.h"
 #include "FileManager.h"
 #include "SimpleFileSystem.h"
 
@@ -299,7 +300,7 @@ bool FileManager::SetFileTime(const char *sPath, const SYSFILETIME *pModified)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The disks of SimpleFileSystem and the CD drive, by letter.
+//The disks of SimpleFileSystem, the CD drive and those of processes, by letter.
 uint FileManager::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
 {
 	uint uCount = SFS->ListDisks(pOut, uMaxCount);
@@ -312,6 +313,8 @@ uint FileManager::ListDisks(SYSDISKINFO *pOut, uint uMaxCount)
 		pInfo->uType = DISKTYPE_CD;
 		pInfo->bReadOnly = true;
 	}
+
+	uCount += Drives::List(pOut + uCount, uMaxCount - uCount);
 
 	//Only a few, so sorting them like this is fast enough.
 	for(uint uFirst = 0; uFirst < uCount; uFirst++)

@@ -19,51 +19,63 @@
 #define CLIP_GIVE_DATA			4		//"Format Data Request"
 #define CLIP_DATA				5		//"Format Data Response"
 #define CLIP_CAPABILITIES		7
+#define CLIP_GIVE_FILE			8		//"File Contents Request"
+#define CLIP_FILE				9
+#define CLIP_LOCK				10
+#define CLIP_UNLOCK				11
 #define ANSWER_GOOD				0x0001
 #define ANSWER_FAILED			0x0002
 
 #define FORMAT_UNICODE			13		//CF_UNICODETEXT of Windows.
-#define FORMAT_SHORT_NAME		32		//Bytes of the name of a format, if not both sides know long ones.
+#define FORMAT_FILES			0xC0F1	//Of TediOS. Names count for formats above 0xC000, and not numbers.
+#define FORMAT_FILES_NAME		"FileGroupDescriptorW"
+#define FORMAT_SHORT_NAME		32		//Bytes of the name of a format, if not both sides know long ones. Too short for that of files.
 #define CAPABILITY_CLIPBOARD	1
 #define CLIPBOARD_VERSION		2
 #define CLIPBOARD_LONG_NAMES	0x0002
+#define CLIPBOARD_FILES_PARTS	0x0004	//"CB_STREAM_FILECLIP_ENABLED"
+#define CLIPBOARD_NO_PATHS		0x0008
+#define CLIPBOARD_LOCKS			0x0010
+#define CLIPBOARD_HUGE_FILES	0x0020
 
-#define PIECE_SIZE				1600
-#define PIECE_ROOM				(PIECE_SIZE + 64)	//With all headers.
-
-#define PACKET_BUFFER			(32 * PIECE_ROOM)
-#define MAX_BODY				65536	//Of a message without text. The rest is left out, the formats of text come first.
+#define SMALL_MESSAGE			96		//The largest one that is no text and has no file, with the header.
+#define MAX_BODY				65536	//Of most messages. The rest is left out.
+#define MAX_FILE_BODY			(4 * PART_OF_FILE)
+#define PART_OF_FILE			65536	//Files are read in such parts.
+#define MAX_LIST_BODY			(50000 * FILE_ENTRY)
 #define MOST_CHARACTERS			4		//That one of Unicode can become, like "(TM)".
 
 #define TRY_TIMES				5		//The clipboard of Windows can be in use by an application.
 #define TRY_TIME				300		//Milliseconds
 #define ANSWER_TIME				10000	//Then it does not come any more.
+#define BUSY_TIME				200
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-RdpClipboard::RdpClipboard(RdpTransport *pNewTransport)
+RdpClipboard::RdpClipboard(RdpTransport *pTransport) : Channel(pTransport, 0), Sender(&this->Channel)
 {
-	this->pTransport = pNewTransport;
-	this->uChannel = 0;
-	this->bShow = false;
+	this->pZone = NULL;
 	this->bLongNames = false;
+	this->bCanFiles = false;
+	this->bCanLock = false;
 	this->bGreeted = false;
 	this->sProblem = NULL;
 	this->uSeen = 0;
 	this->uTellAgain = 0;
 	this->uTellAt = 0;
-	this->uWaiting = 0;
-	this->pPacket = NULL;
 	this->pText = NULL;
 	this->pTextAt = NULL;
 	this->pTextEnd = NULL;
 	this->bTextUTF8 = false;
-	this->uUnitsLeft = 0;
-	this->uTextTotal = 0;
-	this->bTextStart = false;
-	this->uUnitKept = 0;
-	this->bUnitKept = false;
-	this->bAsked = false;
+	memset(this->pFiles, 0, sizeof(this->pFiles));
+	this->uFilesChange = 0;
+	this->uLocks = NO_LOCK;
+	this->uLock = NO_LOCK;
+	this->pData = NULL;
+	this->uBusyAt = 0;
+	this->bWasBusy = false;
+	this->uFormat = 0;
+	this->uAsked = 0;
 	this->bAskAgain = false;
 	this->uAskedAt = 0;
 	this->uAskLeft = 0;
@@ -83,51 +95,60 @@ RdpClipboard::RdpClipboard(RdpTransport *pNewTransport)
 
 RdpClipboard::~RdpClipboard(void)
 {
-	free(this->pText);
-	free(this->pPacket);
+	this->Stop();
+	free(this->pData);
+}
+
+void RdpClipboard::Stop(void)
+{
+	if(this->uFilesChange && Clipboard::Changes() == this->uFilesChange)
+	{
+		Clipboard::Clear(); //Nobody could paste them.
+	}
+	this->uFilesChange = 0;
+	for(uint uSlot = 0; uSlot < FILEIN_LISTS; uSlot++)
+	{
+		delete this->pFiles[uSlot];
+		this->pFiles[uSlot] = NULL;
+	}
+	this->Sender.Stop();
 }
 
 const char *RdpClipboard::TakeProblem(void)
 {
-	const char *sResult = this->sProblem;
+	const char *sResult = this->sProblem ? this->sProblem : this->Sender.TakeProblem();
 	this->sProblem = NULL;
 	return sResult;
 }
 
-bool RdpClipboard::Start(uint uNewChannel, bool bNewShow)
+bool RdpClipboard::Start(uint uChannel, bool bShow, const RDPTIMEZONE *pNewZone)
 {
-	this->pPacket = (byte *)malloc(PACKET_BUFFER);
-	if(!this->pPacket)
+	this->pZone = pNewZone;
+	this->pData = (byte *)malloc(DRIVE_MAX_DATA);
+	if(!this->pData || !this->Sender.Start(pNewZone) || !this->Channel.Open(uChannel, bShow))
 	{
 		return false;
 	}
-	this->uChannel = uNewChannel;
-	this->bShow = bNewShow;
-
-	byte Message[CLIPBOARD_SMALL];
+	byte Message[16];
 	RdpWriter Body(Message, sizeof(Message));
 	Body.Word(1);					//One capability.
 	Body.Word(0);
 	Body.Word(CAPABILITY_CLIPBOARD);
 	Body.Word(12);
 	Body.Dword(CLIPBOARD_VERSION);
-	Body.Dword(CLIPBOARD_LONG_NAMES);
-	this->Queue(CLIP_CAPABILITIES, 0, &Body);
-	this->Queue(CLIP_READY, 0, NULL);
+	Body.Dword(CLIPBOARD_LONG_NAMES | CLIPBOARD_FILES_PARTS | CLIPBOARD_NO_PATHS | CLIPBOARD_LOCKS | CLIPBOARD_HUGE_FILES);
+	this->Tell(CLIP_CAPABILITIES, 0, &Body);
+	this->Tell(CLIP_READY, 0, NULL);
 	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Puts a message where Update() finds it. A client that asks for more than it takes gets no answer.
-void RdpClipboard::Queue(uint uMessage, uint uMessageFlags, const RdpWriter *pBody)
+//Without memory for it, the client gets no answer.
+void RdpClipboard::Tell(uint uMessage, uint uMessageFlags, const RdpWriter *pBody)
 {
-	if(this->uWaiting == CLIPBOARD_WAITING)
-	{
-		return;
-	}
-	SMALLMESSAGE *pMessage = &this->Waiting[this->uWaiting];
-	RdpWriter Writer(pMessage->Data, sizeof(pMessage->Data));
+	byte Message[SMALL_MESSAGE];
+	RdpWriter Writer(Message, sizeof(Message));
 	Writer.Word(uMessage);
 	Writer.Word(uMessageFlags);
 	Writer.Dword(pBody ? pBody->Length() : 0);
@@ -135,17 +156,35 @@ void RdpClipboard::Queue(uint uMessage, uint uMessageFlags, const RdpWriter *pBo
 	{
 		Writer.Bytes(pBody->Data(), pBody->Length());
 	}
-	pMessage->uBytes = Writer.Length();
-	this->uWaiting += Writer.Failed() ? 0 : 1;
+	(void)this->Channel.Add(&Writer);
 }
 
-void RdpClipboard::AskForText(void)
+void RdpClipboard::TellLock(uint uMessage, uint uNumber)
 {
-	byte Message[8];
+	byte Message[4];
 	RdpWriter Body(Message, sizeof(Message));
-	Body.Dword(FORMAT_UNICODE);
-	this->Queue(CLIP_GIVE_DATA, 0, &Body);
-	this->bAsked = true;
+	Body.Dword(uNumber);
+	if(uNumber != NO_LOCK)
+	{
+		this->Tell(uMessage, 0, &Body);
+	}
+}
+
+//For the text or the list of the files that the client has now.
+void RdpClipboard::Ask(void)
+{
+	byte Message[4];
+	RdpWriter Body(Message, sizeof(Message));
+	Body.Dword(this->uFormat);
+	this->TellLock(CLIP_UNLOCK, this->uLock); //Of files that never came.
+	this->uLock = NO_LOCK;
+	if(this->uFormat != FORMAT_UNICODE && this->bCanLock)
+	{
+		this->uLock = ++this->uLocks;
+		this->TellLock(CLIP_LOCK, this->uLock);
+	}
+	this->Tell(CLIP_GIVE_DATA, 0, &Body);
+	this->uAsked = this->uFormat;
 	this->bAskAgain = false;
 	this->uAskedAt = GetTickCount();
 	this->uAskAt = 0;
@@ -166,20 +205,35 @@ void RdpClipboard::CheckOwn(void)
 		return;
 	}
 	this->uTellAt = 0;
-	if(!Clipboard::HasText())
+
+	byte Message[SMALL_MESSAGE];
+	RdpWriter Body(Message, sizeof(Message));
+	uint uCount = 0;
+	bool bMove = false;
+	char **sPaths = (this->bCanFiles && this->bLongNames) ? Clipboard::GetFiles(&uCount, &bMove) : NULL;
+	if(this->Sender.Offer(sPaths, uCount))
 	{
+		Body.Dword(FORMAT_FILES);
+		for(const char *sChar = FORMAT_FILES_NAME; *sChar; sChar++)
+		{
+			Body.Word(*sChar);
+		}
+		Body.Word(0);
+	}
+	else if(Clipboard::HasText())
+	{
+		Body.Dword(FORMAT_UNICODE);
+		Body.Zeros(this->bLongNames ? 2 : FORMAT_SHORT_NAME);	//It has no name.
+	}
+	else{
 		return;
 	}
-	byte Message[CLIPBOARD_SMALL];
-	RdpWriter Body(Message, sizeof(Message));
-	Body.Dword(FORMAT_UNICODE);
-	Body.Zeros(this->bLongNames ? 2 : FORMAT_SHORT_NAME);	//It has no name.
-	this->Queue(CLIP_FORMATS, 0, &Body);
+	this->Tell(CLIP_FORMATS, 0, &Body);
 }
 
 bool RdpClipboard::Update(void)
 {
-	if(!this->uChannel)
+	if(!this->Channel.IsOpen())
 	{
 		return true;
 	}
@@ -189,32 +243,27 @@ bool RdpClipboard::Update(void)
 	}
 	if(this->uAskAt && (int)(GetTickCount() - this->uAskAt) >= 0)
 	{
-		this->AskForText();
+		this->Ask();
 	}
-	//The pieces of two messages can not be mixed.
-	return this->HasMore() ? this->SendText() : this->SendWaiting();
+	bool bBusy = this->Sender.IsBusy();
+	this->Sender.Update();
+	for(uint uSlot = 0; uSlot < FILEIN_LISTS; uSlot++)
+	{
+		if(this->pFiles[uSlot])
+		{
+			this->pFiles[uSlot]->Update(this->pData);
+			bBusy = bBusy || this->pFiles[uSlot]->IsBusy();
+		}
+	}
+	if(bBusy)
+	{
+		this->uBusyAt = GetTickCount();
+	}
+	this->bWasBusy = bBusy || (this->bWasBusy && GetTickCount() - this->uBusyAt < BUSY_TIME);
+	return this->Channel.Update();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-bool RdpClipboard::SendWaiting(void)
-{
-	for(uint uMessage = 0; uMessage < this->uWaiting; uMessage++)
-	{
-		byte Packet[CLIPBOARD_SMALL + 64];
-		RdpWriter Writer(Packet, sizeof(Packet));
-		const SMALLMESSAGE *pMessage = &this->Waiting[uMessage];
-		RdpTransport::BeginPiece(&Writer, this->uChannel, pMessage->uBytes, PIECE_FIRST | PIECE_LAST | (this->bShow ? PIECE_SHOW : 0));
-		Writer.Bytes(pMessage->Data, pMessage->uBytes);
-		RdpTransport::EndData(&Writer);
-		if(!this->pTransport->Send(&Writer))
-		{
-			return false;
-		}
-	}
-	this->uWaiting = 0;
-	return true;
-}
 
 //Is all of it UTF-8, with at least one character that is not ASCII? A text file often is, and an editor copies it as it is. Text of code page 437
 //	that looks the same by accident would be things like two characters for lines next to each other.
@@ -241,11 +290,6 @@ static bool IsUTF8(const char *pText, const char *pEnd)
 //The next character of the text as Windows wants it: two units for the end of a line, and for characters above 0xFFFF.
 uint RdpClipboard::NextUnits(ushort *pOut)
 {
-	if(this->pTextAt >= this->pTextEnd)
-	{
-		pOut[0] = 0;
-		return 1;
-	}
 	const char cChar = *this->pTextAt;
 	if(cChar == '\n' && (this->pTextAt == this->pText || this->pTextAt[-1] != '\r'))
 	{
@@ -273,22 +317,13 @@ uint RdpClipboard::NextUnits(ushort *pOut)
 	return 1;
 }
 
-//The client pastes. It gets a copy, which can not change meanwhile.
-void RdpClipboard::StartText(void)
+//The client pastes a text. What it does not take holds up the next one.
+void RdpClipboard::SendText(void)
 {
 	uint uLength = 0;
-	if(!this->HasMore()) //One at a time.
-	{
-		this->pText = Clipboard::GetText(&uLength);
-	}
-	if(!uLength)
-	{
-		this->Queue(CLIP_DATA, ANSWER_FAILED, NULL);
-		return;
-	}
+	this->pText = (this->Channel.Waiting() < CLIPBOARD_MAX_SIZE / 16) ? Clipboard::GetText(&uLength) : NULL;
 	this->pTextEnd = this->pText + uLength;
-	this->bTextUTF8 = IsUTF8(this->pText, this->pTextEnd);
-	this->bUnitKept = false;
+	this->bTextUTF8 = uLength && IsUTF8(this->pText, this->pTextEnd);
 
 	//The length comes first.
 	ushort uUnits[2];
@@ -298,75 +333,31 @@ void RdpClipboard::StartText(void)
 	{
 		uCount += this->NextUnits(uUnits);
 	}
+	const uint uBytes = CLIPBOARD_HEADER + uCount * sizeof(ushort);
+	byte *pMessage = uLength ? (byte *)malloc(uBytes) : NULL;
+	if(!pMessage)
+	{
+		free(this->pText);
+		this->Tell(CLIP_DATA, ANSWER_FAILED, NULL);
+		return;
+	}
+	RdpWriter Writer(pMessage, uBytes);
+	Writer.Word(CLIP_DATA);
+	Writer.Word(ANSWER_GOOD);
+	Writer.Dword(uBytes - CLIPBOARD_HEADER);
 	this->pTextAt = this->pText;
-	this->uUnitsLeft = uCount;
-	this->bTextStart = true;
-	this->uTextTotal = CLIPBOARD_HEADER + uCount * sizeof(ushort);
-}
-
-void RdpClipboard::EndText(void)
-{
+	while(this->pTextAt < this->pTextEnd)
+	{
+		uCount = this->NextUnits(uUnits);
+		Writer.Word(uUnits[0]);
+		if(uCount == 2)
+		{
+			Writer.Word(uUnits[1]);
+		}
+	}
+	Writer.Word(0);
 	free(this->pText);
-	this->pText = NULL;
-	this->pTextAt = NULL;
-	this->pTextEnd = NULL;
-}
-
-//As much as fits in the buffer, then the picture gets its turn.
-bool RdpClipboard::SendText(void)
-{
-	RdpWriter Writer(this->pPacket, PACKET_BUFFER);
-	bool bFirst = this->bTextStart;
-	this->bTextStart = false;
-	while(this->uUnitsLeft && Writer.Length() + PIECE_ROOM <= PACKET_BUFFER)
-	{
-		const uint uRoom = (PIECE_SIZE - (bFirst ? CLIPBOARD_HEADER : 0)) / sizeof(ushort);
-		const uint uUnits = (this->uUnitsLeft < uRoom) ? this->uUnitsLeft : uRoom;
-		const uint uStart = Writer.Length();
-		RdpWriter Piece(this->pPacket + uStart, PACKET_BUFFER - uStart);
-		RdpTransport::BeginPiece(&Piece, this->uChannel, this->uTextTotal, (bFirst ? PIECE_FIRST : 0) | ((uUnits == this->uUnitsLeft) ? PIECE_LAST : 0)
-			| (this->bShow ? PIECE_SHOW : 0));
-		if(bFirst)
-		{
-			Piece.Word(CLIP_DATA);
-			Piece.Word(ANSWER_GOOD);
-			Piece.Dword(this->uTextTotal - CLIPBOARD_HEADER);
-			bFirst = false;
-		}
-		for(uint uUnit = 0; uUnit < uUnits; )
-		{
-			ushort uNext[2];
-			uint uCount = 1;
-			if(this->bUnitKept)
-			{
-				uNext[0] = this->uUnitKept;
-				this->bUnitKept = false;
-			}
-			else{
-				uCount = this->NextUnits(uNext);
-			}
-			Piece.Word(uNext[0]);
-			uUnit++;
-			if(uCount == 2 && uUnit < uUnits)
-			{
-				Piece.Word(uNext[1]);
-				uUnit++;
-			}
-			else if(uCount == 2)
-			{
-				this->uUnitKept = uNext[1];
-				this->bUnitKept = true;
-			}
-		}
-		RdpTransport::EndData(&Piece);
-		Writer.Skip(Piece.Length());
-		this->uUnitsLeft -= uUnits;
-	}
-	if(!this->uUnitsLeft)
-	{
-		this->EndText();
-	}
-	return this->pTransport->Send(&Writer);
+	(void)this->Channel.AddOwn(pMessage, uBytes);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -375,7 +366,7 @@ void RdpClipboard::Receive(RdpReader *pIn)
 {
 	const uint uTotal = pIn->Dword();
 	const uint uPieceFlags = pIn->Dword();
-	if(!this->uChannel || pIn->Failed() || (uPieceFlags & PIECE_COMPRESSED))
+	if(!this->Channel.IsOpen() || pIn->Failed() || (uPieceFlags & PIECE_COMPRESSED))
 	{
 		return; //Compressed ones are not allowed.
 	}
@@ -400,14 +391,20 @@ void RdpClipboard::Receive(RdpReader *pIn)
 	{
 		RdpReader Part = pIn->Part((pIn->Left() < this->uLeft) ? pIn->Left() : this->uLeft); //There can be more than its length.
 		this->uLeft -= Part.Left();
-		if(this->uType == CLIP_DATA)
+		const bool bList = this->uType == CLIP_DATA && this->uAsked && this->uAsked != FORMAT_UNICODE;
+		const uint uMost = bList ? MAX_LIST_BODY : (this->uType == CLIP_FILE) ? MAX_FILE_BODY : MAX_BODY;
+		const uint uBytes = Part.Left();
+		if(this->uType == CLIP_DATA && !bList)
 		{
 			this->ReadText(&Part);
 		}
-		else if(this->Body.Length() < MAX_BODY)
+		else if(this->Body.Length() + uBytes > uMost || !this->Body.Reserve(uBytes))
 		{
-			const uint uBytes = Part.Left();
+			this->bTooLong = true;
+		}
+		else{
 			this->Body.Add((const char *)Part.Bytes(uBytes), uBytes);
+			this->uAskedAt = bList ? GetTickCount() : this->uAskedAt;
 		}
 	}
 	if(uPieceFlags & PIECE_LAST)
@@ -430,7 +427,7 @@ void RdpClipboard::ReadHeader(void)
 	this->bHalf = false;
 	this->uHighUnit = 0;
 	this->bReturn = false;
-	this->bTextEnd = this->uType == CLIP_DATA && !this->bAsked; //Nobody has asked for it.
+	this->bTextEnd = this->uType == CLIP_DATA && !this->uAsked; //Nobody has asked for it.
 	this->bTooLong = false;
 }
 
@@ -496,8 +493,13 @@ void RdpClipboard::FinishMessage(void)
 	{
 		case CLIP_CAPABILITIES:
 			Reader.Skip(12);
-			this->bLongNames = (Reader.Dword() & CLIPBOARD_LONG_NAMES) != 0;
+		{
+			const uint uCan = Reader.Dword();
+			this->bLongNames = (uCan & CLIPBOARD_LONG_NAMES) != 0;
+			this->bCanFiles = (uCan & CLIPBOARD_FILES_PARTS) != 0;
+			this->bCanLock = (uCan & CLIPBOARD_LOCKS) != 0;
 			break;
+		}
 		case CLIP_FORMATS:
 			this->HandleFormats();
 			break;
@@ -509,15 +511,35 @@ void RdpClipboard::FinishMessage(void)
 			}
 			break;
 		case CLIP_GIVE_DATA:
-			if(Reader.Dword() != FORMAT_UNICODE)
+		{
+			const uint uWanted = Reader.Dword();
+			if(uWanted == FORMAT_FILES)
 			{
-				this->Queue(CLIP_DATA, ANSWER_FAILED, NULL);
-				break;
+				this->Sender.AskList();
 			}
-			this->StartText();
+			else if(uWanted == FORMAT_UNICODE)
+			{
+				this->SendText();
+			}
+			else{
+				this->Tell(CLIP_DATA, ANSWER_FAILED, NULL);
+			}
 			break;
+		}
 		case CLIP_DATA:
-			this->HandleText();
+			this->HandleData();
+			break;
+		case CLIP_GIVE_FILE:
+			this->Sender.AskFile(&Reader);
+			break;
+		case CLIP_FILE:
+			this->HandleFile(&Reader);
+			break;
+		case CLIP_LOCK:
+			this->Sender.Lock(Reader.Dword());
+			break;
+		case CLIP_UNLOCK:
+			this->Sender.Unlock(Reader.Dword());
 			break;
 	}
 }
@@ -525,59 +547,68 @@ void RdpClipboard::FinishMessage(void)
 //Somebody has copied something at the client.
 void RdpClipboard::HandleFormats(void)
 {
-	bool bHasText = false;
+	uint uFound = 0;
 	RdpReader Reader((const byte *)this->Body.Text(), this->Body.Length());
-	while(!bHasText && Reader.Left() >= 4)
+	while(Reader.Left() >= 4)
 	{
-		bHasText = Reader.Dword() == FORMAT_UNICODE;
+		const uint uNext = Reader.Dword();
+		uFound = (uNext == FORMAT_UNICODE && !uFound) ? uNext : uFound;
 		if(!this->bLongNames)
 		{
 			Reader.Skip(FORMAT_SHORT_NAME);
 			continue;
 		}
-		while(Reader.Left() && Reader.Word())
+		const char *sName = FORMAT_FILES_NAME;
+		bool bFiles = this->bCanFiles;
+		uint uCode;
+		while((uCode = Reader.Word()) != 0)
 		{
-			//The name.
+			bFiles = bFiles && uCode == (uint)*sName;
+			sName += *sName ? 1 : 0;
 		}
+		uFound = (bFiles && !*sName && !Reader.Failed()) ? uNext : uFound; //These go before a text, which has only their names.
 	}
-	this->Queue(CLIP_FORMATS_ANSWER, ANSWER_GOOD, NULL);
+	this->Tell(CLIP_FORMATS_ANSWER, ANSWER_GOOD, NULL);
 
 	if(!this->bGreeted)
 	{
-		//The text of the client goes first. Without one, it gets the one from here.
+		//What the client has goes first. Without one, it gets the one from here.
 		this->bGreeted = true;
 		this->uSeen = Clipboard::Changes();
-		if(!bHasText)
+		if(!uFound)
 		{
 			this->uTellAgain = TRY_TIMES;
 			this->uTellAt = GetTickCount() | 1;
 		}
 	}
-	if(!bHasText)
+	if(!uFound)
 	{
-		return; //A picture or files. The text in TediOS stays.
+		return; //A picture. What is in the clipboard of TediOS stays.
 	}
 	this->uTellAt = 0;
+	this->uFormat = uFound;
 	this->uAskLeft = TRY_TIMES;
-	if(this->bAsked && GetTickCount() - this->uAskedAt < ANSWER_TIME)
+	if(this->uAsked && GetTickCount() - this->uAskedAt < ANSWER_TIME)
 	{
 		this->bAskAgain = true; //One at a time.
 		return;
 	}
-	this->AskForText();
+	this->Ask();
 }
 
-void RdpClipboard::HandleText(void)
+//What the client was asked for.
+void RdpClipboard::HandleData(void)
 {
-	if(!this->bAsked)
+	const uint uWasAsked = this->uAsked;
+	if(!uWasAsked)
 	{
 		return;
 	}
-	this->bAsked = false;
+	this->uAsked = 0;
 	if(this->bAskAgain)
 	{
 		this->Body.Clear();
-		this->AskForText();
+		this->Ask();
 		return;
 	}
 	if(!(this->uFlags & ANSWER_GOOD))
@@ -589,6 +620,19 @@ void RdpClipboard::HandleText(void)
 		}
 		return;
 	}
+	if(uWasAsked == FORMAT_UNICODE)
+	{
+		this->HandleText();
+	}
+	else{
+		this->HandleFiles();
+	}
+	char *pOld = this->Body.Take(); //A long text would stay in memory.
+	free(pOld);
+}
+
+void RdpClipboard::HandleText(void)
+{
 	if(this->bReturn && !this->bTooLong)
 	{
 		this->Body.Add('\n');
@@ -601,8 +645,53 @@ void RdpClipboard::HandleText(void)
 	else{
 		this->uSeen = uChange; //The client knows this one.
 	}
-	char *pOld = this->Body.Take(); //A long text would stay in memory.
-	free(pOld);
+}
+
+//The list of the files. They take the place of those before the last ones, which can still be pasting.
+void RdpClipboard::HandleFiles(void)
+{
+	const uint uSlot = this->pFiles[0] ? (this->pFiles[0]->Slot() + 1) % FILEIN_LISTS : 0;
+	this->DropFiles(FILEIN_LISTS - 1);
+	const char *sError = "copied too many files for the clipboard";
+	uint uChange = 0;
+	RdpFilesIn *pNew = this->bTooLong ? NULL : new RdpFilesIn(&this->Channel, uSlot, this->uLock);
+	if(!pNew || !pNew->Create((const byte *)this->Body.Text(), this->Body.Length(), this->pZone, &sError) || !pNew->ToClipboard(&uChange))
+	{
+		this->sProblem = sError;
+		delete pNew;
+		return; //The lock ends when the next ones are asked for.
+	}
+	this->uLock = NO_LOCK; //The new object has it.
+	for(uint uPlace = FILEIN_LISTS - 1; uPlace > 0; uPlace--)
+	{
+		this->pFiles[uPlace] = this->pFiles[uPlace - 1];
+	}
+	this->pFiles[0] = pNew;
+	this->uSeen = uChange;
+	this->uFilesChange = uChange;
+}
+
+void RdpClipboard::DropFiles(uint uPlace)
+{
+	if(this->pFiles[uPlace])
+	{
+		this->TellLock(CLIP_UNLOCK, this->pFiles[uPlace]->Lock());
+		delete this->pFiles[uPlace];
+		this->pFiles[uPlace] = NULL;
+	}
+}
+
+//A part of a file.
+void RdpClipboard::HandleFile(RdpReader *pIn)
+{
+	const uint uNumber = pIn->Dword();
+	for(uint uPlace = 0; uPlace < FILEIN_LISTS; uPlace++)
+	{
+		if(this->pFiles[uPlace] && this->pFiles[uPlace]->Slot() == (uNumber & (FILEIN_LISTS - 1)))
+		{
+			this->pFiles[uPlace]->Complete(uNumber, (this->uFlags & ANSWER_GOOD) && !pIn->Failed() && !this->bTooLong, pIn);
+		}
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

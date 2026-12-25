@@ -20,14 +20,15 @@ MUTEX gClipboardLock;
 
 static char *gpText;		//NULL while it is empty.
 static uint guBytes;
+static uint guKind = CLIPBOARD_TEXT;
 static uint guChanges = 1;	//Never 0.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-uint Clipboard::Set(const void *pText, uint uBytes)
+uint Clipboard::Set(const void *pText, uint uBytes, uint uKind)
 {
 	char *pNew = NULL;
-	if(uBytes > CLIPBOARD_MAX_SIZE)
+	if(uBytes > CLIPBOARD_MAX_SIZE || (uKind != CLIPBOARD_TEXT && uKind != CLIPBOARD_FILES))
 	{
 		return 0;
 	}
@@ -47,6 +48,7 @@ uint Clipboard::Set(const void *pText, uint uBytes)
 		pOld = gpText;
 		gpText = pNew;
 		guBytes = uBytes;
+		guKind = uKind;
 		guChanges += (guChanges == 0xFFFFFFFFu) ? 2 : 1;
 		uChange = guChanges;
 	}
@@ -57,9 +59,13 @@ uint Clipboard::Set(const void *pText, uint uBytes)
 	return uChange;
 }
 
-uint Clipboard::Get(void *pOut, uint uBytes)
+uint Clipboard::Get(void *pOut, uint uBytes, uint uKind)
 {
 	MutexGuard Guard(&gClipboardLock);
+	if(uKind != guKind)
+	{
+		return 0;
+	}
 	uBytes = (uBytes > guBytes) ? guBytes : uBytes;
 	if(uBytes)
 	{
@@ -80,7 +86,7 @@ void Clipboard::Paste(VCONSOLE *pConsole)
 {
 	StopPaste(pConsole);
 	MutexGuard Guard(&gClipboardLock);
-	if(!guBytes || pConsole->pPaste)
+	if(!guBytes || guKind != CLIPBOARD_TEXT || pConsole->pPaste)
 	{
 		return;
 	}

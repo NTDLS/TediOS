@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Files and directories on all disks. Passes each call on to the file system of that disk: CDFileSystem for the CD drive, and
-        SimpleFileSystem for everything else. These match the SYS_FILE_* and SYS_DIR_* calls in "Common/SysCall.H".
+        SimpleFileSystem for everything else. The disks that a process provides are not here, see Drives.h. These match the SYS_FILE_* and SYS_DIR_* calls in "Common/SysCall.H".
 
     The disk drivers wait in the middle of their work, so only one thread at a time may use the disks: whoever uses
         Files, SFS, CDFS, ATA or CD must have gStorageLock. The system calls take it for those calls.

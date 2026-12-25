@@ -92,9 +92,6 @@ bool FileManager::Initialize(int iWidth, int iHeight, const char *sStartDirector
 	this->pItems = NULL;
 	this->iItemCount = 0;
 	this->iItemSpace = 0;
-	this->sClipboard = NULL;
-	this->iClipCount = 0;
-	this->bClipCut = false;
 	this->bDragging = false;
 	this->bDragShown = false;
 	this->bPressPending = false;
@@ -140,9 +137,6 @@ void FileManager::Destroy(void)
 {
 	delete this->pPrefs;
 	this->pPrefs = NULL;
-	this->FreePaths(this->sClipboard, this->iClipCount);
-	this->sClipboard = NULL;
-	this->iClipCount = 0;
 	free(this->pItems);
 	free(this->pNodes);
 	free(this->pDragSave);
@@ -378,7 +372,7 @@ void FileManager::DrawTree(void)
 			const SYSDISKINFO *pDisk = &this->Disks[pNode->iDisk];
 			this->DrawDiskIcon(iX + 12, iY + 1, pDisk);
 			snprintf(sText, sizeof(sText), "%s %s", pNode->sName,
-				(pDisk->uType == DISKTYPE_CD) ? "CD" : (pDisk->uType == DISKTYPE_BOOT) ? "Boot disk" : "Hard disk");
+				pDisk->sName[0] ? pDisk->sName : (pDisk->uType == DISKTYPE_CD) ? "CD" : (pDisk->uType == DISKTYPE_BOOT) ? "Boot disk" : "Hard disk");
 		}
 		else{
 			SYSFILEINFO Info;
@@ -492,12 +486,15 @@ void FileManager::DrawStatus(void)
 	else{
 		snprintf(sLeft, sizeof(sLeft), "%d directories, %d files", iDirectories, this->iItemCount - iDirectories);
 	}
-	if(this->iClipCount > 0)
+	uint uCount = 0;
+	bool bMove = false;
+	char **sPaths = Clipboard::GetFiles(&uCount, &bMove);
+	if(sPaths)
 	{
 		const int iLength = strlen(sLeft);
-		snprintf(sLeft + iLength, sizeof(sLeft) - iLength, "    %d %s to paste", this->iClipCount,
-			this->bClipCut ? "cut" : "copied");
+		snprintf(sLeft + iLength, sizeof(sLeft) - iLength, "    %u %s to paste", uCount, bMove ? "cut" : "copied");
 	}
+	free(sPaths);
 	this->Screen.DrawText(8, iY, sLeft, COLOR_TEXT, 1);
 
 	char sRight[96];
@@ -506,7 +503,7 @@ void FileManager::DrawStatus(void)
 	{
 		sRight[0] = '\0';
 	}
-	else if(pDisk->uType == DISKTYPE_HARD)
+	else if(!pDisk->bReadOnly)
 	{
 		char sCapacity[32];
 		FriendlySize(sSize, sizeof(sSize),pDisk->uFree, 2);
@@ -514,7 +511,8 @@ void FileManager::DrawStatus(void)
 		snprintf(sRight, sizeof(sRight), "%c: %s free of %s", pDisk->cLetter, sSize, sCapacity);
 	}
 	else{
-		snprintf(sRight, sizeof(sRight), "%c: %s, read-only", pDisk->cLetter, (pDisk->uType == DISKTYPE_CD) ? "CD" : "boot disk");
+		snprintf(sRight, sizeof(sRight), "%c: %s, read-only", pDisk->cLetter, (pDisk->uType == DISKTYPE_CD) ? "CD"
+			: (pDisk->uType == DISKTYPE_BOOT) ? "boot disk" : pDisk->sName);
 	}
 	this->Screen.DrawText(this->iWidth - 8 - (int)strlen(sRight) * GRAPHICS_FONT_WIDTH, iY, sRight, COLOR_TEXT, 1);
 }
@@ -533,7 +531,7 @@ bool FileManager::IsEnabled(FILEMANAGERACTION Action)
 		case ACTION_UP:			return !bIsRoot;
 		case ACTION_OPEN:		return bTree || (this->iCursor >= 0 && this->iCursor < this->iItemCount);
 		case ACTION_NEWDIRECTORY:	return !this->IsReadOnly();
-		case ACTION_PASTE:		return !this->IsReadOnly() && this->iClipCount > 0;
+		case ACTION_PASTE:		return !this->IsReadOnly() && Clipboard::HasFiles();
 		case ACTION_RENAME:		return !this->IsReadOnly() && (bTree ? !bIsRoot : (iSelected == 1));
 		case ACTION_DELETE:
 		case ACTION_CUT:		return !this->IsReadOnly() && bHasSource;

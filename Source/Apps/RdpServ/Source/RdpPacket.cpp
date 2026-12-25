@@ -50,6 +50,12 @@ uint RdpReader::Dword(void)
 	return uLow | (this->Word() << 16);
 }
 
+ui64 RdpReader::Long(void)
+{
+	const ui64 uLow = this->Dword();
+	return uLow | ((ui64)this->Dword() << 32);
+}
+
 uint RdpReader::BigWord(void)
 {
 	const byte *pBytes = this->Bytes(2);
@@ -132,6 +138,12 @@ void RdpWriter::Dword(uint uValue)
 {
 	this->Word(uValue);
 	this->Word(uValue >> 16);
+}
+
+void RdpWriter::Long(ui64 uValue)
+{
+	this->Dword((uint)uValue);
+	this->Dword((uint)(uValue >> 32));
 }
 
 void RdpWriter::BigWord(uint uValue)

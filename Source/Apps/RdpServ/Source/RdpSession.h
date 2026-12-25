@@ -10,6 +10,7 @@
 #include "BulkCompressor.h"
 #include "LoginScreen.h"
 #include "RdpClipboard.h"
+#include "RdpDevices.h"
 #include "RdpHandshake.h"
 #include "RdpInput.h"
 #include "RdpSound.h"
@@ -48,6 +49,7 @@ private:
 	void SendInput(void);
 	bool UpdateScreen(void);
 	bool UpdateClipboard(void);
+	bool UpdateDevices(void);
 	void FollowWindow(void);
 	bool Resize(uint uWidth, uint uHeight);
 	bool SendPointer(bool bShow);
@@ -70,6 +72,7 @@ private:
 	RdpClipboard Clip;
 	RdpWindowSize WindowSize;
 	RdpSound Sounds;
+	RdpDevices Devices;
 	LoginScreen Login;
 	ScreenView View;
 	uint uWantedWidth;				//What the desktop should have, 0 if it does not follow the window.

@@ -9,6 +9,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/ServiceLogin/ServicePassword.h"
+#include "RdpNames.h"
 #include "RdpTransport.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -32,6 +33,9 @@ typedef struct _tag_Rdp_Client {
 	bool bShowDynamic;
 	uint uSound;			//The same for the one of RdpSound. 0 also if the client does not want any.
 	bool bShowSound;
+	uint uDevices;			//The same for the one of RdpDevices.
+	bool bShowDevices;
+	RDPTIMEZONE Zone;
 	bool bBulk;				//It takes packets of a BulkCompressor.
 	uint uUser;				//Its number in T.125.
 	bool bPassword;			//It sent one. TediOS has no users, so the name of the user does not matter.

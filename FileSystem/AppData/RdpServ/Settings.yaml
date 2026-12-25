@@ -15,8 +15,11 @@ startDesktop: true
 # The desktop gets the size of the window of the client, also when that changes. Without it, the window has the size of the screen of TediOS.
 followWindow: true
 
-# Text that is copied on one side can be pasted on the other one.
+# Text and files that are copied on one side can be pasted on the other one.
 clipboard: true
+
+# The drives that the client shares are drives of TediOS too: its C is M, D is N, and so on. In Remote Desktop, choose them under Local Resources, More.
+drives: true
 
 # What TediOS plays is heard at the client.
 sound: true

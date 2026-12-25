@@ -24,6 +24,7 @@ public:
 	uint Byte(void);
 	uint Word(void);
 	uint Dword(void);
+	ui64 Long(void);						//Eight bytes.
 	uint BigWord(void);						//High byte first.
 	const byte *Bytes(uint uBytes);			//Where they are, NULL if there are not so many.
 	void Skip(uint uBytes) { (void)this->Bytes(uBytes); }
@@ -52,6 +53,7 @@ public:
 	void Byte(uint uValue);
 	void Word(uint uValue);
 	void Dword(uint uValue);
+	void Long(ui64 uValue);
 	void BigWord(uint uValue);
 	void Bytes(const void *pIn, uint uBytes);
 	void Zeros(uint uBytes);

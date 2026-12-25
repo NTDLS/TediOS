@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "RdpClipboard.h"
+#include "RdpDevices.h"
 #include "RdpHandshake.h"
 #include "RdpSound.h"
 #include "RdpWindowSize.h"
@@ -49,6 +50,7 @@
 #define INFO_COMPRESSION_KIND	0x1E00		//0 is the oldest one, with a smaller memory.
 
 #define MAX_MESSAGE				4096
+#define ZONE_NAME				64			//Bytes
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -103,6 +105,7 @@ static void ReadChannels(RdpReader Channels, RDPCLIENT *pOut)
 	pOut->uClipboard = 0;
 	pOut->uDynamic = 0;
 	pOut->uSound = 0;
+	pOut->uDevices = 0;
 	for(uint uChannel = 0; uChannel < pOut->uChannels && Channels.Left() >= CHANNEL_NAME + 4; uChannel++)
 	{
 		const char *pName = (const char *)Channels.Bytes(CHANNEL_NAME);
@@ -121,6 +124,11 @@ static void ReadChannels(RdpReader Channels, RDPCLIENT *pOut)
 		{
 			pOut->uSound = RDP_CHANNEL + 1 + uChannel;
 			pOut->bShowSound = (uOptions & CHANNEL_SHOWS_PIECES) != 0;
+		}
+		else if(strncmp(pName, DEVICES_CHANNEL, CHANNEL_NAME) == 0)
+		{
+			pOut->uDevices = RDP_CHANNEL + 1 + uChannel;
+			pOut->bShowDevices = (uOptions & CHANNEL_SHOWS_PIECES) != 0;
 		}
 	}
 }
@@ -241,6 +249,30 @@ static bool SendConfirm(RdpTransport *pTransport, uint uKind, uint uUser, uint u
 	return pTransport->Send(&Writer);
 }
 
+//"TS_TIME_ZONE_INFORMATION". An old client does not have it, then all is 0: UTC.
+static void ReadZone(RdpReader *pIn, RDPTIMEZONE *pOut)
+{
+	pOut->iBias = (int)pIn->Dword();
+	pIn->Skip(ZONE_NAME);
+	for(uint uWord = 0; uWord < ZONE_DATE_WORDS; uWord++)
+	{
+		pOut->Standard[uWord] = (ushort)pIn->Word();
+	}
+	pOut->iStandardBias = (int)pIn->Dword();
+	pIn->Skip(ZONE_NAME);
+	for(uint uWord = 0; uWord < ZONE_DATE_WORDS; uWord++)
+	{
+		pOut->Daylight[uWord] = (ushort)pIn->Word();
+	}
+	pOut->iDaylightBias = (int)pIn->Dword();
+	const int iMost = 24 * 60;
+	if(pIn->Failed() || pOut->iBias < -iMost || pOut->iBias > iMost || pOut->iStandardBias < -iMost || pOut->iStandardBias > iMost
+		|| pOut->iDaylightBias < -iMost || pOut->iDaylightBias > iMost)
+	{
+		memset(pOut, 0, sizeof(*pOut));
+	}
+}
+
 //"Client Info": who logs in. Texts are Unicode in every client since Windows 2000.
 static bool ReadInfo(RdpReader *pIn, RDPCLIENT *pOut)
 {
@@ -254,7 +286,8 @@ static bool ReadInfo(RdpReader *pIn, RDPCLIENT *pOut)
 	const uint uDomain = pIn->Word();
 	const uint uUser = pIn->Word();
 	const uint uPassword = pIn->Word();
-	pIn->Skip(4);				//The lengths of what to run, and where.
+	const uint uRun = pIn->Word();		//What to run, and where. Only the shell or the desktop runs here.
+	const uint uWhere = pIn->Word();
 	pIn->Skip(uDomain + 2);		//Each text also has a null, which its length leaves out.
 	pIn->Skip(uUser + 2);
 	RdpReader Password = pIn->Part(uPassword);
@@ -269,6 +302,11 @@ static bool ReadInfo(RdpReader *pIn, RDPCLIENT *pOut)
 	{
 		pOut->sPassword[0] = '\0'; //It can not be the right one.
 	}
+	pIn->Skip(2 + uRun + 2 + uWhere + 2);
+	pIn->Skip(2);
+	pIn->Skip(pIn->Word());		//The address of the client, and its directory.
+	pIn->Skip(pIn->Word());
+	ReadZone(pIn, &pOut->Zone);
 	return true;
 }
 

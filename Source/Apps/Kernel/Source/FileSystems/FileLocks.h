@@ -1,0 +1,29 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _FILELOCKS_H_
+#define _FILELOCKS_H_
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The locks that a handle has on parts of a file, see SYS_FILE_LOCK. Each kind of disk knows which handles are of the same file.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "../../../../Common/SysCall.H"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+typedef struct _tag_File_Lock {
+	ui64 uStart;
+	ui64 uLength;				//0 if this one is not used.
+	uint uMode;					//FILE_LOCK_SHARED or FILE_LOCK_EXCLUSIVE.
+} FILELOCK, *LPFILELOCK;
+
+//These are for the FILE_MAX_LOCKS of one handle. uLength is not 0, and uStart + uLength fits.
+
+//Does another handle with these locks allow a new one?
+bool LocksAllow(const FILELOCK *pLocks, ui64 uStart, ui64 uLength, uint uMode);
+
+//Cuts the range out of the locks, and adds the new one: a lock can become shared or exclusive, and a part of a lock can be unlocked. Returns an SFSERROR.
+uint ChangeLocks(FILELOCK *pLocks, ui64 uStart, ui64 uLength, uint uMode);
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

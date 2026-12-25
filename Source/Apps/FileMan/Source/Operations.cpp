@@ -456,9 +456,13 @@ void FileManager::Delete(void)
 
 void FileManager::ToClipboard(bool bCut)
 {
-	this->FreePaths(this->sClipboard, this->iClipCount);
-	this->iClipCount = this->GetSources(&this->sClipboard);
-	this->bClipCut = bCut;
+	char **sPaths = NULL;
+	const int iCount = this->GetSources(&sPaths);
+	if(iCount && !Clipboard::SetFiles(sPaths, iCount, bCut))
+	{
+		this->Message(bCut ? "Cut" : "Copy", "These are too many for the clipboard.");
+	}
+	this->FreePaths(sPaths, iCount);
 	this->bDirty = true;
 }
 
@@ -466,19 +470,21 @@ void FileManager::ToClipboard(bool bCut)
 
 void FileManager::Paste(const char *sDirectory)
 {
-	if(this->iClipCount == 0)
+	uint uCount = 0;
+	bool bMove = false;
+	const uint uChange = Clipboard::Changes();
+	char **sPaths = Clipboard::GetFiles(&uCount, &bMove);
+	if(!sPaths)
 	{
 		return;
 	}
-
-	this->Transfer(this->sClipboard, this->iClipCount, sDirectory, this->bClipCut);
+	this->Transfer(sPaths, uCount, sDirectory, bMove);
+	free(sPaths);
 
 	//Like Windows: what was cut can only be pasted once, what was copied can be pasted again.
-	if(this->bClipCut)
+	if(bMove && Clipboard::Changes() == uChange)
 	{
-		this->FreePaths(this->sClipboard, this->iClipCount);
-		this->sClipboard = NULL;
-		this->iClipCount = 0;
+		Clipboard::Clear();
 	}
 }
 

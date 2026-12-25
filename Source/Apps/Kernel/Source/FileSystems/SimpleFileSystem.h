@@ -16,6 +16,8 @@
 
 #include "../Drivers/ATADisks.h"
 
+#include "FileLocks.h"
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define SFS_MAX_SECTORS			0xFFFFFFFFu	//2 TB: sector numbers have 32 bits.
@@ -70,12 +72,6 @@ typedef struct _tag_Known_Name {
 	SFSLOCATION Location;		//uBlock is 0 if the directory does not have the name.
 	char sName[FILE_MAX_NAME];
 } SFSKNOWNNAME;
-
-typedef struct _tag_File_Lock {
-	ui64 uStart;
-	ui64 uLength;				//0 if this one is not used.
-	uint uMode;					//FILE_LOCK_SHARED or FILE_LOCK_EXCLUSIVE.
-} FILELOCK, *LPFILELOCK;
 
 typedef struct _tag_File_Handle {
 	SFSENUMDISK *pDisk;			//NULL if the handle is not in use.

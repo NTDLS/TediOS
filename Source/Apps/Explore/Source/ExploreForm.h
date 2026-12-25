@@ -20,6 +20,7 @@
 #define MAX_DISKS			16
 #define TREE_WIDTH			210
 #define TOOLBAR_HEIGHT		32
+#define DISK_TIME			1000	//Milliseconds between two looks at the list of disks.
 
 class ExploreForm : public Form {
 public:
@@ -58,6 +59,7 @@ private:
 	void OnCopy(Component *pSender);
 	void OnCut(Component *pSender);
 	void OnPaste(Component *pSender);
+	void OnDiskTimer(Component *pSender);
 	void OnExtract(Component *pSender);
 	void OnAddToZip(Component *pSender);
 	void OnUp(Component *pSender);
@@ -129,15 +131,12 @@ private:
 
 	SYSDISKINFO Disks[MAX_DISKS];
 	int iDiskCount;
+	Timer DiskTimer;			//Looks whether there are other disks now.
 	bool bSyncing;				//The tree is being changed by Navigate(), not by the user.
 
 	char sDirectory[MAX_PATH_SIZE];
 	SYSFILEINFO *pItems;		//What is in it, in the order of the list: directories first, by name.
 	int iItemCount;
-
-	char **sClipboard;			//Full paths.
-	int iClipCount;
-	bool bClipCut;
 
 	const char *sZipWhat;		//While a zip file is made or extracted: "Zipping" or "Extracting".
 	ui64 uZipDone;				//Bytes of the files that are done, the current file not included.

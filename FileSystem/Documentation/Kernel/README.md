@@ -140,6 +140,17 @@ memory is used again.
 the last time, and whoever uses a stream or listens first makes it catch up. So a sound takes the time that it takes, whether somebody hears it or not. The sum goes to one process that
 listens, `rdpserv` for now. The driver of a sound card would take its place. Everything is locked with `gSoundLock`.
 
+## Disks of a process
+
+`FileSystems/Drives` has the disks that [an application provides](../API/DriveServer.md), like `rdpserv` with the drives of a PC. `Files` gives it every call with a path on one of them.
+
+- A call becomes a request, and its thread waits until the process has answered, for 60 seconds at most. The lock of the file systems, `gStorageLock`, is not held then:
+  the process that answers may use other disks, and other processes too.
+- The data is copied through memory of the kernel. A process can not give another one a pointer, and an answer can be anything: every length, name and size in it is checked.
+- `gDrivesLock` is only held for looking something up. After each wait, the file is looked up again by its handle, because the disk can be gone.
+- A handle of such a file has the bit 0x40000000, and a number that changes each time the place in the table is used again.
+- Applications and libraries are read into memory first (`Core/LoadFiles`), before the loader takes its locks.
+
 ## Important constants
 
 | Constant | Where | Value | Meaning |

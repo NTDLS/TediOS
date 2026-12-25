@@ -28,6 +28,7 @@ RdpSettings::RdpSettings(void)
 	this->bStartDesktop = true;
 	this->bFollowWindow = true;
 	this->bClipboard = true;
+	this->bDrives = true;
 	this->bSound = true;
 	this->bLog = true;
 	this->bLogFile = true;
@@ -55,6 +56,7 @@ bool RdpSettings::Load(void)
 	this->bStartDesktop = Data.GetBool("startDesktop", true);
 	this->bFollowWindow = Data.GetBool("followWindow", true);
 	this->bClipboard = Data.GetBool("clipboard", true);
+	this->bDrives = Data.GetBool("drives", true);
 	this->bSound = Data.GetBool("sound", true);
 	this->bLog = Data.GetBool("log", true);
 	this->bLogFile = Data.GetBool("logFile", true);

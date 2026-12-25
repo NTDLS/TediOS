@@ -21,6 +21,7 @@
 #include "../../../../Common/SysCall.H"
 
 #include "Loader.H"
+#include "LoadFiles.h"
 #include "BSOD.h"
 #include "ISR.H"
 #include "MemoryManager.h"
@@ -35,6 +36,7 @@
 #include "../Drivers/SerialPort.h"
 #include "../Drivers/Timer.H"
 
+#include "../FileSystems/Drives.h"
 #include "../FileSystems/FileManager.h"
 
 #include "../Network/Network.h"
@@ -79,12 +81,19 @@ uint CurrentProcessId(void)
 uint CheckApplication(const char *sPath)
 {
 	ELFFILE File;
-	MutexGuard Guard(&gStorageLock);
-	const uint uResult = OpenElf(sPath, ELFTYPE_APPLICATION, &File);
-	if(uResult == PROCESS_EXITED)
-	{
-		Files->CloseFile(File.uHandle);
-	}
+	uint uResult;
+	LOADSET *pSet = LoadFiles::Begin(sPath);
+	do {
+		MutexGuard Guard(&gStorageLock);
+		LoadFiles::Use(pSet);
+		uResult = OpenElf(sPath, ELFTYPE_APPLICATION, &File);
+		if(uResult == PROCESS_EXITED)
+		{
+			CloseElf(&File);
+		}
+		LoadFiles::Use(NULL);
+	} while(LoadFiles::Fetch(pSet));
+	LoadFiles::End(pSet);
 	return uResult;
 }
 
@@ -260,13 +269,24 @@ void EndIfKilled(void)
 //	frees what there is.
 static uint PrepareMemory(PROCESS *pProcess, char *sFailed)
 {
-	{
+	uint uResult;
+	LOADSET *pSet = LoadFiles::Begin(pProcess->sPath);
+	do {
 		MutexGuard Guard(&gStorageLock);
-		const uint uResult = Images::Attach(pProcess->sPath, &pProcess->pImage, sFailed);
-		if(uResult != PROCESS_EXITED)
+		LoadFiles::Use(pSet);
+		uResult = Images::Attach(pProcess->sPath, &pProcess->pImage, sFailed);
+		if(uResult == PROCESS_EXITED && LoadFiles::IsMissing(pSet)) //There can be another library next to the application.
 		{
-			return uResult;
+			Images::Release(pProcess->pImage);
+			pProcess->pImage = NULL;
+			uResult = PROCESS_FILE_ERROR;
 		}
+		LoadFiles::Use(NULL);
+	} while(LoadFiles::Fetch(pSet));
+	LoadFiles::End(pSet);
+	if(uResult != PROCESS_EXITED)
+	{
+		return uResult;
 	}
 	pProcess->pDirectory = Images::Map(pProcess->pImage);
 	if(!pProcess->pDirectory)
@@ -445,6 +465,7 @@ static void FreeProcess(PROCESS *pProcess)
 		MutexGuard Guard(&gStorageLock);
 		Files->CloseAllFiles(pProcess->uId);
 	}
+	Drives::CloseProcess(pProcess->uId);
 	Network::CloseProcess(pProcess->uId);
 	while(pProcess->pThreads)
 	{
@@ -1048,9 +1069,20 @@ bool SetProcessDirectory(const char *sPathIn)
 	SYSFILEINFO Info;
 	char sPath[APPLICATION_MAX_PATH + 1]; //A copy, because another thread of the process could change it after it was checked.
 	CopyText(sPath, sPathIn, sizeof(sPath));
-	MutexGuard Guard(&gStorageLock);
-	if(strlen(sPath) >= APPLICATION_MAX_PATH || sPath[0] == '\0' || sPath[1] != ':' || sPath[2] != '\\'
-		|| !Files->GetFileInfo(sPath, &Info) || !(Info.uAttributes & FILEATTRIB_DIRECTORY))
+	if(strlen(sPath) >= APPLICATION_MAX_PATH || sPath[0] == '\0' || sPath[1] != ':' || sPath[2] != '\\')
+	{
+		return false;
+	}
+	bool bFound;
+	if(Drives::Has(sPath))
+	{
+		bFound = Drives::GetFileInfo(sPath, &Info);
+	}
+	else{
+		MutexGuard Guard(&gStorageLock);
+		bFound = Files->GetFileInfo(sPath, &Info);
+	}
+	if(!bFound || !(Info.uAttributes & FILEATTRIB_DIRECTORY))
 	{
 		return false;
 	}

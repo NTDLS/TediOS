@@ -91,6 +91,6 @@ desktop.
 ## What is missing
 
 - The caret in text boxes does not blink.
-- Dragging stays inside one application, and the [clipboard](../API/Clipboard.md) only has text.
+- Dragging stays inside one application, and the [clipboard](../API/Clipboard.md) only has text and files.
 - There is one font, and no scaling for screens with small pixels.
 - The mouse pointer always looks the same.
