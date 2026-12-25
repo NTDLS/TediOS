@@ -49,9 +49,18 @@ static int UnlockMutex(mbedtls_platform_mutex_t *pMutex)
 	return 0;
 }
 
-void TlsStartPlatform(void)
+bool TlsStart(void)
 {
-	mbedtls_threading_set_alt(InitMutex, FreeMutex, LockMutex, UnlockMutex, NULL, NULL, NULL, NULL, NULL);
+	static Mutex Lock;
+	static bool bPlatform;
+
+	MutexGuard Guard(&Lock);
+	if(!bPlatform)
+	{
+		mbedtls_threading_set_alt(InitMutex, FreeMutex, LockMutex, UnlockMutex, NULL, NULL, NULL, NULL, NULL);
+		bPlatform = true;
+	}
+	return psa_crypto_init() == PSA_SUCCESS;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

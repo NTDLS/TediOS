@@ -377,6 +377,7 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `scheduler [list]`, `scheduler run <name>` | [Runs applications at set times](#scheduler) | Cron expressions, waiting for processes in threads |
 | `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what an application prints |
 | `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another system | Cryptography, hosting a console without windows |
+| `rdpserv`, `rdpserv password [password]` | [Remote Desktop server](#rdpserv): for the Remote Desktop Connection of Windows | `Tls` as a server, drawing with fonts without a window |
 | `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
 | `as <file> -o <object>` | The GNU assembler: makes an object file from assembly | [Binutils](../Libraries/Binutils.md) |
 | `ld <objects> @\Development\Libraries\Main.rsp -o <application>` | The GNU linker: makes an application from object files | [Binutils](../Libraries/Binutils.md#an-application-in-assembly) |
@@ -556,13 +557,67 @@ In the source, `Source\Apps\SshServ\Source`:
 
 | File | What it does |
 |---|---|
-| `SshServer` | Waits for connections, and slows down guessing |
+| `SshServer` | Waits for connections |
 | `SshTransport`, `SshPacket` | Encryption, the key exchange, and the messages |
 | `SshSession` | One connection: the login, and its channels |
 | `SshChannel` | One application of a connection, with or without a terminal |
 | `SftpServer` | The files, for `scp` and `sftp` |
 | `TerminalScreen`, `TerminalKeys` | A console as the sequences that terminals understand, and keys back |
 | `SshSettings` | The files in `AppData\SshServ` |
+
+The password, and the wait after a wrong one, are in [ServiceLogin](../Libraries/README.md#the-password-of-a-service).
+
+### rdpserv
+
+A server for the Remote Desktop Connection that every Windows has (`mstsc`). **It is not finished:** a client can connect and log in, and then sees
+a test picture, with what its mouse and its keys do. The desktop itself and the clipboard come later.
+
+Choose a password first, then start it:
+
+```sh
+rdpserv password
+start rdpserv
+```
+
+To have it always, remove the `REM` before `start rdpserv` in [Startup.bat](Shell.md#startupbat). On Windows, start *Remote Desktop Connection*, and
+type the address that `rdpserv` prints or that `ipconfig` displays.
+
+- Windows warns that it does not know the certificate, because TediOS made it itself at the first start. It can remember it. *View certificate* has a
+  thumbprint, and `rdpserv` prints the same one when it starts.
+- When Windows did not send the right password, TediOS asks for it in the window. TediOS has no users, so every name is accepted.
+- The picture has the size that the client asks for, up to 3840 x 2160.
+- One client at a time is logged in. When another one logs in, it takes the place of the first.
+
+The settings are in `AppData\RdpServ\Settings.yaml`, and are read at the start:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `port` | 3389 | With another one, the client needs it: `10.0.0.5:3390` |
+| `loginSeconds` | 120 | A client that has not logged in by then is disconnected |
+| `log` | `true` | Print who connects |
+| `logFile` | `true` | Write that to `AppData\RdpServ\Log.txt` too |
+
+| Other file | What is in it |
+|---|---|
+| `Certificate.pem`, `Key.pem` | The certificate of the server and its key. Keep the second one secret. Without both, new ones are made, and clients warn again |
+| `Password.yaml` | The password, as a hash |
+
+**Security.** Everything is encrypted with [TLS](../Libraries/Tls.md), TLS 1.2 or 1.3. The old encryption of RDP is refused, and there is no NLA, where Windows
+checks the password before it connects. Each wrong password makes the next answer to that address slower, up to 10 seconds, and 6 end the
+connection. Like `sshserv`, it is for your own network: do not open its port to the internet.
+
+In the source, `Source\Apps\RdpServ\Source`. The protocol is that of the document MS-RDPBCGR of Microsoft:
+
+| File | What it does |
+|---|---|
+| `RdpServer` | Waits for connections, and knows who is logged in |
+| `RdpSession` | One connection: the login, the picture, and its end |
+| `RdpTransport`, `RdpPacket` | The encryption, and reading and writing messages |
+| `RdpHandshake` | What both sides tell each other at the start |
+| `RdpInput` | The keys and the mouse |
+| `Surface` | The picture, and which parts of it have changed |
+| `LoginScreen`, `TestPicture` | What is drawn on it |
+| `RdpSettings` | The files in `AppData\RdpServ` |
 
 ### webserv
 

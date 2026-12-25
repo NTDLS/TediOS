@@ -1,0 +1,16 @@
+# The settings of RDPSERV, the Remote Desktop server. It reads them when it starts.
+#
+# Before the first start, choose a password: rdpserv password
+# The server also keeps its certificate here, and the secret key of it in Key.pem: do not give that file to anybody.
+
+# 3389 is the port of Remote Desktop. With another one, the client needs it: 10.0.0.5:3390
+port: 3389
+
+# A client that has not logged in after this long is disconnected.
+loginSeconds: 120
+
+# Print who connects.
+log: true
+
+# Write that to Log.txt next to this file too. At 1 MB that becomes LogOld.txt, and a new one starts.
+logFile: true

@@ -187,10 +187,10 @@ bool SshSession::Login(void)
 
 bool SshSession::TryPassword(SshReader *pReader)
 {
-	char sPassword[SSH_MAX_PASSWORD + 1];
+	char sPassword[SERVICE_MAX_PASSWORD + 1];
 	const bool bChange = pReader->Byte() != 0; //To a new one, which can not be done here.
 	const bool bText = pReader->Text(sPassword, sizeof(sPassword));
-	const bool bGood = this->pServer->CheckPassword(this->uIp, (bText && !bChange) ? sPassword : "");
+	const bool bGood = this->pServer->Password()->Check(this->uIp, (bText && !bChange) ? sPassword : "");
 	WipeBytes(sPassword, sizeof(sPassword));
 	this->Log(bGood ? "logged in as %s with the password" : "gave a wrong password as %s", this->sUser);
 	return bGood;
