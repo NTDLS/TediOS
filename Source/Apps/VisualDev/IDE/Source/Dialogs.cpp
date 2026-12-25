@@ -359,7 +359,7 @@ SettingsForm::SettingsForm(Project *pProject) : DialogForm("Project settings", 5
 	this->OptimizeBox.SetSelectedIndex(pProject->eOptimize);
 	this->Page[1].Add(&this->OptimizeBox);
 	this->AddCheck(&this->Page[1], &this->WarningsBox, "Warnings (-Wall)", MARGIN, iTop + 54, pProject->bWarnings);
-	this->AddCheck(&this->Page[1], &this->DebugBox, "Line numbers in the objects (-g1)", MARGIN + iHalf, iTop + 54, pProject->bDebug);
+	this->AddCheck(&this->Page[1], &this->DebugBox, "Debug information (-g)", MARGIN + iHalf, iTop + 54, pProject->bDebug);
 
 	this->AddOkCancel("OK");
 	this->OkButton.Click.Add(this, &SettingsForm::OnOk);
@@ -523,6 +523,65 @@ void FindDialog::OnReplaceAll(Component *pSender)
 			this->pSettings->uFlags));
 		MessageBox::Show(this, sText, this->Text(), MB_OK, ICON_INFORMATION);
 	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Quick Watch.
+
+QuickWatchForm::QuickWatchForm(const String &Expression, Debugger *pTarget, const STACKFRAME *pFrame) : DialogForm("QuickWatch", 560, 360)
+{
+	this->SetBorderStyle(FORMBORDER_SIZABLE);
+	this->SetMinimumSize(400, 220);
+	this->AddLabel(this, &this->ExpressionLabel, "Expression, also one that changes something, like iCount = 5:", MARGIN, MARGIN);
+	this->AddText(this, &this->ExpressionBox, MARGIN, 34, 100, Expression.Text());
+	this->Value.SetFrame(pTarget, pFrame);
+	this->Value.ValueChanged.Add(this, &QuickWatchForm::OnCalculate);
+	this->Add(&this->Value);
+	this->AddButton(&this->CalculateButton, "&Recalculate", 2);
+	this->CalculateButton.Click.Add(this, &QuickWatchForm::OnCalculate);
+	this->AddButton(&this->AddWatchButton, "&Add watch", 1);
+	this->AddWatchButton.Click.Add(this, &QuickWatchForm::OnAdd);
+	this->AddButton(&this->StopButton, "Close", 0);
+	this->StopButton.SetDialogResult(DIALOG_CANCEL);
+	this->CalculateButton.SetAnchor(ANCHOR_RIGHT | ANCHOR_BOTTOM);
+	this->AddWatchButton.SetAnchor(ANCHOR_RIGHT | ANCHOR_BOTTOM);
+	this->StopButton.SetAnchor(ANCHOR_RIGHT | ANCHOR_BOTTOM);
+	this->SetAcceptButton(&this->CalculateButton);
+	this->SetCancelButton(&this->StopButton);
+	this->OnResize();
+	(void)this->ExpressionBox.Focus();
+	this->ExpressionBox.SelectAll();
+	this->Calculate();
+}
+
+void QuickWatchForm::OnResize(void)
+{
+	DialogForm::OnResize();
+	const int iWidth = this->ClientWidth() - 2 * MARGIN;
+	this->ExpressionBox.SetSize(iWidth, BOX_HEIGHT);
+	this->Value.SetBounds(MARGIN, 34 + BOX_HEIGHT + MARGIN, iWidth, this->ClientHeight() - 34 - BOX_HEIGHT - BUTTON_HEIGHT - 3 * MARGIN);
+}
+
+//An expression that changes something does that only once: then it is the variable that is displayed.
+void QuickWatchForm::Calculate(void)
+{
+	List<String> Expressions;
+	const String Text = this->ExpressionBox.Text();
+	if(!Text.IsEmpty())
+	{
+		Expressions.Add(Text);
+	}
+	this->Value.ShowExpressions(Expressions, false, true);
+	if(this->Value.RowCount() && !this->Value.IsExpanded(0))
+	{
+		this->Value.Expand(0);
+	}
+}
+
+void QuickWatchForm::OnAdd(Component *pSender)
+{
+	this->Chosen = this->ExpressionBox.Text();
+	this->SetDialogResult(DIALOG_OK);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

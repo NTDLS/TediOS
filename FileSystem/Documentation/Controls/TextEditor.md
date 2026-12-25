@@ -93,6 +93,7 @@ extern "C" int ApplicationMain(void)
 | `Select(Start, End)`, `SelectionStart()` | Selects from one `TEXTPOS` to another, and scrolls there. The start is the cursor when nothing is selected |
 | `SelectedText(&iLength)` | A copy of it, with a null at the end. `NULL` without a selection or memory. Free it with `free()` |
 | `GoToLine(iLine)` | Goes to a line, counted from 1, and puts it in the middle |
+| `IsLineVisible(iLine)` | Whether this line, counted from 1, can be seen without scrolling |
 
 ### Changes
 
@@ -114,7 +115,7 @@ extern "C" int ApplicationMain(void)
 | `SetFont(pFont)`, `TextFont()` | A [font](../Libraries/Fonts.md) with a fixed width. `false` for another one. `NULL`, the default, is the font of all windows if that has a fixed width, or else the one of the BIOS |
 | `SetLineNumbers(bShow)`, `LineNumbers()` | Numbers at the left. `false` by default |
 | `SetMarks(bShow)` | Room at the left for marks. `false` by default |
-| `SetMark(iLine, uMark)`, `Mark(iLine)` | `TEXTMARK_BOOKMARK` (blue), `TEXTMARK_ERROR` (red), `TEXTMARK_WARNING` (yellow), or 0. `iLine` is from 0. A mark moves with its line |
+| `SetMark(iLine, uMark)`, `Mark(iLine)` | `TEXTMARK_BOOKMARK` (blue), `TEXTMARK_ERROR` (red), `TEXTMARK_WARNING` (yellow), or 0. For a debugger: `TEXTMARK_BREAKPOINT` (a red circle), `TEXTMARK_CURRENT` and `TEXTMARK_CALLER` (a yellow and a green arrow, and the line has a color too). `iLine` is from 0. A mark moves with its line |
 | `ClearMarks(uMarks)` | These, of all lines |
 
 ### Events
@@ -123,6 +124,7 @@ extern "C" int ApplicationMain(void)
 |---|---|
 | `CursorMoved` | The cursor or the selection changed |
 | `Changed` | The text changed, or whether it is modified |
+| `MarkClicked` | A click where the marks are, at the left of the line `ClickedLine()`. Without a handler it is one into the line |
 
 ### Keys and mouse
 

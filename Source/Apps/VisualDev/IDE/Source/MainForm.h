@@ -7,13 +7,14 @@
         Visual C++ 6.0.
 
     Its functions are in several files: MainForm.cpp has the controls and menus, MainFormDocuments.cpp the tabs, editing and finding,
-        MainFormProject.cpp the project, and MainFormBuild.cpp building and running.
+        MainFormProject.cpp the project, MainFormBuild.cpp building and running, and MainFormDebug.cpp debugging.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Forms/Forms.h"
 
 #include "../../Project/Project.h"
+#include "DebugPane.h"
 #include "Document.h"
 #include "Dialogs.h"
 #include "FileSearch.h"
@@ -26,7 +27,9 @@
 enum AFTERBUILD {
 	AFTER_NOTHING = 0,
 	AFTER_EXECUTE,		//Run it on its own.
-	AFTER_GO			//Run it with its text in the output.
+	AFTER_GO,			//Debug it.
+	AFTER_STEP,			//The same, and it stops at the first line.
+	AFTER_CURSOR		//At the line with the cursor.
 };
 
 class MainForm : public Form {
@@ -54,6 +57,7 @@ private:
 	void SaveSettings(void);
 	void OnBar(Component *pSender);
 	void OnOutputBar(Component *pSender);
+	void OnValueBar(Component *pSender);
 	void OnHint(Component *pSender);
 	void OnShowProject(Component *pSender);
 	void OnShowOutput(Component *pSender);
@@ -67,6 +71,7 @@ private:
 	//MainFormDocuments.cpp
 	Document *Current(void);				//NULL without one.
 	TextEditor *FocusedEditor(void);		//That of the output, or of the current document.
+	EditTarget *FocusedTarget(void);		//The same, or the box in which a value is typed.
 	Document *AddDocument(void);			//A new tab, selected.
 	Document *OpenDocument(const String &Path, bool bQuiet = false);	//Or selects its tab. NULL, after a message, if that is not possible.
 	int IndexOfPath(const String &Path);	//-1 if it is not open.
@@ -155,7 +160,7 @@ private:
 	void ReadBuild(void);
 	void ReadApplication(void);
 	void EndBuild(int iExitCode);
-	void Run(bool bGo);
+	void Run(AFTERBUILD eHow);
 	bool StopApplication(bool bAsk);		//False: it still runs, and the user wants that.
 	void MarkErrors(Document *pDocument);	//Of the last build, in its lines.
 	bool GoToError(int iStep);				//1 is the next one, -1 the one before.
@@ -167,12 +172,37 @@ private:
 	void OnClean(Component *pSender);
 	void OnStopBuild(Component *pSender);
 	void OnExecute(Component *pSender);
-	void OnGo(Component *pSender);
 	void OnStop(Component *pSender);
 	void OnNextError(Component *pSender);
 	void OnPreviousError(Component *pSender);
 	void OnOutputLine(Component *pSender);
 	void OnTimer(Component *pSender);
+
+	//MainFormDebug.cpp
+	void Debug(AFTERBUILD eStart, DEBUGOPERATION eOperation);
+	bool PrepareDebugger(const String &Path, AFTERBUILD eStart);
+	void HasContinued(void);
+	void ShowDebugState(void);
+	void StopDebugger(void);
+	void PollDebugger(void);
+	void ClearPlace(void);
+	void ShowPlace(void);
+	void ReadBreakpoints(Document *pDocument);
+	void ShowBreakpoints(Document *pDocument);
+	void ToggleBreakpoint(int iLine);
+	void OnFrameChosen(Component *pSender);
+	void OnMarkClicked(Component *pSender);
+	void OnBreakpoint(Component *pSender);
+	void OnClearBreakpoints(Component *pSender);
+	void OnGo(Component *pSender);
+	void OnStepInto(Component *pSender);
+	void OnStepOver(Component *pSender);
+	void OnStepOut(Component *pSender);
+	void OnRunToCursor(Component *pSender);
+	void OnBreak(Component *pSender);
+	void OnRestart(Component *pSender);
+	void OnShowPlace(Component *pSender);
+	void OnQuickWatch(Component *pSender);
 
 	Project Work;
 	List<String> Recent;
@@ -186,6 +216,8 @@ private:
 	AFTERBUILD eAfterBuild;
 	PipedProcess *pApplication;				//What F5 started, with its text in the output.
 	uint uConsoleId;						//Or the window that a console application runs in, 0 for none.
+	bool bDebugged;							//One of these two was started for the debugger.
+	Debugger Target;
 	int iErrorLine;							//In the output of the build, -1 before the first.
 	Timer Poll;
 
@@ -201,11 +233,15 @@ private:
 	TabStrip Tabs;
 	Panel Empty;							//Behind the editors.
 	OutputPane Output;
+	Splitter ValueBar;
+	DebugPane Values;						//At the right of the output, while something is debugged.
 	ContextMenu PaneMenu;
 	ContextMenu TabMenu;
 	ContextMenu CodeMenu;
 	int iPaneWidth;
 	int iOutputHeight;
+	int iValueWidth;
+	bool bValues;
 	bool bPane;
 	bool bOutput;
 	bool bLineNumbers;
@@ -231,6 +267,11 @@ private:
 	List<MenuItem *> BuildItems;			//Those that need a project, while nothing is built.
 	MenuItem *pStopBuildItem;
 	MenuItem *pStopItem;
+	MenuItem *pGoItem;
+	MenuItem *pRestartItem;
+	MenuItem *pBreakItem;
+	List<MenuItem *> StepItems;				//Those that go on, or start it.
+	List<MenuItem *> StoppedItems;			//Those that need a stopped application.
 	ContextMenu *pDocumentsMenu;
 	MenuItem *pOpenItemItem;
 	MenuItem *pRenameItem;
@@ -250,6 +291,12 @@ private:
 	ToolBarButton *pExecuteButton;
 	ToolBarButton *pGoButton;
 	ToolBarButton *pStopButton;
+	ToolBarButton *pBreakButton;
+	ToolBarButton *pBreakpointButton;
+	ToolBarButton *pStepIntoButton;
+	ToolBarButton *pStepOverButton;
+	ToolBarButton *pStepOutButton;
+	ToolBarButton *pQuickWatchButton;
 	ToolBarButton *pSettingsButton;
 };
 

@@ -54,10 +54,17 @@ typedef struct _tag_Process {
 	THREAD *pThreads;					//All of its threads, newest first. Each is freed by SYS_THREAD_WAIT, or with it.
 	volatile uint uLiveThreads;			//Those that did not end yet. It has ended when none is left.
 	WAITQUEUE ThreadEnded;				//SYS_THREAD_WAIT waits here.
+	volatile bool bDebugged;			//See Debugging.h.
+	WAITQUEUE Resumed;					//Its threads wait here while a debugger has stopped it.
 } PROCESS;
 
 PROCESS *CurrentProcess(void);			//The kernel process for the threads of the kernel.
 uint CurrentProcessId(void);			//Files and sockets belong to it.
+
+extern KLOCK gProcessLock;				//The lock of the processes, only for Loader.cpp and Debugging.cpp. The caller of these two has it:
+PROCESS *FindProcess(uint uId);			//NULL if there is none.
+void Kill(PROCESS *pProcess);			//And the processes that it runs. Each thread ends on its way back to the process.
+void ReleaseProcess(PROCESS *pProcess);	//Without the lock: after uWaiters++, it can be freed again.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -132,7 +139,7 @@ bool IsProcessRange(uintptr_t uAddress, uintptr_t uBytes, bool bWrite);
 //The library that the last application that this process wanted to start could not use. Empty if there was none.
 void GetFailedLibrary(char *sOut, uint uMaxSize);
 
-extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument); //Exists in "Start.asm". Does not return.
+extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uintptr_t uFlags); //Exists in "Start.asm". Does not return.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

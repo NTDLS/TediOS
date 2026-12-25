@@ -28,6 +28,7 @@ namespace Images {
 
 	uintptr_t Entry(const APPLICATIONIMAGE *pImage);	//The address where a process starts.
 	uint PrivateBytes(const APPLICATIONIMAGE *pImage);	//What each process has for itself, also of the libraries.
+	uint ListModules(const APPLICATIONIMAGE *pImage, DEBUGMODULE *pOut, uint uMaxCount);	//The application, and then its libraries. Returns how many there are.
 	const LIBRARYSET *LibrariesOf(const APPLICATIONIMAGE *pImage);
 }
 

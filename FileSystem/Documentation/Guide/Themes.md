@@ -81,6 +81,10 @@ When there is no such theme, the windows are light. The color of the desktop doe
 | `markError` | `COLOR_MARK_ERROR` | `D02020` | `F05050` | The mark of a line with an error |
 | `markWarning` | `COLOR_MARK_WARNING` | `E8A800` | `F0BE3C` | With a warning |
 | `markBookmark` | `COLOR_MARK_BOOKMARK` | `2060D0` | `5096FF` | A bookmark |
+| `markBreakpoint` | `COLOR_MARK_BREAKPOINT` | `D02020` | `F05050` | A breakpoint |
+| `markCurrent` | `COLOR_MARK_CURRENT` | `E8A800` | `F0BE3C` | The arrow at the line where a debugger has stopped |
+| `markCaller` | `COLOR_MARK_CALLER` | `30A030` | `58C058` | The arrow at a line with a call that has not returned |
+| `stoppedLine`, `callerLine` | `COLOR_STOPPED_LINE`, `COLOR_CALLER_LINE` | `FFF2A8`, `DDF3D8` | `4A4218`, `233D24` | Behind the text of those two lines |
 | `syntaxKeyword` | `COLOR_SYNTAX_KEYWORD` | `0000D0` | `569CD6` | Source code: keywords |
 | `syntaxString` | `COLOR_SYNTAX_STRING` | `A81818` | `CE9178` | Texts in quotes |
 | `syntaxNumber` | `COLOR_SYNTAX_NUMBER` | `007080` | `82C8AA` | Numbers |

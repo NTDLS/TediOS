@@ -11,6 +11,7 @@
 #include "../../../../Common/STDLib.H"
 
 #include "ISR.H"
+#include "Debugging.h"
 #include "BSOD.h"
 #include "GDT.H"
 #include "IDT.H"
@@ -85,6 +86,7 @@ void ISR_Install(BootStatusMsg bootStatusMsg)
     {
         IDT_Set_Gate(uNumber, InterruptStubs[uNumber], KERNEL_CODE_SELECTOR, 0x8E);
     }
+    IDT_Set_Gate(INT_BREAKPOINT, InterruptStubs[INT_BREAKPOINT], KERNEL_CODE_SELECTOR, 0xEE); //A process can use this one: ring 3.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -138,6 +140,10 @@ static void HandleFault(struct regs *r)
 		{
 			const uintptr_t uFaultAddress = Paging_FaultAddress(); //CR2 belongs to this CPU.
 			StartInterrupts(); //What follows takes locks that threads sleep for, and it can go on on another CPU.
+			if(Debugging::HandleTrap(r))
+			{
+				return;
+			}
 			//A page that is not there, below the stack: the stack grows, and the instruction runs again.
 			const bool bStack = (r->int_no == INT_PAGE_FAULT) && !(r->err_code & 1) && Paging_IsStackRoom(uFaultAddress);
 			if(bStack && GrowProcessStack(uFaultAddress))

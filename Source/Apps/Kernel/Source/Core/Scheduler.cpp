@@ -266,6 +266,11 @@ static byte *FpuArea(THREAD *pThread)
 	return (byte *)(((uintptr_t)pThread->Fpu + 15) & ~(uintptr_t)15);
 }
 
+const byte *Scheduler::FpuState(THREAD *pThread)
+{
+	return FpuArea(pThread);
+}
+
 static void SaveFpu(THREAD *pThread)
 {
 	__asm__ __volatile__ ("fxsave64 (%0)" : : "r" (FpuArea(pThread)) : "memory");
@@ -457,7 +462,7 @@ THREAD *Scheduler::CreateThread(const char *sName, void (*pEntry)(void *pArgumen
 	pThread->uSysCall = NO_SYSCALL;
 	pThread->pProcess = pProcess;
 	pThread->uCr3 = PointerToPhysical(pDirectory ? pDirectory : Paging_KernelSpace());
-	pThread->uStackTop = pProcess ? (uintptr_t)(pStack + uStackSize) : 0;
+	pThread->uStackTop = pProcess ? (uintptr_t)(pStack + uStackSize) & ~(uintptr_t)15 : 0; //An interrupt aligns it like this, and a system call does not.
 	pThread->bIdle = (pEntry == IdleThread);
 	*(uint *)pStack = STACK_GUARD;
 

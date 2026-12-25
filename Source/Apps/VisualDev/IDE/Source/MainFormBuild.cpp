@@ -3,7 +3,7 @@
 #define _VISUALDEV_MAINFORMBUILD_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    MainForm, see MainForm.h: building and running, and what they print.
+    MainForm, see MainForm.h: building and running, and what they print. See MainFormDebug.cpp for debugging.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -117,7 +117,7 @@ void MainForm::EndBuild(int iExitCode)
 	this->UpdateState();
 	if(iExitCode == 0 && eAfter != AFTER_NOTHING)
 	{
-		this->Run(eAfter == AFTER_GO);
+		this->Run(eAfter);
 	}
 }
 
@@ -146,13 +146,20 @@ bool MainForm::IsRunning(void)
 	return this->pApplication || this->uConsoleId;
 }
 
-//bGo: one with windows gives its text to the output. One without gets a window with a console, which stays until a key is pressed.
-void MainForm::Run(bool bGo)
+//AFTER_EXECUTE runs it on its own, the others debug it: one with windows gives its text to the output then. One without gets a window with a console,
+//	which stays until a key is pressed.
+void MainForm::Run(AFTERBUILD eHow)
 {
 	const String Path = this->Work.OutputPath();
 	if(this->Work.IsLibrary())
 	{
 		this->ShowMessage("A library can not run by itself.");
+		return;
+	}
+	const bool bDebug = eHow != AFTER_EXECUTE;
+	this->bDebugged = false;
+	if(bDebug && !this->PrepareDebugger(Path, eHow))
+	{
 		return;
 	}
 	uint uResult;
@@ -161,6 +168,7 @@ void MainForm::Run(bool bGo)
 		char sConsole[APPLICATION_MAX_PATH];
 		if(!FindSystemFile(CONSOLE, sConsole))
 		{
+			this->StopDebugger();
 			this->ShowError("\\" CONSOLE " was not found. It comes with TediOS.");
 			return;
 		}
@@ -170,7 +178,7 @@ void MainForm::Run(bool bGo)
 		uResult = StartApplication(sConsole, Command.Text(), &uId);
 		this->uConsoleId = (uResult == PROCESS_EXITED) ? uId : 0;
 	}
-	else if(!bGo)
+	else if(!bDebug)
 	{
 		uint uId;
 		uResult = StartApplication(Path.Text(), this->Work.Arguments.Text(), &uId);
@@ -180,9 +188,7 @@ void MainForm::Run(bool bGo)
 		uResult = this->pApplication->Start(Path.Text(), this->Work.Arguments.Text());
 		if(uResult == PROCESS_EXITED)
 		{
-			this->Output.ClearText(OUTPUT_DEBUG);
 			this->Output.Append(OUTPUT_DEBUG, (Files::Name(Path) + " has started.\n").Text());
-			this->Output.Show(OUTPUT_DEBUG);
 		}
 		else{
 			delete this->pApplication;
@@ -191,7 +197,13 @@ void MainForm::Run(bool bGo)
 	}
 	if(uResult != PROCESS_EXITED)
 	{
+		this->StopDebugger();
 		this->ShowError(Files::Name(Path) + " " + StartErrorText(uResult) + ".");
+	}
+	else if(bDebug)
+	{
+		this->Output.Show(OUTPUT_DEBUG);
+		this->HasContinued();
 	}
 	this->Poll.Start();
 	this->UpdateState();
@@ -213,7 +225,11 @@ void MainForm::ReadApplication(void)
 			const uint uResult = this->pApplication->Close(&iExitCode);
 			delete this->pApplication;
 			this->pApplication = NULL;
-			if(uResult == PROCESS_EXITED)
+			if(this->bDebugged)
+			{
+				sText[0] = '\0'; //The debugger says it.
+			}
+			else if(uResult == PROCESS_EXITED)
 			{
 				snprintf(sText, sizeof(sText), "%s has exited with code %d.\n", Files::Name(this->Work.Output).Text(), iExitCode);
 			}
@@ -240,11 +256,14 @@ bool MainForm::StopApplication(bool bAsk)
 	{
 		return true;
 	}
-	if(bAsk && MessageBox::Show(this, (Files::Name(this->Work.Output) + " is still running.\n\nStop it?").Text(), TOS_APP_NAME, MB_YESNO,
+	//After debugging, only the window of its console is still there.
+	const bool bFinished = this->bDebugged && this->uConsoleId && this->Target.State() == DEBUG_NONE;
+	if(bAsk && !bFinished && MessageBox::Show(this, (Files::Name(this->Work.Output) + " is still running.\n\nStop it?").Text(), TOS_APP_NAME, MB_YESNO,
 		ICON_QUESTION) != DIALOG_YES)
 	{
 		return false;
 	}
+	this->StopDebugger();
 	if(this->pApplication)
 	{
 		delete this->pApplication; //Ends it.
@@ -273,6 +292,7 @@ void MainForm::OnTimer(Component *pSender)
 	{
 		this->ReadApplication();
 	}
+	this->PollDebugger();
 	if(this->Search.IsRunning())
 	{
 		String Found;
@@ -294,7 +314,7 @@ void MainForm::OnTimer(Component *pSender)
 	{
 		this->UpdateState();
 	}
-	if(!this->pBuild && !this->pApplication && !this->uConsoleId && !this->Search.IsRunning())
+	if(!this->pBuild && !this->pApplication && !this->uConsoleId && !this->Search.IsRunning() && this->Target.State() == DEBUG_NONE)
 	{
 		this->Poll.Stop();
 	}
@@ -331,11 +351,6 @@ void MainForm::OnClean(Component *pSender)
 void MainForm::OnExecute(Component *pSender)
 {
 	(void)this->Build("", AFTER_EXECUTE);
-}
-
-void MainForm::OnGo(Component *pSender)
-{
-	(void)this->Build("", AFTER_GO);
 }
 
 void MainForm::OnStop(Component *pSender)

@@ -109,6 +109,11 @@ void *Paging_MapRegisters(uintptr_t uPhysicalAddress);
 //Does the process have access to all of this memory? With bWrite, can it also write there?
 bool Paging_IsProcessRange(PAGEENTRY *pSpace, uintptr_t uAddress, uintptr_t uBytes, bool bWrite);
 
+//For a debugger, with the lock of the process. Reading returns how many bytes are there. Writing also works for what the process can not write to: a page that
+//	it shares with other processes becomes a copy of its own. False if not all of it is there, or without memory.
+uint Paging_ReadSpace(PAGEENTRY *pSpace, uintptr_t uAddress, void *pOut, uint uBytes);
+bool Paging_WriteSpace(PAGEENTRY *pSpace, uintptr_t uAddress, const void *pIn, uint uBytes);
+
 //The address that caused the last page fault.
 uintptr_t Paging_FaultAddress(void);
 

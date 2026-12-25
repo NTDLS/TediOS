@@ -23,6 +23,7 @@
 #include "Loader.H"
 #include "LoadFiles.h"
 #include "BSOD.h"
+#include "Debugging.h"
 #include "ISR.H"
 #include "MemoryManager.h"
 #include "Paging.H"
@@ -54,7 +55,7 @@
 #define MAX_DEATH_TIME		5000	//Milliseconds until a thread that said that it ends has to be dead.
 
 static PROCESS gKernelProcess;		//Id 0, no directory, no variables, console 0. Owns the threads of the kernel.
-static KLOCK gProcessLock;			//See Loader.H.
+KLOCK gProcessLock;					//See Loader.H.
 static PROCESS *gProcesses;			//Every process, newest first.
 static uint gNextId = 1;
 static WAITQUEUE gReapQueue;		//A started process exited, or the last one stopped waiting for it.
@@ -110,7 +111,9 @@ static void CopyText(char *sOut, const char *sIn, uint uSize)
 //The first code of the thread of a new process, in its own address space.
 static void ProcessThread(void *pArgument)
 {
-	StartUserMode(Images::Entry(((PROCESS *)pArgument)->pImage), PROCESS_LIMIT_ADDRESS, 0);
+	const uintptr_t uEntry = Images::Entry(((PROCESS *)pArgument)->pImage);
+	const uintptr_t uFlags = Debugging::ThreadStarts(uEntry, PROCESS_LIMIT_ADDRESS, 0, true);
+	StartUserMode(uEntry, PROCESS_LIMIT_ADDRESS, 0, uFlags);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -127,7 +130,7 @@ static void InterruptProcess(PROCESS *pProcess)
 	}
 }
 
-static PROCESS *FindProcess(uint uId)
+PROCESS *FindProcess(uint uId)
 {
 	PROCESS *pProcess = gProcesses;
 	while(pProcess && pProcess->uId != uId)
@@ -180,7 +183,7 @@ void BreakConsole(VCONSOLE *pConsole, uint uActive)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Marks it and the processes that it runs. Each thread ends on its way back to the process, or when its wait is
 //	interrupted. With the lock of the processes.
-static void Kill(PROCESS *pProcess)
+void Kill(PROCESS *pProcess)
 {
 	if(pProcess->bKilled || pProcess->bExited)
 	{
@@ -188,6 +191,7 @@ static void Kill(PROCESS *pProcess)
 	}
 	pProcess->bKilled = true;
 	InterruptProcess(pProcess);
+	Scheduler::WakeAll(&pProcess->Resumed); //A debugger can have stopped it.
 	for(PROCESS *pChild = gProcesses; pChild; pChild = pChild->pNext)
 	{
 		if(pChild->pParent == pProcess)
@@ -222,6 +226,7 @@ void ExitProcessThread(int iExitCode)
 			pProcess->iExitCode = iExitCode;
 		}
 		pProcess->bExited = true;
+		Debugging::ProcessEnded(pProcess);
 		Scheduler::WakeAll(&pProcess->Exited);
 		if(pProcess->bStarted)
 		{
@@ -408,6 +413,7 @@ static uint CreateProcess(const char *sPath, const char *sArguments, PROCESS *pP
 	pProcess->bKilled = pParent && pParent->bKilled; //Kill() did not see this one.
 	pProcess->pNext = gProcesses;
 	gProcesses = pProcess;
+	Debugging::ProcessCreated(pProcess);
 	pConsole->pForeground = pProcess; //It gets CTRL+C.
 	KLock_Release(&gProcessLock, uFlags);
 
@@ -461,6 +467,7 @@ static void FreeProcess(PROCESS *pProcess)
 	pConsole->Text.SetColor(WHITE, BLACK);
 	pConsole->Text.ShowCursor();
 	SerialPort::CloseAll(pProcess->uId);
+	Debugging::CloseProcess(pProcess->uId);
 	{
 		MutexGuard Guard(&gStorageLock);
 		Files->CloseAllFiles(pProcess->uId);
@@ -628,6 +635,23 @@ bool StartReaper()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//With the lock of the processes.
+static void StopWaiting(PROCESS *pProcess)
+{
+	if(--pProcess->uWaiters == 0 && pProcess->bExited)
+	{
+		Scheduler::WakeAll(&pProcess->Exited); //Its parent may wait to free it.
+		Scheduler::WakeAll(&gReapQueue);
+	}
+}
+
+void ReleaseProcess(PROCESS *pProcess)
+{
+	const uint uFlags = KLock_Acquire(&gProcessLock);
+	StopWaiting(pProcess);
+	KLock_Release(&gProcessLock, uFlags);
+}
+
 uint WaitProcess(uint uId, uint uTimeout, int *pExitCode)
 {
 	uint uFlags = KLock_Acquire(&gProcessLock);
@@ -666,11 +690,7 @@ uint WaitProcess(uint uId, uint uTimeout, int *pExitCode)
 	uFlags = KLock_Acquire(&gProcessLock);
 	const uint uResult = pProcess->bExited ? pProcess->uResult : PROCESS_RUNNING;
 	const int iExitCode = pProcess->iExitCode;
-	if(--pProcess->uWaiters == 0 && pProcess->bExited)
-	{
-		Scheduler::WakeAll(&pProcess->Exited); //Its parent may wait to free it.
-		Scheduler::WakeAll(&gReapQueue);
-	}
+	StopWaiting(pProcess);
 	KLock_Release(&gProcessLock, uFlags);
 	*pExitCode = iExitCode;
 	return uResult;
@@ -1099,6 +1119,7 @@ bool SetProcessDirectory(const char *sPathIn)
 void CrashProcess(const char *sReason, struct regs *r, uintptr_t uFaultAddress)
 {
 	Scheduler::AbandonAll(); //The system call that it crashed in does not go on, and what follows takes the locks in their order.
+	Debugging::BeforeCrash(sReason, r, uFaultAddress);
 	SerialPort::CloseAll(CurrentProcessId()); //The reason belongs in the log.
 	{
 		MutexGuard Guard(&gDisplayLock);
@@ -1138,7 +1159,8 @@ void ExitProcess(int iExitCode)
 static void ProcessThreadStart(void *pArgument)
 {
 	THREAD *pThread = Scheduler::Current();
-	StartUserMode(pThread->uStartAddress, pThread->uStartStack, pThread->uStartArgument);
+	const uintptr_t uFlags = Debugging::ThreadStarts(pThread->uStartAddress, pThread->uStartStack, pThread->uStartArgument, false);
+	StartUserMode(pThread->uStartAddress, pThread->uStartStack, pThread->uStartArgument, uFlags);
 }
 
 bool CreateProcessThread(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uint *pId)

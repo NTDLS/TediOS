@@ -82,7 +82,7 @@ desktop and while an application uses graphics, and lines that start with `[Kern
 | VirtualBox | `Emulators\VirtualBox\TediOS.log`. `BuildAndRunVirtualBox.bat` also displays it until the machine is turned off |
 | Bochs | `Emulators\BOCHS\TediOS.log` |
 
-**`printf()` is how to debug an application, also one with forms.** The text goes to the log, although an application on the desktop has no screen
+**[Visual Dev](VisualDev.md#debugging) has a debugger**, for applications that were built with it. For all others, `printf()` is how to debug one, also with forms. The text goes to the log, although an application on the desktop has no screen
 for it. In the kernel, `Serial->Log()` writes to the log only.
 
 The log stops while an application uses COM1, like `comrecv` does.

@@ -180,10 +180,10 @@ TSS_Flush:
 
 ;--------------------------------------------------------------------------------------------------------------
 
-; extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument)
+; extern "C" void StartUserMode(uintptr_t uEntryAddress, uintptr_t uStackAddress, uintptr_t uArgument, uintptr_t uFlags)
 ; Drops the current thread to ring 3 at the start of its process. Does not return: the thread only comes back into the
 ; kernel through interrupts and system calls, on the kernel stack that GDT_SetKernelStack() got for it. The argument is in
-; rdi, like the first parameter of a C function.
+; rdi, like the first parameter of a C function. uFlags is for rflags, next to those that every process starts with.
 global StartUserMode
 StartUserMode:
     cli                                ; iretq enables them again.
@@ -195,7 +195,8 @@ StartUserMode:
 
     push USER_DATA                     ; ss
     push rsi                           ; rsp
-    push 0x202                         ; rflags: interrupts enabled, I/O privilege level 0.
+    or rcx, 0x202                      ; rflags: interrupts enabled, I/O privilege level 0.
+    push rcx
     push USER_CODE                     ; cs
     push rdi                           ; rip
     mov rdi, rdx
@@ -393,11 +394,15 @@ syscall_entry:
     cli
     POP_REGISTERS
     add rsp, 16
+    test dword [rsp + 16], 0x100       ; The trap flag in rflags, see Debugging.h: sysret would make its exception before the next instruction, and not after it.
+    jnz .Trap
     pop rcx                            ; rip
     add rsp, 8                         ; cs
     pop r11                            ; rflags
     pop rsp
     o64 sysret
+.Trap:
+    iretq
 
 ;--------------------------------------------------------------------------------------------------------------
 

@@ -416,6 +416,22 @@ uint Libraries::List(LIBRARYINFO *pOut, uint uMaxCount)
 	return uCount;
 }
 
+uint Libraries::ListModules(const LIBRARYSET *pSet, DEBUGMODULE *pOut, uint uMaxCount)
+{
+	for(uint uLibrary = 0; uLibrary < pSet->uCount && uLibrary < uMaxCount; uLibrary++)
+	{
+		const LIBRARY *pLibrary = pSet->pLibraries[uLibrary];
+		memset(&pOut[uLibrary], 0, sizeof(pOut[uLibrary]));
+		strcpy(pOut[uLibrary].sName, pLibrary->sName);
+		pOut[uLibrary].uAddress = pLibrary->uAddress - pLibrary->Image.uBase;
+		pOut[uLibrary].uStart = pLibrary->uAddress;
+		pOut[uLibrary].uBytes = pLibrary->Image.uMemoryBytes;
+	}
+	return pSet->uCount;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 const char *Libraries::Find(const LIBRARYSET *pSet, uintptr_t uAddress, uint *pOffset)
 {
 	for(uint uLibrary = 0; uLibrary < pSet->uCount; uLibrary++)

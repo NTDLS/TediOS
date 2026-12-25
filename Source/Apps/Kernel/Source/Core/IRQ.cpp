@@ -13,6 +13,7 @@
 #include "../../../../Common/SysCall.H"
 
 #include "GDT.H"
+#include "Debugging.h"
 #include "IRQ.H"
 #include "IDT.H"
 #include "ISR.H"
@@ -476,6 +477,7 @@ static void HandleIrq(struct regs *r)
         {
             Scheduler::ReturnToProcess();
             EndIfKilled();
+            Debugging::BeforeReturn();
         }
         return;
     }
@@ -506,6 +508,7 @@ static void HandleIrq(struct regs *r)
         {
             Scheduler::ReturnToProcess();
             EndIfKilled();
+            Debugging::BeforeReturn();
         }
         return;
     }
@@ -535,6 +538,7 @@ static void HandleIrq(struct regs *r)
     {
         Scheduler::ReturnToProcess();
         EndIfKilled(); //SYS_PROCESS_KILL, also for a process that never makes a system call.
+        Debugging::BeforeReturn();
     }
 }
 

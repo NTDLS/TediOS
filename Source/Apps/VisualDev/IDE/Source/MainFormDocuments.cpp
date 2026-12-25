@@ -52,6 +52,7 @@ Document *MainForm::AddDocument(void)
 	pDocument->Editor.SetContextMenu(&this->CodeMenu);
 	pDocument->Editor.CursorMoved.Add(this, &MainForm::OnCursor);
 	pDocument->Editor.Changed.Add(this, &MainForm::OnChanged);
+	pDocument->Editor.MarkClicked.Add(this, &MainForm::OnMarkClicked);
 	pDocument->Editor.SetVisible(false);
 	this->Empty.Add(&pDocument->Editor);
 	this->Documents.Add(pDocument);
@@ -101,6 +102,7 @@ Document *MainForm::OpenDocument(const String &Path, bool bQuiet)
 		return NULL;
 	}
 	this->MarkErrors(pDocument);
+	this->ShowBreakpoints(pDocument);
 	this->ShowTabText(this->Documents.Count() - 1);
 	this->OnCursor(this);
 	this->UpdateState();
@@ -230,6 +232,10 @@ bool MainForm::CloseDocument(uint uDocument)
 	if(!this->AskToSave(pDocument))
 	{
 		return false;
+	}
+	if(!pDocument->IsModified())
+	{
+		this->ReadBreakpoints(pDocument); //They are still there without the tab.
 	}
 	List<Document *> Rest;
 	for(uint uOther = 0; uOther < this->Documents.Count(); uOther++)
@@ -406,6 +412,7 @@ void MainForm::CheckDisk(void)
 				this->ShowError(Why);
 			}
 			this->MarkErrors(pDocument);
+			this->ShowBreakpoints(pDocument);
 		}
 		pDocument->Remember();
 		this->ShowTabText(uDocument);
@@ -416,14 +423,20 @@ void MainForm::CheckDisk(void)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Editing.
 
+EditTarget *MainForm::FocusedTarget(void)
+{
+	return this->Values.Editor() ? this->Values.Editor() : (EditTarget *)this->FocusedEditor();
+}
+
 void MainForm::OnEditMenu(Component *pSender)
 {
 	TextEditor *pEditor = this->FocusedEditor();
 	this->pUndoItem->SetEnabled(pEditor && !pEditor->ReadOnly() && pEditor->CanUndo());
 	this->pRedoItem->SetEnabled(pEditor && !pEditor->ReadOnly() && pEditor->CanRedo());
-	this->pCutItem->SetEnabled(pEditor && pEditor->CanCut());
-	this->pCopyItem->SetEnabled(pEditor && pEditor->CanCopy());
-	this->pPasteItem->SetEnabled(pEditor && !pEditor->ReadOnly() && pEditor->CanPaste());
+	EditTarget *pTarget = this->FocusedTarget();
+	this->pCutItem->SetEnabled(pTarget && pTarget->CanCut());
+	this->pCopyItem->SetEnabled(pTarget && pTarget->CanCopy());
+	this->pPasteItem->SetEnabled(pTarget && pTarget->CanPaste());
 }
 
 void MainForm::OnUndo(Component *pSender)
@@ -444,33 +457,33 @@ void MainForm::OnRedo(Component *pSender)
 
 void MainForm::OnCut(Component *pSender)
 {
-	if(this->FocusedEditor())
+	if(this->FocusedTarget())
 	{
-		this->FocusedEditor()->Cut();
+		this->FocusedTarget()->Cut();
 	}
 }
 
 void MainForm::OnCopy(Component *pSender)
 {
-	if(this->FocusedEditor())
+	if(this->FocusedTarget())
 	{
-		this->FocusedEditor()->Copy();
+		this->FocusedTarget()->Copy();
 	}
 }
 
 void MainForm::OnPaste(Component *pSender)
 {
-	if(this->FocusedEditor() && !this->FocusedEditor()->ReadOnly())
+	if(this->FocusedTarget() && this->FocusedTarget()->CanPaste())
 	{
-		this->FocusedEditor()->Paste();
+		this->FocusedTarget()->Paste();
 	}
 }
 
 void MainForm::OnSelectAll(Component *pSender)
 {
-	if(this->FocusedEditor())
+	if(this->FocusedTarget())
 	{
-		this->FocusedEditor()->SelectAll();
+		this->FocusedTarget()->SelectAll();
 	}
 }
 

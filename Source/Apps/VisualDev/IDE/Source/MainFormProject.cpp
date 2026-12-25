@@ -125,6 +125,17 @@ void MainForm::SaveTabs(void)
 			Text += String(sLine) + this->Work.RelativePath(pDocument->Path()) + "\r\n";
 		}
 	}
+	for(uint uBreakpoint = 0; uBreakpoint < this->Target.BreakpointCount(); uBreakpoint++)
+	{
+		const BREAKPOINT &Breakpoint = this->Target.BreakpointAt(uBreakpoint);
+		char sLine[24];
+		snprintf(sLine, sizeof(sLine), "!%u ", Breakpoint.uLine);
+		Text += String(sLine) + this->Work.RelativePath(Breakpoint.Path) + "\r\n";
+	}
+	for(uint uWatch = 0; uWatch < this->Values.Watches().Count(); uWatch++)
+	{
+		Text += String("? ") + this->Values.Watches()[uWatch] + "\r\n";
+	}
 	String Why;
 	(void)(FileTools::MakeDirectory(Files::Directory(this->TabsPath()), &Why) && FileTools::WriteText(this->TabsPath(), Text, &Why));
 }
@@ -147,10 +158,30 @@ void MainForm::LoadTabs(void)
 		return;
 	}
 	const List<String> Lines = LinesOf(Text);
+	//First the breakpoints and watches: a file that is opened displays its breakpoints.
+	List<String> Watches;
+	for(uint uLine = 0; uLine < Lines.Count(); uLine++)
+	{
+		const char *sLine = Lines[uLine].Text();
+		const int iSpace = IndexOf(sLine, ' ');
+		if(sLine[0] == '?' && iSpace == 1)
+		{
+			Watches.Add(String(sLine + 2));
+		}
+		else if(sLine[0] == '!' && iSpace > 0)
+		{
+			this->Target.ToggleBreakpoint(this->Work.FullPath(sLine + iSpace + 1).Text(), atoi(sLine + 1));
+		}
+	}
+	this->Values.SetWatches(Watches);
 	Document *pCurrent = NULL;
 	for(uint uLine = 0; uLine < Lines.Count(); uLine++)
 	{
 		const char *sLine = Lines[uLine].Text();
+		if(sLine[0] == '!' || sLine[0] == '?')
+		{
+			continue;
+		}
 		const bool bCurrent = sLine[0] == '*';
 		sLine += bCurrent ? 1 : 0;
 		const int iSpace = IndexOf(sLine, ' ');
@@ -225,9 +256,15 @@ bool MainForm::CloseProject(void)
 			this->Tabs.SetSelectedIndex(uCurrent);
 		}
 	}
+	for(uint uDocument = 0; uDocument < this->Documents.Count(); uDocument++)
+	{
+		this->ReadBreakpoints(this->Documents[uDocument]);
+	}
 	this->SaveTabs();
 	(void)this->CloseAll();
 	this->Work.Clear();
+	this->Target.RemoveBreakpoints();
+	this->Values.SetWatches(List<String>());
 	this->Pane.Fill(&this->Work);
 	this->UpdateState();
 	return true;

@@ -109,13 +109,13 @@ String ProjectBuilder::CompilerOptions(FILEKIND eKind) const
 	String Options;
 	if(eKind == FILEKIND_NASM)
 	{
-		Options = " -f elf64";
+		Options = pFrom->bDebug ? " -f elf64 -g -F dwarf" : " -f elf64";
 	}
 	else{
 		static const char * const gOptimizeOptions[OPTIMIZE_COUNT] = { " -O0", " -O2", " -Os" };
 		Options = gOptimizeOptions[pFrom->eOptimize];
 		Options += pFrom->bWarnings ? " -Wall" : "";
-		Options += pFrom->bDebug ? " -g1" : "";
+		Options += pFrom->bDebug ? " -g" : "";
 		Options += pFrom->IsLibrary() ? " -fPIC" : "";
 		Options += " -fdiagnostics-column-unit=byte";	//A tab is one character for the editor, not 8.
 	}
@@ -124,6 +124,8 @@ String ProjectBuilder::CompilerOptions(FILEKIND eKind) const
 		//The libraries of TediOS have no information about types, so a class made from Form would not link with it.
 		Options += pFrom->Standard.IsEmpty() ? String() : String(" -std=") + pFrom->Standard;
 		Options += " -fno-rtti";
+		//Otherwise the debugger does not know what is in a class of a library, like Form.
+		Options += pFrom->bDebug ? " -femit-class-debug-always" : "";
 	}
 	for(uint uDefine = 0; uDefine < pFrom->Defines.Count(); uDefine++)
 	{
