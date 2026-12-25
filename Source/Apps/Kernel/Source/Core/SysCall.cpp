@@ -798,8 +798,8 @@ static uintptr_t Dispatch(struct regs *r)
 		//Keyboard:
 		case SYS_KBD_GETTEXT:
 			RequireOutput(r, uP1, uP2);
-			RequireOutput(r, uP3, sizeof(int));
-			uResult = (Editor->GetText((char *)uP1, uP2, (int *)uP3) != NULL);
+			RequireOutput(r, uP3, sizeof(LINEINPUT));
+			uResult = Editor->GetText((char *)uP1, uP2, (LINEINPUT *)uP3);
 			break;
 		case SYS_KBD_GETKEY:
 			RequireOutput(r, uP1, sizeof(KEYPRESS));

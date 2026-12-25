@@ -425,20 +425,21 @@ static ssize_t ReadInput(OPENFILE *pFile, void *pOut, size_t uBytes)
 	}
 	if(pFile->uLineRead == pFile->uLineLength)
 	{
-		int iLength = 0;
+		LINEINPUT Line;
+		memset(&Line, 0, sizeof(Line));
 		if(!pFile->sLine && !(pFile->sLine = (char *)malloc(INPUT_LINE)))
 		{
 			return -1;
 		}
 		pFile->uLineRead = 0;
 		pFile->uLineLength = 0;
-		if(!SysCall(SYS_KBD_GETTEXT, (uintptr_t)pFile->sLine, INPUT_LINE - 1, (uintptr_t)&iLength))
+		if(!SysCall(SYS_KBD_GETTEXT, (uintptr_t)pFile->sLine, INPUT_LINE - 1, (uintptr_t)&Line))
 		{
 			return Newlib::CheckBreak() ? -1 : 0;
 		}
 		SysCall(SYS_SCREEN_PUTS, (uintptr_t)"\n"); //Enter: the kernel leaves the cursor at the end of the line.
-		pFile->sLine[iLength] = '\n';
-		pFile->uLineLength = iLength + 1;
+		pFile->sLine[Line.iLength] = '\n';
+		pFile->uLineLength = Line.iLength + 1;
 	}
 	const uint uLeft = pFile->uLineLength - pFile->uLineRead;
 	const uint uCopy = (uLeft < uBytes) ? uLeft : (uint)uBytes;

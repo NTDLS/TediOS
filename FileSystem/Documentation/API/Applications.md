@@ -189,7 +189,7 @@ if(Input.Create() && Process.StartWithInput(sPath, "", Input.Id()) == PROCESS_EX
 |---|---|
 | `GetApplicationPath()` | The file of this application, like `C:\Apps\Edit.bxe` |
 | `GetCurrentDirectory()` | The current directory. Empty if there is none |
-| `SetCurrentDirectory(sPath)` | Changes it, for this application only. A complete path |
+| `SetCurrentDirectory(sPath)` | Changes it, for this application only. A complete path. It gets the capitals that it has on the disk |
 | `FullPath(sPath, sOut)` | Makes a complete path of one that can be relative to the current directory, with `.` and `..`. Does not look if it exists |
 | `FindApplication(sName, sOut)` | Finds an application like the shell: a path, or a name in the current directory and in the `PATH`. Adds `.bxe`. `x86_64-elf-ld.exe` finds `ld`, see [Batch files](../Guide/BatchFiles.md#different-from-windows) |
 | `FindBatchFile(sName, sOut)` | The same for a [batch file](../Guide/BatchFiles.md). Only the shell can run it |

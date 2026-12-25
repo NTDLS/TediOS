@@ -71,6 +71,7 @@ void CommandShell::DisplayHelp(void)
 
     printf("Anything else starts the application or batch file with that name in the current directory or in PATH.\n");
     printf("%%NAME%% is replaced by the value of the variable.\n");
+    printf("Tab completes a name, again for the next one, and Shift+Tab goes back.\n");
     printf("Names can have * and ?, like *.txt, for Dir, Type, Copy, Move and Del.\n");
     printf("command > file writes the text of a command to a file, >> adds it, < file gives it one, and one | other gives it to the other one.\n");
     printf("For that: More displays it page by page, Find displays the lines with a text, Sort sorts the lines.");
@@ -150,7 +151,7 @@ int CommandShell::Run(void)
 	{
 		StartLine();
 		this->Files.PrintPrompt();
-		char *sLine = Keyboard::GetLine();
+		char *sLine = Keyboard::GetLine(NULL, Completion::OnTab, &this->Completer);
 		if(sLine)
 		{
 			const bool bExit = this->Execute(sLine) == FLOW_EXIT;
@@ -617,14 +618,23 @@ static bool IsEcho(const char *sLine, const char **sText)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static const char *const gNames[] = { "Now", "Date", "Time", "Memory", "@Crash", "@Crash2", "prints", "@CreateFiles", "Ver", "Cls", "Reboot", "TickCount", "Exit",
+		"Setlocal", "Endlocal", "Shift", "Pause", "Where", "Set", "Path", "Libs", "Ps", "Kill", "Switch", "Wait", "Start", "Help" };
+static const char *const gOtherNames[] = { "Goto", "Call", "Echo", "If", "For", "Rem" };	//What can follow them is different.
+
+const char *CommandShell::CommandName(uint uIndex)
+{
+	const uint uNames = sizeof(gNames) / sizeof(gNames[0]);
+	const uint uOther = sizeof(gOtherNames) / sizeof(gOtherNames[0]);
+	return (uIndex < uNames) ? gNames[uIndex] : (uIndex < uNames + uOther) ? gOtherNames[uIndex - uNames] : FileCommands::CommandName(uIndex - uNames - uOther);
+}
+
 bool CommandShell::IsShellCommand(const char *sCommand)
 {
-	static const char *sNames[] = { "Now", "Date", "Time", "Memory", "@Crash", "@Crash2", "prints", "@CreateFiles", "Ver", "Cls", "Reboot", "TickCount", "Exit",
-		"Setlocal", "Endlocal", "Shift", "Pause", "Where", "Set", "Path", "Libs", "Ps", "Kill", "Switch", "Wait", "Start", "Help" };
 	const char *sArguments;
-	for(uint uName = 0; uName < sizeof(sNames) / sizeof(sNames[0]); uName++)
+	for(uint uName = 0; uName < sizeof(gNames) / sizeof(gNames[0]); uName++)
 	{
-		if(IsCommand(sCommand, sNames[uName], &sArguments))
+		if(IsCommand(sCommand, gNames[uName], &sArguments))
 		{
 			return true;
 		}

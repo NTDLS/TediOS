@@ -229,6 +229,7 @@ them away again, and the original is only deleted after everything was copied.
 | `HasPattern(sPath)` | There is a `*` or a `?` in it |
 | `MatchesPattern(sName, sPattern)` | `MatchesPattern("Notes.txt", "*.txt")` is `true` |
 | `ListMatches(sPath, &uCount)` | The files and directories that match the last part of a complete path, like `C:\Folder\*.txt`, by name, as `SYSFILEINFO`. Release them with `free()`. `NULL` if the directory can not be read |
+| `RealCase(sPath)` | Gives each name in a complete path the capitals that it has on the disk: `c:\apps` becomes `C:\Apps`. What is not there stays as it is |
 
 ## Lines of text
 

@@ -41,6 +41,7 @@ namespace FileSystem {
 
 	//Paths must be complete, like "C:\Folder\File.txt". See "Common/SysCall.H" for the modes and results.
 	bool GetFileInfo(const char *sPath, SYSFILEINFO *pOut);
+	void RealCase(char *sPath);		//Gives each name in the path the capitals that it has on the disk. What is not there stays as it is.
 	//The next file of the directory of sPath by name (iStep 1), or the one before (-1), of those that pIsWanted accepts. After the last one
 	//comes the first one. sPath itself does not have to be there. False if there is none. sOut has APPLICATION_MAX_PATH bytes.
 	bool OtherFile(const char *sPath, bool (*pIsWanted)(const char *sName), int iStep, char *sOut);

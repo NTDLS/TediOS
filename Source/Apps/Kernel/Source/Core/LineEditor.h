@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Types.H"
+#include "../../../../Common/SysCall.H"
 #include "Locks.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -19,9 +20,9 @@
 
 class LineEditor {
 public:
-	//Returns when Enter is pressed. The text ends with a null, and iOutSize is its length.
-	//	CTRL+C cancels: it returns NULL with an empty text, and KBD->KillCommand() stays true.
-	char *GetText(char *sOutBuf, int iMaxSize, int *iOutSize);
+	//Returns when Enter is pressed, or Tab if the process wants that: see LINEINPUT. The text ends with a null.
+	//	CTRL+C cancels: it returns false with an empty text, and KBD->KillCommand() stays true.
+	bool GetText(char *sOutBuf, int iMaxSize, LINEINPUT *pLine);
 
 private:
 	char sHistory[LINE_HISTORY_SIZE][LINE_HISTORY_LENGTH];

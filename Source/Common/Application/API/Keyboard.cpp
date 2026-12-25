@@ -50,12 +50,16 @@ char *Keyboard::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
 	{
 		return ReadInputLine(sOutBuf, iMaxSize, iOutSize);
 	}
-	return SysCall(SYS_KBD_GETTEXT, (uintptr_t)sOutBuf, iMaxSize, (uintptr_t)iOutSize) ? sOutBuf : NULL;
+	LINEINPUT Line;
+	memset(&Line, 0, sizeof(Line));
+	const bool bResult = SysCall(SYS_KBD_GETTEXT, (uintptr_t)sOutBuf, iMaxSize, (uintptr_t)&Line) != 0;
+	*iOutSize = Line.iLength;
+	return bResult ? sOutBuf : NULL;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-char *Keyboard::GetLine(uint *pOutLength)
+char *Keyboard::GetLine(uint *pOutLength, COMPLETEPROC pComplete, void *pUserData)
 {
 	uint uSize = KEYBOARD_LINE_SIZE;
 	uint uLength = 0;
@@ -66,13 +70,21 @@ char *Keyboard::GetLine(uint *pOutLength)
 	}
 	if(!HasPipeInput())
 	{
-		int iLength = 0;
-		if(!GetText(sLine, uSize, &iLength))
-		{
-			free(sLine);
-			return NULL;
-		}
-		uLength = iLength;
+		LINEINPUT Line;
+		memset(&Line, 0, sizeof(Line));
+		Line.uFlags = pComplete ? LINEINPUT_TAB : 0;
+		do {
+			if((Line.uFlags & LINEINPUT_TABBED) && pComplete(pUserData, sLine, uSize, &Line.iPosition, (Line.uFlags & LINEINPUT_BACK) != 0))
+			{
+				Line.iLength = strlen(sLine);
+			}
+			if(!SysCall(SYS_KBD_GETTEXT, (uintptr_t)sLine, uSize, (uintptr_t)&Line))
+			{
+				free(sLine);
+				return NULL;
+			}
+		} while(Line.uFlags & LINEINPUT_TABBED);
+		uLength = Line.iLength;
 	}
 	else
 	{

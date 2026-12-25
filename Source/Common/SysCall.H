@@ -91,7 +91,8 @@ enum SYSCALLNUMBER {
 								//	For all windows of this process.
 
 	//Keyboard:
-	SYS_KBD_GETTEXT,			//(char *sOut, int iMaxSize, int *iOutSize) -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the input
+	SYS_KBD_GETTEXT,			//(char *sText, int iMaxSize, LINEINPUT *pLine) -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the
+								//	input. Starts with an empty line, *pLine is 0.
 	SYS_KBD_GETKEY,				//(KEYPRESS *pOut, bool bWait) -> bool, false if no key has been pressed and bWait is false
 	SYS_KBD_GETBREAK,			//() -> bool, CTRL+C has been pressed
 	SYS_KBD_SETBREAK,			//(bool bValue) -> previous value
@@ -563,6 +564,21 @@ typedef struct _tag_Key_Press {
 	ushort uKey;		//KEY_*
 	ushort uModifiers;	//KEYMOD_* that were down.
 } KEYPRESS, *LPKEYPRESS;
+
+//For SYS_KBD_GETTEXT. With LINEINPUT_TAB it also returns when Tab is pressed, and has LINEINPUT_TABBED. The cursor is then at the start of the line.
+//	The process can change the text, iLength and iPosition, and calls it again with the rest as it was: the user goes on with that line.
+typedef struct _tag_Line_Input {
+	uint uFlags;		//LINEINPUT_*
+	int iLength;		//Of the text.
+	int iPosition;		//Of the cursor in it.
+	int iShown;			//How many characters are on the screen.
+	int iBack;			//How many lines back in those that the kernel remembers.
+} LINEINPUT;
+
+#define LINEINPUT_TAB		0x01
+#define LINEINPUT_TABBED	0x02
+#define LINEINPUT_BACK		0x04	//It was Shift+Tab.
+#define LINEINPUT_INSERT	0x08	//Insert has been pressed.
 
 //Which keys are down at this moment, for games: bit (uKey % 32) of uDown[uKey / 32]. See SYS_KBD_GETSTATE.
 typedef struct _tag_Key_State {

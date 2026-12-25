@@ -7,6 +7,7 @@
     Ctrl+Z on an empty line is the end of the input, for an application that reads until there is no more.
     Ctrl+V and Shift+Insert type what is in the clipboard. The end of each line in it is like Enter, and what comes after that is typed when the
         application asks for its next line. Ctrl+C throws away what is left.
+    Tab is for the application, which can complete what was typed: see LINEINPUT.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -80,13 +81,22 @@ static bool NextPastedKey(KEYPRESS *pKey)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
+//A number from the process, which can be anything.
+static int Limit(int iValue, int iMax)
+{
+    return (iValue < 0) ? 0 : (iValue > iMax) ? iMax : iValue;
+}
+
+bool LineEditor::GetText(char *sOutBuf, int iMaxSize, LINEINPUT *pLine)
 {
     const int iMaxLength = iMaxSize - 1; //Without the terminating null.
     if(iMaxLength < 0)
     {
-        return NULL;
+        return false;
     }
+    const LINEINPUT Line = *pLine;
+    const bool bTab = (Line.uFlags & LINEINPUT_TAB) != 0;
+    const bool bContinue = (Line.uFlags & LINEINPUT_TABBED) != 0; //After a Tab, with the text of the process.
 
     KEYPRESS KeyPress;
 
@@ -96,12 +106,31 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
     int iLength = 0;
     int iHistoryPos = this->iHistoryCount; //One past the last line is the new, empty one.
 
-    *iOutSize = 0;
+    pLine->uFlags = 0;
+    pLine->iLength = 0;
     memset(&KeyPress, 0, sizeof(KEYPRESS));
-    memset(sOutBuf, 0, iMaxSize);
 
     Console->ShowCursor();
-    KBD->KillCommand(false); //Only a CTRL+C from now on cancels.
+    if(bContinue)
+    {
+        iLength = Limit(Line.iLength, iMaxLength);
+        sOutBuf[iLength] = '\0';
+        iHistoryPos -= Limit(Line.iBack, iHistoryPos);
+        for(const int iPosition = Limit(Line.iPosition, iLength); iPos < iPosition; iPos++)
+        {
+            Console->PutCh(sOutBuf[iPos]);
+        }
+        const int iShown = Limit(Line.iShown, iMaxLength);
+        DrawRest(sOutBuf, iPos, iLength, (iShown > iLength) ? iShown - iLength : 0);
+        if((bInsertMode = (Line.uFlags & LINEINPUT_INSERT) != 0))
+        {
+            Console->SetCursorSize(12, 14);
+        }
+    }
+    else{
+        memset(sOutBuf, 0, iMaxSize);
+        KBD->KillCommand(false); //Only a CTRL+C from now on cancels.
+    }
 
     while(true)
     {
@@ -118,8 +147,7 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
                 Console->PutS("^C\n");
 
                 memset(sOutBuf, 0, iMaxSize);
-                *iOutSize = 0;
-                return NULL;
+                return false;
             }
         }
 
@@ -137,7 +165,18 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
                 continue;
             }
             Console->PutS("^Z\n");
-            return NULL; //Without CTRL+C, which is how the application knows the difference.
+            return false; //Without CTRL+C, which is how the application knows the difference.
+        }
+
+        if(bTab && !bPasted && uKey == KEY_TAB && !(KeyPress.uModifiers & (KEYMOD_CTRL | KEYMOD_ALT)))
+        {
+            MoveBack(iPos);
+            pLine->uFlags = LINEINPUT_TAB | LINEINPUT_TABBED | ((KeyPress.uModifiers & KEYMOD_SHIFT) ? LINEINPUT_BACK : 0) | (bInsertMode ? LINEINPUT_INSERT : 0);
+            pLine->iLength = iLength;
+            pLine->iPosition = iPos;
+            pLine->iShown = iLength;
+            pLine->iBack = this->iHistoryCount - iHistoryPos;
+            return true;
         }
 
         if(uKey == KEY_ARROWUP || uKey == KEY_ARROWDOWN)
@@ -280,9 +319,8 @@ char *LineEditor::GetText(char *sOutBuf, int iMaxSize, int *iOutSize)
         }
     }
 
-    *iOutSize = iLength;
-
-    return sOutBuf;
+    pLine->iLength = iLength;
+    return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

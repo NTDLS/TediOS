@@ -9,6 +9,18 @@ quote: `git commit -m "Say ""hi"""`.
 
 A line that is typed has at most 1,535 characters. In a file or from a pipe it can have any length, and an application gets up to 1 MB of arguments.
 
+## Completing names
+
+Tab completes the name before the cursor with the first one that starts like it. Each Tab after that displays the next one, and Shift+Tab goes back.
+
+- The first word of a command can be a command of the shell, or an application or batch file in the current directory or the `PATH`: `expl` becomes `Explore`.
+- After `cd`, `md`, `rd` and `tree` only directories are found, after everything else also files.
+- A path works too: with `cd c:\sys`, Tab makes `c:\System`. Type a `\` and press Tab again to go on in that directory.
+- Names with spaces get their quotes.
+- `*` and `?` can be in it: `type *.txt` and Tab goes through the text files.
+
+This works in *Cmd*, on the console and over SSH.
+
 ## Finding an application
 
 A name without a path is looked for in the current directory, and then in each directory of the `PATH`. `.bxe` is added. Use a path for a
@@ -20,7 +32,7 @@ application somewhere else: `d:\apps\hashcol abc`. An application starts in the 
 |---|---|
 | `dir [/B] [directory or files]` | Lists a directory, or the files that match: `dir *.txt`. `/B` displays only the names |
 | `tree [/F] [directory]` | Displays the directories in it as a tree. `/F` also the files |
-| `cd <directory>` | Changes the current directory |
+| `cd <directory>` | Changes the current directory. The prompt displays it with the capitals that it has on the disk |
 | `c:` | Goes to another disk |
 | `md <directory>` | Makes a directory |
 | `rd [/S] [/Q] <directory>` | Removes an empty directory, or with `/S` one with everything in it. That asks first, unless `/Q` is there |

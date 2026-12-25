@@ -38,7 +38,7 @@ const char *GetApplicationPath(void);
 //The current directory, like "C:\Folder". An application starts in the directory of the application that started it, which for the
 //	shell is the directory of its prompt. Empty if there is none.
 const char *GetCurrentDirectory(void);
-bool SetCurrentDirectory(const char *sPath);	//Must be a complete path of a directory that exists.
+bool SetCurrentDirectory(const char *sPath);	//Must be a complete path of a directory that exists. It gets the capitals that it has on the disk.
 
 //Environment variables, like PATH. An application starts with a copy of those of the application that started it, changes only
 //	change its own copy. Names are letters, digits and _, and are not case sensitive. An empty value removes it.

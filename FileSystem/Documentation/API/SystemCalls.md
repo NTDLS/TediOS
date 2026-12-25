@@ -96,7 +96,7 @@ See [Desktop and windows](Desktop.md). A process belongs to the desktop of the p
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 30 | `SYS_KBD_GETTEXT` | `(char *sOut, int iMaxSize, int *iOutSize)` -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the input |
+| 30 | `SYS_KBD_GETTEXT` | `(char *sText, int iMaxSize, LINEINPUT *pLine)` -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the input. With `LINEINPUT_TAB` it also returns for Tab, and can go on with a changed line |
 | 31 | `SYS_KBD_GETKEY` | `(KEYPRESS *pOut, bool bWait)` -> bool, false if no key has been pressed and bWait is false |
 | 32 | `SYS_KBD_GETBREAK` | `()` -> bool, CTRL+C has been pressed |
 | 33 | `SYS_KBD_SETBREAK` | `(bool bValue)` -> previous value |
