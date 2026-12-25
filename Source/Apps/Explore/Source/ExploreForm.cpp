@@ -24,18 +24,6 @@ static void JoinPath(char *sOut, const char *sDirectory, const char *sName)
 	snprintf(sOut, MAX_PATH_SIZE, "%s%s%s", sDirectory, (uLength > 0 && sDirectory[uLength - 1] == '\\') ? "" : "\\", sName);
 }
 
-//Directories first, then by name.
-static bool Before(const SYSFILEINFO *pA, const SYSFILEINFO *pB)
-{
-	const bool bDirectoryA = (pA->uAttributes & FILEATTRIB_DIRECTORY) != 0;
-	const bool bDirectoryB = (pB->uAttributes & FILEATTRIB_DIRECTORY) != 0;
-	if(bDirectoryA != bDirectoryB)
-	{
-		return bDirectoryA;
-	}
-	return strcmpi(pA->sName, pB->sName) < 0;
-}
-
 static bool IsApplication(const char *sName)
 {
 	const int iDot = LastIndexOf(sName, '.');
@@ -51,6 +39,9 @@ ExploreForm::ExploreForm(void)
 	this->iItemCount = 0;
 	this->iDiskCount = 0;
 	this->bSyncing = false;
+	this->sListed[0] = '\0';
+	this->bUpdatingList = false;
+	this->bListSelected = false;
 	this->sZipWhat = "";
 	this->uZipDone = 0;
 	this->uZipFile = 0;
@@ -131,14 +122,18 @@ ExploreForm::ExploreForm(void)
 	this->iDiskPanel = this->Status.AddPanel(170);
 	this->SetStatusBar(&this->Status);
 
-	//The bar with Up and the path, then the tree and the list.
+	//The bar with Up, Refresh and the path, then the tree and the list.
 	const Rect rContent = this->ContentRect();
 	this->Up.SetText("&Up");
 	this->Up.SetBounds(rContent.iX + 6, rContent.iY + 4, 60, 24);
 	this->Up.SetTabStop(false);
 	this->Up.Click.Add(this, &ExploreForm::OnUp);
-	this->PathLabel.SetLocation(rContent.iX + 76, rContent.iY + 9);
-	this->PathLabel.SetSize(rContent.iWidth - 82, Painter::LineHeight());
+	this->Reload.SetText("&Refresh");
+	this->Reload.SetBounds(rContent.iX + 70, rContent.iY + 4, 72, 24);
+	this->Reload.SetTabStop(false);
+	this->Reload.Click.Add(this, &ExploreForm::OnRefresh);
+	this->PathLabel.SetLocation(rContent.iX + 152, rContent.iY + 9);
+	this->PathLabel.SetSize(rContent.iWidth - 158, Painter::LineHeight());
 	this->PathLabel.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT);
 
 	const int iTop = rContent.iY + TOOLBAR_HEIGHT;
@@ -171,9 +166,11 @@ ExploreForm::ExploreForm(void)
 	this->List.DragDrop.Add(this, &ExploreForm::OnDragDrop);
 
 	this->Add(&this->Up);
+	this->Add(&this->Reload);
 	this->Add(&this->PathLabel);
 	this->Add(&this->Tree);
 	this->Add(&this->List);
+	this->StartWatching();
 }
 
 ExploreForm::~ExploreForm(void)
@@ -184,7 +181,7 @@ ExploreForm::~ExploreForm(void)
 
 void ExploreForm::Start(const char *sStart)
 {
-	this->LoadDisks();
+	this->UpdateDisks();
 
 	char sPath[MAX_PATH_SIZE];
 	sPath[0] = '\0';
@@ -221,29 +218,6 @@ void ExploreForm::Start(const char *sStart)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The disks and the tree:
 
-//"C:", and the name of a disk that has one, like "M: C on LAPTOP". The path of the disk is the first two characters.
-static void DiskText(const SYSDISKINFO *pDisk, char *sOut, uint uSize)
-{
-	snprintf(sOut, uSize, pDisk->sName[0] ? "%c: %s" : "%c:", pDisk->cLetter, pDisk->sName);
-}
-
-void ExploreForm::LoadDisks(void)
-{
-	this->iDiskCount = FileSystem::ListDisks(this->Disks, MAX_DISKS);
-	this->iDiskCount = (this->iDiskCount > MAX_DISKS) ? MAX_DISKS : this->iDiskCount;
-
-	this->bSyncing = true;
-	this->Tree.Clear();
-	for(int iDisk = 0; iDisk < this->iDiskCount; iDisk++)
-	{
-		char sName[DISK_NAME_SIZE + 8];
-		DiskText(&this->Disks[iDisk], sName, sizeof(sName));
-		TreeNode *pNode = this->Tree.Add(sName, NULL, (this->Disks[iDisk].uType == DISKTYPE_CD) ? ICON_CD : ICON_DISK);
-		pNode->SetHasChildren(true);
-	}
-	this->bSyncing = false;
-}
-
 const SYSDISKINFO *ExploreForm::DiskOf(const char *sPath)
 {
 	for(int iDisk = 0; iDisk < this->iDiskCount; iDisk++)
@@ -275,45 +249,18 @@ void ExploreForm::NodePath(TreeNode *pNode, char *sOut)
 	free(sParent);
 }
 
-void ExploreForm::AddDirectories(TreeNode *pNode)
+static TreeNode *FindChild(TreeNode *pNode, const char *sName)
 {
-	if(pNode->FirstChild())
+	TreeNode *pChild = pNode->FirstChild();
+	while(pChild && strcmpi(pChild->Text(), sName) != 0)
 	{
-		return; //Read already.
+		pChild = pChild->Next();
 	}
-	char sPath[MAX_PATH_SIZE];
-	this->NodePath(pNode, sPath);
-	int iCount = 0;
-	char **sNames = this->ReadNames(sPath, &iCount);
-
-	//Sorted, then only the directories, which end with a '\'.
-	for(int iName = 1; iName < iCount; iName++)
-	{
-		char *sName = sNames[iName];
-		int iAt = iName;
-		while(iAt > 0 && strcmpi(sNames[iAt - 1], sName) > 0)
-		{
-			sNames[iAt] = sNames[iAt - 1];
-			iAt--;
-		}
-		sNames[iAt] = sName;
-	}
-	bool bAny = false;
-	for(int iName = 0; iName < iCount; iName++)
-	{
-		const int iLength = strlen(sNames[iName]);
-		if(iLength > 0 && sNames[iName][iLength - 1] == '\\')
-		{
-			sNames[iName][iLength - 1] = '\0';
-			pNode->Add(sNames[iName], NULL, ICON_DIRECTORY)->SetHasChildren(true);
-			bAny = true;
-		}
-	}
-	this->FreePaths(sNames, iCount);
-	pNode->SetHasChildren(bAny);
+	return pChild;
 }
 
-TreeNode *ExploreForm::FindNode(const char *sPath)
+//With bRead, directories that the tree does not have yet are read. The tree is only right about those that are open.
+TreeNode *ExploreForm::FindNode(const char *sPath, bool bRead)
 {
 	TreeNode *pNode = this->Tree.FirstNode();
 	while(pNode && ToUpper(pNode->Text()[0]) != ToUpper(sPath[0]))
@@ -338,11 +285,11 @@ TreeNode *ExploreForm::FindNode(const char *sPath)
 		sName[iLength] = '\0';
 		sRest += (*sRest == '\\') ? 1 : 0;
 
-		this->AddDirectories(pNode);
-		TreeNode *pChild = pNode->FirstChild();
-		while(pChild && strcmpi(pChild->Text(), sName) != 0)
+		TreeNode *pChild = FindChild(pNode, sName);
+		if(!pChild && bRead)
 		{
-			pChild = pChild->Next();
+			this->UpdateDirectories(pNode);
+			pChild = FindChild(pNode, sName);
 		}
 		pNode = pChild;
 	}
@@ -354,7 +301,7 @@ void ExploreForm::OnTreeExpand(Component *pSender)
 	TreeNode *pNode = this->Tree.ExpandingNode();
 	if(pNode)
 	{
-		this->AddDirectories(pNode);
+		this->UpdateDirectories(pNode); //Also if it was open before: it can have changed since.
 	}
 }
 
@@ -382,7 +329,8 @@ void ExploreForm::OnTreeSelect(Component *pSender)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The list:
 
-bool ExploreForm::Navigate(const char *sPath)
+//With bQuiet, it does not say why it failed.
+bool ExploreForm::Navigate(const char *sPath, bool bQuiet)
 {
 	char sNew[MAX_PATH_SIZE];
 	strncpy(sNew, sPath, sizeof(sNew) - 1);
@@ -401,7 +349,10 @@ bool ExploreForm::Navigate(const char *sPath)
 	SYSFILEINFO Probe;
 	if(FileSystem::ReadDirectory(sNew, &uPosition, &Probe, 1) == FILE_ERROR)
 	{
-		this->Fail("Could not open", sNew);
+		if(!bQuiet)
+		{
+			this->Fail("Could not open", sNew);
+		}
 		return false;
 	}
 
@@ -419,7 +370,7 @@ bool ExploreForm::Navigate(const char *sPath)
 			this->Tree.SetSelectedNode(pNode);
 		}
 		//It does not open here: closing a directory selects it, which comes here too, and a double click would close it again.
-		this->AddDirectories(pNode); //For the "+", which it only has with directories in it.
+		this->UpdateDirectories(pNode); //For the "+", which it only has with directories in it.
 		this->Tree.EnsureVisible(pNode);
 	}
 	this->bSyncing = false;
@@ -427,12 +378,13 @@ bool ExploreForm::Navigate(const char *sPath)
 	return true;
 }
 
-void ExploreForm::LoadList(void)
+//What is in the current directory, in the order of the list. False if it could not be read. Free *pOut.
+bool ExploreForm::ReadItems(SYSFILEINFO **pOut, int *iOut)
 {
-	free(this->pItems);
-	this->pItems = NULL;
-	this->iItemCount = 0;
+	SYSFILEINFO *pItems = NULL;
+	int iItemCount = 0;
 	int iSpace = 0;
+	bool bResult = true;
 
 	SYSFILEINFO Batch[8];
 	uint uPosition = 0;
@@ -441,44 +393,85 @@ void ExploreForm::LoadList(void)
 		const uint uCount = FileSystem::ReadDirectory(this->sDirectory, &uPosition, Batch, 8);
 		if(uCount == 0 || uCount == FILE_ERROR)
 		{
+			bResult = (uCount == 0);
 			break;
 		}
 		for(uint uItem = 0; uItem < uCount; uItem++)
 		{
-			if(this->iItemCount >= iSpace)
+			if(iItemCount >= iSpace)
 			{
-				iSpace += 64;
-				SYSFILEINFO *pNew = (SYSFILEINFO *)realloc(this->pItems, iSpace * sizeof(SYSFILEINFO));
+				SYSFILEINFO *pNew = (SYSFILEINFO *)realloc(pItems, (iSpace + 64) * sizeof(SYSFILEINFO));
 				if(!pNew)
 				{
 					break;
 				}
-				this->pItems = pNew;
+				iSpace += 64;
+				pItems = pNew;
 			}
 			//Sorted as they come in.
-			int iAt = this->iItemCount;
-			while(iAt > 0 && Before(&Batch[uItem], &this->pItems[iAt - 1]))
+			int iAt = iItemCount;
+			while(iAt > 0 && Before(&Batch[uItem], &pItems[iAt - 1]))
 			{
-				this->pItems[iAt] = this->pItems[iAt - 1];
+				pItems[iAt] = pItems[iAt - 1];
 				iAt--;
 			}
-			this->pItems[iAt] = Batch[uItem];
-			this->iItemCount++;
+			pItems[iAt] = Batch[uItem];
+			iItemCount++;
 		}
 	}
+	if(!bResult)
+	{
+		free(pItems);
+		pItems = NULL;
+		iItemCount = 0;
+	}
+	*pOut = pItems;
+	*iOut = iItemCount;
+	return bResult;
+}
+
+//Directories first, then by name.
+bool ExploreForm::Before(const SYSFILEINFO *pA, const SYSFILEINFO *pB)
+{
+	const bool bDirectoryA = (pA->uAttributes & FILEATTRIB_DIRECTORY) != 0;
+	const bool bDirectoryB = (pB->uAttributes & FILEATTRIB_DIRECTORY) != 0;
+	if(bDirectoryA != bDirectoryB)
+	{
+		return bDirectoryA;
+	}
+	return strcmpi(pA->sName, pB->sName) < 0;
+}
+
+void ExploreForm::AddItem(int iIndex, const SYSFILEINFO *pInfo)
+{
+	const bool bDirectory = (pInfo->uAttributes & FILEATTRIB_DIRECTORY) != 0;
+	this->List.Insert(iIndex, pInfo->sName, NULL, bDirectory ? ICON_DIRECTORY : IsApplication(pInfo->sName) ? ICON_APPLICATION : ICON_FILE);
+	this->SetItemSize(iIndex, pInfo);
+}
+
+void ExploreForm::SetItemSize(int iIndex, const SYSFILEINFO *pInfo)
+{
+	if(!(pInfo->uAttributes & FILEATTRIB_DIRECTORY))
+	{
+		char sSize[24];
+		FileSizeText(sSize, sizeof(sSize), pInfo->uSize);
+		this->List.SetItemDetail(iIndex, sSize);
+	}
+}
+
+//The current directory is another one.
+void ExploreForm::LoadList(void)
+{
+	free(this->pItems);
+	this->pItems = NULL;
+	this->iItemCount = 0;
+	(void)this->ReadItems(&this->pItems, &this->iItemCount);
+	strcpy(this->sListed, this->sDirectory);
 
 	this->List.Clear();
 	for(int iItem = 0; iItem < this->iItemCount; iItem++)
 	{
-		const SYSFILEINFO *pInfo = &this->pItems[iItem];
-		const bool bDirectory = (pInfo->uAttributes & FILEATTRIB_DIRECTORY) != 0;
-		const int iIndex = this->List.Add(pInfo->sName, NULL, bDirectory ? ICON_DIRECTORY : IsApplication(pInfo->sName) ? ICON_APPLICATION : ICON_FILE);
-		if(!bDirectory)
-		{
-			char sSize[24];
-			FileSizeText(sSize, sizeof(sSize), pInfo->uSize);
-			this->List.SetItemDetail(iIndex, sSize);
-		}
+		this->AddItem(iItem, &this->pItems[iItem]);
 	}
 	if(this->iItemCount > 0)
 	{
@@ -493,58 +486,6 @@ void ExploreForm::SelectName(const char *sName)
 	{
 		this->List.SetSelectedIndex(iIndex);
 		this->List.EnsureVisible(iIndex);
-	}
-}
-
-void ExploreForm::Refresh(void)
-{
-	char sSelected[FILE_MAX_NAME];
-	strncpy(sSelected, this->List.SelectedText(), sizeof(sSelected) - 1);
-	sSelected[sizeof(sSelected) - 1] = '\0';
-	const bool bTree = this->TreeIsSource();
-
-	char sDirectory[MAX_PATH_SIZE];
-	strcpy(sDirectory, this->sDirectory);
-	TreeNode *pOpen = this->FindNode(sDirectory);
-	const bool bOpen = pOpen && pOpen->Expanded();
-	this->LoadDisks();
-	if(!this->DiskOf(sDirectory) && this->iDiskCount)
-	{
-		this->Start(""); //All of the disk is gone.
-		return;
-	}
-	while(!this->Navigate(sDirectory) && strlen(sDirectory) > 3)
-	{
-		//It is gone: the directory that held it.
-		const int iSlash = LastIndexOf(sDirectory, '\\');
-		sDirectory[(iSlash > 2) ? iSlash : 3] = '\0';
-	}
-	if(bOpen && this->Tree.SelectedNode())
-	{
-		this->Tree.SelectedNode()->Expand();
-	}
-	this->SelectName(sSelected);
-	if(bTree)
-	{
-		this->Tree.Focus();
-	}
-}
-
-//A USB stick, or a drive of a Remote Desktop client. This asks the kernel, which has the list in memory.
-void ExploreForm::OnDiskTimer(Component *pSender)
-{
-	SYSDISKINFO Now[MAX_DISKS];
-	int iCount = FileSystem::ListDisks(Now, MAX_DISKS);
-	iCount = (iCount > MAX_DISKS) ? MAX_DISKS : iCount;
-	bool bSame = iCount == this->iDiskCount;
-	for(int iDisk = 0; iDisk < iCount && bSame; iDisk++)
-	{
-		bSame = Now[iDisk].cLetter == this->Disks[iDisk].cLetter && Now[iDisk].uType == this->Disks[iDisk].uType
-			&& strcmp(Now[iDisk].sName, this->Disks[iDisk].sName) == 0;
-	}
-	if(!bSame)
-	{
-		this->Refresh();
 	}
 }
 
@@ -575,7 +516,13 @@ void ExploreForm::UpdateStatus(void)
 	else{
 		this->Status.SetText(this->iItemCount ? "" : "This directory is empty.");
 	}
+	this->UpdatePanels();
+}
 
+//How many items there are, and the disk.
+void ExploreForm::UpdatePanels(void)
+{
+	char sText[MAX_PATH_SIZE];
 	snprintf(sText, sizeof(sText), (this->iItemCount == 1) ? "%d item" : "%d items", this->iItemCount);
 	this->Status.SetPanelText(this->iCountPanel, sText);
 
@@ -599,6 +546,11 @@ void ExploreForm::UpdateStatus(void)
 
 void ExploreForm::OnListSelect(Component *pSender)
 {
+	if(this->bUpdatingList)
+	{
+		this->bListSelected = true;
+		return;
+	}
 	this->UpdateStatus();
 }
 

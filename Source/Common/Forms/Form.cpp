@@ -404,6 +404,11 @@ void Form::SetActive(bool bActive)
 	}
 }
 
+bool Form::IsBusy(void)
+{
+	return (this->pModal && this->pModal->IsOpen()) || this->pDragSource || ApplicationLoop::OpenMenuOwner() == this || ApplicationLoop::PopupOwner() == this;
+}
+
 bool Form::IsDrawnActive(void)
 {
 	return this->bActive || ApplicationLoop::OpenMenuOwner() == this || ApplicationLoop::PopupOwner() == this;

@@ -47,9 +47,14 @@ The disks and directories in a tree, the selected directory in a list.
 | A click on a directory in the tree | Displays it in the list. The `+`, or a double click, opens it in the tree |
 | Backspace | Goes up |
 | Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy and paste |
-| Del, F2, F5 | Delete, rename, refresh |
+| Del, F2 | Delete, rename |
+| F5, the button *Refresh* | Reads the disks, the open directories and the list again |
 | Ctrl+click, Shift+click, Ctrl+A | Select more than one, in the list and in the tree |
 | Dragging | Moves on the same disk, copies to another one. Ctrl copies, Shift moves, the right button asks. The status bar says what a drop does |
+
+What other applications add, change or delete appears by itself, within about a second. On a drive of a Remote Desktop client it takes a few seconds.
+The selection, the open directories and the scroll bars stay as they are. If the directory that is displayed is deleted, Explore goes to the one that held it.
+Nothing changes by itself while a dialog or a menu is open, or while you drag. A CD is only read again with F5.
 
 *Extract here* unpacks the selected zip files into the directory they are in, and *Add to zip* makes one of what is selected. *Open with* has
 the other applications for a file.

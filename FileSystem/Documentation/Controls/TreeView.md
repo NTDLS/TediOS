@@ -104,6 +104,7 @@ extern "C" int ApplicationMain(void)
 | Member | What it does |
 |---|---|
 | `Add(sText, pTag = NULL, uIcon = ICON_NONE)` | Adds a child at the end, and returns it |
+| `Insert(pBefore, sText, pTag = NULL, uIcon = ICON_NONE)` | The same, but before that child. `NULL` for the end |
 | `Remove(pChild)`, `Clear()` | Deletes one child, or all, with everything below them |
 | `SetText(sText)`, `Text()` | The text |
 | `SetTag(pTag)`, `Tag()` | Any pointer, for the application |
@@ -121,6 +122,8 @@ extern "C" int ApplicationMain(void)
 | Member | What it does |
 |---|---|
 | `Add(sText, pTag = NULL, uIcon = ICON_NONE)` | Adds a node at the top level, and returns it |
+| `Insert(pBefore, sText, pTag = NULL, uIcon = ICON_NONE)` | The same, but before that node. `NULL` for the end |
+| `Remove(pNode)` | Deletes a node, also one at the top, with everything below it |
 | `Clear()` | Deletes every node |
 | `FirstNode()` | The first node at the top, `NULL` if there is none |
 | `SetSelectedNode(pNode)`, `SelectedNode()` | Selects only this one, and opens its parents. `NULL` for none |

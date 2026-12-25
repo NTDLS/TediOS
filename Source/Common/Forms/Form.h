@@ -73,6 +73,7 @@ public:
 	int DialogResult(void) { return this->iDialogResult; }
 	void Close(void);			//Unless OnClosing() refuses.
 	bool IsOpen(void) { return this->Win.IsOpen(); }
+	bool IsBusy(void);			//A dialog or a menu of it is open, or something is dragged: not the time to change by itself what it displays.
 	void Activate(void);
 	bool IsActive(void) { return this->bActive; }
 
