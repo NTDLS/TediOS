@@ -21,6 +21,7 @@
 #include "../Core/Efi.h"
 #include "../Core/Paging.H"
 #include "../Core/System.h"
+#include "../Desktop/RemoteScreen.h"
 #include "../HyperV/SyntheticVideo.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -320,6 +321,7 @@ void GraphicsScreen::SetTextMode(void)
 		Regs.eax = Consoles::Get(0)->Text.GetTextMode(); //AH = 0, set the mode. Every console has the same.
 		CallBIOS(BIOS_INT_VIDEO, &Regs);
 	}
+	RemoteScreen::SizeChanged(0, 0);
 	Serial->Log("Text mode");
 }
 
@@ -370,6 +372,7 @@ bool GraphicsScreen::Start(uint uWidth, uint uHeight)
 			this->pCurrent = pMode;
 			this->pVideoMemory = Efi::ScreenMemory() + (pMode->uMemoryAddress - Efi::Info()->uScreen);
 			Mouse->Start(uWidth, uHeight);
+			RemoteScreen::SizeChanged(uWidth, uHeight);
 			Serial->Log("Graphics mode: %u x %u of the screen", uWidth, uHeight);
 			return true;
 		}
@@ -394,6 +397,7 @@ bool GraphicsScreen::Start(uint uWidth, uint uHeight)
 		this->pCurrent = pMode;
 		this->pVideoMemory = pMemory;
 		Mouse->Start(uWidth, uHeight);
+		RemoteScreen::SizeChanged(uWidth, uHeight);
 		Serial->Log("Graphics mode: %u x %u, %u bits per pixel", uWidth, uHeight, pMode->Size.uBitsPerPixel);
 		return true;
 	}
@@ -444,6 +448,23 @@ void GraphicsScreen::RestoreScreen(const byte *pIn)
 		memcpy(this->pVideoMemory + uLine * this->pCurrent->uBytesPerLine, pIn + uLine * uBytes, uBytes);
 	}
 	this->Changed(0, 0, this->pCurrent->Size.uWidth, this->pCurrent->Size.uHeight);
+	RemoteScreen::Restored();
+}
+
+void GraphicsScreen::ReadPixels(uint *pOut)
+{
+	const uint uPixelBytes = (this->pCurrent->Size.uBitsPerPixel + 7) / 8;
+	for(uint uLine = 0; uLine < this->pCurrent->Size.uHeight; uLine++)
+	{
+		const byte *pIn = this->pVideoMemory + uLine * this->pCurrent->uBytesPerLine;
+		for(uint uPixel = 0; uPixel < this->pCurrent->Size.uWidth; uPixel++)
+		{
+			uint uValue = 0;
+			memcpy(&uValue, pIn, uPixelBytes);
+			pIn += uPixelBytes;
+			*pOut++ = this->GetColor(uValue);
+		}
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -483,6 +504,23 @@ uint GraphicsScreen::GetPixelValue(uint uColor)
 	return ConvertColor(uColor >> 16, &this->pCurrent->Red)
 		| ConvertColor(uColor >> 8, &this->pCurrent->Green)
 		| ConvertColor(uColor, &this->pCurrent->Blue);
+}
+
+//The other way around. The bits that the card does not have are those at the top again, so that white stays white.
+static inline uint ColorPart(uint uValue, const VBECOLOR *pColor)
+{
+	uint uPart = ((uValue >> pColor->uPosition) << (8 - pColor->uBits)) & 0xFF;
+	for(uint uBits = pColor->uBits; uBits < 8; uBits *= 2)
+	{
+		uPart |= uPart >> uBits;
+	}
+	return uPart;
+}
+
+uint GraphicsScreen::GetColor(uint uValue)
+{
+	return (ColorPart(uValue, &this->pCurrent->Red) << 16) | (ColorPart(uValue, &this->pCurrent->Green) << 8)
+		| ColorPart(uValue, &this->pCurrent->Blue);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -630,6 +668,7 @@ void GraphicsScreen::Draw(const GRAPHICSIMAGE *pImage)
 	}
 
 	this->Changed(pImage->uX, pImage->uY, pImage->uWidth, pImage->uHeight);
+	RemoteScreen::Drawn(pImage);
 
 	uFlags = KLock_Acquire(&gInputLock);
 	this->bDrawing = false;

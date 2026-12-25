@@ -31,6 +31,7 @@ public:
 
 	uint uPort;
 	uint uLoginTime;		//Milliseconds that a client has to log in.
+	bool bStartDesktop;		//When somebody logs in and there is none.
 	bool bLog;				//Print who connects.
 	bool bLogFile;			//Write that to Log.txt too.
 };

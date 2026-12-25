@@ -59,6 +59,7 @@ public:
 	void ShowCursor(void);
 	void HideCursor(void);
 	void SetCursorSize(ushort uTop, ushort uBottom);
+	bool IsCursorShown(void) { return this->uCursorTop <= this->uCursorBottom && this->uCursorTop < 16; }
 
 	//Copy the visible page to or from a buffer.
 	bool ReadPage(void *pOut, uint uBytes);

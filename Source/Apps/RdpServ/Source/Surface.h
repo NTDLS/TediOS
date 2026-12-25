@@ -15,9 +15,9 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The width has to be a multiple of 4. One tile with 4 bytes for each pixel fits in a packet of 16 KB.
-#define TILE_WIDTH		64
-#define TILE_HEIGHT		60
+//The same as those of RemoteScreen. The width has to be a multiple of 4. One with 4 bytes for each pixel fits in a packet of 16 KB.
+#define TILE_WIDTH		SCREEN_TILE_WIDTH
+#define TILE_HEIGHT		SCREEN_TILE_HEIGHT
 
 class Surface {
 public:
@@ -28,6 +28,7 @@ public:
 
 	int Width(void) const { return this->iWidth; }
 	int Height(void) const { return this->iHeight; }
+	uint *Pixels(void) { return this->pPixels; }		//Call Changed() after writing there.
 	const uint *Row(int iY) const { return this->pPixels + iY * this->iWidth; }
 
 	//Colors can be a COLOR_* of Theme.h. What is outside of the picture is left out.
@@ -36,6 +37,7 @@ public:
 	void DrawText(const Font *pFont, int iX, int iY, const char *sText, uint uColor);
 
 	void Changed(int iX, int iY, int iRectWidth, int iRectHeight);
+	void TilesChanged(const uint *pTiles);	//SYSSCREENSTATE::uTiles
 	void AllChanged(void) { this->Changed(0, 0, this->iWidth, this->iHeight); }
 	//The next tile that has changed, as its place in pixels. It counts as sent then. False if there is none.
 	bool NextTile(int *pX, int *pY);

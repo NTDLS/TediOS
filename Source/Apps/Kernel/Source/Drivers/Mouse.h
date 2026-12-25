@@ -37,6 +37,7 @@ public:
 	uint Captor(void) { return this->uCaptor; }	//The process that captured it, 0 for none.
 
 	bool HasEvent(void) { return this->uEvents > 0; }
+	bool HasRoom(void) { return this->uEvents < MOUSE_MAX_EVENTS; }	//The next event does not push the oldest one out.
 
 	void HandleByte(byte uByte);				//Called by the interrupt, for every byte from the mouse. With gInputLock.
 	//From a mouse that knows where it is, like the one of Hyper-V.

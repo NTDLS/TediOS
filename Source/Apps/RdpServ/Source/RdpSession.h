@@ -12,7 +12,7 @@
 #include "RdpInput.h"
 #include "RdpTransport.h"
 #include "Surface.h"
-#include "TestPicture.h"
+#include "TextView.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -41,12 +41,16 @@ private:
 	void ReadAnswer(RdpReader *pIn);
 	bool FinishStart(void);
 	bool HandleInput(void);
+	void SendInput(void);
+	bool UpdateScreen(void);
+	bool Resize(uint uWidth, uint uHeight);
+	bool SendPointer(bool bShow);
 	bool TryPassword(const char *sPassword);
 	void DrawLogin(void);
 
 	void BeginShare(RdpWriter *pWriter, uint uType);			//A "Share Data" message.
 	bool SendShare(RdpWriter *pWriter);
-	bool SendPicture(void);
+	bool SendPicture(bool bAll);
 	void Goodbye(uint uReason);
 
 	RdpServer *pServer;
@@ -57,12 +61,19 @@ private:
 	Surface Picture;
 	RdpInput Input;
 	LoginScreen Login;
-	TestPicture Test;
+	TextView Text;
+	ushort *pText;					//Of the screen in text mode, SCREEN_TEXT_BYTES.
+	bool bTextMode;
 	const Font *pFont;
 	const Font *pLargeFont;
 	byte *pPacket;					//For the picture, PICTURE_BUFFER bytes.
 	bool bFastPicture;				//The client takes fast packets.
-	bool bReady;					//It has said everything, and wants the picture.
+	bool bReady;					//It has said everything, and wants the picture. Not while the size changes.
+	bool bPointer;					//The client displays its pointer.
+	bool bMore;						//Not all of the picture was sent.
+	INPUTEVENT Pending;				//The system has no room for it yet.
+	bool bPending;
+	uint uPendingSince;
 	bool bHidden;					//Its window is minimized.
 	bool bLoggedIn;
 	uint uWrong;					//Passwords

@@ -569,8 +569,8 @@ The password, and the wait after a wrong one, are in [ServiceLogin](../Libraries
 
 ### rdpserv
 
-A server for the Remote Desktop Connection that every Windows has (`mstsc`). **It is not finished:** a client can connect and log in, and then sees
-a test picture, with what its mouse and its keys do. The desktop itself and the clipboard come later.
+A server for the Remote Desktop Connection that every Windows has (`mstsc`): the screen of TediOS in a window on your PC, with your mouse and keyboard.
+The clipboard is not shared yet.
 
 Choose a password first, then start it:
 
@@ -585,8 +585,12 @@ type the address that `rdpserv` prints or that `ipconfig` displays.
 - Windows warns that it does not know the certificate, because TediOS made it itself at the first start. It can remember it. *View certificate* has a
   thumbprint, and `rdpserv` prints the same one when it starts.
 - When Windows did not send the right password, TediOS asks for it in the window. TediOS has no users, so every name is accepted.
-- The picture has the size that the client asks for, up to 3840 x 2160.
+- You see the screen as it is, with the windows that are open, as if you sat in front of it. Who does sit there sees what you do.
+- When no desktop runs, it starts one. That stays when you disconnect, and so do its windows: you find them again the next time.
+- Alt+F1 goes to the shell, and `desktop` or `switch` there goes back to a desktop. Applications that use the whole screen work too.
+- The picture has the size of the screen of TediOS. Change that in *Preferences*, *Display*, also while you are connected.
 - One client at a time is logged in. When another one logs in, it takes the place of the first.
+- By default, Windows keeps Alt+Tab and the Windows key for itself, unless the window fills your screen. That is a setting of the client, *Local Resources*, *Keyboard*.
 
 The settings are in `AppData\RdpServ\Settings.yaml`, and are read at the start:
 
@@ -594,6 +598,7 @@ The settings are in `AppData\RdpServ\Settings.yaml`, and are read at the start:
 |---|---|---|
 | `port` | 3389 | With another one, the client needs it: `10.0.0.5:3390` |
 | `loginSeconds` | 120 | A client that has not logged in by then is disconnected |
+| `startDesktop` | `true` | Start a desktop when somebody logs in and none is running. Without it, they see the shell |
 | `log` | `true` | Print who connects |
 | `logFile` | `true` | Write that to `AppData\RdpServ\Log.txt` too |
 
@@ -611,12 +616,12 @@ In the source, `Source\Apps\RdpServ\Source`. The protocol is that of the documen
 | File | What it does |
 |---|---|
 | `RdpServer` | Waits for connections, and knows who is logged in |
-| `RdpSession` | One connection: the login, the picture, and its end |
+| `RdpSession` | One connection: the login, the picture, and its end. The picture and the input are those of [RemoteScreen](../API/RemoteScreen.md) |
 | `RdpTransport`, `RdpPacket` | The encryption, and reading and writing messages |
 | `RdpHandshake` | What both sides tell each other at the start |
 | `RdpInput` | The keys and the mouse |
 | `Surface` | The picture, and which parts of it have changed |
-| `LoginScreen`, `TestPicture` | What is drawn on it |
+| `LoginScreen`, `TextView` | What is drawn on it: the question for the password, and the screen in text mode |
 | `RdpSettings` | The files in `AppData\RdpServ` |
 
 ### webserv

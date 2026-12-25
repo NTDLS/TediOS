@@ -41,6 +41,7 @@
 
 #include "../Network/Network.h"
 #include "../Desktop/Desktops.h"
+#include "../Desktop/RemoteScreen.h"
 #include "../HyperV/SyntheticVideo.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -613,6 +614,33 @@ static uintptr_t Dispatch(struct regs *r)
 		case SYS_DESKTOP_PREFERENCES:
 			uResult = Desktops::PreferencesChanged();
 			break;
+		case SYS_REMOTE_START:
+			SyntheticVideo::WaitUntilReady();
+			uResult = RemoteScreen::Start();
+			break;
+		case SYS_REMOTE_STOP:
+			RemoteScreen::Stop();
+			break;
+		case SYS_REMOTE_READ:
+			RequireOutput(r, uP1, sizeof(SYSSCREENSTATE));
+			RequireOutput(r, uP5, SCREEN_TEXT_BYTES);
+			if(uP3 > SCREEN_MAX_SIZE || uP4 > SCREEN_MAX_SIZE)
+			{
+				break;
+			}
+			if(uP3 && uP4)
+			{
+				RequireOutput(r, uP2, uP3 * uP4 * sizeof(uint));
+			}
+			uResult = RemoteScreen::Read((SYSSCREENSTATE *)uP1, (uint *)uP2, uP3, uP4, (ushort *)uP5);
+			break;
+		case SYS_REMOTE_INPUT:
+		{
+			RequireInput(r, uP1, sizeof(SCREENINPUT));
+			const SCREENINPUT Input = *(const SCREENINPUT *)uP1; //Another thread can change it meanwhile.
+			uResult = RemoteScreen::Input(&Input, uP2 != 0);
+			break;
+		}
 		case SYS_DESKTOP_GETINFO:
 			RequireOutput(r, uP1, sizeof(SYSDESKTOPINFO));
 			uResult = Desktops::GetInfo((SYSDESKTOPINFO *)uP1);

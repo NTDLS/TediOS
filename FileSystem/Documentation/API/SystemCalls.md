@@ -246,6 +246,17 @@ Bytes that this process writes and another one reads with `SYS_PIPE_GETINPUT`, b
 | 149 | `SYS_CLIPBOARD_SET` | `(const void *pText, uint uBytes)` -> bool. One text for all processes. 0 bytes make it empty. At most `CLIPBOARD_MAX_SIZE`. |
 | 150 | `SYS_CLIPBOARD_GET` | `(void *pOut, uint uBytes)` -> how many bytes it has, also if they did not fit. |
 
+### Remote screen
+
+See [Remote screen](RemoteScreen.md).
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 152 | `SYS_REMOTE_START` | `()` -> bool, false if another process does this. |
+| 153 | `SYS_REMOTE_STOP` | `()` |
+| 154 | `SYS_REMOTE_READ` | `(SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText)` -> bool. `pPixels` has `uWidth * uHeight` of them, and `pText` `SCREEN_TEXT_BYTES`. |
+| 155 | `SYS_REMOTE_INPUT` | `(const SCREENINPUT *pIn, bool bForce)` -> bool, false if there is no room for more keys, but not with `bForce`. |
+
 ### Libraries
 
 | Number | Call | Parameters, result and notes |

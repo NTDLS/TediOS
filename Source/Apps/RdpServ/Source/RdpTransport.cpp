@@ -220,7 +220,7 @@ bool RdpTransport::Send(const RdpWriter *pPacket)
 	{
 		return this->Fail("A message was too long.");
 	}
-	return this->Connection.Send(pPacket->Data(), pPacket->Length()) != NET_ERROR || this->Fail(this->Connection.ErrorText());
+	return this->Connection.Send(pPacket->Data(), pPacket->Length()) != NET_ERROR; //If not, the client has gone. That is no error.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

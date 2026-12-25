@@ -15,6 +15,7 @@
 
 #define ACCEPT_WAIT			500		//Milliseconds: how soon sessions that ended are freed.
 #define GOODBYE_TIME		500
+#define DESKTOP_APPLICATION	"desktop"
 #define FALLBACK_FONT		"DejaVu Sans Mono"
 #define LARGE_FONT_SIZE		18
 
@@ -29,6 +30,7 @@ RdpServer::RdpServer(const RdpSettings *pNewSettings, const TlsCertificate *pNew
 	memset(this->pSessions, 0, sizeof(this->pSessions));
 	memset(&this->ActiveLock, 0, sizeof(this->ActiveLock));
 	this->pActive = NULL;
+	this->uDesktopId = 0;
 	this->bStopping = false;
 	this->pLog = new ServiceLog(RDP_NAME, pNewSettings->bLogFile);
 	this->pPassword = new ServicePassword(RDP_NAME);
@@ -75,20 +77,63 @@ void RdpServer::Log(const char *sText)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void RdpServer::LoggedIn(RdpSession *pSession)
+//If none is running, and the settings do not say otherwise. It stays when the client is gone.
+void RdpServer::StartDesktop(void)
+{
+	char sPath[APPLICATION_MAX_PATH];
+	if(!this->pSettings->bStartDesktop || Desktop::IsRunning()
+		|| (this->uDesktopId && WaitProcess(this->uDesktopId, 0, NULL) == PROCESS_RUNNING))
+	{
+		return;
+	}
+	const uint uResult = FindApplication(DESKTOP_APPLICATION, sPath) ? StartApplication(sPath, "", &this->uDesktopId) : PROCESS_FILE_ERROR;
+	if(uResult != PROCESS_EXITED)
+	{
+		this->uDesktopId = 0;
+		char sText[128];
+		snprintf(sText, sizeof(sText), "The desktop %s.", StartErrorText(uResult));
+		this->Log(sText);
+		return;
+	}
+	ShowProcess(this->uDesktopId); //It can only become a desktop in front.
+}
+
+bool RdpServer::LoggedIn(RdpSession *pSession)
 {
 	MutexGuard Guard(&this->ActiveLock);
+	if(!RemoteScreen::Start())
+	{
+		return false;
+	}
+	this->StartDesktop();
 	if(this->pActive)
 	{
 		this->pActive->Replace();
 	}
 	this->pActive = pSession;
+	return true;
+}
+
+bool RdpServer::ReadScreen(const RdpSession *pSession, SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText)
+{
+	MutexGuard Guard(&this->ActiveLock);
+	return this->pActive == pSession && RemoteScreen::Read(pOut, pPixels, uWidth, uHeight, pText);
+}
+
+bool RdpServer::SendInput(const RdpSession *pSession, const SCREENINPUT *pIn, bool bForce)
+{
+	MutexGuard Guard(&this->ActiveLock);
+	return this->pActive == pSession && RemoteScreen::Send(pIn, bForce);
 }
 
 void RdpServer::LoggedOut(RdpSession *pSession)
 {
 	MutexGuard Guard(&this->ActiveLock);
-	this->pActive = (this->pActive == pSession) ? NULL : this->pActive;
+	if(this->pActive == pSession)
+	{
+		this->pActive = NULL;
+		RemoteScreen::Stop();
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

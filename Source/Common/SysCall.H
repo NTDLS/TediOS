@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			50
+#define SYSCALL_VERSION			51
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -323,7 +323,14 @@ enum SYSCALLNUMBER {
 	SYS_CLIPBOARD_GET,			//(void *pOut, uint uBytes) -> how many bytes it has, also if they did not fit.
 
 	//Desktop:
-	SYS_DESKTOP_PREFERENCES		//() -> bool, false if this process is on no desktop. Each process with a window on it gets a WINDOWEVENT_PREFERENCES.
+	SYS_DESKTOP_PREFERENCES,	//() -> bool, false if this process is on no desktop. Each process with a window on it gets a WINDOWEVENT_PREFERENCES.
+
+	//The screen for somebody at another system, see API/RemoteScreen.h:
+	SYS_REMOTE_START,			//() -> bool, false if another process does this.
+	SYS_REMOTE_STOP,			//()
+	SYS_REMOTE_READ,			//(SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText) -> bool. pPixels has uWidth * uHeight of
+								//	them, and pText SCREEN_TEXT_BYTES.
+	SYS_REMOTE_INPUT			//(const SCREENINPUT *pIn, bool bForce) -> bool, false if there is no room for more keys, but not with bForce.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -722,6 +729,44 @@ typedef struct _tag_Window_Event {
 	int iScreenY;
 	KEYPRESS Key;
 } WINDOWEVENT, *LPWINDOWEVENT;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//The screen for another system:
+
+#define SCREEN_MAX_SIZE			4096	//Width and height, in pixels.
+#define SCREEN_TILE_WIDTH		64
+#define SCREEN_TILE_HEIGHT		60
+#define SCREEN_TILE_WORDS		138		//A bit for each tile of the largest screen: 64 * 69.
+#define SCREEN_TEXT_BYTES		(CONSOLE_MAX_CELLS * sizeof(ushort))
+#define SCREEN_NO_CURSOR		0xFFFFFFFFu
+
+typedef struct _tag_Sys_Screen_State {
+	uint uWidth;		//In pixels, or in characters in text mode.
+	uint uHeight;
+	bool bText;			//Text mode: pText has all characters, a line at a time. The low byte is the character, the high one its colors.
+	bool bPointer;		//The pointer of the mouse can be seen, in graphics mode. It is not in the pixels.
+	uint uCursor;		//In text mode: the character with the cursor, or SCREEN_NO_CURSOR.
+	uint uTiles[SCREEN_TILE_WORDS];	//In graphics mode: a bit for each tile that has changed, bit (n % 32) of uTiles[n / 32]. A row at a time, from the
+									//	top left. The last ones of a row and a column can be smaller.
+} SYSSCREENSTATE, *LPSYSSCREENSTATE;
+
+#define SCREENINPUT_KEY			1	//uKey is a KEY_*, also Shift and the others, and bDown. When it repeats, it is down again.
+#define SCREENINPUT_CHARACTER	2	//uKey is a character that was typed without a key.
+#define SCREENINPUT_MOUSE		3	//iX, iY, uButtons and iWheel.
+#define SCREENINPUT_LOCKS		4	//uKey is SCREENLOCK_* of the locks that are on. All keys are released.
+
+#define SCREENLOCK_NUM			0x0001
+#define SCREENLOCK_CAPS			0x0002
+
+typedef struct _tag_Screen_Input {
+	uint uType;			//SCREENINPUT_*
+	uint uKey;
+	bool bDown;
+	int iX;				//In pixels of the screen.
+	int iY;
+	uint uButtons;		//MOUSEBUTTON_* that are down now.
+	int iWheel;			//Steps, down is positive.
+} SCREENINPUT, *LPSCREENINPUT;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Time:

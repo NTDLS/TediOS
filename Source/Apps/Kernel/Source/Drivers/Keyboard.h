@@ -48,6 +48,7 @@ public:
 	void ClearKeys(void);
 
 	bool HasKey(void) { return this->iCurrentChars > 0; }
+	bool HasRoom(void) { return this->iCurrentChars < SOFT_BUFFER_SIZE; }	//The next key does not push the oldest one out.
 	bool CanGetKey(void);			//GetLastKey() would return one: also on a hosted console, see Consoles.h.
 
 	bool KillCommand(void);			//CTRL+C has been pressed on the console of the current process.
@@ -66,6 +67,7 @@ public:
 	void HandleScanCode(byte uScanCode); //Called by the interrupt, for every byte from the keyboard. With gInputLock.
 	void HandleKeyChange(ushort uKey, bool bDown);	//The same for a keyboard that sends keys, also when one repeats. With gInputLock.
 	void HandleCharacter(uchar cCharacter);			//For text that arrives without keys: as if someone typed it. With gInputLock.
+	void SetLocks(bool bNum, bool bCaps);			//Num Lock and Caps Lock, as another system has them. With gInputLock.
 	bool TakeDump(void);				//Was Scroll Lock pressed since the last time? With gInputLock.
 
 private:

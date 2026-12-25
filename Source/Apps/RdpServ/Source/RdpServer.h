@@ -31,22 +31,26 @@ public:
 	//For the sessions:
 	const RdpSettings *Settings(void) const { return this->pSettings; }
 	const TlsCertificate *Certificate(void) const { return this->pCertificate; }
-	const Preferences *Prefs(void) const { return &this->UserPrefs; }
 	const Font *TextFont(void) const { return this->pFont; }
 	const Font *LargeFont(void) const { return this->pLargeFont; }
 	ServicePassword *Password(void) { return this->pPassword; }
 	bool Stopping(void) const { return this->bStopping; }
 	void Log(const char *sText);
-	void LoggedIn(RdpSession *pSession);	//The one that was logged in ends.
+	bool LoggedIn(RdpSession *pSession);	//The one that was logged in ends. False if the screen is not available.
+	//The screen of the system, for the one that is logged in. See RemoteScreen.h.
+	bool ReadScreen(const RdpSession *pSession, SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText);
+	bool SendInput(const RdpSession *pSession, const SCREENINPUT *pIn, bool bForce);
 	void LoggedOut(RdpSession *pSession);	//Also if it never was.
 
 private:
 	void Reap(void);		//Frees the sessions that ended, and ends those that are stuck.
 	void EndAll(void);
+	void StartDesktop(void);
+	uint uDesktopId;		//The process that StartDesktop() has started. It is not a desktop at once.
 
 	const RdpSettings *pSettings;
 	const TlsCertificate *pCertificate;
-	Preferences UserPrefs;	//Read at the start: the fonts, the theme, and how the time is displayed.
+	Preferences UserPrefs;	//Read at the start: the fonts and the theme.
 	const Font *pFont;
 	const Font *pLargeFont;
 	TcpListener Listener;

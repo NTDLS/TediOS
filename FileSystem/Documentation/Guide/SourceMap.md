@@ -31,7 +31,7 @@ Tools                            The tools for Windows, in C#
 | `VirtualBox` | The [mouse integration](../Kernel/VirtualBox.md) of VirtualBox |
 | `Network` | Network cards and TCP/IP |
 | `USB` | [USB](../Kernel/USB.md): controllers, hubs, keyboards, mice and disks |
-| `Desktop` | Desktops: the windows of several applications on one screen |
+| `Desktop` | Desktops: the windows of several applications on one screen. `RemoteScreen`: the screen for `rdpserv` |
 
 See [Kernel](../Kernel/README.md).
 

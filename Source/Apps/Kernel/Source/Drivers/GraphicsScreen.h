@@ -53,6 +53,7 @@ public:
 	uint ScreenBytes(void);
 	void SaveScreen(byte *pOut);
 	void RestoreScreen(const byte *pIn);
+	void ReadPixels(uint *pOut);	//The whole screen as 0x00RRGGBB, without a pointer on it. Slow.
 	void Changed(uint uX, uint uY, uint uWidth, uint uHeight);	//Something was drawn there, for Hyper-V.
 	bool IsPointerShown(void) { return this->bPointerVisible; }
 
@@ -79,6 +80,7 @@ private:
 	bool bModesKnown;
 
 	uint GetPixelValue(uint uColor);				//Translates 0x00RRGGBB to what the card wants.
+	uint GetColor(uint uValue);						//And back.
 	void DrawPointer(void);
 	void ErasePointer(void);
 	bool IsUnderPointer(const GRAPHICSIMAGE *pImage);

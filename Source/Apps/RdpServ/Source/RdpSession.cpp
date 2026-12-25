@@ -17,7 +17,9 @@
 
 #define MAX_PASSWORDS		6		//Wrong ones, then the connection ends.
 #define POLL_TIME			50		//Milliseconds
-#define CLOCK_TIME			1000
+#define SCREEN_TIME			10		//The same, while somebody is logged in: how old the picture can be.
+#define INPUT_TIME			500		//That nobody takes the keys, until they push others out.
+#define SEND_AT_ONCE		(512 * 1024)	//Bytes of the picture, then the keys and the mouse get their turn.
 #define STUCK_TIME			5000
 #define PICTURE_BUFFER		65536
 #define TILE_ROOM			(TILE_WIDTH * TILE_HEIGHT * 4 + 128)	//The largest packet with a tile.
@@ -32,11 +34,13 @@
 #define SHARE_CONFIRM		3
 #define SHARE_DATA			7
 #define SHARE_DATA_TYPE		0x17
+#define SHARE_DEACTIVATE	0x16
 
 //"Share Data"
 #define DATA_UPDATE			2
 #define DATA_CONTROL		20
 #define DATA_SYNCHRONIZE	31
+#define DATA_POINTER		27
 #define DATA_INPUT			28
 #define DATA_REFRESH		33
 #define DATA_SUPPRESS		35
@@ -49,6 +53,10 @@
 #define CONTROL_COOPERATE	4
 
 #define UPDATE_BITMAP		1
+#define UPDATE_NO_POINTER	5
+#define UPDATE_POINTER		6
+#define POINTER_SYSTEM		1
+#define POINTER_DEFAULT		0x7F00
 #define CAPABILITY_GENERAL	1
 #define GENERAL_FAST		0x0001
 
@@ -70,7 +78,13 @@ RdpSession::RdpSession(void)
 	this->pLargeFont = NULL;
 	this->pPacket = (byte *)malloc(PICTURE_BUFFER);
 	this->bFastPicture = false;
+	this->pText = (ushort *)malloc(SCREEN_TEXT_BYTES);
+	this->bTextMode = false;
 	this->bReady = false;
+	this->bPointer = true;
+	this->bMore = false;
+	this->bPending = false;
+	this->uPendingSince = 0;
 	this->bHidden = false;
 	this->bLoggedIn = false;
 	this->uWrong = 0;
@@ -85,6 +99,7 @@ RdpSession::~RdpSession(void)
 {
 	WipeBytes(&this->Client, sizeof(this->Client));
 	free(this->pPacket);
+	free(this->pText);
 }
 
 void RdpSession::Replace(void)
@@ -143,7 +158,7 @@ void RdpSession::Run(void)
 	this->pFont = this->pServer->TextFont();
 	this->pLargeFont = this->pServer->LargeFont();
 	const uint uTime = this->pServer->Settings()->uLoginTime;
-	if(!this->pPacket || !this->Transport.Open(this->pServer->Certificate(), uTime)
+	if(!this->pPacket || !this->pText || !this->Transport.Open(this->pServer->Certificate(), uTime)
 		|| !RdpHandshake::Run(&this->Transport, &this->Client, uTime, &sWhy)
 		|| !this->Picture.Create(this->Client.uWidth, this->Client.uHeight)
 		|| !RdpHandshake::SendCapabilities(&this->Transport, &this->Client))
@@ -163,7 +178,6 @@ void RdpSession::Run(void)
 void RdpSession::Serve(void)
 {
 	const uint uServed = GetTickCount();
-	uint uClock = uServed;
 	for(;;)
 	{
 		if(this->pServer->Stopping() || this->uReplaced)
@@ -181,7 +195,7 @@ void RdpSession::Serve(void)
 		//Everything that has come, and only then the picture: a mouse that moves sends more than there could be pictures.
 		RdpReader Reader;
 		byte uFirst;
-		uint uKind = this->Transport.Receive(&Reader, &uFirst, POLL_TIME);
+		uint uKind = this->Transport.Receive(&Reader, &uFirst, this->bMore ? 0 : this->bLoggedIn ? SCREEN_TIME : POLL_TIME);
 		for(uint uPacket = 0; uKind != RDP_NOTHING && uPacket < INPUT_EVENTS; uPacket++)
 		{
 			if(uKind == RDP_CLOSED || !this->HandlePacket(uKind, &Reader, uFirst))
@@ -190,21 +204,30 @@ void RdpSession::Serve(void)
 			}
 			uKind = this->Transport.Receive(&Reader, &uFirst, 0);
 		}
+		if(this->bLoggedIn)
+		{
+			this->SendInput();
+		}
 		if(!this->bReady)
 		{
 			continue;
 		}
-		if(!this->HandleInput())
+		if(!this->bLoggedIn && !this->HandleInput())
 		{
 			this->Goodbye(REASON_DENIED);
 			return;
 		}
-		if(this->bLoggedIn && GetTickCount() - uClock >= CLOCK_TIME)
+		if(this->bLoggedIn && !this->UpdateScreen())
 		{
-			uClock = GetTickCount();
-			this->Test.DrawState(&this->Picture, this->pFont, this->pServer->Prefs());
+			if(this->uReplaced)
+			{
+				continue; //Another client has it now.
+			}
+			this->Log("the screen can not be read any more");
+			this->Goodbye(REASON_STOPPED);
+			return;
 		}
-		if(!this->SendPicture())
+		if(this->bReady && !this->SendPicture(false))
 		{
 			return;
 		}
@@ -217,7 +240,7 @@ bool RdpSession::HandlePacket(uint uKind, RdpReader *pIn, byte uFirst)
 {
 	if(uKind == RDP_FAST_PACKET)
 	{
-		if(this->bReady)
+		if(this->bReady || this->bLoggedIn)
 		{
 			this->Input.ReadFast(pIn, uFirst);
 		}
@@ -308,7 +331,7 @@ bool RdpSession::HandleData(RdpReader *pIn)
 			Writer.Word(4);
 			return this->SendShare(&Writer) && this->FinishStart();
 		case DATA_INPUT:
-			if(this->bReady)
+			if(this->bReady || this->bLoggedIn)
 			{
 				this->Input.ReadNormal(pIn);
 			}
@@ -332,7 +355,7 @@ bool RdpSession::HandleData(RdpReader *pIn)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The client is ready for the picture. If it has sent a password, that is tried first.
+//The client is ready for the picture. If it has sent a password, that is tried first. Also after a change of the size.
 bool RdpSession::FinishStart(void)
 {
 	if(this->bReady)
@@ -340,6 +363,11 @@ bool RdpSession::FinishStart(void)
 		return true;
 	}
 	this->bReady = true;
+	if(this->bLoggedIn)
+	{
+		this->Picture.AllChanged();
+		return true;
+	}
 	const bool bGood = this->Client.bPassword && this->TryPassword(this->Client.sPassword);
 	WipeBytes(this->Client.sPassword, sizeof(this->Client.sPassword));
 	if(!bGood)
@@ -364,11 +392,15 @@ bool RdpSession::TryPassword(const char *sPassword)
 		this->Login.SetMessage("That password is wrong.", true);
 		return false;
 	}
+	if(!this->pServer->LoggedIn(this))
+	{
+		this->Log("can not see the screen: another application has it");
+		this->Login.SetMessage("Another application has the screen.", true);
+		return false;
+	}
 	this->bLoggedIn = true;
+	this->Input.RepeatLocks();
 	this->Log("logged in");
-	this->pServer->LoggedIn(this);
-	this->Test.Draw(&this->Picture, this->pFont, this->pLargeFont, &this->Client);
-	this->Test.DrawState(&this->Picture, this->pFont, this->pServer->Prefs());
 	return true;
 }
 
@@ -377,18 +409,14 @@ bool RdpSession::HandleInput(void)
 {
 	INPUTEVENT Event;
 	bool bAny = false;
-	while(this->Input.Next(&Event))
+	while(!this->bLoggedIn && this->Input.Next(&Event))
 	{
 		bAny = true;
-		if(this->bLoggedIn)
-		{
-			this->Test.Handle(&Event, &this->Picture);
-		}
-		else if(this->Login.Handle(&Event, &this->Picture))
+		if(this->Login.Handle(&Event, &this->Picture))
 		{
 			this->Login.SetMessage("One moment...", false); //Checking takes a while, on purpose.
 			this->DrawLogin();
-			if(!this->SendPicture())
+			if(!this->SendPicture(true))
 			{
 				return false;
 			}
@@ -399,15 +427,108 @@ bool RdpSession::HandleInput(void)
 			}
 		}
 	}
-	if(bAny && this->bLoggedIn)
-	{
-		this->Test.DrawState(&this->Picture, this->pFont, this->pServer->Prefs());
-	}
-	else if(bAny)
+	if(bAny && !this->bLoggedIn)
 	{
 		this->DrawLogin();
 	}
 	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Gives the keys and the mouse to the system. What it has no room for stays until the next time.
+void RdpSession::SendInput(void)
+{
+	for(;;)
+	{
+		if(!this->bPending)
+		{
+			if(!this->Input.Next(&this->Pending))
+			{
+				return;
+			}
+			this->bPending = true;
+			this->uPendingSince = GetTickCount();
+		}
+		if(!this->pServer->SendInput(this, &this->Pending.Input, GetTickCount() - this->uPendingSince >= INPUT_TIME))
+		{
+			return;
+		}
+		this->bPending = false;
+	}
+}
+
+//What the screen of the system displays now. False if it is not for this client any more.
+bool RdpSession::UpdateScreen(void)
+{
+	SYSSCREENSTATE State;
+	if(!this->pServer->ReadScreen(this, &State, this->Picture.Pixels(), this->Picture.Width(), this->Picture.Height(), this->pText))
+	{
+		return false;
+	}
+	const uint uWidth = State.bText ? State.uWidth * TEXT_CELL_WIDTH : State.uWidth;
+	const uint uHeight = State.bText ? State.uHeight * TEXT_CELL_HEIGHT : State.uHeight;
+	const bool bSameSize = uWidth == (uint)this->Picture.Width() && uHeight == (uint)this->Picture.Height();
+	if(!bSameSize || State.bText != this->bTextMode)
+	{
+		this->bTextMode = State.bText;
+		this->Text.Reset();
+	}
+	if(!bSameSize)
+	{
+		return this->Resize(uWidth, uHeight); //The picture comes when the client has agreed.
+	}
+	if(State.bText)
+	{
+		this->Text.Draw(&this->Picture, &State, this->pText);
+	}
+	else{
+		this->Picture.TilesChanged(State.uTiles);
+	}
+	const bool bShow = State.bText || State.bPointer;
+	return bShow == this->bPointer || this->SendPointer(bShow);
+}
+
+//RDP starts again for this, without a new connection: the client answers like the first time, until FinishStart().
+bool RdpSession::Resize(uint uWidth, uint uHeight)
+{
+	byte Message[64];
+	RdpWriter Writer(Message, sizeof(Message));
+	RdpTransport::BeginData(&Writer, RDP_CHANNEL);
+	Writer.Word(13);				//The length: "Deactivate All"
+	Writer.Word(SHARE_DEACTIVATE);
+	Writer.Word(RDP_SERVER_USER);
+	Writer.Dword(RDP_SHARE);
+	Writer.Word(1);
+	Writer.Byte(0);
+	RdpTransport::EndData(&Writer);
+	this->bReady = false;
+	this->bPointer = true;
+	this->bMore = false;
+	this->Client.uWidth = uWidth;
+	this->Client.uHeight = uHeight;
+	return this->Picture.Create(uWidth, uHeight) && this->Transport.Send(&Writer) && RdpHandshake::SendCapabilities(&this->Transport, &this->Client);
+}
+
+//The pointer of the client: its own one, or none for a game that hides it.
+bool RdpSession::SendPointer(bool bShow)
+{
+	byte Message[64];
+	RdpWriter Writer(Message, sizeof(Message));
+	this->bPointer = bShow;
+	if(this->bFastPicture)
+	{
+		Writer.Byte(0);
+		Writer.Byte(5);				//The length.
+		Writer.Byte(bShow ? UPDATE_POINTER : UPDATE_NO_POINTER);
+		Writer.Word(0);
+		return this->Transport.Send(&Writer);
+	}
+	this->BeginShare(&Writer, DATA_POINTER);
+	Writer.Word(POINTER_SYSTEM);
+	Writer.Word(0);
+	Writer.Dword(bShow ? POINTER_DEFAULT : 0);
+	return this->SendShare(&Writer);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -501,10 +622,12 @@ static void WriteTile(RdpWriter *pWriter, const Surface *pSurface, int iX, int i
 	}
 }
 
-//The tiles that have changed, several packets at once.
-bool RdpSession::SendPicture(void)
+//The tiles that have changed, several packets at once. Not too many of them, so that keys and the mouse do not wait, but for bAll.
+bool RdpSession::SendPicture(bool bAll)
 {
 	int iX, iY;
+	uint uSent = 0;
+	this->bMore = false;
 	if(this->bHidden)
 	{
 		return true;
@@ -512,6 +635,7 @@ bool RdpSession::SendPicture(void)
 	RdpWriter Writer(this->pPacket, PICTURE_BUFFER);
 	while(this->Picture.NextTile(&iX, &iY))
 	{
+		uSent += TILE_WIDTH * TILE_HEIGHT * this->Client.uBits / 8;
 		if(!this->bFastPicture)
 		{
 			RdpWriter Slow(this->pPacket, PICTURE_BUFFER);
@@ -520,6 +644,11 @@ bool RdpSession::SendPicture(void)
 			if(!this->SendShare(&Slow))
 			{
 				return false;
+			}
+			if(!bAll && uSent >= SEND_AT_ONCE)
+			{
+				this->bMore = true;
+				break;
 			}
 			continue;
 		}
@@ -540,6 +669,11 @@ bool RdpSession::SendPicture(void)
 				return false;
 			}
 			Writer = RdpWriter(this->pPacket, PICTURE_BUFFER);
+		}
+		if(!bAll && uSent >= SEND_AT_ONCE)
+		{
+			this->bMore = true;
+			break;
 		}
 	}
 	return Writer.Length() == 0 || this->Transport.Send(&Writer);

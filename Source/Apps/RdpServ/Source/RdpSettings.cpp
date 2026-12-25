@@ -25,6 +25,7 @@ RdpSettings::RdpSettings(void)
 {
 	this->uPort = RDP_DEFAULT_PORT;
 	this->uLoginTime = RDP_DEFAULT_LOGIN * 1000;
+	this->bStartDesktop = true;
 	this->bLog = true;
 	this->bLogFile = true;
 }
@@ -48,6 +49,7 @@ bool RdpSettings::Load(void)
 	}
 	this->uPort = iPort;
 	this->uLoginTime = iLogin * 1000;
+	this->bStartDesktop = Data.GetBool("startDesktop", true);
 	this->bLog = Data.GetBool("log", true);
 	this->bLogFile = Data.GetBool("logFile", true);
 	return true;

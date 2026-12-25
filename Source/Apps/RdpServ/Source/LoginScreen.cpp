@@ -92,13 +92,17 @@ void LoginScreen::Draw(Surface *pSurface, const Font *pFont, const Font *pLargeF
 
 bool LoginScreen::Handle(const INPUTEVENT *pEvent, const Surface *pSurface)
 {
-	if(pEvent->uType == INPUT_MOUSE)
+	if(pEvent->Input.uType == SCREENINPUT_MOUSE)
 	{
 		int iX, iY;
 		this->Place(pSurface, &iX, &iY);
-		const int iInX = pEvent->iX - (iX + PANEL_WIDTH - PANEL_MARGIN - BUTTON_WIDTH);
-		const int iInY = pEvent->iY - (iY + PANEL_HEIGHT - PANEL_MARGIN - BUTTON_HEIGHT);
-		return pEvent->bLeft && this->uLength > 0 && iInX >= 0 && iInY >= 0 && iInX < BUTTON_WIDTH && iInY < BUTTON_HEIGHT;
+		const int iInX = pEvent->Input.iX - (iX + PANEL_WIDTH - PANEL_MARGIN - BUTTON_WIDTH);
+		const int iInY = pEvent->Input.iY - (iY + PANEL_HEIGHT - PANEL_MARGIN - BUTTON_HEIGHT);
+		return pEvent->bClick && this->uLength > 0 && iInX >= 0 && iInY >= 0 && iInX < BUTTON_WIDTH && iInY < BUTTON_HEIGHT;
+	}
+	if(!pEvent->cCharacter)
+	{
+		return false;
 	}
 	if(pEvent->cCharacter == '\r')
 	{
