@@ -152,7 +152,7 @@ static bool Has(const char *sText, const char *sFind)
 	return false;
 }
 
-//gcc says "In file included from Main.cpp:3," and the linker "C:\Apps\LD.BXE: Main.cpp:12: undefined ...". So the place can be the first or the
+//gcc says "In file included from Main.cpp:3," and the linker "C:\Apps\Ld.bxe: Main.cpp:12: undefined ...". So the place can be the first or the
 //	second part.
 bool OutputPane::FindPlace(const String &Line, OUTPUTPLACE *pOut)
 {

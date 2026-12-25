@@ -20,7 +20,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SHELL_NAME		"SHELL"
+#define SHELL_NAME		"Shell"
 #define SCREEN_COLUMNS	100				//Of the shell, whatever the size of the first console is.
 #define SCREEN_LINES	30
 #define WINDOW_BORDERS	60				//Pixels, more than the title, the borders and the scroll bar need.

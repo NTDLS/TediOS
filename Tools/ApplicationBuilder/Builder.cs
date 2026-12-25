@@ -102,7 +102,7 @@ namespace ApplicationBuilder
             Directory.CreateDirectory(_versionsDirectory);
             if (all)
             {
-                foreach (string file in Directory.GetFiles(_appsDirectory, "*.BXE").Concat(Directory.GetFiles(_librariesDirectory, "*" + Library.Extension)))
+                foreach (string file in Directory.GetFiles(_appsDirectory, "*.bxe").Concat(Directory.GetFiles(_librariesDirectory, "*" + Library.Extension)))
                 {
                     File.Delete(file);
                 }
@@ -210,7 +210,7 @@ namespace ApplicationBuilder
 
         private string GetOutput(BuildTarget target)
         {
-            return target.IsKernel ? Path.Combine(_systemDirectory, "KERNEL.BIN") : Path.Combine(_systemDirectory, target.OutputDirectory, target.Name + ".BXE");
+            return target.IsKernel ? Path.Combine(_systemDirectory, "KERNEL.BIN") : Path.Combine(_systemDirectory, target.OutputDirectory, target.Name + ".bxe");
         }
 
         /// <summary>The same for every application, and linked first.</summary>

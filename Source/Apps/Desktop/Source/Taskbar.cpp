@@ -444,7 +444,7 @@ void Taskbar::FreeMenuEntries(void)
 	}
 }
 
-//The shortcuts and the other files of AppData\Desktop\Menu, its directories as submenus, then Run..., Preferences... and Exit.
+//The shortcuts and the other files of AppData\Desktop\Menu, its directories as submenus, then Run..., Preferences... and End Session.
 void Taskbar::BuildMenu(void)
 {
 	this->Menu.Clear();
@@ -461,7 +461,7 @@ void Taskbar::BuildMenu(void)
 	this->Menu.Add("Preferences...", this, &Taskbar::OnPreferences);
 	this->Menu.AddSeparator();
 	//this->Menu.Add("About " TOS_APP_NAME, this, &Taskbar::OnAbout);
-	this->Menu.Add("Exit", this, &Taskbar::OnExit);
+	this->Menu.Add("End Session", this, &Taskbar::OnEndSession);
 }
 
 
@@ -563,9 +563,9 @@ void Taskbar::OnAbout(Component *pSender)
 	this->bOpening = bBefore;
 }
 
-void Taskbar::OnExit(Component *pSender)
+void Taskbar::OnEndSession(Component *pSender)
 {
-	Application::Exit(); //The kernel terminates the processes on the desktop when it closes.
+	this->EndSession.Open();
 }
 
 void Taskbar::OnWindowButton(Component *pSender)

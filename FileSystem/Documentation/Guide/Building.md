@@ -34,7 +34,7 @@ That compiles the kernel and every application, and makes the images:
 | File | What it is |
 |---|---|
 | `FileSystem\KERNEL.BIN` | The kernel |
-| `FileSystem\Apps\*.BXE` | The applications |
+| `FileSystem\Apps\*.bxe` | The applications |
 | `FileSystem\boot\diskboot.bin`, `efiboot.bin` | The [boot loaders](../Kernel/Boot.md) for hard disks, for `install`: with a BIOS, and with UEFI |
 | `Images\TediOS.iso` | The boot CD |
 | `Images\TediOS.img` | The image for a USB stick, also a hard disk for a virtual machine |
@@ -89,13 +89,13 @@ Two lines:
 
 ```bat
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" Notepad Forms Imaging
 ```
 
 | Part | Meaning |
 |---|---|
 | `"%~dp0"` | The directory of the application. Always this |
-| `NOTEPAD` | The name: `FileSystem\Apps\NOTEPAD.BXE`. It must be the name of the directory |
+| `Notepad` | The name: `FileSystem\Apps\Notepad.bxe`. It must be the name of the directory, with the same capitals |
 | `Forms Imaging` | The libraries that it uses: directories of `Source\Common`, at most seven |
 
 | To use | Add | Page |
@@ -138,7 +138,7 @@ command that made it. It is compiled again when one of them has changed.
 Every directory of `Source\Common` with sources is a library, and the build always makes all of them. Which library uses which comes from what
 their objects need and have, so they are linked in the right order. Two libraries that use each other are an error.
 
-Applications and libraries are linked with `Source\Common\Application\link.ld`. The linker writes the finished ELF file, `.BXE` or `.BXL`: see
+Applications and libraries are linked with `Source\Common\Application\link.ld`. The linker writes the finished ELF file, `.bxe` or `.BXL`: see
 [Libraries](../Kernel/Libraries.md) for what is in it. An application starts with the code in `Source\Common\Application\Start.asm`, which calls
 `ApplicationMain()`.
 
@@ -208,8 +208,8 @@ The files are the same as those of the PC, byte for byte, with these exceptions:
 
 | File | Difference |
 |---|---|
-| `NEWLIB.BXL`, `CLIBTEST.BXE` | The compiler in TediOS knows that all functions of C99 are there. It uses an instruction for `lrintl()` and `llrintl()`, and calculates `cargl()` of a constant itself. The results are the same |
-| These, `GCC.BXE` and `G++.BXE` | They have no debug information of `libgcc.a`, because the one in `\Development\Libraries` has none |
+| `NEWLIB.BXL`, `CLibTest.bxe` | The compiler in TediOS knows that all functions of C99 are there. It uses an instruction for `lrintl()` and `llrintl()`, and calculates `cargl()` of a constant itself. The results are the same |
+| These, `Gcc.bxe` and `G++.bxe` | They have no debug information of `libgcc.a`, because the one in `\Development\Libraries` has none |
 
 The tools for Windows are in C#, so `Tools` and the batch files that start an emulator are only for Windows. `Source\Apps\ApplicationBuilder` and `Source\Apps\ImageBuilder`
 are the same two tools for TediOS, in C++. **A change of one belongs in the other too.**

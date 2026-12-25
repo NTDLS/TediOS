@@ -1,9 +1,9 @@
 @ECHO OFF
 REM Builds one application, called by the Build.bat of each application:
-REM   BuildApplication.bat <directory of the application> <name of the application> [directories in Common that it also uses, at most 7]
+REM   BuildApplication.bat <directory of the application> <name of the application, like Notepad for Notepad.bxe> [directories in Common that it also uses, at most 7]
 REM The application goes to FileSystem\Apps, which has the place that it gets on the disks of TediOS.
 REM Like "Forms" for the applications with forms, or "UI" for the older graphical applications. All applications get the application library
-REM and "Common". KERNEL is the kernel. Tools\ApplicationBuilder does the work, and only compiles what has changed.
+REM and "Common". Kernel is the kernel. Tools\ApplicationBuilder does the work, and only compiles what has changed.
 REM When Build.bat in the root builds everything, BUILD_LIST is the file that it collects the applications in.
 IF DEFINED BUILD_LIST (
 	ECHO "%~1" %2 %3 %4 %5 %6 %7 %8 %9>>"%BUILD_LIST%"

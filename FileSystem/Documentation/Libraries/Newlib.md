@@ -26,7 +26,7 @@ int main(int argc, char **argv)
 Its `Build.bat` names the library:
 
 ```bat
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Newlib
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MyApp Newlib
 ```
 
 `clibtest` tests it, see [Source\Apps\CLibTest](../Guide/Applications.md). In TediOS, [`tcc`](TinyCC.md) and [`gcc`](GCC.md) compile for it: its headers are in `\Development\Includes`.

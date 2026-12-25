@@ -1,2 +1,2 @@
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" CHESS Forms Imaging Game
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" Chess Forms Imaging Game

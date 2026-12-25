@@ -16,6 +16,7 @@
 
 #include "BatchFile.h"
 #include "Command.h"
+#include "Completion.h"
 #include "FileCommands.h"
 
 //What runs after a command.
@@ -33,6 +34,7 @@ public:
 	int Run(void);
 
 	static bool IsShellCommand(const char *sCommand);	//Does the shell know it itself, or would it be an application?
+	static const char *CommandName(uint uIndex);		//Of everything that the shell knows itself, NULL after the last one.
 	//The batch file in the first word of a command, also without its extension. psArguments becomes what follows, it can be NULL.
 	static bool FindBatchFile(const char *sCommand, char *sPath, const char **psArguments);
 
@@ -73,6 +75,7 @@ private:
 	char *ReadForSet(const char *sName, bool bCommand);
 
 	FileCommands Files;
+	Completion Completer;				//For Tab.
 	bool bRaw;							//Started by a Pipeline.
 	bool bEcho;							//A batch file displays its commands.
 	bool bStartup;						//The startup file runs.

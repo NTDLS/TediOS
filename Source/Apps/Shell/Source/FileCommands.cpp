@@ -228,6 +228,11 @@ static const FILECOMMAND *FindCommand(const char *sCommand)
 	return NULL;
 }
 
+const char *FileCommands::CommandName(uint uIndex)
+{
+	return (uIndex < sizeof(gFileCommands) / sizeof(gFileCommands[0])) ? gFileCommands[uIndex].sName : NULL;
+}
+
 bool FileCommands::IsCommand(const char *sCommand)
 {
 	return FindCommand(sCommand) != NULL;
@@ -609,8 +614,8 @@ void FileCommands::ChangeDirectory(void)
 		this->Fail("That is not a directory: ", sPath);
 	}
 	else{
-		strcpy(this->sDirectory, sPath);
-		SetCurrentDirectory(this->sDirectory); //Applications start in it.
+		SetCurrentDirectory(sPath); //Applications start in it.
+		this->RefreshDirectory();
 	}
 }
 

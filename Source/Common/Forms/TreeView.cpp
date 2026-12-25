@@ -59,16 +59,29 @@ TreeNode::~TreeNode(void)
 
 TreeNode *TreeNode::Add(const char *sText, void *pTag, uint uIcon)
 {
+	return this->Insert(NULL, sText, pTag, uIcon);
+}
+
+TreeNode *TreeNode::Insert(TreeNode *pBefore, const char *sText, void *pTag, uint uIcon)
+{
+	pBefore = (pBefore && pBefore->pParent == this) ? pBefore : NULL;
 	TreeNode *pChild = new TreeNode(this->pTree, this, sText, pTag, uIcon);
-	pChild->pPrevious = this->pLastChild;
-	if(this->pLastChild)
+	pChild->pNext = pBefore;
+	pChild->pPrevious = pBefore ? pBefore->pPrevious : this->pLastChild;
+	if(pChild->pPrevious)
 	{
-		this->pLastChild->pNext = pChild;
+		pChild->pPrevious->pNext = pChild;
 	}
 	else{
 		this->pFirstChild = pChild;
 	}
-	this->pLastChild = pChild;
+	if(pBefore)
+	{
+		pBefore->pPrevious = pChild;
+	}
+	else{
+		this->pLastChild = pChild;
+	}
 	if(this->bExpanded)
 	{
 		this->pTree->Changed();
@@ -262,6 +275,19 @@ TreeView::~TreeView(void)
 TreeNode *TreeView::Add(const char *sText, void *pTag, uint uIcon)
 {
 	return this->Root.Add(sText, pTag, uIcon);
+}
+
+TreeNode *TreeView::Insert(TreeNode *pBefore, const char *sText, void *pTag, uint uIcon)
+{
+	return this->Root.Insert(pBefore, sText, pTag, uIcon);
+}
+
+void TreeView::Remove(TreeNode *pNode)
+{
+	if(pNode && pNode->pParent)
+	{
+		pNode->pParent->Remove(pNode);
+	}
 }
 
 void TreeView::Clear(void)

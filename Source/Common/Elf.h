@@ -3,7 +3,7 @@
 #define _ELF_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The files of applications (.BXE) and libraries (.BXL) are ordinary 64-bit ELF files for x86-64. This has the parts of that format that TediOS
+    The files of applications (.bxe) and libraries (.BXL) are ordinary 64-bit ELF files for x86-64. This has the parts of that format that TediOS
         uses. The linker makes the files, with Source/Common/Application/link.ld, and Core/ElfImage.cpp of the kernel loads them.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

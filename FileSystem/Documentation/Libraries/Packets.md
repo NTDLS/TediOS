@@ -4,7 +4,7 @@
 begins. It is opt-in: an application names it in its `Build.bat`, and `SHA1` too if it checks passwords:
 
 ```
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" FILESERV Packets SHA1
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" FileServ Packets SHA1
 ```
 
 and includes `../../../Common/Packets/Packets.h`. FILESERV is the application that uses it, see

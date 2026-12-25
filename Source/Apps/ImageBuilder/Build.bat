@@ -1,2 +1,2 @@
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" IMAGEBUILDER SHA1
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" ImageBuilder SHA1

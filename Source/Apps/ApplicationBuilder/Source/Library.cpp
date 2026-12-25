@@ -34,10 +34,7 @@ BuildTarget::BuildTarget(const String &Line)
 			{
 				if(this->Name.IsEmpty())
 				{
-					for(const char *sName = Word.Text(); *sName; sName++)
-					{
-						this->Name += ToUpper(*sName);
-					}
+					this->Name = Word;
 				}
 				else{
 					this->Libraries.Add(Word);

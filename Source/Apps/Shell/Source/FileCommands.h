@@ -29,6 +29,7 @@ public:
 	void PrintPrompt(void);
 	void RefreshDirectory(void);				//Something else has changed the current directory.
 	static bool IsCommand(const char *sCommand);	//Would Execute() know it?
+	static const char *CommandName(uint uIndex);	//Of each command, NULL after the last one.
 	bool Execute(const char *sCommand);			//False if it is not one of the commands here.
 	bool Failed(void) const { return this->bFailed; }	//The last one.
 

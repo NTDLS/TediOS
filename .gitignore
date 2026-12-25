@@ -12,7 +12,7 @@
 *.lock
 
 *.BIN
-*.BXE
+*.bxe
 *.BXL
 
 Emulators/HyperV/*.iso

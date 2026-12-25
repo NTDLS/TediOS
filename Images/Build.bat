@@ -79,6 +79,6 @@ SET OUTPUT=Apps
 SET NAME=
 FOR /F "usebackq tokens=1,4" %%B IN ("%~1\Build.bat") DO IF /I "%%B"=="CALL" SET NAME=%%C
 IF EXIST "%~1\Application.txt" FOR /F "usebackq tokens=1,2" %%B IN ("%~1\Application.txt") DO IF "%%B"=="output" SET OUTPUT=%%C
-IF EXIST "%FILES%\%OUTPUT%\%NAME%.BXE" EXIT /B 0
+IF EXIST "%FILES%\%OUTPUT%\%NAME%.bxe" EXIT /B 0
 Echo %NAME% has not been built yet.
 EXIT /B 1

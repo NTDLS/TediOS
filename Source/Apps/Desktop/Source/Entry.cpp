@@ -3,7 +3,7 @@
 #define _DESKTOP_ENTRY_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Desktop: the desktop with icons and a taskbar, see Desktop.h. Start it from the shell: "desktop". Task, Exit ends it,
+    Desktop: the desktop with icons and a taskbar, see Desktop.h. Start it from the shell: "desktop". Task, End Session, Exit ends it,
         and the applications on its desktop with it.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

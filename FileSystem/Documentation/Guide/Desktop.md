@@ -2,7 +2,7 @@
 
 `desktop` starts the desktop: icons on the background, and a taskbar with the Task button, a button for each window,
 shortcuts and a clock. Its settings are files in `AppData\Desktop`, next to the directory `Apps` it was started from (`C:\AppData\Desktop`
-for `C:\Apps\DESKTOP.BXE`), otherwise on `C:`. The directory `AppData` of the source goes to the CD and the USB stick, and
+for `C:\Apps\Desktop.bxe`), otherwise on `C:`. The directory `AppData` of the source goes to the CD and the USB stick, and
 `install` copies it, only the files that are not there yet: once installed they are yours to change.
 
 | | |
@@ -22,7 +22,7 @@ color: "#306080"
 The [Preferences](#preferences) window changes the color, and the size of the screen.
 
 The size is in the same file, as the width and the height in pixels. A change that you make in the file counts the next time that Desktop starts:
-*Exit* in the Task menu, then `desktop`.
+*End Session*, *Exit* in the Task menu, then `desktop`.
 
 ```yaml
 resolution: 1600x1200
@@ -59,7 +59,7 @@ A shortcut is a text file with the extension `.lnk`, in YAML or JSON, that only 
 
 ```yaml
 name: Computer          # What is displayed. Without it: the name of the file, without .lnk.
-application: explore    # Needed. A name found like the shell finds it (PATH, .BXE added), or a complete path.
+application: explore    # Needed. A name found like the shell finds it (PATH, .bxe added), or a complete path.
 arguments: C:\Files     # For the application.
 directory: C:\Files     # Its current directory. Without it: the one of Desktop.
 icon: Computer          # An icon of System\Icons by its name, or the path of a PNG file.
@@ -79,7 +79,7 @@ These directories can have more than shortcuts:
 | | Icon | Opens |
 |---|---|---|
 | A directory | `Folder` | Explore, in that directory. In the menu it is a submenu. |
-| An application, `*.BXE` | `Window` | The application. |
+| An application, `*.bxe` | `Window` | The application. |
 | Any other file | `Document` | The application for its extension, see [Associations](../Libraries/Associations.md). |
 
 Directories come first, then everything by the name that is displayed.
@@ -106,8 +106,8 @@ copied there, renamed or deleted displays at once; F5 reads everything again.
 
 ## The Task menu
 
-Pressing Task opens the shortcuts of Menu, then `Run...` to start an application by its name, `Preferences...`, and `Exit` to
-end Desktop and the applications on it. One click on an item opens it. A directory opens its submenu when the mouse is on it,
+Pressing Task opens the shortcuts of Menu, then `Run...` to start an application by its name, `Preferences...`, and
+[`End Session`](#ending-the-session). One click on an item opens it. A directory opens its submenu when the mouse is on it,
 on a click, or with the right arrow; the left arrow or Escape closes it again.
 Pressing Task again closes the menu. Desktop reads the files of Menu when it starts, so that the menu opens at once, and looks every 2 seconds whether they
 have changed.
@@ -123,6 +123,19 @@ The clock displays the time like `shortTime` in [`System\Preferences.yaml`](../A
 
 At the left of the clock is the [volume](#volume), and then the shortcuts of `AppData\Desktop\Taskbar`, up to 16, in the order of their names. One click opens one. Desktop looks at the
 directory every second, so a shortcut that is copied there or deleted displays at once. Task Manager comes with TediOS.
+
+### Ending the session
+
+*End Session* in the Task menu opens a window with three buttons. Each asks *Yes* or *No* first, and Esc closes the window.
+
+| Button | What it does |
+|---|---|
+| *Exit* | Ends Desktop and goes back to the shell. The applications on it are closed at once: changes that are not saved are lost |
+| *Restart* | Restarts the system |
+| *Shutdown* | Turns the system off |
+
+Before *Restart* and *Shutdown*, every window is asked to close, so Notepad asks about changes that are not saved. After 15 seconds, the system
+[goes on anyway](../Kernel/HyperV.md#shutting-down).
 
 ### Volume
 
@@ -140,7 +153,7 @@ all the [games](Applications.md#games) and Cube, `Tools` with [SQL Studio](Appli
 ## The code
 
 `Source/Apps/Desktop/Source`: `Shortcut.cpp` reads shortcuts and the directories and opens what they are for,
-`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Volume.cpp` the volume, `Display.cpp` the window for the size of the screen. The submenus and the pictures of
+`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Volume.cpp` the volume, `EndSession.cpp` the window that exits, restarts or shuts down, `Display.cpp` the window for the size of the screen. The submenus and the pictures of
 menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::SetImage()`.
 
 | Constant | Where | Value | Meaning |

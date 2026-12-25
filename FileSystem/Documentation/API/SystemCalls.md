@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 55. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 56. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -96,7 +96,7 @@ See [Desktop and windows](Desktop.md). A process belongs to the desktop of the p
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 30 | `SYS_KBD_GETTEXT` | `(char *sOut, int iMaxSize, int *iOutSize)` -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the input |
+| 30 | `SYS_KBD_GETTEXT` | `(char *sText, int iMaxSize, LINEINPUT *pLine)` -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the input. With `LINEINPUT_TAB` it also returns for Tab, and can go on with a changed line |
 | 31 | `SYS_KBD_GETKEY` | `(KEYPRESS *pOut, bool bWait)` -> bool, false if no key has been pressed and bWait is false |
 | 32 | `SYS_KBD_GETBREAK` | `()` -> bool, CTRL+C has been pressed |
 | 33 | `SYS_KBD_SETBREAK` | `(bool bValue)` -> previous value |
@@ -194,7 +194,7 @@ Paths look like "C:\Folder\File.txt", and always start at the root directory.
 |---|---|---|
 | 85 | `SYS_PROCESS_RUN` | `(const char *sPath, const char *sArguments, int *pExitCode, uint uInputId)` -> PROCESSRESULT, returns when the process exits. pExitCode can be `NULL` |
 | 86 | `SYS_PROCESS_GETARGUMENTS` | `(char *sOut, uint uMaxSize)` the text that `SYS_PROCESS_RUN` was called with. Returns its whole length, also when it did not fit |
-| 87 | `SYS_PROCESS_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the process, like "C:\APPS\FILEMAN.BXE". |
+| 87 | `SYS_PROCESS_GETPATH` | `(char *sOut, uint uMaxSize)` the file of the process, like "C:\Apps\FileMan.bxe". |
 | 88 | `SYS_PROCESS_GETDIRECTORY` | `(char *sOut, uint uMaxSize)` the current directory, like "C:\Folder". Empty if it has none. |
 | 89 | `SYS_PROCESS_SETDIRECTORY` | `(const char *sPath)` -> bool, a complete path of a directory that exists. A process starts in the current directory of the process that started it. |
 | 90 | `SYS_PROCESS_START` | `(const char *sPath, const char *sArguments, uint *pId)` -> PROCESSRESULT, `PROCESS_EXITED` if it started. It runs at the same time, on a console of its own: see `SYS_PROCESS_SHOW`. |
@@ -351,13 +351,14 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 | Number | Call | Parameters, result and notes |
 |---|---|---|
 | 131 | `SYS_RANDOM_GET` | `(void *pOut, uint uBytes)` random numbers that nobody can guess, for keys. |
-| 132 | `SYS_REBOOT` | `()` Does not return. |
+| 132 | `SYS_REBOOT` | `()` At once, without asking the windows. Does not return. |
 | 133 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
 | 134 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
+| 172 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every window is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
 
 ## Applications and libraries
 
-The files of applications (`.BXE`) and libraries (`.BXL`) are ELF files. See [Libraries](../Kernel/Libraries.md) for what is in them and what the
+The files of applications (`.bxe`) and libraries (`.BXL`) are ELF files. See [Libraries](../Kernel/Libraries.md) for what is in them and what the
 kernel does with them, and `Source/Common/Elf.h` for the structures.
 
 | Constant | Value | Meaning |

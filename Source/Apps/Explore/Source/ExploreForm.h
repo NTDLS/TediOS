@@ -7,7 +7,7 @@
         left, what is in the selected directory on the right.
 
     ExploreForm.cpp has the window, the tree and the list. Operations.cpp changes files: new directory, rename, delete,
-        copy, cut and paste, and zip files.
+        copy, cut and paste, and zip files. Refresh.cpp keeps the tree and the list the same as the disks.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -20,7 +20,9 @@
 #define MAX_DISKS			16
 #define TREE_WIDTH			210
 #define TOOLBAR_HEIGHT		32
-#define DISK_TIME			1000	//Milliseconds between two looks at the list of disks.
+#define DISK_TIME			500		//Milliseconds between two looks at the disks.
+
+struct DIRECTORYWATCH;
 
 class ExploreForm : public Form {
 public:
@@ -31,18 +33,34 @@ public:
 
 private:
 	//ExploreForm.cpp, the disks, the tree and the list:
-	void LoadDisks(void);
 	const SYSDISKINFO *DiskOf(const char *sPath);
 	bool IsReadOnly(void);					//The current directory can not be changed.
 	void NodePath(TreeNode *pNode, char *sOut);
-	void AddDirectories(TreeNode *pNode);	//The directories in it, as its children.
-	TreeNode *FindNode(const char *sPath);	//Opens the tree on the way. NULL if it is not there.
-	bool Navigate(const char *sPath);
+	TreeNode *FindNode(const char *sPath, bool bRead = true);	//NULL if it is not there.
+	bool Navigate(const char *sPath, bool bQuiet = false);
+	static bool Before(const SYSFILEINFO *pA, const SYSFILEINFO *pB);	//In the list.
+	bool ReadItems(SYSFILEINFO **pOut, int *iOut);
+	void AddItem(int iIndex, const SYSFILEINFO *pInfo);
+	void SetItemSize(int iIndex, const SYSFILEINFO *pInfo);
 	void LoadList(void);
 	void SelectName(const char *sName);		//In the list.
-	void Refresh(void);						//After changes: the disks, the tree and the list again.
 	void UpdateStatus(void);
+	void UpdatePanels(void);
 	bool TreeIsSource(void);				//The tree has the focus: commands work on the current directory.
+
+	//Refresh.cpp:
+	void Refresh(void);
+	void UpdateDisks(void);
+	void UpdateDirectories(TreeNode *pNode);
+	void UpdateOpen(TreeNode *pNode);
+	void SyncNodes(TreeNode *pParent, char **sNames, const uint *pIcons, int iCount);
+	bool UpdateList(void);
+	void StartWatching(void);
+	void Watch(const char *sPath);
+	void WatchOpen(TreeNode *pNode);
+	bool CompareWatched(DIRECTORYWATCH *pWatch);
+	void CheckChanges(void);
+	bool IsSilent(const char *sPath);
 
 	void OnTreeSelect(Component *pSender);
 	void OnTreeExpand(Component *pSender);
@@ -122,6 +140,7 @@ private:
 	MenuItem *AddToZipItem[2];
 	ContextMenu ItemMenu;		//On the list and the tree.
 	Button Up;
+	Button Reload;
 	Label PathLabel;
 	TreeView Tree;
 	ListBox List;
@@ -131,12 +150,16 @@ private:
 
 	SYSDISKINFO Disks[MAX_DISKS];
 	int iDiskCount;
-	Timer DiskTimer;			//Looks whether there are other disks now.
+	Timer DiskTimer;			//Looks whether something has changed.
 	bool bSyncing;				//The tree is being changed by Navigate(), not by the user.
 
 	char sDirectory[MAX_PATH_SIZE];
 	SYSFILEINFO *pItems;		//What is in it, in the order of the list: directories first, by name.
 	int iItemCount;
+	char sListed[MAX_PATH_SIZE];	//The directory that they are of. sDirectory can be another one until Refresh().
+	bool bUpdatingList;
+	bool bListSelected;			//Meanwhile, the selection or what the status bar says about it has changed.
+	DIRECTORYWATCH *pWatches[2];	//For the disks of this PC, and the drives of a Remote Desktop client. NULL without memory.
 
 	const char *sZipWhat;		//While a zip file is made or extracted: "Zipping" or "Extracting".
 	ui64 uZipDone;				//Bytes of the files that are done, the current file not included.

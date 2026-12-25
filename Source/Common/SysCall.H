@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			55
+#define SYSCALL_VERSION			56
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -91,7 +91,8 @@ enum SYSCALLNUMBER {
 								//	For all windows of this process.
 
 	//Keyboard:
-	SYS_KBD_GETTEXT,			//(char *sOut, int iMaxSize, int *iOutSize) -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the input
+	SYS_KBD_GETTEXT,			//(char *sText, int iMaxSize, LINEINPUT *pLine) -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the
+								//	input. Starts with an empty line, *pLine is 0.
 	SYS_KBD_GETKEY,				//(KEYPRESS *pOut, bool bWait) -> bool, false if no key has been pressed and bWait is false
 	SYS_KBD_GETBREAK,			//() -> bool, CTRL+C has been pressed
 	SYS_KBD_SETBREAK,			//(bool bValue) -> previous value
@@ -193,7 +194,7 @@ enum SYSCALLNUMBER {
 								//	when the process exits. The id is of SYS_INPUT_CREATE, INPUT_OWN or INPUT_NONE.
 	SYS_PROCESS_GETARGUMENTS,	//(char *sOut, uint uMaxSize) -> the length of the text that SYS_PROCESS_RUN was called with, also if
 								//	it did not fit
-	SYS_PROCESS_GETPATH,		//(char *sOut, uint uMaxSize), the file of the process, like "C:\APPS\FILEMAN.BXE".
+	SYS_PROCESS_GETPATH,		//(char *sOut, uint uMaxSize), the file of the process, like "C:\Apps\FileMan.bxe".
 	SYS_PROCESS_GETDIRECTORY,	//(char *sOut, uint uMaxSize), the current directory, like "C:\Folder". Empty if it has none.
 	SYS_PROCESS_SETDIRECTORY,	//(const char *sPath) -> bool, a complete path of a directory that exists.
 								//	A process starts in the current directory of the process that started it.
@@ -284,7 +285,7 @@ enum SYSCALLNUMBER {
 
 	//System:
 	SYS_RANDOM_GET,				//(void *pOut, uint uBytes), random numbers that nobody can guess, for keys.
-	SYS_REBOOT,					//() Does not return.
+	SYS_REBOOT,					//() At once, without asking the windows. Does not return. See SYS_SHUTDOWN.
 	SYS_EXIT,					//(int iExitCode) Terminates the process, does not return.
 	SYS_ABORT,					//(const char *sReason) Terminates the process as crashed, does not return.
 
@@ -365,8 +366,12 @@ enum SYSCALLNUMBER {
 	SYS_DRIVE_SETSPACE,			//(uint uId, ui64 uCapacity, ui64 uFree) -> bool, for SYS_SFS_LISTDISKS, which does not ask.
 	SYS_DRIVE_NEXT,				//(uint uId, DRIVEREQUEST *pOut, void *pData, uint uTimeout) -> bool, the next thing that somebody wants to know. pData has
 								//	DRIVE_MAX_DATA bytes, for DRIVE_WRITE. False if the time ran out first, or the drive is gone.
-	SYS_DRIVE_ANSWER			//(uint uId, const DRIVEANSWER *pIn, const void *pData) -> bool, in any order. False if nobody waits for it any more:
+	SYS_DRIVE_ANSWER,			//(uint uId, const DRIVEANSWER *pIn, const void *pData) -> bool, in any order. False if nobody waits for it any more:
 								//	what DRIVE_OPEN has opened can be closed then.
+
+	//System:
+	SYS_SHUTDOWN				//(bool bRestart) Returns at once. Every window is asked to close, so that changes can be saved, and after at most 15
+								//	seconds the processes are terminated. Then the system turns off, or restarts.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -388,7 +393,7 @@ enum SYSCALLNUMBER {
 //The files of applications and libraries are ELF files, see Elf.h.
 #define BINARY_MAX_LIBRARIES	32			//In one process.
 #define LIBRARY_NAME_SIZE		32			//Including the terminating null.
-#define APPLICATION_EXTENSION	".BXE" //Binary executable: the applications of TediOS.
+#define APPLICATION_EXTENSION	".bxe" //Binary executable: the applications of TediOS.
 #define BATCH_EXTENSION			".BAT" //Commands for the shell.
 #define LIBRARY_EXTENSION		".BXL" //Binary executable library.
 #define LIBRARY_DIRECTORY		"System\\Libraries"
@@ -559,6 +564,21 @@ typedef struct _tag_Key_Press {
 	ushort uKey;		//KEY_*
 	ushort uModifiers;	//KEYMOD_* that were down.
 } KEYPRESS, *LPKEYPRESS;
+
+//For SYS_KBD_GETTEXT. With LINEINPUT_TAB it also returns when Tab is pressed, and has LINEINPUT_TABBED. The cursor is then at the start of the line.
+//	The process can change the text, iLength and iPosition, and calls it again with the rest as it was: the user goes on with that line.
+typedef struct _tag_Line_Input {
+	uint uFlags;		//LINEINPUT_*
+	int iLength;		//Of the text.
+	int iPosition;		//Of the cursor in it.
+	int iShown;			//How many characters are on the screen.
+	int iBack;			//How many lines back in those that the kernel remembers.
+} LINEINPUT;
+
+#define LINEINPUT_TAB		0x01
+#define LINEINPUT_TABBED	0x02
+#define LINEINPUT_BACK		0x04	//It was Shift+Tab.
+#define LINEINPUT_INSERT	0x08	//Insert has been pressed.
 
 //Which keys are down at this moment, for games: bit (uKey % 32) of uDown[uKey / 32]. See SYS_KBD_GETSTATE.
 typedef struct _tag_Key_State {

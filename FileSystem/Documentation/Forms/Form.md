@@ -110,6 +110,7 @@ Without a place, forms are put a little further to the right and below for each 
 | `SetDialogResult(iResult)`, `DialogResult()` | What `ShowDialog()` returns. Setting it closes the form |
 | `Close()` | Closes the window, unless `OnClosing()` returns `false`. The object stays, and `Show()` opens it again with everything in it |
 | `IsOpen()` | It has a window, also when it is minimized |
+| `IsBusy()` | A dialog or a menu of it is open, or something is dragged. A timer should not change what is displayed then |
 | `Activate()`, `IsActive()` | To the top, with the keys |
 | `Minimize()`, `Maximize()`, `Restore()` | Its state |
 | `WindowState()` | `WINDOWSTATE_HIDDEN` (0), `WINDOWSTATE_NORMAL` (1), `WINDOWSTATE_MINIMIZED` (2) or `WINDOWSTATE_MAXIMIZED` (3) |

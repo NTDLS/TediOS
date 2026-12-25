@@ -47,12 +47,12 @@ private:
 //An application to build, or the kernel.
 class BuildTarget {
 public:
-	BuildTarget(const String &Line);	//Like: "C:\TediOS\Source\Apps\Notepad\" NOTEPAD Forms Imaging
-	bool IsKernel(void) const { return this->Name.Is("KERNEL"); }
+	BuildTarget(const String &Line);	//Like: "C:\TediOS\Source\Apps\Notepad\" Notepad Forms Imaging
+	bool IsKernel(void) const { return this->Name.IsSameName("Kernel"); }
 	String SourceDirectory(void) const { return this->Directory + "\\Source"; }
 
 	String Directory;
-	String Name;					//In upper case.
+	String Name;					//Of its file, without the extension.
 	List<String> Libraries;			//The directories in Common that it uses besides the application library, like Forms.
 	String OutputDirectory;			//From FileSystem.
 	List<String> Objects;			//To link, in this order.

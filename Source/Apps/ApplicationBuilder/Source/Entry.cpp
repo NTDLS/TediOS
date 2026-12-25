@@ -22,7 +22,7 @@ static const char HelpText[] =
 	"Usage: ApplicationBuilder <directory of TediOS> <list> [--all] [--clean]\n"
 	"\n"
 	"The list is a text file with a line for each application: \"directory\" NAME [directories in Common that it also uses].\n"
-	"KERNEL is the kernel. The list is deleted.\n"
+	"Kernel is the kernel. The list is deleted.\n"
 	"Every directory in Common with sources is a library, all of them are always built.\n"
 	"\n"
 	"  --all      The list has every application. Others in FileSystem do not exist anymore, and are deleted.\n"

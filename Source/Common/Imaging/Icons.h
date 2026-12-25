@@ -17,7 +17,7 @@
     Each icon is read once, the first time that it is asked for, and kept until the process exits: all callers get the
         same Image, which they must not change or delete. A name that is not there gives NULL every time, without
         reading the disk again. It can be called from any thread.
-    The directory is System\Icons next to the directory of the application, like D:\System\Icons for D:\Apps\EXPLORE.BXE.
+    The directory is System\Icons next to the directory of the application, like D:\System\Icons for D:\Apps\Explore.bxe.
         Otherwise it is the first of C:, the CD and the boot disk that has one.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

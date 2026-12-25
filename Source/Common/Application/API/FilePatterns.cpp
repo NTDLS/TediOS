@@ -10,6 +10,7 @@
 #include "../../STDLib.H"
 #include "../../String.H"
 #include "FileSystem.h"
+#include "Applications.h"
 #include "Heap.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -148,6 +149,71 @@ SYSFILEINFO *FileSystem::ListMatches(const char *sPath, uint *pCount)
 	}
 	*pCount = 0;
 	return NULL;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//The first uLength characters of both are the same, without looking at capitals, and the name ends there in both.
+static bool HasSameStart(const char *sPath, const char *sOther, uint uLength)
+{
+	return strnicmp(sPath, sOther, uLength) == 0 && (sOther[uLength] == '\\' || sOther[uLength] == '\0');
+}
+
+void FileSystem::RealCase(char *sPath)
+{
+	if(!sPath[0] || sPath[1] != ':' || sPath[2] != '\\')
+	{
+		return;
+	}
+	sPath[0] = ToUpper(sPath[0]);
+
+	//The drive of another system only gives back the name that it was asked for, so its directories have to be read. The names in the current directory
+	//	are known already.
+	SYSDISKINFO Disks[26];
+	const uint uDisks = ListDisks(Disks, sizeof(Disks) / sizeof(Disks[0]));
+	bool bServed = false;
+	for(uint uDisk = 0; uDisk < uDisks && uDisk < sizeof(Disks) / sizeof(Disks[0]); uDisk++)
+	{
+		bServed = bServed || (Disks[uDisk].cLetter == sPath[0] && Disks[uDisk].uType == DISKTYPE_SERVED);
+	}
+	const char *sCurrent = bServed ? GetCurrentDirectory() : "";
+
+	for(char *sName = sPath + 3; *sName; )
+	{
+		const int iSlash = IndexOf(sName, '\\');
+		const uint uLength = (iSlash >= 0) ? (uint)iSlash : strlen(sName);
+		const uint uPath = (uint)(sName - sPath) + uLength;
+		const char cEnd = sPath[uPath];
+		sPath[uPath] = '\0';
+		if(uPath <= strlen(sCurrent) && HasSameStart(sPath, sCurrent, uPath))
+		{
+			memcpy(sName, sCurrent + (sName - sPath), uLength);
+		}
+		else{
+			SYSFILEINFO Info;
+			Info.sName[0] = '\0';
+			if(bServed)
+			{
+				uint uCount;
+				SYSFILEINFO *pFound = ListMatches(sPath, &uCount);
+				if(pFound && uCount)
+				{
+					Info = pFound[0];
+				}
+				free(pFound);
+			}
+			else if(!GetFileInfo(sPath, &Info))
+			{
+				Info.sName[0] = '\0';
+			}
+			if(strcmpi(Info.sName, sName) == 0)
+			{
+				memcpy(sName, Info.sName, uLength);
+			}
+		}
+		sPath[uPath] = cEnd;
+		sName += uLength + (cEnd ? 1 : 0);
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -70,7 +70,7 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 #define LINKER_NAME "ld"
 
 #undef TARGET_EXECUTABLE_SUFFIX
-#define TARGET_EXECUTABLE_SUFFIX ".BXE"
+#define TARGET_EXECUTABLE_SUFFIX ".bxe"
 
 #undef MD_STARTFILE_PREFIX
 #define MD_STARTFILE_PREFIX "/Development/Libraries/"

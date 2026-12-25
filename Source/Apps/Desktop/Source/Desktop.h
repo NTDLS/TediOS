@@ -6,7 +6,7 @@
     Desktop: the desktop, with icons and a taskbar. The taskbar displays the windows of the applications that Desktop started,
         and those that they started, like from the command line of Cmd. The round button at its left, Task,
         opens a menu with the shortcuts of AppData\Desktop\Menu, "Run..." to start an application by its name,
-        "Preferences..." for the settings of the user, and "Exit" to end Desktop and the applications on it. CTRL+C does not end it.
+        "Preferences..." for the settings of the user, and "End Session" to exit, restart or shut down. CTRL+C does not end it.
         See Documentation/Guide/Desktop.md.
 
     Background  The whole screen above the taskbar, below every other window, with the icons of
@@ -18,6 +18,7 @@
                 window activates it, minimizes it when it is active, and displays it again when it is minimized.
     VolumeButton  The loudspeaker beside the clock: a click opens VolumeForm, and the wheel changes the volume. See Volume.cpp.
     RunForm     Asks for the name of an application, and starts it.
+    EndSessionForm  Exits Desktop, or restarts or shuts down the system, after a question. See EndSession.cpp.
     PreferencesForm  The settings of the user, see PreferencesForm.h.
     Shortcut.cpp  The files that Desktop displays, shortcuts (*.lnk), and opening them.
 */
@@ -67,7 +68,7 @@ private:
 
 #define ENTRY_SHORTCUT		0
 #define ENTRY_DIRECTORY		1
-#define ENTRY_APPLICATION	2	//A .BXE
+#define ENTRY_APPLICATION	2	//A .bxe
 #define ENTRY_FILE			3	//Anything else: System\Associations.yaml says what opens it.
 
 //A file or a directory of Contents, Menu or Taskbar, as Desktop displays it.
@@ -135,6 +136,30 @@ private:
 	Label Error;
 	Button Ok;
 	Button Cancel;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+class EndSessionForm : public Form {
+public:
+	EndSessionForm(void);
+	void Open(void);			//In the middle of the screen.
+
+protected:
+	virtual void OnFontChanged(void);
+	virtual bool OnKeyDown(const KEYPRESS *pKey);
+
+private:
+	void AddButton(Button *pButton, const char *sText, const char *sIcon);
+	void PlaceButtons(void);
+	bool Confirm(const char *sQuestion, const char *sCaption);
+	void OnExit(Component *pSender);
+	void OnRestart(Component *pSender);
+	void OnShutDown(Component *pSender);
+
+	Button Exit;
+	Button Restart;
+	Button ShutDown;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -267,7 +292,7 @@ private:
 	void OnPreferences(Component *pSender);
 	void OnSettingsSaved(Component *pSender);
 	void OnAbout(Component *pSender);
-	void OnExit(Component *pSender);
+	void OnEndSession(Component *pSender);
 	void OnWindowButton(Component *pSender);
 	void OnTick(Component *pSender);
 	void OnVolume(Component *pSender);
@@ -281,6 +306,7 @@ private:
 	int iClockWidth;
 	Timer Ticker;
 	RunForm Run;
+	EndSessionForm EndSession;
 	PreferencesForm Prefs;
 
 	TaskButton *pButtons[MAX_TASK_BUTTONS];

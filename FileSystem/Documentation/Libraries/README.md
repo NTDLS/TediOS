@@ -4,7 +4,7 @@ Directories of `Source/Common` that an application can use, next to the [API](..
 `Build.bat`:
 
 ```bat
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MYAPP Forms Imaging Text
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MyApp Forms Imaging Text
 ```
 
 | Library | What it does | Name in `Build.bat` | Include |

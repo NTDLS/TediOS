@@ -54,7 +54,7 @@ objects before them: `ld` only takes a library that something before it uses.
 
 ## The same as on the PC
 
-`as` and `ld` in TediOS were compared with those on the PC. `FORMS.BXL`, `SQLITE.BXL`, `BINUTILS.BXL`, `NOTEPAD.BXE`, `CLIBTEST.BXE` and `LD.BXE` itself are the
+`as` and `ld` in TediOS were compared with those on the PC. `FORMS.BXL`, `SQLITE.BXL`, `BINUTILS.BXL`, `Notepad.bxe`, `CLibTest.bxe` and `Ld.bxe` itself are the
 same, byte for byte, and so are the object files of large sources, with one exception. In the debug information of SQLite, 58 MB of assembly, one address is written in
 another way, with the same meaning. `as` decides that at the end of a block of its memory, and its structures have another size on Windows.
 

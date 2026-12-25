@@ -19,7 +19,7 @@ Source\Apps\Todo
 
 ```bat
 @ECHO OFF
-CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" TODO Forms Imaging
+CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" Todo Forms Imaging
 ```
 
 There is no list of applications to change: `Build.bat` in the root builds every directory that has a `Build.bat`.
@@ -251,7 +251,7 @@ What to see in it:
 Build.bat
 ```
 
-Or only this application, with `Source\Apps\Todo\Build.bat`. That makes `FileSystem\Apps\TODO.BXE`, but not the images.
+Or only this application, with `Source\Apps\Todo\Build.bat`. That makes `FileSystem\Apps\Todo.bxe`, but not the images.
 
 ## 4. Run it
 

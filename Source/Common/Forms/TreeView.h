@@ -33,6 +33,7 @@ class TreeView;
 class TreeNode {
 public:
 	TreeNode *Add(const char *sText, void *pTag = NULL, uint uIcon = ICON_NONE);	//At the end of the children.
+	TreeNode *Insert(TreeNode *pBefore, const char *sText, void *pTag = NULL, uint uIcon = ICON_NONE);	//Before this child, NULL for the end.
 	void Remove(TreeNode *pChild);		//And deletes it, with its children.
 	void Clear(void);					//All children.
 
@@ -83,6 +84,8 @@ public:
 	virtual ~TreeView(void);
 
 	TreeNode *Add(const char *sText, void *pTag = NULL, uint uIcon = ICON_NONE);	//At the top.
+	TreeNode *Insert(TreeNode *pBefore, const char *sText, void *pTag = NULL, uint uIcon = ICON_NONE);
+	void Remove(TreeNode *pNode);			//Also at the top.
 	void Clear(void);
 	TreeNode *FirstNode(void) { return this->Root.FirstChild(); }
 

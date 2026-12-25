@@ -23,7 +23,7 @@ Every application gets this library. Nothing has to be named in its `Build.bat`.
 | [Threads](Threads.md) | `CreateThread()`, `Mutex`, `MutexGuard`, `Event`, atomic functions |
 | [Settings](Settings.md) | `AppSettings`: settings and best times on the disk |
 | [Preferences](Preferences.md) | `Preferences`: what all applications share, like the theme and how the time is displayed |
-| [Memory and system](System.md) | `malloc()`, `new`, `Exit()`, `Reboot()` |
+| [Memory and system](System.md) | `malloc()`, `new`, `Exit()`, `ShutDown()`, `Reboot()` |
 | [Time](Time.md) | The clock, `Sleep()` |
 | [Network](Network.md) | `Network`, `TcpConnection`, `TcpListener`, `UdpSocket` |
 | [Serial ports](SerialPort.md) | `SerialPort` |
