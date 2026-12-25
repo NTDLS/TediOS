@@ -12,6 +12,7 @@
 #include "RdpClipboard.h"
 #include "RdpHandshake.h"
 #include "RdpInput.h"
+#include "RdpSound.h"
 #include "RdpTransport.h"
 #include "RdpWindowSize.h"
 #include "ScreenView.h"
@@ -68,6 +69,7 @@ private:
 	RdpInput Input;
 	RdpClipboard Clip;
 	RdpWindowSize WindowSize;
+	RdpSound Sounds;
 	LoginScreen Login;
 	ScreenView View;
 	uint uWantedWidth;				//What the desktop should have, 0 if it does not follow the window.

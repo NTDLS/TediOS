@@ -9,6 +9,7 @@
 
 #include "RdpClipboard.h"
 #include "RdpHandshake.h"
+#include "RdpSound.h"
 #include "RdpWindowSize.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -44,6 +45,7 @@
 #define SECURITY_LICENSE		0x0080
 #define INFO_UNICODE			0x0010
 #define INFO_COMPRESSION		0x0080
+#define INFO_NO_SOUND			0x00080000
 #define INFO_COMPRESSION_KIND	0x1E00		//0 is the oldest one, with a smaller memory.
 
 #define MAX_MESSAGE				4096
@@ -100,6 +102,7 @@ static void ReadChannels(RdpReader Channels, RDPCLIENT *pOut)
 {
 	pOut->uClipboard = 0;
 	pOut->uDynamic = 0;
+	pOut->uSound = 0;
 	for(uint uChannel = 0; uChannel < pOut->uChannels && Channels.Left() >= CHANNEL_NAME + 4; uChannel++)
 	{
 		const char *pName = (const char *)Channels.Bytes(CHANNEL_NAME);
@@ -113,6 +116,11 @@ static void ReadChannels(RdpReader Channels, RDPCLIENT *pOut)
 		{
 			pOut->uDynamic = RDP_CHANNEL + 1 + uChannel;
 			pOut->bShowDynamic = (uOptions & CHANNEL_SHOWS_PIECES) != 0;
+		}
+		else if(strncmp(pName, SOUND_CHANNEL, CHANNEL_NAME) == 0)
+		{
+			pOut->uSound = RDP_CHANNEL + 1 + uChannel;
+			pOut->bShowSound = (uOptions & CHANNEL_SHOWS_PIECES) != 0;
 		}
 	}
 }
@@ -255,6 +263,7 @@ static bool ReadInfo(RdpReader *pIn, RDPCLIENT *pOut)
 		return false;
 	}
 	pOut->bBulk = (uFlags & INFO_COMPRESSION) && (uFlags & INFO_COMPRESSION_KIND);
+	pOut->uSound = (uFlags & INFO_NO_SOUND) ? 0 : pOut->uSound;
 	pOut->bPassword = uPassword > 0;
 	if(!ToAscii(Password, pOut->sPassword, sizeof(pOut->sPassword)))
 	{

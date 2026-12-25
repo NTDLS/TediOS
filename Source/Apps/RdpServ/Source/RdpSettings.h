@@ -34,6 +34,7 @@ public:
 	bool bStartDesktop;		//When somebody logs in and there is none.
 	bool bFollowWindow;		//The desktop gets the size of the window of the client.
 	bool bClipboard;		//Shared with the client.
+	bool bSound;			//The client plays what TediOS plays.
 	bool bLog;				//Print who connects.
 	bool bLogFile;			//Write that to Log.txt too.
 };

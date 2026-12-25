@@ -30,6 +30,8 @@ typedef struct _tag_Rdp_Client {
 	bool bShowClipboard;	//It wants to see the pieces of a message there, see PIECE_SHOW.
 	uint uDynamic;			//The same for the one of RdpWindowSize.
 	bool bShowDynamic;
+	uint uSound;			//The same for the one of RdpSound. 0 also if the client does not want any.
+	bool bShowSound;
 	bool bBulk;				//It takes packets of a BulkCompressor.
 	uint uUser;				//Its number in T.125.
 	bool bPassword;			//It sent one. TediOS has no users, so the name of the user does not matter.

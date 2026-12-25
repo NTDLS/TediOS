@@ -48,6 +48,7 @@
 #include "CheckBox.h"
 #include "ProgressBar.h"
 #include "ScrollBar.h"
+#include "Slider.h"
 #include "ListBox.h"
 #include "ListView.h"
 #include "DataGrid.h"

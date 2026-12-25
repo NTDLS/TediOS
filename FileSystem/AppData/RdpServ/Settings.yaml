@@ -18,6 +18,9 @@ followWindow: true
 # Text that is copied on one side can be pasted on the other one.
 clipboard: true
 
+# What TediOS plays is heard at the client.
+sound: true
+
 # Print who connects.
 log: true
 

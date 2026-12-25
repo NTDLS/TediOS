@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/Game/Game.h"
+#include "../../../Common/Sound/SoundEffect.h"
 #include "RattlerGame.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -50,6 +51,10 @@ private:
 	RattlerGame Rules;
 	SnakeArt PlayerArt;
 	SnakeArt ComputerArt;
+	SoundEffect AppleSound;
+	SoundEffect DoorSound;
+	SoundEffect CrashSound;
+	SoundEffect RoomSound;
 	uint uState;
 	int iLives;
 	bool bRelative;

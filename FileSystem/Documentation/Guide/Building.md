@@ -104,6 +104,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" NOTEPAD Forms Imaging
 | Other fonts | `Forms Imaging Fonts` | [Fonts](../Libraries/Fonts.md) |
 | Reading pictures, without forms | `Imaging` | [Imaging](../Libraries/Imaging.md) |
 | Saving pictures | `Imaging ImageWriter Zip Zlib` | [Imaging](../Libraries/Imaging.md#saving) |
+| WAV files | `Sound` | [Sound](../Libraries/Sound.md) |
 | JSON, YAML, XML | `Text` | [Text](../Libraries/Text.md) |
 | Zip files | `Zip Zlib` | [Zip](../Libraries/Zip.md) |
 | Databases | `SQLite` | [SQLite](../Libraries/SQLite.md) |

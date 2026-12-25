@@ -40,6 +40,7 @@
 #include "../Network/Network.h"
 #include "../Desktop/Desktops.h"
 #include "../Desktop/RemoteScreen.h"
+#include "../Sound/Mixer.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -434,6 +435,7 @@ static void FreeProcess(PROCESS *pProcess)
 	Pipes::CloseInputs(pProcess->uId);
 	Pipes::Detach(pProcess->pInput);
 	RemoteScreen::CloseProcess(pProcess->uId);
+	Mixer::CloseProcess(pProcess->uId);
 	Desktops::CloseProcess(pProcess->uId);
 	Consoles::StopGraphics(pConsole);
 	pConsole->Text.SetColor(WHITE, BLACK);

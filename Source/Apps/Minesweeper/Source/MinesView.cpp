@@ -42,6 +42,9 @@ static const byte gDigitLines[11] = { 0x77, 0x24, 0x5D, 0x6D, 0x2E, 0x6B, 0x7B, 
 
 MinesView::MinesView(void)
 {
+	this->OpenSound.Load("Minesweeper", "Open.wav");
+	this->WonSound.Load("Minesweeper", "Won.wav");
+	this->LostSound.Load("Minesweeper", "Explosion.wav");
 	this->SetTabStop(true);
 	this->SetBackColor(COLOR_CELL);
 	this->Clock.SetInterval(200);
@@ -122,6 +125,8 @@ void MinesView::Act(int iX, int iY)
 void MinesView::AfterMove(uint uBefore)
 {
 	this->Invalidate();
+	const uint uState = this->Field.State();
+	((uState == MINES_LOST) ? &this->LostSound : (uState == MINES_WON) ? &this->WonSound : &this->OpenSound)->Play();
 	if(uBefore == MINES_READY)
 	{
 		this->uStarted = GetTickCount();

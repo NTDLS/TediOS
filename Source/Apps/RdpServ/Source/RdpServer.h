@@ -38,6 +38,8 @@ public:
 	void Log(const char *sText);
 	//The one that was logged in ends. The size is the one for the desktop, 0 to leave it alone. False if the screen is not available.
 	bool LoggedIn(RdpSession *pSession, uint uWidth, uint uHeight);
+	void StartSound(const RdpSession *pSession);	//Reading it gives nothing if another application has it.
+	uint ReadSound(const RdpSession *pSession, short *pOut, uint uFrames);
 	void SetScreenSize(const RdpSession *pSession, uint uWidth, uint uHeight);
 	//The screen of the system, for the one that is logged in. See RemoteScreen.h.
 	bool ReadScreen(const RdpSession *pSession, SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText);

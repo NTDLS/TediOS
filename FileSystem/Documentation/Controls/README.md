@@ -33,6 +33,7 @@ Start with [Control](Control.md): what is there works on every other control.
 | [ProgressBar](ProgressBar.md) | How far something is |
 | [LineChart](LineChart.md) | A value that changes with the time |
 | [ScrollBar](ScrollBar.md) | For a control that displays a part of something larger |
+| [Slider](Slider.md) | A value that does not have to be exact, like a volume |
 | [Picture](Picture.md) | An image on a form |
 | [ImageBox](ImageBox.md) | A large image, with zoom and scroll bars |
 | [ConsoleView](ConsoleView.md) | The console of a process that it starts |
@@ -45,5 +46,5 @@ of `formtest`, `Source\Apps\FormTest`, is the largest example.
 
 ## Which ones can have the focus
 
-Tab stops at `Button`, `CheckBox`, `TextBox`, `TextEditor`, `SyntaxEditor`, `ListBox`, `ListView`, `DataGrid`, `TabStrip`, `ComboBox`, `TreeView`, `ImageBox` and `ConsoleView`. The others
+Tab stops at `Button`, `CheckBox`, `TextBox`, `TextEditor`, `SyntaxEditor`, `ListBox`, `ListView`, `DataGrid`, `TabStrip`, `ComboBox`, `TreeView`, `Slider`, `ImageBox` and `ConsoleView`. The others
 do not get keys, unless `SetTabStop(true)` says so and a class of your own handles them.

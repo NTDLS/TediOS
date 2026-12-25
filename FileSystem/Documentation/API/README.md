@@ -14,6 +14,7 @@ Every application gets this library. Nothing has to be named in its `Build.bat`.
 | [Keyboard](Keyboard.md) | `Keyboard`, all `KEY_*`, Ctrl+C |
 | [Clipboard](Clipboard.md) | `Clipboard`: copy and paste |
 | [Remote screen](RemoteScreen.md) | `RemoteScreen`: the screen, the keys and the mouse for somebody at another system |
+| [Sound](Sound.md) | `SoundStream`, `Sound`: playing samples, the volume, and hearing what is played |
 | [Mouse](Mouse.md) | `Mouse`, `WaitForInput()` |
 | [Files](Files.md) | `File`, `FileSystem`, names with `*`, `TextInput` |
 | [Disks](Disks.md) | `ATADisks`, formatting |

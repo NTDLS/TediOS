@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 53. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 54. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -258,6 +258,22 @@ See [Remote screen](RemoteScreen.md).
 | 154 | `SYS_REMOTE_READ` | `(SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText)` -> bool. `pPixels` has `uWidth * uHeight` of them, and `pText` `SCREEN_TEXT_BYTES`. |
 | 155 | `SYS_REMOTE_INPUT` | `(const SCREENINPUT *pIn, bool bForce)` -> bool, false if there is no room for more keys, but not with `bForce`. |
 | 157 | `SYS_REMOTE_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. The size of the desktops, 0 for their own one. False if this process does not have the screen, or for a size that is not possible. |
+
+### Sound
+
+See [Sound](Sound.md). A frame is `SOUND_CHANNELS` samples, each a `short`. None of these waits.
+
+| Number | Call | Parameters, result and notes |
+|---|---|---|
+| 158 | `SYS_SOUND_OPEN` | `(uint uFrames)` -> id of a stream with a buffer for that many, at most `SOUND_MAX_BUFFER`. 0 without memory, or when there are `SOUND_MAX_STREAMS`. |
+| 159 | `SYS_SOUND_WRITE` | `(uint uId, const short *pIn, uint uFrames)` -> how many there was room for, or `SOUND_ERROR`. |
+| 160 | `SYS_SOUND_PENDING` | `(uint uId)` -> frames that were not played yet, or `SOUND_ERROR`. |
+| 161 | `SYS_SOUND_CONTROL` | `(uint uId, uint uWhat, uint uValue)` -> bool. `SOUNDCONTROL_VOLUME`, `SOUNDCONTROL_PAUSE` or `SOUNDCONTROL_CLEAR`. |
+| 162 | `SYS_SOUND_CLOSE` | `(uint uId, bool bFinish)` -> bool. With `bFinish`, what is left is still played, unless the process ends. |
+| 163 | `SYS_SOUND_SETVOLUME` | `(uint uVolume, bool bMuted)` -> bool. Of everything, 0 to `SOUND_MAX_VOLUME`. |
+| 164 | `SYS_SOUND_GETSTATE` | `(SYSSOUNDSTATE *pOut)` |
+| 165 | `SYS_SOUND_LISTEN` | `(bool bStart)` -> bool, false if another process does this, or without memory. |
+| 166 | `SYS_SOUND_READ` | `(short *pOut, uint uFrames)` -> frames of everything together that were played since the last time, or `SOUND_ERROR`. Half a second is kept, older ones are lost. |
 
 ### Libraries
 

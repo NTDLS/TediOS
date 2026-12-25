@@ -42,6 +42,7 @@
 #include "../Network/Network.h"
 #include "../Desktop/Desktops.h"
 #include "../Desktop/RemoteScreen.h"
+#include "../Sound/Mixer.h"
 #include "../HyperV/SyntheticVideo.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -387,7 +388,7 @@ void SysCall_DumpStats(void)
 		const MUTEX *pLock;
 	} Locks[] = {
 		{ "storage", &gStorageLock }, { "network", &gNetworkLock }, { "network question", &gNetQuestionLock }, { "display", &gDisplayLock },
-		{ "pipes", &gPipesLock }
+		{ "pipes", &gPipesLock }, { "sound", &gSoundLock }
 	};
 	for(uint uLock = 0; uLock < sizeof(Locks) / sizeof(Locks[0]); uLock++)
 	{
@@ -1085,6 +1086,42 @@ static uintptr_t Dispatch(struct regs *r)
 			}
 			uResult = Clipboard::Get((void *)uP1, uP2);
 			break;
+		case SYS_SOUND_OPEN:
+			uResult = Mixer::Open(uP1);
+			break;
+		case SYS_SOUND_WRITE:
+		{
+			const uint uFrames = (uP3 > SOUND_MAX_BUFFER) ? SOUND_MAX_BUFFER : uP3;
+			RequireInput(r, uP2, uFrames * SOUND_FRAME_BYTES);
+			uResult = Mixer::Write(uP1, (const short *)uP2, uFrames);
+			break;
+		}
+		case SYS_SOUND_PENDING:
+			uResult = Mixer::Pending(uP1);
+			break;
+		case SYS_SOUND_CONTROL:
+			uResult = Mixer::Control(uP1, uP2, uP3);
+			break;
+		case SYS_SOUND_CLOSE:
+			uResult = Mixer::Close(uP1, uP2 != 0);
+			break;
+		case SYS_SOUND_SETVOLUME:
+			uResult = Mixer::SetVolume(uP1, uP2 != 0);
+			break;
+		case SYS_SOUND_GETSTATE:
+			RequireOutput(r, uP1, sizeof(SYSSOUNDSTATE));
+			Mixer::GetState((SYSSOUNDSTATE *)uP1);
+			break;
+		case SYS_SOUND_LISTEN:
+			uResult = Mixer::Listen(uP1 != 0);
+			break;
+		case SYS_SOUND_READ:
+		{
+			const uint uFrames = (uP2 > SOUND_MAX_BUFFER) ? SOUND_MAX_BUFFER : uP2;
+			RequireOutput(r, uP1, uFrames * SOUND_FRAME_BYTES);
+			uResult = Mixer::Read((short *)uP1, uFrames);
+			break;
+		}
 		case SYS_CLIPBOARD_GETCHANGES:
 			uResult = Clipboard::Changes();
 			break;

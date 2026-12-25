@@ -132,6 +132,7 @@ Data.Lock(0, 1, FILE_LOCK_NONE);
 
 | Member | What it does |
 |---|---|
+| `OtherFile(sPath, pIsWanted, iStep, sOut)` | The next file of the directory of `sPath` by name (1), or the one before (-1), of those for which `pIsWanted(sName)` is `true`. After the last one comes the first one. `false` if there is none |
 | `GetFileInfo(sPath, &Info)` | Everything about a file or directory, a `SYSFILEINFO`. `false` if it does not exist |
 | `ReadDirectory(sPath, &uPosition, pInfo, uMaxCount)` | The next files of a directory: how many, 0 at the end, or `FILE_ERROR`. Start with `uPosition = 0`. In no particular order, without `.` and `..` |
 | `CreateDirectory(sPath)` | Makes a directory. The one it is in must exist |

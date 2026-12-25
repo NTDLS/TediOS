@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			53
+#define SYSCALL_VERSION			54
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -336,8 +336,21 @@ enum SYSCALLNUMBER {
 
 	SYS_CLIPBOARD_GETCHANGES,	//() -> a number that is another one after each SYS_CLIPBOARD_SET, never 0.
 
-	SYS_REMOTE_SETSIZE			//(uint uWidth, uint uHeight) -> bool. The desktop in front gets this size, from SCREEN_MIN_SIZE to SCREEN_MAX_SIZE,
+	SYS_REMOTE_SETSIZE,			//(uint uWidth, uint uHeight) -> bool. The desktop in front gets this size, from SCREEN_MIN_SIZE to SCREEN_MAX_SIZE,
 								//	also when SYS_GRAPHICS_GETMODE does not have it. 0 and 0, or the end of the process, gives it back its own.
+
+	//Sound, see API/Sound.h. A frame is one sample for each of the SOUND_CHANNELS, a short.
+	SYS_SOUND_OPEN,				//(uint uFrames) -> id of a stream with a buffer for that many, at most SOUND_MAX_BUFFER. 0 without memory, or when
+								//	there are SOUND_MAX_STREAMS.
+	SYS_SOUND_WRITE,			//(uint uId, const short *pIn, uint uFrames) -> how many there was room for, or SOUND_ERROR. Does not wait.
+	SYS_SOUND_PENDING,			//(uint uId) -> frames that were not played yet, or SOUND_ERROR.
+	SYS_SOUND_CONTROL,			//(uint uId, uint uWhat, uint uValue) -> bool. SOUNDCONTROL_*.
+	SYS_SOUND_CLOSE,			//(uint uId, bool bFinish) -> bool. With bFinish, what is left is still played, unless the process ends.
+	SYS_SOUND_SETVOLUME,		//(uint uVolume, bool bMuted) -> bool. Of everything, 0 to SOUND_MAX_VOLUME.
+	SYS_SOUND_GETSTATE,			//(SYSSOUNDSTATE *pOut)
+	SYS_SOUND_LISTEN,			//(bool bStart) -> bool, false if another process does this, or without memory.
+	SYS_SOUND_READ				//(short *pOut, uint uFrames) -> frames of everything together that were played since the last time, or SOUND_ERROR. Half
+								//	a second is kept.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -775,6 +788,29 @@ typedef struct _tag_Screen_Input {
 	uint uButtons;		//MOUSEBUTTON_* that are down now.
 	int iWheel;			//Steps, down is positive.
 } SCREENINPUT, *LPSCREENINPUT;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//Sound:
+
+#define SOUND_RATE				44100u		//Frames in a second. That of most files, and the Remote Desktop Connection plays others too slowly.
+#define SOUND_CHANNELS			2u			//Left and right, a short each.
+#define SOUND_FRAME_BYTES		(SOUND_CHANNELS * sizeof(short))
+#define SOUND_MAX_BUFFER		(5 * SOUND_RATE)
+#define SOUND_FRAMES(uTime)		((uTime) * (SOUND_RATE / 100) / 10)	//In that many milliseconds.
+#define SOUND_MAX_STREAMS		64u
+#define SOUND_MAX_VOLUME		100u		//As loud as the samples are.
+#define SOUND_ERROR				0xFFFFFFFFu
+
+#define SOUNDCONTROL_VOLUME		1	//uValue is 0 to SOUND_MAX_VOLUME.
+#define SOUNDCONTROL_PAUSE		2	//uValue is 1 to stop for now, 0 to go on.
+#define SOUNDCONTROL_CLEAR		3	//Forgets what was not played yet.
+
+typedef struct _tag_Sys_Sound_State {
+	uint uVolume;
+	bool bMuted;
+	uint uStreams;		//Of all processes.
+	uint uListener;		//The process that listens, 0 if nobody hears anything.
+} SYSSOUNDSTATE, *LPSYSSOUNDSTATE;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Time:

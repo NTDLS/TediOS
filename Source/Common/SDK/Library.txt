@@ -31,6 +31,7 @@ copy-headers ..\Packets Development\Includes\TediOS\Packets
 copy-headers ..\ServiceLog Development\Includes\TediOS\ServiceLog
 copy-headers ..\ServiceLogin Development\Includes\TediOS\ServiceLogin
 copy-headers ..\SHA1 Development\Includes\TediOS\SHA1
+copy-headers ..\Sound Development\Includes\TediOS\Sound
 copy-headers ..\SQLite Development\Includes\TediOS\SQLite
 copy-headers ..\Text Development\Includes\TediOS\Text
 copy-headers ..\TextUI Development\Includes\TediOS\TextUI

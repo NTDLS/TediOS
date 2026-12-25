@@ -78,6 +78,7 @@ inline void AtomicStore(volatile uint *pValue, uint uNew)
 //		TextConsole::Lock	The text of one console.
 //		gPipesLock			The pipes, see Pipes.cpp.
 //		gClipboardLock		The clipboard, and what consoles still have to type of it.
+//		gSoundLock			The streams of sound, see Mixer.cpp.
 //		PROCESS::Lock		The page tables, variables and directory of one process.
 //Inside of all are the lock of the serial ports and, innermost, the scheduler's own: every lock may be held when a thread is woken.
 

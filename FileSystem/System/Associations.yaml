@@ -10,6 +10,10 @@ associations:
   - extensions: [png, bmp]
     applications: [ImageView, Paint]
 
+  # Sound
+  - extensions: [wav]
+    applications: [Player]
+
   # 3D models
   - extensions: [obj]
     applications: [ModelView, Notepad]

@@ -14,6 +14,7 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `notepad [file]` | Text editor | `TextEditor`, menus with shortcuts, saving safely |
 | `markdown [file]` | [Markdown](#markdown) viewer and editor | `SyntaxEditor` with its own colors, `TabStrip`, a control with a layout of its own |
 | `imageview [file]` | Displays PNG and BMP pictures | `ImageBox`, full screen views |
+| `player [file]` | [Plays WAV files](#player) | A timer that fills a `SoundStream`, `Slider`, `ToolBar` |
 | `modelview [file]` | Displays 3D models, from OBJ files | Loading a [Mesh](../Libraries/Game3D.md#mesh), dragging it around |
 | `paint [file]` | Picture editor | Drawing in an `Image`, custom controls, undo |
 | `sqlstudio [file]` | [SQL Studio](#sqlstudio): SQLite databases | `DataGrid`, `SyntaxEditor`, `TabStrip`, `Splitter`, SQL in a thread that can be stopped |
@@ -122,6 +123,11 @@ an &eacute; in UTF-8 looks like two characters there. It is saved as it was.
 The picture is fitted to the window. Left and Right go through the other pictures of the directory, `+`, `-` and the wheel zoom, `1` is the
 actual size, `F` fits it again, and the mouse drags it. Ctrl+E edits it in Paint, and ImageView displays the new picture when you come back.
 
+### player
+
+Plays WAV files, and goes on with the next one of the directory. A double click on one in Explore opens it here. Space makes a pause, Ctrl+N and Ctrl+P go to the next and the previous
+file, and the slider goes to another place. *Volume* is only the one of Player. The one of the system is on the [taskbar](Desktop.md#volume).
+
 ### modelview
 
 Displays OBJ files, which nearly every 3D application can save. Without a file it starts with the models in `AppData\ModelView`: a duck, a knot, a
@@ -212,7 +218,8 @@ starts. The best lap of each track is in `AppData\Racer\Settings.yaml`.
 ### Games
 
 F2 starts a new game in all of them. With a number, Minesweeper, Maze and the card games always start with the same game. High scores and settings are
-in `AppData\<game>\Settings.yaml`.
+in `AppData\<game>\Settings.yaml`. Minesweeper, Snake and Rattler Race have sounds, WAV files in the same directory: another file with the same name is another sound,
+and without it there is none.
 
 | Game | How to play |
 |---|---|
@@ -377,6 +384,7 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `scheduler [list]`, `scheduler run <name>` | [Runs applications at set times](#scheduler) | Cron expressions, waiting for processes in threads |
 | `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what an application prints |
 | `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another system | Cryptography, hosting a console without windows |
+| `play <file>...`, `play tone`, `play volume`, `play record` | [Plays WAV files](#play), and changes the volume | [Sound](../API/Sound.md) without forms |
 | `rdpserv`, `rdpserv password [password]` | [Remote Desktop server](#rdpserv): for the Remote Desktop Connection of Windows | `Tls` as a server, drawing with fonts without a window |
 | `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
 | `as <file> -o <object>` | The GNU assembler: makes an object file from assembly | [Binutils](../Libraries/Binutils.md) |
@@ -567,6 +575,18 @@ In the source, `Source\Apps\SshServ\Source`:
 
 The password, and the wait after a wrong one, are in [ServiceLogin](../Libraries/README.md#the-password-of-a-service).
 
+### play
+
+```sh
+play Won.wav                 Plays files, one after the other. Ctrl+C stops.
+play tone 440 1000           A tone of 440 Hz for 1000 milliseconds.
+play volume                  Displays the volume, and whether anybody can hear something.
+play volume 30               Sets it, 0 to 100. "mute" and "on" turn the sound off and on.
+play record Tune.wav 10      Writes everything that is played in the next 10 seconds to a file.
+```
+
+TediOS has no driver for a sound card yet: you hear it at a PC that is connected to [`rdpserv`](#rdpserv). `play record` does not work at the same time, because only one application can hear everything.
+
 ### rdpserv
 
 A server for the Remote Desktop Connection that every Windows has (`mstsc`): the screen of TediOS in a window on your PC, with your mouse and keyboard.
@@ -596,6 +616,7 @@ type the address that `rdpserv` prints or that `ipconfig` displays.
 - One client at a time is logged in. When another one logs in, it takes the place of the first.
 - The clipboard is shared, for text up to 16 MB. TediOS gets what you copy on the PC at once, not only when you paste it, also passwords. To
   keep it apart, clear *Clipboard* in *Local Resources* of the client, or set `clipboard` to `false`.
+- You hear what TediOS plays, about a tenth of a second later. *Local Resources*, *Remote audio* of the client turns that off, and so does `sound`.
 - TediOS has the 256 characters of code page 437. Others become something similar: a euro sign is `EUR`, and what has nothing similar is `?`.
 - By default, Windows keeps Alt+Tab and the Windows key for itself, unless the window fills your screen. That is a setting of the client, *Local Resources*, *Keyboard*.
 
@@ -608,6 +629,7 @@ The settings are in `AppData\RdpServ\Settings.yaml`, and are read at the start:
 | `startDesktop` | `true` | Start a desktop when somebody logs in and none is running. Without it, they see the shell |
 | `followWindow` | `true` | Give the desktop the size of the window. Without it, the window has the size of the screen of TediOS |
 | `clipboard` | `true` | Share the clipboard with the client |
+| `sound` | `true` | Play what TediOS plays at the client |
 | `log` | `true` | Print who connects |
 | `logFile` | `true` | Write that to `AppData\RdpServ\Log.txt` too |
 
@@ -630,6 +652,7 @@ In the source, `Source\Apps\RdpServ\Source`. The protocol is that of the documen
 | `RdpHandshake` | What both sides tell each other at the start |
 | `RdpInput` | The keys and the mouse |
 | `RdpClipboard` | The clipboard, a channel of its own: MS-RDPECLIP |
+| `RdpSound` | What is played, a channel too: MS-RDPEA. See [Sound](../API/Sound.md) |
 | `RdpWindowSize` | Hears when the window gets another size: MS-RDPEDISP, in a channel of MS-RDPEDYC |
 | `Surface` | The picture, and which parts of it have changed |
 | `ScreenView` | Puts the screen of the system in that picture |

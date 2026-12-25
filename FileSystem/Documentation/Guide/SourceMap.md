@@ -32,6 +32,7 @@ Tools                            The tools for Windows, in C#
 | `Network` | Network cards and TCP/IP |
 | `USB` | [USB](../Kernel/USB.md): controllers, hubs, keyboards, mice and disks |
 | `Desktop` | Desktops: the windows of several applications on one screen. `RemoteScreen`: the screen for `rdpserv` |
+| `Sound` | `Mixer`: adds up what the applications play |
 
 See [Kernel](../Kernel/README.md).
 
@@ -62,6 +63,7 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 | `Application` | `Start.asm`, `Note.cpp` and `link.ld` of every application, and `API`, which is in `TEDIOS.BXL`. Always there, not named | [API](../API/README.md) |
 | `Forms` | Forms and controls | [Forms](../Forms/README.md) |
 | `Imaging` | PNG and BMP pictures, icons | [Imaging](../Libraries/Imaging.md) |
+| `Sound` | WAV files | [Sound](../Libraries/Sound.md) |
 | `ImageWriter` | Saving pictures | [Imaging](../Libraries/Imaging.md#saving) |
 | `Text` | JSON, YAML and XML | [Text](../Libraries/Text.md) |
 | `DiskTools` | `DiskChecker` finds and repairs problems on a disk. `BlockMap` reads the map of a disk in pieces. `PhysicalDisks` lists the hard disks and formats or wipes one, with the check that TediOS does not erase the disk it runs from. `Installer` copies TediOS to a formatted disk and marks it as installed | [Checking a disk](../Kernel/SFS-Format.md#checking-a-disk) |

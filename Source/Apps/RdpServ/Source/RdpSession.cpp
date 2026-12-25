@@ -78,7 +78,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-RdpSession::RdpSession(void) : Clip(&this->Transport), WindowSize(&this->Transport)
+RdpSession::RdpSession(void) : Clip(&this->Transport), WindowSize(&this->Transport), Sounds(&this->Transport)
 {
 	this->pServer = NULL;
 	this->uIp = 0;
@@ -235,6 +235,10 @@ void RdpSession::Serve(void)
 		{
 			this->SendInput();
 		}
+		if(this->bLoggedIn && !this->Sounds.Update(this->pServer, this))
+		{
+			return;
+		}
 		if(!this->bReady)
 		{
 			continue;
@@ -293,6 +297,10 @@ bool RdpSession::HandlePacket(uint uKind, RdpReader *pIn, byte uFirst)
 	if(uChannel == this->Client.uDynamic && this->bLoggedIn)
 	{
 		return this->WindowSize.Receive(&Data);
+	}
+	if(uChannel == this->Client.uSound && this->bLoggedIn)
+	{
+		return this->Sounds.Receive(&Data);
 	}
 	if(uChannel != RDP_CHANNEL)
 	{
@@ -447,6 +455,10 @@ bool RdpSession::TryPassword(const char *sPassword)
 	if(this->Client.uClipboard && this->pServer->Settings()->bClipboard)
 	{
 		(void)this->Clip.Start(this->Client.uClipboard, this->Client.bShowClipboard);
+	}
+	if(this->Client.uSound && this->pServer->Settings()->bSound)
+	{
+		(void)this->Sounds.Start(this->Client.uSound, this->Client.bShowSound);
 	}
 	if(this->Client.uDynamic && bFollow)
 	{

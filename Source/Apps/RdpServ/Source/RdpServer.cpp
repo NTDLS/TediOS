@@ -110,6 +110,7 @@ bool RdpServer::LoggedIn(RdpSession *pSession, uint uWidth, uint uHeight)
 	if(this->pActive)
 	{
 		this->pActive->Replace();
+		Sound::StopListening(); //The new one may not want any.
 	}
 	this->pActive = pSession;
 	return true;
@@ -122,6 +123,21 @@ void RdpServer::SetScreenSize(const RdpSession *pSession, uint uWidth, uint uHei
 	{
 		RemoteScreen::SetSize(uWidth, uHeight);
 	}
+}
+
+void RdpServer::StartSound(const RdpSession *pSession)
+{
+	MutexGuard Guard(&this->ActiveLock);
+	if(this->pActive == pSession)
+	{
+		(void)Sound::Listen();
+	}
+}
+
+uint RdpServer::ReadSound(const RdpSession *pSession, short *pOut, uint uFrames)
+{
+	MutexGuard Guard(&this->ActiveLock);
+	return (this->pActive == pSession) ? Sound::Read(pOut, uFrames) : 0;
 }
 
 bool RdpServer::ReadScreen(const RdpSession *pSession, SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText)
@@ -143,6 +159,7 @@ void RdpServer::LoggedOut(RdpSession *pSession)
 	{
 		this->pActive = NULL;
 		RemoteScreen::Stop();
+		Sound::StopListening();
 	}
 }
 
