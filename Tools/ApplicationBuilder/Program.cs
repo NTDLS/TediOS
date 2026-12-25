@@ -12,7 +12,7 @@ namespace ApplicationBuilder
             Usage: ApplicationBuilder <directory of TediOS> <list> [--all] [--clean]
 
             The list is a text file with a line for each application: "directory" NAME [directories in Common that it also uses].
-            Kernel is the kernel. The list is deleted.
+            Kernel is the kernel, together with all drivers in Source\Drivers. The list is deleted.
             Every directory in Common with sources is a library, all of them are always built.
 
               --all      The list has every application. Others in FileSystem do not exist anymore, and are deleted.
@@ -38,7 +38,8 @@ namespace ApplicationBuilder
             try
             {
                 var targets = File.ReadAllLines(args[1]).Select(BuildTarget.Parse).ToList();
-                var builder = new Builder(Path.GetFullPath(args[0]), Toolchain.FromEnvironment(false), Toolchain.FromEnvironment(true));
+                var builder = new Builder(Path.GetFullPath(args[0]), Toolchain.FromEnvironment("CFLAGS"),
+                    Toolchain.FromEnvironment("KERNEL_CFLAGS"), Toolchain.FromEnvironment("DRIVER_CFLAGS"));
                 builder.Build(targets, options.Contains("--all"), options.Contains("--clean"));
                 return 0;
             }

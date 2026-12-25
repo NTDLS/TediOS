@@ -12,7 +12,7 @@
 
 class Toolchain {
 public:
-	Toolchain(bool bKernel);	//bKernel: with the options for the kernel.
+	Toolchain(const char *sCompilerOptions);	//The variable with the options: CFLAGS, KERNEL_CFLAGS or DRIVER_CFLAGS.
 
 	String Compiler;
 	String CompilerOptions;

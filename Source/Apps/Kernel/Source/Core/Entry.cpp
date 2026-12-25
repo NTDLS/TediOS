@@ -15,6 +15,7 @@
 #include "Acpi.h"
 #include "BootInfo.h"
 #include "BSOD.h"
+#include "DriverLoader.h"
 #include "Efi.h"
 #include "GDT.H"
 #include "IDT.H"
@@ -54,8 +55,8 @@
 #include "../HyperV/VMBus.h"
 #include "../Network/Network.h"
 #include "../Desktop/Desktops.h"
+#include "../Sound/SoundCard.h"
 #include "../USB/USB.h"
-#include "../VirtualBox/VirtualMouse.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -300,6 +301,12 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		EndInitText(&ist, IOCache->Start(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_HALT);
 
 		//----------------------------------------------------------------------------------------------
+		//Those that are not needed to get here: for the network, sound and the mouse of virtual machines. The steps below start them.
+		BeginInitText(&ist, "Device drivers");
+		DriverLoader::Find(BootStatusMsgCallbak);
+		EndInitText(&ist, BSR_SUCCESS);
+
+		//----------------------------------------------------------------------------------------------
         BeginInitText(&ist, "Network and TCP/IP");
 		EndInitText(&ist, Network::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
 
@@ -319,11 +326,12 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 			EndInitText(&ist, BSR_SUCCESS);
 		}
 
-		if(VirtualMouse::IsPresent())
-		{
-			BeginInitText(&ist, "VirtualBox mouse integration");
-			EndInitText(&ist, VirtualMouse::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
-		}
+		BeginInitText(&ist, "Sound");
+		EndInitText(&ist, SoundCard::Initialize(BootStatusMsgCallbak) ? BSR_SUCCESS : BSR_FAIL);
+
+		BeginInitText(&ist, "Mouse integration");
+		Mouse::FindHost(BootStatusMsgCallbak);
+		EndInitText(&ist, BSR_SUCCESS);
 
 		//All of the drivers that use an IRQ have started now. The 8259 PIC has nothing left to do.
 		if(IoApic::ChipCount() > 0)

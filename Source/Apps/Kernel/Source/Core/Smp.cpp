@@ -336,15 +336,16 @@ static void CalibrateTimer(void)
 		__asm__ __volatile__ ("pause");
 	}
 	WriteApic(APIC_TIMER_INITIAL, 0xFFFFFFFF);
-	uStart = GetTickCount();
-	while(GetTickCount() - uStart < CALIBRATE_TIME)
+	const ui64 uBegin = GetMicroseconds();
+	while(GetMicroseconds() - uBegin < CALIBRATE_TIME * 1000)
 	{
 		__asm__ __volatile__ ("pause");
 	}
 	const uint uCounted = 0xFFFFFFFF - ReadApic(APIC_TIMER_CURRENT);
+	const ui64 uPassed = GetMicroseconds() - uBegin; //A virtual machine can stand still meanwhile, so it can be more than that.
 	WriteApic(APIC_TIMER_INITIAL, 0);
 
-	gCountsPerMs = uCounted / CALIBRATE_TIME;
+	gCountsPerMs = (uint)((ui64)uCounted * 1000 / uPassed);
 	if(gCountsPerMs < 200)
 	{
 		gCountsPerMs = 200;

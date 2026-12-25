@@ -7,7 +7,7 @@ In a virtual machine of Hyper-V, the kernel talks to Hyper-V itself. Anywhere el
 |---|---|
 | `VMBus` | Finds the devices of Hyper-V, and moves packets to and from them |
 | `Integration.cpp` | The heartbeat, and the request to shut down or restart |
-| `SyntheticNetwork.cpp` | The network adapter, the one that is not "legacy" |
+| `Source\Drivers\HyperVNetwork` | The network adapter, the one that is not "legacy": a [driver](Drivers.md) that is loaded |
 | `SyntheticMouse.cpp` | The mouse, which enters and leaves the window by itself |
 | `SyntheticVideo.cpp` | The size of the screen, and hides the pointer that Hyper-V draws |
 | `SyntheticKeyboard.cpp` | The keyboard |
@@ -60,7 +60,7 @@ A device with many packets needs more than this:
 
 ## The network adapter
 
-`SyntheticNetwork.cpp` is a driver like those in [`Network`](Networking.md#cards), but there is no card. Two protocols are on top of each other: NVS, whose messages are the packets of the channel, and
+`HyperVNetwork.cpp` is a driver like [the others for the network](Networking.md#cards), but there is no card. Two protocols are on top of each other: NVS, whose messages are the packets of the channel, and
 RNDIS, the messages in the shared memory, with the frames in them.
 
 1. The thread of the VMBus opens the channel, and shares 4 MB for received frames and 2 MB for sent ones.

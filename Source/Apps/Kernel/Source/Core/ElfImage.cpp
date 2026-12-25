@@ -19,7 +19,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define IMAGE_MAX_MEMORY	(64u * ONEMEGABYTE)
-#define MAX_NOTE_BYTES		512
+#define MAX_NOTE_BYTES		4096
 
 static uint WholePages(ui64 uBytes)
 {
@@ -34,20 +34,15 @@ static bool IsInFile(const ELFFILE *pFile, ui64 uOffset, ui64 uBytes)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Finds the version of TediOS and the build ID in a segment with notes.
-static bool ReadNotes(ELFFILE *pFile, const ELFSEGMENT *pSegment)
+//Finds the version of TediOS, the build ID and what a driver is for in a segment with notes, which is in memory.
+static bool FindNotes(ELFFILE *pFile, const ELFSEGMENT *pSegment, const byte *Notes)
 {
-	byte Notes[MAX_NOTE_BYTES];
-	if(pSegment->uFileBytes > sizeof(Notes) || !LoadFiles::ReadAt(pFile->uHandle, pSegment->uOffset, Notes, (uint)pSegment->uFileBytes))
-	{
-		return false;
-	}
 	const uint uBytes = (uint)pSegment->uFileBytes;
 	for(uint uPlace = 0; uBytes - uPlace >= sizeof(ELFNOTE); )
 	{
 		const ELFNOTE *pNote = (const ELFNOTE *)(Notes + uPlace);
 		uPlace += sizeof(ELFNOTE);
-		if(pNote->uNameBytes > sizeof(Notes) || pNote->uDataBytes > sizeof(Notes))
+		if(pNote->uNameBytes > MAX_NOTE_BYTES || pNote->uDataBytes > MAX_NOTE_BYTES)
 		{
 			return false;
 		}
@@ -59,10 +54,15 @@ static bool ReadNotes(ELFFILE *pFile, const ELFSEGMENT *pSegment)
 		}
 		const byte *pName = Notes + uPlace;
 		const byte *pData = pName + uName;
-		if(pNote->uNameBytes == sizeof(ELFNOTE_TEDIOS) && memcmp((void *)pName, (void *)ELFNOTE_TEDIOS, sizeof(ELFNOTE_TEDIOS)) == 0
-			&& pNote->uType == ELFNOTE_VERSION && pNote->uDataBytes == sizeof(uint))
+		const bool bOurs = pNote->uNameBytes == sizeof(ELFNOTE_TEDIOS) && memcmp((void *)pName, (void *)ELFNOTE_TEDIOS, sizeof(ELFNOTE_TEDIOS)) == 0;
+		if(bOurs && pNote->uType == ELFNOTE_VERSION && pNote->uDataBytes == sizeof(uint))
 		{
 			pFile->uVersion = *(const uint *)pData;
+		}
+		else if(bOurs && pNote->uType == ELFNOTE_DRIVER)
+		{
+			pFile->uDriverOffset = pSegment->uOffset + (pData - Notes);
+			pFile->uDriverBytes = pNote->uDataBytes;
 		}
 		else if(pNote->uNameBytes == sizeof(ELFNOTE_GNU) && memcmp((void *)pName, (void *)ELFNOTE_GNU, sizeof(ELFNOTE_GNU)) == 0
 			&& pNote->uType == ELFNOTE_BUILD_ID && pNote->uDataBytes == BUILD_ID_SIZE)
@@ -75,8 +75,20 @@ static bool ReadNotes(ELFFILE *pFile, const ELFSEGMENT *pSegment)
 	return true;
 }
 
+static bool ReadNotes(ELFFILE *pFile, const ELFSEGMENT *pSegment)
+{
+	byte *pNotes = (pSegment->uFileBytes <= MAX_NOTE_BYTES) ? (byte *)malloc(MAX_NOTE_BYTES) : NULL;
+	const bool bFound = pNotes && LoadFiles::ReadAt(pFile->uHandle, pSegment->uOffset, pNotes, (uint)pSegment->uFileBytes)
+		&& FindNotes(pFile, pSegment, pNotes);
+	if(pNotes)
+	{
+		free(pNotes);
+	}
+	return bFound;
+}
+
 //Everything of OpenElf() after the file is open.
-static uint ReadStart(ELFFILE *pFile, uint uType)
+static uint ReadStart(ELFFILE *pFile, uint uType, bool bDriver)
 {
 	ELFHEADER *pHeader = &pFile->Header;
 	if(!IsInFile(pFile, 0, sizeof(ELFHEADER)))
@@ -107,6 +119,10 @@ static uint ReadStart(ELFFILE *pFile, uint uType)
 			return PROCESS_INVALID;
 		}
 	}
+	if(bDriver)
+	{
+		return pFile->uDriverBytes ? PROCESS_EXITED : PROCESS_INVALID; //Its version is that of the kernel, see DriverLoader.cpp.
+	}
 	if(!pFile->uVersion || (uType == ELFTYPE_LIBRARY && !pFile->bBuildId))
 	{
 		return PROCESS_INVALID; //An application of another system, or not made with link.ld.
@@ -114,7 +130,7 @@ static uint ReadStart(ELFFILE *pFile, uint uType)
 	return (pFile->uVersion == SYSCALL_VERSION) ? PROCESS_EXITED : PROCESS_WRONG_VERSION;
 }
 
-uint OpenElf(const char *sPath, uint uType, ELFFILE *pFile)
+uint OpenElf(const char *sPath, uint uType, ELFFILE *pFile, bool bDriver)
 {
 	SYSFILEINFO Info;
 	memset(pFile, 0, sizeof(ELFFILE));
@@ -123,7 +139,7 @@ uint OpenElf(const char *sPath, uint uType, ELFFILE *pFile)
 		return PROCESS_FILE_ERROR;
 	}
 	pFile->uBytes = Info.uSize;
-	const uint uResult = ReadStart(pFile, uType);
+	const uint uResult = ReadStart(pFile, uType, bDriver);
 	if(uResult != PROCESS_EXITED)
 	{
 		CloseElf(pFile);
@@ -364,7 +380,7 @@ static bool ReadTables(ELFIMAGE *pImage, const ELFSEGMENT *pSegment)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint ReadMemory(const ELFFILE *pFile, ELFIMAGE *pImage)
+static uint ReadMemory(const ELFFILE *pFile, ELFIMAGE *pImage, bool bAll)
 {
 	if(!PlaceSegments(pFile, pImage))
 	{
@@ -379,7 +395,8 @@ static uint ReadMemory(const ELFFILE *pFile, ELFIMAGE *pImage)
 		}
 		pImage->uEntry = (uint)uEntry;
 	}
-	pImage->pMemory = (byte *)Mem->AllocPages(WholePages(pImage->uDataBytes), 0); //Zeroed.
+	pImage->uPages = WholePages(bAll ? pImage->uMemoryBytes : pImage->uDataBytes);
+	pImage->pMemory = (byte *)Mem->AllocPages(pImage->uPages, 0); //Zeroed.
 	if(!pImage->pMemory)
 	{
 		return PROCESS_NO_MEMORY;
@@ -402,10 +419,10 @@ static uint ReadMemory(const ELFFILE *pFile, ELFIMAGE *pImage)
 	return (!pDynamic || ReadTables(pImage, pDynamic)) ? PROCESS_EXITED : PROCESS_INVALID; //Without one, it uses no libraries.
 }
 
-uint ReadElfImage(const ELFFILE *pFile, ELFIMAGE *pImage)
+uint ReadElfImage(const ELFFILE *pFile, ELFIMAGE *pImage, bool bAll)
 {
 	memset(pImage, 0, sizeof(ELFIMAGE));
-	const uint uResult = ReadMemory(pFile, pImage);
+	const uint uResult = ReadMemory(pFile, pImage, bAll);
 	if(uResult != PROCESS_EXITED)
 	{
 		FreeElfImage(pImage);
@@ -417,7 +434,7 @@ void FreeElfImage(ELFIMAGE *pImage)
 {
 	if(pImage->pMemory)
 	{
-		for(uint uPage = 0; uPage < WholePages(pImage->uDataBytes); uPage++)
+		for(uint uPage = 0; uPage < pImage->uPages; uPage++)
 		{
 			Mem->Free(pImage->pMemory + (uPage * MEMORY_PAGE_SIZE));
 		}
@@ -485,7 +502,7 @@ static uint LibraryOf(const ELFIMAGE *pImage, uint uSymbol)
 
 //The address of a symbol for the process. See BindElfImage().
 static bool FindAddress(const ELFIMAGE *pImage, uint uSymbol, uintptr_t uAddress, const ELFIMAGE *const *pLibraries, const uintptr_t *pAddresses,
-	uintptr_t *pFound, uint *pFailed)
+	bool (*pFindOther)(const char *sName, uintptr_t *pAddress), uintptr_t *pFound, uint *pFailed)
 {
 	const ELFSYMBOL *pSymbol = &pImage->pSymbols[uSymbol];
 	uint uOffset;
@@ -513,6 +530,10 @@ static bool FindAddress(const ELFIMAGE *pImage, uint uSymbol, uintptr_t uAddress
 			return true;
 		}
 	}
+	if(pFindOther && pFindOther(sName, pFound))
+	{
+		return true;
+	}
 	*pFound = 0;
 	*pFailed = uOnly;
 	if((pSymbol->uInfo >> 4) == ELFBIND_WEAK)
@@ -523,7 +544,8 @@ static bool FindAddress(const ELFIMAGE *pImage, uint uSymbol, uintptr_t uAddress
 	return false;
 }
 
-bool BindElfImage(ELFIMAGE *pImage, uintptr_t uAddress, const ELFIMAGE *const *pLibraries, const uintptr_t *pAddresses, uint *pFailed)
+bool BindElfImage(ELFIMAGE *pImage, uintptr_t uAddress, const ELFIMAGE *const *pLibraries, const uintptr_t *pAddresses, uint *pFailed,
+	bool (*pFindOther)(const char *sName, uintptr_t *pAddress))
 {
 	*pFailed = pImage->uLibraries;
 	uint uLast = 0;				//The linker puts those with the same symbol together, so it is only looked for once.
@@ -550,7 +572,7 @@ bool BindElfImage(ELFIMAGE *pImage, uintptr_t uAddress, const ELFIMAGE *const *p
 					if(pRelocation->uSymbol != uLast)
 					{
 						if(pRelocation->uSymbol >= pImage->uSymbols
-							|| !FindAddress(pImage, pRelocation->uSymbol, uAddress, pLibraries, pAddresses, &uFound, pFailed))
+							|| !FindAddress(pImage, pRelocation->uSymbol, uAddress, pLibraries, pAddresses, pFindOther, &uFound, pFailed))
 						{
 							return false;
 						}

@@ -33,6 +33,7 @@ namespace ApplicationBuilder
     {
         private const string LibraryFileName = "Library.txt";
         private const string ApplicationFileName = "Application.txt";
+        private const string DriverFileName = "Driver.txt";
 
         private readonly string _baseDirectory;
         private readonly string _name;
@@ -95,6 +96,13 @@ namespace ApplicationBuilder
         public static SourcesFile ForApplication(string appsDirectory, string name)
         {
             return new SourcesFile(appsDirectory, name, ApplicationFileName);
+        }
+
+        /// <param name="driversDirectory">Source\Drivers, where the compiler runs.</param>
+        /// <param name="name">The name of the directory of the driver.</param>
+        public static SourcesFile ForDriver(string driversDirectory, string name)
+        {
+            return new SourcesFile(driversDirectory, name, DriverFileName);
         }
 
         private SourcesFile(string baseDirectory, string name, string fileName)

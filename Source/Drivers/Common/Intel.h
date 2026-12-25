@@ -3,15 +3,13 @@
 #define _INTEL_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    What the Intel I217 to I219 (I217.cpp) and the I225 and I226 (I225.cpp) have in common: the access to their registers, which
+    What the drivers for the Intel I217 to I219 (I217.cpp) and for the I225 and I226 (I225.cpp) have in common: the access to their registers, which
         are memory, to those of the PHY, which drives the cable, and the rings of descriptors. These registers go back to the
         PRO/1000 cards of E1000.cpp, but those are used through I/O ports there.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/Types.H"
-
-#include "../Drivers/PCI.h"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

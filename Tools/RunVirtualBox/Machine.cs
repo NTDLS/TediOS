@@ -80,8 +80,10 @@ namespace RunVirtualBox
         {
             string name = _options.Name;
             _virtualBox.Run("createvm", "--name", name, "--ostype", "Other_64", "--basefolder", _options.Directory, "--register");
+            //The provider "minimal" tells TediOS how fast the clock of the CPU is.
             //The tablet is a mouse that enters and leaves the window by itself.
-            _virtualBox.Run("modifyvm", name, "--memory", "256", "--vram", "32", "--ioapic", "on", "--audio-enabled", "off",
+            _virtualBox.Run("modifyvm", name, "--memory", "256", "--vram", "32", "--ioapic", "on", "--paravirt-provider", "minimal",
+                "--audio-enabled", "on", "--audio-out", "on", "--audio-controller", "hda", "--audio-codec", "stac9221",
                 "--usb-xhci", "on", "--mouse", "usbtablet",
                 "--uart1", "0x3F8", "4", "--uart-mode1", "file", _options.LogPath);
             //As in Bochs: port 12424 of this system leads to fileserv. Other systems can not use it.

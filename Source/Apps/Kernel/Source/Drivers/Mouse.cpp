@@ -17,11 +17,11 @@
 #include "SerialPort.h"
 #include "Timer.H"
 
+#include "../Core/DriverLoader.h"
 #include "../Core/Loader.H"
 #include "../Core/Processor.h"
 #include "../Core/System.h"
 #include "../HyperV/VMBus.h"
-#include "../VirtualBox/VirtualMouse.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -165,11 +165,33 @@ bool Mouse::TakeEvent(MOUSEEVENT *pOut)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
+//Of a driver, zeros if there is none. Written once, while the kernel starts.
+static MOUSEHOST gHost;
+
+void Mouse::FindHost(BootStatusMsg bootStatusMsg)
+{
+	MOUSEHOST Host;
+	DRIVERSTART Start;
+	memset(&Host, 0, sizeof(Host));
+	memset(&Start, 0, sizeof(Start));
+	Start.pMouse = &Host;
+	if(DriverLoader::Start(DRIVERKIND_MOUSE, &Start))
+	{
+		const uint uFlags = KLock_Acquire(&gInputLock);
+		memcpy(&gHost, &Host, sizeof(gHost));
+		KLock_Release(&gInputLock, uFlags);
+		bootStatusMsg(BMS_VERBOSE, "The mouse follows the pointer of the host.");
+	}
+}
+
 //Whether the virtual machine sends positions, if it can. Not with gInputLock.
 void Mouse::SetPositionsWanted(bool bWanted)
 {
 	VMBus::SetWanted(&gMouseService, bWanted);
-	VirtualMouse::SetWanted(bWanted);
+	if(gHost.SetWanted)
+	{
+		gHost.SetWanted(bWanted);
+	}
 }
 
 bool Mouse::Capture(bool bCapture)
@@ -299,12 +321,12 @@ void Mouse::FollowHost(void)
 	(void)this->MoveToHost(this->uButtons, 0);
 }
 
-//Moves the pointer to where VirtualBox has it. Returns false if it does not say so, or a process has captured the mouse. With gInputLock.
+//Moves the pointer to where the host has it, like VirtualBox. Returns false if it does not say so, or a process has captured the mouse. With gInputLock.
 bool Mouse::MoveToHost(byte uButtons, int iWheel)
 {
 	uint uX = 0;
 	uint uY = 0;
-	if(this->uCaptor || !VirtualMouse::GetPosition(&uX, &uY))
+	if(this->uCaptor || !gHost.GetPosition || !gHost.GetPosition(&uX, &uY))
 	{
 		return false;
 	}

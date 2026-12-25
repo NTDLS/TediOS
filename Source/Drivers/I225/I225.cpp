@@ -10,14 +10,34 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/STDLib.H"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
-#include "../Drivers/PCI.h"
-#include "../Drivers/SerialPort.h"
-#include "../Drivers/Timer.H"
+#include "../Common/Intel.h"
 
-#include "Intel.h"
-#include "NetDevice.h"
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//Some of them are called I220 and I221.
+#define IS_I226(uDeviceId)	((uDeviceId) == 0x125B || (uDeviceId) == 0x125C || (uDeviceId) == 0x125D || (uDeviceId) == 0x125E \
+	|| (uDeviceId) == 0x3102 || (uDeviceId) == 0x5503)
+
+static const DRIVERNOTE gNote DRIVER_NOTE = { DRIVER_HEADER, "Intel I225 and I226", DRIVERKIND_NETWORK, {
+	//I226, the last one is the I221.
+	{ DRIVERBUS_PCI, { 0x8086, 0x125B } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x125C } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x125D } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x3102 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x5503 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x125E } },
+	//I225, the last one is the I220.
+	{ DRIVERBUS_PCI, { 0x8086, 0x15F2 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x15F3 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x15F8 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x0D9F } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x3100 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x3101 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x5502 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x15F7 } }
+}};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -74,8 +94,6 @@ static bool gIsFirstI225;	//Revision 1, see AdjustGap().
 static uint gLink;			//The bits of STATUS_LINK_BITS when they last changed.
 static uint gErrors;
 
-static const ushort gI226[] = { 0x125B, 0x125C, 0x125D, 0x3102, 0x5503, 0x125E, 0 };	//The last one is the I221.
-static const ushort gI225[] = { 0x15F2, 0x15F3, 0x15F8, 0x0D9F, 0x3100, 0x3101, 0x5502, 0x15F7, 0 };	//The last one is the I220.
 static const ushort gPages[] = { 0x0000, 0x1000, 0x2000, 0x3000, 0x5000, 0xA000, 0xFFFF };	//Of the registers above.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -304,22 +322,19 @@ static void I225DisableInterrupts(uint uQueue)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool I225_Probe(NETDEVICE *pDevice)
+bool StartDriver(DRIVERSTART *pStart)
 {
-	PCIDEVICE Pci;
-	bool bI225 = false;
-	if(!PCI::Find(0x8086, gI226, &Pci) && !(bI225 = PCI::Find(0x8086, gI225, &Pci)))
-	{
-		return false;
-	}
-	if(!gCard.Map(&Pci, gPages))
+	NETDEVICE *pDevice = pStart->pNetwork;
+	const PCIDEVICE *pPci = pStart->pPci;
+	const bool bI225 = !IS_I226(pPci->uDeviceId);
+	if(!gCard.Map(pPci, gPages))
 	{
 		Serial->Log("Network: the registers of the Intel I225 are at an address that TediOS can not use.");
 		return false;
 	}
-	PCI::PowerOn(&Pci);
-	PCI::Enable(&Pci, PCI_COMMAND_MEMORY | PCI_COMMAND_BUSMASTER);
-	gIsFirstI225 = (bI225 && (PCI::Read(&Pci, 0x08) & 0xFF) < 2);
+	PCI::PowerOn(pPci);
+	PCI::Enable(pPci, PCI_COMMAND_MEMORY | PCI_COMMAND_BUSMASTER);
+	gIsFirstI225 = (bI225 && (PCI::Read(pPci, 0x08) & 0xFF) < 2);
 
 	Reset();
 	if(!gCard.ReadMacAddress(gMac))
@@ -340,7 +355,7 @@ bool I225_Probe(NETDEVICE *pDevice)
 
 	pDevice->sName = bI225 ? "Intel I225" : "Intel I226";
 	memcpy(pDevice->uMac, gMac, sizeof(gMac));
-	pDevice->uIrq = PCI::Irq(&Pci);
+	pDevice->uIrq = PCI::Irq(pPci);
 	pDevice->EnableInterrupts = I225EnableInterrupts;
 	pDevice->DisableInterrupts = I225DisableInterrupts;
 	pDevice->Acknowledge = I225Acknowledge;

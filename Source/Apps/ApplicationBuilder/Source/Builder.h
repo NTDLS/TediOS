@@ -3,7 +3,7 @@
 #define _BUILDER_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Compiles and links the libraries and the applications. Each file is compiled once, and only when something has changed (see ObjectState.h). The objects
+    Compiles and links the kernel with its drivers, the libraries and the applications. Each file is compiled once, and only when something has changed (see ObjectState.h). The objects
         stay in the directory Obj, which can always be deleted. Assembling and linking take no time, so they are always done, and for all libraries: also
         for one application.
     Tools\ApplicationBuilder\Builder.cs does the same on Windows, and makes exactly the same files.
@@ -33,6 +33,8 @@ private:
 
 	void AddTarget(BuildTarget *pTarget);
 	void AddKernel(BuildTarget *pTarget, const String &ObjectDirectory);
+	void AddDrivers(void);
+	void AddDriver(const String &Name);
 	void AddApplication(BuildTarget *pTarget, const String &ObjectDirectory);
 	List<String> GetUserObjects(const BuildTarget *pTarget);
 	void AddAssembly(const Toolchain &Tools, const String &Output, const String &Source);
@@ -52,6 +54,11 @@ private:
 	String GetArchiveList(const Library *pLibrary);
 	Job *GetArchiveJob(const Library *pLibrary);
 	String GetInterface(const Library *pLibrary);
+	String GetInterface(const BuildTarget *pKernel);
+	void AddSymbols(BuildTarget *pKernel);
+	void CheckSymbols(const Driver *pDriver, const StringSet &KernelSymbols);
+	String DriverVersion(void);
+	Job *GetLinkJob(const Driver *pDriver);
 	Job *GetLinkJob(const Library *pLibrary);
 	Job *GetLinkJob(const BuildTarget *pTarget);
 	Job *GetSharedLinkJob(const String &Name, const String &Output, const String &Options, const List<String> &Objects, const List<Library *> &Libraries,
@@ -64,14 +71,18 @@ private:
 
 	String GetOutput(const BuildTarget *pTarget);
 	String GetOutput(const Library *pLibrary);
+	String GetOutput(const Driver *pDriver);
 
 	const Toolchain ApplicationTools;
 	const Toolchain KernelTools;
+	const Toolchain DriverTools;
 	String CommonDirectory;
 	String ObjectsDirectory;
 	String SystemDirectory;
 	String AppsDirectory;
 	String LibrariesDirectory;
+	String DriverSourcesDirectory;
+	String DriversDirectory;
 	String VersionsDirectory;
 	String DevelopmentDirectory;
 	String StartObject;				//The same for every application, and linked first.
@@ -79,6 +90,7 @@ private:
 	List<String> NoteObjects;
 	List<COPIEDDIRECTORY> CopiedDirectories;
 	List<Library *> Libraries;
+	List<Driver *> Drivers;
 	List<Job *> CompileJobs;
 	StringSet CompileOutputs;		//The index in CompileJobs of each object.
 	List<Job *> AssembleJobs;

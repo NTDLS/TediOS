@@ -1,0 +1,2 @@
+# See Tools\ApplicationBuilder\SourcesFile.cs for what can be in here.
+source ..\Common\Realtek.cpp

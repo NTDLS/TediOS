@@ -17,6 +17,7 @@
 #include "../../../../Common/IpAddress.h"
 #include "../../../../Common/NetworkSettings.h"
 
+#include "../Core/DriverLoader.h"
 #include "../Core/IRQ.H"
 #include "../Core/IoApic.h"
 #include "../Core/Loader.H"
@@ -1229,7 +1230,10 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 {
     char sText[255];
 
+	DRIVERSTART Start;
+	memset(&Start, 0, sizeof(Start));
 	memset(&gDevice, 0, sizeof(gDevice));
+	Start.pNetwork = &gDevice;
 	uLanes = (Scheduler::CpuCount() < NET_MAX_LANES) ? Scheduler::CpuCount() : NET_MAX_LANES;
 	for(uint uLane = 0; uLane < uLanes; uLane++)
 	{
@@ -1237,14 +1241,13 @@ bool Network::Initialize(BootStatusMsg bootStatusMsg)
 	}
 	KLock_Init(&gArpLock, "network addresses", LOCK_RANK_NETWORK);
 	MakeFlowTable();
-	gHaveDevice = Synthetic_Probe(&gDevice) || Tulip_Probe(&gDevice) || E1000_Probe(&gDevice) || I217_Probe(&gDevice) || I225_Probe(&gDevice)
-		|| RTL8111_Probe(&gDevice) || RTL8125_Probe(&gDevice) || RTL8139_Probe(&gDevice) || NE2000_Probe(&gDevice);
+	gHaveDevice = DriverLoader::Start(DRIVERKIND_NETWORK, &Start);
 	if(!gHaveDevice)
 	{
 		PCIDEVICE Card;
 		if(PCI::FindClass(0x02, 0x00, &Card) || PCI::FindClass(0x02, 0x80, &Card)) //Ethernet, others like Wi-Fi.
 		{
-			snprintf(sText, sizeof(sText), "Network: no driver for the card %04x:%04x.", Card.uVendor, Card.uDeviceId);
+			snprintf(sText, sizeof(sText), "Network: no driver works with the card %04x:%04x.", Card.uVendor, Card.uDeviceId);
 			bootStatusMsg(BMS_VERBOSE, sText);
 			Serial->Log("%s", sText);
 			return true;

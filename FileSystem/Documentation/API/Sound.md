@@ -2,9 +2,8 @@
 
 `API/Sound.h`. Plays samples. The kernel adds up what all applications play, so any number of them can be heard at once.
 
-TediOS has no driver for a sound card yet. What is played goes to an application that listens to it, like
-[`rdpserv`](../Guide/Applications.md#rdpserv), which sends it to the PC that is connected. Without one everything works the same and takes the same time, but
-nobody hears it.
+It is played by the sound card, if there is a [driver](../Kernel/Drivers.md#sound) for it, or by the PC that is connected to
+[`rdpserv`](../Guide/Applications.md#rdpserv). Without both everything works the same and takes the same time, but nobody hears it.
 
 To play a WAV file, use the [Sound library](../Libraries/Sound.md).
 
@@ -59,8 +58,8 @@ When the application ends, its streams end too, also those of `CloseLater()`. Wh
 | Function | What it does |
 |---|---|
 | `Sound::SetVolume(uVolume, bMuted)` | The volume of the system, 0 to 100. The [taskbar](../Guide/Desktop.md#volume) has it too, and `play volume` |
-| `Sound::GetState(&State)` | A `SYSSOUNDSTATE`: `uVolume`, `bMuted`, `uStreams` that are open, and `uListener`, the process that listens or 0 |
-| `Sound::Listen()` | From now on this application gets everything that is played. `false` if another one does that |
+| `Sound::GetState(&State)` | A `SYSSOUNDSTATE`: `uVolume`, `bMuted`, `uStreams` that are open, `uListener`, the process that listens or 0, and `sCard`, the name of the sound card or `""` |
+| `Sound::Listen(bAlone)` | From now on this application gets everything that is played. With `bAlone` the sound card is silent meanwhile, because somebody hears it at another place. `false` if another one listens |
 | `Sound::Read(pOut, uFrames)` | What was played since the last time, at most that many frames. Silence too, so that is `SOUND_RATE` frames in each second. It does not wait. Read at least twice in a second: older sound is lost |
 | `Sound::StopListening()` | Ends it. This also happens when the application ends |
 

@@ -8,8 +8,10 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/STDLib.H"
+#include "../../../../Common/String.H"
 
 #include "Mixer.h"
+#include "SoundCard.h"
 
 #include "../Core/Loader.H"
 #include "../Core/MemoryManager.h"
@@ -42,11 +44,13 @@ MUTEX gSoundLock;
 static SOUNDSTREAM *gpStreams;
 static uint guStreams;
 static uint guNextId = 1;
-static ui64 guPlayed;			//Frames since the start of the system.
+static ui64 guPlayed;			//Frames from the start of the system to the last CatchUp().
+static bool gbCardPlays;		//CatchUp() has nothing to do, see Mixer::Play().
 static uint guVolume = 50;
 static bool gbMuted;
 
 static uint guListener;			//The process that listens, 0 for none.
+static bool gbElsewhere;		//It is SOUNDLISTEN_ALONE.
 static short *gpHeard;			//What it did not read yet, a ring of LISTEN_FRAMES. NULL without one.
 static uint guHeardFirst;
 static uint guHeard;
@@ -94,10 +98,29 @@ static void AddStream(SOUNDSTREAM *pStream, int *pMix, uint uFrames)
 	pStream->uUsed -= uFrames;
 }
 
-//For the listener. Without room, the oldest goes.
-static void Hear(const int *pMix, uint uFrames)
+//The next frames of all streams together.
+static void Mix(short *pOut, uint uFrames)
 {
+	int Sum[MIX_FRAMES * SOUND_CHANNELS];
 	const uint uGain = gbMuted ? 0 : GainOf(guVolume);
+	memset(Sum, 0, sizeof(Sum));
+	for(SOUNDSTREAM *pStream = gpStreams; pStream; pStream = pStream->pNext)
+	{
+		if(!pStream->bPaused)
+		{
+			AddStream(pStream, Sum, uFrames);
+		}
+	}
+	for(uint uSample = 0; uSample < uFrames * SOUND_CHANNELS; uSample++)
+	{
+		const long iValue = ((long)Sum[uSample] * uGain) >> 16; //All streams together do not fit in an int.
+		pOut[uSample] = (short)((iValue > 32767) ? 32767 : (iValue < -32768) ? -32768 : iValue);
+	}
+}
+
+//For the listener. Without room, the oldest goes.
+static void Hear(const short *pIn, uint uFrames)
+{
 	for(uint uFrame = 0; uFrame < uFrames; uFrame++)
 	{
 		if(guHeard == LISTEN_FRAMES)
@@ -106,45 +129,24 @@ static void Hear(const int *pMix, uint uFrames)
 			guHeard--;
 		}
 		short *pOut = gpHeard + (guHeardFirst + guHeard) % LISTEN_FRAMES * SOUND_CHANNELS;
-		for(uint uChannel = 0; uChannel < SOUND_CHANNELS; uChannel++)
-		{
-			const long iValue = ((long)pMix[uFrame * SOUND_CHANNELS + uChannel] * uGain) >> 16; //All streams together do not fit in an int.
-			pOut[uChannel] = (short)((iValue > 32767) ? 32767 : (iValue < -32768) ? -32768 : iValue);
-		}
+		memcpy(pOut, pIn + uFrame * SOUND_CHANNELS, SOUND_FRAME_BYTES);
 		guHeard++;
 	}
 }
 
-//Plays what the time since the last call says.
-static void CatchUp(void)
+//Takes frames out of all streams, for the listener too. At most MIX_FRAMES.
+static void Take(short *pOut, uint uFrames)
 {
-	const ui64 uMicroseconds = GetMicroseconds();
-	const ui64 uNow = uMicroseconds / 1000000 * SOUND_RATE + uMicroseconds % 1000000 * SOUND_RATE / 1000000;
-	ui64 uDue = (uNow > guPlayed) ? uNow - guPlayed : 0;
-	guPlayed += uDue;
-	if(!gpStreams && !gpHeard)
+	Mix(pOut, uFrames);
+	if(gpHeard)
 	{
-		return;
+		Hear(pOut, uFrames);
 	}
-	uDue = (uDue > MAX_CATCH_UP) ? MAX_CATCH_UP : uDue;
-	while(uDue)
-	{
-		int Mix[MIX_FRAMES * SOUND_CHANNELS];
-		const uint uFrames = (uDue > MIX_FRAMES) ? MIX_FRAMES : (uint)uDue;
-		memset(Mix, 0, sizeof(Mix));
-		for(SOUNDSTREAM *pStream = gpStreams; pStream; pStream = pStream->pNext)
-		{
-			if(!pStream->bPaused)
-			{
-				AddStream(pStream, Mix, uFrames);
-			}
-		}
-		if(gpHeard)
-		{
-			Hear(Mix, uFrames);
-		}
-		uDue -= uFrames;
-	}
+}
+
+//The streams that were closed, and are empty now.
+static void FreeFinished(void)
+{
 	for(SOUNDSTREAM **ppLink = &gpStreams; *ppLink; )
 	{
 		if((*ppLink)->bFinish && !(*ppLink)->uUsed)
@@ -155,6 +157,28 @@ static void CatchUp(void)
 			ppLink = &(*ppLink)->pNext;
 		}
 	}
+}
+
+//Plays what the time since the last call says.
+static void CatchUp(void)
+{
+	const ui64 uMicroseconds = GetMicroseconds();
+	const ui64 uNow = uMicroseconds / 1000000 * SOUND_RATE + uMicroseconds % 1000000 * SOUND_RATE / 1000000;
+	ui64 uDue = (uNow > guPlayed) ? uNow - guPlayed : 0;
+	guPlayed += uDue;
+	if(gbCardPlays || (!gpStreams && !gpHeard))
+	{
+		return;
+	}
+	uDue = (uDue > MAX_CATCH_UP) ? MAX_CATCH_UP : uDue;
+	while(uDue)
+	{
+		short Out[MIX_FRAMES * SOUND_CHANNELS];
+		const uint uFrames = (uDue > MIX_FRAMES) ? MIX_FRAMES : (uint)uDue;
+		Take(Out, uFrames);
+		uDue -= uFrames;
+	}
+	FreeFinished();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -190,6 +214,7 @@ uint Mixer::Open(uint uFrames)
 	pStream->pNext = gpStreams;
 	gpStreams = pStream;
 	guStreams++;
+	SoundCard::Wake();
 	return pStream->uId;
 }
 
@@ -296,6 +321,7 @@ void Mixer::GetState(SYSSOUNDSTATE *pOut)
 	pOut->bMuted = gbMuted;
 	pOut->uStreams = guStreams;
 	pOut->uListener = guListener;
+	strcpy(pOut->sCard, SoundCard::Name());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -308,9 +334,11 @@ static void StopListening(void)
 	guHeard = 0;
 	Serial->Log("Process %u does not listen to the sound anymore", guListener);
 	guListener = 0;
+	gbElsewhere = false;
+	SoundCard::Wake();
 }
 
-bool Mixer::Listen(bool bStart)
+bool Mixer::Listen(uint uMode)
 {
 	const uint uProcessId = CurrentProcessId();
 	MutexGuard Guard(&gSoundLock);
@@ -319,7 +347,7 @@ bool Mixer::Listen(bool bStart)
 	{
 		return false;
 	}
-	if(!bStart)
+	if(uMode == SOUNDLISTEN_STOP)
 	{
 		if(guListener)
 		{
@@ -337,6 +365,8 @@ bool Mixer::Listen(bool bStart)
 		guListener = uProcessId;
 		Serial->Log("Process %u listens to the sound", uProcessId);
 	}
+	gbElsewhere = uMode == SOUNDLISTEN_ALONE;
+	SoundCard::Wake();
 	guHeardFirst = 0;
 	guHeard = 0; //Only what comes from now on.
 	return true;
@@ -359,6 +389,42 @@ uint Mixer::Read(short *pOut, uint uFrames)
 	guHeard -= uFrames;
 	return uFrames;
 }
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool Mixer::WantsCard(void)
+{
+	MutexGuard Guard(&gSoundLock);
+	return gpStreams && !gbElsewhere;
+}
+
+bool Mixer::IsElsewhere(void)
+{
+	MutexGuard Guard(&gSoundLock);
+	return gbElsewhere;
+}
+
+void Mixer::SetCardPlays(bool bPlays)
+{
+	MutexGuard Guard(&gSoundLock);
+	CatchUp();
+	gbCardPlays = bPlays;
+}
+
+void Mixer::Play(short *pOut, uint uFrames)
+{
+	MutexGuard Guard(&gSoundLock);
+	while(uFrames)
+	{
+		const uint uPart = (uFrames > MIX_FRAMES) ? MIX_FRAMES : uFrames;
+		Take(pOut, uPart);
+		pOut += uPart * SOUND_CHANNELS;
+		uFrames -= uPart;
+	}
+	FreeFinished();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 //What it closed itself and is not finished yet goes too: its sound ends with it.
 void Mixer::CloseProcess(uint uProcessId)

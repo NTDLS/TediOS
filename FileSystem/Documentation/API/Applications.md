@@ -65,6 +65,7 @@ The arguments can have any length up to `PROCESS_MAX_ARGUMENTS`, 1 MB with the 0
 | `GetProcessId()` | The id of this process |
 | `IsFormApplication(sPath)` | It uses forms, so it needs a desktop |
 | `ListLibraries(pOut, uMaxCount)` | The [libraries](../Kernel/Libraries.md) in memory, as `LIBRARYINFO`. Returns how many there are, also those that did not fit |
+| `ListDrivers(pOut, uMaxCount)` | The [drivers](../Kernel/Drivers.md) in `System\Drivers`, as `DRIVERLISTITEM`, also those that are not used. Returns how many there are |
 | `HostedConsole::Start()` | Starts it and displays its console yourself, see [Desktop](Desktop.md#hostedconsole) |
 | `PipedProcess` | Starts it and [reads what it prints](#reading-what-an-application-prints) |
 

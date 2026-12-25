@@ -58,5 +58,12 @@ public:
 	List<String> Objects;			//To link, in this order.
 };
 
+//A driver that the kernel loads: a directory in Source\Drivers.
+class Driver {
+public:
+	String Name;					//Of its file, without the extension.
+	List<String> Objects;			//To link, in this order.
+};
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

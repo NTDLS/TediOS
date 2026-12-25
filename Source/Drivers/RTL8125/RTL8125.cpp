@@ -18,15 +18,17 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/STDLib.H"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
-#include "../Core/Paging.H"
-#include "../Drivers/PCI.h"
-#include "../Drivers/SerialPort.h"
-#include "../Drivers/Timer.H"
+#include "../Common/Realtek.h"
 
-#include "NetDevice.h"
-#include "Realtek.h"
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static const DRIVERNOTE gNote DRIVER_NOTE = { DRIVER_HEADER, "Realtek 8125", DRIVERKIND_NETWORK, {
+	{ DRIVERBUS_PCI, { 0x10EC, 0x8125 } },
+	{ DRIVERBUS_PCI, { 0x10EC, 0x8162 } },
+	{ DRIVERBUS_PCI, { 0x10EC, 0x3000 } }
+}};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -260,7 +262,6 @@ static byte gMac[6];
 static RealtekRings gRings;
 static uint gErrors;
 
-static const ushort gDeviceIds[] = { 0x8125, 0x8162, 0x3000, 0 };
 static const ushort gPages[] = { 0x0000, 0x1000, 0x4000 };	//Of the registers above.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -652,20 +653,17 @@ static bool MapRegisters(const PCIDEVICE *pPci)
 	return uAddress != 0;
 }
 
-bool RTL8125_Probe(NETDEVICE *pDevice)
+bool StartDriver(DRIVERSTART *pStart)
 {
-	PCIDEVICE Pci;
-	if(!PCI::Find(0x10EC, gDeviceIds, &Pci))
-	{
-		return false;
-	}
-	if(!MapRegisters(&Pci))
+	NETDEVICE *pDevice = pStart->pNetwork;
+	const PCIDEVICE *pPci = pStart->pPci;
+	if(!MapRegisters(pPci))
 	{
 		Serial->Log("Network: the registers of the Realtek 8125 are at an address that TediOS can not use.");
 		return false;
 	}
-	PCI::PowerOn(&Pci);
-	PCI::Enable(&Pci, PCI_COMMAND_MEMORY | PCI_COMMAND_BUSMASTER);
+	PCI::PowerOn(pPci);
+	PCI::Enable(pPci, PCI_COMMAND_MEMORY | PCI_COMMAND_BUSMASTER);
 
 	const uint uId = (Read32(REG_TX_CONFIG) >> 20) & VERSION_MASK;
 	gVersion = NULL;
@@ -703,7 +701,7 @@ bool RTL8125_Probe(NETDEVICE *pDevice)
 
 	pDevice->sName = gVersion->sName;
 	memcpy(pDevice->uMac, gMac, sizeof(gMac));
-	pDevice->uIrq = PCI::Irq(&Pci);
+	pDevice->uIrq = PCI::Irq(pPci);
 	pDevice->EnableInterrupts = RTL8125EnableInterrupts;
 	pDevice->DisableInterrupts = RTL8125DisableInterrupts;
 	pDevice->Acknowledge = RTL8125Acknowledge;

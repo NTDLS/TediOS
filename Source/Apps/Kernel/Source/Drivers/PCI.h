@@ -41,6 +41,7 @@ namespace PCI {
 	bool Find(ushort uVendor, const ushort *pDeviceIds, PCIDEVICE *pOut);
 	//Finds a device of a kind, like 0x01 0x01 for an IDE controller: the first, or the one after uSkip others. Returns false if there is none.
 	bool FindClass(byte uClass, byte uSubClass, PCIDEVICE *pOut, uint uSkip = 0);
+	uint List(PCIDEVICE *pOut, uint uMaxCount);	//All devices, up to uMaxCount. Returns how many it wrote.
 	byte Interface(const PCIDEVICE *pDevice); //The "programming interface", which says more about the kind.
 
 	uint IOBase(const PCIDEVICE *pDevice);	//The first I/O port range, or 0.

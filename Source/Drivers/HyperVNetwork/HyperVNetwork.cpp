@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#ifndef _SYNTHETICNETWORK_CPP_
-#define _SYNTHETICNETWORK_CPP_
+#ifndef _HYPERVNETWORK_CPP_
+#define _HYPERVNETWORK_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     The network adapter of Hyper-V, the one that is not called "legacy". It is not a card with registers: it is a device of the VMBus.
@@ -18,17 +18,13 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/STDLib.H"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
-#include "VMBus.h"
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../Core/MemoryManager.h"
-#include "../Core/Scheduler.h"
-#include "../Drivers/SerialPort.h"
-#include "../Drivers/Timer.H"
-#include "../Network/NetDevice.h"
-#include "../Network/Network.h"
-#include "../Network/NetStack.h"
+static const DRIVERNOTE gNote DRIVER_NOTE = { DRIVER_HEADER, "Hyper-V Network Adapter", DRIVERKIND_NETWORK, {
+	{ DRIVERBUS_VMBUS, { 0xF8615163, 0x46C5DF3E, 0xD2F23F91, 0x0EED65F9 } }	//The same as in gNetworkService.
+}};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //NVS. Each message starts with its type and has NVS_BYTES.
@@ -725,45 +721,6 @@ static void SyntheticDisableInterrupts(uint uQueue)
 	(void)VMBus::AllowInterrupts(gQueues[uQueue].pChannel, false);
 }
 
-bool Synthetic_Probe(NETDEVICE *pDevice)
-{
-	if(!VMBus::WaitForOffer(&gNetworkService, ANSWER_TIME))
-	{
-		return false;
-	}
-	const uint uStart = GetTickCount();
-	while(!gOpenings && GetTickCount() - uStart < ANSWER_TIME)
-	{
-		const uint uSeen = gAnswers.uGeneration;
-		if(!gOpenings)
-		{
-			(void)Scheduler::Wait(&gAnswers, uSeen, 100, false);
-		}
-	}
-	if(!gOpenings)
-	{
-		Serial->Log("Network: the adapter of Hyper-V could not be opened");
-		return false;
-	}
-	const char *sWrong = Start(pDevice->uMac);
-	if(sWrong)
-	{
-		Serial->Log("Network: the adapter of Hyper-V did not answer about %s", sWrong);
-		return false;
-	}
-	pDevice->sName = "Hyper-V Network Adapter";
-	pDevice->uIrq = NO_IRQ;
-	pDevice->bOwnInterrupts = true;
-	pDevice->bParallel = true;
-	pDevice->uQueues = NetStack::uLanes; //Those without a channel have no frames.
-	pDevice->EnableInterrupts = SyntheticEnableInterrupts;
-	pDevice->DisableInterrupts = SyntheticDisableInterrupts;
-	pDevice->Send = SyntheticSend;
-	pDevice->Receive = SyntheticReceive;
-	gReady = true;
-	return true;
-}
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //For the VMBus.
 
@@ -830,9 +787,51 @@ static void Arrived(struct _tag_Vmbus_Channel *pChannel)
 }
 
 //f8615163-df3e-46c5-913f-f2d2f965ed0e
-const VMBUSSERVICE gNetworkService = { "Network",
+static const VMBUSSERVICE gNetworkService = { "Network",
 	{ 0x63, 0x51, 0x61, 0xF8, 0x3E, 0xDF, 0xC5, 0x46, 0x91, 0x3F, 0xF2, 0xD2, 0xF9, 0x65, 0xED, 0x0E },
 	false, Opened, NULL, Arrived, RING_PAGES, NET_MAX_LANES - 1 };
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool StartDriver(DRIVERSTART *pStart)
+{
+	NETDEVICE *pDevice = pStart->pNetwork;
+	if(!VMBus::AddService(&gNetworkService))
+	{
+		return false;
+	}
+	const uint uStart = GetTickCount();
+	while(!gOpenings && GetTickCount() - uStart < ANSWER_TIME)
+	{
+		const uint uSeen = gAnswers.uGeneration;
+		if(!gOpenings)
+		{
+			(void)Scheduler::Wait(&gAnswers, uSeen, 100, false);
+		}
+	}
+	if(!gOpenings)
+	{
+		Serial->Log("Network: the adapter of Hyper-V could not be opened");
+		return false;
+	}
+	const char *sWrong = Start(pDevice->uMac);
+	if(sWrong)
+	{
+		Serial->Log("Network: the adapter of Hyper-V did not answer about %s", sWrong);
+		return false;
+	}
+	pDevice->sName = "Hyper-V Network Adapter";
+	pDevice->uIrq = NO_IRQ;
+	pDevice->bOwnInterrupts = true;
+	pDevice->bParallel = true;
+	pDevice->uQueues = NetStack::uLanes; //Those without a channel have no frames.
+	pDevice->EnableInterrupts = SyntheticEnableInterrupts;
+	pDevice->DisableInterrupts = SyntheticDisableInterrupts;
+	pDevice->Send = SyntheticSend;
+	pDevice->Receive = SyntheticReceive;
+	gReady = true;
+	return true;
+}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

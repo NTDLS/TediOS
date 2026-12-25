@@ -63,6 +63,7 @@ void CommandShell::DisplayHelp(void)
     printf("\t Switch      : Switches to the console of a process, Alt+F1 comes back.\n");
     printf("\t Ps          : Lists running processes.\n");
     printf("\t Libs        : Lists the libraries in memory, and how many processes share each.\n");
+    printf("\t Drivers     : Lists the drivers in System\\Drivers, and which of them are used.\n");
     printf("\t Kill        : Terminates a process tree.\n");
     printf("\t Wait        : Waits until a process has ended, CTRL+C stops waiting.\n");
 
@@ -618,6 +619,29 @@ static void ListLibrariesCommand(void)
 	printf("%s is shared. Without that, the processes would need %s more.", sShared, sSaved);
 }
 
+//"drivers": the drivers that the kernel can load.
+static void ListDriversCommand(void)
+{
+	static DRIVERLISTITEM Items[64];
+	static const char *const sKinds[] = { "", "network", "sound", "mouse" };
+	static const char *const sStates[] = { "not needed", "started", "failed", "not valid" };
+	const uint uCount = ListDrivers(Items, 64);
+
+	StartLine();
+	printf("%-22s %-8s %-10s  %s\n", "Driver", "Kind", "State", "For");
+	for(uint uDriver = 0; uDriver < uCount && uDriver < 64; uDriver++)
+	{
+		const DRIVERLISTITEM *pItem = &Items[uDriver];
+		printf("%-22s %-8s %-10s  %s\n", pItem->sName, sKinds[(pItem->uKind < sizeof(sKinds) / sizeof(sKinds[0])) ? pItem->uKind : 0],
+			sStates[pItem->uState % (sizeof(sStates) / sizeof(sStates[0]))], pItem->sTitle);
+	}
+	if(uCount > 64)
+	{
+		printf("And %u more.\n", uCount - 64);
+	}
+	printf("%u drivers.", uCount);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static void KillCommand(const char *sArguments)
@@ -941,6 +965,10 @@ uint CommandShell::ExecuteCommand(char *sCommand)
 	else if(strcmpi(sCommand, "Libs") == 0)
 	{
 		ListLibrariesCommand();
+	}
+	else if(strcmpi(sCommand, "Drivers") == 0)
+	{
+		ListDriversCommand();
 	}
 	else if(strcmpi(sCommand, "Ps") == 0)
 	{

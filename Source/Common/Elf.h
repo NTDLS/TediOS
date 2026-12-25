@@ -3,7 +3,7 @@
 #define _ELF_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The files of applications (.bxe) and libraries (.BXL) are ordinary 64-bit ELF files for x86-64. This has the parts of that format that TediOS
+    The files of applications (.bxe), libraries (.BXL) and drivers (.bxd) are ordinary 64-bit ELF files for x86-64. This has the parts of that format that TediOS
         uses. The linker makes the files, with Source/Common/Application/link.ld, and Core/ElfImage.cpp of the kernel loads them.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -68,6 +68,7 @@ typedef struct _tag_Elf_Note {
 
 #define ELFNOTE_TEDIOS		"TediOS"
 #define ELFNOTE_VERSION		1		//Of ELFNOTE_TEDIOS: SYSCALL_VERSION as a uint, see Application/Note.cpp.
+#define ELFNOTE_DRIVER		2		//Of ELFNOTE_TEDIOS, only in drivers: which devices it is for, see DRIVERNOTE in Core/Driver.h of the kernel.
 #define ELFNOTE_GNU			"GNU"
 #define ELFNOTE_BUILD_ID	3		//Of ELFNOTE_GNU: files with the same number are the same.
 

@@ -9,7 +9,7 @@
         network thread of that queue, so the rest of a driver never runs in an interrupt. The thread calls Acknowledge(), takes all
         received frames, and allows the interrupt again. A card without an interrupt (uIrq is NO_IRQ) is polled by the thread instead.
 
-    Each driver has a Probe function that finds its card and starts it. The first card that is found is used.
+    The drivers are not in the kernel, but in System\Drivers: see ../Core/Driver.h. The first card that works is used.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -36,16 +36,6 @@ typedef struct _tag_Net_Device {
 	bool (*Send)(const byte *pFrame, uint uLength, uint uQueue); //The queue is the lane that sends, up to NET_MAX_LANES. The frames of one stay in order.
 	uint (*Receive)(byte *pOut, uint uQueue);	//Copies one frame of up to ETH_MAX_FRAME bytes. Returns 0 if there is none.
 } NETDEVICE;
-
-bool Synthetic_Probe(NETDEVICE *pDevice); //../HyperV/SyntheticNetwork.cpp
-bool Tulip_Probe(NETDEVICE *pDevice);
-bool NE2000_Probe(NETDEVICE *pDevice);
-bool E1000_Probe(NETDEVICE *pDevice);
-bool I217_Probe(NETDEVICE *pDevice);
-bool I225_Probe(NETDEVICE *pDevice);
-bool RTL8111_Probe(NETDEVICE *pDevice);
-bool RTL8125_Probe(NETDEVICE *pDevice);
-bool RTL8139_Probe(NETDEVICE *pDevice);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #endif

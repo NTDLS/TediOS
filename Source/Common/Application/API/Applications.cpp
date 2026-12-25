@@ -104,6 +104,11 @@ uint ListLibraries(LIBRARYINFO *pOut, uint uMaxCount)
 	return SysCall(SYS_LIBRARY_LIST, (uintptr_t)pOut, uMaxCount);
 }
 
+uint ListDrivers(DRIVERLISTITEM *pOut, uint uMaxCount)
+{
+	return SysCall(SYS_DRIVER_LIST, (uintptr_t)pOut, uMaxCount);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static bool ReadAt(File *pInput, ui64 uPosition, void *pOut, uint uBytes)

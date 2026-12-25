@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 56. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 58. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -284,7 +284,7 @@ See [Sound](Sound.md). A frame is `SOUND_CHANNELS` samples, each a `short`. None
 | 162 | `SYS_SOUND_CLOSE` | `(uint uId, bool bFinish)` -> bool. With `bFinish`, what is left is still played, unless the process ends. |
 | 163 | `SYS_SOUND_SETVOLUME` | `(uint uVolume, bool bMuted)` -> bool. Of everything, 0 to `SOUND_MAX_VOLUME`. |
 | 164 | `SYS_SOUND_GETSTATE` | `(SYSSOUNDSTATE *pOut)` |
-| 165 | `SYS_SOUND_LISTEN` | `(bool bStart)` -> bool, false if another process does this, or without memory. |
+| 165 | `SYS_SOUND_LISTEN` | `(uint uMode)` -> bool, false if another process does this, or without memory. `SOUNDLISTEN_ALONE`: the sound card is silent meanwhile. `SOUNDLISTEN_TOO`: it is not. `SOUNDLISTEN_STOP` ends it. |
 | 166 | `SYS_SOUND_READ` | `(short *pOut, uint uFrames)` -> frames of everything together that were played since the last time, or `SOUND_ERROR`. Half a second is kept, older ones are lost. |
 
 ### Libraries
@@ -292,6 +292,7 @@ See [Sound](Sound.md). A frame is `SOUND_CHANNELS` samples, each a `short`. None
 | Number | Call | Parameters, result and notes |
 |---|---|---|
 | 144 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
+| 183 | `SYS_DRIVER_LIST` | `(DRIVERLISTITEM *pOut, uint uMaxCount)` -> number of [drivers](../Kernel/Drivers.md) in `System\Drivers`, also those that did not fit. |
 | 145 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
 | 146 | `SYS_SYSTEM_GETBOOTDISK` | `()` -> the drive letter of the disk that TediOS started from, 0 if it is not known. It is the CD, or the disk that has the files that the boot loader loaded, byte for byte. `FileSystem::GetBootDisk()`. |
 | 147 | `SYS_SYSTEM_ISUEFI` | `()` -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS. `IsUefi()`. |
@@ -354,7 +355,7 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 | 132 | `SYS_REBOOT` | `()` At once, without asking the forms. Does not return. |
 | 133 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
 | 134 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
-| 183 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every form is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
+| 184 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every form is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
 
 ### Debugging
 

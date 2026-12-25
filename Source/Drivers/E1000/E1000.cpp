@@ -6,22 +6,27 @@
     Intel PRO/1000 cards (e1000): the 82540 and its close relatives, which QEMU, VirtualBox and Bochs emulate and many
         older systems have.
 
-    The registers are memory, but the card also has an I/O port window to them: the register's offset goes into IOADDR,
-        then IODATA reads or writes it. That avoids mapping the card's memory. It reads and writes rings of descriptors in
-        memory by itself.
+    The card reads and writes rings of descriptors in memory by itself. Its registers are memory too. It also has two I/O ports for them, one for the number of
+        a register and one for its value, but those can not be used: E1000DisableInterrupts() runs in the interrupt handler, while another CPU can be
+        between the two.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "../../../../Common/STDLib.H"
+#include "../../Apps/Kernel/Source/Core/Driver.h"
 
-#include "../Core/MemoryManager.h"
-#include "../Core/Paging.H"
-#include "../Core/Ports.h"
-#include "../Drivers/PCI.h"
-#include "../Drivers/SerialPort.h"
-#include "../Drivers/Timer.H"
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "NetDevice.h"
+//82540EM, 82545EM, 82543GC, 82541 and 82547 variants: the ones with the same registers.
+static const DRIVERNOTE gNote DRIVER_NOTE = { DRIVER_HEADER, "Intel PRO/1000", DRIVERKIND_NETWORK, {
+	{ DRIVERBUS_PCI, { 0x8086, 0x100E } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x100F } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x1004 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x1011 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x1026 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x1076 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x1019 } },
+	{ DRIVERBUS_PCI, { 0x8086, 0x107C } }
+}};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -90,7 +95,10 @@ typedef struct _tag_E1000_Tx {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint gBase;
+//The parts of the registers that are used.
+static const ushort gPages[] = { 0x0000, 0x2000, 0x3000, 0x5000, 0xFFFF };
+
+static volatile byte *gRegisters;
 static E1000RX *gRx;
 static E1000TX *gTx;
 static byte *gRxBuffers;
@@ -98,21 +106,16 @@ static byte *gTxBuffers;
 static uint gRxNext;
 static uint gTxNext;
 
-//82540EM, 82545EM, 82543GC, 82541 and 82547 variants: the ones with the same registers and an I/O window.
-static const ushort gDeviceIds[] = { 0x100E, 0x100F, 0x1004, 0x1011, 0x1026, 0x1076, 0x1019, 0x107C, 0 };
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static uint ReadReg(uint uRegister)
 {
-	outportl(gBase, uRegister);
-	return inportl(gBase + 4);
+	return *(volatile uint *)(gRegisters + uRegister);
 }
 
 static void WriteReg(uint uRegister, uint uValue)
 {
-	outportl(gBase, uRegister);
-	outportl(gBase + 4, uValue);
+	*(volatile uint *)(gRegisters + uRegister) = uValue;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -206,18 +209,25 @@ static void E1000EnableInterrupts(uint uQueue)
 static void E1000DisableInterrupts(uint uQueue)
 {
 	WriteReg(REG_IMC, 0xFFFFFFFFu);
+	(void)ReadReg(REG_STATUS); //The card has to let go of its line before the handler ends.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool E1000_Probe(NETDEVICE *pDevice)
+bool StartDriver(DRIVERSTART *pStart)
 {
-	PCIDEVICE Pci;
-	if(!PCI::Find(0x8086, gDeviceIds, &Pci) || !(gBase = PCI::IOBase(&Pci)))
+	NETDEVICE *pDevice = pStart->pNetwork;
+	const PCIDEVICE *pPci = pStart->pPci;
+	const uintptr_t uAddress = PCI::MemoryBase(pPci);
+	for(const ushort *pPage = gPages; *pPage != 0xFFFF; pPage++)
 	{
-		return false;
+		if(!uAddress || !Paging_MapRegisters(uAddress + *pPage))
+		{
+			return false;
+		}
 	}
-	PCI::Enable(&Pci, PCI_COMMAND_IO | PCI_COMMAND_BUSMASTER);
+	gRegisters = (volatile byte *)RegistersToPointer(uAddress);
+	PCI::Enable(pPci, PCI_COMMAND_MEMORY | PCI_COMMAND_BUSMASTER);
 
 	WriteReg(REG_IMC, 0xFFFFFFFFu);
 	WriteReg(REG_CTRL, ReadReg(REG_CTRL) | CTRL_RESET);
@@ -238,7 +248,7 @@ bool E1000_Probe(NETDEVICE *pDevice)
 		pDevice->uMac[5] = (uHigh >> 8) & 0xFF;
 	}
 	else{
-		const bool b82541 = (Pci.uDeviceId == 0x1019 || Pci.uDeviceId == 0x1076 || Pci.uDeviceId == 0x107C);
+		const bool b82541 = (pPci->uDeviceId == 0x1019 || pPci->uDeviceId == 0x1076 || pPci->uDeviceId == 0x107C);
 		for(uint uWord = 0; uWord < 3; uWord++)
 		{
 			const ushort uValue = ReadEeprom(uWord, b82541);
@@ -289,8 +299,7 @@ bool E1000_Probe(NETDEVICE *pDevice)
 	WriteReg(REG_TIPG, 0x0060200A);
 
 	pDevice->sName = "Intel PRO/1000 (e1000)";
-	pDevice->uIOBase = gBase;
-	pDevice->uIrq = PCI::Irq(&Pci);
+	pDevice->uIrq = PCI::Irq(pPci);
 	pDevice->EnableInterrupts = E1000EnableInterrupts;
 	pDevice->DisableInterrupts = E1000DisableInterrupts;
 	pDevice->Acknowledge = E1000Acknowledge;

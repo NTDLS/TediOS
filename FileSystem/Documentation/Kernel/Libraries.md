@@ -14,6 +14,8 @@ Both are ordinary ELF files. `ld` makes them, and `readelf`, `objdump` and other
 | Finding, sharing and freeing libraries | `Source/Apps/Kernel/Source/Core/Libraries.cpp` |
 | The same for applications | `Source/Apps/Kernel/Source/Core/Images.cpp` |
 
+[Drivers](Drivers.md) are such files too, `.bxd`, but they become a part of the kernel.
+
 ## The idea
 
 | What | How |

@@ -841,10 +841,17 @@ extern "C" EFISTATUS LoaderMain(EFIHANDLE Image, EFISYSTEMTABLE *pSystem)
 	}
 	if(bGood)
 	{
-		//How fast the time stamp counter is: the timer chip that the kernel measures it with can be missing.
-		const ui64 uStart = ReadCounter();
-		(void)gBoot->Stall(50000);
-		gInfo->Efi.uCountsPerMs = (ReadCounter() - uStart) / 50;
+		//How fast the time stamp counter is: the timer chip that the kernel measures it with can be missing. A wait can take longer than it should, in a
+		//	virtual machine on a busy PC, but never shorter. So the smallest result is the right one.
+		uint uCountsPerMs = 0xFFFFFFFF;
+		for(uint uTurn = 0; uTurn < 10; uTurn++)
+		{
+			const ui64 uStart = ReadCounter();
+			(void)gBoot->Stall(5000);
+			const uint uCounts = (uint)((ReadCounter() - uStart) / 5);
+			uCountsPerMs = (uCounts < uCountsPerMs) ? uCounts : uCountsPerMs;
+		}
+		gInfo->Efi.uCountsPerMs = uCountsPerMs;
 		gInfo->Efi.uAcpi = FindAcpi();
 		gInfo->Efi.uRuntime = (uintptr_t)pSystem->pRuntimeServices;
 		PrepareScreen(&gInfo->Efi);

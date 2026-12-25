@@ -60,7 +60,8 @@ namespace Sound {
 	void GetState(SYSSOUNDSTATE *pOut);
 
 	//Everything that is played, for an application that brings it somewhere else: one at a time. It has to read all the time, half a second is kept.
-	bool Listen(void);								//False if another one does this, or without memory.
+	//False if another one does this, or without memory. bAlone: the sound card is silent meanwhile, because somebody hears it at another place.
+	bool Listen(bool bAlone);
 	void StopListening(void);
 	uint Read(short *pOut, uint uFrames);			//As many as there are, but at most uFrames. Silence too. 0 without Listen().
 }

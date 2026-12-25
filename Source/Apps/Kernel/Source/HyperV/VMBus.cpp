@@ -234,7 +234,7 @@ typedef struct _tag_Vmbus_Channel {
 
 //First the primary channel of each service. The rest is for more channels, and gets its service when one is offered.
 //	A service that is in here more than once can have as many devices. The thread opens them in this order: the start of the kernel waits for the disks.
-#define PRIMARY_CHANNELS		10
+#define PRIMARY_CHANNELS		12
 #define MORE_CHANNELS			15
 #define CHANNELS				(PRIMARY_CHANNELS + MORE_CHANNELS)
 static VMBUSCHANNEL gChannels[CHANNELS] = {
@@ -246,9 +246,15 @@ static VMBUSCHANNEL gChannels[CHANNELS] = {
 	{ &gHeartbeatService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
 	{ &gShutdownService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
 	{ &gMouseService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
-	{ &gNetworkService, true, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL },
 	{ &gVideoService, false, false, false, false, false, 0, 0, 0, 0, 0, NULL, NULL, NULL } //Only in a generation 2 machine, see VMBus::Initialize().
+	//The rest of the primary ones has no service, until a driver brings one, see VMBus::AddService().
 };
+
+//The offers that no service was there for. A driver can still come for them.
+#define MAX_OTHER_OFFERS		24
+static MSGOFFER gOtherOffers[MAX_OTHER_OFFERS];
+static uint gOtherOfferCount;
+static SPINLOCK gOfferLock;			//For them, and for which service a primary channel has. With interrupts off.
 
 #define VMBUS_STACK_SIZE		8192
 #define ANSWER_TIME				5000	//Milliseconds
@@ -368,14 +374,14 @@ static void StopChannel(VMBUSCHANNEL *pChannel)
 	UnlockChannel(pChannel, uFlags);
 }
 
-//Keeps an offer in the channel that is for it, if there is one.
-static void TakeOffer(const MSGOFFER *pOffer)
+//Keeps an offer in the channel that is for it. False if there is no service for this kind of device. With gOfferLock.
+static bool TakeOffer(const MSGOFFER *pOffer)
 {
 	for(uint uIndex = 0; uIndex < PRIMARY_CHANNELS; uIndex++)
 	{
 		VMBUSCHANNEL *pChannel = &gChannels[uIndex];
 		const VMBUSSERVICE *pService = pChannel->pService;
-		if(memcmp((void *)pService->uType, (void *)pOffer->uKind, sizeof(pOffer->uKind)) != 0)
+		if(!pService || memcmp((void *)pService->uType, (void *)pOffer->uKind, sizeof(pOffer->uKind)) != 0)
 		{
 			continue;
 		}
@@ -392,7 +398,7 @@ static void TakeOffer(const MSGOFFER *pOffer)
 			}
 			if(!pChannel)
 			{
-				return;
+				return true;
 			}
 			pChannel->pService = pService;
 			pChannel->uNumber = pOffer->uNumber;
@@ -406,8 +412,39 @@ static void TakeOffer(const MSGOFFER *pOffer)
 			pChannel->bFailed = false;
 			pChannel->bOffered = true;
 		}
-		return;
+		return true;
 	}
+	return false;
+}
+
+//An offer that has just come.
+static void AddOffer(const MSGOFFER *pOffer)
+{
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gOfferLock);
+	if(!TakeOffer(pOffer) && gOtherOfferCount < MAX_OTHER_OFFERS)
+	{
+		memcpy(&gOtherOffers[gOtherOfferCount++], pOffer, sizeof(MSGOFFER));
+	}
+	Spin_Release(&gOfferLock);
+	Irq_Restore(uFlags);
+}
+
+//Hyper-V has taken the device away.
+static void ForgetOtherOffer(uint uChannel)
+{
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gOfferLock);
+	for(uint uOffer = 0; uOffer < gOtherOfferCount; uOffer++)
+	{
+		if(gOtherOffers[uOffer].uChannel == uChannel)
+		{
+			memcpy(&gOtherOffers[uOffer], &gOtherOffers[--gOtherOfferCount], sizeof(MSGOFFER));
+			break;
+		}
+	}
+	Spin_Release(&gOfferLock);
+	Irq_Restore(uFlags);
 }
 
 //The messages that nobody waits for.
@@ -416,12 +453,13 @@ static void HandleMessage(const byte *pMessage)
 	const uint uType = *(const uint *)pMessage;
 	if(uType == MSG_OFFER)
 	{
-		TakeOffer((const MSGOFFER *)pMessage);
+		AddOffer((const MSGOFFER *)pMessage);
 	}
 	else if(uType == MSG_RESCIND)
 	{
 		const MSGSIMPLE Released = { MSG_RELEASED, 0, ((const MSGSIMPLE *)pMessage)->uChannel };
 		VMBUSCHANNEL *pChannel = FindChannel(Released.uChannel);
+		ForgetOtherOffer(Released.uChannel);
 		if(pChannel)
 		{
 			if(pChannel->uNumber == 0)
@@ -972,7 +1010,8 @@ uint VMBus::DeviceMemory(const VMBUSCHANNEL *pChannel)
 	return pChannel->uMegabytes;
 }
 
-bool VMBus::WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout)
+//Until it is known which devices there are.
+static void WaitUntilSettled(uint uTimeout)
 {
 	const uint uStart = GetTickCount();
 	while(gStarted && !gSettled && GetTickCount() - uStart < uTimeout)
@@ -983,6 +1022,56 @@ bool VMBus::WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout)
 			(void)Scheduler::Wait(&gBusQueue, uSeen, 10, false);
 		}
 	}
+}
+
+bool VMBus::IsOffered(const byte *uType)
+{
+	bool bFound = false;
+	WaitUntilSettled(ANSWER_TIME);
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gOfferLock);
+	for(uint uOffer = 0; uOffer < gOtherOfferCount && !bFound; uOffer++)
+	{
+		bFound = memcmp((void *)gOtherOffers[uOffer].uKind, (void *)uType, sizeof(gOtherOffers[uOffer].uKind)) == 0;
+	}
+	Spin_Release(&gOfferLock);
+	Irq_Restore(uFlags);
+	return bFound;
+}
+
+bool VMBus::AddService(const VMBUSSERVICE *pService)
+{
+	bool bAdded = false;
+	const uint uFlags = Irq_Save();
+	Spin_Acquire(&gOfferLock);
+	for(uint uIndex = 0; uIndex < PRIMARY_CHANNELS && !bAdded; uIndex++)
+	{
+		if(!gChannels[uIndex].pService)
+		{
+			gChannels[uIndex].pService = pService;
+			gChannels[uIndex].bWanted = true;
+			bAdded = true;
+		}
+	}
+	for(uint uOffer = 0; uOffer < gOtherOfferCount; )
+	{
+		if(TakeOffer(&gOtherOffers[uOffer]))
+		{
+			memcpy(&gOtherOffers[uOffer], &gOtherOffers[--gOtherOfferCount], sizeof(MSGOFFER));
+		}
+		else{
+			uOffer++;
+		}
+	}
+	Spin_Release(&gOfferLock);
+	Irq_Restore(uFlags);
+	Scheduler::WakeAll(&gBusQueue);
+	return bAdded;
+}
+
+bool VMBus::WaitForOffer(const VMBUSSERVICE *pService, uint uTimeout)
+{
+	WaitUntilSettled(uTimeout);
 	for(uint uIndex = 0; gStarted && uIndex < PRIMARY_CHANNELS; uIndex++)
 	{
 		if(gChannels[uIndex].pService == pService)

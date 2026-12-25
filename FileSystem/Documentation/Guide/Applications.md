@@ -605,12 +605,13 @@ The password, and the wait after a wrong one, are in [ServiceLogin](../Libraries
 ```sh
 play Won.wav                 Plays files, one after the other. Ctrl+C stops.
 play tone 440 1000           A tone of 440 Hz for 1000 milliseconds.
-play volume                  Displays the volume, and whether anybody can hear something.
+play volume                  Displays the volume, and which sound card there is.
 play volume 30               Sets it, 0 to 100. "mute" and "on" turn the sound off and on.
 play record Tune.wav 10      Writes everything that is played in the next 10 seconds to a file.
 ```
 
-TediOS has no driver for a sound card yet: you hear it at a PC that is connected to [`rdpserv`](#rdpserv). `play record` does not work at the same time, because only one application can hear everything.
+You hear it from the sound card, or at a PC that is connected to [`rdpserv`](#rdpserv): then the card is silent. `play record` does not work at the same time as that, because only one application can listen.
+[Drivers](../Kernel/Drivers.md#sound) says which sound cards work. Hyper-V does not have one.
 
 ### rdpserv
 

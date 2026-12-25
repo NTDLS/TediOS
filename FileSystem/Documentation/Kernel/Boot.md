@@ -30,7 +30,7 @@ The shell is `apps\shell.bxe` with the library that it uses, `system\libraries\t
 
 ## When there is an X:
 
-The memory disk is for a PC where the kernel can not read the disk or CD that it started from, because it has no driver for it. To find out, the kernel looks for
+The memory disk is for a PC where the kernel can not read the disk or CD that it started from, because it has no driver for it. These drivers are in the kernel itself, not in [`System\Drivers`](Drivers.md). To find out, the kernel looks for
 the files of the loader, with the same paths and the same bytes:
 
 - **From a CD**, on the disc in `D:`. The PC can have a second CD drive, so it may be another disc.

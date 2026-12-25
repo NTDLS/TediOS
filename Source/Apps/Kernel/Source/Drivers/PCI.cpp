@@ -87,9 +87,10 @@ static void Describe(uint uBus, uint uDevice, uint uFunction, PCIDEVICE *pOut)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Calls pMatch for each device until it has returned true for uSkip devices and one more. Returns false if there are not as many.
-static bool FindDevice(bool (*pMatch)(uint uId, uint uClass, const void *pContext), const void *pContext, PCIDEVICE *pOut, uint uSkip)
+//Calls pMatch for each device until it has returned true for uMaxCount devices after the first uSkip, and writes those. Returns how many.
+static uint FindDevices(bool (*pMatch)(uint uId, uint uClass, const void *pContext), const void *pContext, PCIDEVICE *pOut, uint uMaxCount, uint uSkip)
 {
+	uint uCount = 0;
 	uint uBuses = PCI_BUSES;
 	for(uint uBus = 0; uBus < uBuses; uBus++)
 	{
@@ -112,10 +113,19 @@ static bool FindDevice(bool (*pMatch)(uint uId, uint uClass, const void *pContex
 					const uint uBehind = (ReadAt(uBus, uDevice, uFunction, 0x18) >> 8) & 0xFF; //Always a higher number than its own bus.
 					uBuses = (uBehind >= uBuses) ? uBehind + 1 : uBuses;
 				}
-				if(pMatch(uId, uClass, pContext) && uSkip-- == 0)
+				if(pMatch(uId, uClass, pContext))
 				{
-					Describe(uBus, uDevice, uFunction, pOut);
-					return true;
+					if(uSkip > 0)
+					{
+						uSkip--;
+					}
+					else{
+						Describe(uBus, uDevice, uFunction, &pOut[uCount++]);
+						if(uCount == uMaxCount)
+						{
+							return uCount;
+						}
+					}
 				}
 
 				//Only look at the other functions if the device has them.
@@ -126,7 +136,7 @@ static bool FindDevice(bool (*pMatch)(uint uId, uint uClass, const void *pContex
 			}
 		}
 	}
-	return false;
+	return uCount;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -156,7 +166,7 @@ static bool MatchId(uint uId, uint uClass, const void *pContext)
 bool PCI::Find(ushort uVendor, const ushort *pDeviceIds, PCIDEVICE *pOut)
 {
 	IDMATCH Find = {uVendor, pDeviceIds};
-	return FindDevice(MatchId, &Find, pOut, 0);
+	return FindDevices(MatchId, &Find, pOut, 1, 0) == 1;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -169,7 +179,17 @@ static bool MatchClass(uint uId, uint uClass, const void *pContext)
 bool PCI::FindClass(byte uClass, byte uSubClass, PCIDEVICE *pOut, uint uSkip)
 {
 	const uint uWanted = ((uint)uClass << 8) | uSubClass;
-	return FindDevice(MatchClass, &uWanted, pOut, uSkip);
+	return FindDevices(MatchClass, &uWanted, pOut, 1, uSkip) == 1;
+}
+
+static bool MatchAll(uint uId, uint uClass, const void *pContext)
+{
+	return true;
+}
+
+uint PCI::List(PCIDEVICE *pOut, uint uMaxCount)
+{
+	return FindDevices(MatchAll, NULL, pOut, uMaxCount, 0);
 }
 
 byte PCI::Interface(const PCIDEVICE *pDevice)

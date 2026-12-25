@@ -75,7 +75,7 @@ a cast, so that only one place knows where the memory is:
 
 ## A new network card
 
-A driver is one file in `Network`, like `RTL8139.cpp`. It has a function that looks for the card, and fills in a `NETDEVICE` from `NetDevice.h`:
+Its driver is a directory in `Source\Drivers`, and nothing in the kernel changes: see [Drivers](Drivers.md#a-new-driver). It fills in a `NETDEVICE` from `Network/NetDevice.h`:
 
 | Member | What it has to do |
 |---|---|
@@ -88,12 +88,30 @@ A driver is one file in `Network`, like `RTL8139.cpp`. It has a function that lo
 | `Send(pFrame, uLength, uQueue)` | Sends a frame. `uQueue` is the lane that sends, also with `uQueues` 0. Frames are up to `ETH_MAX_FRAME` (1514) bytes, and shorter ones than `ETH_MIN_FRAME` (60) are padded |
 | `Receive(pOut, uQueue)` | Copies one frame and returns its size, 0 if there is none |
 
-Add its `_Probe()` to `NetDevice.h`, and to the others in `Network::Initialize()`. The first card that is found is used. The network threads and system calls
-call the driver, never an interrupt handler. `PCI.h` finds cards by their vendor and device numbers,
-and `PCI::PowerOn()` wakes one with PCI Express. A card whose registers are memory has them at `PCI::MemoryBase()`,
+The first card that works is used. The network threads and system calls
+call the driver, never an interrupt handler, except for `DisableInterrupts()`. That runs without a lock, so a card that needs two steps for a register, a port for its number and one for its value, must not use those.
+`PCI::PowerOn()` wakes a card with PCI Express. A card whose registers are memory has them at `PCI::MemoryBase()`,
 and `Paging_MapRegisters()` makes a page of them available.
 
-## Another driver
+## A new sound card
+
+This is a [driver](Drivers.md#a-new-driver) too. It fills in a `SOUNDDEVICE` from `Sound/SoundDevice.h`:
+
+| Member | What it has to do |
+|---|---|
+| `sName` | For `play volume` and the log |
+| `uRate` | Frames in a second. If the card can do `SOUND_RATE`, use that |
+| `pRing`, `uFrames` | The memory that the card plays again and again, at least `SOUNDDEVICE_MIN_FRAMES` frames of two `short` |
+| `Start()` | Plays the ring from its first frame on |
+| `Stop()` | |
+| `GetPosition()` | The frame that is played now |
+| `Watch()` | Every second while it plays, for example for a socket with headphones. Can be `NULL` |
+
+It needs no interrupt. The [thread](README.md#sound) of the kernel fills the ring.
+
+## A driver in the kernel
+
+For what is needed to get to the disk with `System\Drivers`, and for the screen and the keyboard. Everything else is better as a [file](Drivers.md).
 
 1. A class or namespace in `Drivers`, with an `Initialize()` that returns `false` when the device is not there.
 2. Start it in `main()` in `Core/Entry.cpp`, with `BeginInitText()` and `EndInitText()`. With `CriticalInit()`, or `true` as the last parameter of
