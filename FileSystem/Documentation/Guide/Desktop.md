@@ -19,12 +19,9 @@ The color is red, green and blue, each from `00` to `FF`, in quotes because `#` 
 color: "#306080"
 ```
 
-The size of the screen is easiest to change with *Display...* in the Task menu, or with the right button where the desktop is empty. It lists the sizes that
-the screen has. *Apply* changes it at once, and the applications keep running. Then it asks whether to keep the size: without a click on *Keep* in 15 seconds
-the old one comes back, for when the new one can not be seen. Windows that would be off the screen move back onto it, and so do icons. `Layout.yaml` keeps the
-old places of the icons, for when the larger size comes back.
+The [Preferences](#preferences) window changes the color, and the size of the screen.
 
-*Keep* writes the size to `Settings.yaml`, as the width and the height in pixels. A change that you make in the file counts the next time that Desktop starts:
+The size is in the same file, as the width and the height in pixels. A change that you make in the file counts the next time that Desktop starts:
 *Exit* in the Task menu, then `desktop`.
 
 ```yaml
@@ -34,6 +31,26 @@ resolution: 1600x1200
 When the screen does not have this size, the desktop gets the largest one that fits in it, and says so in the console. `vidtest modes` lists the sizes
 that the screen has. Without the setting, or when it can not be read, it is 1024 x 768. A size with 16 bits per pixel is a lot slower than one with 32.
 An installed system keeps its own `Settings.yaml`, so add the line there.
+
+## Preferences
+
+*Preferences...* is in the Task menu, and in the menu of the right button where the desktop is empty. *Apply* and *OK* change everything at once, in all open windows.
+
+| Tab | What is on it |
+|---|---|
+| Appearance | The [theme](Themes.md), a color of your own for title bars and what is selected, the color of the desktop, and the [font](../Libraries/Fonts.md) of all windows with its size |
+| Display | The sizes that the screen has |
+| Mouse | The time between the clicks of a double click, with a place to try it, and the lines that a step of the wheel scrolls |
+| Clock | How the time and the date are displayed, with 9:05 on March 25 as the example, the time zone, and the summer time |
+
+A color is one of the squares, or typed like `#306080`.
+
+After another size of the screen, a question asks whether to keep it: without a click on *Keep* in 15 seconds the old one comes back, for when the new one can not be seen.
+The applications keep running. Windows that would be off the screen move back onto it, and so do icons. `Layout.yaml` keeps the old places of the icons, for when the
+larger size comes back.
+
+The color and the size of the desktop are in `AppData\Desktop\Settings.yaml`, and the rest is in `System\Preferences.yaml`, for [all applications](../API/Preferences.md). Only the lines
+that change are written, so your comments in them stay. On the CD nothing can be saved.
 
 ## Shortcuts
 
@@ -89,7 +106,7 @@ copied there, renamed or deleted displays at once; F5 reads everything again.
 
 ## The Task menu
 
-Pressing Task opens the shortcuts of Menu, then `Run...` to start an application by its name, `Display...` for the size of the screen, and `Exit` to
+Pressing Task opens the shortcuts of Menu, then `Run...` to start an application by its name, `Preferences...`, and `Exit` to
 end Desktop and the applications on it. One click on an item opens it. A directory opens its submenu when the mouse is on it,
 on a click, or with the right arrow; the left arrow or Escape closes it again.
 Pressing Task again closes the menu. Desktop reads the files of Menu when it starts, so that the menu opens at once, and looks every 2 seconds whether they

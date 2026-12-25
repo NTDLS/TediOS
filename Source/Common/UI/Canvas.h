@@ -6,7 +6,7 @@
     An image of the whole screen in the memory of the process, with functions to draw on it. Nothing is visible until
         Show() copies it to the screen, so the user never sees a half finished drawing.
 
-    Colors are 0x00RRGGBB. Everything outside of the canvas is ignored.
+    Colors are 0x00RRGGBB, or a COLOR_* of Theme.h. Everything outside of the canvas is ignored.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

@@ -35,7 +35,8 @@ Everything about the kernel can be skipped when writing an application.
 | [The shell](Shell.md) | All commands, variables, `Startup.bat` |
 | [Batch files](BatchFiles.md) | `.bat` files: `if`, `for`, `call`, and what is different from Windows |
 | [Setting up the network](Network.md) | A fixed address, the gateway and the DNS servers |
-| [Desktop](Desktop.md) | The desktop, its shortcuts and its menu |
+| [Desktop](Desktop.md) | The desktop, its shortcuts, its menu and the preferences |
+| [Themes](Themes.md) | The colors of all windows: light, dark, or your own |
 | [Applications](Applications.md) | Every application that comes with TediOS, and what its source displays |
 | [Source map](SourceMap.md) | What is in each directory |
 

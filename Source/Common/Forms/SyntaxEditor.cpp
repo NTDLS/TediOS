@@ -16,11 +16,11 @@
 
 static const uint gSyntaxColors[SYNTAX_KINDS] = {
 	COLOR_TEXT,				//SYNTAX_TEXT
-	RGB(0, 0, 208),			//SYNTAX_KEYWORD
-	RGB(168, 24, 24),		//SYNTAX_STRING
-	RGB(0, 112, 128),		//SYNTAX_NUMBER
-	RGB(0, 120, 0),			//SYNTAX_COMMENT
-	RGB(128, 0, 128)		//SYNTAX_NAME
+	COLOR_SYNTAX_KEYWORD,	//SYNTAX_KEYWORD
+	COLOR_SYNTAX_STRING,	//SYNTAX_STRING
+	COLOR_SYNTAX_NUMBER,	//SYNTAX_NUMBER
+	COLOR_SYNTAX_COMMENT,	//SYNTAX_COMMENT
+	COLOR_SYNTAX_NAME		//SYNTAX_NAME
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

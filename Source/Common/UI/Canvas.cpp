@@ -38,6 +38,8 @@ bool Canvas::PickMode(int *pWidth, int *pHeight)
 
 bool Canvas::Initialize(int iWidth, int iHeight)
 {
+	const Preferences Prefs;
+	Theme::Refresh(&Prefs);
 	this->iWidth = iWidth;
 	this->iHeight = iHeight;
 	this->pPixels = (uint *)calloc(iWidth * iHeight, sizeof(uint));
@@ -83,7 +85,7 @@ void Canvas::SetPixel(int iX, int iY, uint uColor)
 {
 	if(iX >= 0 && iY >= 0 && iX < this->iWidth && iY < this->iHeight)
 	{
-		this->pPixels[iY * this->iWidth + iX] = uColor;
+		this->pPixels[iY * this->iWidth + iX] = Theme::Color(uColor);
 	}
 }
 
@@ -96,6 +98,7 @@ void Canvas::FillRect(int iX, int iY, int iRectWidth, int iRectHeight, uint uCol
 		return;
 	}
 
+	uColor = Theme::Color(uColor);
 	for(int iLine = iY; iLine < iY + iRectHeight; iLine++)
 	{
 		uint *pPixel = &this->pPixels[iLine * this->iWidth + iX];
@@ -219,6 +222,8 @@ void Canvas::DrawCell(int iX, int iY, unsigned char cCharacter, uint uColor, uin
 		return;
 	}
 
+	uColor = Theme::Color(uColor);
+	uBackground = Theme::Color(uBackground);
 	const byte *pLines = &this->uFont[cCharacter * GRAPHICS_FONT_HEIGHT];
 	for(int iLine = 0; iLine < GRAPHICS_FONT_HEIGHT; iLine++)
 	{

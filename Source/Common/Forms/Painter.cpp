@@ -207,13 +207,14 @@ void Painter::SetPixel(int iX, int iY, uint uColor)
 	iY += this->iOriginY;
 	if(this->rClip.Contains(iX, iY))
 	{
-		this->pPixels[iY * this->iWidth + iX] = uColor;
+		this->pPixels[iY * this->iWidth + iX] = Theme::Color(uColor);
 	}
 }
 
 void Painter::FillRect(int iX, int iY, int iWidth, int iHeight, uint uColor)
 {
 	const Rect rArea = Rect(iX + this->iOriginX, iY + this->iOriginY, iWidth, iHeight).Intersect(this->rClip);
+	uColor = Theme::Color(uColor);
 	for(int iLine = rArea.iY; iLine < rArea.Bottom(); iLine++)
 	{
 		uint *pPixel = &this->pPixels[iLine * this->iWidth + rArea.iX];
@@ -299,6 +300,7 @@ int Painter::DrawText(int iX, int iY, const char *sText, uint uColor, int iLengt
 //With the font of the BIOS.
 int Painter::DrawBiosText(int iX, int iY, const char *sText, uint uColor, int iLength)
 {
+	uColor = Theme::Color(uColor);
 	int iDrawn = 0;
 	for(; sText && sText[iDrawn] && sText[iDrawn] != '\n' && iDrawn != iLength; iDrawn++)
 	{
@@ -473,7 +475,7 @@ void Painter::DrawIcon(int iX, int iY, uint uIcon)
 			break;
 		case ICON_FILE:
 		case ICON_APPLICATION:
-			this->FillRect(iX + 3, iY + 1, 10, 14, COLOR_WINDOW);
+			this->FillRect(iX + 3, iY + 1, 10, 14, RGB(255, 255, 255));
 			this->DrawRect(iX + 3, iY + 1, 10, 14, RGB(110, 110, 110));
 			if(uIcon == ICON_APPLICATION)
 			{
@@ -495,7 +497,7 @@ void Painter::DrawIcon(int iX, int iY, uint uIcon)
 			break;
 		case ICON_CD:
 			this->FillCircle(iX + 8, iY + 8, 7, RGB(190, 190, 200));
-			this->FillCircle(iX + 8, iY + 8, 2, COLOR_WINDOW);
+			this->FillCircle(iX + 8, iY + 8, 2, RGB(255, 255, 255));
 			break;
 		case ICON_INFORMATION:
 		case ICON_QUESTION:
@@ -504,8 +506,8 @@ void Painter::DrawIcon(int iX, int iY, uint uIcon)
 			const uint uColor = (uIcon == ICON_ERROR) ? RGB(200, 30, 30) : COLOR_TITLE;
 			this->FillCircle(iX + 16, iY + 16, 15, uColor);
 			const char *sMark = (uIcon == ICON_INFORMATION) ? "i" : (uIcon == ICON_QUESTION) ? "?" : "X";
-			this->DrawText(NULL, iX + 12, iY + 8, sMark, COLOR_WINDOW);
-			this->DrawText(iX + 13, iY + 8, sMark, COLOR_WINDOW); //Bold.
+			this->DrawText(NULL, iX + 12, iY + 8, sMark, RGB(255, 255, 255));
+			this->DrawText(iX + 13, iY + 8, sMark, RGB(255, 255, 255)); //Bold.
 			break;
 		}
 		case ICON_WARNING:
@@ -513,8 +515,8 @@ void Painter::DrawIcon(int iX, int iY, uint uIcon)
 			{
 				this->FillRect(iX + 16 - iLine / 2, iY + 2 + iLine, iLine + 1, 1, RGB(240, 190, 0));
 			}
-			this->DrawText(iX + 12, iY + 12, "!", COLOR_TEXT);
-			this->DrawText(iX + 13, iY + 12, "!", COLOR_TEXT);
+			this->DrawText(iX + 12, iY + 12, "!", RGB(0, 0, 0));
+			this->DrawText(iX + 13, iY + 12, "!", RGB(0, 0, 0));
 			break;
 	}
 }
@@ -544,6 +546,7 @@ int Painter::DrawText(const Font *pFont, int iX, int iY, const char *sText, uint
 	{
 		return this->DrawBiosText(iX, iY, sText, uColor, iLength);
 	}
+	uColor = Theme::Color(uColor);
 	int iLeft = iX + this->iOriginX;
 	const int iTop = iY + this->iOriginY;
 	for(int iChar = 0; sText && sText[iChar] && sText[iChar] != '\n' && iChar != iLength; iChar++)
@@ -756,13 +759,14 @@ void Painter::BlendPixel(int iX, int iY, uint uColor, uint uAlpha)
 	if(this->rClip.Contains(iX, iY))
 	{
 		uint *pPixel = &this->pPixels[iY * this->iWidth + iX];
-		*pPixel = Blend(*pPixel, uColor, uAlpha);
+		*pPixel = Blend(*pPixel, Theme::Color(uColor), uAlpha);
 	}
 }
 
 //Most pixels have the same color as the one before, so the last result is kept.
 void Painter::BlendRect(const Rect &rArea, uint uColor, uint uAlpha)
 {
+	uColor = Theme::Color(uColor);
 	uint uUnder = 0;
 	uint uResult = Blend(uUnder, uColor, uAlpha);
 	const Rect rVisible = rArea.Offset(this->iOriginX, this->iOriginY).Intersect(this->rClip);

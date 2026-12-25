@@ -26,6 +26,7 @@ Start with [Control](Control.md): what is there works on every other control.
 | [Menus](Menu.md) | `MainMenu`, the menu bar; `ContextMenu`, a menu that pops up; `MenuItem` |
 | [StatusBar](StatusBar.md) | The line at the bottom of a form |
 | [ToolBar](ToolBar.md) | Buttons with small pictures, under the menu bar |
+| [ColorPicker](ColorPicker.md) | Squares to choose a color, and a text box to type one |
 | [TabStrip](TabStrip.md) | A row of tabs, one of them selected |
 | [Splitter](Splitter.md) | A bar between two controls, to give one of them more room |
 | [Panel](Panel.md) | Holds other controls, with or without a border |

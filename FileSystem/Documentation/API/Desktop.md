@@ -66,6 +66,7 @@ extern "C" int ApplicationMain(void)
 | `WaitEvent(&Event, uTimeout = WAIT_FOREVER)` | The next event for any window of this application. `false` if the time was up, or after Ctrl+C |
 | `SetWorkArea(iX, iY, uWidth, uHeight)` | What maximized windows get. Only for the owner of the desktop, the application that created it |
 | `SetSize(uWidth, uHeight)` | Another size of `Graphics::GetMode()`, only for the owner of the desktop. The windows stay, and get `WINDOWEVENT_SCREENSIZE`. The work area leaves out as much as before. `false` if it could not be set, then the desktop keeps the size that it had |
+| `PreferencesChanged()` | After a change of the [preferences](Preferences.md) or the theme: each application with a window gets `WINDOWEVENT_PREFERENCES` |
 | `Activate(uWindow)`, `SetState(uWindow, uState)` | Any window, for the owner of the desktop, like a taskbar |
 
 | Member of `SYSDESKTOPINFO` | Meaning |
@@ -121,6 +122,7 @@ extern "C" int ApplicationMain(void)
 | `WINDOWEVENT_MENUKEY` | 9 | Only for the owner of the desktop: the Windows key was pressed, in any window |
 | `WINDOWEVENT_CLOSE` | 10 | The system [shuts down](../Kernel/HyperV.md#shutting-down): close the window. If it is still open after 15 seconds, the process is terminated |
 | `WINDOWEVENT_SCREENSIZE` | 11 | The desktop has another size, see `GetInfo()`. The window is where it was, which can be off the screen. [Forms](../Forms/Form.md) move themselves |
+| `WINDOWEVENT_PREFERENCES` | 12 | The user changed the preferences or the theme. Once for each process, for any window of it. [Forms](../Guide/Themes.md) read them and draw everything again |
 
 There is no event to draw: the kernel has the pixels of every window.
 

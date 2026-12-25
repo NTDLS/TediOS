@@ -13,7 +13,6 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define COLOR_PROGRESS	RGB(6, 176, 37)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -46,7 +45,7 @@ void ProgressBar::SetValue(int iValue)
 
 void ProgressBar::OnPaint(Painter *pPainter)
 {
-	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, RGB(230, 230, 230));
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_SCROLL);
 	pPainter->DrawRect(0, 0, this->iWidth, this->iHeight, COLOR_BORDER);
 	//Scaled down, so that a large range, like the bytes of a disk, does not overflow.
 	uint uRange = (uint)(this->iMaximum - this->iMinimum);

@@ -71,7 +71,7 @@ a control displays, call `Invalidate()` of the control.
 |---|---|
 | `ARGB(uAlpha, uRed, uGreen, uBlue)` | Makes a color |
 | `ARGB_ALPHA(uColor)` | Its alpha |
-| `ARGB_OPAQUE(uRgb)` | A color of the Forms library, like `COLOR_SELECT`, as an opaque pixel |
+| `ARGB_OPAQUE(uRgb)` | A color `0x00RRGGBB` as an opaque pixel. One of the theme is `ARGB_OPAQUE(Theme::Color(COLOR_SELECT))` |
 | `IMAGE_MAX_SIZE` | 16384, the most pixels on a side |
 | `IMAGE_MAX_PIXELS` | 16 M, the most pixels in all. That is 64 MB |
 | `IMAGE_MAX_FILE` | 64 MB, the largest file |

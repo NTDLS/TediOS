@@ -3,7 +3,11 @@
 `API/Preferences.h`. The settings of the user that all applications share. They are in `System\Preferences.yaml`, on the disk that the application is on or else
 on `C:`. The settings of one application are in [its own directory](Settings.md).
 
+The *Preferences...* window of [Desktop](../Guide/Desktop.md#preferences) changes them, and so does an editor.
+
 ```yaml
+theme: Light
+accent:
 shortTime: hh:mm tt
 longTime: hh:mm:ss tt
 shortDate: yyyy-MM-dd
@@ -18,6 +22,8 @@ fontSize: 10
 
 | Name | Default | What it is |
 |---|---|---|
+| `theme` | `Light` | The [theme](../Guide/Themes.md): a file of `AppData\Desktop\Themes`, without the `.yaml` |
+| `accent` | | A color like `"#0078D7"` for title bars and what is selected, instead of the ones of the theme |
 | `shortTime` | `hh:mm tt` | The time without seconds, like on the taskbar: `04:47 PM` |
 | `longTime` | `hh:mm:ss tt` | The time with seconds, like in Clock and the command `time`: `04:47:09 PM` |
 | `shortDate` | `yyyy-MM-dd` | The date in lists, like in `dir`, FileMan, `unzip -l` and `scheduler list`. There, `shortTime` follows it |
@@ -31,7 +37,7 @@ fontSize: 10
 
 The time zone does not change the clock of the PC, which already has the time of the user. It is for times that come in UTC, like in `ntptime`, and in the certificates of [HTTPS](../Libraries/Tls.md#who-the-server-is).
 
-The desktop displays another font within a second, and the other windows when they are activated. A font that is not there or is damaged gives the
+All windows display a change at once when it is made in the Preferences window, and within a second or two after a change of the file. A font that is not there or is damaged gives the
 font of the BIOS. The console, `edit`, and the pages of the browser always have that one.
 
 Dates and times are written as in C#:
@@ -74,7 +80,10 @@ extern "C" int ApplicationMain(void)
 | Member | What it does |
 |---|---|
 | `Preferences()` | Reads the file |
-| `Refresh()` | Reads it again if it has changed, and is `true` then. For an application that displays a clock |
+| `Refresh(bAlways = false)` | Reads it again if it has changed, or always, and is `true` then. For an application that displays a clock |
+| `Set(sName, sValue)` | Changes a value in memory |
+| `Save()` | Writes the changed values to the file. The rest of it stays, with the comments. `false` with `FileSystem::LastErrorText()` if that failed |
+| `Preferences::Format(sFormat, pDate, pTime, sOut, uSize)` | The text for any format, like `"HH:mm"`. The date or the time can be `NULL` |
 | `FormatTime(&Time, bSeconds, sOut, uSize)` | The time as `longTime` or `shortTime` |
 | `FormatDate(&Date, bLong, sOut, uSize)` | The date as `longDate` or `shortDate` |
 | `FormatFileTime(&Modified, sOut, uSize)` | The short date and time of a `SYSFILETIME`, or an empty text if the file has none |
@@ -86,7 +95,9 @@ extern "C" int ApplicationMain(void)
 | `Get(sName, sDefault)` | The text of any setting, or the default if it is not there or empty |
 
 `PREFERENCES_TEXT_SIZE` (320) has room for a date with a time. An application with forms has the object already: `Application::Prefs()`, which is read again
-when one of its windows is activated. Do not make a global `Preferences` or put one in a global object, because their constructors do not run. Use a pointer.
+when the user changes something. Do not make a global `Preferences` or put one in a global object, because their constructors do not run. Use a pointer.
+
+An application that calls `Save()` tells the others with `Desktop::PreferencesChanged()`: each reads the file again and draws its windows.
 
 Use it for a date or time that a person reads. Logs, the history of the browser and the guest book keep `2026-12-20 16:47`, which sorts by itself and does
 not change when the setting does.

@@ -48,6 +48,11 @@ bool Desktop::SetSize(uint uWidth, uint uHeight)
 	return SysCall(SYS_DESKTOP_SETSIZE, uWidth, uHeight) != 0;
 }
 
+bool Desktop::PreferencesChanged(void)
+{
+	return SysCall(SYS_DESKTOP_PREFERENCES) != 0;
+}
+
 bool Desktop::WaitEvent(WINDOWEVENT *pOut, uint uTimeout)
 {
 	return SysCall(SYS_WINDOW_WAITEVENT, (uintptr_t)pOut, uTimeout) != 0;

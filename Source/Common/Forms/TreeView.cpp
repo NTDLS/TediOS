@@ -654,11 +654,11 @@ void TreeView::OnPaint(Painter *pPainter)
 		{
 			//A box with "+" or "-".
 			pPainter->FillRect(iX + 3, iMiddle - 4, 9, 9, COLOR_WINDOW);
-			pPainter->DrawRect(iX + 3, iMiddle - 4, 9, 9, RGB(140, 140, 140));
-			pPainter->FillRect(iX + 5, iMiddle, 5, 1, RGB(64, 64, 64));
+			pPainter->DrawRect(iX + 3, iMiddle - 4, 9, 9, COLOR_BORDER);
+			pPainter->FillRect(iX + 5, iMiddle, 5, 1, COLOR_GLYPH);
 			if(!pNode->bExpanded)
 			{
-				pPainter->FillRect(iX + 7, iMiddle - 2, 1, 5, RGB(64, 64, 64));
+				pPainter->FillRect(iX + 7, iMiddle - 2, 1, 5, COLOR_GLYPH);
 			}
 		}
 		iX += GLYPH_WIDTH;

@@ -1,0 +1,66 @@
+# A theme: the colors of all windows. The Preferences window of Desktop lists the files of this directory by their name.
+# For a theme of your own, copy one of them and change it. Open windows display a change within a second or two when it is the theme that is used.
+# A color is red, green and blue, each from 00 to FF. In quotes, because # starts a comment. One that is not here is that of the light theme.
+# Documentation\Guide\Themes.md says what each one is for.
+name: Dark
+
+# Text, lists and dialogs.
+window: "#1E1E1E"
+text: "#E0E0E0"
+grayText: "#8C8C8C"
+face: "#2D2D30"
+header: "#38383C"
+border: "#55555A"
+line: "#3E3E42"
+select: "#0078D7"
+selectText: "#FFFFFF"
+selectDim: "#264058"
+error: "#FF6E64"
+link: "#5AAAFF"
+drop: "#6E5A1E"
+
+# The parts of controls.
+glyph: "#BEBEBE"
+scroll: "#28282A"
+thumb: "#5C5C60"
+thumbPressed: "#828286"
+button: "#3E3E42"
+buttonBorder: "#646469"
+buttonHot: "#374C62"
+buttonPressed: "#1E486E"
+checkBorder: "#AAAAAA"
+menuHot: "#305478"
+progress: "#068C28"
+
+# The frame of a form.
+frame: "#646468"
+title: "#004E8C"
+titleText: "#FFFFFF"
+titleInactive: "#3E3E42"
+titleInactiveText: "#A5A5A5"
+titleHot: "#1E6EB4"
+titlePressed: "#003C6E"
+closeHot: "#E81123"
+closePressed: "#A00A14"
+
+# The taskbar.
+taskbar: "#18181C"
+taskbarLine: "#3E3E46"
+taskbarHot: "#37373E"
+taskbarPressed: "#4E4E58"
+taskbarText: "#E2E8F0"
+taskbarDim: "#8E9AAC"
+
+# Editors, and formatted text.
+currentLine: "#262A30"
+markError: "#F05050"
+markWarning: "#F0BE3C"
+markBookmark: "#5096FF"
+syntaxKeyword: "#569CD6"
+syntaxString: "#CE9178"
+syntaxNumber: "#82C8AA"
+syntaxComment: "#6A9955"
+syntaxName: "#C586C0"
+codeBack: "#282A2E"
+codeWordBack: "#34373C"
+quote: "#AAAAAA"

@@ -221,7 +221,7 @@ void ComboBox::OnPaint(Painter *pPainter)
 
 	const int iArrowX = this->iWidth - ARROW_WIDTH;
 	pPainter->FillRect(iArrowX, 1, ARROW_WIDTH - 1, this->iHeight - 2, bHot ? COLOR_BUTTON_HOT : COLOR_WINDOW);
-	const uint uArrow = bEnabled ? RGB(64, 64, 64) : COLOR_GRAY_TEXT;
+	const uint uArrow = bEnabled ? COLOR_GLYPH : COLOR_GRAY_TEXT;
 	const int iArrowY = this->iHeight / 2 - 2;
 	for(int iLine = 0; iLine < 4; iLine++)
 	{

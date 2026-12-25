@@ -3,43 +3,26 @@
 #define _THEME_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The colors and sizes that the graphical applications share, so that they look like they belong together.
+    The colors and sizes that the graphical applications share, so that they look like they belong together. The user chooses the theme that
+        the colors come from.
+
+    COLOR_WINDOW, COLOR_TEXT and so on are the names of THEME_COLOR_LIST in "Common/Application/API/Theme.h", which says what each one is for.
+        Give them to Painter or Canvas like any color. To calculate with one, get its value with Theme::Color(COLOR_WINDOW).
+        COLOR_WINDOW is not always light, and COLOR_TEXT not always dark: for black on white, use RGB() for both.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Canvas.h"
+#include "../Application/API/Theme.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define COLOR_WINDOW		RGB(255, 255, 255)
-#define COLOR_TEXT			RGB(0, 0, 0)
-#define COLOR_GRAY_TEXT		RGB(128, 128, 128)
-#define COLOR_TITLE			RGB(0, 84, 153)
-#define COLOR_TITLE_TEXT	RGB(255, 255, 255)
-#define COLOR_FACE			RGB(240, 240, 240)
-#define COLOR_HEADER		RGB(228, 228, 228)
-#define COLOR_BORDER		RGB(160, 160, 160)
-#define COLOR_SELECT		RGB(0, 120, 215)
-#define COLOR_SELECT_TEXT	RGB(255, 255, 255)
-#define COLOR_SELECT_DIM	RGB(204, 228, 247)	//Selected, but something else has the focus.
-#define COLOR_SCROLL		RGB(232, 232, 232)
-#define COLOR_THUMB			RGB(176, 176, 176)
-#define COLOR_ERROR			RGB(192, 0, 0)
-
-//Forms: the frame of a form, buttons and menus.
-#define COLOR_FRAME					RGB(100, 100, 100)	//The line around a form.
-#define COLOR_TITLE_INACTIVE		RGB(204, 204, 204)
-#define COLOR_TITLE_INACTIVE_TEXT	RGB(80, 80, 80)
-#define COLOR_TITLE_HOT				RGB(30, 110, 180)	//A title bar button under the mouse.
-#define COLOR_TITLE_PRESSED			RGB(0, 60, 110)
-#define COLOR_CLOSE_HOT				RGB(232, 17, 35)
-#define COLOR_CLOSE_PRESSED			RGB(160, 10, 20)
-#define COLOR_BUTTON				RGB(225, 225, 225)
-#define COLOR_BUTTON_BORDER			RGB(173, 173, 173)
-#define COLOR_BUTTON_HOT			RGB(229, 241, 251)
-#define COLOR_BUTTON_PRESSED		RGB(204, 228, 247)
-#define COLOR_MENU_HOT				RGB(145, 201, 247)
-#define COLOR_DESKTOP				RGB(48, 96, 128)	//A desktop that an application with forms made for itself.
+#define THEME_ENTRY(uName, sName, uLight)	COLOR_##uName = THEME_COLOR(THEME_##uName),
+enum {
+	THEME_COLOR_LIST(THEME_ENTRY)
+	COLOR_DESKTOP = RGB(48, 96, 128)	//A desktop that has no color of its own. The same in all themes.
+};
+#undef THEME_ENTRY
 
 #define UI_ROW_HEIGHT		18	//A line of text in lists and dialogs.
 

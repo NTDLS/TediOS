@@ -940,6 +940,30 @@ bool Desktops::SetSize(uint uWidth, uint uHeight)
 	return true;
 }
 
+//A process gets one event, for its lowest window: it has the same preferences in all of them.
+bool Desktops::PreferencesChanged(void)
+{
+	MutexGuard Guard(&gDisplayLock);
+	const DESKTOP *pDesktop = CurrentDesktop();
+	if(!pDesktop)
+	{
+		return false;
+	}
+	for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+	{
+		const KWINDOW *pFirst = pDesktop->pBottom;
+		while(pFirst->uProcessId != pWindow->uProcessId)
+		{
+			pFirst = pFirst->pAbove;
+		}
+		if(pFirst == pWindow)
+		{
+			PostSimple(pWindow, WINDOWEVENT_PREFERENCES, 0);
+		}
+	}
+	return true;
+}
+
 uint Desktops::List(SYSWINDOWINFO *pOut, uint uMaxCount)
 {
 	MutexGuard Guard(&gDisplayLock);

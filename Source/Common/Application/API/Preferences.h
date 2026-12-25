@@ -4,13 +4,13 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Preferences: the settings of the user that all applications share, like how the time is displayed. They are lines "name: value" in
-        "System\Preferences.yaml". An application only reads them. Its own settings are in AppSettings.
+        "System\Preferences.yaml". The Preferences window of Desktop changes them. The settings of one application are in AppSettings.
 
             Preferences Prefs;						//Reads the file.
             char sTime[PREFERENCES_TEXT_SIZE];
             Prefs.FormatTime(&Time, false, sTime, sizeof(sTime));	//"04:47 PM"
 
-    An application with forms has one already: Application::Prefs(). It reads the file again when one of its windows is activated.
+    An application with forms has one already: Application::Prefs(). It reads the file again when the preferences change.
 
     See Documentation/API/Preferences.md for the names.
 */
@@ -30,7 +30,13 @@ public:
 	Preferences(void);						//Reads it. Without the file, everything has its default.
 
 	//Reads the file again if it has changed, true if it did. Quick if not: an application that displays a clock can call it each second.
-	bool Refresh(void);
+	//	With bAlways it is read in any case: two changes in the same second can leave the file as long as it was.
+	bool Refresh(bool bAlways = false);
+
+	//Changes a value, and Save() writes the ones that were changed to the file. The rest of it stays as it is, with the comments. False with
+	//	FileSystem::LastErrorText() if it could not be written. Tell the other applications with Desktop::PreferencesChanged().
+	void Set(const char *sName, const char *sValue);
+	bool Save(void);
 
 	const char *Get(const char *sName, const char *sDefault) const;	//Also the default when there is no value after the name.
 
@@ -51,6 +57,9 @@ public:
 	const char *FontName(void) const { return this->Get("font", "System"); }
 	int FontSize(void) const { return this->GetInt("fontSize", 10, 8, 12); }
 
+	//The text for a format of the file, like "hh:mm tt". The letters of a date are only letters without pDate, and those of a time without pTime.
+	static void Format(const char *sFormat, const SystemDate *pDate, const SystemTime *pTime, char *sOut, uint uSize);
+
 	//The minutes that the clock of the user is ahead of UTC, at a time in seconds since 1970 in UTC. With summer time.
 	int UtcOffset(uint uTime) const;
 
@@ -58,11 +67,11 @@ private:
 	struct VALUE {
 		char sName[PREFERENCES_NAME_SIZE];
 		char sValue[PREFERENCES_VALUE_SIZE];
+		bool bChanged;						//By Set(), and not saved yet.
 	};
 
 	void Load(void);
-	void AddLine(char *sLine);
-	static void Format(const char *sFormat, const SystemDate *pDate, const SystemTime *pTime, char *sOut, uint uSize);
+	VALUE *Find(const char *sName);			//NULL if there is none.
 
 	char sPath[APPLICATION_MAX_PATH];		//"" while there is no file.
 	ui64 uFileSize;

@@ -29,7 +29,7 @@
 #define ARGB(uAlpha, uRed, uGreen, uBlue) \
 	((((uint)(uAlpha)) << 24) | (((uint)(uRed)) << 16) | (((uint)(uGreen)) << 8) | ((uint)(uBlue)))
 #define ARGB_ALPHA(uColor)		((uColor) >> 24)
-#define ARGB_OPAQUE(uRgb)		(0xFF000000u | (uRgb))		//An RGB() color, like those of the Forms library.
+#define ARGB_OPAQUE(uRgb)		(0xFF000000u | (uRgb))		//An RGB() color. For a COLOR_*: ARGB_OPAQUE(Theme::Color(COLOR_SELECT)).
 
 #define IMAGE_OK				0
 #define IMAGE_ERROR_FILE		1	//The file could not be opened or read.

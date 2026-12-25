@@ -41,7 +41,7 @@ void Panel::OnPaint(Painter *pPainter)
 	else if(this->uBorder == PANELBORDER_GROUP)
 	{
 		const int iLineY = Painter::LineHeight() / 2;
-		pPainter->DrawRect(0, iLineY, this->iWidth, this->iHeight - iLineY, RGB(204, 204, 204));
+		pPainter->DrawRect(0, iLineY, this->iWidth, this->iHeight - iLineY, COLOR_LINE);
 		const char *sText = this->Text();
 		if(*sText)
 		{

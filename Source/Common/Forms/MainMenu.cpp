@@ -134,7 +134,7 @@ void MainMenu::OpenNext(ContextMenu *pFrom, bool bForward)
 void MainMenu::OnPaint(Painter *pPainter)
 {
 	Control::OnPaint(pPainter);
-	pPainter->FillRect(0, this->iHeight - 1, this->iWidth, 1, RGB(218, 218, 218));
+	pPainter->FillRect(0, this->iHeight - 1, this->iWidth, 1, COLOR_LINE);
 	const int iOpen = this->OpenIndex();
 	const bool bEnabled = this->Enabled();
 	int iLeft = FIRST_LEFT;
