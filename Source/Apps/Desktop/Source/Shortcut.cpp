@@ -272,7 +272,7 @@ static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSi
 	else if(HasExtension(pInfo->sName, SHORTCUT_EXTENSION))
 	{
 		pEntry->uKind = ENTRY_SHORTCUT;
-		sDefaultIcon = "Window";
+		sDefaultIcon = "Form";
 		pEntry->sLabel[strlen(pEntry->sLabel) - strlen(SHORTCUT_EXTENSION)] = '\0';
 
 		//A shortcut that can not be read still displays, and says why when it is opened.
@@ -291,7 +291,7 @@ static void Describe(DesktopEntry *pEntry, const SYSFILEINFO *pInfo, int iIconSi
 	else if(HasExtension(pInfo->sName, APPLICATION_EXTENSION))
 	{
 		pEntry->uKind = ENTRY_APPLICATION;
-		sDefaultIcon = "Window";
+		sDefaultIcon = "Form";
 	}
 	else
 	{

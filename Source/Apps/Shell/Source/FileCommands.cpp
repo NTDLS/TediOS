@@ -376,10 +376,10 @@ bool FileCommands::RunApplication(const char *sCommand, bool bStart, int *pExitC
 		return false;
 	}
 
-	//On a desktop, an application with windows runs next to this one, like when Desktop starts it: the prompt comes back.
+	//On a desktop, an application with forms runs next to this one, like when Desktop starts it: the prompt comes back.
 	SYSDESKTOPINFO Info;
-	const bool bWindows = IsWindowApplication(sPath) && Desktop::GetInfo(&Info);
-	bStart = bStart || bWindows;
+	const bool bForms = IsFormApplication(sPath) && Desktop::GetInfo(&Info);
+	bStart = bStart || bForms;
 
 	uint uId = 0;
 	const uint uResult = bStart ? ::StartApplication(sPath, sArguments, &uId) : ::RunApplication(sPath, sArguments, pExitCode);
@@ -388,7 +388,7 @@ bool FileCommands::RunApplication(const char *sCommand, bool bStart, int *pExitC
 		*pExitCode = EXIT_FAILED;
 		this->PrintStartError(sPath, uResult);
 	}
-	else if(bStart && !bWindows)
+	else if(bStart && !bForms)
 	{
 		StartLine();
 		printf("Started process with PID %u. Switch %u, Alt+F1 to switch back.", uId, uId);

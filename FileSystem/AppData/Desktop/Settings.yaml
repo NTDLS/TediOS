@@ -1,7 +1,7 @@
 # The settings of Desktop.
 
 # The color of the desktop: red, green and blue, each from 00 to FF. In quotes, because # starts a comment.
-# The Preferences window writes it here, and the size below. Desktop sees a change of the file within two seconds.
+# The Preferences form writes it here, and the size below. Desktop sees a change of the file within two seconds.
 color: "#306080"
 
 # The width and height of the desktop in pixels, when Desktop starts. When the screen does not have this size, it is the

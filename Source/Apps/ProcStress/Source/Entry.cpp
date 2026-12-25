@@ -4,9 +4,9 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     Starts and ends processes in every way there is, from many threads at once, and checks what comes back:
-        ProcStress [seconds] [threads] [nowindows]      20 seconds and 8 threads if they are not given.
+        ProcStress [seconds] [threads] [noforms]      20 seconds and 8 threads if they are not given.
     It covers running, starting, arguments, killing and crashing processes, pipes, hosted consoles, CTRL+C, threads, the environment and the current
-        directory, and on a desktop also windows, unless there is "nowindows": those take the keys, also CTRL+C. At the end, no process and no memory may be left over.
+        directory, and on a desktop also forms, unless there is "noforms": those take the keys, also CTRL+C. At the end, no process and no memory may be left over.
     The processes it starts are itself, with "child" and what to do as the arguments.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -37,7 +37,7 @@ typedef struct _tag_Test {
 
 static volatile uint gFailed;
 static volatile bool gStop;
-static bool gNoWindows;
+static bool gNoForms;
 static char gPath[APPLICATION_MAX_PATH];
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -113,13 +113,13 @@ static int BusyThread(void *pArgument)
 	return 0;
 }
 
-static int WindowThread(void *pArgument)
+static int FormThread(void *pArgument)
 {
-	Window *pWindow = (Window *)pArgument;
-	while(pWindow->IsOpen())
+	FormSurface *pForm = (FormSurface *)pArgument;
+	while(pForm->IsOpen())
 	{
 		//The pixels can go away at any time: this process may crash, and nothing else.
-		GetRandomBytes(pWindow->Pixels(), 60 * 60 * sizeof(uint));
+		GetRandomBytes(pForm->Pixels(), 60 * 60 * sizeof(uint));
 	}
 	return 0;
 }
@@ -281,28 +281,28 @@ static int Child(const char *sArguments)
 		}
 		return 0;
 	}
-	if(!strcmp(sWhat, "window"))
+	if(!strcmp(sWhat, "form"))
 	{
-		Window Test;
+		FormSurface Test;
 		if(!Test.Create(uNumber % 300, uNumber % 200, 120, 100, "ProcStress"))
 		{
 			return 1;
 		}
-		(void)Test.SetState(WINDOWSTATE_NORMAL);
+		(void)Test.SetState(FORMSTATE_NORMAL);
 		const bool bThread = uNumber % 2;
 		if(bThread)
 		{
-			(void)CreateThread(WindowThread, &Test, &uId);
+			(void)CreateThread(FormThread, &Test, &uId);
 		}
 		for(uint uRound = 0; uRound < 20; uRound++)
 		{
 			(void)Test.SetBounds((uNumber + uRound * 7) % 300, (uNumber + uRound * 5) % 200, 100 + uRound * 3 % 50, 80 + uRound);
 			(void)Test.Draw(0, 0, Test.Width(), Test.Height());
 			(void)Test.SetTitle(uRound % 2 ? "ProcStress" : "ProcStress *");
-			WINDOWEVENT Event;
+			FORMEVENT Event;
 			(void)Desktop::WaitEvent(&Event, 1);
 		}
-		return 0; //Exit() closes the window, with the other thread still at it.
+		return 0; //Exit() closes the form, with the other thread still at it.
 	}
 	return 1;
 }
@@ -768,21 +768,21 @@ static bool TestText(uint uRandom)
 	return uResult == PROCESS_EXITED || uResult == PROCESS_CRASHED || Fail("text, result", PROCESS_EXITED, uResult);
 }
 
-static bool TestWindow(uint uRandom)
+static bool TestForm(uint uRandom)
 {
-	if(gNoWindows || !Desktop::IsRunning())
+	if(gNoForms || !Desktop::IsRunning())
 	{
 		return true;
 	}
 	char sArguments[64];
-	snprintf(sArguments, sizeof(sArguments), "child window %u", uRandom);
+	snprintf(sArguments, sizeof(sArguments), "child form %u", uRandom);
 	uint uId;
 	const uint uResult = StartApplication(gPath, sArguments, &uId);
 	if(uResult != PROCESS_EXITED)
 	{
-		return Fail("window, start", PROCESS_EXITED, uResult);
+		return Fail("form, start", PROCESS_EXITED, uResult);
 	}
-	return WaitUntilGone("window, wait", uId);
+	return WaitUntilGone("form, wait", uId);
 }
 
 static TEST gTests[] = {
@@ -801,7 +801,7 @@ static TEST gTests[] = {
 	{ "Environment", TestEnvironment, 0, 0 },
 	{ "List processes", TestList, 0, 0 },
 	{ "Text without end", TestText, 0, 0 },
-	{ "Windows", TestWindow, 0, 0 }
+	{ "Forms", TestForm, 0, 0 }
 };
 #define TEST_COUNT	(sizeof(gTests) / sizeof(gTests[0]))
 
@@ -858,7 +858,7 @@ extern "C" int ApplicationMain(void)
 	{
 		uThreads = (uint)atoi(sWord);
 	}
-	gNoWindows = NextArgument(&sRest, sWord, sizeof(sWord)) && !strcmp(sWord, "nowindows");
+	gNoForms = NextArgument(&sRest, sWord, sizeof(sWord)) && !strcmp(sWord, "noforms");
 	uThreads = (uThreads < 1) ? 1 : (uThreads > MAX_THREADS) ? MAX_THREADS : uThreads;
 
 	printf("\n%u threads for %u s, on %u CPUs:\n", uThreads, uSeconds, GetCpuCount());

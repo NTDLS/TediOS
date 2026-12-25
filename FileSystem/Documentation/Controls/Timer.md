@@ -49,7 +49,7 @@ extern "C" int ApplicationMain(void)
 
 | Member | What it does |
 |---|---|
-| `SetInterval(uMilliseconds)`, `Interval()` | The time between two ticks. 1000 by default. 0 is one tick each time the events are handled and the windows are painted, as often as that can be: a game without a limit on its frames uses it, instead of waiting for 1 ms |
+| `SetInterval(uMilliseconds)`, `Interval()` | The time between two ticks. 1000 by default. 0 is one tick each time the events are handled and the forms are painted, as often as that can be: a game without a limit on its frames uses it, instead of waiting for 1 ms |
 | `Start()`, `Stop()` | A new timer is stopped |
 | `Enabled()` | It runs |
 | `Tick` | Event: the time is up |

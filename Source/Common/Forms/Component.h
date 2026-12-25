@@ -23,7 +23,7 @@ public:
 	virtual ~Component(void) {}
 
 private:
-	//Not copied: events and windows belong to one object.
+	//Not copied: events and forms belong to one object.
 	Component(const Component &);
 	Component &operator=(const Component &);
 };

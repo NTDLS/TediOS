@@ -3,7 +3,7 @@
 #define _IMAGEVIEW_IMAGEVIEWFORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The window of ImageView: a menu bar, the picture in an ImageBox, and a status bar. The other pictures of the directory are looked up
+    The form of ImageView: a menu bar, the picture in an ImageBox, and a status bar. The other pictures of the directory are looked up
         each time, so ones that come or go meanwhile are no problem.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

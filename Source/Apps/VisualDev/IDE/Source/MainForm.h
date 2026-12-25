@@ -3,7 +3,7 @@
 #define _VISUALDEV_MAINFORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    MainForm: the window of Visual Dev. The project is at the left, the files in tabs, and the output at the bottom. The keys are those of
+    MainForm: the form of Visual Dev. The project is at the left, the files in tabs, and the output at the bottom. The keys are those of
         Visual C++ 6.0.
 
     Its functions are in several files: MainForm.cpp has the controls and menus, MainFormDocuments.cpp the tabs, editing and finding,
@@ -216,7 +216,7 @@ private:
 	PipedProcess *pBuild;					//vdbuild, NULL when there is none.
 	AFTERBUILD eAfterBuild;
 	PipedProcess *pApplication;				//What F5 started, with its text in the output.
-	uint uConsoleId;						//Or the window that a console application runs in, 0 for none.
+	uint uConsoleId;						//Or the form that a console application runs in, 0 for none.
 	bool bDebugged;							//One of these two was started for the debugger.
 	Debugger Target;
 	int iErrorLine;							//In the output of the build, -1 before the first.

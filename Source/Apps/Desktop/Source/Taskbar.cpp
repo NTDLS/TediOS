@@ -28,7 +28,7 @@
 #define MAX_BUTTON_WIDTH	180		//Longer titles are cut off.
 #define MIN_BUTTON_WIDTH	24
 #define GAP					4
-#define MAX_WINDOWS			64		//That the taskbar looks at.
+#define MAX_FORMS			64		//That the taskbar looks at.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -75,17 +75,17 @@ void IconButton::OnPaint(Painter *pPainter)
 
 TaskButton::TaskButton(void)
 {
-	this->uWindow = 0;
-	this->uState = WINDOWSTATE_HIDDEN;
+	this->uForm = 0;
+	this->uState = FORMSTATE_HIDDEN;
 	this->bActive = false;
 	this->SetTabStop(false);
 }
 
-void TaskButton::Update(const SYSWINDOWINFO *pInfo)
+void TaskButton::Update(const SYSFORMINFO *pInfo)
 {
-	if(this->uWindow != pInfo->uWindow || this->uState != pInfo->uState || this->bActive != pInfo->bActive)
+	if(this->uForm != pInfo->uForm || this->uState != pInfo->uState || this->bActive != pInfo->bActive)
 	{
-		this->uWindow = pInfo->uWindow;
+		this->uForm = pInfo->uForm;
 		this->uState = pInfo->uState;
 		this->bActive = pInfo->bActive;
 		this->Invalidate();
@@ -100,13 +100,13 @@ int TaskButton::NeededWidth(void)
 
 void TaskButton::OnPaint(Painter *pPainter)
 {
-	//Flat, like the icons beside it. The line at the bottom is for each open window, and bright for the active one.
+	//Flat, like the icons beside it. The line at the bottom is for each open form, and bright for the active one.
 	const bool bHot = this->IsMouseOver();
 	pPainter->FillRect(0, 0, this->iWidth, this->iHeight,
 		(this->bActive && bHot) ? COLOR_TASKBAR_PRESSED : (this->bActive || bHot) ? COLOR_TASKBAR_HOT : COLOR_TASKBAR);
 	pPainter->FillRect(0, this->iHeight - 2, this->iWidth, 2, this->bActive ? COLOR_SELECT : COLOR_TASKBAR_LINE);
 	pPainter->DrawTextFit(BUTTON_PADDING, (this->iHeight - Painter::LineHeight()) / 2, this->Text(),
-		(this->uState == WINDOWSTATE_MINIMIZED) ? COLOR_TASKBAR_DIM : COLOR_TASKBAR_TEXT, this->iWidth - 2 * BUTTON_PADDING);
+		(this->uState == FORMSTATE_MINIMIZED) ? COLOR_TASKBAR_DIM : COLOR_TASKBAR_TEXT, this->iWidth - 2 * BUTTON_PADDING);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -125,7 +125,7 @@ Taskbar::Taskbar(void)
 	this->bOpening = false;
 
 	this->SetBorderStyle(FORMBORDER_NONE);
-	this->SetLayer(WINDOW_TOPMOST);
+	this->SetLayer(FORM_TOPMOST);
 	this->SetShowInTaskbar(false);
 	this->SetCanActivate(false);
 	this->SetCanClose(false);
@@ -196,7 +196,7 @@ void Taskbar::OnFontChanged(void)
 	this->PlaceButtons(); //The titles have another width.
 }
 
-void Taskbar::OnDesktopChanged(uint uWindow)
+void Taskbar::OnDesktopChanged(uint uForm)
 {
 	this->Refresh();
 }
@@ -224,7 +224,7 @@ bool Taskbar::IsStarted(uint uProcessId)
 	return false;
 }
 
-//Buttons are kept as long as they are needed: one can be in the middle of a click when the windows change.
+//Buttons are kept as long as they are needed: one can be in the middle of a click when the forms change.
 void Taskbar::SetButtonCount(uint uCount)
 {
 	while(this->uButtonCount > uCount)
@@ -236,7 +236,7 @@ void Taskbar::SetButtonCount(uint uCount)
 	while(this->uButtonCount < uCount)
 	{
 		TaskButton *pButton = new TaskButton();
-		pButton->Click.Add(this, &Taskbar::OnWindowButton);
+		pButton->Click.Add(this, &Taskbar::OnFormButton);
 		this->pButtons[this->uButtonCount++] = pButton;
 		this->Add(pButton);
 	}
@@ -244,27 +244,27 @@ void Taskbar::SetButtonCount(uint uCount)
 
 void Taskbar::Refresh(void)
 {
-	SYSWINDOWINFO Windows[MAX_WINDOWS];
-	uint uCount = Desktop::List(Windows, MAX_WINDOWS);
-	uCount = (uCount > MAX_WINDOWS) ? MAX_WINDOWS : uCount;
+	SYSFORMINFO Windows[MAX_FORMS];
+	uint uCount = Desktop::List(Windows, MAX_FORMS);
+	uCount = (uCount > MAX_FORMS) ? MAX_FORMS : uCount;
 
-	//The windows that get a button, in the order they were made: they do not move around when one is activated.
-	const SYSWINDOWINFO *pShown[MAX_TASK_BUTTONS];
+	//The forms that get a button, in the order they were made: they do not move around when one is activated.
+	const SYSFORMINFO *pShown[MAX_TASK_BUTTONS];
 	uint uShown = 0;
 	for(uint uIndex = 0; uIndex < uCount && uShown < MAX_TASK_BUTTONS; uIndex++)
 	{
-		const SYSWINDOWINFO *pInfo = &Windows[uIndex];
-		if(!(pInfo->uFlags & WINDOW_NOTASKBAR) && this->uProcessCount < MAX_PROCESSES && !this->IsStarted(pInfo->uProcessId)
+		const SYSFORMINFO *pInfo = &Windows[uIndex];
+		if(!(pInfo->uFlags & FORM_NOTASKBAR) && this->uProcessCount < MAX_PROCESSES && !this->IsStarted(pInfo->uProcessId)
 			&& pInfo->uProcessId != GetProcessId())
 		{
 			this->uProcesses[this->uProcessCount++] = pInfo->uProcessId; //Whoever started it: also one from the shell, or a service.
 		}
-		if(!this->IsStarted(pInfo->uProcessId) || (pInfo->uFlags & WINDOW_NOTASKBAR) || pInfo->uState == WINDOWSTATE_HIDDEN)
+		if(!this->IsStarted(pInfo->uProcessId) || (pInfo->uFlags & FORM_NOTASKBAR) || pInfo->uState == FORMSTATE_HIDDEN)
 		{
 			continue;
 		}
 		uint uAt = uShown++;
-		while(uAt > 0 && pShown[uAt - 1]->uWindow > pInfo->uWindow)
+		while(uAt > 0 && pShown[uAt - 1]->uForm > pInfo->uForm)
 		{
 			pShown[uAt] = pShown[uAt - 1];
 			uAt--;
@@ -381,7 +381,7 @@ void Taskbar::CheckShortcuts(void)
 	if(DesktopFiles::Signature(DESKTOP_TASKBAR) != this->uShortcutSignature)
 	{
 		this->LoadShortcuts();
-		this->Refresh(); //The buttons of the windows have more room now, or less.
+		this->Refresh(); //The buttons of the forms have more room now, or less.
 	}
 }
 
@@ -568,19 +568,19 @@ void Taskbar::OnEndSession(Component *pSender)
 	this->EndSession.Open();
 }
 
-void Taskbar::OnWindowButton(Component *pSender)
+void Taskbar::OnFormButton(Component *pSender)
 {
 	const TaskButton *pButton = static_cast<TaskButton *>(pSender);
-	if(pButton->uState == WINDOWSTATE_MINIMIZED)
+	if(pButton->uState == FORMSTATE_MINIMIZED)
 	{
-		Desktop::SetState(pButton->uWindow, WINDOWSTATE_NORMAL); //Displayed again, and active.
+		Desktop::SetState(pButton->uForm, FORMSTATE_NORMAL); //Displayed again, and active.
 	}
 	else if(pButton->bActive)
 	{
-		Desktop::SetState(pButton->uWindow, WINDOWSTATE_MINIMIZED);
+		Desktop::SetState(pButton->uForm, FORMSTATE_MINIMIZED);
 	}
 	else{
-		Desktop::Activate(pButton->uWindow);
+		Desktop::Activate(pButton->uForm);
 	}
 }
 
@@ -650,7 +650,7 @@ void Taskbar::UpdateClock(void)
 	{
 		this->iClockWidth = iWidth;
 		this->PlaceRight();
-		this->Refresh(); //The buttons of the windows have more room now, or less.
+		this->Refresh(); //The buttons of the forms have more room now, or less.
 	}
 }
 

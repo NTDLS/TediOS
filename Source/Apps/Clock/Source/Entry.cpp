@@ -109,7 +109,7 @@ public:
 		this->Bar.Add("&Help")->Add("&About " TOS_APP_NAME, this, &ClockForm::OnAbout);
 		this->SetMainMenu(&this->Bar);
 
-		this->Face.SetBackColor(COLOR_WINDOW);
+		this->Face.SetBackColor(COLOR_CONTENT);
 		this->Face.SetBounds(0, MAINMENU_HEIGHT, 220, 220);
 		this->Face.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 		this->Digital.SetAutoSize(false);

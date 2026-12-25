@@ -1,6 +1,6 @@
 # Settings
 
-`API/AppSettings.h`. Whole numbers and short texts with a name that an application keeps on the disk, like settings, best times and the place of its window. They are in
+`API/AppSettings.h`. Whole numbers and short texts with a name that an application keeps on the disk, like settings, best times and the place of its form. They are in
 `AppData\<application>\Settings.yaml` on the disk that the application is on.
 
 ```cpp

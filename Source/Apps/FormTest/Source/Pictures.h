@@ -152,7 +152,7 @@ private:
 
 	void OnBack(Component *pSender)
 	{
-		const uint uColors[3] = {COLOR_PARENT, COLOR_WINDOW, RGB(40, 40, 48)};
+		const uint uColors[3] = {COLOR_PARENT, COLOR_CONTENT, RGB(40, 40, 48)};
 		for(int iOrb = 0; iOrb < 3; iOrb++)
 		{
 			this->Orbs[iOrb].SetBackColor(uColors[this->Back.SelectedIndex()]);

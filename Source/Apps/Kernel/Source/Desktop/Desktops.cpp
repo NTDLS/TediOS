@@ -6,18 +6,18 @@
     Desktops, see Desktops.h.
 
     Each desktop has an image of its whole screen (pScreen). Only what can be seen is copied to it, see DrawVisible():
-        of each window the parts that no window above it covers, and the background color where there is no window. So
-        each pixel is written once, and a window behind others costs next to nothing. What changed is then copied to the
+        of each form the parts that no form above it covers, and the background color where there is no form. So
+        each pixel is written once, and a form behind others costs next to nothing. What changed is then copied to the
         screen, if the console of the desktop is in front.
-    When a window moves, opens or closes, its area is made again (Compose()). When a process draws in its window, only
-        the visible parts of that window change (DrawWindow()).
-    The process and the kernel share the pixels of a window, see Paging_MapShared(). They belong to the address space of
+    When a form moves, opens or closes, its area is made again (Compose()). When a process draws in its form, only
+        the visible parts of that form change (DrawForm()).
+    The process and the kernel share the pixels of a form, see Paging_MapShared(). They belong to the address space of
         the process: when it exits they are freed with it, so only its own calls free them before that.
-    The windows of a desktop are in one list from the bottom up, in three layers: WINDOW_BOTTOM, normal, WINDOW_TOPMOST.
+    The forms of a desktop are in one list from the bottom up, in three layers: FORM_BOTTOM, normal, FORM_TOPMOST.
     gDisplayLock (see Consoles.h) covers all of it, except the queues of events: those have a KLOCK, because a console tells its host about new text,
         and that has only the lock of the text. A process makes its queue itself, and it goes with the process.
     The input thread waits until the console in front is a desktop and has a key or mouse event, and puts it in the
-        queue of the process of the window it is for.
+        queue of the process of the form it is for.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -41,10 +41,10 @@
 
 #define INPUT_STACK_SIZE	16384
 #define MAX_EVENTS			64		//In the queue of one process. Then the oldest ones are dropped.
-#define MAX_WINDOW_SIZE		4096	//Width and height, in pixels.
+#define MAX_FORM_SIZE		4096	//Width and height, in pixels.
 
-//Each window above replaces one part by at most four, so this is always enough.
-#define PARTS_FOR(uWindows)	((uWindows) * 3 + 1)
+//Each form above replaces one part by at most four, so this is always enough.
+#define PARTS_FOR(uForms)	((uForms) * 3 + 1)
 
 #define LAYER_BOTTOM		0
 #define LAYER_NORMAL		1
@@ -52,7 +52,7 @@
 
 struct _tag_Desktop;
 
-typedef struct _tag_Kernel_Window {
+typedef struct _tag_Kernel_Form {
 	uint uId;
 	uint uProcessId;
 	struct _tag_Desktop *pDesktop;
@@ -60,13 +60,13 @@ typedef struct _tag_Kernel_Window {
 	int iY;
 	uint uWidth;
 	uint uHeight;
-	uint uFlags;				//WINDOW_*
-	uint uState;				//WINDOWSTATE_*
-	char sTitle[WINDOW_TITLE_SIZE];
+	uint uFlags;				//FORM_*
+	uint uState;				//FORMSTATE_*
+	char sTitle[FORM_TITLE_SIZE];
 	uint *pPixels;				//uWidth * uHeight, line by line. The process draws in them too, at uProcessPixels.
 	uintptr_t uProcessPixels;
-	struct _tag_Kernel_Window *pAbove; //The next one up, NULL for the top one.
-} KWINDOW;
+	struct _tag_Kernel_Form *pAbove; //The next one up, NULL for the top one.
+} KFORM;
 
 typedef struct _tag_Desktop {
 	uint uId;
@@ -80,21 +80,21 @@ typedef struct _tag_Desktop {
 	uint uBeforeHeight;
 	bool bOwnSize;				//Set while there was a remote user: it counts until that one asks again.
 	uint uColor;				//Of the background.
-	int iWorkX;					//What maximized windows get, see SYS_DESKTOP_SETWORKAREA.
+	int iWorkX;					//What maximized forms get, see SYS_DESKTOP_SETWORKAREA.
 	int iWorkY;
 	uint uWorkWidth;
 	uint uWorkHeight;
 	uint *pScreen;				//The whole screen, as it can be seen.
-	KWINDOW *pBottom;			//All windows, from the bottom up.
-	KWINDOW *pActive;			//Gets the keys, NULL if no window can be seen.
-	KWINDOW *pCapture;			//Gets the mouse while a button is down.
-	KWINDOW *pHover;			//The window under the pointer, for WINDOWEVENT_MOUSELEAVE.
+	KFORM *pBottom;				//All forms, from the bottom up.
+	KFORM *pActive;				//Gets the keys, NULL if no form can be seen.
+	KFORM *pCapture;			//Gets the mouse while a button is down.
+	KFORM *pHover;				//The form under the pointer, for FORMEVENT_MOUSELEAVE.
 	struct _tag_Desktop *pNext;
 } DESKTOP;
 
 typedef struct _tag_Event_Queue {
 	uint uProcessId;
-	WINDOWEVENT Events[MAX_EVENTS]; //The oldest one first.
+	FORMEVENT Events[MAX_EVENTS]; //The oldest one first.
 	uint uCount;
 	WAITQUEUE Queue;			//Woken for every new event.
 	struct _tag_Event_Queue *pNext;
@@ -106,12 +106,12 @@ typedef struct _tag_Screen_Part {
 	int iTop;
 	int iRight;					//The first column and line after it.
 	int iBottom;
-	const KWINDOW *pAbove;		//The windows from this one up may cover it. The ones below it do not.
+	const KFORM *pAbove;		//The forms from this one up may cover it. The ones below it do not.
 } SCREENPART;
 
-static SCREENPART *gParts;		//A stack, with space for PARTS_FOR(gWindowCount).
+static SCREENPART *gParts;		//A stack, with space for PARTS_FOR(gFormCount).
 static uint gPartsSize;
-static uint gWindowCount;		//On all desktops.
+static uint gFormCount;			//On all desktops.
 
 static DESKTOP *gDesktops;
 static EVENTQUEUE *gQueues;
@@ -121,7 +121,7 @@ static KLOCK gEventLock;		//For gQueues and the events in them.
 static volatile bool gDesktopInFront;
 static volatile uint gFrontProcess;
 static uint gNextDesktopId = 1;
-static uint gNextWindowId = 1;
+static uint gNextFormId = 1;
 
 //What the user at another system wants, see RemoteScreen.h. 0 if there is none.
 static uint gRemoteWidth;
@@ -148,51 +148,51 @@ static DESKTOP *CurrentDesktop(void)
 	return uId ? FindDesktop(uId) : NULL;
 }
 
-static KWINDOW *FindWindow(uint uId)
+static KFORM *FindForm(uint uId)
 {
 	for(DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
 	{
-		for(KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+		for(KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 		{
-			if(pWindow->uId == uId)
+			if(pForm->uId == uId)
 			{
-				return pWindow;
+				return pForm;
 			}
 		}
 	}
 	return NULL;
 }
 
-//A window that the current process may change: its own, or with bOwner any window of the desktop it owns.
-static KWINDOW *GetWindow(uint uId, bool bOwner)
+//A form that the current process may change: its own, or with bOwner any form of the desktop it owns.
+static KFORM *GetForm(uint uId, bool bOwner)
 {
-	KWINDOW *pWindow = FindWindow(uId);
-	if(!pWindow)
+	KFORM *pForm = FindForm(uId);
+	if(!pForm)
 	{
 		return NULL;
 	}
 	const uint uProcessId = CurrentProcessId();
-	if(pWindow->uProcessId == uProcessId || (bOwner && pWindow->pDesktop->uOwnerId == uProcessId))
+	if(pForm->uProcessId == uProcessId || (bOwner && pForm->pDesktop->uOwnerId == uProcessId))
 	{
-		return pWindow;
+		return pForm;
 	}
 	return NULL;
 }
 
-static bool IsVisible(const KWINDOW *pWindow)
+static bool IsVisible(const KFORM *pForm)
 {
-	return pWindow->uState == WINDOWSTATE_NORMAL || pWindow->uState == WINDOWSTATE_MAXIMIZED;
+	return pForm->uState == FORMSTATE_NORMAL || pForm->uState == FORMSTATE_MAXIMIZED;
 }
 
-static uint LayerOf(const KWINDOW *pWindow)
+static uint LayerOf(const KFORM *pForm)
 {
-	return (pWindow->uFlags & WINDOW_BOTTOM) ? LAYER_BOTTOM : (pWindow->uFlags & WINDOW_TOPMOST) ? LAYER_TOPMOST : LAYER_NORMAL;
+	return (pForm->uFlags & FORM_BOTTOM) ? LAYER_BOTTOM : (pForm->uFlags & FORM_TOPMOST) ? LAYER_TOPMOST : LAYER_NORMAL;
 }
 
 static void CopyTitle(char *sOut, const char *sIn)
 {
 	uint uLength = 0;
-	while(sIn[uLength] && uLength < WINDOW_TITLE_SIZE - 1)
+	while(sIn[uLength] && uLength < FORM_TITLE_SIZE - 1)
 	{
 		sOut[uLength] = sIn[uLength];
 		uLength++;
@@ -224,13 +224,13 @@ static EVENTQUEUE *GetQueue(uint uProcessId, bool bCreate)
 	return pQueue;
 }
 
-static bool IsMove(const WINDOWEVENT *pEvent)
+static bool IsMove(const FORMEVENT *pEvent)
 {
-	return pEvent->uType == WINDOWEVENT_MOUSE && pEvent->Mouse.uChanged == 0 && pEvent->Mouse.iWheel == 0;
+	return pEvent->uType == FORMEVENT_MOUSE && pEvent->Mouse.uChanged == 0 && pEvent->Mouse.iWheel == 0;
 }
 
 //Puts an event in the queue of a process. Movements of the mouse in a row become one event.
-static void Post(uint uProcessId, const WINDOWEVENT *pEvent)
+static void Post(uint uProcessId, const FORMEVENT *pEvent)
 {
 	const uint uFlags = KLock_Acquire(&gEventLock);
 	EVENTQUEUE *pQueue = GetQueue(uProcessId, false);
@@ -240,18 +240,18 @@ static void Post(uint uProcessId, const WINDOWEVENT *pEvent)
 		return; //It has ended.
 	}
 
-	WINDOWEVENT *pLast = (pQueue->uCount > 0) ? &pQueue->Events[pQueue->uCount - 1] : NULL;
-	if(pLast && IsMove(pLast) && IsMove(pEvent) && pLast->uWindow == pEvent->uWindow)
+	FORMEVENT *pLast = (pQueue->uCount > 0) ? &pQueue->Events[pQueue->uCount - 1] : NULL;
+	if(pLast && IsMove(pLast) && IsMove(pEvent) && pLast->uForm == pEvent->uForm)
 	{
-		memcpy(pLast, pEvent, sizeof(WINDOWEVENT));
+		memcpy(pLast, pEvent, sizeof(FORMEVENT));
 	}
 	else{
 		if(pQueue->uCount == MAX_EVENTS)
 		{
 			pQueue->uCount--;
-			memmove(&pQueue->Events[0], &pQueue->Events[1], pQueue->uCount * sizeof(WINDOWEVENT));
+			memmove(&pQueue->Events[0], &pQueue->Events[1], pQueue->uCount * sizeof(FORMEVENT));
 		}
-		memcpy(&pQueue->Events[pQueue->uCount++], pEvent, sizeof(WINDOWEVENT));
+		memcpy(&pQueue->Events[pQueue->uCount++], pEvent, sizeof(FORMEVENT));
 	}
 	Scheduler::WakeAll(&pQueue->Queue);
 	KLock_Release(&gEventLock, uFlags);
@@ -266,23 +266,23 @@ static EVENTQUEUE *OwnQueue(void)
 	return pQueue;
 }
 
-static void PostSimple(const KWINDOW *pWindow, uint uType, uint uData)
+static void PostSimple(const KFORM *pForm, uint uType, uint uData)
 {
-	WINDOWEVENT Event;
+	FORMEVENT Event;
 	memset(&Event, 0, sizeof(Event));
 	Event.uType = uType;
-	Event.uWindow = pWindow->uId;
+	Event.uForm = pForm->uId;
 	Event.uData = uData;
-	Post(pWindow->uProcessId, &Event);
+	Post(pForm->uProcessId, &Event);
 }
 
-//Tells the owner of the desktop that something about one of its windows changed, for the taskbar.
-static void NotifyOwner(const DESKTOP *pDesktop, uint uWindow)
+//Tells the owner of the desktop that something about one of its forms changed, for the taskbar.
+static void NotifyOwner(const DESKTOP *pDesktop, uint uForm)
 {
-	WINDOWEVENT Event;
+	FORMEVENT Event;
 	memset(&Event, 0, sizeof(Event));
-	Event.uType = WINDOWEVENT_DESKTOP;
-	Event.uWindow = uWindow;
+	Event.uType = FORMEVENT_DESKTOP;
+	Event.uForm = uForm;
 	Post(pDesktop->uOwnerId, &Event);
 }
 
@@ -320,16 +320,16 @@ static bool Clip(SCREENPART *pPart, int iX, int iY, uint uWidth, uint uHeight)
 	return pPart->iLeft < pPart->iRight && pPart->iTop < pPart->iBottom;
 }
 
-//Copies the pixels of the window to the image of the desktop, or the background color if pWindow is NULL.
-static void CopyPart(DESKTOP *pDesktop, const KWINDOW *pWindow, const SCREENPART *pPart)
+//Copies the pixels of the form to the image of the desktop, or the background color if pForm is NULL.
+static void CopyPart(DESKTOP *pDesktop, const KFORM *pForm, const SCREENPART *pPart)
 {
 	const uint uWidth = pPart->iRight - pPart->iLeft;
 	for(int iLine = pPart->iTop; iLine < pPart->iBottom; iLine++)
 	{
 		uint *pOut = pDesktop->pScreen + iLine * pDesktop->uWidth + pPart->iLeft;
-		if(pWindow)
+		if(pForm)
 		{
-			memcpy(pOut, pWindow->pPixels + (iLine - pWindow->iY) * pWindow->uWidth + (pPart->iLeft - pWindow->iX),
+			memcpy(pOut, pForm->pPixels + (iLine - pForm->iY) * pForm->uWidth + (pPart->iLeft - pForm->iX),
 				uWidth * sizeof(uint));
 			continue;
 		}
@@ -340,13 +340,13 @@ static void CopyPart(DESKTOP *pDesktop, const KWINDOW *pWindow, const SCREENPART
 	}
 }
 
-//Makes the stack of DrawVisible() large enough for one more window. False without memory.
+//Makes the stack of DrawVisible() large enough for one more form. False without memory.
 static bool ReserveParts(void)
 {
-	const uint uNeeded = PARTS_FOR(gWindowCount + 1);
+	const uint uNeeded = PARTS_FOR(gFormCount + 1);
 	if(uNeeded > gPartsSize)
 	{
-		SCREENPART *pParts = (SCREENPART *)malloc(uNeeded * 2 * sizeof(SCREENPART)); //Not again for every window.
+		SCREENPART *pParts = (SCREENPART *)malloc(uNeeded * 2 * sizeof(SCREENPART)); //Not again for every form.
 		if(!pParts)
 		{
 			return false;
@@ -361,7 +361,7 @@ static bool ReserveParts(void)
 	return true;
 }
 
-static void PushPart(uint *pCount, int iLeft, int iTop, int iRight, int iBottom, const KWINDOW *pAbove)
+static void PushPart(uint *pCount, int iLeft, int iTop, int iRight, int iBottom, const KFORM *pAbove)
 {
 	if(iLeft < iRight && iTop < iBottom)
 	{
@@ -374,22 +374,22 @@ static void PushPart(uint *pCount, int iLeft, int iTop, int iRight, int iBottom,
 	}
 }
 
-//Draws what can be seen of a window in the area, in the image of the desktop and with bShow also on the screen. With NULL
-//	for the window, the background. A part that a window above covers is split into what is left around that window.
-static void DrawVisible(DESKTOP *pDesktop, const KWINDOW *pWindow, const SCREENPART *pArea, bool bShow)
+//Draws what can be seen of a form in the area, in the image of the desktop and with bShow also on the screen. With NULL
+//	for the form, the background. A part that a form above covers is split into what is left around that form.
+static void DrawVisible(DESKTOP *pDesktop, const KFORM *pForm, const SCREENPART *pArea, bool bShow)
 {
 	SCREENPART Part = *pArea;
-	if(pWindow && !Clip(&Part, pWindow->iX, pWindow->iY, pWindow->uWidth, pWindow->uHeight))
+	if(pForm && !Clip(&Part, pForm->iX, pForm->iY, pForm->uWidth, pForm->uHeight))
 	{
 		return;
 	}
 
 	uint uCount = 0;
-	PushPart(&uCount, Part.iLeft, Part.iTop, Part.iRight, Part.iBottom, pWindow ? pWindow->pAbove : pDesktop->pBottom);
+	PushPart(&uCount, Part.iLeft, Part.iTop, Part.iRight, Part.iBottom, pForm ? pForm->pAbove : pDesktop->pBottom);
 	while(uCount > 0)
 	{
 		Part = gParts[--uCount];
-		const KWINDOW *pOver = Part.pAbove;
+		const KFORM *pOver = Part.pAbove;
 		SCREENPART Covered = Part;
 		while(pOver && !(IsVisible(pOver) && Clip(&Covered, pOver->iX, pOver->iY, pOver->uWidth, pOver->uHeight)))
 		{
@@ -399,7 +399,7 @@ static void DrawVisible(DESKTOP *pDesktop, const KWINDOW *pWindow, const SCREENP
 
 		if(!pOver)
 		{
-			CopyPart(pDesktop, pWindow, &Part);
+			CopyPart(pDesktop, pForm, &Part);
 			if(bShow)
 			{
 				ShowPart(pDesktop, &Part);
@@ -415,7 +415,7 @@ static void DrawVisible(DESKTOP *pDesktop, const KWINDOW *pWindow, const SCREENP
 	}
 }
 
-//Makes a part of the screen again from the background and the windows, and displays it at once.
+//Makes a part of the screen again from the background and the forms, and displays it at once.
 static void Compose(DESKTOP *pDesktop, int iX, int iY, uint uWidth, uint uHeight)
 {
 	SCREENPART Area = { 0, 0, (int)pDesktop->uWidth, (int)pDesktop->uHeight, NULL };
@@ -425,62 +425,62 @@ static void Compose(DESKTOP *pDesktop, int iX, int iY, uint uWidth, uint uHeight
 	}
 
 	DrawVisible(pDesktop, NULL, &Area, false);
-	for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+	for(const KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 	{
-		if(IsVisible(pWindow))
+		if(IsVisible(pForm))
 		{
-			DrawVisible(pDesktop, pWindow, &Area, false);
+			DrawVisible(pDesktop, pForm, &Area, false);
 		}
 	}
 	ShowPart(pDesktop, &Area);
 }
 
-//A part of the window changed: draws what can be seen of it. The rest of the screen stays as it is.
-static void DrawWindow(KWINDOW *pWindow, uint uX, uint uY, uint uWidth, uint uHeight)
+//A part of the form changed: draws what can be seen of it. The rest of the screen stays as it is.
+static void DrawForm(KFORM *pForm, uint uX, uint uY, uint uWidth, uint uHeight)
 {
-	SCREENPART Area = { 0, 0, (int)pWindow->pDesktop->uWidth, (int)pWindow->pDesktop->uHeight, NULL };
-	if(IsVisible(pWindow)
-		&& Clip(&Area, pWindow->iX + (int)uX, pWindow->iY + (int)uY, uWidth, uHeight))
+	SCREENPART Area = { 0, 0, (int)pForm->pDesktop->uWidth, (int)pForm->pDesktop->uHeight, NULL };
+	if(IsVisible(pForm)
+		&& Clip(&Area, pForm->iX + (int)uX, pForm->iY + (int)uY, uWidth, uHeight))
 	{
-		DrawVisible(pWindow->pDesktop, pWindow, &Area, true);
+		DrawVisible(pForm->pDesktop, pForm, &Area, true);
 	}
 }
 
-static void ComposeWindow(KWINDOW *pWindow)
+static void ComposeForm(KFORM *pForm)
 {
-	Compose(pWindow->pDesktop, pWindow->iX, pWindow->iY, pWindow->uWidth, pWindow->uHeight);
+	Compose(pForm->pDesktop, pForm->iX, pForm->iY, pForm->uWidth, pForm->uHeight);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The list of windows.
+//The list of forms.
 
-static void Unlink(KWINDOW *pWindow)
+static void Unlink(KFORM *pForm)
 {
-	for(KWINDOW **ppLink = &pWindow->pDesktop->pBottom; *ppLink; ppLink = &(*ppLink)->pAbove)
+	for(KFORM **ppLink = &pForm->pDesktop->pBottom; *ppLink; ppLink = &(*ppLink)->pAbove)
 	{
-		if(*ppLink == pWindow)
+		if(*ppLink == pForm)
 		{
-			*ppLink = pWindow->pAbove;
+			*ppLink = pForm->pAbove;
 			break;
 		}
 	}
-	pWindow->pAbove = NULL;
+	pForm->pAbove = NULL;
 }
 
-//Puts it on top of the windows of its layer.
-static void LinkOnTop(KWINDOW *pWindow)
+//Puts it on top of the forms of its layer.
+static void LinkOnTop(KFORM *pForm)
 {
-	const uint uLayer = LayerOf(pWindow);
-	KWINDOW **ppLink = &pWindow->pDesktop->pBottom;
+	const uint uLayer = LayerOf(pForm);
+	KFORM **ppLink = &pForm->pDesktop->pBottom;
 	while(*ppLink && LayerOf(*ppLink) <= uLayer)
 	{
 		ppLink = &(*ppLink)->pAbove;
 	}
-	pWindow->pAbove = *ppLink;
-	*ppLink = pWindow;
+	pForm->pAbove = *ppLink;
+	*ppLink = pForm;
 }
 
-//For the keyboard: after another window is the active one, or another console is in front.
+//For the keyboard: after another form is the active one, or another console is in front.
 static void UpdateFront(void)
 {
 	const DESKTOP *pDesktop = Consoles::Front()->pDesktop;
@@ -488,9 +488,9 @@ static void UpdateFront(void)
 	gDesktopInFront = (pDesktop != NULL);
 }
 
-static void SetActive(DESKTOP *pDesktop, KWINDOW *pWindow)
+static void SetActive(DESKTOP *pDesktop, KFORM *pForm)
 {
-	if(pDesktop->pActive == pWindow)
+	if(pDesktop->pActive == pForm)
 	{
 		return;
 	}
@@ -500,58 +500,58 @@ static void SetActive(DESKTOP *pDesktop, KWINDOW *pWindow)
 		{
 			Mouse->EndCapture();
 		}
-		PostSimple(pDesktop->pActive, WINDOWEVENT_DEACTIVATED, 0);
+		PostSimple(pDesktop->pActive, FORMEVENT_DEACTIVATED, 0);
 	}
-	pDesktop->pActive = pWindow;
+	pDesktop->pActive = pForm;
 	UpdateFront();
-	if(pWindow)
+	if(pForm)
 	{
-		PostSimple(pWindow, WINDOWEVENT_ACTIVATED, 0);
-		NotifyOwner(pDesktop, pWindow->uId);
+		PostSimple(pForm, FORMEVENT_ACTIVATED, 0);
+		NotifyOwner(pDesktop, pForm->uId);
 	}
 }
 
-//After the active window was hidden or closed: the highest visible normal window, else the highest visible one.
+//After the active form was hidden or closed: the highest visible normal form, else the highest visible one.
 static void PickActive(DESKTOP *pDesktop)
 {
-	KWINDOW *pNormal = NULL;	//The highest visible normal window.
-	KWINDOW *pAny = NULL;		//The highest visible window.
-	for(KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+	KFORM *pNormal = NULL;		//The highest visible normal form.
+	KFORM *pAny = NULL;			//The highest visible form.
+	for(KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 	{
-		if(IsVisible(pWindow) && !(pWindow->uFlags & WINDOW_NOACTIVATE))
+		if(IsVisible(pForm) && !(pForm->uFlags & FORM_NOACTIVATE))
 		{
-			pAny = pWindow;
-			pNormal = (LayerOf(pWindow) == LAYER_NORMAL) ? pWindow : pNormal;
+			pAny = pForm;
+			pNormal = (LayerOf(pForm) == LAYER_NORMAL) ? pForm : pNormal;
 		}
 	}
 	SetActive(pDesktop, pNormal ? pNormal : pAny);
 }
 
-static void BringToTop(KWINDOW *pWindow)
+static void BringToTop(KFORM *pForm)
 {
-	Unlink(pWindow);
-	LinkOnTop(pWindow);
-	ComposeWindow(pWindow);
-	if(!(pWindow->uFlags & WINDOW_NOACTIVATE))
+	Unlink(pForm);
+	LinkOnTop(pForm);
+	ComposeForm(pForm);
+	if(!(pForm->uFlags & FORM_NOACTIVATE))
 	{
-		SetActive(pWindow->pDesktop, pWindow);
+		SetActive(pForm->pDesktop, pForm);
 	}
 }
 
 //It goes away: its desktop forgets it. Does not free it.
-static void Forget(KWINDOW *pWindow)
+static void Forget(KFORM *pForm)
 {
-	DESKTOP *pDesktop = pWindow->pDesktop;
-	Unlink(pWindow);
-	if(pDesktop->pCapture == pWindow)
+	DESKTOP *pDesktop = pForm->pDesktop;
+	Unlink(pForm);
+	if(pDesktop->pCapture == pForm)
 	{
 		pDesktop->pCapture = NULL;
 	}
-	if(pDesktop->pHover == pWindow)
+	if(pDesktop->pHover == pForm)
 	{
 		pDesktop->pHover = NULL;
 	}
-	if(pDesktop->pActive == pWindow)
+	if(pDesktop->pActive == pForm)
 	{
 		pDesktop->pActive = NULL;
 		PickActive(pDesktop);
@@ -559,14 +559,14 @@ static void Forget(KWINDOW *pWindow)
 	}
 }
 
-//Memory for the pixels of a window of the current process, black. Returns where the kernel has it, NULL without memory.
+//Memory for the pixels of a form of the current process, black. Returns where the kernel has it, NULL without memory.
 static uint *AllocPixels(uint uWidth, uint uHeight, uintptr_t *pProcessPixels)
 {
 	PROCESS *pProcess = CurrentProcess();
 	MutexGuard Guard(&pProcess->Lock);
 	const uint uBytes = uWidth * uHeight * sizeof(uint);
 	uint *pPixels = (uint *)Paging_MapShared(pProcess->pDirectory, uBytes, pProcessPixels);
-	pProcess->uWindowBytes += pPixels ? uBytes : 0;
+	pProcess->uFormBytes += pPixels ? uBytes : 0;
 	return pPixels;
 }
 
@@ -576,33 +576,33 @@ static void FreePixels(uintptr_t uProcessPixels, uint uWidth, uint uHeight)
 	MutexGuard Guard(&pProcess->Lock);
 	const uint uBytes = uWidth * uHeight * sizeof(uint);
 	Paging_UnmapShared(pProcess->pDirectory, uProcessPixels, uBytes);
-	pProcess->uWindowBytes -= uBytes;
+	pProcess->uFormBytes -= uBytes;
 }
 
 //Its pixels are not freed, see the top of this file.
-static void FreeWindow(KWINDOW *pWindow)
+static void FreeForm(KFORM *pForm)
 {
-	DESKTOP *pDesktop = pWindow->pDesktop;
-	const uint uId = pWindow->uId;
-	Forget(pWindow);
-	ComposeWindow(pWindow);
-	free(pWindow);
-	gWindowCount--;
+	DESKTOP *pDesktop = pForm->pDesktop;
+	const uint uId = pForm->uId;
+	Forget(pForm);
+	ComposeForm(pForm);
+	free(pForm);
+	gFormCount--;
 	NotifyOwner(pDesktop, uId);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Input.
 
-static KWINDOW *WindowAt(DESKTOP *pDesktop, int iX, int iY)
+static KFORM *FormAt(DESKTOP *pDesktop, int iX, int iY)
 {
-	KWINDOW *pFound = NULL;
-	for(KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+	KFORM *pFound = NULL;
+	for(KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 	{
-		if(IsVisible(pWindow) && iX >= pWindow->iX && iY >= pWindow->iY
-			&& iX < pWindow->iX + (int)pWindow->uWidth && iY < pWindow->iY + (int)pWindow->uHeight)
+		if(IsVisible(pForm) && iX >= pForm->iX && iY >= pForm->iY
+			&& iX < pForm->iX + (int)pForm->uWidth && iY < pForm->iY + (int)pForm->uHeight)
 		{
-			pFound = pWindow; //The last one is the highest.
+			pFound = pForm; //The last one is the highest.
 		}
 	}
 	return pFound;
@@ -610,7 +610,7 @@ static KWINDOW *WindowAt(DESKTOP *pDesktop, int iX, int iY)
 
 static void RouteMouse(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
 {
-	KWINDOW *pTarget = pDesktop->pCapture ? pDesktop->pCapture : WindowAt(pDesktop, pMouse->iX, pMouse->iY);
+	KFORM *pTarget = pDesktop->pCapture ? pDesktop->pCapture : FormAt(pDesktop, pMouse->iX, pMouse->iY);
 	if(Mouse->Captor() && pDesktop->pActive)
 	{
 		pTarget = pDesktop->pActive; //The pointer is hidden, wherever it is.
@@ -620,7 +620,7 @@ static void RouteMouse(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
 	{
 		if(pDesktop->pHover)
 		{
-			PostSimple(pDesktop->pHover, WINDOWEVENT_MOUSELEAVE, 0);
+			PostSimple(pDesktop->pHover, FORMEVENT_MOUSELEAVE, 0);
 		}
 		pDesktop->pHover = pTarget;
 	}
@@ -642,10 +642,10 @@ static void RouteMouse(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
 		}
 	}
 
-	WINDOWEVENT Event;
+	FORMEVENT Event;
 	memset(&Event, 0, sizeof(Event));
-	Event.uType = WINDOWEVENT_MOUSE;
-	Event.uWindow = pTarget->uId;
+	Event.uType = FORMEVENT_MOUSE;
+	Event.uForm = pTarget->uId;
 	memcpy(&Event.Mouse, pMouse, sizeof(MOUSEEVENT));
 	Event.iScreenX = pMouse->iX;
 	Event.iScreenY = pMouse->iY;
@@ -659,23 +659,23 @@ static void RouteMouse(DESKTOP *pDesktop, const MOUSEEVENT *pMouse)
 	}
 }
 
-//For the active window, except the Windows key: that is for the owner of the desktop.
+//For the active form, except the Windows key: that is for the owner of the desktop.
 static void RouteKey(DESKTOP *pDesktop, const KEYPRESS *pKey)
 {
 	if(pKey->uKey == KEY_LWIN)
 	{
-		WINDOWEVENT Event;
+		FORMEVENT Event;
 		memset(&Event, 0, sizeof(Event));
-		Event.uType = WINDOWEVENT_MENUKEY;
+		Event.uType = FORMEVENT_MENUKEY;
 		Post(pDesktop->uOwnerId, &Event);
 		return;
 	}
 	if(pDesktop->pActive)
 	{
-		WINDOWEVENT Event;
+		FORMEVENT Event;
 		memset(&Event, 0, sizeof(Event));
-		Event.uType = WINDOWEVENT_KEY;
-		Event.uWindow = pDesktop->pActive->uId;
+		Event.uType = FORMEVENT_KEY;
+		Event.uForm = pDesktop->pActive->uId;
 		memcpy(&Event.Key, pKey, sizeof(KEYPRESS));
 		Post(pDesktop->pActive->uProcessId, &Event);
 	}
@@ -733,7 +733,7 @@ bool Desktops::Initialize()
 static bool CreateDesktop(PROCESS *pProcess, uint uWidth, uint uHeight, uint uColor)
 {
 	DESKTOP *pDesktop = (DESKTOP *)calloc(1, sizeof(DESKTOP));
-	uint *pScreen = (pDesktop && uWidth <= MAX_WINDOW_SIZE && uHeight <= MAX_WINDOW_SIZE) ? (uint *)malloc(uWidth * uHeight * sizeof(uint)) : NULL;
+	uint *pScreen = (pDesktop && uWidth <= MAX_FORM_SIZE && uHeight <= MAX_FORM_SIZE) ? (uint *)malloc(uWidth * uHeight * sizeof(uint)) : NULL;
 	if(!pScreen)
 	{
 		if(pDesktop)
@@ -945,9 +945,9 @@ static bool ChangeSize(DESKTOP *pDesktop, uint uWidth, uint uHeight)
 	pDesktop->uWidth = uWidth;
 	pDesktop->uHeight = uHeight;
 	Compose(pDesktop, 0, 0, uWidth, uHeight);
-	for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+	for(const KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 	{
-		PostSimple(pWindow, WINDOWEVENT_SCREENSIZE, 0);
+		PostSimple(pForm, FORMEVENT_SCREENSIZE, 0);
 	}
 	Serial->Log("Desktop %u: %u x %u", pDesktop->uId, uWidth, uHeight);
 	return true;
@@ -979,7 +979,7 @@ bool Desktops::SetSize(uint uWidth, uint uHeight)
 		}
 		return FollowRemote(pDesktop);
 	}
-	if(uWidth > MAX_WINDOW_SIZE || uHeight > MAX_WINDOW_SIZE || !HasMode(uWidth, uHeight) || !ChangeSize(pDesktop, uWidth, uHeight))
+	if(uWidth > MAX_FORM_SIZE || uHeight > MAX_FORM_SIZE || !HasMode(uWidth, uHeight) || !ChangeSize(pDesktop, uWidth, uHeight))
 	{
 		return false;
 	}
@@ -1007,7 +1007,7 @@ void Desktops::SetRemoteSize(uint uWidth, uint uHeight)
 	}
 }
 
-//A process gets one event, for its lowest window: it has the same preferences in all of them.
+//A process gets one event, for its lowest form: it has the same preferences in all of them.
 bool Desktops::PreferencesChanged(void)
 {
 	MutexGuard Guard(&gDisplayLock);
@@ -1016,22 +1016,22 @@ bool Desktops::PreferencesChanged(void)
 	{
 		return false;
 	}
-	for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+	for(const KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 	{
-		const KWINDOW *pFirst = pDesktop->pBottom;
-		while(pFirst->uProcessId != pWindow->uProcessId)
+		const KFORM *pFirst = pDesktop->pBottom;
+		while(pFirst->uProcessId != pForm->uProcessId)
 		{
 			pFirst = pFirst->pAbove;
 		}
-		if(pFirst == pWindow)
+		if(pFirst == pForm)
 		{
-			PostSimple(pWindow, WINDOWEVENT_PREFERENCES, 0);
+			PostSimple(pForm, FORMEVENT_PREFERENCES, 0);
 		}
 	}
 	return true;
 }
 
-uint Desktops::List(SYSWINDOWINFO *pOut, uint uMaxCount)
+uint Desktops::List(SYSFORMINFO *pOut, uint uMaxCount)
 {
 	MutexGuard Guard(&gDisplayLock);
 	DESKTOP *pDesktop = CurrentDesktop();
@@ -1041,29 +1041,29 @@ uint Desktops::List(SYSWINDOWINFO *pOut, uint uMaxCount)
 	}
 
 	uint uCount = 0;
-	for(KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+	for(KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 	{
 		uCount++;
 	}
 
 	//The list goes up, the result goes down: the top one is first.
 	uint uIndex = uCount;
-	for(KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+	for(KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 	{
 		uIndex--;
 		if(uIndex < uMaxCount)
 		{
-			SYSWINDOWINFO *pInfo = &pOut[uIndex];
-			pInfo->uWindow = pWindow->uId;
-			pInfo->uProcessId = pWindow->uProcessId;
-			pInfo->iX = pWindow->iX;
-			pInfo->iY = pWindow->iY;
-			pInfo->uWidth = pWindow->uWidth;
-			pInfo->uHeight = pWindow->uHeight;
-			pInfo->uFlags = pWindow->uFlags;
-			pInfo->uState = pWindow->uState;
-			pInfo->bActive = (pDesktop->pActive == pWindow);
-			CopyTitle(pInfo->sTitle, pWindow->sTitle);
+			SYSFORMINFO *pInfo = &pOut[uIndex];
+			pInfo->uForm = pForm->uId;
+			pInfo->uProcessId = pForm->uProcessId;
+			pInfo->iX = pForm->iX;
+			pInfo->iY = pForm->iY;
+			pInfo->uWidth = pForm->uWidth;
+			pInfo->uHeight = pForm->uHeight;
+			pInfo->uFlags = pForm->uFlags;
+			pInfo->uState = pForm->uState;
+			pInfo->bActive = (pDesktop->pActive == pForm);
+			CopyTitle(pInfo->sTitle, pForm->sTitle);
 		}
 	}
 	return uCount;
@@ -1076,10 +1076,10 @@ static void CloseDesktop(DESKTOP *pDesktop)
 	KillDesktopProcesses(pDesktop->uId);
 	while(pDesktop->pBottom)
 	{
-		KWINDOW *pWindow = pDesktop->pBottom;
-		pDesktop->pBottom = pWindow->pAbove;
-		free(pWindow); //The processes still run, their pixels are freed with them.
-		gWindowCount--;
+		KFORM *pForm = pDesktop->pBottom;
+		pDesktop->pBottom = pForm->pAbove;
+		free(pForm); //The processes still run, their pixels are freed with them.
+		gFormCount--;
 	}
 	for(DESKTOP **ppLink = &gDesktops; *ppLink; ppLink = &(*ppLink)->pNext)
 	{
@@ -1105,15 +1105,15 @@ void Desktops::CloseProcess(uint uProcessId)
 	}
 	for(DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
 	{
-		KWINDOW *pWindow = pDesktop->pBottom;
-		while(pWindow)
+		KFORM *pForm = pDesktop->pBottom;
+		while(pForm)
 		{
-			KWINDOW *pNext = pWindow->pAbove;
-			if(pWindow->uProcessId == uProcessId)
+			KFORM *pNext = pForm->pAbove;
+			if(pForm->uProcessId == uProcessId)
 			{
-				FreeWindow(pWindow);
+				FreeForm(pForm);
 			}
-			pWindow = pNext;
+			pForm = pNext;
 		}
 	}
 
@@ -1127,7 +1127,7 @@ void Desktops::CloseProcess(uint uProcessId)
 		CloseDesktop(pDesktop);
 	}
 
-	//Last, because closing windows tells the owner of the desktop.
+	//Last, because closing forms tells the owner of the desktop.
 	const uint uFlags = KLock_Acquire(&gEventLock);
 	for(EVENTQUEUE **ppLink = &gQueues; *ppLink; ppLink = &(*ppLink)->pNext)
 	{
@@ -1145,7 +1145,7 @@ void Desktops::CloseProcess(uint uProcessId)
 uint Desktops::ActiveProcess(VCONSOLE *pConsole)
 {
 	DESKTOP *pDesktop = pConsole ? pConsole->pDesktop : NULL;
-	KWINDOW *pActive = pDesktop ? pDesktop->pActive : NULL;
+	KFORM *pActive = pDesktop ? pDesktop->pActive : NULL;
 	return pActive ? pActive->uProcessId : 0;
 }
 
@@ -1158,9 +1158,9 @@ uint Desktops::CurrentConsole(void)
 
 void Desktops::ConsoleChanged(uint uHostId, uint uProcessId)
 {
-	WINDOWEVENT Event;
+	FORMEVENT Event;
 	memset(&Event, 0, sizeof(Event));
-	Event.uType = WINDOWEVENT_CONSOLE;
+	Event.uType = FORMEVENT_CONSOLE;
 	Event.uData = uProcessId;
 	Post(uHostId, &Event);
 }
@@ -1190,24 +1190,24 @@ void Desktops::AskToClose(void)
 	MutexGuard Guard(&gDisplayLock);
 	for(const DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
 	{
-		for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+		for(const KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 		{
-			if(pWindow->uProcessId != pDesktop->uOwnerId)
+			if(pForm->uProcessId != pDesktop->uOwnerId)
 			{
-				PostSimple(pWindow, WINDOWEVENT_CLOSE, 0);
+				PostSimple(pForm, FORMEVENT_CLOSE, 0);
 			}
 		}
 	}
 }
 
-bool Desktops::HasProcessWindows(void)
+bool Desktops::HasProcessForms(void)
 {
 	MutexGuard Guard(&gDisplayLock);
 	for(const DESKTOP *pDesktop = gDesktops; pDesktop; pDesktop = pDesktop->pNext)
 	{
-		for(const KWINDOW *pWindow = pDesktop->pBottom; pWindow; pWindow = pWindow->pAbove)
+		for(const KFORM *pForm = pDesktop->pBottom; pForm; pForm = pForm->pAbove)
 		{
-			if(pWindow->uProcessId != pDesktop->uOwnerId)
+			if(pForm->uProcessId != pDesktop->uOwnerId)
 			{
 				return true;
 			}
@@ -1228,74 +1228,74 @@ void Desktops::ConsoleShown(VCONSOLE *pConsole)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Windows.
+//Forms.
 
-uint Desktops::CreateWindow(const WINDOWCREATE *pIn)
+uint Desktops::CreateForm(const FORMCREATE *pIn)
 {
 	MutexGuard Guard(&gDisplayLock);
 	DESKTOP *pDesktop = CurrentDesktop();
-	if(!pDesktop || pIn->uWidth == 0 || pIn->uHeight == 0 || pIn->uWidth > MAX_WINDOW_SIZE || pIn->uHeight > MAX_WINDOW_SIZE
+	if(!pDesktop || pIn->uWidth == 0 || pIn->uHeight == 0 || pIn->uWidth > MAX_FORM_SIZE || pIn->uHeight > MAX_FORM_SIZE
 		|| !ReserveParts() || !OwnQueue())
 	{
 		return 0;
 	}
 
-	KWINDOW *pWindow = (KWINDOW *)calloc(1, sizeof(KWINDOW));
+	KFORM *pForm = (KFORM *)calloc(1, sizeof(KFORM));
 	uintptr_t uProcessPixels = 0;
-	uint *pPixels = pWindow ? AllocPixels(pIn->uWidth, pIn->uHeight, &uProcessPixels) : NULL;
+	uint *pPixels = pForm ? AllocPixels(pIn->uWidth, pIn->uHeight, &uProcessPixels) : NULL;
 	if(!pPixels)
 	{
-		if(pWindow)
+		if(pForm)
 		{
-			free(pWindow);
+			free(pForm);
 		}
 		return 0;
 	}
 
-	gWindowCount++;
-	pWindow->uId = gNextWindowId++;
-	pWindow->uProcessId = CurrentProcessId();
-	pWindow->pDesktop = pDesktop;
-	pWindow->iX = pIn->iX;
-	pWindow->iY = pIn->iY;
-	pWindow->uWidth = pIn->uWidth;
-	pWindow->uHeight = pIn->uHeight;
-	pWindow->uFlags = pIn->uFlags & (WINDOW_BOTTOM | WINDOW_TOPMOST | WINDOW_NOTASKBAR | WINDOW_NOACTIVATE);
-	pWindow->uState = WINDOWSTATE_HIDDEN;
-	pWindow->pPixels = pPixels;
-	pWindow->uProcessPixels = uProcessPixels;
-	CopyTitle(pWindow->sTitle, pIn->sTitle);
-	LinkOnTop(pWindow);
-	NotifyOwner(pDesktop, pWindow->uId);
-	return pWindow->uId;
+	gFormCount++;
+	pForm->uId = gNextFormId++;
+	pForm->uProcessId = CurrentProcessId();
+	pForm->pDesktop = pDesktop;
+	pForm->iX = pIn->iX;
+	pForm->iY = pIn->iY;
+	pForm->uWidth = pIn->uWidth;
+	pForm->uHeight = pIn->uHeight;
+	pForm->uFlags = pIn->uFlags & (FORM_BOTTOM | FORM_TOPMOST | FORM_NOTASKBAR | FORM_NOACTIVATE);
+	pForm->uState = FORMSTATE_HIDDEN;
+	pForm->pPixels = pPixels;
+	pForm->uProcessPixels = uProcessPixels;
+	CopyTitle(pForm->sTitle, pIn->sTitle);
+	LinkOnTop(pForm);
+	NotifyOwner(pDesktop, pForm->uId);
+	return pForm->uId;
 }
 
-bool Desktops::DestroyWindow(uint uWindow)
+bool Desktops::DestroyForm(uint uForm)
 {
 	MutexGuard Guard(&gDisplayLock);
-	KWINDOW *pWindow = GetWindow(uWindow, false);
-	if(!pWindow)
+	KFORM *pForm = GetForm(uForm, false);
+	if(!pForm)
 	{
 		return false;
 	}
-	const uintptr_t uProcessPixels = pWindow->uProcessPixels;
-	const uint uWidth = pWindow->uWidth;
-	const uint uHeight = pWindow->uHeight;
-	FreeWindow(pWindow);
+	const uintptr_t uProcessPixels = pForm->uProcessPixels;
+	const uint uWidth = pForm->uWidth;
+	const uint uHeight = pForm->uHeight;
+	FreeForm(pForm);
 	FreePixels(uProcessPixels, uWidth, uHeight);
 	return true;
 }
 
-bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight)
+bool Desktops::SetBounds(uint uForm, int iX, int iY, uint uWidth, uint uHeight)
 {
 	MutexGuard Guard(&gDisplayLock);
-	KWINDOW *pWindow = GetWindow(uWindow, false);
-	if(!pWindow || uWidth == 0 || uHeight == 0 || uWidth > MAX_WINDOW_SIZE || uHeight > MAX_WINDOW_SIZE)
+	KFORM *pForm = GetForm(uForm, false);
+	if(!pForm || uWidth == 0 || uHeight == 0 || uWidth > MAX_FORM_SIZE || uHeight > MAX_FORM_SIZE)
 	{
 		return false;
 	}
 
-	if(uWidth != pWindow->uWidth || uHeight != pWindow->uHeight)
+	if(uWidth != pForm->uWidth || uHeight != pForm->uHeight)
 	{
 		uintptr_t uProcessPixels = 0;
 		uint *pPixels = AllocPixels(uWidth, uHeight, &uProcessPixels);
@@ -1303,152 +1303,152 @@ bool Desktops::SetBounds(uint uWindow, int iX, int iY, uint uWidth, uint uHeight
 		{
 			return false;
 		}
-		const uint uCopyWidth = (uWidth < pWindow->uWidth) ? uWidth : pWindow->uWidth;
-		const uint uCopyHeight = (uHeight < pWindow->uHeight) ? uHeight : pWindow->uHeight;
+		const uint uCopyWidth = (uWidth < pForm->uWidth) ? uWidth : pForm->uWidth;
+		const uint uCopyHeight = (uHeight < pForm->uHeight) ? uHeight : pForm->uHeight;
 		for(uint uLine = 0; uLine < uCopyHeight; uLine++)
 		{
-			memcpy(pPixels + uLine * uWidth, pWindow->pPixels + uLine * pWindow->uWidth, uCopyWidth * sizeof(uint));
+			memcpy(pPixels + uLine * uWidth, pForm->pPixels + uLine * pForm->uWidth, uCopyWidth * sizeof(uint));
 		}
-		FreePixels(pWindow->uProcessPixels, pWindow->uWidth, pWindow->uHeight);
-		pWindow->pPixels = pPixels;
-		pWindow->uProcessPixels = uProcessPixels;
+		FreePixels(pForm->uProcessPixels, pForm->uWidth, pForm->uHeight);
+		pForm->pPixels = pPixels;
+		pForm->uProcessPixels = uProcessPixels;
 	}
 
 	//Where it was, and where it is now.
-	const int iOldX = pWindow->iX;
-	const int iOldY = pWindow->iY;
-	const uint uOldWidth = pWindow->uWidth;
-	const uint uOldHeight = pWindow->uHeight;
-	pWindow->iX = iX;
-	pWindow->iY = iY;
-	pWindow->uWidth = uWidth;
-	pWindow->uHeight = uHeight;
-	if(IsVisible(pWindow))
+	const int iOldX = pForm->iX;
+	const int iOldY = pForm->iY;
+	const uint uOldWidth = pForm->uWidth;
+	const uint uOldHeight = pForm->uHeight;
+	pForm->iX = iX;
+	pForm->iY = iY;
+	pForm->uWidth = uWidth;
+	pForm->uHeight = uHeight;
+	if(IsVisible(pForm))
 	{
-		Compose(pWindow->pDesktop, iOldX, iOldY, uOldWidth, uOldHeight);
+		Compose(pForm->pDesktop, iOldX, iOldY, uOldWidth, uOldHeight);
 		if(uWidth == uOldWidth && uHeight == uOldHeight)
 		{
-			ComposeWindow(pWindow);
+			ComposeForm(pForm);
 		}
 		//With a new size, the rest is displayed when the process draws it: until then the screen keeps what it had there,
-		//which looks much better than the black of the new pixels while a window is being resized.
+		//which looks much better than the black of the new pixels while a form is being resized.
 	}
 	return true;
 }
 
-//For the process of the window, and for others that may change it.
-static void ChangeState(KWINDOW *pWindow, uint uState)
+//For the process of the form, and for others that may change it.
+static void ChangeState(KFORM *pForm, uint uState)
 {
-	if(pWindow->uState == uState)
+	if(pForm->uState == uState)
 	{
 		return;
 	}
 
-	DESKTOP *pDesktop = pWindow->pDesktop;
-	const bool bWasVisible = IsVisible(pWindow);
-	pWindow->uState = uState;
-	if(pWindow->uProcessId != CurrentProcessId())
+	DESKTOP *pDesktop = pForm->pDesktop;
+	const bool bWasVisible = IsVisible(pForm);
+	pForm->uState = uState;
+	if(pForm->uProcessId != CurrentProcessId())
 	{
-		PostSimple(pWindow, WINDOWEVENT_STATE, uState); //The owner of the desktop changed it.
+		PostSimple(pForm, FORMEVENT_STATE, uState); //The owner of the desktop changed it.
 	}
 
-	if(IsVisible(pWindow) && !bWasVisible)
+	if(IsVisible(pForm) && !bWasVisible)
 	{
-		BringToTop(pWindow); //A window that appears is the active one.
+		BringToTop(pForm); //A form that appears is the active one.
 	}
-	else if(!IsVisible(pWindow) && bWasVisible)
+	else if(!IsVisible(pForm) && bWasVisible)
 	{
-		Forget(pWindow);
-		LinkOnTop(pWindow); //Still in the list, it is only hidden.
-		ComposeWindow(pWindow);
+		Forget(pForm);
+		LinkOnTop(pForm); //Still in the list, it is only hidden.
+		ComposeForm(pForm);
 	}
 	else{
-		ComposeWindow(pWindow);
+		ComposeForm(pForm);
 	}
-	NotifyOwner(pDesktop, pWindow->uId);
+	NotifyOwner(pDesktop, pForm->uId);
 }
 
-bool Desktops::SetState(uint uWindow, uint uState)
+bool Desktops::SetState(uint uForm, uint uState)
 {
 	MutexGuard Guard(&gDisplayLock);
-	KWINDOW *pWindow = GetWindow(uWindow, true);
-	if(!pWindow || uState > WINDOWSTATE_MAXIMIZED)
+	KFORM *pForm = GetForm(uForm, true);
+	if(!pForm || uState > FORMSTATE_MAXIMIZED)
 	{
 		return false;
 	}
-	ChangeState(pWindow, uState);
+	ChangeState(pForm, uState);
 	return true;
 }
 
-bool Desktops::SetTitle(uint uWindow, const char *sTitle)
+bool Desktops::SetTitle(uint uForm, const char *sTitle)
 {
 	MutexGuard Guard(&gDisplayLock);
-	KWINDOW *pWindow = GetWindow(uWindow, false);
-	if(pWindow)
+	KFORM *pForm = GetForm(uForm, false);
+	if(pForm)
 	{
-		CopyTitle(pWindow->sTitle, sTitle);
-		NotifyOwner(pWindow->pDesktop, pWindow->uId);
+		CopyTitle(pForm->sTitle, sTitle);
+		NotifyOwner(pForm->pDesktop, pForm->uId);
 	}
-	return pWindow != NULL;
+	return pForm != NULL;
 }
 
-bool Desktops::Activate(uint uWindow)
+bool Desktops::Activate(uint uForm)
 {
 	MutexGuard Guard(&gDisplayLock);
 	//Any process of the desktop can do this, like the Task Manager.
-	KWINDOW *pWindow = FindWindow(uWindow);
-	if(!pWindow || pWindow->pDesktop != CurrentDesktop())
+	KFORM *pForm = FindForm(uForm);
+	if(!pForm || pForm->pDesktop != CurrentDesktop())
 	{
 		return false;
 	}
-	if(pWindow->uState == WINDOWSTATE_MINIMIZED)
+	if(pForm->uState == FORMSTATE_MINIMIZED)
 	{
-		ChangeState(pWindow, WINDOWSTATE_NORMAL); //Which also brings it to the top.
+		ChangeState(pForm, FORMSTATE_NORMAL); //Which also brings it to the top.
 		return true;
 	}
-	if(!IsVisible(pWindow))
+	if(!IsVisible(pForm))
 	{
 		return false;
 	}
-	BringToTop(pWindow);
+	BringToTop(pForm);
 	return true;
 }
 
-uintptr_t Desktops::GetPixels(uint uWindow)
+uintptr_t Desktops::GetPixels(uint uForm)
 {
 	MutexGuard Guard(&gDisplayLock);
-	const KWINDOW *pWindow = GetWindow(uWindow, false);
-	return pWindow ? pWindow->uProcessPixels : 0;
+	const KFORM *pForm = GetForm(uForm, false);
+	return pForm ? pForm->uProcessPixels : 0;
 }
 
-bool Desktops::Draw(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight)
+bool Desktops::Draw(uint uForm, uint uX, uint uY, uint uWidth, uint uHeight)
 {
 	MutexGuard Guard(&gDisplayLock);
-	KWINDOW *pWindow = GetWindow(uWindow, false);
-	if(!pWindow || uX > pWindow->uWidth || uWidth > pWindow->uWidth - uX || uY > pWindow->uHeight || uHeight > pWindow->uHeight - uY)
+	KFORM *pForm = GetForm(uForm, false);
+	if(!pForm || uX > pForm->uWidth || uWidth > pForm->uWidth - uX || uY > pForm->uHeight || uHeight > pForm->uHeight - uY)
 	{
 		return false;
 	}
-	DrawWindow(pWindow, uX, uY, uWidth, uHeight);
+	DrawForm(pForm, uX, uY, uWidth, uHeight);
 	return true;
 }
 
 //Takes the oldest event out of the queue. False if it is empty.
-static bool TakeEvent(EVENTQUEUE *pQueue, WINDOWEVENT *pOut)
+static bool TakeEvent(EVENTQUEUE *pQueue, FORMEVENT *pOut)
 {
 	const uint uFlags = KLock_Acquire(&gEventLock);
 	const bool bEvent = pQueue->uCount > 0;
 	if(bEvent)
 	{
-		memcpy(pOut, &pQueue->Events[0], sizeof(WINDOWEVENT));
+		memcpy(pOut, &pQueue->Events[0], sizeof(FORMEVENT));
 		pQueue->uCount--;
-		memmove(&pQueue->Events[0], &pQueue->Events[1], pQueue->uCount * sizeof(WINDOWEVENT));
+		memmove(&pQueue->Events[0], &pQueue->Events[1], pQueue->uCount * sizeof(FORMEVENT));
 	}
 	KLock_Release(&gEventLock, uFlags);
 	return bEvent;
 }
 
-bool Desktops::WaitEvent(WINDOWEVENT *pOut, uint uTimeout)
+bool Desktops::WaitEvent(FORMEVENT *pOut, uint uTimeout)
 {
 	EVENTQUEUE *pQueue = OwnQueue();
 	if(!pQueue)
@@ -1460,10 +1460,10 @@ bool Desktops::WaitEvent(WINDOWEVENT *pOut, uint uTimeout)
 	for(;;)
 	{
 		const uint uSeen = pQueue->Queue.uGeneration;
-		WINDOWEVENT Event; //The memory of the process must not be used with a KLOCK, it can cause a page fault.
+		FORMEVENT Event; //The memory of the process must not be used with a KLOCK, it can cause a page fault.
 		if(TakeEvent(pQueue, &Event))
 		{
-			memcpy(pOut, &Event, sizeof(WINDOWEVENT));
+			memcpy(pOut, &Event, sizeof(FORMEVENT));
 			return true;
 		}
 		const uint uPassed = GetTickCount() - uStart;

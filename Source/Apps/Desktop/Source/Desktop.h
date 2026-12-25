@@ -3,19 +3,19 @@
 #define _DESKTOP_APP_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Desktop: the desktop, with icons and a taskbar. The taskbar displays the windows of the applications that Desktop started,
+    Desktop: the desktop, with icons and a taskbar. The taskbar displays the forms of the applications that Desktop started,
         and those that they started, like from the command line of Cmd. The round button at its left, Task,
         opens a menu with the shortcuts of AppData\Desktop\Menu, "Run..." to start an application by its name,
         "Preferences..." for the settings of the user, and "End Session" to exit, restart or shut down. CTRL+C does not end it.
         See Documentation/Guide/Desktop.md.
 
-    Background  The whole screen above the taskbar, below every other window, with the icons of
+    Background  The whole screen above the taskbar, below every other form, with the icons of
                 AppData\Desktop\Contents: an IconView.
     IconView    The icons: a double click opens one, the right button displays its menu, and they can be dragged to another place
                 of the grid, which is kept in AppData\Desktop\Layout.yaml.
     Taskbar     The shortcuts of AppData\Desktop\Taskbar are icons beside the clock.
-                Always on top, and a click on it leaves the keys with the active window: a click on the button of a
-                window activates it, minimizes it when it is active, and displays it again when it is minimized.
+                Always on top, and a click on it leaves the keys with the active form: a click on the button of a
+                form activates it, minimizes it when it is active, and displays it again when it is minimized.
     VolumeButton  The loudspeaker beside the clock: a click opens VolumeForm, and the wheel changes the volume. See Volume.cpp.
     RunForm     Asks for the name of an application, and starts it.
     EndSessionForm  Exits Desktop, or restarts or shuts down the system, after a question. See EndSession.cpp.
@@ -183,7 +183,7 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Opens above the taskbar, and closes when another window is activated.
+//Opens above the taskbar, and closes when another form is activated.
 class VolumeForm : public Form {
 public:
 	VolumeForm(void);
@@ -230,16 +230,16 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The button of one window on the taskbar.
+//The button of one form on the taskbar.
 class TaskButton : public Button {
 public:
 	TaskButton(void);
-	void Update(const SYSWINDOWINFO *pInfo);
+	void Update(const SYSFORMINFO *pInfo);
 	int NeededWidth(void);	//For the whole title.
 
-	uint uWindow;
+	uint uForm;
 	uint uState;
-	bool bActive;		//The window has the keys.
+	bool bActive;		//The form has the keys.
 
 protected:
 	virtual void OnPaint(Painter *pPainter);
@@ -253,18 +253,18 @@ public:
 	virtual ~Taskbar(void);
 
 	void OpenPreferences(void);
-	EventHandler SettingsSaved;		//By the window of the preferences: AppData\Desktop\Settings.yaml may have changed.
-	void Started(uint uProcessId);	//An application that Desktop started: its windows get buttons.
+	EventHandler SettingsSaved;		//By the form of the preferences: AppData\Desktop\Settings.yaml may have changed.
+	void Started(uint uProcessId);	//An application that Desktop started: its forms get buttons.
 
 protected:
 	virtual void OnPaint(Painter *pPainter);
-	virtual void OnDesktopChanged(uint uWindow);
+	virtual void OnDesktopChanged(uint uForm);
 	virtual void OnMenuKey(void);	//The Windows key opens the menu, or closes it.
 	virtual void OnScreenSize(void);
 	virtual void OnFontChanged(void);
 
 private:
-	void Refresh(void);				//The buttons, from the windows on the desktop.
+	void Refresh(void);				//The buttons, from the forms on the desktop.
 	void PlaceButtons(void);
 
 	void SetButtonCount(uint uCount);
@@ -293,7 +293,7 @@ private:
 	void OnSettingsSaved(Component *pSender);
 	void OnAbout(Component *pSender);
 	void OnEndSession(Component *pSender);
-	void OnWindowButton(Component *pSender);
+	void OnFormButton(Component *pSender);
 	void OnTick(Component *pSender);
 	void OnVolume(Component *pSender);
 	void OnVolumeChanged(Component *pSender);

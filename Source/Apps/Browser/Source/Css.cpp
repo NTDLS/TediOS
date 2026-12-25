@@ -198,7 +198,7 @@ static void ParseSides(const char *sValue, int iFontSize, short *pSides, bool *p
 		{
 			return;
 		}
-		iValues[uCount] = CSS_IS_PERCENT(iValues[uCount]) ? CSS_TO_PERCENT(iValues[uCount]) * 6 : iValues[uCount]; //Of a window of about 600.
+		iValues[uCount] = CSS_IS_PERCENT(iValues[uCount]) ? CSS_TO_PERCENT(iValues[uCount]) * 6 : iValues[uCount]; //Of a form of about 600.
 		iValues[uCount] = (iValues[uCount] < iMinimum) ? iMinimum : (iValues[uCount] > 400) ? 400 : iValues[uCount];
 		uCount++;
 	}

@@ -6,12 +6,12 @@
     Theme: the colors that all graphical applications share. They come from a file of AppData\Desktop\Themes, the one that "theme" in
         System\Preferences.yaml names. A color that the file does not have is the one of the list below, which is the light theme.
 
-    An application uses COLOR_WINDOW, COLOR_TEXT and so on of "Common/UI/Theme.h". Those are no colors, but say which color of the theme it is:
-        Painter and Canvas look it up when they draw. So a form that keeps COLOR_WINDOW has the right color after the user
+    An application uses COLOR_CONTENT, COLOR_TEXT and so on of "Common/UI/Theme.h". Those are no colors, but say which color of the theme it is:
+        Painter and Canvas look it up when they draw. So a form that keeps COLOR_CONTENT has the right color after the user
         chose another theme, and only has to be drawn again, which the Forms library does.
 
-            pPainter->FillRect(0, 0, 10, 10, COLOR_WINDOW);			//Looks it up.
-            const uint uColor = Theme::Color(COLOR_WINDOW);			//0x00RRGGBB, only needed to calculate with it.
+            pPainter->FillRect(0, 0, 10, 10, COLOR_CONTENT);		//Looks it up.
+            const uint uColor = Theme::Color(COLOR_CONTENT);		//0x00RRGGBB, only needed to calculate with it.
 
     See Documentation/Guide/Themes.md for the files, and what each color is for.
 */
@@ -25,7 +25,7 @@
 //ENTRY(The name in the source, the name in the files, the light color)
 #define THEME_COLOR_LIST(ENTRY) \
 	/*Text, lists and dialogs.*/ \
-	ENTRY(WINDOW,				"window",				0xFFFFFF)	/*Behind text and lists.*/ \
+	ENTRY(CONTENT,				"content",				0xFFFFFF)	/*Behind text and lists.*/ \
 	ENTRY(TEXT,					"text",					0x000000) \
 	ENTRY(GRAY_TEXT,			"grayText",				0x808080)	/*Disabled, or less important.*/ \
 	ENTRY(FACE,					"face",					0xF0F0F0)	/*Behind buttons and labels.*/ \
@@ -63,10 +63,10 @@
 	/*The taskbar.*/ \
 	ENTRY(TASKBAR,				"taskbar",				0x202834) \
 	ENTRY(TASKBAR_LINE,			"taskbarLine",			0x506078) \
-	ENTRY(TASKBAR_HOT,			"taskbarHot",			0x3A485C)	/*Under the mouse, and the active window.*/ \
+	ENTRY(TASKBAR_HOT,			"taskbarHot",			0x3A485C)	/*Under the mouse, and the active form.*/ \
 	ENTRY(TASKBAR_PRESSED,		"taskbarPressed",		0x546680) \
 	ENTRY(TASKBAR_TEXT,			"taskbarText",			0xE2E8F0) \
-	ENTRY(TASKBAR_DIM,			"taskbarDim",			0x8E9AAC)	/*Of a minimized window.*/ \
+	ENTRY(TASKBAR_DIM,			"taskbarDim",			0x8E9AAC)	/*Of a minimized form.*/ \
 	/*Editors, and formatted text.*/ \
 	ENTRY(CURRENT_LINE,			"currentLine",			0xF2F7FC) \
 	ENTRY(MARK_ERROR,			"markError",			0xD02020)	/*Marks at the left of a line.*/ \

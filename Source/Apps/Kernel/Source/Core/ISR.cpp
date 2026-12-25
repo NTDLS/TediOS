@@ -120,14 +120,14 @@ extern "C" void ISR_FaultHandler(struct regs *r)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//A system call used memory of its process that was there when it was checked: another thread of the process has freed the pixels of a window, or
+//A system call used memory of its process that was there when it was checked: another thread of the process has freed the pixels of a form, or
 //	took the end off a text. That is a mistake of the process and not of the kernel, if the kernel can stop there: with a KLOCK, it can not.
 static bool IsFaultOfProcess(const struct regs *r, uintptr_t uFaultAddress)
 {
 	const THREAD *pThread = Scheduler::Current();
 	const PERCPU *pCpu = Scheduler::Cpu();
 	return r->int_no == INT_PAGE_FAULT && Scheduler::IsRunning() && !Locks_InPanic() && pThread->pProcess && pThread->uSysCall != NO_SYSCALL
-		&& uFaultAddress >= PROCESS_IMAGE_ADDRESS && uFaultAddress < PROCESS_WINDOWS_LIMIT
+		&& uFaultAddress >= PROCESS_IMAGE_ADDRESS && uFaultAddress < PROCESS_FORMS_LIMIT
 		&& pCpu->uLocksHeld == 0 && pCpu->uInterruptDepth == 0 && (r->rflags & FLAG_INTERRUPTS);
 }
 

@@ -200,7 +200,7 @@ uint Network::UdpSend(uint uHandle, uint uAddress, uint uPort, const void *pIn, 
 	{
 		return NET_TIMEOUT;
 	}
-	if(!IsSame(pSocket, uUse) || !IsProcessRange((uintptr_t)pIn, uBytes, false)) //The pixels of a window can be gone.
+	if(!IsSame(pSocket, uUse) || !IsProcessRange((uintptr_t)pIn, uBytes, false)) //The pixels of a form can be gone.
 	{
 		return NET_ERROR;
 	}

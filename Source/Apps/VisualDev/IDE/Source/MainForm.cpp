@@ -265,12 +265,12 @@ void MainForm::AddMenus(void)
 	this->CodeItems.Add(pItem);
 	pDebug->Add("Remove &all breakpoints", this, &MainForm::OnClearBreakpoints)->SetShortcut(KEY_F9, KEYMOD_CTRL | KEYMOD_SHIFT);
 
-	ContextMenu *pWindow = this->Menu.Add("&Window");
-	pWindow->Add("&Next", this, &MainForm::OnNextTab)->SetShortcut(KEY_F6, KEYMOD_CTRL);
-	pWindow->Add("&Previous", this, &MainForm::OnPreviousTab)->SetShortcut(KEY_F6, KEYMOD_CTRL | KEYMOD_SHIFT);
-	pWindow->Add("Close &all", this, &MainForm::OnCloseAll);
-	pWindow->AddSeparator();
-	this->pDocumentsMenu = pWindow->AddSubMenu("&Files");
+	ContextMenu *pForms = this->Menu.Add("F&orms");
+	pForms->Add("&Next", this, &MainForm::OnNextTab)->SetShortcut(KEY_F6, KEYMOD_CTRL);
+	pForms->Add("&Previous", this, &MainForm::OnPreviousTab)->SetShortcut(KEY_F6, KEYMOD_CTRL | KEYMOD_SHIFT);
+	pForms->Add("Close &all", this, &MainForm::OnCloseAll);
+	pForms->AddSeparator();
+	this->pDocumentsMenu = pForms->AddSubMenu("&Files");
 	this->pDocumentsMenu->Opening.Add(this, &MainForm::OnDocumentsMenu);
 
 	ContextMenu *pHelp = this->Menu.Add("&Help");

@@ -31,7 +31,7 @@ bool Desktop::Join(void)
 	return SysCall(SYS_DESKTOP_JOIN, true) != 0;
 }
 
-uint Desktop::List(SYSWINDOWINFO *pOut, uint uMaxCount)
+uint Desktop::List(SYSFORMINFO *pOut, uint uMaxCount)
 {
 	return SysCall(SYS_DESKTOP_LIST, (uintptr_t)pOut, uMaxCount);
 }
@@ -53,21 +53,21 @@ bool Desktop::PreferencesChanged(void)
 	return SysCall(SYS_DESKTOP_PREFERENCES) != 0;
 }
 
-bool Desktop::WaitEvent(WINDOWEVENT *pOut, uint uTimeout)
+bool Desktop::WaitEvent(FORMEVENT *pOut, uint uTimeout)
 {
-	return SysCall(SYS_WINDOW_WAITEVENT, (uintptr_t)pOut, uTimeout) != 0;
+	return SysCall(SYS_FORM_WAITEVENT, (uintptr_t)pOut, uTimeout) != 0;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Desktop::Activate(uint uWindow)
+bool Desktop::Activate(uint uForm)
 {
-	return SysCall(SYS_WINDOW_ACTIVATE, uWindow) != 0;
+	return SysCall(SYS_FORM_ACTIVATE, uForm) != 0;
 }
 
-bool Desktop::SetState(uint uWindow, uint uState)
+bool Desktop::SetState(uint uForm, uint uState)
 {
-	return SysCall(SYS_WINDOW_SETSTATE, uWindow, uState) != 0;
+	return SysCall(SYS_FORM_SETSTATE, uForm, uState) != 0;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

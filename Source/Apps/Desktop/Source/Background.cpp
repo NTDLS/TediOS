@@ -595,7 +595,7 @@ Background::Background(Taskbar *pTaskbar)
 {
 	this->SetText("Desktop");
 	this->SetBorderStyle(FORMBORDER_NONE);
-	this->SetLayer(WINDOW_BOTTOM);
+	this->SetLayer(FORM_BOTTOM);
 	this->SetShowInTaskbar(false);
 	this->SetCanClose(false);
 	this->SetMinimumSize(1, 1);

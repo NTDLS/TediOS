@@ -16,7 +16,7 @@
             }
         }
 
-    It can be any process that is started after Expect(), by this application or by one that it started: with PipedProcess, or in a window of Cmd. A
+    It can be any process that is started after Expect(), by this application or by one that it started: with PipedProcess, or in a form of Cmd. A
         breakpoint is the byte 0xCC, written over the first one of an instruction. Everything else than Wait() and Break() only works while the process is
         stopped.
 */

@@ -227,7 +227,7 @@ void ToolBox::DrawTool(Painter *pPainter, uint uTool, int iX, int iY)
 		case TOOL_PICK:		pIcon = Icons::Get("Colors");	break;
 		case TOOL_ERASER:
 			pPainter->FillRect(iX + 1, iY + 5, 14, 7, RGB(240, 150, 160));
-			pPainter->FillRect(iX + 1, iY + 5, 5, 7, COLOR_WINDOW);
+			pPainter->FillRect(iX + 1, iY + 5, 5, 7, COLOR_CONTENT);
 			pPainter->DrawRect(iX + 1, iY + 5, 14, 7, COLOR_TEXT);
 			break;
 		case TOOL_LINE:
@@ -288,7 +288,7 @@ int WidthBox::BoxHeight(void)
 
 void WidthBox::OnPaint(Painter *pPainter)
 {
-	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_WINDOW);
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_CONTENT);
 	for(int iIndex = 0; iIndex < WIDTH_COUNT; iIndex++)
 	{
 		const int iTop = 1 + iIndex * WIDTH_HEIGHT;
@@ -345,7 +345,7 @@ void Palette::DrawColor(Painter *pPainter, const Rect &rArea, uint uColor)
 {
 	const int iHalfWidth = rArea.iWidth / 2;
 	const int iHalfHeight = rArea.iHeight / 2;
-	pPainter->FillRect(rArea, COLOR_WINDOW);
+	pPainter->FillRect(rArea, COLOR_CONTENT);
 	pPainter->FillRect(rArea.iX, rArea.iY, iHalfWidth, iHalfHeight, COLOR_BORDER);
 	pPainter->FillRect(rArea.iX + iHalfWidth, rArea.iY + iHalfHeight, rArea.iWidth - iHalfWidth, rArea.iHeight - iHalfHeight, COLOR_BORDER);
 	Image One;

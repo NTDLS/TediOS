@@ -7,7 +7,7 @@
 #   wait:       true starts the next entry only when this one has exited
 #   enabled:    false turns the entry off
 #
-# An application with windows starts as soon as there is a desktop, wherever it is in the list. Without the desktop there is only the shell.
+# An application with forms starts as soon as there is a desktop, wherever it is in the list. Without the desktop there is only the shell.
 
 path: C:\Tools      # Directories to put before the ones of PATH, a text or a list of texts.
 

@@ -25,7 +25,7 @@ VolumeForm::VolumeForm(void)
 {
 	this->SetText("Volume");
 	this->SetBorderStyle(FORMBORDER_NONE);
-	this->SetLayer(WINDOW_TOPMOST);
+	this->SetLayer(FORM_TOPMOST);
 	this->SetShowInTaskbar(false);
 	this->SetSize(FORM_WIDTH, FORM_HEIGHT);
 

@@ -64,7 +64,7 @@ MarkdownView::MarkdownView(void)
 	this->iPressed = -1;
 	memset(this->Faces, 0, sizeof(this->Faces));
 	this->SetTabStop(true);
-	this->SetBackColor(COLOR_WINDOW);
+	this->SetBackColor(COLOR_CONTENT);
 	this->Bar.SetSmallChange(SCROLL_LINE);
 	this->Bar.Scroll.Add(this, &MarkdownView::OnScroll);
 	this->Add(&this->Bar);
@@ -194,7 +194,7 @@ uint MarkdownView::FaceOf(int iLevel, uint uStyle)
 	return iLevel * FACE_LEVEL + ((uStyle & MDSTYLE_BOLD) ? FACE_BOLD : 0) + ((uStyle & MDSTYLE_CODE) ? FACE_CODE : 0);
 }
 
-//The font of all windows, larger for headings. Code has it as well when all of its characters have the same width.
+//The font of all forms, larger for headings. Code has it as well when all of its characters have the same width.
 const MarkdownView::FACE *MarkdownView::Face(uint uFace)
 {
 	static const byte uPercent[7] = { 100, 200, 160, 130, 110, 100, 100 };

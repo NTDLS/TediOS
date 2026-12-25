@@ -1773,7 +1773,7 @@ uint Network::Send(uint uHandle, const void *pIn, uint uBytes, uint uProcess)
 	}
 	LaneGuard Guard(pLane);
 	TCPSOCKET *pSocket = FromHandle(uHandle, uProcess);
-	if(!pSocket || !IsProcessRange((uintptr_t)pIn, uBytes, false)) //The pixels of a window can go away until this has the lock.
+	if(!pSocket || !IsProcessRange((uintptr_t)pIn, uBytes, false)) //The pixels of a form can go away until this has the lock.
 	{
 		return NET_ERROR;
 	}
@@ -1804,7 +1804,7 @@ uint Network::Send(uint uHandle, const void *pIn, uint uBytes, uint uProcess)
 			Output(pSocket);
 		}
 		else if(!WaitSocket(pSocket, uStart, 60000) || !IsSame(pSocket, uUse) //The buffer is full: wait for the other side.
-			|| !IsProcessRange((uintptr_t)pIn, uBytes, false)) //The pixels of a window can be gone.
+			|| !IsProcessRange((uintptr_t)pIn, uBytes, false)) //The pixels of a form can be gone.
 		{
 			return NET_ERROR;
 		}

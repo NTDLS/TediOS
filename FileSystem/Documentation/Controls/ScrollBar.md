@@ -19,7 +19,7 @@ class LinesView : public Control {
 public:
 	LinesView(void)
 	{
-		this->SetBackColor(COLOR_WINDOW);
+		this->SetBackColor(COLOR_CONTENT);
 		this->Bar.Scroll.Add(this, &LinesView::OnScroll);
 		this->Add(&this->Bar);
 	}

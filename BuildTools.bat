@@ -6,7 +6,7 @@ REM   RunHyperV.exe      Starts TediOS in Hyper-V, for Emulators\HyperV\Run.bat.
 REM   RunVirtualBox.exe  Starts TediOS in VirtualBox, for Emulators\VirtualBox\Run.bat.
 REM   SendFile.exe       Sends a file to TediOS over a serial port, for SendFile.bat.
 REM   tft.exe            Copies files to and from TediOS over the network.
-REM   FileTransfer.exe   The same with windows.
+REM   FileTransfer.exe   The same with forms.
 REM Run it again after changing a tool. The other batch files only run it when their tool is missing.
 REM It needs the .NET 10 SDK.
 SETLOCAL

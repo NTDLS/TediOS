@@ -520,7 +520,7 @@ static void SwitchThread(void *pArgument)
 		MutexGuard Guard(&gDisplayLock);
 		if(AtomicExchange(&gBreakAsked, 0))
 		{
-			//On a desktop, the process that is looked at: the one of the active window, which may have a console of its own.
+			//On a desktop, the process that is looked at: the one of the active form, which may have a console of its own.
 			Clipboard::StopPaste(gFront);
 			BreakConsole(gFront, Desktops::ActiveProcess(gFront));
 		}

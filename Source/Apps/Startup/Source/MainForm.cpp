@@ -137,7 +137,7 @@ void MainForm::UpdateButtons(void)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Events:
 
-//The first time: only now there is a window, for a message about the file.
+//The first time: only now there is a form, for a message about the file.
 void MainForm::OnActivated(Component *pSender)
 {
 	if(!this->Watch.Enabled())

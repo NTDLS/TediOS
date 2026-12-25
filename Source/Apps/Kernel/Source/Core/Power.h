@@ -5,7 +5,7 @@
 /*
     Shuts down when the power button, Hyper-V or a process (SYS_SHUTDOWN) asks for it.
 
-    First every window is asked to close, as if its X was clicked, so that a process can save what is open. After CLOSE_TIME
+    First every form is asked to close, as if its X was clicked, so that a process can save what is open. After CLOSE_TIME
         the processes that still run are terminated. Then no file is being written, and the system turns off or restarts.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

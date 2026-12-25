@@ -567,7 +567,7 @@ bool Debugging::GetRegisters(uint uId, uint uThread, DEBUGREGISTERS *pOut)
 bool Debugging::SetRegisters(uint uId, uint uThread, const DEBUGREGISTERS *pIn)
 {
 	//The kernel would crash when it goes back to an address that is not possible.
-	if(pIn->uAddress < PROCESS_IMAGE_ADDRESS || pIn->uAddress >= PROCESS_WINDOWS_LIMIT || pIn->uGeneral[DEBUG_REGISTER_RSP] >= PROCESS_WINDOWS_LIMIT)
+	if(pIn->uAddress < PROCESS_IMAGE_ADDRESS || pIn->uAddress >= PROCESS_FORMS_LIMIT || pIn->uGeneral[DEBUG_REGISTER_RSP] >= PROCESS_FORMS_LIMIT)
 	{
 		return false;
 	}

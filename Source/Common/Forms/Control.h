@@ -106,9 +106,9 @@ public:
 	void Invalidate(const Rect &rArea);		//A part of it.
 	void PerformClick(void);				//As if it was clicked.
 
-	//Where it is in its window.
-	int WindowX(void);
-	int WindowY(void);
+	//Where it is in its form.
+	int FormX(void);
+	int FormY(void);
 
 	EventHandler Click;
 	EventHandler DoubleClick;		//After the Click of the second click.
@@ -166,8 +166,8 @@ private:
 	friend class Form;
 	friend class ApplicationLoop;
 
-	Control *ChildAt(int iWindowX, int iWindowY);	//The deepest visible control there, this one if no child.
-	void Paint(Painter *pPainter, const Rect &rClip);	//It and its children, rClip is in the window.
+	Control *ChildAt(int iFormX, int iFormY);		//The deepest visible control there, this one if no child.
+	void Paint(Painter *pPainter, const Rect &rClip);	//It and its children, rClip is in the form.
 	void FontChanged(void);							//Tells it and its children.
 	bool Contains(Control *pControl);				//It is this one or below it.
 

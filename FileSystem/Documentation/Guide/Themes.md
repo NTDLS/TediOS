@@ -1,7 +1,7 @@
 # Themes
 
-A theme is a file with the colors of all windows. TediOS comes with *Light* and *Dark*. Choose one in *Preferences...*, in the Task menu or with the right
-button where the desktop is empty: every open window has it at once. The rest of that window is in [Desktop](Desktop.md#preferences).
+A theme is a file with the colors of all forms. TediOS comes with *Light* and *Dark*. Choose one in *Preferences...*, in the Task menu or with the right
+button where the desktop is empty: every open form has it at once. The rest of that form is in [Desktop](Desktop.md#preferences).
 
 ## A theme of your own
 
@@ -9,14 +9,14 @@ The themes are the files of `AppData\Desktop\Themes`. Copy one of them under ano
 
 ```yaml
 name: Ocean
-window: "#0E1C26"
+content: "#0E1C26"
 text: "#D8E6EE"
 face: "#152A38"
 select: "#1F8FA8"
 title: "#0C5A70"
 ```
 
-`name` is what the list of the Preferences window displays. Without it, that is the name of the file. A color is red, green and blue, each from `00` to `FF`. It is in quotes, because `#`
+`name` is what the list of the Preferences form displays. Without it, that is the name of the file. A color is red, green and blue, each from `00` to `FF`. It is in quotes, because `#`
 starts a comment. A color that is not in the file, or that is not written like that, is the one of the light theme. So a dark theme needs nearly all of
 them: start with a copy of `Dark.yaml`. While the theme is used, Desktop displays a change of the file within a second or two.
 
@@ -30,7 +30,7 @@ accent: "#107C10"
 `accent` is a color of the user for title bars and for what is selected. It replaces `select`, `selectText`, `selectDim`, `menuHot`, `buttonHot`,
 `buttonPressed`, and the four of the active title bar, all made from this one color. Text on it is black or white, whichever can be read better. Without a value, the theme decides.
 
-When there is no such theme, the windows are light. The color of the desktop does not belong to the theme, it is in `AppData\Desktop\Settings.yaml`.
+When there is no such theme, the forms are light. The color of the desktop does not belong to the theme, it is in `AppData\Desktop\Settings.yaml`.
 
 `install` keeps the themes that are on the disk already. To get the ones of a newer TediOS, delete them before.
 
@@ -38,7 +38,7 @@ When there is no such theme, the windows are light. The color of the desktop doe
 
 | In the file | In the source | Light | Dark | For |
 |---|---|---|---|---|
-| `window` | `COLOR_WINDOW` | `FFFFFF` | `1E1E1E` | Behind lists, text boxes and menus |
+| `content` | `COLOR_CONTENT` | `FFFFFF` | `1E1E1E` | Behind lists, text boxes and menus |
 | `text` | `COLOR_TEXT` | `000000` | `E0E0E0` | Text |
 | `grayText` | `COLOR_GRAY_TEXT` | `808080` | `8C8C8C` | Disabled text, details |
 | `face` | `COLOR_FACE` | `F0F0F0` | `2D2D30` | Behind the controls of a form |
@@ -72,11 +72,11 @@ When there is no such theme, the windows are light. The color of the desktop doe
 | `closeHot` | `COLOR_CLOSE_HOT` | `E81123` | `E81123` | The button to close under the mouse |
 | `closePressed` | `COLOR_CLOSE_PRESSED` | `A00A14` | `A00A14` | The same, pressed |
 | `taskbar` | `COLOR_TASKBAR` | `202834` | `18181C` | The taskbar |
-| `taskbarLine` | `COLOR_TASKBAR_LINE` | `506078` | `3E3E46` | The line above it, and under the buttons of its windows |
-| `taskbarHot` | `COLOR_TASKBAR_HOT` | `3A485C` | `37373E` | A button under the mouse, and the one of the active window |
+| `taskbarLine` | `COLOR_TASKBAR_LINE` | `506078` | `3E3E46` | The line above it, and under the buttons of its forms |
+| `taskbarHot` | `COLOR_TASKBAR_HOT` | `3A485C` | `37373E` | A button under the mouse, and the one of the active form |
 | `taskbarPressed` | `COLOR_TASKBAR_PRESSED` | `546680` | `4E4E58` | A pressed button |
 | `taskbarText` | `COLOR_TASKBAR_TEXT` | `E2E8F0` | `E2E8F0` | The titles and the clock |
-| `taskbarDim` | `COLOR_TASKBAR_DIM` | `8E9AAC` | `8E9AAC` | The title of a minimized window |
+| `taskbarDim` | `COLOR_TASKBAR_DIM` | `8E9AAC` | `8E9AAC` | The title of a minimized form |
 | `currentLine` | `COLOR_CURRENT_LINE` | `F2F7FC` | `262A30` | The line with the cursor in an editor |
 | `markError` | `COLOR_MARK_ERROR` | `D02020` | `F05050` | The mark of a line with an error |
 | `markWarning` | `COLOR_MARK_WARNING` | `E8A800` | `F0BE3C` | With a warning |
@@ -99,9 +99,9 @@ white unless they say something else, and the games.
 
 ## In an application
 
-An application does nothing for a theme but use the names. `COLOR_WINDOW` is not a color, it says which color of the theme it is, and
-[Painter](../Forms/Painter.md) and [Canvas](../Libraries/UI.md) look it up each time they draw. So a control that was given `COLOR_WINDOW` when it was made has the right one after a change
-too. The Forms library reads the theme, and draws all windows again when the user chooses another one.
+An application does nothing for a theme but use the names. `COLOR_CONTENT` is not a color, it says which color of the theme it is, and
+[Painter](../Forms/Painter.md) and [Canvas](../Libraries/UI.md) look it up each time they draw. So a control that was given `COLOR_CONTENT` when it was made has the right one after a change
+too. The Forms library reads the theme, and draws all forms again when the user chooses another one.
 
 ```cpp
 #include "../../../Common/Forms/Forms.h"
@@ -110,7 +110,7 @@ class Note : public Control {
 protected:
 	virtual void OnPaint(Painter *pPainter)
 	{
-		pPainter->FillRect(0, 0, this->Width(), this->Height(), COLOR_WINDOW);
+		pPainter->FillRect(0, 0, this->Width(), this->Height(), COLOR_CONTENT);
 		pPainter->DrawText(8, 8, "It can be read in every theme", COLOR_TEXT);
 		pPainter->FillRect(8, 40, 100, 20, RGB(255, 230, 110));
 		pPainter->DrawText(12, 42, "And this too", RGB(0, 0, 0));
@@ -130,7 +130,7 @@ extern "C" int ApplicationMain(void)
 ```
 
 - **Do not mix them.** `COLOR_TEXT` on a color of your own is light on light in one of the themes. Use names for both the text and what is behind it, or `RGB()` for both.
-- **To calculate with a color, get it first.** `Theme::Color(COLOR_WINDOW)` is `0x00RRGGBB`. The same goes for the pixels of an `Image` or a `Window`, which nobody looks up.
+- **To calculate with a color, get it first.** `Theme::Color(COLOR_CONTENT)` is `0x00RRGGBB`. The same goes for the pixels of an `Image` or a `FormSurface`, which nobody looks up.
 - Do not keep the result of `Theme::Color()`: it is another one after a change.
 
 | Member of `Theme` | What it does |

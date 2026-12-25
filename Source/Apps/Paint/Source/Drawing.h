@@ -3,7 +3,7 @@
 #define _PAINT_DRAWING_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Drawing: the picture that Paint edits, what can be drawn on it, and undo. It knows nothing of windows and the mouse.
+    Drawing: the picture that Paint edits, what can be drawn on it, and undo. It knows nothing of forms and the mouse.
 
     Everything that changes the picture is one step for undo, from Begin() to End():
 

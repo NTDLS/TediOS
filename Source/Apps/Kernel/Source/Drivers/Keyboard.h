@@ -55,7 +55,7 @@ public:
 	bool KillCommand(bool bValue);	//Returns the previous value.
 	ushort Modifiers(void) { return this->uModifiers | this->uRightModifiers; } //KEYMOD_* that are down now.
 
-	//Does the current process get the keys? Its console is in front, or on a desktop, the active window is its own.
+	//Does the current process get the keys? Its console is in front, or on a desktop, the active form is its own.
 	bool IsMine(void);
 
 	//The keys that are down now. False, and no keys, if the current process does not have the keyboard.

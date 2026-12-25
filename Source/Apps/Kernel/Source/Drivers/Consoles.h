@@ -15,7 +15,7 @@
         Console.h.
 
     A process can also host the console of a process that it starts (SYS_CONSOLE_START), like Cmd, which displays it in a
-        window: it reads the text, and sends the keys. Then the keyboard and the mouse are not for that console, except
+        form: it reads the text, and sends the keys. Then the keyboard and the mouse are not for that console, except
         when a process on it uses graphics: it comes to the front meanwhile, and the console that the host is seen on
         comes back when the graphics end. The host still has the last text after that process exited, until the host ends
         or calls SYS_PROCESS_KILL.
@@ -26,7 +26,7 @@
 
     The locks: gDisplayLock is for the screen, for which console is in front, for the table of consoles and everything in a VCONSOLE but
         its text (which has a mutex of its own, see Console.h), its keys (gInputLock) and pForeground (the lock of the processes). Desktops
-        and windows have it too. The functions here take it themselves, unless they say something else.
+        and forms have it too. The functions here take it themselves, unless they say something else.
     Each process has a pointer to its console. The console is only freed after the process, so Current() needs no lock.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -95,7 +95,7 @@ namespace Consoles {
 
 	void RequestSwitch(uint uIndex); //Also from the keyboard interrupt.
 	//CTRL+C, from the keyboard interrupt: for the process in front, which on a desktop is the process of the active
-	//	window. The thread does it.
+	//	form. The thread does it.
 	void Break(void);
 
 	//Back to text mode, for the console of a process that exited or crashed. Also for consoles in the background.
@@ -110,7 +110,7 @@ namespace Consoles {
 	bool SendKey(VCONSOLE *pConsole, const KEYPRESS *pKey);
 	bool TakeHostedKey(VCONSOLE *pConsole, KEYPRESS *pKey);
 	void BreakHosted(VCONSOLE *pConsole); //CTRL+C
-	void TellHost(VCONSOLE *pConsole); //It changed: WINDOWEVENT_CONSOLE, or the end of WaitForChange(). Without gDisplayLock.
+	void TellHost(VCONSOLE *pConsole); //It changed: FORMEVENT_CONSOLE, or the end of WaitForChange(). Without gDisplayLock.
 	bool WaitForChange(uint uProcessId, uint uTimeout); //See SYS_CONSOLE_WAIT.
 	bool CanUseGraphics(void);	//False for the current process if what it displays goes to another system, or into a pipe.
 	void CloseHost(uint uProcessId); //The host ended: so do the processes on its consoles.

@@ -7,7 +7,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#pragma GCC optimize ("O2") //Every pixel of a window is drawn here.
+#pragma GCC optimize ("O2") //Every pixel of a form is drawn here.
 
 #include "../STDLib.H"
 #include "../sprintf.H"
@@ -120,7 +120,7 @@ static const Font *ScaledFont(int iScale)
 	return gScaledFonts[iScale];
 }
 
-//Loaded when it is first needed: the constructor of a form measures text before there is a window.
+//Loaded when it is first needed: the constructor of a form measures text before there is a form.
 const Font *Painter::TextFont(void)
 {
 	if(!gTextFontLoaded)
@@ -440,7 +440,7 @@ static const char *IconName(uint uIcon)
 	{
 		case ICON_DIRECTORY: return "Folder";
 		case ICON_FILE: return "Document";
-		case ICON_APPLICATION: return "Window";
+		case ICON_APPLICATION: return "Form";
 		case ICON_DISK: return "HardDisk";
 		case ICON_CD: return "CDROM";
 		case ICON_INFORMATION: return "Information";
@@ -530,7 +530,7 @@ static uint Divide255(uint uValue)
 	return (uValue + (uValue >> 8)) >> 8;
 }
 
-//uOver on uUnder, uAlpha of 255 being all uOver. The alpha of the result is 0, like all colors of a window.
+//uOver on uUnder, uAlpha of 255 being all uOver. The alpha of the result is 0, like all colors of a form.
 static uint Blend(uint uUnder, uint uOver, uint uAlpha)
 {
 	const uint uKeep = 255 - uAlpha;

@@ -115,7 +115,7 @@ if(Dialog.ShowDialog(this) == DIALOG_OK)
 }
 ```
 
-The [fonts](../Libraries/Fonts.md) of `System\Fonts`, their sizes, bold, and an example of how it looks. *System* is `NULL`: the font of all windows,
+The [fonts](../Libraries/Fonts.md) of `System\Fonts`, their sizes, bold, and an example of how it looks. *System* is `NULL`: the font of all forms,
 or the one of the BIOS if only fonts with a fixed width are displayed and that is none.
 Name `Fonts` in the `Build.bat` if the application also uses the font itself, like `Font::Get()` or `pFont->Name()`.
 

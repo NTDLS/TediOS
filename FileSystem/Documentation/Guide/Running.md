@@ -23,7 +23,7 @@ place, on the same switch.
 The mouse enters and leaves the window by itself. Only a game that captures it needs a click in the window, and Ctrl+Alt+Left Arrow gives it back to
 Windows.
 
-"Shut Down" in Hyper-V Manager and `Stop-VM` close the windows first, so that you can save your work. They wait 15 seconds for that. See
+"Shut Down" in Hyper-V Manager and `Stop-VM` close the forms first, so that you can save your work. They wait 15 seconds for that. See
 [Shutting down](../Kernel/HyperV.md#shutting-down).
 
 ### Generation 2
@@ -151,7 +151,7 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 
 | What to do | How |
 |---|---|
-| Stop it | Ctrl+C, if it looks at [Keyboard::KillCommand()](../API/Keyboard.md#ctrlc) and has no windows. Close the others |
+| Stop it | Ctrl+C, if it looks at [Keyboard::KillCommand()](../API/Keyboard.md#ctrlc) and has no forms. Close the others |
 | Leave it | Alt+F1 goes to the first shell, also from the desktop. When the desktop starts with TediOS, `start` applications from *Cmd* instead |
 | End it | `ps` displays all processes, `kill <id>` terminates one |
 
@@ -160,13 +160,13 @@ when all of it has arrived. Ctrl+C stops it on either side. This does not work i
 | Application | What it tests |
 |---|---|
 | `formtest` | Every control and dialog of the Forms library |
-| `wintest` | The desktops of the kernel, without the library |
+| `desktoptest` | The desktops of the kernel, without the library |
 | `vidtest` | Graphics, the keyboard and the mouse |
 | `datatest` | The readers for JSON, YAML and XML, `setjmp()`, the heap with several threads, and copying, moving and deleting in a directory on `C:` |
 | `sqltest` | SQLite, the C functions under it, a process that exits in a transaction, and a stack that grows |
 | `iostress` | The speed of files, without and with the write cache |
 | `sqlstress` | SQLite under load: many processes and threads, killed processes, random statements, and leaks |
-| `procstress` | Processes, pipes, consoles and windows under load, on every CPU |
+| `procstress` | Processes, pipes, consoles and forms under load, on every CPU |
 | `netstress` | TCP connections of the system to itself, many at once, on every CPU. `netstress /server` waits for another system, to test the network card |
 | `hashcol abc` | Threads on every CPU |
 

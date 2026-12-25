@@ -63,7 +63,7 @@ The arguments can have any length up to `PROCESS_MAX_ARGUMENTS`, 1 MB with the 0
 | `ShowProcess(uId)` | Brings its console to the front. Alt+F1 goes back to the shell |
 | `ListProcesses(pOut, uMaxCount)` | All running processes, as `PROCESSINFO`. Returns how many there are, also those that did not fit |
 | `GetProcessId()` | The id of this process |
-| `IsWindowApplication(sPath)` | It uses forms, so it needs a desktop |
+| `IsFormApplication(sPath)` | It uses forms, so it needs a desktop |
 | `ListLibraries(pOut, uMaxCount)` | The [libraries](../Kernel/Libraries.md) in memory, as `LIBRARYINFO`. Returns how many there are, also those that did not fit |
 | `HostedConsole::Start()` | Starts it and displays its console yourself, see [Desktop](Desktop.md#hostedconsole) |
 | `PipedProcess` | Starts it and [reads what it prints](#reading-what-an-application-prints) |

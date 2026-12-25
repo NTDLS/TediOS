@@ -20,7 +20,7 @@
             never mapped, so a stack that grows too large is caught.
         - The libraries are from PROCESS_LIBRARY_ADDRESS, see Libraries.h. All processes have the same pages of their code, which
             they can not write to, and each has its own pages for the variables.
-        - The pixels of the windows of the process are at PROCESS_WINDOWS_ADDRESS. The kernel uses the same memory.
+        - The pixels of the forms of the process are at PROCESS_FORMS_ADDRESS. The kernel uses the same memory.
         - The memory of the video card is at DEVICE_ADDRESS, for the kernel only.
 
     The kernel parts point to the same page tables in every address space, and all of those tables are made at the start, so
@@ -46,7 +46,7 @@ inline uintptr_t PointerToPhysical(const volatile void *pMemory) { return (uintp
 //Devices can be at any physical address, also where processes have their memory. The one of Paging_MapDevice() gets the address after that. Registers are
 //	at their own address when that is below the processes, as with nearly all PCs, otherwise that far above it. A processor that has more than 64 TB of addresses
 //	does not put devices up there.
-#define DEVICE_ADDRESS		PROCESS_WINDOWS_LIMIT
+#define DEVICE_ADDRESS		PROCESS_FORMS_LIMIT
 #define REGISTERS_OFFSET	0x400000000000ull	//64 TB.
 inline void *RegistersToPointer(uintptr_t uPhysicalAddress)
 {
@@ -90,7 +90,7 @@ uintptr_t Paging_GrowHeap(PAGEENTRY *pSpace, uintptr_t *pHeapEnd, uint uPages);
 bool Paging_GrowStack(PAGEENTRY *pSpace, uintptr_t *pStackStart, uintptr_t uAddress);
 bool Paging_IsStackRoom(uintptr_t uAddress);	//In the room for the stack, also in the page that is never mapped.
 
-//Memory that a process shares with the kernel, for the pixels of a window. The kernel has it at the address that this
+//Memory that a process shares with the kernel, for the pixels of a form. The kernel has it at the address that this
 //	returns, where it is contiguous, and the process at *pProcessAddress. Zeroed. NULL if there is not enough memory.
 void *Paging_MapShared(PAGEENTRY *pSpace, uint uBytes, uintptr_t *pProcessAddress);
 //Takes it away from the process and frees it. What is not taken away is freed with the address space.

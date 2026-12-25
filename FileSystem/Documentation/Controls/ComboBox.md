@@ -16,7 +16,7 @@ public:
 		this->SetClientSize(260, 120);
 
 		this->Color.SetLocation(16, 16);
-		this->Color.Add("White", (void *)COLOR_WINDOW);
+		this->Color.Add("White", (void *)COLOR_CONTENT);
 		this->Color.Add("Blue", (void *)RGB(150, 180, 240));
 		this->Color.Add("Green", (void *)RGB(160, 220, 160));
 		this->Color.SetSelectedIndex(0);
@@ -25,7 +25,7 @@ public:
 
 		this->Sample.SetBounds(16, 56, 228, 48);
 		this->Sample.SetBorderStyle(PANELBORDER_LINE);
-		this->Sample.SetBackColor(COLOR_WINDOW);
+		this->Sample.SetBackColor(COLOR_CONTENT);
 		this->Add(&this->Sample);
 	}
 

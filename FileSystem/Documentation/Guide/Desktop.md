@@ -1,6 +1,6 @@
 # Desktop
 
-`desktop` starts the desktop: icons on the background, and a taskbar with the Task button, a button for each window,
+`desktop` starts the desktop: icons on the background, and a taskbar with the Task button, a button for each form,
 shortcuts and a clock. Its settings are files in `AppData\Desktop`, next to the directory `Apps` it was started from (`C:\AppData\Desktop`
 for `C:\Apps\Desktop.bxe`), otherwise on `C:`. The directory `AppData` of the source goes to the CD and the USB stick, and
 `install` copies it, only the files that are not there yet: once installed they are yours to change.
@@ -19,7 +19,7 @@ The color is red, green and blue, each from `00` to `FF`, in quotes because `#` 
 color: "#306080"
 ```
 
-The [Preferences](#preferences) window changes the color, and the size of the screen.
+The [Preferences](#preferences) form changes the color, and the size of the screen.
 
 The size is in the same file, as the width and the height in pixels. A change that you make in the file counts the next time that Desktop starts:
 *End Session*, *Exit* in the Task menu, then `desktop`.
@@ -34,11 +34,11 @@ An installed system keeps its own `Settings.yaml`, so add the line there.
 
 ## Preferences
 
-*Preferences...* is in the Task menu, and in the menu of the right button where the desktop is empty. *Apply* and *OK* change everything at once, in all open windows.
+*Preferences...* is in the Task menu, and in the menu of the right button where the desktop is empty. *Apply* and *OK* change everything at once, in all open forms.
 
 | Tab | What is on it |
 |---|---|
-| Appearance | The [theme](Themes.md), a color of your own for title bars and what is selected, the color of the desktop, and the [font](../Libraries/Fonts.md) of all windows with its size |
+| Appearance | The [theme](Themes.md), a color of your own for title bars and what is selected, the color of the desktop, and the [font](../Libraries/Fonts.md) of all forms with its size |
 | Display | The sizes that the screen has |
 | Mouse | The time between the clicks of a double click, with a place to try it, and the lines that a step of the wheel scrolls |
 | Clock | How the time and the date are displayed, with 9:05 on March 25 as the example, the time zone, and the summer time |
@@ -46,7 +46,7 @@ An installed system keeps its own `Settings.yaml`, so add the line there.
 A color is one of the squares, or typed like `#306080`.
 
 After another size of the screen, a question asks whether to keep it: without a click on *Keep* in 15 seconds the old one comes back, for when the new one can not be seen.
-The applications keep running. Windows that would be off the screen move back onto it, and so do icons. `Layout.yaml` keeps the old places of the icons, for when the
+The applications keep running. Forms that would be off the screen move back onto it, and so do icons. `Layout.yaml` keeps the old places of the icons, for when the
 larger size comes back.
 
 The color and the size of the desktop are in `AppData\Desktop\Settings.yaml`, and the rest is in `System\Preferences.yaml`, for [all applications](../API/Preferences.md). Only the lines
@@ -67,7 +67,7 @@ icon: Computer          # An icon of System\Icons by its name, or the path of a 
 
 `icon: Computer` is `System\Icons\Computer_32.png` on the desktop and `Computer_16.png` in the menu: the name is
 without the size. On the taskbar it is the one of 24 pixels, or the one of 32 made smaller. An icon in a directory of `System\Icons` has that directory before it: `icon: Games\Dice`. The path of a PNG file, complete or next to the shortcut like `icon: Mine.png`, is one picture, made as large
-as needed. Without an icon, or when it is not there, a shortcut displays `Window`.
+as needed. Without an icon, or when it is not there, a shortcut displays `Form`.
 
 A shortcut is read again each time it is opened, so a change works at once. One that can not be read, or names no
 application, still displays, and says what is wrong when it is opened.
@@ -79,7 +79,7 @@ These directories can have more than shortcuts:
 | | Icon | Opens |
 |---|---|---|
 | A directory | `Folder` | Explore, in that directory. In the menu it is a submenu. |
-| An application, `*.bxe` | `Window` | The application. |
+| An application, `*.bxe` | `Form` | The application. |
 | Any other file | `Document` | The application for its extension, see [Associations](../Libraries/Associations.md). |
 
 Directories come first, then everything by the name that is displayed.
@@ -112,11 +112,11 @@ on a click, or with the right arrow; the left arrow or Escape closes it again.
 Pressing Task again closes the menu. Desktop reads the files of Menu when it starts, so that the menu opens at once, and looks every 2 seconds whether they
 have changed.
 
-The Windows key opens the menu from any window, with its first item selected for the arrow keys and Enter. Pressed again, it closes the menu.
+The Windows key opens the menu from any form, with its first item selected for the arrow keys and Enter. Pressed again, it closes the menu.
 It works when it is released, and not together with another key.
 
-The taskbar has a button for each window of the applications that Desktop started, and of those that they started, like from
-the command line of Cmd. A click activates the window, minimizes it when it is active, and displays it again when it is minimized.
+The taskbar has a button for each form of the applications that Desktop started, and of those that they started, like from
+the command line of Cmd. A click activates the form, minimizes it when it is active, and displays it again when it is minimized.
 A button is as wide as its title, up to 180 pixels. Without room for all of them the widest ones get smaller first.
 
 The clock displays the time like `shortTime` in [`System\Preferences.yaml`](../API/Preferences.md), and follows a change within a second.
@@ -126,7 +126,7 @@ directory every second, so a shortcut that is copied there or deleted displays a
 
 ### Ending the session
 
-*End Session* in the Task menu opens a window with three buttons. Each asks *Yes* or *No* first, and Esc closes the window.
+*End Session* in the Task menu opens a form with three buttons. Each asks *Yes* or *No* first, and Esc closes the form.
 
 | Button | What it does |
 |---|---|
@@ -134,7 +134,7 @@ directory every second, so a shortcut that is copied there or deleted displays a
 | *Restart* | Restarts the system |
 | *Shutdown* | Turns the system off |
 
-Before *Restart* and *Shutdown*, every window is asked to close, so Notepad asks about changes that are not saved. After 15 seconds, the system
+Before *Restart* and *Shutdown*, every form is asked to close, so Notepad asks about changes that are not saved. After 15 seconds, the system
 [goes on anyway](../Kernel/HyperV.md#shutting-down).
 
 ### Volume
@@ -153,7 +153,7 @@ all the [games](Applications.md#games) and Cube, `Tools` with [SQL Studio](Appli
 ## The code
 
 `Source/Apps/Desktop/Source`: `Shortcut.cpp` reads shortcuts and the directories and opens what they are for,
-`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Volume.cpp` the volume, `EndSession.cpp` the window that exits, restarts or shuts down, `Display.cpp` the window for the size of the screen. The submenus and the pictures of
+`Background.cpp` has the icons (`IconView`), `Taskbar.cpp` the taskbar and its menu, `Volume.cpp` the volume, `EndSession.cpp` the form that exits, restarts or shuts down, `Display.cpp` the form for the size of the screen. The submenus and the pictures of
 menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::SetImage()`.
 
 | Constant | Where | Value | Meaning |
@@ -162,8 +162,8 @@ menu items are in the Forms library: `ContextMenu::AddSubMenu()` and `MenuItem::
 | `CHECK_INTERVAL` | `Background.cpp` | 2000 | Milliseconds between looking at Contents |
 | `TASKBAR_HEIGHT` | `Desktop.h` | 34 | Pixels |
 | `KEEP_SECONDS` | `Display.cpp` | 15 | Seconds until the old size comes back |
-| `MAX_TASK_BUTTONS` | `Desktop.h` | 32 | Buttons of windows |
-| `MAX_BUTTON_WIDTH`, `BUTTON_PADDING` | `Taskbar.cpp` | 180, 10 | Pixels of the widest button of a window, and beside its title |
+| `MAX_TASK_BUTTONS` | `Desktop.h` | 32 | Buttons of forms |
+| `MAX_BUTTON_WIDTH`, `BUTTON_PADDING` | `Taskbar.cpp` | 180, 10 | Pixels of the widest button of a form, and beside its title |
 | `MENU_INTERVAL` | `Taskbar.cpp` | 2000 | Milliseconds between looking at Menu |
 | `MAX_SHORTCUTS` | `Desktop.h` | 16 | Shortcuts on the taskbar |
 | `TASKBAR_ICON_SIZE`, `SHORTCUT_WIDTH` | `Taskbar.cpp` | 24, 32 | Pixels of an icon on the taskbar, and of its button |

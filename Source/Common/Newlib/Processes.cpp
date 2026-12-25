@@ -104,11 +104,11 @@ static void StartOnNewLine(void)
 	}
 }
 
-//The text of an application with windows is for whoever reads it while it runs, like Visual Dev. Otherwise it would come when the buffer is full.
+//The text of an application with forms is for whoever reads it while it runs, like Visual Dev. Otherwise it would come when the buffer is full.
 static void WriteWholeLines(void)
 {
 	const char *sPath = GetApplicationPath();
-	if(!isatty(STDOUT_FILENO) && sPath && IsWindowApplication(sPath))
+	if(!isatty(STDOUT_FILENO) && sPath && IsFormApplication(sPath))
 	{
 		setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
 	}

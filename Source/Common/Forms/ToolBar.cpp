@@ -141,7 +141,7 @@ void ToolBar::OnPaint(Painter *pPainter)
 			const bool bHot = pButton == this->pHot && pButton->bEnabled && (!this->pPressed || this->pPressed == pButton);
 			if(bHot)
 			{
-				pPainter->FillRect(iX, iY, BUTTON_SIZE, BUTTON_SIZE, this->pPressed ? COLOR_BORDER : COLOR_WINDOW);
+				pPainter->FillRect(iX, iY, BUTTON_SIZE, BUTTON_SIZE, this->pPressed ? COLOR_BORDER : COLOR_CONTENT);
 				pPainter->DrawRect(iX, iY, BUTTON_SIZE, BUTTON_SIZE, COLOR_SELECT);
 			}
 			if(pButton->pImage)

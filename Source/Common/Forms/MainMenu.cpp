@@ -24,7 +24,7 @@ MainMenu::MainMenu(void)
 	this->iCount = 0;
 	this->iHot = -1;
 	this->iHeight = MAINMENU_HEIGHT;
-	this->SetBackColor(COLOR_WINDOW);
+	this->SetBackColor(COLOR_CONTENT);
 }
 
 MainMenu::~MainMenu(void)

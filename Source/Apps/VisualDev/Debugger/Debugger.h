@@ -9,7 +9,7 @@
         Target.ToggleBreakpoint("C:\\Projects\\Hello\\Source\\Main.cpp", 12);
         if(Target.Start("C:\\Projects\\Hello\\Bin\\Hello.bxe", DEBUG_GO))
         {
-            //Start the application now, in any way: with PipedProcess, or in a window of Cmd.
+            //Start the application now, in any way: with PipedProcess, or in a form of Cmd.
             //Then call Poll() often, for example with a Timer. When it returns true, look at State().
         }
 

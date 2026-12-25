@@ -44,7 +44,7 @@ ListBox::ListBox(void)
 	this->iWidth = 160;
 	this->iHeight = 120;
 	this->SetTabStop(true);
-	this->SetBackColor(COLOR_WINDOW);
+	this->SetBackColor(COLOR_CONTENT);
 	this->Bar.Scroll.Add(this, &ListBox::OnScroll);
 	this->Bar.SetVisible(false);
 	Control::Add(&this->Bar);

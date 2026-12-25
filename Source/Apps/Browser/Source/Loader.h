@@ -3,7 +3,7 @@
 #define _BROWSER_LOADER_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Loader: gets pages, styles and pictures with a few threads, so that the window stays usable. The form adds jobs and
+    Loader: gets pages, styles and pictures with a few threads, so that the form stays usable. The form adds jobs and
         takes the ones that are done, from its timer. Pictures are also unpacked by the threads.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

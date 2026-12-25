@@ -90,7 +90,7 @@ private:
 		this->Status.SetText(sText);
 	}
 
-	//After every level and at the end, so that a score is not lost when the window is closed.
+	//After every level and at the end, so that a score is not lost when the form is closed.
 	void OnProgress(Component *pSender)
 	{
 		MazeWorld *pWorld = this->View.World();

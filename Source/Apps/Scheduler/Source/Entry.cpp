@@ -171,7 +171,7 @@ static void RunScheduler(TaskList *pTasks, TaskRunner *pRunner)
 	MINUTE Last = CurrentMinute();
 	uint uFileChecked = GetTickCount();
 	do{
-		//Those with windows wait here until the desktop is there.
+		//Those with forms wait here until the desktop is there.
 		for(uint uTask = 0; uTask < pTasks->Count(); uTask++)
 		{
 			TASK *pTask = pTasks->Task(uTask);

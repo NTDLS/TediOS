@@ -4,7 +4,7 @@ Visual Dev writes, builds, runs and debugs applications for TediOS, in TediOS. I
 
 | Part | What it is |
 |---|---|
-| `\Apps\VisualDev\IDE\VisualDev.bxe` | The window: the project at the left, the files in tabs, and the output at the bottom |
+| `\Apps\VisualDev\IDE\VisualDev.bxe` | The form: the project at the left, the files in tabs, and the output at the bottom |
 | `\Apps\VisualDev\Compiler\VdBuild.bxe` | [`vdbuild`](#vdbuild): builds a project. Visual Dev starts it, and a batch file can too |
 
 The compilers are [`gcc` and `g++`](../Libraries/GCC.md), and [`nasm`](../Libraries/Nasm.md) for assembly. The headers and libraries are those of [the SDK](SDK.md), in `\Development`, without any settings.
@@ -12,7 +12,7 @@ Compiling C++ needs memory: give a virtual machine 1 GB or more.
 
 ## The first application
 
-1. *File*, *New project...*, and choose *Application with windows*. It gets a directory with its name, normally in `C:\Projects`.
+1. *File*, *New project...*, and choose *Application with forms*. It gets a directory with its name, normally in `C:\Projects`.
 2. F7 builds it. The messages are in *Build*, at the bottom.
 3. F5 builds what has changed and starts it. What it prints with `printf()` is in *Debug*.
 4. F9 sets a breakpoint in the line with the cursor. The next F5 stops there, see [Debugging](#debugging).
@@ -84,7 +84,7 @@ At the right of the output, these are displayed while something is debugged:
 **Build with *Optimize* on *none* for debugging.** The projects of the templates have that. In an optimized application the steps jump, since its code is in another order, and
 variables that are only in registers often have no value. *Debug information* has to be on, which it is unless you turn it off.
 
-A console application runs in a window of its own, with its input and output. The text of an application with windows is in *Debug*.
+A console application runs in a form of its own, with its input and output. The text of an application with forms is in *Debug*.
 
 ### Values
 
@@ -109,7 +109,7 @@ library as they are inside.
 ## Building
 
 - A build first saves all files that have a name.
-- A console application gets a window of its own, which stays until a key is pressed. That is also the case with F5: it can ask for input there.
+- A console application gets a form of its own, which stays until a key is pressed. That is also the case with F5: it can ask for input there.
 - The linker can not replace an application that runs. Visual Dev asks to stop it when it started it.
 - A file that another application changed is read again. If it has changes here too, Visual Dev asks.
 

@@ -168,7 +168,7 @@ Closing a node unselects the nodes in it.
 
 ## Defaults
 
-200 x 200 pixels, a tab stop, `COLOR_WINDOW`, rows of `UI_ROW_HEIGHT` (18).
+200 x 200 pixels, a tab stop, `COLOR_CONTENT`, rows of `UI_ROW_HEIGHT` (18).
 
 ## Constants
 

@@ -158,7 +158,7 @@ void MainForm::PollDebugger(void)
 	}
 	else if(this->Target.State() == DEBUG_STARTING && !this->IsRunning())
 	{
-		this->StopDebugger(); //It could not be started, or its window was closed before.
+		this->StopDebugger(); //It could not be started, or its form was closed before.
 	}
 	else{
 		const String Messages = this->Target.TakeMessages();

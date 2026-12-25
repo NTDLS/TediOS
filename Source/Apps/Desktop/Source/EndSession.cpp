@@ -3,7 +3,7 @@
 #define _DESKTOP_ENDSESSION_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The window of "End Session" in the menu of Task, see Desktop.h.
+    The form of "End Session" in the menu of Task, see Desktop.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -44,7 +44,7 @@ void EndSessionForm::AddButton(Button *pButton, const char *sText, const char *s
 	this->Add(pButton);
 }
 
-//Beside each other, all as wide as the widest one needs, and the window around them.
+//Beside each other, all as wide as the widest one needs, and the form around them.
 void EndSessionForm::PlaceButtons(void)
 {
 	Button *pButtons[] = { &this->Exit, &this->Restart, &this->ShutDown };

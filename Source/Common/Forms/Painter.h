@@ -60,7 +60,7 @@ public:
 
 	static bool LoadFont(void);		//The one of the BIOS.
 
-	//The font that the user chose for all windows, NULL for the one of the BIOS. FixedFont() is for text in columns: NULL too when the
+	//The font that the user chose for all forms, NULL for the one of the BIOS. FixedFont() is for text in columns: NULL too when the
 	//	characters of the font do not all have the same width.
 	static const Font *TextFont(void);
 	static const Font *FixedFont(void);
@@ -72,7 +72,7 @@ public:
 	static int LineHeight(int iScale = 1);
 	static int RowHeight(void);			//Of a line in a list.
 
-	//For the library: where the control is, and the part of the window that may change. Both in the window.
+	//For the library: where the control is, and the part of the form that may change. Both in the form.
 	void SetOrigin(int iX, int iY);
 	void SetClip(const Rect &rClip);
 	Rect Clip(void);	//Relative to the origin.
@@ -131,7 +131,7 @@ private:
 	int iHeight;
 	int iOriginX;
 	int iOriginY;
-	Rect rClip;			//In the window.
+	Rect rClip;			//In the form.
 };
 
 #define TEXTALIGN_LEFT		0

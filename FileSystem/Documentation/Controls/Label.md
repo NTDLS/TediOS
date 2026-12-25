@@ -48,7 +48,7 @@ extern "C" int ApplicationMain(void)
 
 ## Defaults
 
-As large as the text in the [font of all windows](../API/Preferences.md), not a tab stop, the colors of the parent.
+As large as the text in the [font of all forms](../API/Preferences.md), not a tab stop, the colors of the parent.
 
 ## Notes
 

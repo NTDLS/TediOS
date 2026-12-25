@@ -4,7 +4,7 @@
 
 - **Other CPUs run kernel code at the same time.** All data that more than one thread can use needs a lock. On its own CPU, kernel code is never interrupted by another thread.
 - **Take the lock of the part that you change**, with `MutexGuard Guard(&gStorageLock);`: `gStorageLock` for disks and files, `gNetworkLock` for the network, `gDisplayLock` for the screen, desktops and
-  windows, `gPipesLock` for pipes, `PROCESS::Lock` for the memory and the variables of a process. A `MUTEX` is for code that may wait. A `KLOCK` is for a few instructions, and for data that an interrupt
+  forms, `gPipesLock` for pipes, `PROCESS::Lock` for the memory and the variables of a process. A `MUTEX` is for code that may wait. A `KLOCK` is for a few instructions, and for data that an interrupt
   handler uses.
 - **Take locks in their order**, which is in `Locks.h`. The other way around, two threads wait for each other forever. The kernel stops with a message for a wrong `KLOCK`, but not for a wrong `MUTEX`. See
   [The order of the locks](Multi-CPU-Kernel-Design.md#the-order-of-the-locks).
@@ -113,5 +113,5 @@ Commands are in `Source/Apps/Shell`, see [The shell](../Guide/Shell.md#in-the-so
 - `procstress` starts, kills and crashes processes from many threads, and `iostress` and `sqlstress` use the files, and `netstress` the network. Run them after every change of the kernel.
 - Test with one and with several CPUs: `Emulators\HyperV\Run.bat --cpus 1`, and without.
 - `ps` before and after displays threads and memory that were not freed. `memory` does too.
-- `wintest`, `vidtest` and `formtest` test the desktop, graphics and forms. `hashcol` keeps every CPU busy.
+- `desktoptest`, `vidtest` and `formtest` test the desktop, graphics and forms. `hashcol` keeps every CPU busy.
 - Bochs has a debugger, and the network card NE2000 that Hyper-V does not have.

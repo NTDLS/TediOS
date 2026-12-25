@@ -708,7 +708,7 @@ bool ShowProcess(uint uId)
 	KLock_Release(&gProcessLock, uFlags);
 	if(pCurrent && pCurrent->bHosted && !pCurrent->uGraphicsWidth)
 	{
-		Consoles::ShowHome(pCurrent); //It is in a window there.
+		Consoles::ShowHome(pCurrent); //It is in a form there.
 		return true;
 	}
 	if(pCurrent)
@@ -786,7 +786,7 @@ void KillDesktopProcesses(uint uDesktop)
 	{
 		if(pProcess->uDesktop == uDesktop)
 		{
-			pProcess->uDesktop = 0; //It can not make windows any more.
+			pProcess->uDesktop = 0; //It can not make forms any more.
 			if(!pProcess->bExited)
 			{
 				Kill(pProcess);
@@ -842,7 +842,7 @@ uint ListProcesses(PROCESSINFO *pOut, uint uMaxCount)
 		pInfo->uCpuTime = (uint)(uMicroseconds / 1000);
 		pInfo->uMemory = Images::PrivateBytes(pProcess->pImage)
 			+ (PROCESS_LIMIT_ADDRESS - pProcess->uStackStart)
-			+ (pProcess->uHeapEnd - PROCESS_HEAP_ADDRESS) + pProcess->uWindowBytes;
+			+ (pProcess->uHeapEnd - PROCESS_HEAP_ADDRESS) + pProcess->uFormBytes;
 		CopyText(pInfo->sPath, pProcess->sPath, PROCESSINFO_PATH);
 	}
 	KLock_Release(&gProcessLock, uFlags);

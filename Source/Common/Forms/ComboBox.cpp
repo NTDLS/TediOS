@@ -3,7 +3,7 @@
 #define _FORMS_COMBOBOX_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ComboBox, see ComboBox.h. The open list is a form of its own, without a frame, above the other windows.
+    ComboBox, see ComboBox.h. The open list is a form of its own, without a frame, above the other forms.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -27,7 +27,7 @@ public:
 		this->pCombo = pCombo;
 		this->SetBorderStyle(FORMBORDER_NONE);
 		this->SetShowInTaskbar(false);
-		this->SetLayer(WINDOW_TOPMOST);
+		this->SetLayer(FORM_TOPMOST);
 		this->SetMinimumSize(1, 1);
 		this->List.SetBounds(0, 0, 100, 100);
 		this->List.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
@@ -178,12 +178,12 @@ void ComboBox::Open(void)
 	ListBox *pList = this->Items();
 	const int iRows = (this->Count() < COMBOBOX_MAX_ROWS) ? this->Count() : COMBOBOX_MAX_ROWS;
 	const int iHeight = iRows * pList->RowHeight() + 2;
-	const int iLeft = pForm->Left() + this->WindowX();
-	int iTop = pForm->Top() + this->WindowY() + this->iHeight;
+	const int iLeft = pForm->Left() + this->FormX();
+	int iTop = pForm->Top() + this->FormY() + this->iHeight;
 	const Rect rWork = Application::WorkArea();
 	if(iTop + iHeight > rWork.Bottom())
 	{
-		iTop = pForm->Top() + this->WindowY() - iHeight; //Above it, where there is no room below.
+		iTop = pForm->Top() + this->FormY() - iHeight; //Above it, where there is no room below.
 	}
 	this->pPopup->SetBounds(iLeft, iTop, this->iWidth, iHeight);
 	pList->SetBounds(0, 0, this->iWidth, iHeight);
@@ -216,11 +216,11 @@ void ComboBox::OnPaint(Painter *pPainter)
 	const bool bEnabled = this->Enabled();
 	const bool bHot = bEnabled && (this->IsMouseOver() || this->IsOpen());
 	const bool bFocused = this->ShowsFocus() || this->IsOpen();
-	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, bEnabled ? COLOR_WINDOW : COLOR_FACE);
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, bEnabled ? COLOR_CONTENT : COLOR_FACE);
 	pPainter->DrawRect(0, 0, this->iWidth, this->iHeight, (bHot || bFocused) ? COLOR_SELECT : COLOR_BORDER);
 
 	const int iArrowX = this->iWidth - ARROW_WIDTH;
-	pPainter->FillRect(iArrowX, 1, ARROW_WIDTH - 1, this->iHeight - 2, bHot ? COLOR_BUTTON_HOT : COLOR_WINDOW);
+	pPainter->FillRect(iArrowX, 1, ARROW_WIDTH - 1, this->iHeight - 2, bHot ? COLOR_BUTTON_HOT : COLOR_CONTENT);
 	const uint uArrow = bEnabled ? COLOR_GLYPH : COLOR_GRAY_TEXT;
 	const int iArrowY = this->iHeight / 2 - 2;
 	for(int iLine = 0; iLine < 4; iLine++)

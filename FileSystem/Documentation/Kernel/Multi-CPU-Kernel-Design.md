@@ -204,7 +204,7 @@ instead of showing the blue screen with the lock held.
 **The page tables of a process are only changed with its lock** (`PROCESS::Lock`), but the system calls read them without it, to check the pointers of the process. `Paging.cpp` lists why that works. Two places had to change:
 
 - `Paging_GrowHeap()` publishes the new end of the heap once all pages are there, and `IsProcessRange()` refuses what is above the end.
-- Destroying or resizing a window frees its pixels, and a file call of another thread can be reading a picture to them. These two calls take `gStorageLock` first, if the
+- Destroying or resizing a form frees its pixels, and a file call of another thread can be reading a picture to them. These two calls take `gStorageLock` first, if the
   process has other threads.
 
 ### Storage
@@ -227,12 +227,12 @@ No system call of the network has the kernel lock. At first all of them and the 
 [lane for each CPU](Networking.md#lanes), each with a lock of its own. `WaitPoll()` and `WaitSocket()` give the lock back while they wait. They read the generation of the queue before that, so
 they can not miss a wake.
 
-- **Only `Network::LockAll()` has the locks of several lanes**, in their order. The memory of a window can only go away with all of them, because a system call of any lane could be using it.
+- **Only `Network::LockAll()` has the locks of several lanes**, in their order. The memory of a form can only go away with all of them, because a system call of any lane could be using it.
 
 - **Ping, DNS and DHCP** also have `gNetQuestionLock`, and take it first. The other way around, a call that waits for its answer and one that waits for its turn would block each other.
 - **The handler of the card** runs without the kernel lock. It tells the card to be silent and wakes the thread. The registers of the I/O APIC and the masks of the PIC have a spin lock.
 - **After each wait, everything is checked again.** Another thread of the process can have closed the connection, and the socket can belong to another process by then: `uUse` tells them
-  apart. And a buffer in the pixels of a window can be gone. Both were possible before, too.
+  apart. And a buffer in the pixels of a form can be gone. Both were possible before, too.
 
 Tested on 1, 2, 4 and 8 CPUs: 12 connections at once to `webserv` for a minute, some of them cut off, with `iostress`, `ping` and `fetch` over the loopback at the same time. Every answer that arrived was
 complete and right. About one in ten connections timed out, with the old kernel as well. The cause was the driver of the Tulip card: it had room for 16 received frames, and the ones that found it full were
@@ -246,11 +246,11 @@ was full. [How fast the network card is](HyperV.md#how-fast-it-is).
 
 | Lock | For |
 |---|---|
-| `gDisplayLock` | The screen, which console is in front, the table of consoles, the desktops and windows, and `RemoteScreen` |
+| `gDisplayLock` | The screen, which console is in front, the table of consoles, the desktops and forms, and `RemoteScreen` |
 | `TextConsole::Lock`, one for each console | Its text and cursor. An application that prints does not wait for one that draws |
 | `gInputLock`, a `KLOCK` | What the interrupts of the keyboard and the mouse share with the threads |
 | `gChangedLock`, a `KLOCK` | The parts of the screen that Hyper-V still has to be told about, see `SyntheticVideo.cpp` |
-| `gEventLock`, a `KLOCK` | The queues of window events. A console tells its host about new text, with only the lock of the text |
+| `gEventLock`, a `KLOCK` | The queues of form events. A console tells its host about new text, with only the lock of the text |
 
 - **A console that is in front stays there while its text is written:** the switch takes the lock of the text too, before it moves the text out of the video memory.
 - **CTRL+C is not done in the interrupt.** It wakes the thread "Consoles", which marks the console and interrupts the process that has the keys, and also the ones that run it. Only
@@ -303,12 +303,12 @@ it for all of its work.
 
 ### How it is tested
 
-[`procstress`](../Guide/Running.md#applications-that-test-tedios) was made for this step. It starts, kills and crashes processes in every way there is, from many threads at once, with pipes, hosted consoles, CTRL+C and windows. It checks
+[`procstress`](../Guide/Running.md#applications-that-test-tedios) was made for this step. It starts, kills and crashes processes in every way there is, from many threads at once, with pipes, hosted consoles, CTRL+C and forms. It checks
 every result, and at the end that no process and no memory is left.
 
 In Hyper-V, on 1, 2, 4 and 8 CPUs:
 
-- `procstress` ran in the shell and in a window of the desktop, and for 90 seconds together with `iostress`, `sqlstress` with killed workers, `Demo3D` and `ping`: about 14,000 tests on 2 CPUs, and 10,000 on 8.
+- `procstress` ran in the shell and in a form of the desktop, and for 90 seconds together with `iostress`, `sqlstress` with killed workers, `Demo3D` and `ping`: about 14,000 tests on 2 CPUs, and 10,000 on 8.
 - All of `sqlstress` on 4 CPUs, and the network test above.
 - The blue screen, from the shell and from the desktop, with other applications running.
 - Starting from the CD.

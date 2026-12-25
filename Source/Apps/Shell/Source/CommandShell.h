@@ -8,7 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define NO_STARTUP_FILE	"NOSTARTUP"	//The argument that leaves out System\Startup.yaml, for a shell that another application starts, like Cmd.
-#define STARTUP_WINDOWS	"STARTUPWINDOWS"	//The argument to only start its applications with windows, once there is a desktop.
+#define STARTUP_FORMS	"STARTUPFORMS"		//The argument to only start its applications with forms, once there is a desktop.
 #define ONE_COMMAND		"/C "		//Before a command: the shell only runs that, and returns its exit code. Like for SshServ.
 #define EXIT_UNKNOWN	127			//The exit code for a command that does not exist, as elsewhere.
 #define DEFAULT_DISKS	"CDX"		//The disks in PATH that the startup file adds to: installed, CD, boot disk.
@@ -42,7 +42,7 @@ public:
 private:
 	void DisplayHelp(void);
 	void SetDefaultPath(void);
-	void RunStartupFile(bool bWindows);
+	void RunStartupFile(bool bForms);
 	void RunStartupEntry(const StartupEntry *pEntry, const char *sPath, bool bBatch);
 	uint ExecuteCommand(char *sCommand);	//One, with the variables replaced. Sets iResult.
 	void EchoCommand(const char *sText);

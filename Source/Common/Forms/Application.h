@@ -45,7 +45,7 @@ namespace Application {
 	bool CreateDesktop(uint uColor = COLOR_DESKTOP, uint uWidth = DESKTOP_WIDTH, uint uHeight = DESKTOP_HEIGHT);
 	int DesktopWidth(void);
 	int DesktopHeight(void);
-	//What the user prefers in all applications. It is read again when the user changes it, and when a window of the application is activated.
+	//What the user prefers in all applications. It is read again when the user changes it, and when a form of the application is activated.
 	//	RefreshPrefs() reads it if the files have changed, or always with bAlways, and draws everything again. True if it did.
 	Preferences *Prefs(void);
 	bool RefreshPrefs(bool bAlways = false);

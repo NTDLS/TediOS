@@ -7,7 +7,7 @@
         itself is started as a process, from the current directory or a directory in PATH.
 
     At the start it runs the applications of System\Startup.yaml, of the disk that TediOS started from. That is the CD, the USB stick or the hard disk, so the CD can
-        start the installer. Without one there, C: is used. "shell nostartup" does not, which is what Cmd starts in its window: that happened already when
+        start the installer. Without one there, C: is used. "shell nostartup" does not, which is what Cmd starts in its form: that happened already when
         TediOS started.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -146,7 +146,7 @@ int CommandShell::Run(void)
 		return this->iResult;
 	}
 
-	if(strcmpi(GetArguments(), STARTUP_WINDOWS) == 0)
+	if(strcmpi(GetArguments(), STARTUP_FORMS) == 0)
 	{
 		this->RunStartupFile(true);
 		return 0;
@@ -199,14 +199,14 @@ static bool FindStartupApplication(const StartupEntry *pEntry, char *sOut, bool 
 	return *pBatch;
 }
 
-//Applications with windows wait for the desktop, except the desktop itself.
+//Applications with forms wait for the desktop, except the desktop itself.
 static bool NeedsDesktop(const char *sPath)
 {
-	return strcmpi(sPath + LastIndexOf(sPath, '\\') + 1, DESKTOP_APPLICATION) != 0 && IsWindowApplication(sPath);
+	return strcmpi(sPath + LastIndexOf(sPath, '\\') + 1, DESKTOP_APPLICATION) != 0 && IsFormApplication(sPath);
 }
 
-//Starts what is enabled, in the order of the file. This shell waits for the desktop, so another one starts what needs it: with bWindows, this is that one.
-void CommandShell::RunStartupFile(bool bWindows)
+//Starts what is enabled, in the order of the file. This shell waits for the desktop, so another one starts what needs it: with bForms, this is that one.
+void CommandShell::RunStartupFile(bool bForms)
 {
 	StartupFile *pFile = new StartupFile(); //Too large for the stack.
 	char sWhy[STARTUPFILE_WHY_SIZE];
@@ -217,7 +217,7 @@ void CommandShell::RunStartupFile(bool bWindows)
 		delete pFile;
 		return;
 	}
-	if(pFile->SearchPath()[0] && !bWindows)
+	if(pFile->SearchPath()[0] && !bForms)
 	{
 		TextBuffer Path;
 		char *sOld = GetEnv("PATH");
@@ -232,8 +232,8 @@ void CommandShell::RunStartupFile(bool bWindows)
 		}
 	}
 
-	bool bOtherShell = bWindows;
-	while(bWindows && !Desktop::IsRunning())
+	bool bOtherShell = bForms;
+	while(bForms && !Desktop::IsRunning())
 	{
 		if(!Sleep(DESKTOP_WAIT))
 		{
@@ -260,13 +260,13 @@ void CommandShell::RunStartupFile(bool bWindows)
 		this->Files.RefreshDirectory();
 		if(!FindStartupApplication(pEntry, sPath, &bBatch))
 		{
-			if(!bWindows)
+			if(!bForms)
 			{
 				StartLine();
 				printf("%s: there is no application %s.", pEntry->sName, pEntry->sApplication);
 			}
 		}
-		else if((!bBatch && NeedsDesktop(sPath)) == bWindows)
+		else if((!bBatch && NeedsDesktop(sPath)) == bForms)
 		{
 			this->RunStartupEntry(pEntry, sPath, bBatch);
 		}
@@ -274,7 +274,7 @@ void CommandShell::RunStartupFile(bool bWindows)
 		{
 			uint uId;
 			bOtherShell = true;
-			(void)::StartApplication(GetApplicationPath(), STARTUP_WINDOWS, &uId);
+			(void)::StartApplication(GetApplicationPath(), STARTUP_FORMS, &uId);
 		}
 		if(sHere && *sHere)
 		{

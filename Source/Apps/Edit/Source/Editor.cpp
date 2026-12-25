@@ -3,7 +3,7 @@
 #define _EDITOR_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The window of Edit: the layout, the drawing, the keyboard and the mouse. See Editor.h.
+    The form of Edit: the layout, the drawing, the keyboard and the mouse. See Editor.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -232,7 +232,7 @@ void Editor::DrawMenuBar(int iOpenMenu)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//The name of the file, in the line at the top of the text, like the window of the old Edit.
+//The name of the file, in the line at the top of the text, like the form of the old Edit.
 void Editor::DrawTitle(void)
 {
 	const int iY = MENUBAR_HEIGHT;

@@ -6,7 +6,7 @@ What every application has to know, with or without forms.
 
 - It starts in `extern "C" int ApplicationMain(void)`. The number that it returns is the exit code, 0 when all is well. `Exit(iCode)` ends it
   from anywhere.
-- It ends when `ApplicationMain()` returns, also when other threads still run. The kernel closes its files, connections and windows, and
+- It ends when `ApplicationMain()` returns, also when other threads still run. The kernel closes its files, connections and forms, and
   frees its memory.
 - `GetArguments()` is what was typed after its name. `NextArgument()` takes it apart.
 - It runs in user mode. It can not touch the kernel, another application or the hardware. When it tries, the kernel terminates it, and everything
@@ -23,7 +23,7 @@ What every application has to know, with or without forms.
 | `TOS_APP_VERSION` | `"1.0.0"` |
 | `TOS_APP_DESCRIPTION` | What it is, for now the same as the name |
 
-An application with a window displays them with *About*, the last item of its *Help* menu. See `OnAbout()` in [Your first app](FirstApp.md).
+An application with a form displays them with *About*, the last item of its *Help* menu. See `OnAbout()` in [Your first app](FirstApp.md).
 
 ## Headers
 
@@ -85,7 +85,7 @@ A `static` object inside a function is also not supported.
 | The [libraries](../Kernel/Libraries.md) | From 0x8010000000 | The same address in every process |
 | The stack of a thread | On the heap | 64 KB, or what `CreateThread()` is given |
 | The heap | From 0x8080000000 | As much as the PC has, up to 256 GB |
-| The pixels of its windows | From 0xC000000000 | As much as the PC has |
+| The pixels of its forms | From 0xC000000000 | As much as the PC has |
 
 - Put large things on the heap: `malloc()` or `new`. An array of 32 KB on the stack of a thread is too much. The stack of `ApplicationMain()`
   gets pages when they are used: deep recursion works there, but costs memory until the process exits.

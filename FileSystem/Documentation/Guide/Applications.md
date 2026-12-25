@@ -20,7 +20,7 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `sqlstudio [file]` | [SQL Studio](#sqlstudio): SQLite databases | `DataGrid`, `SyntaxEditor`, `TabStrip`, `Splitter`, SQL in a thread that can be stopped |
 | `startup` | [Startup](#startup): what runs when TediOS starts | `ListView` with check boxes, a dialog, [StartupFile](../Libraries/StartupFile.md) |
 | `visualdev [file]` | [Visual Dev](VisualDev.md): writes, builds, runs and debugs applications | `ToolBar`, `TabStrip` with tabs that can be closed, a `SyntaxEditor` of its own, `PipedProcess` with a `Timer`, `TreeList` |
-| `cmd [command]` | The shell in a window | `ConsoleView` |
+| `cmd [command]` | The shell in a form | `ConsoleView` |
 | `calc` | Calculator for whole numbers | Many buttons with one handler, keys of the form |
 | `clock` | Clock with hands | A small custom control, a timer |
 | `taskman` | [Task Manager](#taskman) | `ListView`, `LineChart`, applications and CPUs |
@@ -113,7 +113,7 @@ A file that exists starts in *Preview*, a new one in *Edit*. A file can be up to
 
 The preview knows what GitHub does: headings, bold, italic and struck text, code, quotes, lists and tasks, tables, links and pictures, and of
 HTML `b`, `strong`, `i`, `em`, `code`, `kbd`, `s`, `del`, `strike`, `br`, `a` and `img`. Other tags are left out, their text stays, and
-comments are not displayed. Code has no colors. It has the [font](../Libraries/Fonts.md) of all windows, and Cascadia Mono for code.
+comments are not displayed. Code has no colors. It has the [font](../Libraries/Fonts.md) of all forms, and Cascadia Mono for code.
 
 A click on a link goes to a heading of the same text (`#tables-and-more`), opens the address in the Browser, or opens the file like Explore
 does. Pictures are PNG and BMP files, from the directory of the text. The ones of the web only display their text, and so do those after the
@@ -126,7 +126,7 @@ an &eacute; in UTF-8 looks like two characters there. It is saved as it was.
 
 ### imageview
 
-The picture is fitted to the window. Left and Right go through the other pictures of the directory, `+`, `-` and the wheel zoom, `1` is the
+The picture is fitted to the form. Left and Right go through the other pictures of the directory, `+`, `-` and the wheel zoom, `1` is the
 actual size, `F` fits it again, and the mouse drags it. Ctrl+E edits it in Paint, and ImageView displays the new picture when you come back.
 
 ### player
@@ -203,7 +203,7 @@ once, and counts from the next start of TediOS.
 | Change the order | *Move up* and *Move down*, or Alt+Up and Alt+Down |
 
 - They start from the first to the last. An application with *Wait* has to exit before the next one starts, like the installer, and *Desktop*.
-- An application with windows starts when the desktop is there, wherever it is in the list. So it can be after *Desktop*.
+- An application with forms starts when the desktop is there, wherever it is in the list. So it can be after *Desktop*.
 - With *Desktop* disabled, TediOS starts with the shell. The command `desktop` starts it then.
 - The comments in the file stay, except those in the lines of an entry that you edit.
 - When the file has a mistake, Startup displays which one, and does not change the file. Correct it with Notepad: Startup reads it again by itself.
@@ -215,9 +215,9 @@ The running processes, with their CPU time and memory, and charts of the CPU and
 
 | Input | What it does |
 |---|---|
-| *Bring to front*, a double click, Enter | Displays the window of the application, also when it is minimized |
+| *Bring to front*, a double click, Enter | Displays the form of the application, also when it is minimized |
 | *End task*, Del | Terminates the process, after a question. What it did not save is lost |
-| *View* | One chart for each CPU instead of one for all, applications without a window, and how often it looks |
+| *View* | One chart for each CPU instead of one for all, applications without a form, and how often it looks |
 
 The kernel, the shell and the desktop can not be ended. The settings are in `AppData\TaskMan\Settings.yaml`.
 
@@ -265,13 +265,13 @@ and without it there is none.
 
 ### cmd
 
-All commands of [the shell](Shell.md) work, and so do the applications that it starts. An application with windows opens next to it, and the
+All commands of [the shell](Shell.md) work, and so do the applications that it starts. An application with forms opens next to it, and the
 prompt comes back at once. An application that uses graphics, like `edit`, gets the whole screen, and the desktop comes back when it exits.
 Alt+F1 comes back before that, and Enter in Cmd displays the application again. The scroll bar, the wheel and Shift+Page Up display the last 500
-lines that scrolled off. `exit` closes the window.
+lines that scrolled off. `exit` closes the form.
 
 Select text with the mouse, and copy it with Ctrl+C, the menu *Edit* or a right click. Without a selection, Ctrl+C stops the application. Ctrl+V pastes, also
-several commands at once. `cmd <command>` only runs that command, and the window stays until a key is pressed. The screen has 100 x 30 characters, or fewer if the desktop is smaller. That is `SCREEN_COLUMNS` and `SCREEN_LINES` in its `Entry.cpp`.
+several commands at once. `cmd <command>` only runs that command, and the form stays until a key is pressed. The screen has 100 x 30 characters, or fewer if the desktop is smaller. That is `SCREEN_COLUMNS` and `SCREEN_LINES` in its `Entry.cpp`.
 
 ## The whole screen
 
@@ -282,7 +282,7 @@ They draw the screen themselves, with the [UI library](../Libraries/UI.md), and 
 | `fileman [directory]` | File manager, laid out like Explorer | `Canvas`, `Dialogs` |
 | `edit [file]` | Text editor in the spirit of the Edit of MS-DOS | A large application without forms |
 | `vidtest [width height]`, `vidtest modes` | Test picture, what keyboard and mouse do, speed with `S`, about with `A` | [Graphics](../API/Graphics.md) and [Mouse](../API/Mouse.md) |
-| `wintest` | Tests the desktops of the kernel with plain windows | [Windows without the library](../API/Desktop.md) |
+| `desktoptest` | Tests the desktops of the kernel with plain forms | [Without the Forms library](../API/Desktop.md) |
 
 ### fileman
 
@@ -326,7 +326,7 @@ These read files, or what another application prints: [Pipes and files](Shell.md
 | `sqltest` | Tests SQLite and the C functions under it | [SQLite](../Libraries/SQLite.md#tests) |
 | `iostress [directory] [MB]` | Measures how fast files are written and read in pieces of several sizes, without and with the write cache, and checks what it reads back | [SQLite](../Libraries/SQLite.md#speed) |
 | `netstress [seconds] [connections] \| /server` | Sends, receives and makes TCP connections to itself from many threads at once, checks everything that arrives, and displays how fast it was. `/server` waits on port 5201 for another system instead | [Networking](../Kernel/Networking.md#lanes) |
-| `procstress [seconds] [threads] [nowindows]` | Starts, kills and crashes processes from many threads at once, with pipes, consoles, Ctrl+C and windows, and checks that nothing is left over. On a desktop, `nowindows` leaves the windows out, which take the keys | [Testing the kernel](../Kernel/Extending.md#testing) |
+| `procstress [seconds] [threads] [noforms]` | Starts, kills and crashes processes from many threads at once, with pipes, consoles, Ctrl+C and forms, and checks that nothing is left over. On a desktop, `noforms` leaves the forms out, which take the keys | [Testing the kernel](../Kernel/Extending.md#testing) |
 | `cpuinfo [/move irq cpu \| /shuffle seconds]` | Displays how busy the CPUs are, and which one gets the interrupts of which device. `/move` gives them to another CPU, and `/shuffle` moves all of them again and again, as a test | [Interrupts](../Kernel/Scheduler-Design.md) |
 | `iocache [/reload \| /on \| /off \| /sync]` | Displays and sets the cache of the disks | [Disk cache](../Kernel/DiskCache.md) |
 | `sqlstress [seconds]` | Uses SQLite from many processes and threads at once, kills them, fuzzes it, and checks that nothing gets lost | [SQLite](../Libraries/SQLite.md#stress-tests) |
@@ -335,7 +335,7 @@ These read files, or what another application prints: [Pipes and files](Shell.md
 ### scandisk
 
 Checks the file system of a disk and repairs it: `scandisk D:`, or without a drive that of the current directory. It looks like the ScanDisk of
-MS-DOS, and also runs in a Cmd window.
+MS-DOS, and also runs in a Cmd form.
 
 | Area | What it checks | The repair |
 |---|---|---|
@@ -370,7 +370,7 @@ The exit code is 0 without problems or if all were repaired, 1 if there are prob
 
 A file gets the blocks that are free when it is written, so on a disk that has been in use for a while it can be in pieces. Reading it then
 takes longer. `defrag D:` puts the pieces together, or without a drive it does the disk of the current directory. It looks like the Defrag of MS-DOS 6, with a map
-of the disk in which you see the blocks move. It also runs in a Cmd window.
+of the disk in which you see the blocks move. It also runs in a Cmd form.
 
 | Method | What it does |
 |---|---|
@@ -409,9 +409,9 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `fileserv [port] [password]` | Lets other systems manage the files, up to 8 at once. Port 2424 if not given | [Packets](../Libraries/Packets.md), see the [protocol](../Protocols/FileServ-Protocol.md) |
 | `scheduler [list]`, `scheduler run <name>` | [Runs applications at set times](#scheduler) | Cron expressions, waiting for processes in threads |
 | `webserv` | [Web server](#webserv) | Reading `YAML` settings, a thread for each connection, reading what an application prints |
-| `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another system | Cryptography, hosting a console without windows |
+| `sshserv`, `sshserv password [password]` | [SSH server](#sshserv): TediOS from another system | Cryptography, hosting a console without forms |
 | `play <file>...`, `play tone`, `play volume`, `play record` | [Plays WAV files](#play), and changes the volume | [Sound](../API/Sound.md) without forms |
-| `rdpserv`, `rdpserv password [password]` | [Remote Desktop server](#rdpserv): for the Remote Desktop Connection of Windows | `Tls` as a server, drawing with fonts without a window |
+| `rdpserv`, `rdpserv password [password]` | [Remote Desktop server](#rdpserv): for the Remote Desktop Connection of Windows | `Tls` as a server, drawing with fonts without a form |
 | `cryptotest` | Checks the cryptography, and measures it | [Crypto](../Libraries/Crypto.md) |
 | `as <file> -o <object>` | The GNU assembler: makes an object file from assembly | [Binutils](../Libraries/Binutils.md) |
 | `ld <objects> @\Development\Libraries\Main.rsp -o <application>` | The GNU linker: makes an application from object files | [Binutils](../Libraries/Binutils.md#an-application-in-assembly) |
@@ -508,7 +508,7 @@ a number, a range `1-5`, a step `*/15`, or several with commas. Months and days 
 The file is read again a few seconds after it changes. When there is a mistake in it, the tasks before it stay. What happens is in `Log.txt` in the same
 directory, with the exit codes, unless `log: false`. `scheduler list` displays when each task is next, and `scheduler run <name>` runs one at once.
 
-Each application has a console of its own, whose text is gone when it exits. An application with windows needs the desktop: without it the task is
+Each application has a console of its own, whose text is gone when it exits. An application with forms needs the desktop: without it the task is
 skipped, and one with `@startup` waits for it. Commands of the shell, like `copy`, are not applications and can not be tasks. Times that passed while the
 system was off are not made up for.
 
@@ -575,7 +575,7 @@ What works in the terminal, and what does not:
 
 - All text applications work, with colors, arrows, function keys and Ctrl+C. The console gets the size of the window at the start, at least 80 x 25.
   Making the window larger later does not make the console larger.
-- Applications with graphics do not work: `edit` and `fileman` say so. An application with windows, like `notepad`, opens on the screen of the TediOS PC if
+- Applications with graphics do not work: `edit` and `fileman` say so. An application with forms, like `notepad`, opens on the screen of the TediOS PC if
   there is a desktop, and not in the terminal.
 - Without `-t` an application gets no keys, so one that waits for a key does not end. Press Ctrl+C in the client.
 - When the connection is lost, its processes are terminated.
@@ -630,8 +630,8 @@ type the address that `rdpserv` prints or that `ipconfig` displays.
 - Windows warns that it does not know the certificate, because TediOS made it itself at the first start. It can remember it. *View certificate* has a
   thumbprint, and `rdpserv` prints the same one when it starts.
 - When Windows did not send the right password, TediOS asks for it in the window. TediOS has no users, so every name is accepted.
-- You see the screen as it is, with the windows that are open, as if you sat in front of it. Who does sit there sees what you do.
-- When no desktop runs, it starts one. That stays when you disconnect, and so do its windows: you find them again the next time.
+- You see the screen as it is, with the forms that are open, as if you sat in front of it. Who does sit there sees what you do.
+- When no desktop runs, it starts one. That stays when you disconnect, and so do its forms: you find them again the next time.
 - Alt+F1 goes to the shell, and `desktop` or `switch` there goes back to a desktop. Applications that use the whole screen work too.
 - The desktop gets the size of the window, also when you change that or fill the screen, up to 3840 x 2160. Whoever sits in front of TediOS sees the same desktop:
   smaller if it does not fit on that screen, or with black around it. When you disconnect, it has its own size again.
@@ -692,7 +692,7 @@ In the source, `Source\Apps\RdpServ\Source`. The protocol is that of the documen
 | `RdpWindowSize` | Hears when the window gets another size: MS-RDPEDISP, in a channel of MS-RDPEDYC |
 | `Surface` | The picture, and which parts of it have changed |
 | `ScreenView` | Puts the screen of the system in that picture |
-| `BulkCompressor`, `PlanarCodec` | Make the picture smaller. The first finds what was sent before, which is best for windows and text. The second is for photos: MS-RDPEGDI |
+| `BulkCompressor`, `PlanarCodec` | Make the picture smaller. The first finds what was sent before, which is best for forms and text. The second is for photos: MS-RDPEGDI |
 | `LoginScreen`, `TextView` | What is drawn on it: the question for the password, and the screen in text mode |
 | `RdpSettings` | The files in `AppData\RdpServ` |
 
@@ -743,7 +743,7 @@ What the application prints is the page. That works with any application that pr
 
 The application is started for each request, at the same time for several visitors. When it crashes, takes too long or ends with an exit code
 that is not 0, the visitor gets an error, and the log says why. Only the applications in the list can be started, but those can do anything on this
-system, for everybody on the network: choose them with care. Applications with windows are refused.
+system, for everybody on the network: choose them with care. Applications with forms are refused.
 
 The guest book keeps its messages in `AppData\GuestBook\Messages.txt`, one in each line. To remove a message, remove its line.
 

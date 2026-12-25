@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
     FontDialog: chooses a font of System\Fonts, its size and whether it is bold, with an example of how it looks. The first one of the
-        list is the font that the user has for all windows, which is NULL:
+        list is the font that the user has for all forms, which is NULL:
 
             FontDialog Dialog;
             Dialog.SetFixedWidthOnly(true);		//A TextEditor needs that.
@@ -44,7 +44,7 @@ public:
 
 	void SetFixedWidthOnly(bool bFixedOnly) { this->bFixedOnly = bFixedOnly; }	//Not the others. False at first.
 	void SetSelectedFont(const Font *pFont) { this->pSelected = pFont; }
-	const Font *SelectedFont(void) { return this->pSelected; }		//NULL for the font of all windows.
+	const Font *SelectedFont(void) { return this->pSelected; }		//NULL for the font of all forms.
 
 protected:
 	virtual void OnClosed(void);

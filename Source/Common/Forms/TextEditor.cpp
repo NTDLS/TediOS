@@ -66,7 +66,7 @@ TextEditor::TextEditor(void)
 	this->iWidth = 320;
 	this->iHeight = 200;
 	this->SetTabStop(true);
-	this->SetBackColor(COLOR_WINDOW);
+	this->SetBackColor(COLOR_CONTENT);
 	this->VBar.Scroll.Add(this, &TextEditor::OnScroll);
 	this->HBar.Scroll.Add(this, &TextEditor::OnScroll);
 	Control::Add(&this->VBar);
@@ -299,7 +299,7 @@ void TextEditor::OnLostFocus(void)
 void TextEditor::OnPaint(Painter *pPainter)
 {
 	const bool bFocused = this->ShowsFocus();
-	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, this->Enabled() ? COLOR_WINDOW : COLOR_FACE);
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, this->Enabled() ? COLOR_CONTENT : COLOR_FACE);
 	if(this->iGutterWidth)
 	{
 		pPainter->FillRect(1, 1, this->iGutterWidth, this->rText.iHeight, COLOR_GUTTER);

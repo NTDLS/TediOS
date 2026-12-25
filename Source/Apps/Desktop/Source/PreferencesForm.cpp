@@ -3,7 +3,7 @@
 #define _DESKTOP_PREFERENCESFORM_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The window of the preferences, and its pages but the one of the display, see PreferencesForm.h.
+    The form of the preferences, and its pages but the one of the display, see PreferencesForm.h.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -187,7 +187,7 @@ ClickTest::ClickTest(ChoiceBox *pTime)
 	this->pTime = pTime;
 	this->uLastClick = 0;
 	this->uDoubles = 0;
-	this->SetBackColor(COLOR_WINDOW);
+	this->SetBackColor(COLOR_CONTENT);
 }
 
 void ClickTest::OnPaint(Painter *pPainter)
@@ -197,7 +197,7 @@ void ClickTest::OnPaint(Painter *pPainter)
 	{
 		snprintf(sText, sizeof(sText), "%u double click%s", this->uDoubles, (this->uDoubles == 1) ? "" : "s");
 	}
-	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, (this->uDoubles & 1) ? COLOR_SELECT_DIM : COLOR_WINDOW);
+	pPainter->FillRect(0, 0, this->iWidth, this->iHeight, (this->uDoubles & 1) ? COLOR_SELECT_DIM : COLOR_CONTENT);
 	pPainter->DrawRect(0, 0, this->iWidth, this->iHeight, COLOR_BORDER);
 	pPainter->DrawTextAligned(Rect(0, 0, this->iWidth, this->iHeight), sText, COLOR_TEXT, TEXTALIGN_CENTER);
 }

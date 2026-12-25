@@ -67,7 +67,7 @@ The code of TediOS uses neither, it has the [API](../API/README.md).
 | `/dev/null` | Is there. There are no others in `/dev` |
 | Text and binary files | The same: `"r"` and `"rb"` read every byte, also the `\r` of `\r\n` |
 | Input | [What the application was given](../API/Applications.md#giving-an-application-its-input), or else the keyboard, line by line. Ctrl+Z on an empty line is the end |
-| `stdout` and `stderr` | The same place: a process has one output. When another process reads it, `stdout` comes in blocks, or line by line from an application with windows |
+| `stdout` and `stderr` | The same place: a process has one output. When another process reads it, `stdout` comes in blocks, or line by line from an application with forms |
 | `unlink()` of an open file | It goes when this process closes it. Another process that has it open is an error, `EBUSY` |
 | Writing past the end | Fills the gap with zeros. They are written, so a large gap takes time and space |
 | `rename()` | Replaces the file that has the new name. Not to another disk: `EXDEV` |

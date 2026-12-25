@@ -3,7 +3,7 @@
 #define _DESKTOP_PREFERENCESFORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    PreferencesForm: the window for the settings of the user, "Preferences..." in the menu of Task and of the right button on the desktop.
+    PreferencesForm: the form for the settings of the user, "Preferences..." in the menu of Task and of the right button on the desktop.
         It writes System\Preferences.yaml, and the color and the size of the desktop to AppData\Desktop\Settings.yaml. The applications on the
         desktop have the new ones at once, see Desktop::PreferencesChanged().
 
@@ -19,7 +19,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define PREFERENCES_WIDTH		440		//The inside of the window.
+#define PREFERENCES_WIDTH		440		//The inside of the form.
 #define PREFERENCES_HEIGHT		404
 #define PREFERENCES_MARGIN		12
 #define PREFERENCES_PAGES		4
@@ -185,7 +185,7 @@ public:
 private:
 	void LoadPages(void);
 	void ShowPage(int iPage);
-	bool Save(void);			//False if the window has to stay, it says why.
+	bool Save(void);			//False if the form has to stay, it says why.
 	void OnTab(Component *pSender);
 	void OnOk(Component *pSender);
 	void OnApply(Component *pSender);

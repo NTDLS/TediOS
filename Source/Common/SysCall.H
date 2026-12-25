@@ -66,29 +66,29 @@ enum SYSCALLNUMBER {
 	SYS_GRAPHICS_DRAW,			//(const GRAPHICSIMAGE *pImage) -> bool, false in text mode or if it does not fit on the screen
 	SYS_GRAPHICS_GETFONT,		//(void *pOut) -> bool, the font of the BIOS, GRAPHICS_FONT_BYTES in size
 
-	//Desktops and windows, see "Documentation/Forms/Design.md". A process belongs to the desktop of the process that
+	//Desktops and forms, see "Documentation/Forms/Design.md". A process belongs to the desktop of the process that
 	//	started it. Processes use the Forms library, not these.
 	SYS_DESKTOP_CREATE,			//(uint uWidth, uint uHeight, uint uColor) -> bool. Turns the console of this process into a
 								//	desktop, in a size of SYS_GRAPHICS_GETMODE. False if it is on a desktop already.
 	SYS_DESKTOP_GETINFO,		//(SYSDESKTOPINFO *pOut) -> bool, false if this process is on no desktop.
-	SYS_DESKTOP_LIST,			//(SYSWINDOWINFO *pOut, uint uMaxCount) -> number of windows on the desktop of this process,
+	SYS_DESKTOP_LIST,			//(SYSFORMINFO *pOut, uint uMaxCount) -> number of forms on the desktop of this process,
 								//	from the top down, also those that did not fit.
 	SYS_DESKTOP_SETWORKAREA,	//(int iX, int iY, uint uWidth, uint uHeight) -> bool. For the owner of the desktop: the
-								//	part of the screen that maximized windows get, all but the taskbar.
-	SYS_WINDOW_CREATE,			//(const WINDOWCREATE *pIn) -> the handle of a new window, 0 if it failed. It is hidden.
-	SYS_WINDOW_DESTROY,			//(uint uWindow) -> bool
-	SYS_WINDOW_SETBOUNDS,		//(uint uWindow, int iX, int iY, uint uWidth, uint uHeight) -> bool. A new size keeps the
+								//	part of the screen that maximized forms get, all but the taskbar.
+	SYS_FORM_CREATE,			//(const FORMCREATE *pIn) -> the handle of a new form, 0 if it failed. It is hidden.
+	SYS_FORM_DESTROY,			//(uint uForm) -> bool
+	SYS_FORM_SETBOUNDS,			//(uint uForm, int iX, int iY, uint uWidth, uint uHeight) -> bool. A new size keeps the
 								//	pixels at the top left, and it is displayed in that size when it is drawn.
-	SYS_WINDOW_SETSTATE,		//(uint uWindow, uint uState) -> bool, WINDOWSTATE_*. Also for the owner of the desktop.
-	SYS_WINDOW_SETTITLE,		//(uint uWindow, const char *sTitle) -> bool
-	SYS_WINDOW_ACTIVATE,		//(uint uWindow) -> bool. To the top of its layer, it gets the keys. For any window of the
+	SYS_FORM_SETSTATE,			//(uint uForm, uint uState) -> bool, FORMSTATE_*. Also for the owner of the desktop.
+	SYS_FORM_SETTITLE,			//(uint uForm, const char *sTitle) -> bool
+	SYS_FORM_ACTIVATE,			//(uint uForm) -> bool. To the top of its layer, it gets the keys. For any form of the
 								//	desktop that this process is on, a minimized one is displayed again.
-	SYS_WINDOW_GETPIXELS,		//(uint uWindow) -> address of the pixels of the window, uWidth * uHeight of 0x00RRGGBB. The
-								//	kernel uses the same memory. It moves when the window gets a new size.
-	SYS_WINDOW_DRAW,			//(uint uWindow, uint uX, uint uY, uint uWidth, uint uHeight) -> bool. Displays a part of the
-								//	window, after the process has changed its pixels.
-	SYS_WINDOW_WAITEVENT,		//(WINDOWEVENT *pOut, uint uTimeout) -> bool, false if the time was up or CTRL+C came.
-								//	For all windows of this process.
+	SYS_FORM_GETPIXELS,			//(uint uForm) -> address of the pixels of the form, uWidth * uHeight of 0x00RRGGBB. The
+								//	kernel uses the same memory. It moves when the form gets a new size.
+	SYS_FORM_DRAW,				//(uint uForm, uint uX, uint uY, uint uWidth, uint uHeight) -> bool. Displays a part of the
+								//	form, after the process has changed its pixels.
+	SYS_FORM_WAITEVENT,			//(FORMEVENT *pOut, uint uTimeout) -> bool, false if the time was up or CTRL+C came.
+								//	For all forms of this process.
 
 	//Keyboard:
 	SYS_KBD_GETTEXT,			//(char *sText, int iMaxSize, LINEINPUT *pLine) -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the
@@ -97,13 +97,13 @@ enum SYSCALLNUMBER {
 	SYS_KBD_GETBREAK,			//() -> bool, CTRL+C has been pressed
 	SYS_KBD_SETBREAK,			//(bool bValue) -> previous value
 	SYS_KBD_GETSTATE,			//(KEYSTATE *pOut) -> bool, the keys that are down now. False, and no keys, if another process has the
-								//	keyboard: its console must be in front, or on a desktop, the active window must be its own.
+								//	keyboard: its console must be in front, or on a desktop, the active form must be its own.
 
 	//Mouse, only in graphics mode:
 	SYS_MOUSE_SHOWPOINTER,		//(bool bShow) -> bool, false if there is no mouse. Every process starts without the pointer.
 	SYS_MOUSE_GETEVENT,			//(MOUSEEVENT *pOut) -> bool, false if nothing has happened. Does not wait.
 	SYS_MOUSE_CAPTURE,			//(bool bCapture) -> bool. Hides the pointer and keeps it where it is, for SYS_MOUSE_GETMOTION. Only for the
-								//	process that has the keyboard, see SYS_KBD_GETSTATE. Ends when another window or console gets it.
+								//	process that has the keyboard, see SYS_KBD_GETSTATE. Ends when another form or console gets it.
 	SYS_MOUSE_GETMOTION,		//(MOUSEMOTION *pOut) -> bool, how far the mouse moved since the last time. False when it is not captured
 								//	(anymore).
 
@@ -211,20 +211,20 @@ enum SYSCALLNUMBER {
 								//	Nothing is kept of a process that has exited.
 	SYS_PROCESS_GETID,			//() -> the id of this process.
 
-	//Hosted consoles: a process that displays the console of another one in its window, like Cmd. Processes use the
+	//Hosted consoles: a process that displays the console of another one in its form, like Cmd. Processes use the
 	//	ConsoleView of the Forms library, not these. uId is the process that SYS_CONSOLE_START started, only its host can
 	//	use these. When the host ends, so does that process.
 	SYS_CONSOLE_START,			//(const char *sPath, const char *sArguments, uint *pId, const SYSCONSOLESTART *pOptions) ->
 								//	PROCESSRESULT, like SYS_PROCESS_START, but this process is the host of its console. A process
 								//	on it that uses graphics gets the whole screen until it stops. pOptions can be NULL.
 	SYS_CONSOLE_GETINFO,		//(uint uId, SYSCONSOLEINFO *pOut) -> bool. After this, the next change of the console posts
-								//	a WINDOWEVENT_CONSOLE. False once it was killed, its text is gone then.
+								//	a FORMEVENT_CONSOLE. False once it was killed, its text is gone then.
 	SYS_CONSOLE_READ,			//(uint uId, uint uLine, uint uCount, ushort *pOut) -> bool. Lines as SYSCONSOLEINFO counts
 								//	them, uWidth characters each: the low byte is the character, the high one its colors.
 	SYS_CONSOLE_SENDKEY,		//(uint uId, const KEYPRESS *pKey) -> bool, false if it ended or does not read its keys.
 	SYS_CONSOLE_BREAK,			//(uint uId) -> bool. CTRL+C, for the process that runs on the console now.
 	SYS_CONSOLE_WAIT,			//(uint uId, uint uTimeout) -> bool. Waits for the next change after SYS_CONSOLE_GETINFO, for a
-								//	host without windows. False if the time was up, CTRL+C came, or there is no such console.
+								//	host without forms. False if the time was up, CTRL+C came, or there is no such console.
 
 	//Threads of a process. They share its memory, files and console, and run on all CPUs at once. Use CreateThread()
 	//	and the MUTEX and EVENT of "Common/Application/API.h", which only make these calls when a thread has to wait.
@@ -285,7 +285,7 @@ enum SYSCALLNUMBER {
 
 	//System:
 	SYS_RANDOM_GET,				//(void *pOut, uint uBytes), random numbers that nobody can guess, for keys.
-	SYS_REBOOT,					//() At once, without asking the windows. Does not return. See SYS_SHUTDOWN.
+	SYS_REBOOT,					//() At once, without asking the forms. Does not return. See SYS_SHUTDOWN.
 	SYS_EXIT,					//(int iExitCode) Terminates the process, does not return.
 	SYS_ABORT,					//(const char *sReason) Terminates the process as crashed, does not return.
 
@@ -321,8 +321,8 @@ enum SYSCALLNUMBER {
 	SYS_SYSTEM_ISUEFI,			//() -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS.
 
 	//Desktop:
-	SYS_DESKTOP_SETSIZE,		//(uint uWidth, uint uHeight) -> bool. For the owner of the desktop: another size of SYS_GRAPHICS_GETMODE. The windows
-								//	stay, and get a WINDOWEVENT_SCREENSIZE. False if it could not be set: it keeps the size that it had.
+	SYS_DESKTOP_SETSIZE,		//(uint uWidth, uint uHeight) -> bool. For the owner of the desktop: another size of SYS_GRAPHICS_GETMODE. The forms
+								//	stay, and get a FORMEVENT_SCREENSIZE. False if it could not be set: it keeps the size that it had.
 
 	//The clipboard: one text for all processes, or the paths of files, see CLIPBOARD_*.
 	SYS_CLIPBOARD_SET,			//(const void *pIn, uint uBytes, uint uKind) -> what SYS_CLIPBOARD_GETCHANGES is with this, or 0 if it failed.
@@ -331,7 +331,7 @@ enum SYSCALLNUMBER {
 								//	kind.
 
 	//Desktop:
-	SYS_DESKTOP_PREFERENCES,	//() -> bool, false if this process is on no desktop. Each process with a window on it gets a WINDOWEVENT_PREFERENCES.
+	SYS_DESKTOP_PREFERENCES,	//() -> bool, false if this process is on no desktop. Each process with a form on it gets a FORMEVENT_PREFERENCES.
 
 	//The screen for somebody at another system, see API/RemoteScreen.h:
 	SYS_REMOTE_START,			//() -> bool, false if another process does this.
@@ -384,7 +384,7 @@ enum SYSCALLNUMBER {
 	SYS_DEBUG_LISTMODULES,		//(uint uId, DEBUGMODULE *pOut, uint uMaxCount) -> count, the application first, and then its libraries.
 
 	//System:
-	SYS_SHUTDOWN				//(bool bRestart) Returns at once. Every window is asked to close, so that changes can be saved, and after at most 15
+	SYS_SHUTDOWN				//(bool bRestart) Returns at once. Every form is asked to close, so that changes can be saved, and after at most 15
 								//	seconds the processes are terminated. Then the system turns off, or restarts.
 };
 
@@ -400,8 +400,8 @@ enum SYSCALLNUMBER {
 #define PROCESS_LIBRARY_LIMIT	0x8070000000ull
 #define PROCESS_HEAP_ADDRESS	0x8080000000ull
 #define PROCESS_HEAP_LIMIT		0xC000000000ull
-#define PROCESS_WINDOWS_ADDRESS	PROCESS_HEAP_LIMIT	//The pixels of its windows, see SYS_WINDOW_GETPIXELS.
-#define PROCESS_WINDOWS_LIMIT	0x10000000000ull
+#define PROCESS_FORMS_ADDRESS	PROCESS_HEAP_LIMIT	//The pixels of its forms, see SYS_FORM_GETPIXELS.
+#define PROCESS_FORMS_LIMIT		0x10000000000ull
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The files of applications and libraries are ELF files, see Elf.h.
@@ -567,7 +567,7 @@ typedef struct _tag_Sys_Console_Start {
 	ushort uWidth;		//The size of its screen, 0 for that of the first console, which can be as large as the screen. At most CONSOLE_MAX_CELLS together.
 	ushort uHeight;
 	bool bTextOnly;		//It is not on this system, like over the network: processes on it can not start graphics. The host
-						//	gets no WINDOWEVENT_CONSOLE, use SYS_CONSOLE_WAIT.
+						//	gets no FORMEVENT_CONSOLE, use SYS_CONSOLE_WAIT.
 } SYSCONSOLESTART;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -619,7 +619,7 @@ typedef struct _tag_Key_State {
 #define KEY_EXTENDED    128 // Added to the keys that the first PC did not have.
 
 //The Windows keys. Passed on when they are released without another key in between, both as KEY_LWIN. On a desktop, its
-//	owner gets a WINDOWEVENT_MENUKEY instead.
+//	owner gets a FORMEVENT_MENUKEY instead.
 #define KEY_BREAK       198 // Pause, together with Ctrl.
 #define KEY_LWIN        219
 #define KEY_RWIN        220
@@ -728,77 +728,77 @@ typedef struct _tag_Graphics_Image {
 #define GRAPHICS_FONT_BYTES		(256 * GRAPHICS_FONT_HEIGHT)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Desktops and windows:
+//Desktops and forms:
 
-#define WINDOW_TITLE_SIZE		64
+#define FORM_TITLE_SIZE			64
 
-//Flags of a window.
-#define WINDOW_BOTTOM			0x0001	//Always below the others, like the background of Desktop.
-#define WINDOW_TOPMOST			0x0002	//Always above the others, like the taskbar.
-#define WINDOW_NOTASKBAR		0x0004	//Not displayed on the taskbar, for dialogs and menus.
-#define WINDOW_NOACTIVATE		0x0008	//A click does not take the keys from the active window, like the taskbar.
+//Flags of a form.
+#define FORM_BOTTOM				0x0001	//Always below the others, like the background of Desktop.
+#define FORM_TOPMOST			0x0002	//Always above the others, like the taskbar.
+#define FORM_NOTASKBAR			0x0004	//Not displayed on the taskbar, for dialogs and menus.
+#define FORM_NOACTIVATE			0x0008	//A click does not take the keys from the active form, like the taskbar.
 
-//States of a window. Only normal and maximized ones can be seen.
-#define WINDOWSTATE_HIDDEN		0
-#define WINDOWSTATE_NORMAL		1
-#define WINDOWSTATE_MINIMIZED	2
-#define WINDOWSTATE_MAXIMIZED	3
+//States of a form. Only normal and maximized ones can be seen.
+#define FORMSTATE_HIDDEN		0
+#define FORMSTATE_NORMAL		1
+#define FORMSTATE_MINIMIZED		2
+#define FORMSTATE_MAXIMIZED		3
 
 typedef struct _tag_Desktop_Info {
 	uint uWidth;		//Of the screen, in pixels.
 	uint uHeight;
 	uint uOwnerId;		//The process that created it.
-	int iWorkX;			//The work area: what a maximized window gets, see SYS_DESKTOP_SETWORKAREA.
+	int iWorkX;			//The work area: what a maximized form gets, see SYS_DESKTOP_SETWORKAREA.
 	int iWorkY;
 	uint uWorkWidth;
 	uint uWorkHeight;
 } SYSDESKTOPINFO, *LPSYSDESKTOPINFO;
 
-typedef struct _tag_Window_Create {
+typedef struct _tag_Form_Create {
 	int iX;				//On the screen.
 	int iY;
 	uint uWidth;		//At least 1.
 	uint uHeight;
-	uint uFlags;		//WINDOW_*
-	char sTitle[WINDOW_TITLE_SIZE];
-} WINDOWCREATE, *LPWINDOWCREATE;
+	uint uFlags;		//FORM_*
+	char sTitle[FORM_TITLE_SIZE];
+} FORMCREATE, *LPFORMCREATE;
 
-typedef struct _tag_Window_Info {
-	uint uWindow;		//Its handle.
+typedef struct _tag_Form_Info {
+	uint uForm;			//Its handle.
 	uint uProcessId;	//The process it belongs to.
 	int iX;
 	int iY;
 	uint uWidth;
 	uint uHeight;
-	uint uFlags;		//WINDOW_*
-	uint uState;		//WINDOWSTATE_*
+	uint uFlags;		//FORM_*
+	uint uState;		//FORMSTATE_*
 	bool bActive;		//It gets the keys.
-	char sTitle[WINDOW_TITLE_SIZE];
-} SYSWINDOWINFO, *LPSYSWINDOWINFO;
+	char sTitle[FORM_TITLE_SIZE];
+} SYSFORMINFO, *LPSYSFORMINFO;
 
-#define WINDOWEVENT_MOUSE		1	//Mouse is valid. Its position is relative to the window.
-#define WINDOWEVENT_MOUSELEAVE	2	//The pointer has left the window.
-#define WINDOWEVENT_KEY			3	//Key is valid.
-#define WINDOWEVENT_ACTIVATED	4	//It gets the keys now.
-#define WINDOWEVENT_DEACTIVATED	5
-#define WINDOWEVENT_STATE		6	//The owner of the desktop changed its state, uData is the new one.
-#define WINDOWEVENT_DESKTOP		7	//Only for the owner of the desktop: a window was created, closed, changed its title
-									//	or state, or was activated. uWindow is that window, see SYS_DESKTOP_LIST.
-#define WINDOWEVENT_CONSOLE		8	//A console that this process hosts changed, uData is the id of its process.
-#define WINDOWEVENT_MENUKEY		9	//Only for the owner of the desktop: the Windows key was pressed, in any window.
-#define WINDOWEVENT_CLOSE		10	//The system shuts down. If the window does not close soon, its process is terminated.
-#define WINDOWEVENT_SCREENSIZE	11	//The desktop has another size, see SYS_DESKTOP_GETINFO. The window is where it was, which can be off the screen.
-#define WINDOWEVENT_PREFERENCES	12	//The user changed the preferences or the theme. Once for each process, uWindow is any window of it.
+#define FORMEVENT_MOUSE			1	//Mouse is valid. Its position is relative to the form.
+#define FORMEVENT_MOUSELEAVE	2	//The pointer has left the form.
+#define FORMEVENT_KEY			3	//Key is valid.
+#define FORMEVENT_ACTIVATED		4	//It gets the keys now.
+#define FORMEVENT_DEACTIVATED	5
+#define FORMEVENT_STATE			6	//The owner of the desktop changed its state, uData is the new one.
+#define FORMEVENT_DESKTOP		7	//Only for the owner of the desktop: a form was created, closed, changed its title
+									//	or state, or was activated. uForm is that form, see SYS_DESKTOP_LIST.
+#define FORMEVENT_CONSOLE		8	//A console that this process hosts changed, uData is the id of its process.
+#define FORMEVENT_MENUKEY		9	//Only for the owner of the desktop: the Windows key was pressed, in any form.
+#define FORMEVENT_CLOSE			10	//The system shuts down. If the form does not close soon, its process is terminated.
+#define FORMEVENT_SCREENSIZE	11	//The desktop has another size, see SYS_DESKTOP_GETINFO. The form is where it was, which can be off the screen.
+#define FORMEVENT_PREFERENCES	12	//The user changed the preferences or the theme. Once for each process, uForm is any form of it.
 
-typedef struct _tag_Window_Event {
-	uint uType;			//WINDOWEVENT_*
-	uint uWindow;		//The window it is for.
+typedef struct _tag_Form_Event {
+	uint uType;			//FORMEVENT_*
+	uint uForm;			//The form it is for.
 	uint uData;
-	MOUSEEVENT Mouse;	//The position in the window.
-	int iScreenX;		//And on the screen, for moving a window: an event can be older than the last move.
+	MOUSEEVENT Mouse;	//The position in the form.
+	int iScreenX;		//And on the screen, for moving a form: an event can be older than the last move.
 	int iScreenY;
 	KEYPRESS Key;
-} WINDOWEVENT, *LPWINDOWEVENT;
+} FORMEVENT, *LPFORMEVENT;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The screen for another system:

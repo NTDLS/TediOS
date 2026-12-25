@@ -3,7 +3,7 @@
 #define _FORMS_MENU_CPP_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The functions of Menu.h. The menu itself is a form without a frame, above the other windows.
+    The functions of Menu.h. The menu itself is a form without a frame, above the other forms.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -51,9 +51,9 @@ public:
 		this->pHot = NULL;
 		this->SetBorderStyle(FORMBORDER_NONE);
 		this->SetShowInTaskbar(false);
-		this->SetLayer(WINDOW_TOPMOST);
+		this->SetLayer(FORM_TOPMOST);
 		this->SetMinimumSize(1, 1);
-		this->SetBackColor(COLOR_WINDOW);
+		this->SetBackColor(COLOR_CONTENT);
 		this->Deactivated.Add(this, &MenuPopup::OnDeactivated);
 		//A submenu leaves the keys with the menu that opened it, which passes them on.
 		this->SetCanActivate(pMenu->pParentMenu == NULL);
@@ -99,7 +99,7 @@ public:
 protected:
 	virtual void OnPaint(Painter *pPainter)
 	{
-		pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_WINDOW);
+		pPainter->FillRect(0, 0, this->iWidth, this->iHeight, COLOR_CONTENT);
 		pPainter->DrawRect(0, 0, this->iWidth, this->iHeight, COLOR_BORDER);
 		int iY = 1;
 		for(MenuItem *pItem = this->pMenu->pFirst; pItem; pItem = pItem->pNext)
@@ -617,8 +617,8 @@ void ContextMenu::Show(Control *pControl, int iX, int iY, bool bSelectFirst)
 	int iWidth;
 	int iHeight;
 	this->pPopup->Measure(&iWidth, &iHeight);
-	int iLeft = pOwner->Left() + pControl->WindowX() + iX;
-	int iTop = pOwner->Top() + pControl->WindowY() + iY;
+	int iLeft = pOwner->Left() + pControl->FormX() + iX;
+	int iTop = pOwner->Top() + pControl->FormY() + iY;
 	//On the screen: to the left, or above the point, when there is no room. Not over the taskbar either.
 	const Rect rWork = Application::WorkArea();
 	if(iLeft + iWidth > Application::DesktopWidth())

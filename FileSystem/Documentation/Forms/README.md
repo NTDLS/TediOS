@@ -1,18 +1,18 @@
 # Forms
 
-The Forms library, `Source/Common/Forms`, is how an application displays windows on the desktop. It works much like WinForms.
+The Forms library, `Source/Common/Forms`, is how an application displays forms on the desktop. It works much like WinForms.
 
 | Page | What is in it |
 |---|---|
 | [Application](Application.md) | Running the application: `Application::Run()`, Ctrl+C, the desktop |
-| [Form](Form.md) | A window: its frame, size, state, menu bar, keys and events |
+| [Form](Form.md) | Its frame, size, state, menu bar, keys and events |
 | [Events](Events.md) | `Component` and `EventHandler` |
 | [Layout](Layout.md) | Placing controls, anchors, sizes |
 | [Dialogs](Dialogs.md) | `ShowDialog()`, `MessageBox`, `InputBox`, `OpenFileDialog`, `SaveFileDialog`, `FontDialog` |
 | [Painter](Painter.md) | Drawing, `Rect`, icons, and all colors |
 | [Custom controls](CustomControls.md) | A control of your own |
 | [Drag and drop](DragAndDrop.md) | Inside a form |
-| [How it works](Design.md) | Desktops in the kernel, windows, input, events, drawing |
+| [How it works](Design.md) | Desktops in the kernel, forms, input, events, drawing |
 | [Controls](../Controls/README.md) | Every control, one page each |
 
 ## The smallest Forms application

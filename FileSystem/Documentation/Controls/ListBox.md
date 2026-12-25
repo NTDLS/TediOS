@@ -132,7 +132,7 @@ for(int iItem = 0; iItem < this->List.Count(); iItem++)
 
 ## Defaults
 
-160 x 120 pixels, a border, a tab stop, `COLOR_WINDOW`. A [ScrollBar](ScrollBar.md) is displayed when not all items fit.
+160 x 120 pixels, a border, a tab stop, `COLOR_CONTENT`. A [ScrollBar](ScrollBar.md) is displayed when not all items fit.
 
 ## Constants
 

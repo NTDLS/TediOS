@@ -33,7 +33,7 @@
 
 #define POWER_STACK_SIZE	8192
 #define BUTTON_TIME			200		//Milliseconds between two looks at the power button.
-#define CLOSE_TIME			15000	//That the windows get to close, someone may have to answer a question.
+#define CLOSE_TIME			15000	//That the forms get to close, someone may have to answer a question.
 #define KILL_TIME			3000	//That the processes get to exit after that.
 
 static WAITQUEUE gPowerQueue;
@@ -60,9 +60,9 @@ static void ShutDownNow(void)
 {
 	Serial->Log("%s: closing the processes", gRestart ? "Restart" : "Shutdown");
 	Desktops::AskToClose();
-	if(!WaitWhile(Desktops::HasProcessWindows, CLOSE_TIME))
+	if(!WaitWhile(Desktops::HasProcessForms, CLOSE_TIME))
 	{
-		Serial->Log("Some windows did not close");
+		Serial->Log("Some forms did not close");
 	}
 	KillAllProcesses();
 	if(!WaitWhile(AreProcessesRunning, KILL_TIME))

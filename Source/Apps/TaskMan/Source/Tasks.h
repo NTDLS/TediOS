@@ -28,8 +28,8 @@
 
 typedef struct _tag_Task {
 	PROCESSINFO Info;
-	uint uWindow;					//The one to bring to the front, 0 if it has none.
-	char sTitle[WINDOW_TITLE_SIZE];	//Of that window.
+	uint uForm;						//The one to bring to the front, 0 if it has none.
+	char sTitle[FORM_TITLE_SIZE];	//Of that form.
 	int iCpu;						//Thousandths of all CPUs together, since the last time.
 	bool bSystem;					//The desktop and what started it: TediOS needs them.
 } TASK;
@@ -57,7 +57,7 @@ public:
 
 private:
 	void UpdateCpus(void);
-	void FindWindows(void);
+	void FindForms(void);
 	static int Compare(const TASK *pA, const TASK *pB, int iField);
 
 	TASK List[TASKS_MAX];
@@ -71,7 +71,7 @@ private:
 	int iCpus;
 	SYSMEMORYINFO Memory;
 	PROCESSINFO Processes[TASKS_MAX];	//What the kernel filled in. Too large for the stack.
-	SYSWINDOWINFO Windows[TASKS_MAX];
+	SYSFORMINFO Windows[TASKS_MAX];
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

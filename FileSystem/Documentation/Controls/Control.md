@@ -42,7 +42,7 @@ All in pixels, relative to the client area of the parent. For a form they are on
 | `SetAnchor(uAnchor)`, `Anchor()` | The sides that keep their distance when the parent changes size. See [Layout](../Forms/Layout.md) |
 | `ClientRect()` | Where its children are. All of the control, unless it has a border or a frame |
 | `ClientWidth()`, `ClientHeight()` | The size of `ClientRect()` |
-| `WindowX()`, `WindowY()` | Where it is in the window of its form |
+| `FormX()`, `FormY()` | Where it is in its form |
 
 | Anchor | The side that it keeps its distance to |
 |---|---|
@@ -131,7 +131,7 @@ relative to the control.
 | `OnMnemonic(cLetter)` | Alt with a letter was pressed. Return `true` if it was for this one |
 | `OnClick()`, `OnDoubleClick()` | Raise `Click` and `DoubleClick` |
 | `OnTextChanged()`, `OnResize()` | Raise `TextChanged` and `Resize` |
-| `OnFontChanged()` | The user chose another font for all windows: measure the text again. Draws it again |
+| `OnFontChanged()` | The user chose another font for all forms: measure the text again. Draws it again |
 | `OnGotFocus()`, `OnLostFocus()` | Draw it again, and raise `GotFocus` and `LostFocus` |
 | `OnDragOver(iX, iY)`, `OnDragLeave()` | Before `DragOver` and `DragLeave`: display where a drop would go, and stop displaying it |
 

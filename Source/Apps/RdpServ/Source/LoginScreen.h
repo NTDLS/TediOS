@@ -3,7 +3,7 @@
 #define _RDPSERV_LOGINSCREEN_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    Asks for the password in the picture of the client, when it did not send one, or a wrong one. It is not a window of the desktop: only
+    Asks for the password in the picture of the client, when it did not send one, or a wrong one. It is not a form of the desktop: only
         this client sees it.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
