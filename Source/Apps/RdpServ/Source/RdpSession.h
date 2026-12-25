@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "LoginScreen.h"
+#include "RdpClipboard.h"
 #include "RdpHandshake.h"
 #include "RdpInput.h"
 #include "RdpTransport.h"
@@ -43,6 +44,7 @@ private:
 	bool HandleInput(void);
 	void SendInput(void);
 	bool UpdateScreen(void);
+	bool UpdateClipboard(void);
 	bool Resize(uint uWidth, uint uHeight);
 	bool SendPointer(bool bShow);
 	bool TryPassword(const char *sPassword);
@@ -60,6 +62,7 @@ private:
 
 	Surface Picture;
 	RdpInput Input;
+	RdpClipboard Clip;
 	LoginScreen Login;
 	TextView Text;
 	ushort *pText;					//Of the screen in text mode, SCREEN_TEXT_BYTES.

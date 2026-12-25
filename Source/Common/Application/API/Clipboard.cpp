@@ -13,9 +13,19 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Clipboard::SetText(const char *pText, uint uLength)
+bool Clipboard::SetText(const char *pText, uint uLength, uint *pChange)
 {
-	return SysCall(SYS_CLIPBOARD_SET, (uintptr_t)pText, uLength) != 0;
+	const uint uChange = SysCall(SYS_CLIPBOARD_SET, (uintptr_t)pText, uLength);
+	if(pChange)
+	{
+		*pChange = uChange;
+	}
+	return uChange != 0;
+}
+
+uint Clipboard::Changes(void)
+{
+	return SysCall(SYS_CLIPBOARD_GETCHANGES);
 }
 
 //Another application can copy something between the two calls: then it starts again.

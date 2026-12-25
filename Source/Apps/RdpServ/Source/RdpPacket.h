@@ -55,6 +55,7 @@ public:
 	void BigWord(uint uValue);
 	void Bytes(const void *pIn, uint uBytes);
 	void Zeros(uint uBytes);
+	void Skip(uint uBytes);					//They are there already.
 	void Text(const char *sText) { this->Bytes(sText, strlen(sText)); }	//Without a null.
 
 	//For lengths that are only known at the end: they are written over what is there.

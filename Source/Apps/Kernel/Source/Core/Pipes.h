@@ -39,6 +39,7 @@ typedef struct _tag_Input {
 	uint uOwnerId;			//The process that writes it, 0 once it is done or has ended.
 	uint uReaders;			//Processes that have it.
 	uint uWaiters;			//Threads that wait in Write or Read: it is not freed until they are done.
+	bool bEnded;			//All was written. Without a reader yet, it waits for one.
 	bool bUsed;				//It had a reader. When that is gone, writing makes no sense any more.
 	WAITQUEUE Changed;
 	uint uSize;				//Of Data.

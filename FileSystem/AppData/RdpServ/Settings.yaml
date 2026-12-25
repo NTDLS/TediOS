@@ -12,6 +12,9 @@ loginSeconds: 120
 # Start a desktop when somebody logs in and none is running. Without it, they see the shell.
 startDesktop: true
 
+# Text that is copied on one side can be pasted on the other one.
+clipboard: true
+
 # Print who connects.
 log: true
 

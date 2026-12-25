@@ -12,9 +12,11 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 namespace Clipboard {
-	bool SetText(const char *pText, uint uLength);	//At most CLIPBOARD_MAX_SIZE. False if that is too long, or without memory.
+	//At most CLIPBOARD_MAX_SIZE. False if that is too long, or without memory. *pChange gets what Changes() is with this text.
+	bool SetText(const char *pText, uint uLength, uint *pChange = NULL);
 	char *GetText(uint *pLength);					//With a null at the end. Release it with free(). NULL if it is empty, or without memory.
 	bool HasText(void);
+	uint Changes(void);								//Another number after each SetText() of any application, never 0.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

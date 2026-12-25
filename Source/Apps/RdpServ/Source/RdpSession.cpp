@@ -20,6 +20,7 @@
 #define SCREEN_TIME			10		//The same, while somebody is logged in: how old the picture can be.
 #define INPUT_TIME			500		//That nobody takes the keys, until they push others out.
 #define SEND_AT_ONCE		(512 * 1024)	//Bytes of the picture, then the keys and the mouse get their turn.
+#define PACKETS_AT_ONCE		INPUT_EVENTS	//From the client, then the picture gets its turn.
 #define STUCK_TIME			5000
 #define PICTURE_BUFFER		65536
 #define TILE_ROOM			(TILE_WIDTH * TILE_HEIGHT * 4 + 128)	//The largest packet with a tile.
@@ -68,7 +69,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-RdpSession::RdpSession(void)
+RdpSession::RdpSession(void) : Clip(&this->Transport)
 {
 	this->pServer = NULL;
 	this->uIp = 0;
@@ -195,14 +196,19 @@ void RdpSession::Serve(void)
 		//Everything that has come, and only then the picture: a mouse that moves sends more than there could be pictures.
 		RdpReader Reader;
 		byte uFirst;
-		uint uKind = this->Transport.Receive(&Reader, &uFirst, this->bMore ? 0 : this->bLoggedIn ? SCREEN_TIME : POLL_TIME);
-		for(uint uPacket = 0; uKind != RDP_NOTHING && uPacket < INPUT_EVENTS; uPacket++)
+		uint uWait = (this->bMore || this->Clip.HasMore()) ? 0 : this->bLoggedIn ? SCREEN_TIME : POLL_TIME;
+		for(uint uPacket = 0; uPacket < PACKETS_AT_ONCE; uPacket++)
 		{
+			const uint uKind = this->Transport.Receive(&Reader, &uFirst, uWait);
+			if(uKind == RDP_NOTHING)
+			{
+				break;
+			}
 			if(uKind == RDP_CLOSED || !this->HandlePacket(uKind, &Reader, uFirst))
 			{
 				return;
 			}
-			uKind = this->Transport.Receive(&Reader, &uFirst, 0);
+			uWait = 0;
 		}
 		if(this->bLoggedIn)
 		{
@@ -227,7 +233,7 @@ void RdpSession::Serve(void)
 			this->Goodbye(REASON_STOPPED);
 			return;
 		}
-		if(this->bReady && !this->SendPicture(false))
+		if(this->bReady && (!this->UpdateClipboard() || !this->SendPicture(false)))
 		{
 			return;
 		}
@@ -259,9 +265,13 @@ bool RdpSession::HandlePacket(uint uKind, RdpReader *pIn, byte uFirst)
 	const uint uChannel = pIn->BigWord();
 	pIn->Skip(1);
 	RdpReader Data = pIn->Part(pIn->PackedLength());
+	if(uChannel == this->Client.uClipboard && this->bLoggedIn)
+	{
+		this->Clip.Receive(&Data);
+	}
 	if(uChannel != RDP_CHANNEL)
 	{
-		return true; //The clipboard and others, which are not used yet.
+		return true;
 	}
 
 	Data.Skip(2);
@@ -399,6 +409,10 @@ bool RdpSession::TryPassword(const char *sPassword)
 		return false;
 	}
 	this->bLoggedIn = true;
+	if(this->Client.uClipboard && this->pServer->Settings()->bClipboard)
+	{
+		(void)this->Clip.Start(this->Client.uClipboard, this->Client.bShowClipboard);
+	}
 	this->Input.RepeatLocks();
 	this->Log("logged in");
 	return true;
@@ -487,6 +501,17 @@ bool RdpSession::UpdateScreen(void)
 	}
 	const bool bShow = State.bText || State.bPointer;
 	return bShow == this->bPointer || this->SendPointer(bShow);
+}
+
+//False if the client has gone.
+bool RdpSession::UpdateClipboard(void)
+{
+	const char *sProblem = this->Clip.TakeProblem();
+	if(sProblem)
+	{
+		this->Log(sProblem);
+	}
+	return !this->bLoggedIn || this->Clip.Update();
 }
 
 //RDP starts again for this, without a new connection: the client answers like the first time, until FinishStart().

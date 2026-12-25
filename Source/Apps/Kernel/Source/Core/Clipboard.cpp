@@ -20,37 +20,41 @@ MUTEX gClipboardLock;
 
 static char *gpText;		//NULL while it is empty.
 static uint guBytes;
+static uint guChanges = 1;	//Never 0.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-bool Clipboard::Set(const void *pText, uint uBytes)
+uint Clipboard::Set(const void *pText, uint uBytes)
 {
 	char *pNew = NULL;
 	if(uBytes > CLIPBOARD_MAX_SIZE)
 	{
-		return false;
+		return 0;
 	}
 	if(uBytes)
 	{
 		pNew = (char *)malloc(uBytes);
 		if(!pNew)
 		{
-			return false;
+			return 0;
 		}
 		memcpy(pNew, pText, uBytes);
 	}
 	char *pOld;
+	uint uChange;
 	{
 		MutexGuard Guard(&gClipboardLock);
 		pOld = gpText;
 		gpText = pNew;
 		guBytes = uBytes;
+		guChanges += (guChanges == 0xFFFFFFFFu) ? 2 : 1;
+		uChange = guChanges;
 	}
 	if(pOld)
 	{
 		free(pOld);
 	}
-	return true;
+	return uChange;
 }
 
 uint Clipboard::Get(void *pOut, uint uBytes)
@@ -62,6 +66,11 @@ uint Clipboard::Get(void *pOut, uint uBytes)
 		memcpy(pOut, gpText, uBytes);
 	}
 	return guBytes;
+}
+
+uint Clipboard::Changes(void)
+{
+	return AtomicLoad(&guChanges);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -102,6 +102,12 @@ void RdpWriter::Bytes(const void *pIn, uint uBytes)
 	this->uUsed += uBytes;
 }
 
+void RdpWriter::Skip(uint uBytes)
+{
+	this->bFailed = this->bFailed || uBytes > this->uSize - this->uUsed;
+	this->uUsed += this->bFailed ? 0 : uBytes;
+}
+
 void RdpWriter::Zeros(uint uBytes)
 {
 	for(uint uByte = 0; uByte < uBytes; uByte++)

@@ -7,6 +7,7 @@
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#include "RdpClipboard.h"
 #include "RdpHandshake.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -30,6 +31,8 @@
 #define BLOCK_SERVER_NET		0x0C03
 #define RDP_VERSION				0x00080004
 
+#define CHANNEL_NAME			8			//Bytes
+#define CHANNEL_SHOWS_PIECES	0x00200000	//"CHANNEL_OPTION_SHOW_PROTOCOL"
 #define CORE_NAME				32			//Bytes
 #define DEPTH_24				0x0001		//"supportedColorDepths"
 #define DEPTH_32				0x0008
@@ -89,6 +92,22 @@ static void ReadCore(RdpReader Core, RDPCLIENT *pOut)
 	pOut->bTellsErrors = (uFlags & CLIENT_TELLS_ERRORS) != 0;
 }
 
+//"Client Network Data", after the number of channels: a name and options for each. Only the clipboard is used.
+static void ReadChannels(RdpReader Channels, RDPCLIENT *pOut)
+{
+	pOut->uClipboard = 0;
+	for(uint uChannel = 0; uChannel < pOut->uChannels && Channels.Left() >= CHANNEL_NAME + 4; uChannel++)
+	{
+		const char *pName = (const char *)Channels.Bytes(CHANNEL_NAME);
+		const uint uOptions = Channels.Dword();
+		if(strncmp(pName, CLIPBOARD_CHANNEL, CHANNEL_NAME) == 0)
+		{
+			pOut->uClipboard = RDP_CHANNEL + 1 + uChannel;
+			pOut->bShowClipboard = (uOptions & CHANNEL_SHOWS_PIECES) != 0;
+		}
+	}
+}
+
 //"MCS Connect Initial": three layers, and then blocks with what the client is.
 static bool ReadConnect(RdpReader *pIn, RDPCLIENT *pOut)
 {
@@ -129,6 +148,7 @@ static bool ReadConnect(RdpReader *pIn, RDPCLIENT *pOut)
 		else if(uType == BLOCK_CLIENT_NET)
 		{
 			pOut->uChannels = Limit(Block.Dword(), 0, RDP_MAX_CHANNELS);
+			ReadChannels(Block, pOut);
 		}
 	}
 	return bCore && !User.Failed();

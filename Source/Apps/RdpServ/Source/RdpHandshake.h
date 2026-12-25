@@ -26,6 +26,8 @@ typedef struct _tag_Rdp_Client {
 	bool bTellsErrors;		//It can display why the connection ended.
 	char sName[RDP_NAME_SIZE];		//Of the other system.
 	uint uChannels;			//That it asked for. The first one is RDP_CHANNEL + 1.
+	uint uClipboard;		//The channel of the clipboard, 0 if it wants none.
+	bool bShowClipboard;	//It wants to see the pieces of a message there, see RdpClipboard.
 	uint uUser;				//Its number in T.125.
 	bool bPassword;			//It sent one. TediOS has no users, so the name of the user does not matter.
 	char sPassword[SERVICE_MAX_PASSWORD + 1];

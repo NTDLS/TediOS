@@ -32,12 +32,13 @@
 class ProcessInput {
 public:
 	ProcessInput(void);
-	~ProcessInput(void);	//Ends it.
+	~ProcessInput(void);	//Closes it.
 
 	bool Create(uint uSize = 65536);	//Holds this many bytes that were not read yet. False without memory.
 	//Waits while it is full. False if CTRL+C came, or if the processes that had it have ended.
 	bool Write(const void *pIn, uint uBytes);
-	void End(void);						//That was all: the process gets the rest, and then the end.
+	void End(void);						//That was all: the process gets the rest, and then the end. It can also start after this.
+	void Close(void);					//Nothing will be started with it any more. The process that has it still gets the rest.
 	uint Id(void) const { return this->uId; }
 
 private:
@@ -45,6 +46,7 @@ private:
 	ProcessInput &operator=(const ProcessInput &);
 
 	uint uId;		//INPUT_NONE if there is none.
+	bool bEnded;
 };
 
 class PipedProcess {

@@ -14,32 +14,45 @@
 ProcessInput::ProcessInput(void)
 {
 	this->uId = INPUT_NONE;
+	this->bEnded = false;
 }
 
 ProcessInput::~ProcessInput(void)
 {
-	this->End();
+	this->Close();
 }
 
 bool ProcessInput::Create(uint uSize)
 {
-	this->End();
+	this->Close();
 	this->uId = SysCall(SYS_INPUT_CREATE, uSize);
 	return this->uId != INPUT_NONE;
 }
 
 bool ProcessInput::Write(const void *pIn, uint uBytes)
 {
-	return this->uId && SysCall(SYS_INPUT_WRITE, this->uId, (uintptr_t)pIn, uBytes) != 0;
+	return this->uId && !this->bEnded && SysCall(SYS_INPUT_WRITE, this->uId, (uintptr_t)pIn, uBytes) != 0;
 }
 
+//The id stays, because the process can start after this.
 void ProcessInput::End(void)
 {
-	if(this->uId)
+	if(this->uId && !this->bEnded)
 	{
+		this->bEnded = true;
 		SysCall(SYS_INPUT_END, this->uId);
 	}
+}
+
+void ProcessInput::Close(void)
+{
+	this->End();
+	if(this->uId)
+	{
+		SysCall(SYS_INPUT_END, this->uId); //If nobody had it. Otherwise it does not find it.
+	}
 	this->uId = INPUT_NONE;
+	this->bEnded = false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

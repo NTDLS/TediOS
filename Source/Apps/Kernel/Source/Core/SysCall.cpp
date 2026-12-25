@@ -1082,6 +1082,9 @@ static uintptr_t Dispatch(struct regs *r)
 			}
 			uResult = Clipboard::Get((void *)uP1, uP2);
 			break;
+		case SYS_CLIPBOARD_GETCHANGES:
+			uResult = Clipboard::Changes();
+			break;
 		case SYS_PIPE_GETSTATE:
 			uResult = Pipes::GetState();
 			break;

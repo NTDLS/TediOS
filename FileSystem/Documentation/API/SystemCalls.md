@@ -30,7 +30,7 @@ A parameter and the result can be a number or an address, so they are `uintptr_t
 - Changing any number, parameter or structure raises `SYSCALL_VERSION`. The kernel only starts applications with its own version, so everything
   has to be built again. [Changing the kernel](../Kernel/Extending.md) has the steps.
 
-The version now is 49. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
+The version now is 52. `WAIT_FOREVER` (0xFFFFFFFF) is a timeout without a limit.
 
 ## All calls
 
@@ -237,14 +237,15 @@ Bytes that this process writes and another one reads with `SYS_PIPE_GETINPUT`, b
 |---|---|---|
 | 141 | `SYS_INPUT_CREATE` | `(uint uSize)` -> id, or 0 without memory. It holds uSize bytes that were not read yet, at most `PIPE_MAX_INPUT`. |
 | 142 | `SYS_INPUT_WRITE` | `(uint uId, const void *pIn, uint uBytes)` -> bool. Waits while it is full. False if CTRL+C came, or if every process that had it has ended. |
-| 143 | `SYS_INPUT_END` | `(uint uId)`, that was all. Also frees it, once nobody reads it any more. |
+| 143 | `SYS_INPUT_END` | `(uint uId)`, that was all. It is freed once nobody reads it any more. When no process had it yet, it waits for one: then a second call frees it. |
 
 ### Clipboard
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 149 | `SYS_CLIPBOARD_SET` | `(const void *pText, uint uBytes)` -> bool. One text for all processes. 0 bytes make it empty. At most `CLIPBOARD_MAX_SIZE`. |
+| 149 | `SYS_CLIPBOARD_SET` | `(const void *pText, uint uBytes)` -> what `SYS_CLIPBOARD_GETCHANGES` is with this text, or 0 if it failed. One text for all processes. 0 bytes make it empty. At most `CLIPBOARD_MAX_SIZE`. |
 | 150 | `SYS_CLIPBOARD_GET` | `(void *pOut, uint uBytes)` -> how many bytes it has, also if they did not fit. |
+| 156 | `SYS_CLIPBOARD_GETCHANGES` | `()` -> a number that is another one after each `SYS_CLIPBOARD_SET`, never 0. |
 
 ### Remote screen
 

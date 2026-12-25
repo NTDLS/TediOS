@@ -145,7 +145,8 @@ if(Input.Create() && Process.StartWithInput(sPath, "", Input.Id()) == PROCESS_EX
 |---|---|
 | `Create(uSize = 65536)` | Holds this many bytes that were not read yet. `false` without memory |
 | `Write(pIn, uBytes)` | Waits while it is full. `false` after Ctrl+C, or if nobody reads it any more |
-| `End()` | That was all: the other application gets the rest, and then the end. The destructor does this too |
+| `End()` | That was all: the other application gets the rest, and then the end. It can also be started after this |
+| `Close()` | Nothing will be started with it any more. The destructor does this too |
 | `Id()` | For `StartWithInput()` and `RunApplication()` |
 
 - Who writes a lot and also reads the text of that process has to do one of them in a thread. Otherwise both wait for each other.

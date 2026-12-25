@@ -16,8 +16,9 @@ struct _tag_Virtual_Console;
 extern struct _tag_Mutex gClipboardLock;	//Nothing else is locked with it, but memory.
 
 namespace Clipboard {
-	bool Set(const void *pText, uint uBytes);	//See SYS_CLIPBOARD_SET.
+	uint Set(const void *pText, uint uBytes);	//See SYS_CLIPBOARD_SET.
 	uint Get(void *pOut, uint uBytes);			//See SYS_CLIPBOARD_GET.
+	uint Changes(void);							//See SYS_CLIPBOARD_GETCHANGES.
 
 	//What a console types, one character at a time. Any later Paste() on the same console replaces it.
 	void Paste(struct _tag_Virtual_Console *pConsole);

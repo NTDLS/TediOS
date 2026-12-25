@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define SYSCALL_VERSION			51
+#define SYSCALL_VERSION			52
 #define SYSCALL_INVALID			0xFFFFFFFFu //Returned for an unknown SYS_* number.
 #define PIPE_TIMEOUT			0xFFFFFFFFu //SYS_PIPE_READ
 #define PIPE_ERROR				0xFFFFFFFEu
@@ -302,7 +302,8 @@ enum SYSCALLNUMBER {
 	SYS_INPUT_CREATE,			//(uint uSize) -> id, or 0 without memory. It holds uSize bytes that were not read yet, at most PIPE_MAX_INPUT.
 	SYS_INPUT_WRITE,			//(uint uId, const void *pIn, uint uBytes) -> bool. Waits while it is full. False if CTRL+C came, or if every
 								//	process that had it has ended.
-	SYS_INPUT_END,				//(uint uId), that was all. Also frees it, once nobody reads it any more.
+	SYS_INPUT_END,				//(uint uId), that was all. It is freed once nobody reads it any more. When no process had it yet, it waits for one:
+								//	then a second call frees it.
 
 	//Libraries:
 	SYS_LIBRARY_LIST,			//(LIBRARYINFO *pOut, uint uMaxCount) -> number of libraries in memory, also those that did not fit.
@@ -319,7 +320,8 @@ enum SYSCALLNUMBER {
 								//	stay, and get a WINDOWEVENT_SCREENSIZE. False if it could not be set: it keeps the size that it had.
 
 	//The clipboard: one text for all processes.
-	SYS_CLIPBOARD_SET,			//(const void *pText, uint uBytes) -> bool. 0 bytes make it empty. At most CLIPBOARD_MAX_SIZE.
+	SYS_CLIPBOARD_SET,			//(const void *pText, uint uBytes) -> what SYS_CLIPBOARD_GETCHANGES is with this, or 0 if it failed. 0 bytes
+								//	make it empty. At most CLIPBOARD_MAX_SIZE.
 	SYS_CLIPBOARD_GET,			//(void *pOut, uint uBytes) -> how many bytes it has, also if they did not fit.
 
 	//Desktop:
@@ -330,7 +332,9 @@ enum SYSCALLNUMBER {
 	SYS_REMOTE_STOP,			//()
 	SYS_REMOTE_READ,			//(SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText) -> bool. pPixels has uWidth * uHeight of
 								//	them, and pText SCREEN_TEXT_BYTES.
-	SYS_REMOTE_INPUT			//(const SCREENINPUT *pIn, bool bForce) -> bool, false if there is no room for more keys, but not with bForce.
+	SYS_REMOTE_INPUT,			//(const SCREENINPUT *pIn, bool bForce) -> bool, false if there is no room for more keys, but not with bForce.
+
+	SYS_CLIPBOARD_GETCHANGES	//() -> a number that is another one after each SYS_CLIPBOARD_SET, never 0.
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -570,7 +570,7 @@ The password, and the wait after a wrong one, are in [ServiceLogin](../Libraries
 ### rdpserv
 
 A server for the Remote Desktop Connection that every Windows has (`mstsc`): the screen of TediOS in a window on your PC, with your mouse and keyboard.
-The clipboard is not shared yet.
+Text that you copy on one side can be pasted on the other one.
 
 Choose a password first, then start it:
 
@@ -590,6 +590,9 @@ type the address that `rdpserv` prints or that `ipconfig` displays.
 - Alt+F1 goes to the shell, and `desktop` or `switch` there goes back to a desktop. Applications that use the whole screen work too.
 - The picture has the size of the screen of TediOS. Change that in *Preferences*, *Display*, also while you are connected.
 - One client at a time is logged in. When another one logs in, it takes the place of the first.
+- The clipboard is shared, for text up to 16 MB. TediOS gets what you copy on the PC at once, not only when you paste it, also passwords. To
+  keep it apart, clear *Clipboard* in *Local Resources* of the client, or set `clipboard` to `false`.
+- TediOS has the 256 characters of code page 437. Others become something similar: a euro sign is `EUR`, and what has nothing similar is `?`.
 - By default, Windows keeps Alt+Tab and the Windows key for itself, unless the window fills your screen. That is a setting of the client, *Local Resources*, *Keyboard*.
 
 The settings are in `AppData\RdpServ\Settings.yaml`, and are read at the start:
@@ -599,6 +602,7 @@ The settings are in `AppData\RdpServ\Settings.yaml`, and are read at the start:
 | `port` | 3389 | With another one, the client needs it: `10.0.0.5:3390` |
 | `loginSeconds` | 120 | A client that has not logged in by then is disconnected |
 | `startDesktop` | `true` | Start a desktop when somebody logs in and none is running. Without it, they see the shell |
+| `clipboard` | `true` | Share the clipboard with the client |
 | `log` | `true` | Print who connects |
 | `logFile` | `true` | Write that to `AppData\RdpServ\Log.txt` too |
 
@@ -620,6 +624,7 @@ In the source, `Source\Apps\RdpServ\Source`. The protocol is that of the documen
 | `RdpTransport`, `RdpPacket` | The encryption, and reading and writing messages |
 | `RdpHandshake` | What both sides tell each other at the start |
 | `RdpInput` | The keys and the mouse |
+| `RdpClipboard` | The clipboard, a channel of its own: MS-RDPECLIP |
 | `Surface` | The picture, and which parts of it have changed |
 | `LoginScreen`, `TextView` | What is drawn on it: the question for the password, and the screen in text mode |
 | `RdpSettings` | The files in `AppData\RdpServ` |
