@@ -11,7 +11,7 @@ Changed, all marked or listed here:
 
 Not there, because TediOS has it or can not have it:
   malloc() and the others for memory (Memory.cpp), memcpy(), memmove(), memset(), setjmp() and longjmp() (TEDIOS.BXL), the locks (Threads.cpp),
-  system() (Processes.cpp), scandir() (Directories.cpp), wordexp(), iconv(), what is for other CPUs, and libm/common/frexpl.c, which is a second
+  system() (Processes.cpp), scandir() (Directories.cpp), signal() and raise() (Signals.cpp), wordexp(), iconv(), what is for other CPUs, and libm/common/frexpl.c, which is a second
   frexpl().
 
 Ours:
@@ -22,7 +22,8 @@ Ours:
   Platform.h        For the files below: the headers of newlib and of TediOS together.
   Files.cpp         open(), read(), write() and the others with a file number.
   Directories.cpp   stat(), rename(), opendir() and the others with a path.
-  Processes.cpp     The start and the end, the environment, signals, system().
+  Processes.cpp     The start and the end, the environment, the user, system().
+  Signals.cpp       signal(), sigaction(), raise() and alarm(), instead of libc/signal/signal.c.
   Clock.cpp         The time, and sleeping.
   Threads.cpp       errno and the like for each thread, and the locks.
   Pthreads.cpp      pthread.h, with the threads of TediOS.

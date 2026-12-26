@@ -10,6 +10,7 @@
 #include <getopt.h>
 #include <limits.h>
 #include <process.h>
+#include <pwd.h>
 #include <setjmp.h>
 #include <signal.h>
 #include <stdio.h>
@@ -137,6 +138,18 @@ static void TestSignals(void)
 	giSignals = 0;
 	CHECK(sigaction(SIGTERM, &Action, NULL) == 0 && raise(SIGTERM) == 0 && giSignals == SIGTERM);
 	CHECK(sigaction(SIGTERM, NULL, &Old) == 0 && Old.sa_handler == SIG_DFL);
+
+	//The handler runs in another thread. The second alarm replaces the first one, and the third never comes.
+	signal(SIGALRM, OnSignal);
+	giSignals = 0;
+	CHECK(alarm(60) == 0 && alarm(1) == 60);
+	usleep(500000);
+	CHECK(giSignals == 0);
+	usleep(1000000);
+	CHECK(giSignals == SIGALRM);
+	CHECK(alarm(1) == 0 && alarm(0) == 1);
+	usleep(1200000);
+	CHECK(giSignals == SIGALRM);
 }
 
 //Files as memory, the disk, and what the system says about itself.
@@ -175,6 +188,12 @@ static void TestUnix(void)
 	CHECK(mmap(NULL, 5, PROT_READ, MAP_PRIVATE, -1, 0) == MAP_FAILED && errno == EBADF);
 	char *pMemory = (char *)mmap(NULL, 100000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	CHECK(pMemory != MAP_FAILED && pMemory[99999] == 0 && munmap(pMemory, 100000) == 0);
+
+	CHECK(link("a", "b") == -1 && errno == EPERM && symlink("a", "b") == -1 && errno == EPERM);
+	struct passwd User;
+	struct passwd *pUser;
+	CHECK(getpwuid_r(getuid(), &User, sText, sizeof(sText), &pUser) == 0 && pUser == &User && User.pw_dir);
+	CHECK(getpwnam_r("nobody", &User, sText, sizeof(sText), &pUser) == 0 && !pUser);
 
 	struct utsname Name;
 	CHECK(uname(&Name) == 0 && strcmp(Name.machine, "x86_64") == 0);

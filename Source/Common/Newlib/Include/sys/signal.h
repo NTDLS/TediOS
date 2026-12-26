@@ -1,6 +1,6 @@
 /*
     sys/signal.h of newlib, for TediOS: sigaction() can also call a handler with three parameters (SA_SIGINFO). Only raise(), kill() for the own process
-    and Ctrl+C send a signal. See Processes.cpp.
+    alarm() and Ctrl+C send a signal. See Signals.cpp.
 */
 
 #ifndef _SYS_SIGNAL_H

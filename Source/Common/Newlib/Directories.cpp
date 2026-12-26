@@ -183,6 +183,17 @@ mode_t umask(mode_t iMask)
 }
 
 //There are no links to read.
+//TediOS has no links. This is the error of POSIX for that.
+int link(const char *, const char *)
+{
+	return Newlib::Fail(EPERM);
+}
+
+int symlink(const char *, const char *)
+{
+	return Newlib::Fail(EPERM);
+}
+
 ssize_t readlink(const char *__restrict sPath, char *__restrict, size_t)
 {
 	struct stat Info;

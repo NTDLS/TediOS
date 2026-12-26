@@ -77,7 +77,8 @@ The code of TediOS uses neither, it has the [API](../API/README.md).
 | `st_atime`, `st_ctime` | The time of the last change, the only one that TediOS has |
 | Permissions | A read-only file has no `w`. `chmod()` can not change that |
 | Ctrl+C | `SIGINT`, the next time that the process reads, writes or sleeps. Without a handler the process exits with 130 |
-| Other signals | Only from the process itself, with `raise()`. The handler of `sigaction()` can have three parameters, `SA_SIGINFO` |
+| `link()`, `symlink()` | Always `EPERM`: TediOS has no links |
+| Other signals | Only from the process itself, with `raise()` and `alarm()`. All threads have the same handlers. The handler of `sigaction()` can have three parameters, `SA_SIGINFO` |
 | `mmap()` | Reads the whole part of the file at once. `munmap()` or `msync()` writes it, with `MAP_SHARED` and `PROT_WRITE`. No `MAP_FIXED` and no `PROT_EXEC` |
 | The stack of a thread | 1 MB with `pthread_create()`, other than the 64 KB of `CreateThread()` |
 | `pthread_cancel()` | Always `ENOSYS`: no thread can end another |
@@ -89,7 +90,7 @@ An application also starts on a new line: the cursor is still behind its command
 
 ## What is missing
 
-`fork()`, `exec*()`, `popen()`, `pipe()`, `select()`, `link()`, `symlink()`, `dlopen()`, `sbrk()` and sockets. Their headers can be there, so using one is a
+`fork()`, `exec*()`, `popen()`, `pipe()`, `select()`, `dlopen()`, `sbrk()` and sockets. Their headers can be there, so using one is a
 link error that names it. Start processes with `spawnv()` and `spawnvp()` of `<process.h>`, which wait until it has ended, or with
 [`RunApplication()`](../API/Applications.md).
 

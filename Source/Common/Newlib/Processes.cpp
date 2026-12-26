@@ -1,7 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The start and the end of a process, its environment, and signals. TediOS has no signals: a process can only raise() them itself, and CTRL+C is a
-        SIGINT once the process looks for it.
+    The start and the end of a process, its environment, and its user. Signals are in Signals.cpp.
     There is no fork(), and no execve(). system(), spawnv() and RunApplication() start another process.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -136,129 +135,6 @@ void _exit(int iCode)
 pid_t getpid(void)
 {
 	return GetProcessId();
-}
-
-//What a signal does without a handler. For another process, every signal that can end one ends it.
-int kill(pid_t iProcess, int iSignal)
-{
-	const bool bThis = iProcess == 0 || iProcess == getpid();
-	if(iSignal < 0 || iSignal >= NSIG)
-	{
-		return Newlib::Fail(EINVAL);
-	}
-	if(!bThis)
-	{
-		if(iSignal == 0)
-		{
-			return (WaitProcess(iProcess, 0, NULL) == PROCESS_NOT_FOUND) ? Newlib::Fail(ESRCH) : 0;
-		}
-		return KillProcess(iProcess) ? 0 : Newlib::Fail(ESRCH);
-	}
-	char sReason[64];
-	switch(iSignal)
-	{
-		case 0:
-		case SIGCHLD:
-		case SIGCONT:
-		case SIGURG:
-		case SIGWINCH:
-			return 0;
-		case SIGABRT:
-			SysCall(SYS_ABORT, (uintptr_t)"abort() was called");
-			break;
-		case SIGILL:
-		case SIGFPE:
-		case SIGSEGV:
-		case SIGBUS:
-			siprintf(sReason, "It raised the signal %d", iSignal);
-			SysCall(SYS_ABORT, (uintptr_t)sReason);
-			break;
-		default:
-			_exit(128 + iSignal);
-	}
-	return 0;
-}
-
-bool Newlib::CheckBreak(void)
-{
-	if(!SysCall(SYS_KBD_GETBREAK))
-	{
-		return false;
-	}
-	raise(SIGINT); //Without a handler, this ends the process. The key stays pressed then, for the process that started this one.
-	SysCall(SYS_KBD_SETBREAK, false);
-	errno = EINTR;
-	return true;
-}
-
-//As elsewhere, and other than with signal(), the handler stays for the next one, unless SA_RESETHAND says otherwise.
-static struct sigaction gActions[NSIG];
-
-static void CallAction(int iSignal)
-{
-	const struct sigaction Action = gActions[iSignal]; //The handler may set another one.
-	signal(iSignal, (Action.sa_flags & SA_RESETHAND) ? SIG_DFL : CallAction);
-	if(Action.sa_flags & SA_SIGINFO)
-	{
-		siginfo_t Info;
-		memset(&Info, 0, sizeof(Info));
-		Info.si_signo = iSignal;
-		Info.si_code = SI_USER;
-		Info.si_pid = getpid();
-		Action.sa_sigaction(iSignal, &Info, NULL);
-	}
-	else{
-		Action.sa_handler(iSignal);
-	}
-}
-
-int sigaction(int iSignal, const struct sigaction *pNew, struct sigaction *pOld)
-{
-	if(iSignal <= 0 || iSignal >= NSIG || iSignal == SIGKILL || iSignal == SIGSTOP)
-	{
-		return Newlib::Fail(EINVAL);
-	}
-	void (*Previous)(int) = signal(iSignal, SIG_DFL);
-	signal(iSignal, Previous);
-	if(pOld)
-	{
-		memset(pOld, 0, sizeof(*pOld));
-		if(Previous == CallAction)
-		{
-			*pOld = gActions[iSignal];
-		}
-		else{
-			pOld->sa_handler = Previous;
-		}
-	}
-	if(pNew)
-	{
-		const bool bHandler = pNew->sa_handler != SIG_DFL && pNew->sa_handler != SIG_IGN;
-		gActions[iSignal] = *pNew;
-		signal(iSignal, bHandler ? CallAction : pNew->sa_handler);
-	}
-	return 0;
-}
-
-//A handler always runs on the stack of the thread.
-int sigaltstack(const stack_t *__restrict, stack_t *__restrict pOld)
-{
-	if(pOld)
-	{
-		memset(pOld, 0, sizeof(*pOld));
-		pOld->ss_flags = SS_DISABLE;
-	}
-	return 0;
-}
-
-//Nothing sends a signal from outside, so there is nothing to keep back.
-int sigprocmask(int, const sigset_t *, sigset_t *pOld)
-{
-	if(pOld)
-	{
-		sigemptyset(pOld);
-	}
-	return 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -434,4 +310,32 @@ struct passwd *getpwuid(uid_t iUser)
 struct passwd *getpwnam(const char *sName)
 {
 	return (strcmp(sName, gUser.pw_name) == 0) ? &gUser : NULL;
+}
+
+//There is only one user, whose texts never change, so the buffer is not needed.
+static int ReturnUser(struct passwd *pFound, struct passwd *pOut, struct passwd **ppResult)
+{
+	*ppResult = NULL;
+	if(pFound)
+	{
+		*pOut = *pFound;
+		*ppResult = pOut;
+	}
+	return 0;
+}
+
+int getpwuid_r(uid_t iUser, struct passwd *pOut, char *, size_t, struct passwd **ppResult)
+{
+	return ReturnUser(getpwuid(iUser), pOut, ppResult);
+}
+
+int getpwnam_r(const char *sName, struct passwd *pOut, char *, size_t, struct passwd **ppResult)
+{
+	return ReturnUser(getpwnam(sName), pOut, ppResult);
+}
+
+//Each process is a session of its own.
+pid_t getsid(pid_t iProcess)
+{
+	return iProcess ? iProcess : getpid();
 }
