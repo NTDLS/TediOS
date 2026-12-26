@@ -12,14 +12,14 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `explore [directory]` | File manager | Tree and list, drag and drop, associations, zip files |
 | `browser [address or file]` | [Web browser](#browser), HTTP only | Threads that load, a layout of its own, forms inside a page |
 | `notepad [file]` | Text editor | `TextEditor`, menus with shortcuts, saving safely |
-| `markdown [file]` | [Markdown](#markdown) viewer and editor | `SyntaxEditor` with its own colors, `TabStrip`, a control with a layout of its own |
+| `markdown [file]` | [Markdown](#markdown) viewer and editor | `ScintillaEditor`, `TabStrip`, a control with a layout of its own |
 | `imageview [file]` | Displays PNG and BMP pictures | `ImageBox`, full screen views |
 | `player [file]` | [Plays WAV files](#player) | A timer that fills a `SoundStream`, `Slider`, `ToolBar` |
 | `modelview [file]` | Displays 3D models, from OBJ files | Loading a [Mesh](../Libraries/Game3D.md#mesh), dragging it around |
 | `paint [file]` | Picture editor | Drawing in an `Image`, custom controls, undo |
-| `sqlstudio [file]` | [SQL Studio](#sqlstudio): SQLite databases | `DataGrid`, `SyntaxEditor`, `TabStrip`, `Splitter`, SQL in a thread that can be stopped |
+| `sqlstudio [file]` | [SQL Studio](#sqlstudio): SQLite databases | `DataGrid`, `ScintillaEditor`, `TabStrip`, `Splitter`, SQL in a thread that can be stopped |
 | `startup` | [Startup](#startup): what runs when TediOS starts | `ListView` with check boxes, a dialog, [StartupFile](../Libraries/StartupFile.md) |
-| `visualdev [file]` | [Visual Dev](VisualDev.md): writes, builds, runs and debugs applications | `ToolBar`, `TabStrip` with tabs that can be closed, a `SyntaxEditor` of its own, `PipedProcess` with a `Timer`, `TreeList` |
+| `visualdev [file]` | [Visual Dev](VisualDev.md): writes, builds, runs and debugs applications | `ToolBar`, `TabStrip` with tabs that can be closed, `ScintillaEditor` with marks, `PipedProcess` with a `Timer`, `TreeList` |
 | `cmd [command]` | The shell in a form | `ConsoleView` |
 | `calc` | Calculator for whole numbers | Many buttons with one handler, keys of the form |
 | `clock` | Clock with hands | A small custom control, a timer |
@@ -36,6 +36,7 @@ These need the desktop: start them from its Task menu, with *Run...*, or from *C
 | `rattlerrace` | [Game](#games) | Snakes that the computer moves |
 | `cube` | A cube that turns | The smallest [Game3D](../Libraries/Game3D.md) application |
 | `demo3d` | Objects that turn, to walk around in | [Game3D](../Libraries/Game3D.md) |
+| `editortest [file]`, `editortest /test` | Tests the editor for source code | [ScintillaEditor](../Controls/ScintillaEditor.md) |
 | `formtest [picture]` | Tests the Forms library | Every control and dialog |
 
 ### explore
@@ -116,8 +117,8 @@ up to 8 MB (`NOTEPAD_MAX_FILE_SIZE`). *View*, *Font...* chooses the [font](../Li
 
 Displays and edits Markdown files. It is in the menu *Accessories*, and opens `.md` files from Desktop and Explore.
 
-- *Edit* (Ctrl+E) is the text with line numbers and colors. The keys are those of [TextEditor](../Controls/TextEditor.md), and Ctrl+F, F3,
-  Ctrl+H and Ctrl+G work as in Notepad.
+- *Edit* (Ctrl+E) is the text with line numbers and colors. The keys are those of
+  [ScintillaEditor](../Controls/ScintillaEditor.md#keys), and Ctrl+F, F3, Ctrl+H and Ctrl+G work as in Notepad.
 - *Preview* (Ctrl+P) displays it, also what is not saved yet. The wheel, the arrows, Page Up, Page Down, Space, Home and End scroll.
 
 A file that exists starts in *Preview*, a new one in *Edit*. A file can be up to 4 MB (`MARKDOWN_MAX_FILE_SIZE`).
@@ -133,7 +134,8 @@ first 64 (`MDVIEW_MAX_IMAGES`).
 Characters that the font does not have are replaced by similar ones, like `(c)`. *Edit* displays the bytes of the file, as Notepad does, so
 an &eacute; in UTF-8 looks like two characters there. It is saved as it was.
 
-`Markdown.cpp` reads the text into blocks, `MarkdownView.cpp` places and draws them, and `MarkdownHighlighter.cpp` has the colors.
+`Markdown.cpp` reads the text into blocks, and `MarkdownView.cpp` places and draws them. The editor is a
+[ScintillaEditor](../Controls/ScintillaEditor.md).
 
 ### imageview
 

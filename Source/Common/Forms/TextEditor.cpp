@@ -19,8 +19,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define TEXT_MARGIN			4		//Pixels between the gutter or the left edge and the text.
-#define MARKS_WIDTH			18		//Of the marks, in the gutter.
-#define BAR_WIDTH			4		//Of a bookmark, an error or a warning. The others are at the right of it.
 #define MAX_VISIBLE			512		//Screen columns drawn on one line.
 #define COLOR_GUTTER		COLOR_FACE
 
@@ -43,8 +41,6 @@ TextEditor::TextEditor(void)
 	: VBar(true), HBar(false)
 {
 	this->Doc.Initialize();
-	this->bMarks = false;
-	this->iClickedLine = 0;
 	this->iGutterWidth = 0;
 	this->iRows = 1;
 	this->iColumns = 1;
@@ -197,32 +193,6 @@ void TextEditor::SetLineNumbers(bool bShow)
 	this->Invalidate();
 }
 
-void TextEditor::SetMarks(bool bShow)
-{
-	this->bMarks = bShow;
-	this->Layout();
-	this->ScrollToCursor();
-	this->Invalidate();
-}
-
-void TextEditor::SetMark(int iLine, uint uMark)
-{
-	if(iLine >= 0 && iLine < this->Doc.LineCount())
-	{
-		this->Doc.SetLineMark(iLine, uMark);
-		this->Invalidate();
-	}
-}
-
-void TextEditor::ClearMarks(uint uMarks)
-{
-	for(int iLine = 0; iLine < this->Doc.LineCount(); iLine++)
-	{
-		this->Doc.SetLineMark(iLine, this->Doc.LineMark(iLine) & ~uMarks);
-	}
-	this->Invalidate();
-}
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The layout: the gutter, the text and the scroll bars, which are always there.
 
@@ -242,7 +212,7 @@ void TextEditor::Layout(void)
 		this->iLongest = this->Doc.LineLength(this->Cursor.iLine);
 	}
 
-	this->iGutterWidth = this->bMarks ? MARKS_WIDTH : 0;
+	this->iGutterWidth = 0;
 	if(this->bLineNumbers)
 	{
 		int iDigits = 1;
@@ -250,7 +220,7 @@ void TextEditor::Layout(void)
 		{
 			iDigits++;
 		}
-		this->iGutterWidth += ((iDigits < 3) ? 3 : iDigits) * this->iCharWidth + 2 * TEXT_MARGIN;
+		this->iGutterWidth = ((iDigits < 3) ? 3 : iDigits) * this->iCharWidth + 2 * TEXT_MARGIN;
 	}
 
 	const int iInsideWidth = this->iWidth - 2 - SCROLLBAR_SIZE;
@@ -344,33 +314,6 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 		pPainter->FillRect(this->rText.iX - TEXT_MARGIN, iY, this->rText.iWidth + TEXT_MARGIN, this->iLineHeight, COLOR_CURRENT_LINE);
 	}
 
-	const uint uMark = this->bMarks ? this->Doc.LineMark(iLine) : 0;
-	if(uMark & (TEXTMARK_CURRENT | TEXTMARK_CALLER))
-	{
-		pPainter->FillRect(this->rText.iX - TEXT_MARGIN, iY, this->rText.iWidth + TEXT_MARGIN, this->iLineHeight,
-			(uMark & TEXTMARK_CURRENT) ? COLOR_STOPPED_LINE : COLOR_CALLER_LINE);
-	}
-	const uint uBars = uMark & (TEXTMARK_BOOKMARK | TEXTMARK_ERROR | TEXTMARK_WARNING);
-	if(uBars)
-	{
-		const uint uColor = (uMark & TEXTMARK_ERROR) ? COLOR_MARK_ERROR : (uMark & TEXTMARK_WARNING) ? COLOR_MARK_WARNING : COLOR_MARK_BOOKMARK;
-		pPainter->FillRect(2, iY + 1, BAR_WIDTH, this->iLineHeight - 2, uColor);
-		if((uBars & TEXTMARK_BOOKMARK) && uBars != TEXTMARK_BOOKMARK)
-		{
-			pPainter->FillRect(2, iY + 1, BAR_WIDTH, this->iLineHeight / 2 - 1, COLOR_MARK_BOOKMARK); //Both.
-		}
-	}
-	const int iMarkX = 1 + BAR_WIDTH + (MARKS_WIDTH - BAR_WIDTH) / 2;
-	const int iMarkY = iY + this->iLineHeight / 2;
-	if(uMark & TEXTMARK_BREAKPOINT)
-	{
-		pPainter->FillCircle(iMarkX, iMarkY, 6, COLOR_MARK_BREAKPOINT);
-	}
-	if(uMark & (TEXTMARK_CURRENT | TEXTMARK_CALLER))
-	{
-		pPainter->FillTriangle(iMarkX - 3, iMarkY - 4, iMarkX - 3, iMarkY + 4, iMarkX + 4, iMarkY,
-			(uMark & TEXTMARK_CURRENT) ? COLOR_MARK_CURRENT : COLOR_MARK_CALLER);
-	}
 	if(this->bLineNumbers)
 	{
 		char sNumber[16];
@@ -413,9 +356,10 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 		iSelTo = (iSelTo < 0) ? 0 : (iSelTo > iVisible) ? iVisible : iSelTo;
 	}
 
+	const uint uColor = this->Enabled() ? COLOR_TEXT : COLOR_GRAY_TEXT;
 	if(iSelTo <= iSelFrom)
 	{
-		this->PaintText(pPainter, this->rText.iX, iY, sVisible, iCount, iLine, this->iLeftColumn);
+		pPainter->DrawText(this->pDrawFont, this->rText.iX, iY, sVisible, uColor, iCount);
 		return;
 	}
 	const bool bFocused = this->ShowsFocus();
@@ -425,7 +369,7 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 	const int iSelected = ((iSelTo < iCount) ? iSelTo : iCount) - iBefore;
 	if(iBefore > 0)
 	{
-		this->PaintText(pPainter, this->rText.iX, iY, sVisible, iBefore, iLine, this->iLeftColumn);
+		pPainter->DrawText(this->pDrawFont, this->rText.iX, iY, sVisible, uColor, iBefore);
 	}
 	if(iSelected > 0 && bFocused)
 	{
@@ -433,18 +377,13 @@ void TextEditor::PaintLine(Painter *pPainter, int iRow, int iLine, TEXTPOS SelSt
 	}
 	else if(iSelected > 0)
 	{
-		this->PaintText(pPainter, this->rText.iX + iBefore * this->iCharWidth, iY, sVisible + iBefore, iSelected, iLine, this->iLeftColumn + iBefore);
+		pPainter->DrawText(this->pDrawFont, this->rText.iX + iBefore * this->iCharWidth, iY, sVisible + iBefore, uColor, iSelected);
 	}
 	if(iBefore + iSelected < iCount)
 	{
 		const int iAfter = iBefore + iSelected;
-		this->PaintText(pPainter, this->rText.iX + iAfter * this->iCharWidth, iY, sVisible + iAfter, iCount - iAfter, iLine, this->iLeftColumn + iAfter);
+		pPainter->DrawText(this->pDrawFont, this->rText.iX + iAfter * this->iCharWidth, iY, sVisible + iAfter, uColor, iCount - iAfter);
 	}
-}
-
-void TextEditor::PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn)
-{
-	pPainter->DrawText(this->pDrawFont, iX, iY, pText, this->Enabled() ? COLOR_TEXT : COLOR_GRAY_TEXT, iLength);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -817,10 +756,8 @@ void TextEditor::NewLine(void)
 	{
 		sText[iLength++] = pText[iByte];
 	}
-	int iIndent = iLength - 1;
-	this->IndentLine(sText + 1, &iIndent, sizeof(sText) - 1);
 	TEXTPOS End;
-	if(!this->Doc.Insert(this->Cursor, sText, iIndent + 1, &End))
+	if(!this->Doc.Insert(this->Cursor, sText, iLength, &End))
 	{
 		this->OutOfMemory();
 		return;
@@ -1102,12 +1039,6 @@ void TextEditor::OnMouseDown(const MOUSEEVENT *pMouse)
 		return;
 	}
 	const TEXTPOS Pos = this->PositionAt(pMouse->iX, pMouse->iY);
-	if(this->bMarks && pMouse->iX <= MARKS_WIDTH && !this->MarkClicked.IsEmpty())
-	{
-		this->iClickedLine = Pos.iLine;
-		this->MarkClicked.Raise(this);
-		return;
-	}
 	this->MoveCursor(Pos, (pMouse->uModifiers & KEYMOD_SHIFT) != 0);
 	this->bDragging = true;
 }

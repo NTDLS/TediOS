@@ -17,7 +17,7 @@ Start with [Control](Control.md): what is there works on every other control.
 | [CheckBox](CheckBox.md) | Something that is on or off |
 | [TextBox](TextBox.md) | One line of text to type |
 | [TextEditor](TextEditor.md) | Many lines of text, with undo, find and a clipboard. `TextDocument` is its text |
-| [SyntaxEditor](SyntaxEditor.md) | A `TextEditor` with colors for a language |
+| [ScintillaEditor](ScintillaEditor.md) | An editor for source code, with much more. In a library of its own, `Scintilla` |
 | [ListBox](ListBox.md) | A list to choose one or more items from |
 | [ListView](ListView.md) | A list with columns |
 | [DataGrid](DataGrid.md) | Rows and columns of data, like the result of a query. Any number of them |
@@ -42,10 +42,10 @@ Start with [Control](Control.md): what is there works on every other control.
 
 Forms that are ready to use, like message boxes and the dialogs to open and save a file, are in [Dialogs](../Forms/Dialogs.md).
 
-`formtest` displays nearly all of these at work, `taskman` has a `ListView` and `LineChart`s, `sqlstudio` has `DataGrid`s, a `SyntaxEditor`, `TabStrip`s and `Splitter`s, and `visualdev` a `ToolBar`. The source
+`formtest` displays nearly all of these at work, `taskman` has a `ListView` and `LineChart`s, `sqlstudio` has `DataGrid`s, a `ScintillaEditor`, `TabStrip`s and `Splitter`s, and `visualdev` a `ToolBar`. The source
 of `formtest`, `Source\Apps\FormTest`, is the largest example.
 
 ## Which ones can have the focus
 
-Tab stops at `Button`, `CheckBox`, `TextBox`, `TextEditor`, `SyntaxEditor`, `ListBox`, `ListView`, `DataGrid`, `TabStrip`, `ComboBox`, `TreeView`, `TreeList`, `Slider`, `ImageBox` and `ConsoleView`. The others
+Tab stops at `Button`, `CheckBox`, `TextBox`, `TextEditor`, `ScintillaEditor`, `ListBox`, `ListView`, `DataGrid`, `TabStrip`, `ComboBox`, `TreeView`, `TreeList`, `Slider`, `ImageBox` and `ConsoleView`. The others
 do not get keys, unless `SetTabStop(true)` says so and a class of your own handles them.

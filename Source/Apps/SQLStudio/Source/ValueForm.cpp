@@ -21,7 +21,7 @@
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-ValueForm::ValueForm(const char *sTitle, const char *sText, Highlighter *pHighlighter)
+ValueForm::ValueForm(const char *sTitle, const char *sText, const char *sLanguage)
 {
 	this->SetText(sTitle);
 	this->SetClientSize(FORM_WIDTH, FORM_HEIGHT);
@@ -34,7 +34,7 @@ ValueForm::ValueForm(const char *sTitle, const char *sText, Highlighter *pHighli
 	this->Editor.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
 	this->Editor.LoadText(sText, strlen(sText));
 	this->Editor.SetReadOnly(true);
-	this->Editor.SetHighlighter(pHighlighter);
+	this->Editor.SetLanguage(sLanguage);
 	this->Add(&this->Editor);
 
 	this->CloseButton.SetText("Close");
@@ -47,9 +47,9 @@ ValueForm::ValueForm(const char *sTitle, const char *sText, Highlighter *pHighli
 	this->Editor.Focus();
 }
 
-void ValueForm::Show(Form *pOwner, const char *sTitle, const char *sText, Highlighter *pHighlighter)
+void ValueForm::Show(Form *pOwner, const char *sTitle, const char *sText, const char *sLanguage)
 {
-	ValueForm *pForm = new ValueForm(sTitle, sText, pHighlighter);
+	ValueForm *pForm = new ValueForm(sTitle, sText, sLanguage);
 	if(pForm)
 	{
 		pForm->ShowDialog(pOwner);

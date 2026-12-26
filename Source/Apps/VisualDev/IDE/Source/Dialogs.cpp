@@ -406,7 +406,7 @@ void SettingsForm::OnOk(Component *pSender)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Find and replace.
 
-FindDialog::FindDialog(FINDMODE eMode, FINDSETTINGS *pSettings, TextEditor *pEditor)
+FindDialog::FindDialog(FINDMODE eMode, FINDSETTINGS *pSettings, ScintillaEditor *pEditor)
 	: DialogForm((eMode == FINDMODE_FIND) ? "Find" : (eMode == FINDMODE_REPLACE) ? "Replace" : "Find in Files", 460, (eMode == FINDMODE_REPLACE) ? 220 : 170)
 {
 	const int iWidth = 460 - 2 * MARGIN;
@@ -502,8 +502,7 @@ void FindDialog::OnReplace(Component *pSender)
 	{
 		return;
 	}
-	int iLength;
-	char *sSelected = this->pEditor->SelectedText(&iLength);
+	char *sSelected = this->pEditor->SelectedText();
 	const bool bFound = sSelected && ((this->pSettings->uFlags & FIND_CASE) ? this->pSettings->Find.Is(sSelected)
 		: this->pSettings->Find.IsSameName(sSelected));
 	free(sSelected);

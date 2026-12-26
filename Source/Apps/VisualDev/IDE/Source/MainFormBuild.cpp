@@ -57,7 +57,7 @@ bool MainForm::Build(const char *sOption, AFTERBUILD eAfter)
 	this->eAfterBuild = eAfter;
 	for(uint uDocument = 0; uDocument < this->Documents.Count(); uDocument++)
 	{
-		this->Documents[uDocument]->Editor.ClearMarks(TEXTMARK_ERROR | TEXTMARK_WARNING);
+		this->Documents[uDocument]->Editor.ClearMarks(LINEMARK_ERROR | LINEMARK_WARNING);
 	}
 
 	this->pBuild = new PipedProcess();
@@ -363,7 +363,7 @@ void MainForm::OnStop(Component *pSender)
 
 void MainForm::MarkErrors(Document *pDocument)
 {
-	pDocument->Editor.ClearMarks(TEXTMARK_ERROR | TEXTMARK_WARNING);
+	pDocument->Editor.ClearMarks(LINEMARK_ERROR | LINEMARK_WARNING);
 	if(!this->Work.IsOpen() || pDocument->Path().IsEmpty())
 	{
 		return;
@@ -372,9 +372,9 @@ void MainForm::MarkErrors(Document *pDocument)
 	{
 		OUTPUTPLACE Place;
 		if(OutputPane::FindPlace(this->Output.Line(OUTPUT_BUILD, iLine), &Place) && (Place.bError || Place.bWarning)
-			&& Place.iLine <= pDocument->Editor.Document()->LineCount() && this->Work.FullPath(Place.Path).IsSameName(pDocument->Path().Text()))
+			&& Place.iLine <= pDocument->Editor.LineCount() && this->Work.FullPath(Place.Path).IsSameName(pDocument->Path().Text()))
 		{
-			pDocument->Editor.SetMark(Place.iLine - 1, pDocument->Editor.Mark(Place.iLine - 1) | (Place.bError ? TEXTMARK_ERROR : TEXTMARK_WARNING));
+			pDocument->Editor.SetMark(Place.iLine - 1, pDocument->Editor.Mark(Place.iLine - 1) | (Place.bError ? LINEMARK_ERROR : LINEMARK_WARNING));
 		}
 	}
 }
@@ -416,7 +416,7 @@ void MainForm::OnPreviousError(Component *pSender)
 void MainForm::OnOutputLine(Component *pSender)
 {
 	const OUTPUTTAB eTab = this->Output.Current();
-	const int iLine = this->Output.View(eTab)->CursorPosition().iLine;
+	const int iLine = this->Output.View(eTab)->CursorLine();
 	OUTPUTPLACE Place;
 	if(OutputPane::FindPlace(this->Output.Line(eTab, iLine), &Place))
 	{

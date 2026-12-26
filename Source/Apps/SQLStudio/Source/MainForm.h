@@ -8,8 +8,8 @@
 */
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#include "../../../Common/Scintilla/ScintillaEditor.h"
 #include "Database.h"
-#include "SQLHighlighter.h"
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -88,11 +88,6 @@ private:
 	void OnResultTab(Component *pSender);
 	void OnOpenScript(Component *pSender);
 	void OnSaveScript(Component *pSender);
-	void OnEditorMenu(Component *pSender);
-	void OnCut(Component *pSender);
-	void OnCopy(Component *pSender);
-	void OnPaste(Component *pSender);
-	void OnSelectAll(Component *pSender);
 
 	//The menu of both grids.
 	DataGrid *ActiveGrid(void);
@@ -112,7 +107,7 @@ private:
 	int iSort;						//-1 for none.
 	bool bSortDown;
 	bool bBrowseLater;				//The page is not up to date.
-	TEXTPOS ScriptStart;			//Where the statements that were executed start in the editor.
+	long iScriptStart;				//Where the statements that were executed start in the editor, -1 if they are not in one piece.
 
 	int iTreeWidth;
 	int iEditorHeight;
@@ -151,12 +146,7 @@ private:
 	Label RowsLabel;
 
 	Panel QueryPage;
-	SQLHighlighter SQLColors;
-	SyntaxEditor Editor;
-	ContextMenu EditorMenu;
-	MenuItem *pCutItem;
-	MenuItem *pCopyItem;
-	MenuItem *pPasteItem;
+	ScintillaEditor Editor;
 	Splitter QueryBar;
 	TabStrip ResultTabs;
 	DataGrid Results;

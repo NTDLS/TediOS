@@ -121,7 +121,7 @@ void MainForm::SaveTabs(void)
 		if(!pDocument->Path().IsEmpty())
 		{
 			char sLine[24];
-			snprintf(sLine, sizeof(sLine), "%s%d ", (pDocument == this->Current()) ? "*" : "", pDocument->Editor.CursorPosition().iLine + 1);
+			snprintf(sLine, sizeof(sLine), "%s%d ", (pDocument == this->Current()) ? "*" : "", pDocument->Editor.CursorLine() + 1);
 			Text += String(sLine) + this->Work.RelativePath(pDocument->Path()) + "\r\n";
 		}
 	}
@@ -188,7 +188,7 @@ void MainForm::LoadTabs(void)
 		Document *pDocument = (iSpace > 0) ? this->OpenDocument(this->Work.FullPath(sLine + iSpace + 1), true) : NULL;
 		if(pDocument)
 		{
-			pDocument->Editor.GoToLine(atoi(sLine));
+			pDocument->Editor.GoToLine(atoi(sLine) - 1);
 			pCurrent = bCurrent ? pDocument : pCurrent;
 		}
 	}

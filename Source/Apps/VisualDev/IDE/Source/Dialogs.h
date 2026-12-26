@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Forms/Forms.h"
+#include "../../../../Common/Scintilla/ScintillaEditor.h"
 #include "../../Project/Project.h"
 #include "ValueList.h"
 
@@ -114,7 +115,7 @@ typedef struct _tag_Find_Settings {
 class FindDialog : public DialogForm {
 public:
 	//pEditor: where Replace works, NULL for the others. They only change the settings, after DIALOG_OK the form does the work.
-	FindDialog(FINDMODE eMode, FINDSETTINGS *pSettings, TextEditor *pEditor);
+	FindDialog(FINDMODE eMode, FINDSETTINGS *pSettings, ScintillaEditor *pEditor);
 
 private:
 	bool Take(void);					//From the controls. False if there is nothing to look for.
@@ -125,7 +126,7 @@ private:
 
 	FINDMODE eMode;
 	FINDSETTINGS *pSettings;
-	TextEditor *pEditor;
+	ScintillaEditor *pEditor;
 	Label FindLabel;
 	TextBox FindBox;
 	Label ReplaceLabel;

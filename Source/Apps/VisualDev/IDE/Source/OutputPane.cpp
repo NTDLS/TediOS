@@ -12,6 +12,7 @@
 #include "../../../../Common/Application/API.h"
 
 #include "OutputPane.h"
+#include "CodeEditor.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -19,9 +20,77 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The styles of the lines.
+enum LINESTYLE {
+	LINESTYLE_TEXT = 0,
+	LINESTYLE_ERROR,
+	LINESTYLE_WARNING,
+	LINESTYLE_TITLE
+};
+
+static bool Has(const char *sText, const char *sFind)
+{
+	const uint uFind = strlen(sFind);
+	for(; *sText; sText++)
+	{
+		if(strncmp(sText, sFind, uFind) == 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+OutputView::OutputView(void)
+{
+	this->bColors = false;
+	this->Send(SCI_SETUNDOCOLLECTION, false);
+	this->SetReadOnly(true);
+	this->SetStyleColors(LINESTYLE_ERROR, COLOR_ERROR);
+	this->SetStyleColors(LINESTYLE_WARNING, COLOR_SYNTAX_NAME);
+	this->SetStyleColors(LINESTYLE_TITLE, COLOR_SYNTAX_KEYWORD);
+}
+
+void OutputView::ClearText(void)
+{
+	this->SetReadOnly(false);
+	this->Send(SCI_CLEARALL);
+	this->Send(SCI_SETSCROLLWIDTH, 1);
+	this->SetReadOnly(true);
+}
+
+void OutputView::Append(const char *sText)
+{
+	this->SetReadOnly(false);
+	if(this->LineCount() > MAX_LINES)
+	{
+		this->Send(SCI_DELETERANGE, 0, this->Send(SCI_POSITIONFROMLINE, this->LineCount() / 2));
+	}
+	const int iFirst = this->LineCount() - 1; //It can go on with a line that has no end yet.
+	this->Send(SCI_APPENDTEXT, strlen(sText), sText);
+	this->SetReadOnly(true);
+	if(this->bColors)
+	{
+		this->ColorLines(iFirst);
+	}
+	this->Select(this->Length(), this->Length());
+}
+
+void OutputView::ColorLines(int iFirst)
+{
+	this->Send(SCI_STARTSTYLING, this->Send(SCI_POSITIONFROMLINE, iFirst));
+	for(int iLine = iFirst; iLine < this->LineCount(); iLine++)
+	{
+		const String Line = CodeEditor::LineText(this, iLine);
+		const LINESTYLE eStyle = (Has(Line.Text(), "error: ") || Has(Line.Text(), "undefined reference to")) ? LINESTYLE_ERROR
+			: Has(Line.Text(), "warning: ") ? LINESTYLE_WARNING : (strncmp(Line.Text(), "----", 4) == 0) ? LINESTYLE_TITLE : LINESTYLE_TEXT;
+		this->Send(SCI_SETSTYLING, this->Send(SCI_LINELENGTH, iLine), eStyle);
+	}
+}
+
 void OutputView::OnDoubleClick(void)
 {
-	SyntaxEditor::OnDoubleClick();
+	ScintillaEditor::OnDoubleClick();
 	this->LineActivated.Raise(this);
 }
 
@@ -32,7 +101,7 @@ bool OutputView::OnKeyDown(const KEYPRESS *pKey)
 		this->LineActivated.Raise(this);
 		return true;
 	}
-	return SyntaxEditor::OnKeyDown(pKey);
+	return ScintillaEditor::OnKeyDown(pKey);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -45,12 +114,11 @@ OutputPane::OutputPane(void)
 	for(int iTab = 0; iTab < OUTPUT_COUNT; iTab++)
 	{
 		(void)this->Tabs.Add(gNames[iTab]);
-		this->Views[iTab].SetReadOnly(true);
 		this->Views[iTab].SetVisible(iTab == 0);
 		this->Views[iTab].LineActivated.Add(this, &OutputPane::OnActivated);
 		this->Add(&this->Views[iTab]);
 	}
-	this->Views[OUTPUT_BUILD].SetHighlighter(&this->Colors);
+	this->Views[OUTPUT_BUILD].SetColors(true);
 	this->Tabs.SelectedIndexChanged.Add(this, &OutputPane::OnTab);
 }
 
@@ -77,51 +145,15 @@ void OutputPane::Show(OUTPUTTAB eTab)
 	this->Tabs.SetSelectedIndex(eTab);
 }
 
-void OutputPane::ClearText(OUTPUTTAB eTab)
-{
-	(void)this->Views[eTab].LoadText("", 0);
-}
-
-void OutputPane::Append(OUTPUTTAB eTab, const char *sText)
-{
-	OutputView *pView = &this->Views[eTab];
-	TextDocument *pDoc = pView->Document();
-	TEXTPOS End;
-	End.iLine = pDoc->LineCount() - 1;
-	End.iColumn = pDoc->LineLength(End.iLine);
-	if(End.iLine > MAX_LINES)
-	{
-		TEXTPOS Middle;
-		Middle.iLine = End.iLine / 2;
-		Middle.iColumn = 0;
-		int iLength;
-		char *sRest = pDoc->GetText(Middle, End, &iLength);
-		if(sRest)
-		{
-			(void)pView->LoadText(sRest, iLength);
-			free(sRest);
-			End.iLine = pDoc->LineCount() - 1;
-		}
-	}
-	pView->Select(End, End);
-	pView->InsertText(sText);
-}
-
 String OutputPane::Line(OUTPUTTAB eTab, int iLine)
 {
-	TextDocument *pDoc = this->Views[eTab].Document();
-	return (iLine >= 0 && iLine < pDoc->LineCount()) ? String(pDoc->LineText(iLine), pDoc->LineLength(iLine)) : String();
+	return (iLine >= 0 && iLine < this->LineCount(eTab)) ? CodeEditor::LineText(&this->Views[eTab], iLine) : String();
 }
 
 void OutputPane::SelectLine(OUTPUTTAB eTab, int iLine)
 {
 	OutputView *pView = &this->Views[eTab];
-	TEXTPOS Start;
-	Start.iLine = iLine;
-	Start.iColumn = 0;
-	TEXTPOS End = Start;
-	End.iColumn = pView->Document()->LineLength(iLine);
-	pView->Select(End, Start); //The cursor at the start, so that the start can be seen.
+	pView->Select(pView->Send(SCI_GETLINEENDPOSITION, iLine), pView->Send(SCI_POSITIONFROMLINE, iLine)); //The cursor at the start, so that the start can be seen.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -137,19 +169,6 @@ static bool ReadNumber(const char **psText, int *pOut)
 	const bool bAny = sText != *psText;
 	*psText = sText;
 	return bAny;
-}
-
-static bool Has(const char *sText, const char *sFind)
-{
-	const uint uFind = strlen(sFind);
-	for(; *sText; sText++)
-	{
-		if(strncmp(sText, sFind, uFind) == 0)
-		{
-			return true;
-		}
-	}
-	return false;
 }
 
 //gcc says "In file included from Main.cpp:3," and the linker "C:\Apps\Ld.bxe: Main.cpp:12: undefined ...". So the place can be the first or the

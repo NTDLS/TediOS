@@ -27,6 +27,7 @@ namespace ApplicationBuilder
     ///     user-sources Application       Compiled once, and linked into each application that uses it, like the start of a C application.
     /// And for a library that needs that one:
     ///     uses Newlib
+    ///     constructors                   It can have global objects with a constructor, and calls those itself. In all others nothing would.
     /// An empty line and a line that starts with # are nothing.
     /// </summary>
     internal sealed class SourcesFile
@@ -68,6 +69,9 @@ namespace ApplicationBuilder
         public List<CopiedDirectory> CopiedDirectories { get; } = [];
 
         public bool IsSeparate { get; private set; }
+
+        /// <summary>The library calls the constructors of its global objects.</summary>
+        public bool HasConstructors { get; private set; }
 
         /// <summary>From Source\Common.</summary>
         public List<string> UserIncludeDirectories { get; } = [];
@@ -119,6 +123,11 @@ namespace ApplicationBuilder
                 if (line == "separate")
                 {
                     IsSeparate = true;
+                    continue;
+                }
+                if (line == "constructors")
+                {
+                    HasConstructors = true;
                     continue;
                 }
                 if (line == "archive")

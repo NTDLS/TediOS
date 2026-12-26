@@ -25,14 +25,6 @@
 
 #define TEXTEDITOR_TAB_SIZE		4
 
-//For SetMark(), at the left of a line.
-#define TEXTMARK_BOOKMARK		0x0001	//Blue.
-#define TEXTMARK_ERROR			0x0002	//Red.
-#define TEXTMARK_WARNING		0x0004	//Yellow.
-#define TEXTMARK_BREAKPOINT		0x0008	//A red circle.
-#define TEXTMARK_CURRENT		0x0010	//A yellow arrow, and the line has a color too: where a debugger has stopped.
-#define TEXTMARK_CALLER			0x0020	//The same in green: a call that has not returned.
-
 class TextEditor : public Control, public EditTarget {
 public:
 	TextEditor(void);
@@ -51,7 +43,6 @@ public:
 	virtual void SelectAll(void);
 	char *SelectedText(int *pLength);					//With a zero at the end. Free it with free(). NULL without a selection or memory.
 	void GoToLine(int iLine);	//From 1, in the middle of the view.
-	bool IsLineVisible(int iLine) { return iLine > this->iTopLine && iLine <= this->iTopLine + this->iRows; }	//From 1.
 
 	bool CanUndo(void) { return this->Doc.CanUndo(); }
 	bool CanRedo(void) { return this->Doc.CanRedo(); }
@@ -78,13 +69,6 @@ public:
 	bool Overwrite(void) { return this->bOverwrite; }
 	void SetLineNumbers(bool bShow);
 	bool LineNumbers(void) { return this->bLineNumbers; }
-	//Marks at the left of the lines, like bookmarks and errors: TEXTMARK_*, several can be added together. They move with their lines.
-	void SetMarks(bool bShow);
-	void SetMark(int iLine, uint uMark);		//From 0.
-	int ClickedLine(void) { return this->iClickedLine; }	//During MarkClicked.
-	EventHandler MarkClicked;	//A click at the left of a line, where the marks are. Without a handler it is one into the line.
-	uint Mark(int iLine) { return this->Doc.LineMark(iLine); }
-	void ClearMarks(uint uMarks);				//These, of all lines.
 	//One of System\Fonts. False if its characters do not all have the same width. NULL, as at first, is the font of the user if that one has
 	//	a fixed width, or else the one of the BIOS: see Painter::FixedFont().
 	bool SetFont(const Font *pFont);
@@ -106,14 +90,6 @@ protected:
 	virtual void OnFontChanged(void);
 	virtual void OnGotFocus(void);
 	virtual void OnLostFocus(void);
-
-	//Draws a part of a line that is not selected, see SyntaxEditor. pText is what can be seen of it, with spaces for the tabs, and
-	//	iScreenColumn is where that starts in the line, with the tabs.
-	virtual void PaintText(Painter *pPainter, int iX, int iY, const char *pText, int iLength, int iLine, int iScreenColumn);
-	//The start of the line that Enter makes. sText has *pLength characters, at first the indentation of the line before. For an editor of code.
-	virtual void IndentLine(char *sText, int *pLength, int iSize) { }
-	int CharWidth(void) { return this->iCharWidth; }
-	const Font *DrawFont(void) { return this->pDrawFont; }	//The one that the text has, NULL for the font of the BIOS.
 
 private:
 	void Layout(void);
@@ -166,8 +142,6 @@ private:
 	bool bReadOnly;
 	bool bOverwrite;
 	bool bLineNumbers;
-	bool bMarks;
-	int iClickedLine;
 	bool bDragging;
 	EditMenu *pEditMenu;	//Made when it is needed.
 };

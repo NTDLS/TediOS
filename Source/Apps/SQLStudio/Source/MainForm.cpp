@@ -47,7 +47,7 @@ MainForm::MainForm(void)
 	this->iSort = -1;
 	this->bSortDown = false;
 	this->bBrowseLater = false;
-	this->ScriptStart.iLine = this->ScriptStart.iColumn = 0;
+	this->iScriptStart = 0;
 	this->iTreeWidth = 210;
 	this->iEditorHeight = 170;
 
@@ -105,13 +105,6 @@ void MainForm::AddMenus(void)
 	this->pSelectStatementItem = this->TreeMenu.Add("&Add SELECT to the query", this, &MainForm::OnSelectStatement);
 	this->pShowStatementItem = this->TreeMenu.Add("&Show CREATE statement", this, &MainForm::OnShowStatement);
 
-	this->EditorMenu.Opening.Add(this, &MainForm::OnEditorMenu);
-	this->pCutItem = this->EditorMenu.Add("Cu&t", this, &MainForm::OnCut);
-	this->pCopyItem = this->EditorMenu.Add("&Copy", this, &MainForm::OnCopy);
-	this->pPasteItem = this->EditorMenu.Add("&Paste", this, &MainForm::OnPaste);
-	this->EditorMenu.AddSeparator();
-	this->EditorMenu.Add("Select &all", this, &MainForm::OnSelectAll);
-
 	this->GridMenu.Opening.Add(this, &MainForm::OnGridMenu);
 	this->pShowValueItem = this->GridMenu.Add("&Show value", this, &MainForm::OnShowValue);
 	this->pCopyValueItem = this->GridMenu.Add("&Copy value", this, &MainForm::OnCopyValue);
@@ -168,8 +161,7 @@ void MainForm::AddControls(void)
 
 	this->Add(&this->QueryPage);
 	this->Editor.SetLineNumbers(true);
-	this->Editor.SetHighlighter(&this->SQLColors);
-	this->Editor.SetContextMenu(&this->EditorMenu);
+	this->Editor.SetLanguage("sql");
 	this->QueryPage.Add(&this->Editor);
 	this->QueryBar.Moved.Add(this, &MainForm::OnQueryBar);
 	this->QueryPage.Add(&this->QueryBar);
@@ -761,7 +753,7 @@ void MainForm::OnSelectStatement(Component *pSender)
 		return;
 	}
 	const char *sSchema = this->Data.Objects()->CellText(iObject, OBJECT_SCHEMA);
-	char *sText = sqlite3_mprintf("%sSELECT * FROM %s\"%w\" LIMIT 100;", (this->Editor.CursorPosition().iColumn > 0) ? "\n" : "",
+	char *sText = sqlite3_mprintf("%sSELECT * FROM %s\"%w\" LIMIT 100;", (this->Editor.CursorColumn() > 0) ? "\n" : "",
 		(strcmp(sSchema, "temp") == 0) ? "temp." : "", this->Data.Objects()->CellText(iObject, OBJECT_NAME));
 	this->Tabs.SetSelectedIndex(TAB_QUERY);
 	if(sText)
@@ -778,7 +770,7 @@ void MainForm::OnShowStatement(Component *pSender)
 	if(iObject >= 0 && !this->Data.Busy())
 	{
 		ResultSet *pObjects = this->Data.Objects();
-		ValueForm::Show(this, pObjects->CellText(iObject, OBJECT_NAME), pObjects->CellText(iObject, OBJECT_SQL), &this->SQLColors);
+		ValueForm::Show(this, pObjects->CellText(iObject, OBJECT_NAME), pObjects->CellText(iObject, OBJECT_SQL), "sql");
 	}
 }
 
@@ -888,21 +880,10 @@ void MainForm::OnRun(Component *pSender)
 	{
 		return;
 	}
-	int iLength = 0;
-	char *sSql = NULL;
-	this->ScriptStart.iLine = this->ScriptStart.iColumn = 0;
-	if(this->Editor.HasSelection())
-	{
-		this->ScriptStart = this->Editor.SelectionStart();
-		sSql = this->Editor.SelectedText(&iLength);
-	}
-	else{
-		TextDocument *pDoc = this->Editor.Document();
-		TEXTPOS End;
-		End.iLine = pDoc->LineCount() - 1;
-		End.iColumn = pDoc->LineLength(End.iLine);
-		sSql = pDoc->GetText(this->ScriptStart, End, &iLength);
-	}
+	const bool bSelection = this->Editor.HasSelection();
+	const long iStart = bSelection ? this->Editor.Send(SCI_GETSELECTIONSTART) : 0;
+	char *sSql = bSelection ? this->Editor.SelectedText() : this->Editor.Text();
+	this->iScriptStart = this->Editor.Send(SCI_SELECTIONISRECTANGLE) ? -1 : iStart;
 	if(!sSql)
 	{
 		this->ShowError("There is not enough memory.");
@@ -914,7 +895,7 @@ void MainForm::OnRun(Component *pSender)
 	this->OnResultTab(this);
 	this->Messages.LoadText("", 0);
 	this->Status.SetText("");
-	if(this->Data.StartScript(sSql, this->ScriptStart.iLine + 1))
+	if(this->Data.StartScript(sSql, (int)this->Editor.Send(SCI_LINEFROMPOSITION, iStart) + 1))
 	{
 		this->WaitForJob();
 	}
@@ -962,22 +943,13 @@ void MainForm::ShowResults(void)
 //Puts the cursor of the editor where the error is.
 void MainForm::ShowErrorPlace(void)
 {
-	int iOffset = this->Data.ErrorOffset();
-	TextDocument *pDoc = this->Editor.Document();
-	TEXTPOS Start = this->ScriptStart;
-	if(iOffset < 0)
+	const int iOffset = this->Data.ErrorOffset();
+	if(iOffset < 0 || this->iScriptStart < 0)
 	{
 		return;
 	}
-	while(Start.iLine < pDoc->LineCount() - 1 && iOffset > pDoc->LineLength(Start.iLine) - Start.iColumn)
-	{
-		iOffset -= pDoc->LineLength(Start.iLine) - Start.iColumn + 1;
-		Start.iLine++;
-		Start.iColumn = 0;
-	}
-	Start.iColumn += iOffset;
-	Start = pDoc->Clamp(Start); //The text can be another one by now.
-	this->Editor.Select(Start, Start); //Nothing is selected, so F5 still executes everything.
+	const long iPlace = this->iScriptStart + iOffset;	//After the end is the end: the text can be another one by now.
+	this->Editor.Select(iPlace, iPlace);				//Nothing is selected, so F5 still executes everything.
 	this->Editor.Focus();
 }
 
@@ -996,7 +968,7 @@ void MainForm::OnResultTab(Component *pSender)
 bool MainForm::LoadScript(const char *sPath)
 {
 	char sWhy[TEXTFILE_WHY_SIZE];
-	if(!TextFile::Load(&this->Editor, sPath, MAX_SCRIPT_SIZE, sWhy))
+	if(!this->Editor.LoadFile(sPath, MAX_SCRIPT_SIZE, sWhy))
 	{
 		this->ShowError(sWhy);
 		return false;
@@ -1007,7 +979,7 @@ bool MainForm::LoadScript(const char *sPath)
 bool MainForm::SaveScript(const char *sPath)
 {
 	char sWhy[TEXTFILE_WHY_SIZE];
-	if(!TextFile::Save(&this->Editor, sPath, sWhy))
+	if(!this->Editor.SaveFile(sPath, sWhy))
 	{
 		this->ShowError(sWhy);
 		return false;
@@ -1039,33 +1011,6 @@ void MainForm::OnSaveScript(Component *pSender)
 	{
 		this->SaveScript(Dialog.FileName());
 	}
-}
-
-void MainForm::OnEditorMenu(Component *pSender)
-{
-	this->pCutItem->SetEnabled(this->Editor.HasSelection());
-	this->pCopyItem->SetEnabled(this->Editor.HasSelection());
-	this->pPasteItem->SetEnabled(Clipboard::HasText());
-}
-
-void MainForm::OnCut(Component *pSender)
-{
-	this->Editor.Cut();
-}
-
-void MainForm::OnCopy(Component *pSender)
-{
-	this->Editor.Copy();
-}
-
-void MainForm::OnPaste(Component *pSender)
-{
-	this->Editor.Paste();
-}
-
-void MainForm::OnSelectAll(Component *pSender)
-{
-	this->Editor.SelectAll();
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

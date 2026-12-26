@@ -21,7 +21,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define PLACE_MARKS		(TEXTMARK_CURRENT | TEXTMARK_CALLER)
+#define PLACE_MARKS		(LINEMARK_CURRENT | LINEMARK_CALLER)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Starting and stopping.
@@ -41,7 +41,7 @@ void MainForm::Debug(AFTERBUILD eStart, DEBUGOPERATION eOperation)
 	if(eStart == AFTER_CURSOR)
 	{
 		Document *pDocument = this->Current();
-		if(!pDocument || !this->Target.RunTo(pDocument->Path().Text(), pDocument->Editor.CursorPosition().iLine + 1))
+		if(!pDocument || !this->Target.RunTo(pDocument->Path().Text(), pDocument->Editor.CursorLine() + 1))
 		{
 			this->ShowMessage("There is no code at the cursor.");
 			return;
@@ -68,7 +68,7 @@ bool MainForm::PrepareDebugger(const String &Path, AFTERBUILD eStart)
 	}
 	if(eStart == AFTER_CURSOR && this->Current())
 	{
-		(void)this->Target.RunTo(this->Current()->Path().Text(), this->Current()->Editor.CursorPosition().iLine + 1);
+		(void)this->Target.RunTo(this->Current()->Path().Text(), this->Current()->Editor.CursorLine() + 1);
 	}
 	if(this->Work.eOptimize != OPTIMIZE_NONE)
 	{
@@ -195,17 +195,14 @@ void MainForm::ShowPlace(void)
 	if(pDocument)
 	{
 		const int iLine = pFrame->uLine - 1;
-		if(pDocument->Editor.IsLineVisible(pFrame->uLine))
+		if(pDocument->Editor.IsLineVisible(iLine))
 		{
-			TEXTPOS Place;
-			Place.iLine = iLine;
-			Place.iColumn = 0;
-			pDocument->Editor.Select(Place, Place); //The text does not jump at each step.
+			pDocument->Editor.Send(SCI_GOTOLINE, iLine); //The text does not jump at each step.
 		}
 		else{
-			pDocument->Editor.GoToLine(pFrame->uLine);
+			pDocument->Editor.GoToLine(iLine);
 		}
-		pDocument->Editor.SetMark(iLine, pDocument->Editor.Mark(iLine) | (this->Values.FrameIndex() ? TEXTMARK_CALLER : TEXTMARK_CURRENT));
+		pDocument->Editor.SetMark(iLine, pDocument->Editor.Mark(iLine) | (this->Values.FrameIndex() ? LINEMARK_CALLER : LINEMARK_CURRENT));
 	}
 }
 
@@ -226,12 +223,9 @@ void MainForm::ReadBreakpoints(Document *pDocument)
 		return;
 	}
 	List<uint> Lines;
-	for(int iLine = 0; iLine < pDocument->Editor.Document()->LineCount(); iLine++)
+	for(int iLine = pDocument->Editor.FindMark(0, LINEMARK_BREAKPOINT); iLine >= 0; iLine = pDocument->Editor.FindMark(iLine + 1, LINEMARK_BREAKPOINT))
 	{
-		if(pDocument->Editor.Mark(iLine) & TEXTMARK_BREAKPOINT)
-		{
-			Lines.Add((uint)iLine + 1);
-		}
+		Lines.Add((uint)iLine + 1);
 	}
 	this->Target.SetBreakpoints(pDocument->Path().Text(), Lines);
 }
@@ -239,13 +233,13 @@ void MainForm::ReadBreakpoints(Document *pDocument)
 //And back.
 void MainForm::ShowBreakpoints(Document *pDocument)
 {
-	pDocument->Editor.ClearMarks(TEXTMARK_BREAKPOINT);
+	pDocument->Editor.ClearMarks(LINEMARK_BREAKPOINT);
 	for(uint uBreakpoint = 0; uBreakpoint < this->Target.BreakpointCount(); uBreakpoint++)
 	{
 		const BREAKPOINT &Breakpoint = this->Target.BreakpointAt(uBreakpoint);
 		if(Breakpoint.Path.IsSameName(pDocument->Path().Text()))
 		{
-			pDocument->Editor.SetMark(Breakpoint.uLine - 1, pDocument->Editor.Mark(Breakpoint.uLine - 1) | TEXTMARK_BREAKPOINT);
+			pDocument->Editor.SetMark(Breakpoint.uLine - 1, pDocument->Editor.Mark(Breakpoint.uLine - 1) | LINEMARK_BREAKPOINT);
 		}
 	}
 }
@@ -274,7 +268,7 @@ void MainForm::ToggleBreakpoint(int iLine)
 		this->ShowMessage("Save the file first: a breakpoint needs its name.");
 		return;
 	}
-	pDocument->Editor.SetMark(iLine, pDocument->Editor.Mark(iLine) ^ TEXTMARK_BREAKPOINT);
+	pDocument->Editor.SetMark(iLine, pDocument->Editor.Mark(iLine) ^ LINEMARK_BREAKPOINT);
 	this->ReadBreakpoints(pDocument);
 	if(this->Target.HaveLinesMoved())
 	{
@@ -286,7 +280,7 @@ void MainForm::OnBreakpoint(Component *pSender)
 {
 	if(this->Current())
 	{
-		this->ToggleBreakpoint(this->Current()->Editor.CursorPosition().iLine);
+		this->ToggleBreakpoint(this->Current()->Editor.CursorLine());
 	}
 }
 
@@ -304,7 +298,7 @@ void MainForm::OnClearBreakpoints(Component *pSender)
 	this->Target.RemoveBreakpoints();
 	for(uint uDocument = 0; uDocument < this->Documents.Count(); uDocument++)
 	{
-		this->Documents[uDocument]->Editor.ClearMarks(TEXTMARK_BREAKPOINT);
+		this->Documents[uDocument]->Editor.ClearMarks(LINEMARK_BREAKPOINT);
 	}
 }
 

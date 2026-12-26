@@ -25,7 +25,6 @@ typedef struct _tag_Text_Line {
 	char *pText;	//Not ended by a null.
 	int iLength;
 	int iCapacity;
-	uint uMark;		//Anything, for the control. It stays with the line when others are added or deleted.
 } TEXTLINE;
 
 typedef struct _tag_Undo_Step {
@@ -62,14 +61,9 @@ public:
 	bool SetText(const char *pText, int iLength);
 	bool UsesCRLF(void) { return this->bCRLF; }	//The line breaks of the text that was loaded, to save it the same way.
 
-	//The first line that was changed since the last call, or a line after the end when nothing was. For a control that remembers something about each line, like SyntaxEditor.
-	int TakeFirstChanged(void);
-
 	int LineCount(void) { return this->iLineCount; }
 	const char *LineText(int iLine) { return this->pLines[iLine].pText; }
 	int LineLength(int iLine) { return this->pLines[iLine].iLength; }
-	uint LineMark(int iLine) { return this->pLines[iLine].uMark; }
-	void SetLineMark(int iLine, uint uMark) { this->pLines[iLine].uMark = uMark; }
 	static bool IsWordChar(char cChar);			//A letter, a digit or _.
 
 	//Makes the position valid: inside the document, and inside its line.
@@ -104,7 +98,6 @@ private:
 	void RawDelete(TEXTPOS Start, TEXTPOS End);
 
 	bool Matches(int iLine, int iColumn, const char *sText, int iLength, uint uFlags);
-	void LineChanged(int iLine) { this->iFirstChanged = (iLine < this->iFirstChanged) ? iLine : this->iFirstChanged; }
 	bool Reserve(TEXTLINE *pLine, int iCapacity);
 	bool InsertLines(int iAt, int iCount);	//Empty lines.
 	void FreeLines(void);
@@ -117,7 +110,6 @@ private:
 	int iLineCount;
 	int iLineCapacity;
 	bool bCRLF;
-	int iFirstChanged;
 
 	UNDOSTEP *pUndo;
 	int iUndoCount;

@@ -70,7 +70,7 @@ private:
 
 	//MainFormDocuments.cpp
 	Document *Current(void);				//NULL without one.
-	TextEditor *FocusedEditor(void);		//That of the output, or of the current document.
+	ScintillaEditor *FocusedEditor(void);		//That of the output, or of the current document.
 	EditTarget *FocusedTarget(void);		//The same, or the box in which a value is typed.
 	Document *AddDocument(void);			//A new tab, selected.
 	Document *OpenDocument(const String &Path, bool bQuiet = false);	//Or selects its tab. NULL, after a message, if that is not possible.

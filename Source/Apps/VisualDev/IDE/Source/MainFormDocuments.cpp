@@ -25,11 +25,11 @@ Document *MainForm::Current(void)
 	return (iTab >= 0 && iTab < (int)this->Documents.Count()) ? this->Documents[iTab] : NULL;
 }
 
-TextEditor *MainForm::FocusedEditor(void)
+ScintillaEditor *MainForm::FocusedEditor(void)
 {
 	OutputView *pView = this->Output.View(this->Output.Current());
 	Document *pDocument = this->Current();
-	return pView->Focused() ? (TextEditor *)pView : pDocument ? (TextEditor *)&pDocument->Editor : NULL;
+	return pView->Focused() ? (ScintillaEditor *)pView : pDocument ? (ScintillaEditor *)&pDocument->Editor : NULL;
 }
 
 int MainForm::IndexOfPath(const String &Path)
@@ -140,15 +140,7 @@ void MainForm::OnCursor(Component *pSender)
 	char sPlace[64] = "";
 	if(pDocument)
 	{
-		const TEXTPOS Cursor = pDocument->Editor.CursorPosition();
-		//The column as it is displayed, with the tabs.
-		const char *pText = pDocument->Editor.Document()->LineText(Cursor.iLine);
-		int iColumn = 0;
-		for(int iByte = 0; iByte < Cursor.iColumn; iByte++)
-		{
-			iColumn += (pText[iByte] == '\t') ? TEXTEDITOR_TAB_SIZE - iColumn % TEXTEDITOR_TAB_SIZE : 1;
-		}
-		snprintf(sPlace, sizeof(sPlace), "Ln %d, Col %d", Cursor.iLine + 1, iColumn + 1);
+		snprintf(sPlace, sizeof(sPlace), "Ln %d, Col %d", pDocument->Editor.CursorLine() + 1, pDocument->Editor.CursorColumn() + 1);
 	}
 	this->Status.SetPanelText(this->iPlacePanel, sPlace);
 	this->Status.SetPanelText(this->iModePanel, !pDocument ? "" : pDocument->Editor.Overwrite() ? "OVR" : "INS");
@@ -395,6 +387,7 @@ void MainForm::CheckDisk(void)
 		return;
 	}
 	this->bBusy = true;
+	bool bRead = false;
 	for(uint uDocument = 0; uDocument < this->Documents.Count(); uDocument++)
 	{
 		Document *pDocument = this->Documents[uDocument];
@@ -413,9 +406,14 @@ void MainForm::CheckDisk(void)
 			}
 			this->MarkErrors(pDocument);
 			this->ShowBreakpoints(pDocument);
+			bRead = true;
 		}
 		pDocument->Remember();
 		this->ShowTabText(uDocument);
+	}
+	if(bRead && this->Target.State() == DEBUG_STOPPED)
+	{
+		this->ShowPlace(); //The arrow went with the text.
 	}
 	this->bBusy = false;
 }
@@ -430,7 +428,7 @@ EditTarget *MainForm::FocusedTarget(void)
 
 void MainForm::OnEditMenu(Component *pSender)
 {
-	TextEditor *pEditor = this->FocusedEditor();
+	ScintillaEditor *pEditor = this->FocusedEditor();
 	this->pUndoItem->SetEnabled(pEditor && !pEditor->ReadOnly() && pEditor->CanUndo());
 	this->pRedoItem->SetEnabled(pEditor && !pEditor->ReadOnly() && pEditor->CanRedo());
 	EditTarget *pTarget = this->FocusedTarget();
@@ -555,7 +553,7 @@ void MainForm::OnClearBookmarks(Component *pSender)
 {
 	if(this->Current())
 	{
-		this->Current()->Editor.ClearMarks(TEXTMARK_BOOKMARK);
+		this->Current()->Editor.ClearMarks(LINEMARK_BOOKMARK);
 	}
 }
 
@@ -567,14 +565,14 @@ void MainForm::OnGoToLine(Component *pSender)
 	{
 		return;
 	}
-	snprintf(sLine, sizeof(sLine), "%d", pDocument->Editor.CursorPosition().iLine + 1);
+	snprintf(sLine, sizeof(sLine), "%d", pDocument->Editor.CursorLine() + 1);
 	if(InputBox::Show(this, "Go to line", "Line:", sLine, sizeof(sLine)) && atoi(sLine) > 0)
 	{
-		pDocument->Editor.GoToLine(atoi(sLine));
+		pDocument->Editor.GoToLine(atoi(sLine) - 1);
 	}
 }
 
-//iColumn is from 1, 0 for the start of the line.
+//Both are from 1, or iColumn is 0 for the start of the line.
 void MainForm::GoTo(const String &Path, int iLine, int iColumn)
 {
 	Document *pDocument = this->OpenDocument(Path);
@@ -582,13 +580,7 @@ void MainForm::GoTo(const String &Path, int iLine, int iColumn)
 	{
 		return;
 	}
-	pDocument->Editor.GoToLine(iLine);
-	if(iColumn > 0)
-	{
-		TEXTPOS Place = pDocument->Editor.CursorPosition();
-		Place.iColumn = iColumn - 1;
-		pDocument->Editor.Select(Place, Place);
-	}
+	pDocument->Editor.GoToPlace(iLine - 1, (iColumn > 0) ? iColumn - 1 : 0);
 	(void)pDocument->Editor.Focus();
 }
 
