@@ -571,6 +571,9 @@ extern "C" void SysCall_Handler(struct regs *r)
 		case SYS_THREAD_GETID:
 			r->rax = Scheduler::Current()->uId;
 			break;
+		case SYS_THREAD_SETBASE:
+			r->rax = Scheduler::SetThreadBase(r->rsi);
+			break;
 		case SYS_THREAD_CPUCOUNT:
 			r->rax = Scheduler::CpuCount();
 			break;

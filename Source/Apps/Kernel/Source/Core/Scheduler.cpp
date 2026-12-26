@@ -261,6 +261,8 @@ static void EndWait(THREAD *pThread, uint uReason)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //The registers of the FPU and of SSE, which a thread keeps when another one runs.
 
+#define MSR_FS_BASE		0xC0000100u
+
 static byte *FpuArea(THREAD *pThread)
 {
 	return (byte *)(((uintptr_t)pThread->Fpu + 15) & ~(uintptr_t)15);
@@ -269,6 +271,25 @@ static byte *FpuArea(THREAD *pThread)
 const byte *Scheduler::FpuState(THREAD *pThread)
 {
 	return FpuArea(pThread);
+}
+
+static void WriteThreadBase(uintptr_t uBase)
+{
+	__asm__ __volatile__ ("wrmsr" : : "c" (MSR_FS_BASE), "a" ((uint)uBase), "d" ((uint)(uBase >> 32)));
+}
+
+//The processor does not accept every number, and crashes in the kernel instead of the process.
+bool Scheduler::SetThreadBase(uintptr_t uBase)
+{
+	if(uBase >= PROCESS_LIMIT_ADDRESS)
+	{
+		return false;
+	}
+	const uint uFlags = Irq_Save(); //A switch in between would write what it was before.
+	Scheduler::Current()->uThreadBase = uBase;
+	WriteThreadBase(uBase);
+	Irq_Restore(uFlags);
+	return true;
 }
 
 static void SaveFpu(THREAD *pThread)
@@ -356,6 +377,10 @@ static void Switch(void)
 		if(pNext->uCr3 != pCurrent->uCr3)
 		{
 			__asm__ __volatile__ ("movq %0, %%cr3" : : "r" (pNext->uCr3) : "memory");
+		}
+		if(pNext->uThreadBase != pCurrent->uThreadBase)
+		{
+			WriteThreadBase(pNext->uThreadBase);
 		}
 		if(pNext->uStackTop)
 		{

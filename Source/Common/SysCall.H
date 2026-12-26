@@ -242,6 +242,8 @@ enum SYSCALLNUMBER {
 								//	for another address: check again.
 	SYS_THREAD_WAKE,			//(const uint *pAddress), wakes every thread of this process that waits on the address.
 	SYS_THREAD_YIELD,			//(), gives the rest of the time slice to another thread that is ready.
+	SYS_THREAD_SETBASE,			//(void *pBase) -> bool. The address in the register FS while this thread runs, 0 at its start. Instructions with
+								//	"fs:" use it: that is where the variables of a thread are, see Threads.cpp.
 	SYS_THREAD_CPUCOUNT,		//() -> the number of CPUs that run threads, 1 or more. That many threads can run at once.
 	SYS_CPU_GETINFO,			//(SYSCPUINFO *pOut, uint uMaxCount) -> number of CPUs, also those that did not fit. Two calls tell
 								//	how busy each one was in between: what it was not idle.

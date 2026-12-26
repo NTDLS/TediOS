@@ -5,6 +5,7 @@ PHDRS
   private PT_LOAD FLAGS(6);              /* Read, write. */
   dynamic PT_DYNAMIC FLAGS(4);
   note PT_NOTE FLAGS(4);
+  tls PT_TLS FLAGS(4);
 }
 
 SECTIONS
@@ -34,6 +35,11 @@ SECTIONS
   /* Up to here, all processes share the same memory of a library. Each has its own copy of the rest, which starts on another page. It has the same
      place in its page as in the file, so that the file needs no gap. */
   . = ALIGN(4096) + (. & 4095);
+  /* The variables with thread_local. Each thread gets a copy, see API/Threads.cpp. Only an application can have them, not a library. */
+  .tdata : { HIDDEN(__tls_start = .); *(.tdata .tdata.* .gnu.linkonce.td.*) HIDDEN(__tls_data_end = .); } :private :tls
+  .tbss : { *(.tbss .tbss.* .gnu.linkonce.tb.*) *(.tcommon) } :private :tls
+  HIDDEN(__tls_size = SIZEOF(.tbss) ? ADDR(.tbss) + SIZEOF(.tbss) - ADDR(.tdata) : SIZEOF(.tdata));
+  HIDDEN(__tls_alignment = MAX(ALIGNOF(.tdata), ALIGNOF(.tbss)));
   .data : { *(.data .data.* .gnu.linkonce.d.*) } :private
   /* The constructors of global objects. Only applications with Newlib call them, see Newlib/Application/Start.cpp. In all others this must stay empty.
      Those with an init_priority are first, like std::cout. The compiler numbers .ctors the other way around, and SORT_BY_INIT_PRIORITY knows that. */

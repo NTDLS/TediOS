@@ -45,6 +45,9 @@ uint GetThreadId(void);
 //One pointer that each thread has for itself, NULL at the start. When the thread has ended, WaitThread() calls pFree with it, which can be NULL.
 void SetThreadData(void *pData, void (*pFree)(void *pData) = NULL);
 void *GetThreadData(void);
+//For the start of an application with thread_local variables, before anything uses them: how they start, and their size with those that start as zeros.
+//	Every thread gets a copy, this one at once. See link.ld.
+void SetThreadVariables(const void *pStart, uint uStartBytes, uint uBytes, uint uAlignment);
 void YieldThread(void); //Lets another thread run, if one is ready.
 uint GetCpuCount(void); //How many threads can run at once.
 uint GetCpuInfo(SYSCPUINFO *pOut, uint uMaxCount); //How long each CPU was idle. Returns their number, also those that did not fit.

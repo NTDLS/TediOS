@@ -120,6 +120,8 @@ typedef struct _tag_Thread {
 	ui64 uCpuMicroseconds;		//Microseconds it has run: slices are shorter than a millisecond, so whole milliseconds would lose most of it.
 	ui64 uRunStartMicroseconds;	//GetMicroseconds() when it started running this time.
 
+	uintptr_t uThreadBase;		//In the register FS while it runs, see SYS_THREAD_SETBASE. The kernel does not use FS.
+
 	bool bFpuUsed;				//Fpu holds its state, unless it runs and has used the FPU since.
 	byte Fpu[512 + 16];			//FXSAVE, at the first address in it that can be divided by 16.
 } THREAD;
@@ -196,6 +198,7 @@ namespace Scheduler {
 	void Unlock(MUTEX *pMutex);
 	void AbandonAll(void);		//Gives back every mutex that this thread has, however often it was taken. For a process that crashes in a system call.
 
+	bool SetThreadBase(uintptr_t uBase);	//Of the current thread. False if that can not be an address of a process.
 	const byte *FpuState(THREAD *pThread);	//As FXSAVE stores it, of a thread that does not run and has bFpuUsed.
 	void HandleFpuTrap(void);	//The "device not available" exception: an FPU or SSE instruction after a switch.
 
