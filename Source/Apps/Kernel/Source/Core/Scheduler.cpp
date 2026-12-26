@@ -281,7 +281,7 @@ static void WriteThreadBase(uintptr_t uBase)
 //The processor does not accept every number, and crashes in the kernel instead of the process.
 bool Scheduler::SetThreadBase(uintptr_t uBase)
 {
-	if(uBase >= PROCESS_LIMIT_ADDRESS)
+	if(uBase >= PROCESS_FORMS_LIMIT)
 	{
 		return false;
 	}
