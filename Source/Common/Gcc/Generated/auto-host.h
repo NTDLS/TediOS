@@ -2524,7 +2524,7 @@
 
 /* The size of `ino_t', as computed by sizeof. */
 #ifndef USED_FOR_TARGET
-#define SIZEOF_INO_T 2
+#define SIZEOF_INO_T 8
 #endif
 
 

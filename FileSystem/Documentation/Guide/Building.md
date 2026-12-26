@@ -137,7 +137,7 @@ The shell does not wait for an application that uses `Forms` when it is on the d
 (the file in `BUILD_LIST`), and they are built together.
 
 The objects are in the directory `Obj`, which can always be deleted. Next to each object is a list of the headers it was made from and the
-command that made it. It is compiled again when one of them has changed.
+command that made it. It is compiled again when one of them has changed, or when a new header takes the place of one because its directory is searched earlier.
 
 Every directory of `Source\Common` with sources is a library, and the build always makes all of them. Which library uses which comes from what
 their objects need and have, so they are linked in the right order. Two libraries that use each other are an error.

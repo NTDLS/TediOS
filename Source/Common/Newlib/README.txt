@@ -19,6 +19,7 @@ Ours:
   Include           newlib.h, which its configure would make, and headers that add to those of newlib. They come before them.
                     sys/_pthreadtypes.h, sys/features.h and sys/signal.h replace those of newlib: compare them when updating.
                     Some are for tcc, which newlib takes for a very old compiler: sys/cdefs.h, machine/_default_types.h, math.h.
+                    machine/_types.h makes ino_t larger.
   Platform.h        For the files below: the headers of newlib and of TediOS together.
   Files.cpp         open(), read(), write() and the others with a file number.
   Directories.cpp   stat(), rename(), opendir() and the others with a path.

@@ -16,7 +16,7 @@ What is where:
   Library.txt         The files and options, from the Makefiles.
 
 Changed in Generated: in auto-host.h, DEFAULT_USE_CXA_ATEXIT, which --enable-__cxa_atexit would set, HAVE_AS_TLS for thread_local with the register FS, and
-rlim_t, which Newlib has now. And the paths of the PC that made it are gone.
+rlim_t and the size of ino_t, which Newlib has now. And the paths of the PC that made it are gone.
 In LibStdCxx, config.h and c++config.h no longer say that there are links, openat() and the like: configure only looked at the headers of newlib.
 
 TediOS.patch has all changes in Original, and those that configure and make need: "patch -p1 < TediOS.patch" in the directory of GCC.

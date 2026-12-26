@@ -47,8 +47,8 @@ static Mutex gThreadsLock;
 static struct {					//See SetThreadVariables().
 	const void *pStart;
 	uint uStartBytes;
-	uint uBytes;
-	uint uAlignment;
+	uint uBytes;				//A multiple of their own alignment, as the linker counts back from the THREADBASE.
+	uint uAlignment;			//Of the THREADBASE.
 } gVariables = { NULL, 0, 0, 16 };
 static void *gFirstThreadData;	//Of the thread that the kernel started. Never freed: the process ends with it.
 
@@ -74,14 +74,10 @@ static uint ThreadBaseBytes(void)
 
 void SetThreadVariables(const void *pStart, uint uStartBytes, uint uBytes, uint uAlignment)
 {
-	if(uAlignment < 16)
-	{
-		uAlignment = 16; //The linker counts on that too.
-	}
 	gVariables.pStart = pStart;
 	gVariables.uStartBytes = uStartBytes;
 	gVariables.uBytes = (uBytes + uAlignment - 1) & ~(uAlignment - 1);
-	gVariables.uAlignment = uAlignment;
+	gVariables.uAlignment = (uAlignment < 16) ? 16 : uAlignment;
 	byte *pBlock = (byte *)malloc(ThreadBaseBytes()); //Never freed: the process ends with this thread.
 	if(pBlock)
 	{
@@ -116,7 +112,7 @@ bool CreateThread(THREADPROC pProc, void *pArgument, uint *pId, uint uStackSize)
 	pStart->pBase = CreateThreadBase(pBlock + uStackSize, pStart);
 
 	//The stack is at a multiple of 16 before a call, which then puts the return address on it.
-	uintptr_t *pStack = (uintptr_t *)((byte *)pStart->pBase - gVariables.uBytes);
+	uintptr_t *pStack = (uintptr_t *)((uintptr_t)((byte *)pStart->pBase - gVariables.uBytes) & ~(uintptr_t)15);
 	*--pStack = 0;				//The return address of ThreadEntry(), never used.
 
 	MutexGuard Guard(&gThreadsLock);

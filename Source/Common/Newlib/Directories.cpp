@@ -83,7 +83,7 @@ static ino_t GetNumber(const char *sFullPath)
 		const char c = (*sFullPath >= 'a' && *sFullPath <= 'z') ? *sFullPath - 'a' + 'A' : *sFullPath;
 		uHash = (uHash ^ (uchar)c) * 0x100000001B3ull;
 	}
-	const ino_t iNumber = (ino_t)(uHash ^ (uHash >> 32));
+	const ino_t iNumber = (ino_t)uHash;
 	return iNumber ? iNumber : 1;
 }
 

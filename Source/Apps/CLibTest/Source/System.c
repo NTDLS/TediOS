@@ -178,6 +178,8 @@ static void TestUnix(void)
 	CHECK(pread(iFile, sText, 5, iPage) == 5 && fstat(iFile, &Info) == 0 && Info.st_size == iPage + 5);
 	CHECK_TEXT(sText, "Cello");
 
+	CHECK(sizeof(Info.st_ino) == 8 && Info.st_ino > 0xFFFFFFFF);
+
 	struct statvfs Disk;
 	struct statvfs Same;
 	CHECK(statvfs(sPath, &Disk) == 0 && Disk.f_blocks > Disk.f_bfree && Disk.f_bfree > 0);

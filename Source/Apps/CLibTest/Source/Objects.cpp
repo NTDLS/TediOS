@@ -62,11 +62,14 @@ struct THREADTEST {
 	bool bGood;
 };
 
-//Each thread has an errno and a strtok() of its own, and all write lines to the same file.
+static __thread int giMine = 5; //Alone on purpose: with so few bytes, the linker does not round their size up.
+
+//Each thread has an errno, a strtok() and a giMine of its own, and all write lines to the same file.
 static int RunThread(void *pParameter)
 {
 	THREADTEST *pTest = (THREADTEST *)pParameter;
-	bool bGood = true;
+	bool bGood = giMine == 5;
+	giMine += pTest->iNumber;
 	errno = pTest->iNumber;
 	for(int iLine = 0; iLine < LINES; iLine++)
 	{
@@ -83,7 +86,7 @@ static int RunThread(void *pParameter)
 		bGood &= p != NULL;
 		free(p);
 	}
-	pTest->bGood = bGood && errno == pTest->iNumber;
+	pTest->bGood = bGood && errno == pTest->iNumber && giMine == 5 + pTest->iNumber;
 	return 0;
 }
 
@@ -116,7 +119,7 @@ void TestThreads(void)
 		CHECK(uIds[iThread] && WaitThread(uIds[iThread], WAIT_FOREVER, NULL) == PROCESS_EXITED);
 		CHECK(Tests[iThread].bGood);
 	}
-	CHECK(iError == 99);
+	CHECK(iError == 99 && giMine == 5);
 
 	//Every line is whole, and those of one thread are in order.
 	rewind(pFile);
