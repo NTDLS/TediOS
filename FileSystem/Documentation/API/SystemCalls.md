@@ -88,17 +88,17 @@ See [Desktop and forms](Desktop.md). A process belongs to the desktop of the pro
 | 27 | `SYS_FORM_GETPIXELS` | `(uint uForm)` -> address of the pixels of the form, `uWidth * uHeight` of 0x00RRGGBB. The kernel uses the same memory. It moves when the form gets a new size. |
 | 28 | `SYS_FORM_DRAW` | `(uint uForm, uint uX, uint uY, uint uWidth, uint uHeight)` -> bool. Displays a part of the form, after the process has changed its pixels. |
 | 29 | `SYS_FORM_WAITEVENT` | `(FORMEVENT *pOut, uint uTimeout)` -> bool, false if the time was up or CTRL+C came. For all forms of this process. |
-| 185 | `SYS_DRAG_START` | `(uint uForm, const void *pIn, uint uBytes, uint uButton)` -> bool. While this button is down on a form of this process: drags files, in the format of `CLIPBOARD_FILES`. See [`StartDrag()`](Desktop.md) |
-| 186 | `SYS_DRAG_GET` | `(uint uId, void *pOut, uint uBytes)` -> how many bytes were dragged, also if they did not fit. 0 if something else is dragged since then |
-| 148 | `SYS_DESKTOP_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. For the owner of the desktop: another size of `SYS_GRAPHICS_GETMODE`. The forms stay, and get a `FORMEVENT_SCREENSIZE`. False if it could not be set: it keeps the size that it had. |
-| 151 | `SYS_DESKTOP_PREFERENCES` | `()` -> bool, false if this process is on no desktop. Each process with a form on it gets a `FORMEVENT_PREFERENCES`. |
-| 135 | `SYS_DESKTOP_JOIN` | `(bool bJoin)` -> bool, false if no desktop runs. With `bJoin`, a process that is on no desktop gets on the one that runs, else it only looks. |
+| 186 | `SYS_DRAG_START` | `(uint uForm, const void *pIn, uint uBytes, uint uButton)` -> bool. While this button is down on a form of this process: drags files, in the format of `CLIPBOARD_FILES`. See [`StartDrag()`](Desktop.md) |
+| 187 | `SYS_DRAG_GET` | `(uint uId, void *pOut, uint uBytes)` -> how many bytes were dragged, also if they did not fit. 0 if something else is dragged since then |
+| 149 | `SYS_DESKTOP_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. For the owner of the desktop: another size of `SYS_GRAPHICS_GETMODE`. The forms stay, and get a `FORMEVENT_SCREENSIZE`. False if it could not be set: it keeps the size that it had. |
+| 152 | `SYS_DESKTOP_PREFERENCES` | `()` -> bool, false if this process is on no desktop. Each process with a form on it gets a `FORMEVENT_PREFERENCES`. |
+| 136 | `SYS_DESKTOP_JOIN` | `(bool bJoin)` -> bool, false if no desktop runs. With `bJoin`, a process that is on no desktop gets on the one that runs, else it only looks. |
 
 ### Keyboard
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 184 | `SYS_KBD_BREAKASKEY` | `(bool bKey)` -> previous value. With `true`, Ctrl+C is a key for this process like all others. |
+| 185 | `SYS_KBD_BREAKASKEY` | `(bool bKey)` -> previous value. With `true`, Ctrl+C is a key for this process like all others. |
 | 30 | `SYS_KBD_GETTEXT` | `(char *sText, int iMaxSize, LINEINPUT *pLine)` -> bool, false if CTRL+C cancelled it, or Ctrl+Z on an empty line ended the input. With `LINEINPUT_TAB` it also returns for Tab, and can go on with a changed line |
 | 31 | `SYS_KBD_GETKEY` | `(KEYPRESS *pOut, bool bWait)` -> bool, false if no key has been pressed and bWait is false |
 | 32 | `SYS_KBD_GETBREAK` | `()` -> bool, CTRL+C has been pressed |
@@ -226,11 +226,11 @@ A process whose text goes to the process that started it, instead of to the scre
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 136 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, uint uInputId, uint *pId)` -> PROCESSRESULT, like `SYS_PROCESS_START`. The id is of `SYS_INPUT_CREATE`, `INPUT_OWN` for the input of this process, or `INPUT_NONE`. |
-| 137 | `SYS_PIPE_READ` | `(uint uId, void *pOut, uint uBytes, uint uTimeout)` -> bytes read, 0 when the process exited and all was read, `PIPE_TIMEOUT` if the time was up or CTRL+C came, or `PIPE_ERROR`. |
-| 138 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROCESSRESULT, `PROCESS_RUNNING` if it had not ended: this ends it. |
-| 139 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end, without input, or when CTRL+C came. Waits until there are some. For the process that was started. |
-| 140 | `SYS_PIPE_GETSTATE` | `()` -> `PIPESTATE_OUTPUT` (1) if the text of this process goes to a pipe, and `PIPESTATE_INPUT` (2) if it has an input. |
+| 137 | `SYS_PIPE_START` | `(const char *sPath, const char *sArguments, uint uInputId, uint *pId)` -> PROCESSRESULT, like `SYS_PROCESS_START`. The id is of `SYS_INPUT_CREATE`, `INPUT_OWN` for the input of this process, or `INPUT_NONE`. |
+| 138 | `SYS_PIPE_READ` | `(uint uId, void *pOut, uint uBytes, uint uTimeout)` -> bytes read, 0 when the process exited and all was read, `PIPE_TIMEOUT` if the time was up or CTRL+C came, or `PIPE_ERROR`. |
+| 139 | `SYS_PIPE_CLOSE` | `(uint uId, int *pExitCode)` -> PROCESSRESULT, `PROCESS_RUNNING` if it had not ended: this ends it. |
+| 140 | `SYS_PIPE_GETINPUT` | `(void *pOut, uint uBytes)` -> bytes, 0 at the end, without input, or when CTRL+C came. Waits until there are some. For the process that was started. |
+| 141 | `SYS_PIPE_GETSTATE` | `()` -> `PIPESTATE_OUTPUT` (1) if the text of this process goes to a pipe, and `PIPESTATE_INPUT` (2) if it has an input. |
 
 ### Inputs
 
@@ -238,9 +238,9 @@ Bytes that this process writes and another one reads with `SYS_PIPE_GETINPUT`, b
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 141 | `SYS_INPUT_CREATE` | `(uint uSize)` -> id, or 0 without memory. It holds uSize bytes that were not read yet, at most `PIPE_MAX_INPUT`. |
-| 142 | `SYS_INPUT_WRITE` | `(uint uId, const void *pIn, uint uBytes)` -> bool. Waits while it is full. False if CTRL+C came, or if every process that had it has ended. |
-| 143 | `SYS_INPUT_END` | `(uint uId)`, that was all. It is freed once nobody reads it any more. When no process had it yet, it waits for one: then a second call frees it. |
+| 142 | `SYS_INPUT_CREATE` | `(uint uSize)` -> id, or 0 without memory. It holds uSize bytes that were not read yet, at most `PIPE_MAX_INPUT`. |
+| 143 | `SYS_INPUT_WRITE` | `(uint uId, const void *pIn, uint uBytes)` -> bool. Waits while it is full. False if CTRL+C came, or if every process that had it has ended. |
+| 144 | `SYS_INPUT_END` | `(uint uId)`, that was all. It is freed once nobody reads it any more. When no process had it yet, it waits for one: then a second call frees it. |
 
 ### Disks of a process
 
@@ -248,19 +248,19 @@ See [A disk of your own](DriveServer.md).
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 167 | `SYS_DRIVE_CREATE` | `(SYSDISKINFO *pInOut, bool bHidden)` -> id, or 0 if it failed. `cLetter` is the one it should have, and becomes the one that it got. |
-| 168 | `SYS_DRIVE_REMOVE` | `(uint uId)` -> bool. Everything that somebody waits for on it fails with `SFSERROR_NO_DISK`. |
-| 169 | `SYS_DRIVE_SETSPACE` | `(uint uId, ui64 uCapacity, ui64 uFree)` -> bool. |
-| 170 | `SYS_DRIVE_NEXT` | `(uint uId, DRIVEREQUEST *pOut, void *pData, uint uTimeout)` -> bool. `pData` has `DRIVE_MAX_DATA` bytes. |
-| 171 | `SYS_DRIVE_ANSWER` | `(uint uId, const DRIVEANSWER *pIn, const void *pData)` -> bool, false if nobody waits for it any more. |
+| 168 | `SYS_DRIVE_CREATE` | `(SYSDISKINFO *pInOut, bool bHidden)` -> id, or 0 if it failed. `cLetter` is the one it should have, and becomes the one that it got. |
+| 169 | `SYS_DRIVE_REMOVE` | `(uint uId)` -> bool. Everything that somebody waits for on it fails with `SFSERROR_NO_DISK`. |
+| 170 | `SYS_DRIVE_SETSPACE` | `(uint uId, ui64 uCapacity, ui64 uFree)` -> bool. |
+| 171 | `SYS_DRIVE_NEXT` | `(uint uId, DRIVEREQUEST *pOut, void *pData, uint uTimeout)` -> bool. `pData` has `DRIVE_MAX_DATA` bytes. |
+| 172 | `SYS_DRIVE_ANSWER` | `(uint uId, const DRIVEANSWER *pIn, const void *pData)` -> bool, false if nobody waits for it any more. |
 
 ### Clipboard
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 149 | `SYS_CLIPBOARD_SET` | `(const void *pIn, uint uBytes, uint uKind)` -> what `SYS_CLIPBOARD_GETCHANGES` is with this, or 0 if it failed. One for all processes. The kind is `CLIPBOARD_TEXT` or `CLIPBOARD_FILES`: `"C\n"` for copying or `"M\n"` for moving, and then each path with a `"\n"`. 0 bytes make it empty. At most `CLIPBOARD_MAX_SIZE`. |
-| 150 | `SYS_CLIPBOARD_GET` | `(void *pOut, uint uBytes, uint uKind)` -> how many bytes it has, also if they did not fit. 0 if it has another kind. |
-| 156 | `SYS_CLIPBOARD_GETCHANGES` | `()` -> a number that is another one after each `SYS_CLIPBOARD_SET`, never 0. |
+| 150 | `SYS_CLIPBOARD_SET` | `(const void *pIn, uint uBytes, uint uKind)` -> what `SYS_CLIPBOARD_GETCHANGES` is with this, or 0 if it failed. One for all processes. The kind is `CLIPBOARD_TEXT` or `CLIPBOARD_FILES`: `"C\n"` for copying or `"M\n"` for moving, and then each path with a `"\n"`. 0 bytes make it empty. At most `CLIPBOARD_MAX_SIZE`. |
+| 151 | `SYS_CLIPBOARD_GET` | `(void *pOut, uint uBytes, uint uKind)` -> how many bytes it has, also if they did not fit. 0 if it has another kind. |
+| 157 | `SYS_CLIPBOARD_GETCHANGES` | `()` -> a number that is another one after each `SYS_CLIPBOARD_SET`, never 0. |
 
 ### Remote screen
 
@@ -268,11 +268,11 @@ See [Remote screen](RemoteScreen.md).
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 152 | `SYS_REMOTE_START` | `()` -> bool, false if another process does this. |
-| 153 | `SYS_REMOTE_STOP` | `()` |
-| 154 | `SYS_REMOTE_READ` | `(SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText)` -> bool. `pPixels` has `uWidth * uHeight` of them, and `pText` `SCREEN_TEXT_BYTES`. |
-| 155 | `SYS_REMOTE_INPUT` | `(const SCREENINPUT *pIn, bool bForce)` -> bool, false if there is no room for more keys, but not with `bForce`. |
-| 157 | `SYS_REMOTE_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. The size of the desktops, 0 for their own one. False if this process does not have the screen, or for a size that is not possible. |
+| 153 | `SYS_REMOTE_START` | `()` -> bool, false if another process does this. |
+| 154 | `SYS_REMOTE_STOP` | `()` |
+| 155 | `SYS_REMOTE_READ` | `(SYSSCREENSTATE *pOut, uint *pPixels, uint uWidth, uint uHeight, ushort *pText)` -> bool. `pPixels` has `uWidth * uHeight` of them, and `pText` `SCREEN_TEXT_BYTES`. |
+| 156 | `SYS_REMOTE_INPUT` | `(const SCREENINPUT *pIn, bool bForce)` -> bool, false if there is no room for more keys, but not with `bForce`. |
+| 158 | `SYS_REMOTE_SETSIZE` | `(uint uWidth, uint uHeight)` -> bool. The size of the desktops, 0 for their own one. False if this process does not have the screen, or for a size that is not possible. |
 
 ### Sound
 
@@ -280,25 +280,25 @@ See [Sound](Sound.md). A frame is `SOUND_CHANNELS` samples, each a `short`. None
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 158 | `SYS_SOUND_OPEN` | `(uint uFrames)` -> id of a stream with a buffer for that many, at most `SOUND_MAX_BUFFER`. 0 without memory, or when there are `SOUND_MAX_STREAMS`. |
-| 159 | `SYS_SOUND_WRITE` | `(uint uId, const short *pIn, uint uFrames)` -> how many there was room for, or `SOUND_ERROR`. |
-| 160 | `SYS_SOUND_PENDING` | `(uint uId)` -> frames that were not played yet, or `SOUND_ERROR`. |
-| 161 | `SYS_SOUND_CONTROL` | `(uint uId, uint uWhat, uint uValue)` -> bool. `SOUNDCONTROL_VOLUME`, `SOUNDCONTROL_PAUSE` or `SOUNDCONTROL_CLEAR`. |
-| 162 | `SYS_SOUND_CLOSE` | `(uint uId, bool bFinish)` -> bool. With `bFinish`, what is left is still played, unless the process ends. |
-| 163 | `SYS_SOUND_SETVOLUME` | `(uint uVolume, bool bMuted)` -> bool. Of everything, 0 to `SOUND_MAX_VOLUME`. |
-| 164 | `SYS_SOUND_GETSTATE` | `(SYSSOUNDSTATE *pOut)` |
-| 165 | `SYS_SOUND_LISTEN` | `(uint uMode)` -> bool, false if another process does this, or without memory. `SOUNDLISTEN_ALONE`: the sound card is silent meanwhile. `SOUNDLISTEN_TOO`: it is not. `SOUNDLISTEN_STOP` ends it. |
-| 166 | `SYS_SOUND_READ` | `(short *pOut, uint uFrames)` -> frames of everything together that were played since the last time, or `SOUND_ERROR`. Half a second is kept, older ones are lost. |
+| 159 | `SYS_SOUND_OPEN` | `(uint uFrames)` -> id of a stream with a buffer for that many, at most `SOUND_MAX_BUFFER`. 0 without memory, or when there are `SOUND_MAX_STREAMS`. |
+| 160 | `SYS_SOUND_WRITE` | `(uint uId, const short *pIn, uint uFrames)` -> how many there was room for, or `SOUND_ERROR`. |
+| 161 | `SYS_SOUND_PENDING` | `(uint uId)` -> frames that were not played yet, or `SOUND_ERROR`. |
+| 162 | `SYS_SOUND_CONTROL` | `(uint uId, uint uWhat, uint uValue)` -> bool. `SOUNDCONTROL_VOLUME`, `SOUNDCONTROL_PAUSE` or `SOUNDCONTROL_CLEAR`. |
+| 163 | `SYS_SOUND_CLOSE` | `(uint uId, bool bFinish)` -> bool. With `bFinish`, what is left is still played, unless the process ends. |
+| 164 | `SYS_SOUND_SETVOLUME` | `(uint uVolume, bool bMuted)` -> bool. Of everything, 0 to `SOUND_MAX_VOLUME`. |
+| 165 | `SYS_SOUND_GETSTATE` | `(SYSSOUNDSTATE *pOut)` |
+| 166 | `SYS_SOUND_LISTEN` | `(uint uMode)` -> bool, false if another process does this, or without memory. `SOUNDLISTEN_ALONE`: the sound card is silent meanwhile. `SOUNDLISTEN_TOO`: it is not. `SOUNDLISTEN_STOP` ends it. |
+| 167 | `SYS_SOUND_READ` | `(short *pOut, uint uFrames)` -> frames of everything together that were played since the last time, or `SOUND_ERROR`. Half a second is kept, older ones are lost. |
 
 ### Libraries
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 144 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
-| 183 | `SYS_DRIVER_LIST` | `(DRIVERLISTITEM *pOut, uint uMaxCount)` -> number of [drivers](../Kernel/Drivers.md) in `System\Drivers`, also those that did not fit. |
-| 145 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
-| 146 | `SYS_SYSTEM_GETBOOTDISK` | `()` -> the drive letter of the disk that TediOS started from, 0 if it is not known. It is the CD, or the disk that has the files that the boot loader loaded, byte for byte. `FileSystem::GetBootDisk()`. |
-| 147 | `SYS_SYSTEM_ISUEFI` | `()` -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS. `IsUefi()`. |
+| 145 | `SYS_LIBRARY_LIST` | `(LIBRARYINFO *pOut, uint uMaxCount)` -> number of [libraries](../Kernel/Libraries.md) in memory, also those that did not fit. |
+| 184 | `SYS_DRIVER_LIST` | `(DRIVERLISTITEM *pOut, uint uMaxCount)` -> number of [drivers](../Kernel/Drivers.md) in `System\Drivers`, also those that did not fit. |
+| 146 | `SYS_LIBRARY_GETFAILED` | `(char *sOut, uint uMaxSize)`, the library that made `SYS_PROCESS_RUN` or `START` return `PROCESS_NO_LIBRARY` or `PROCESS_WRONG_LIBRARY`, like `FORMS`. |
+| 147 | `SYS_SYSTEM_GETBOOTDISK` | `()` -> the drive letter of the disk that TediOS started from, 0 if it is not known. It is the CD, or the disk that has the files that the boot loader loaded, byte for byte. `FileSystem::GetBootDisk()`. |
+| 148 | `SYS_SYSTEM_ISUEFI` | `()` -> bool, has the PC started TediOS with UEFI? Otherwise with a BIOS. `IsUefi()`. |
 
 ### Threads of a process
 
@@ -313,11 +313,12 @@ They share its memory, files and console, and run on all CPUs at once. The [func
 | 106 | `SYS_THREAD_WAITON` | `(const uint *pAddress, uint uExpected, uint uTimeout)` -> `WAITON_*`. Waits until `SYS_THREAD_WAKE` for the address, if it still holds uExpected. A wake can also come for another address: check again. |
 | 107 | `SYS_THREAD_WAKE` | `(const uint *pAddress)` wakes every thread of this process that waits on the address. |
 | 108 | `SYS_THREAD_YIELD` | `()` gives the rest of the time slice to another thread that is ready. |
-| 109 | `SYS_THREAD_CPUCOUNT` | `()` -> the number of CPUs that run threads, 1 or more. That many threads can run at once. |
-| 110 | `SYS_CPU_GETINFO` | `(SYSCPUINFO *pOut, uint uMaxCount)` -> number of CPUs, also those that did not fit. Two calls tell how busy each one was in between: what it was not idle. |
-| 111 | `SYS_CPU_GETFEATURES` | `()` -> CPUFEATURE_*, what a process may use. |
-| 112 | `SYS_INTERRUPT_GETINFO` | `(uint uIndex, SYSINTERRUPTINFO *pOut)` -> bool, false after the last one. An interrupt, the CPU that gets it, and how often each CPU got it since the start. |
-| 113 | `SYS_INTERRUPT_SETCPU` | `(uint uIrq, uint uCpu)` -> bool. That CPU handles the interrupts of the device from now on. False if there is no such CPU, or for one that can not move (`bCanMove`), like the timer. |
+| 109 | `SYS_THREAD_SETBASE` | `(void *pBase)` -> bool. The address in the register FS while this thread runs, 0 at its start. The compiler reads `thread_local` variables through it, see [Threads](Threads.md#variables-of-a-thread). `false` if it is not an address of a process. |
+| 110 | `SYS_THREAD_CPUCOUNT` | `()` -> the number of CPUs that run threads, 1 or more. That many threads can run at once. |
+| 111 | `SYS_CPU_GETINFO` | `(SYSCPUINFO *pOut, uint uMaxCount)` -> number of CPUs, also those that did not fit. Two calls tell how busy each one was in between: what it was not idle. |
+| 112 | `SYS_CPU_GETFEATURES` | `()` -> CPUFEATURE_*, what a process may use. |
+| 113 | `SYS_INTERRUPT_GETINFO` | `(uint uIndex, SYSINTERRUPTINFO *pOut)` -> bool, false after the last one. An interrupt, the CPU that gets it, and how often each CPU got it since the start. |
+| 114 | `SYS_INTERRUPT_SETCPU` | `(uint uIrq, uint uCpu)` -> bool. That CPU handles the interrupts of the device from now on. False if there is no such CPU, or for one that can not move (`bCanMove`), like the timer. |
 
 ### Environment variables
 
@@ -325,9 +326,9 @@ Like PATH. Each process has its own, and starts with a copy of those of the proc
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 114 | `SYS_ENV_GET` | `(const char *sName, char *sOut, uint uMaxSize)` -> the length of the value, also if it did not fit. 0 if there is no such variable. With `uMaxSize` 0, `sOut` is not used |
-| 115 | `SYS_ENV_SET` | `(const char *sName, const char *sValue)` -> bool, an empty value removes it. False if the name is not valid (letters, digits and _) or there is no room. |
-| 116 | `SYS_ENV_ENUM` | `(uint uIndex, char *sOut, uint uMaxSize)` -> the same for "NAME=value" of each, 0 after the last |
+| 115 | `SYS_ENV_GET` | `(const char *sName, char *sOut, uint uMaxSize)` -> the length of the value, also if it did not fit. 0 if there is no such variable. With `uMaxSize` 0, `sOut` is not used |
+| 116 | `SYS_ENV_SET` | `(const char *sName, const char *sValue)` -> bool, an empty value removes it. False if the name is not valid (letters, digits and _) or there is no room. |
+| 117 | `SYS_ENV_ENUM` | `(uint uIndex, char *sOut, uint uMaxSize)` -> the same for "NAME=value" of each, 0 after the last |
 
 ### Network
 
@@ -335,30 +336,30 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 117 | `SYS_NET_GETINFO` | `(SYSNETINFO *pOut)` -> bool, false if there is no network card |
-| 118 | `SYS_NET_CONFIGURE` | `(const SYSNETINFO *pIn)` -> bool, sets uIp, uMask, uGateway and uDns. With uIp 0, asks DHCP and waits up to 10 seconds for an address. False if none came. uDns is then used instead of the DNS servers of DHCP, if it has any. |
-| 119 | `SYS_NET_PING` | `(uint uIp, uint uTimeout, uint uSequence)` -> round trip in milliseconds, or `NET_TIMEOUT` |
-| 120 | `SYS_NET_RESOLVE` | `(const char *sName, uint *pIp)` -> bool, a name like "example.com", or "10.0.0.1" |
-| 121 | `SYS_NET_CONNECT` | `(uint uIp, uint uPort, uint uTimeout)` -> handle of a TCP connection, 0 if it failed |
-| 122 | `SYS_NET_LISTEN` | `(uint uPort)` -> handle that waits for TCP connections, 0 if it failed |
-| 123 | `SYS_NET_ACCEPT` | `(uint uHandle, uint uTimeout)` -> handle of the next connection, 0 if none came in time |
-| 124 | `SYS_NET_SEND` | `(uint uHandle, const void *pIn, uint uBytes)` -> uBytes, or `NET_ERROR`. Returns when the data is in the send buffer, which can mean waiting for the other side. |
-| 125 | `SYS_NET_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout)` -> bytes, 0 when the other side has closed the connection and everything was read, `NET_TIMEOUT` or `NET_ERROR` |
-| 126 | `SYS_NET_CLOSE` | `(uint uHandle)` -> bool, sends what is left and closes the connection, does not wait |
-| 127 | `SYS_NET_GETPEER` | `(uint uHandle, SYSNETPEER *pOut)` -> bool, both ends of a connection. For UDP: the local port, and where the last datagram came from. |
-| 128 | `SYS_NET_UDP_OPEN` | `(uint uPort)` -> handle for UDP on this local port, 0 picks a free one. 0 if it failed. `SYS_NET_CLOSE` closes it. |
-| 129 | `SYS_NET_UDP_SEND` | `(uint uHandle, uint uIp, uint uPort, const void *pIn, uint uBytes)` -> uBytes, `NET_TIMEOUT` if the receiver was not found, or `NET_ERROR`. At most `NET_UDP_MAX_DATA` bytes. |
-| 130 | `SYS_NET_UDP_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout, SYSNETPEER *pFrom)` -> bytes of one datagram, cut off at uMaxBytes, or `NET_TIMEOUT` / `NET_ERROR`. pFrom can be NULL. |
+| 118 | `SYS_NET_GETINFO` | `(SYSNETINFO *pOut)` -> bool, false if there is no network card |
+| 119 | `SYS_NET_CONFIGURE` | `(const SYSNETINFO *pIn)` -> bool, sets uIp, uMask, uGateway and uDns. With uIp 0, asks DHCP and waits up to 10 seconds for an address. False if none came. uDns is then used instead of the DNS servers of DHCP, if it has any. |
+| 120 | `SYS_NET_PING` | `(uint uIp, uint uTimeout, uint uSequence)` -> round trip in milliseconds, or `NET_TIMEOUT` |
+| 121 | `SYS_NET_RESOLVE` | `(const char *sName, uint *pIp)` -> bool, a name like "example.com", or "10.0.0.1" |
+| 122 | `SYS_NET_CONNECT` | `(uint uIp, uint uPort, uint uTimeout)` -> handle of a TCP connection, 0 if it failed |
+| 123 | `SYS_NET_LISTEN` | `(uint uPort)` -> handle that waits for TCP connections, 0 if it failed |
+| 124 | `SYS_NET_ACCEPT` | `(uint uHandle, uint uTimeout)` -> handle of the next connection, 0 if none came in time |
+| 125 | `SYS_NET_SEND` | `(uint uHandle, const void *pIn, uint uBytes)` -> uBytes, or `NET_ERROR`. Returns when the data is in the send buffer, which can mean waiting for the other side. |
+| 126 | `SYS_NET_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout)` -> bytes, 0 when the other side has closed the connection and everything was read, `NET_TIMEOUT` or `NET_ERROR` |
+| 127 | `SYS_NET_CLOSE` | `(uint uHandle)` -> bool, sends what is left and closes the connection, does not wait |
+| 128 | `SYS_NET_GETPEER` | `(uint uHandle, SYSNETPEER *pOut)` -> bool, both ends of a connection. For UDP: the local port, and where the last datagram came from. |
+| 129 | `SYS_NET_UDP_OPEN` | `(uint uPort)` -> handle for UDP on this local port, 0 picks a free one. 0 if it failed. `SYS_NET_CLOSE` closes it. |
+| 130 | `SYS_NET_UDP_SEND` | `(uint uHandle, uint uIp, uint uPort, const void *pIn, uint uBytes)` -> uBytes, `NET_TIMEOUT` if the receiver was not found, or `NET_ERROR`. At most `NET_UDP_MAX_DATA` bytes. |
+| 131 | `SYS_NET_UDP_RECEIVE` | `(uint uHandle, void *pOut, uint uMaxBytes, uint uTimeout, SYSNETPEER *pFrom)` -> bytes of one datagram, cut off at uMaxBytes, or `NET_TIMEOUT` / `NET_ERROR`. pFrom can be NULL. |
 
 ### System
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 131 | `SYS_RANDOM_GET` | `(void *pOut, uint uBytes)` random numbers that nobody can guess, for keys. |
-| 132 | `SYS_REBOOT` | `()` At once, without asking the forms. Does not return. |
-| 133 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
-| 134 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
-| 187 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every form is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
+| 132 | `SYS_RANDOM_GET` | `(void *pOut, uint uBytes)` random numbers that nobody can guess, for keys. |
+| 133 | `SYS_REBOOT` | `()` At once, without asking the forms. Does not return. |
+| 134 | `SYS_EXIT` | `(int iExitCode)` Terminates the process, does not return. |
+| 135 | `SYS_ABORT` | `(const char *sReason)` Terminates the process as crashed, does not return. |
+| 188 | `SYS_SHUTDOWN` | `(bool bRestart)` Returns at once. Every form is asked to close, and the processes are terminated after at most 15 seconds. Then the system turns off, or restarts. |
 
 ### Debugging
 
@@ -366,17 +367,17 @@ TCP/IP over the first network card that is found. An IP address is a `uint` with
 
 | Number | Call | Parameters, result and notes |
 |---|---|---|
-| 172 | `SYS_DEBUG_EXPECT` | `(const char *sPath)` The next process with this file, which this process or one that it started starts, stops before its first instruction: `DEBUGEVENT_STARTED`. Result: an id, 0 if there are 16 already. |
-| 173 | `SYS_DEBUG_WAIT` | `(uint uId, uint uTimeout, DEBUGEVENT *pOut)` The next thing that happens. Then all threads of the process are stopped. `false` if the time was up. |
-| 174 | `SYS_DEBUG_CONTINUE` | `(uint uId, const DEBUGCONTINUE *pIn)` Until the next breakpoint, or one step. |
-| 175 | `SYS_DEBUG_BREAK` | `(uint uId)` Stops it: `DEBUGEVENT_BREAK`. `false` if it is stopped already, or did not start yet. |
-| 176 | `SYS_DEBUG_END` | `(uint uId, bool bKill)` The process goes on by itself, or is terminated. It is also terminated when the process that debugs it exits. |
-| 177 | `SYS_DEBUG_READ` | `(uint uId, uintptr_t uAddress, void *pOut, uint uBytes)` Result: how many bytes, less if not all of it is there. At most `DEBUG_MAX_DATA` (64 KB). |
-| 178 | `SYS_DEBUG_WRITE` | `(uint uId, uintptr_t uAddress, const void *pIn, uint uBytes)` Also to code. Other processes with the same application do not get the change. |
-| 179 | `SYS_DEBUG_GETREGISTERS` | `(uint uId, uint uThread, DEBUGREGISTERS *pOut)` |
-| 180 | `SYS_DEBUG_SETREGISTERS` | `(uint uId, uint uThread, const DEBUGREGISTERS *pIn)` Not those of the FPU. |
-| 181 | `SYS_DEBUG_LISTTHREADS` | `(uint uId, DEBUGTHREAD *pOut, uint uMaxCount)` Result: how many there are, also those that did not fit. The newest is first. |
-| 182 | `SYS_DEBUG_LISTMODULES` | `(uint uId, DEBUGMODULE *pOut, uint uMaxCount)` The application, and then its libraries. |
+| 173 | `SYS_DEBUG_EXPECT` | `(const char *sPath)` The next process with this file, which this process or one that it started starts, stops before its first instruction: `DEBUGEVENT_STARTED`. Result: an id, 0 if there are 16 already. |
+| 174 | `SYS_DEBUG_WAIT` | `(uint uId, uint uTimeout, DEBUGEVENT *pOut)` The next thing that happens. Then all threads of the process are stopped. `false` if the time was up. |
+| 175 | `SYS_DEBUG_CONTINUE` | `(uint uId, const DEBUGCONTINUE *pIn)` Until the next breakpoint, or one step. |
+| 176 | `SYS_DEBUG_BREAK` | `(uint uId)` Stops it: `DEBUGEVENT_BREAK`. `false` if it is stopped already, or did not start yet. |
+| 177 | `SYS_DEBUG_END` | `(uint uId, bool bKill)` The process goes on by itself, or is terminated. It is also terminated when the process that debugs it exits. |
+| 178 | `SYS_DEBUG_READ` | `(uint uId, uintptr_t uAddress, void *pOut, uint uBytes)` Result: how many bytes, less if not all of it is there. At most `DEBUG_MAX_DATA` (64 KB). |
+| 179 | `SYS_DEBUG_WRITE` | `(uint uId, uintptr_t uAddress, const void *pIn, uint uBytes)` Also to code. Other processes with the same application do not get the change. |
+| 180 | `SYS_DEBUG_GETREGISTERS` | `(uint uId, uint uThread, DEBUGREGISTERS *pOut)` |
+| 181 | `SYS_DEBUG_SETREGISTERS` | `(uint uId, uint uThread, const DEBUGREGISTERS *pIn)` Not those of the FPU. |
+| 182 | `SYS_DEBUG_LISTTHREADS` | `(uint uId, DEBUGTHREAD *pOut, uint uMaxCount)` Result: how many there are, also those that did not fit. The newest is first. |
+| 183 | `SYS_DEBUG_LISTMODULES` | `(uint uId, DEBUGMODULE *pOut, uint uMaxCount)` The application, and then its libraries. |
 
 ## Applications and libraries
 

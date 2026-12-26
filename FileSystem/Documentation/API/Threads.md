@@ -68,6 +68,17 @@ extern "C" int ApplicationMain(void)
 - `malloc()`, `new` and `printf()` work in all threads. An object like a `File` is for one thread at a time.
 - Threads do not touch [forms and controls](../Forms/Application.md#long-work).
 
+## Variables of a thread
+
+`thread_local` in C++, `_Thread_local` in C, and `__thread` in both give each thread its own copy of a global variable. This works in applications, not in libraries:
+
+```cpp
+static __thread uint guErrors;	//Each thread starts with 0.
+```
+
+The register FS holds an address that is different for each thread, and the compiler reads the variables just below it. `CreateThread()` reserves the memory and fills it
+in, and calls [`SYS_THREAD_SETBASE`](SystemCalls.md). For the first thread, `SetThreadVariables()` does it before `main()`, so it needs [Newlib](../Libraries/Newlib.md).
+
 ## Mutex
 
 Only one thread at a time can hold it.
