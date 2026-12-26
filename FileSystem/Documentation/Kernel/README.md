@@ -182,6 +182,8 @@ after 2 seconds.
 | `ATA_TIMEOUT`, `CD_TIMEOUT` | `Drivers` | 2000, 10000 | Milliseconds to wait for a disk or a CD |
 | `COMMAND_TIMEOUT`, `COMMAND_TRIES` | `Drivers/AHCI.cpp` | 10000, 3 | The same for one command of a SATA drive in milliseconds, and how often a disk command is tried |
 | `AHCI_CONTROLLERS`, `AHCI_PORTS` | `Drivers/AHCI.cpp` | 4, 32 | SATA controllers, and the drives on all of them |
+| `COMMAND_TIMEOUT`, `FLUSH_TIMEOUT` | `Drivers/NVMe.cpp` | 10000, 30000 | Milliseconds until the controller of an NVMe disk is reset because it does not answer |
+| `NVME_CONTROLLERS`, `NVME_DISKS` | `Drivers/NVMe.cpp`, `NVMe.h` | 8, 16 | NVMe controllers, and the disks on all of them |
 | `SFS_CACHE_BLOCKS` | `FileSystems/SimpleFileSystem.h` | 32 | Blocks of directories and of the map that stay in memory |
 | `IOCACHE_DIRECT_BYTES`, `IOCACHE_RUN_SECTORS` | `FileSystems/DiskCache.h` | 256 KB, 256 | Reads and writes that skip the [cache](DiskCache.md), and the most it writes at once |
 | `BIOSDISK_MAX_DISKS` | `Drivers/BiosDisks.h` | 8 | Disks that are used through the BIOS |
@@ -208,6 +210,20 @@ SATA CD or DVD drive if there is none on IDE.
   order in `Core/Entry.cpp`.
 - Not used: controllers in RAID mode (the BIOS still uses those), disks with sectors of 4096 bytes that do not emulate 512, several
   disks on one port, and disks that are connected after the start.
+
+NVMe disks, in an M.2 slot or on a card, are used by `NVMe.cpp`. It is one driver for all brands: the standard says how the controllers work. The disks are channels after those of SATA.
+It is in the kernel and not a file in `System\Drivers`, because it is needed to read that directory.
+
+- A controller has queues in memory: the driver writes a command of 64 bytes into one, and the controller its answer into another. There is one pair for commands about the controller, and one for
+  reading and writing. One command at a time, of up to 128 KB or what the controller can do, through one buffer.
+- The interrupts are messages to the first CPU, MSI-X or MSI. Without them, the driver uses the interrupt line, and polls without that. `PCI::EnableMsiX()` works for other devices too.
+- A command that fails is tried up to 3 times, unless the controller says that this has no use. If there is no answer, the controller is turned off and on, and gets new queues. If it does not
+  come back from that, its disks give errors, and the rest of the system goes on.
+- Like with SATA, the BIOS can not use the disks anymore once the driver has the controller.
+- `NVMe::Stop()` tells the controllers before a restart or before the power is turned off, after the disks have written what is in their cache. Without that, a disk counts an unsafe shutdown.
+- Not used: disks with sectors of 4096 bytes (nearly all have 512, or can be set to it with a tool of the manufacturer), the part of a disk after 2 TB, several commands at once, and controllers in RAID
+  mode ("RST" or "VMD"), which hide the disks.
+- Tested in VirtualBox: started from, installed on, with MSI-X and with the interrupt line, and with a test build where commands got lost or failed. Not yet on a real PC.
 
 USB disks are channels too, see [USB](USB.md#devices), and so are the disks on a SCSI controller of [Hyper-V](HyperV.md#the-disks). They get the next free channel when they are found.
 

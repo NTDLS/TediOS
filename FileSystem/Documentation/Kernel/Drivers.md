@@ -27,7 +27,7 @@ Tulip.bxd              network  not needed  DEC 21140 and 21143 (Tulip), Hyper-V
 | Sound | [`AC97` and `HDAudio`](#sound) |
 | Mouse | `VirtualBoxMouse`, for the [mouse integration](VirtualBox.md) of VirtualBox |
 
-Not everything can be a file. What is needed to read `System\Drivers` has to be in the kernel already: PCI, and the disks on SATA, IDE, USB and Hyper-V. The screen and the keyboard are in it too, so that the
+Not everything can be a file. What is needed to read `System\Drivers` has to be in the kernel already: PCI, and the disks on SATA, NVMe, IDE, USB and Hyper-V. The screen and the keyboard are in it too, so that the
 kernel can say what went wrong. When TediOS started from disk `X:` because it has [no driver for the disk](Boot.md), there are no drivers at all.
 
 ## How the kernel finds the driver

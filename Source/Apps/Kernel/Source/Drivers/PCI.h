@@ -18,6 +18,7 @@
 #define PCI_CAP_POWER			0x01
 #define PCI_CAP_MSI				0x05
 #define PCI_CAP_EXPRESS			0x10
+#define PCI_CAP_MSIX			0x11
 
 typedef struct _tag_PCI_Device {
 	byte uBus;
@@ -54,6 +55,9 @@ namespace PCI {
 	//Message signaled interrupts: the device does not use its interrupt line anymore, but writes to an address that belongs to the local APIC of a CPU.
 	//	uVector is from IRQ_AllocateVector(). Returns false if the device can not do that.
 	bool EnableMsi(const PCIDEVICE *pDevice, uint uApicId, uint uVector);
+	//The newer kind of them, MSI-X, which can have a message for each queue of the device. This only sets the first. Before the first process, because the
+	//	messages are in registers of the device: see Paging_MapRegisters().
+	bool EnableMsiX(const PCIDEVICE *pDevice, uint uApicId, uint uVector);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

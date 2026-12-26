@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../Core/Locks.h"
+#include "../Core/Paging.H"
 #include "../Core/Ports.h"
 
 #include "PCI.h"
@@ -25,6 +26,10 @@
 #define PCI_MSI_64_BITS		0x00800000u	//The address has 64 bits, so the data is one register later.
 #define PCI_MSI_MASKS		0x01000000u
 #define PCI_MSI_ADDRESS		0xFEE00000u	//Of the local APICs.
+#define PCI_MSIX_ENABLE		0x80000000u
+#define PCI_MSIX_ALL_OFF	0x40000000u
+#define PCI_MSIX_BAR		7u			//The memory range with the messages, the rest of that register is where they are in it.
+#define PCI_MSIX_MASKED		1u
 #define PCI_BUSES		8	//These are always searched, and more if a bridge leads there. Scanning all 256 is slow on old systems.
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -213,17 +218,26 @@ uint PCI::IOBase(const PCIDEVICE *pDevice)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+//The physical address of a memory range, or 0 if it is for I/O ports, or not there.
+static uintptr_t MemoryAt(const PCIDEVICE *pDevice, uint uBar)
+{
+	const uint uLow = (uBar < 6) ? pDevice->uBars[uBar] : 0;
+	if((uLow & 1) || !uLow)
+	{
+		return 0;
+	}
+	const bool b64Bits = ((uLow & 6) == 4 && uBar < 5); //The next one has the upper half.
+	return (uLow & ~0xFu) | (b64Bits ? (uintptr_t)pDevice->uBars[uBar + 1] << 32 : 0);
+}
+
 uintptr_t PCI::MemoryBase(const PCIDEVICE *pDevice)
 {
 	for(uint uBar = 0; uBar < 6; uBar++)
 	{
-		const uint uLow = pDevice->uBars[uBar];
-		if((uLow & 1) || !uLow)
+		if(MemoryAt(pDevice, uBar))
 		{
-			continue; //I/O ports, or nothing.
+			return MemoryAt(pDevice, uBar);
 		}
-		const bool b64Bits = ((uLow & 6) == 4 && uBar < 5); //The next one has the upper half.
-		return (uLow & ~0xFu) | (b64Bits ? (uintptr_t)pDevice->uBars[uBar + 1] << 32 : 0);
 	}
 	return 0;
 }
@@ -315,6 +329,39 @@ bool PCI::EnableMsi(const PCIDEVICE *pDevice, uint uApicId, uint uVector)
 	}
 	PCI::Write(pDevice, uMsi, uControl | PCI_MSI_ENABLE);
 	return (PCI::Read(pDevice, uMsi) & PCI_MSI_ENABLE) != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool PCI::EnableMsiX(const PCIDEVICE *pDevice, uint uApicId, uint uVector)
+{
+	const byte uMsiX = PCI::Capability(pDevice, PCI_CAP_MSIX);
+	if(!uMsiX || uApicId > 0xFF)
+	{
+		return false;
+	}
+	const uint uPlace = PCI::Read(pDevice, uMsiX + 4);
+	const uintptr_t uRange = MemoryAt(pDevice, uPlace & PCI_MSIX_BAR);
+	volatile uint *pMessage = uRange ? (volatile uint *)Paging_MapRegisters(uRange + (uPlace & ~PCI_MSIX_BAR)) : NULL;
+	if(!pMessage)
+	{
+		return false;
+	}
+	const uint uControl = PCI::Read(pDevice, uMsiX) & ~(PCI_MSIX_ENABLE | PCI_MSIX_ALL_OFF);
+	PCI::Write(pDevice, uMsiX, uControl | PCI_MSIX_ENABLE | PCI_MSIX_ALL_OFF); //Some devices only let go of the messages when it is on.
+	const uint uCount = ((uControl >> 16) & 0x7FF) + 1;
+	const uint uOnPage = (MEMORY_PAGE_SIZE - (uRange + (uPlace & ~PCI_MSIX_BAR)) % MEMORY_PAGE_SIZE) / 16;
+	for(uint uIndex = 1; uIndex < uCount && uIndex < uOnPage; uIndex++)
+	{
+		pMessage[uIndex * 4 + 3] |= PCI_MSIX_MASKED; //Nobody has set the others. The BIOS can have used them.
+	}
+	pMessage[0] = PCI_MSI_ADDRESS | (uApicId << 12);
+	pMessage[1] = 0;
+	pMessage[2] = uVector; //Fixed, on the edge.
+	pMessage[3] &= ~PCI_MSIX_MASKED;
+	(void)pMessage[3];
+	PCI::Write(pDevice, uMsiX, uControl | PCI_MSIX_ENABLE);
+	return (PCI::Read(pDevice, uMsiX) & PCI_MSIX_ENABLE) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -85,7 +85,7 @@ The partition is FAT16 and 4 MB (`SFS_EFI_SECTORS`), and `efiboot.bin` only has 
 of at least 16 MB free for it, and the file system does not know about it. A disk that an older version of TediOS formatted does not have
 that space: it only starts with a BIOS, until it is formatted again.
 
-Tested in VirtualBox (SATA disk, CD, USB stick; 1 to 4 CPUs; up to 2560 x 1440) and in Hyper-V generation 2 (disk and CD, 1 to 4 CPUs), not yet on a real PC. VirtualBox on Windows with Hyper-V turned
+Tested in VirtualBox (SATA disk, NVMe disk, CD, USB stick; 1 to 4 CPUs; up to 2560 x 1440) and in Hyper-V generation 2 (disk and CD, 1 to 4 CPUs), not yet on a real PC. VirtualBox on Windows with Hyper-V turned
 on needs this once for each machine, otherwise its own firmware crashes. `BuildAndRunVirtualBox.bat` does it for its machine:
 
 ```bat

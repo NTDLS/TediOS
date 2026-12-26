@@ -114,7 +114,7 @@ One connection stays in one lane, so it gains little. Three to seven runs on 4 C
 
 1. `Core/Entry.cpp` waits in `SyntheticDisks::WaitForDisks()` until the disks are known, because TediOS may have started from one.
 2. The thread `SCSI` asks four questions at the start of a controller: begin, the version, its properties, end. Then it asks each of the 64 places what is in it.
-3. A disk becomes a channel of `ATADisks`, like a SATA or USB disk. So the file system, `diskman`, `format` and the installer use it like any other.
+3. A disk becomes a channel of `ATADisks`, like a SATA, NVMe or USB disk. So the file system, `diskman`, `format` and the installer use it like any other.
 4. When a disk is added or taken out while the machine runs, Hyper-V says that something has changed, and the thread looks at all places again. A disk is recognized by its number, so
    another one in the same place counts as new.
 

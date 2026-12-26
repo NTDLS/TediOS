@@ -11,6 +11,7 @@
 
 #include "BiosDisks.h"
 #include "AHCI.h"
+#include "NVMe.h"
 #include "ATADisks.h"
 #include "SerialPort.h"
 #include "../Core/BIOS.H"
@@ -133,19 +134,20 @@ bool BiosDisks::Initialize(BootStatusMsg bootStatusMsg)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//Can the BIOS still use the disk? Not if AHCI or USB has its controller. If the BIOS does not say where the disk is, it is on one of the others, unless
+//Can the BIOS still use the disk? Not if AHCI, NVMe or USB has its controller. If the BIOS does not say where the disk is, it is on one of the others, unless
 //	there is one that they could not start.
 bool BiosDisks::IsReachable(const BIOSDISKINFO *pDisk)
 {
 	if(pDisk->bHasPath)
 	{
-		return !AHCI::HasController(pDisk->uBus, pDisk->uDevice, pDisk->uFunction) && !USB::HasController(pDisk->uBus, pDisk->uDevice, pDisk->uFunction);
+		return !AHCI::HasController(pDisk->uBus, pDisk->uDevice, pDisk->uFunction) && !NVMe::HasController(pDisk->uBus, pDisk->uDevice, pDisk->uFunction)
+			&& !USB::HasController(pDisk->uBus, pDisk->uDevice, pDisk->uFunction);
 	}
 	if(strcmp(pDisk->sInterface, "USB") == 0)
 	{
 		return USB::ControllerCount() == 0;
 	}
-	return !AHCI::HasBrokenPort() && (pDisk->sInterface[0] || !USB::IsBroken());
+	return !AHCI::HasBrokenPort() && !NVMe::IsBroken() && (pDisk->sInterface[0] || !USB::IsBroken());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -183,7 +185,7 @@ bool BiosDisks::Choose(BootStatusMsg bootStatusMsg)
 			}
 			if(!this->IsReachable(pDisk))
 			{
-				Serial->Log("BIOS disks: drive 0x%x is on a SATA or USB controller, but the driver for that can not use it.", (uint)pDisk->uDrive);
+				Serial->Log("BIOS disks: drive 0x%x is on a SATA, NVMe or USB controller, but the driver for that can not use it.", (uint)pDisk->uDrive);
 				continue;
 			}
 		}

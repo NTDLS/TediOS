@@ -10,7 +10,7 @@
 
     Disks that ATADisks also has are left to it: two drivers must never write the same disk. A BIOS disk is the same
         as an ATA disk if it has about the same number of sectors and the same first sectors. The BIOS can also say which
-        controller a disk is on. Once AHCI.cpp or USB.cpp uses that, the BIOS must not be asked for the disk anymore: that would hang,
+        controller a disk is on. Once AHCI.cpp, NVMe.cpp or USB.cpp uses that, the BIOS must not be asked for the disk anymore: that would hang,
         or write to memory. So Initialize() reads all that is needed before they start, and Choose() decides after that. Set
         BIOSDISK_INSTEAD_OF_ATA to 1 to test this driver: it then takes all BIOS disks, and SFS leaves the ATA disks
         alone.
@@ -51,9 +51,9 @@ typedef struct _tag_Bios_Disk_Line { //What one line of the cache has.
 
 class BiosDisks {
 public:
-	bool Initialize(BootStatusMsg bootStatusMsg);		//After ATADisks, and before AHCI. Finds the disks, true even if there are none.
-	uint CountUsb(void);								//After AHCI: how many of them are on USB, or may be?
-	bool Choose(BootStatusMsg bootStatusMsg);			//After AHCI, ATADisks::AddSata() and USB. Only keeps the disks that no other driver has.
+	bool Initialize(BootStatusMsg bootStatusMsg);		//After ATADisks, and before AHCI and NVMe. Finds the disks, true even if there are none.
+	uint CountUsb(void);								//After AHCI and NVMe: how many of them are on USB, or may be?
+	bool Choose(BootStatusMsg bootStatusMsg);			//After AHCI, NVMe, ATADisks::AddSata(), AddNvme() and USB. Only keeps the disks that no other driver has.
 	uint Count(void);
 	const BIOSDISKINFO *Disk(uint uIndex);	//NULL if there is no such disk.
 

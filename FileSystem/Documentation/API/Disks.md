@@ -1,6 +1,6 @@
 # Disks
 
-`API/ATADisks.h`: the physical IDE, SATA and USB disks, and those on a SCSI controller of Hyper-V, for applications like `diskman`. Channels 0 and 1 are IDE with up to two disks each, and each other disk is disk 0 of a further channel. A disk on USB or of Hyper-V can be taken out: its channel is empty then. To use files on them, see [Files](Files.md).
+`API/ATADisks.h`: the physical IDE, SATA, NVMe and USB disks, and those on a SCSI controller of Hyper-V, for applications like `diskman`. Channels 0 and 1 are IDE with up to two disks each, and each other disk is disk 0 of a further channel. A disk on USB or of Hyper-V can be taken out: its channel is empty then. To use files on them, see [Files](Files.md).
 
 **`ZeroDisk()` and `FormatDisk()` erase a disk. Ask the user first.**
 

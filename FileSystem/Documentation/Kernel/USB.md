@@ -45,7 +45,7 @@ A device that no driver wants has the line `there is no driver for device`, with
 its position. If it can not be read, a keyboard or mouse is asked for the simple reports that were made for the BIOS. The keys and movements go on to
 `Keyboard.cpp` and `Mouse.cpp`, like those of PS/2, and several keyboards and mice work together.
 
-**Disks** are channels of `ATADisks`, after those of SATA. So the file system, `diskman`, `format` and the installer use them like any other disk. The
+**Disks** are channels of `ATADisks`, after those of SATA and NVMe. So the file system, `diskman`, `format` and the installer use them like any other disk. The
 [write cache](DiskCache.md) leaves them out: a stick can be pulled out at any time. When it is, its letter is gone, and it comes back with the stick. Do not
 do that while something is written to it.
 
