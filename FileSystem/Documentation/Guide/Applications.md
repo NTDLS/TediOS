@@ -436,6 +436,7 @@ The exit code is 0 if it is done, 1 if you stopped it, and 2 if it was not possi
 | `ar rcs <archive> <objects>`, `strip <file>`, `objcopy <from> <to>` | Work with object files and archives | [Binutils](../Libraries/Binutils.md) |
 | `applicationbuilder`, `imagebuilder` | Build TediOS. The [batch files](Building.md#in-tedios) of the source start them | A process on every CPU, reading ELF files, writing file systems |
 | `clibtest` | Tests the C library | [Newlib](../Libraries/Newlib.md): an application with a `main()`, files, regular expressions, C++ and threads |
+| `threadtest` | Tests threads in C++ | `std::thread`, `std::mutex`, `thread_local`, `std::async()` and [POSIX threads](../Libraries/Newlib.md#what-is-there) |
 | `guestbook` | The guest book of the web server. Only `webserv` starts it | [A page made by an application](../Libraries/Web.md) |
 | `comrecv [name]` | Receives a file over a serial port | [Serial ports](../API/SerialPort.md), see the [protocol](../Protocols/Serial-Transfer.md) |
 
