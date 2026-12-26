@@ -45,13 +45,14 @@ It then starts Setup from the CD while the disk is empty, and from the disk afte
 | `Emulators\VirtualBox\Run.bat --from-disk` | Starts it from its hard disk, after `install` |
 | `Emulators\VirtualBox\Run.bat --usb` | Starts it from the USB image, as a USB stick. With UEFI: the BIOS of VirtualBox can not start from USB |
 | `Emulators\VirtualBox\Run.bat --uefi` | With UEFI instead of a BIOS |
+| `Emulators\VirtualBox\Run.bat --nvme` | With the hard disk as an NVMe disk instead of a SATA disk. With UEFI: the BIOS of VirtualBox can not start from one. Add `--from-disk` after `install` |
 | `Emulators\VirtualBox\Run.bat --cpus 1` | With one processor. 4 if not given |
 | `Emulators\VirtualBox\Run.bat --no-window` | Does not open its screen |
 | `Emulators\VirtualBox\Run.bat --name <name>` | Another machine, next to `TediOS` |
 
 The machine is made the first time, and restarted if it is running. Options can be combined. It does not need the rights of an administrator.
 
-It has what Hyper-V does not: a SATA disk and CD drive in AHCI mode, and USB. The USB stick is made
+It has what Hyper-V does not: a SATA disk and CD drive in AHCI mode, NVMe, and USB. The USB stick is made
 from the image again at each start, so what was written to it is lost.
 
 The mouse enters and leaves the window by itself, with [mouse integration](../Kernel/VirtualBox.md). That also works in a machine that you made yourself, with its normal PS/2 mouse. Only a

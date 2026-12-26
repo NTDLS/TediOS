@@ -13,7 +13,7 @@
         - Hub.cpp       The ports of hubs.
         - XHCI.cpp, EHCI.cpp, OHCI.cpp and UHCI.cpp: the controllers. UsbHost.h is what the others see of them.
         - UsbInput.cpp  Keyboards and mice. They go on to Keyboard.cpp and Mouse.cpp, like those on PS/2.
-        - UsbDisks.cpp  Disks. ATADisks has them as channels after those of SATA, so all others see them like any other disk.
+        - UsbDisks.cpp  Disks. ATADisks has them as channels after those of SATA and NVMe, so all others see them like any other disk.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

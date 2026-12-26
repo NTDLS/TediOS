@@ -28,9 +28,11 @@ The PC needs:
 
 - A BIOS or UEFI, with or without "Legacy" or "CSM" mode. Secure Boot must be turned off.
 - A keyboard and a mouse, on USB or PS/2.
-- For files, a disk. TediOS has drivers for SATA disks (in AHCI or IDE mode), IDE disks, and USB disks and sticks. Other disks that the BIOS knows, like
+- For files, a disk. TediOS has drivers for NVMe disks, SATA disks (in AHCI or IDE mode), IDE disks, and USB disks and sticks. Other disks that the BIOS knows, like
   a SATA disk in RAID mode, are used through the BIOS. That is slower, and `diskman` can not format them yet. When the PC starts with UEFI, there is no BIOS
-  for that. NVMe disks have no driver yet.
+  for that.
+- The disk controller must not be in RAID mode, which some PCs call "RST" or "VMD". TediOS does not find the disks then, also not NVMe disks. Many setup screens can
+  change it to "AHCI". A Windows that is installed on the PC may not start anymore after that.
 - A serial port, only to send it applications from another system that way. A USB serial adapter works on the other side.
 
 From the stick, TediOS runs like from a hard disk: the stick has the next free letter, `C:` if there is no formatted hard disk.
@@ -96,7 +98,7 @@ The shell runs `System\Startup.yaml` of the disk that TediOS started from, so th
 | `D:` | The CD drive, if there is one. It can only be read, and the disc can be replaced at any time |
 | `X:` | A disk in memory that can only be read, with what the boot loader has loaded: the shell. Only there when TediOS can not read the disk or CD that it started from, see [Boot](../Kernel/Boot.md#when-there-is-an-x) |
 
-IDE disks come first, then SATA disks in AHCI mode, then USB disks, then the disks that are used through the BIOS. A USB disk that is plugged in later gets the next free
+IDE disks come first, then SATA disks in AHCI mode, then NVMe disks, then USB disks, then the disks that are used through the BIOS. A USB disk that is plugged in later gets the next free
 letter. It is gone when the disk is unplugged.
 
 Applications are in a directory `Apps` on each disk. The `PATH` has those of `C:`, `D:` and `X:`, so an application starts by its name.

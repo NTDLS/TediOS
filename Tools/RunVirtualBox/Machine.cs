@@ -8,6 +8,7 @@ namespace RunVirtualBox
 
         private const string DiskSize = "256";      //In MB.
         private const string Sata = "SATA";         //The controller with the hard disk and the CD drive.
+        private const string Nvme = "NVMe";         //Has the hard disk instead with --nvme.
         private const string DiskPort = "0";
         private const string CDPort = "1";
         private const string Usb = "USB";           //And the one with the USB stick.
@@ -106,14 +107,24 @@ namespace RunVirtualBox
             }
         }
 
-        /// <summary>The hard disk, empty when it is new.</summary>
+        /// <summary>The hard disk, empty when it is new. It can have been on the other controller before.</summary>
         private void InsertDisk()
         {
             if (!File.Exists(_options.DiskPath))
             {
                 _virtualBox.Run("createmedium", "disk", "--filename", _options.DiskPath, "--size", DiskSize);
             }
-            Attach(Sata, DiskPort, "hdd", _options.DiskPath);
+            string? nvmeDisk = GetValue($"{Nvme}-{DiskPort}-0");       //"" if the machine does not have the controller.
+            if (_options.Nvme && nvmeDisk is (null or ""))
+            {
+                _virtualBox.Run("storagectl", _options.Name, "--name", Nvme, "--add", "pcie", "--controller", "NVMe", "--portcount", "1", "--bootable", "on");
+            }
+            string? otherDisk = _options.Nvme ? GetValue($"{Sata}-{DiskPort}-0") : nvmeDisk;
+            if (otherDisk is not (null or "" or "none"))
+            {
+                Attach(_options.Nvme ? Sata : Nvme, DiskPort, "hdd", "none");
+            }
+            Attach(_options.Nvme ? Nvme : Sata, DiskPort, "hdd", _options.DiskPath);
         }
 
         /// <summary>A new USB stick from the image, or none. What was written to the previous one is gone.</summary>

@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    ATA hard disk driver: this has the IDE disks, and passes on what is for SATA disks to AHCI.cpp, for USB disks to UsbDisks.cpp,
-        and for those of Hyper-V to SyntheticDisks.cpp. Detects the disks on the primary and secondary controller, and reads, writes
+    ATA hard disk driver: this has the IDE disks, and passes on what is for SATA disks to AHCI.cpp, for NVMe disks to
+        NVMe.cpp, for USB disks to UsbDisks.cpp, and for those of Hyper-V to SyntheticDisks.cpp. Detects the disks on the primary and secondary controller, and reads, writes
         and zeroes their sectors. With bus master DMA if the controller and the disk can, see IDE.h, else with
         programmed I/O (the processor copies the data). A DMA command that fails is done again with programmed I/O. If
         that works, the channel does not use DMA anymore. If it fails too, it is the disk: a bad sector, for example.
@@ -15,6 +15,7 @@
 #include "AHCI.h"
 #include "ATADisks.h"
 #include "IDE.h"
+#include "NVMe.h"
 #include "SerialPort.h"
 #include "Timer.H"
 
@@ -599,6 +600,20 @@ void ATADisks::AddSata(BootStatusMsg bootStatusMsg)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void ATADisks::AddNvme(BootStatusMsg bootStatusMsg)
+{
+	for(uint uDisk = 0; uDisk < NVMe::DiskCount(); uDisk++)
+	{
+		if(!this->AddOther(ATA_KIND_NVME, uDisk, NVMe::Info(uDisk)))
+		{
+			bootStatusMsg(BMS_FAIL, "Not enough memory for an NVMe disk.");
+			return;
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 ushort ATADisks::OtherChannel(ATAKIND Kind, uint uNumber)
 {
 	for(ushort uChannel = ATA_IDE_CHANNELS; uChannel < this->ADI.uChannels; uChannel++)
@@ -640,6 +655,8 @@ bool ATADisks::OtherTransfer(word uChannel, uint uStartSector, uint uSectorCount
 	const uint uNumber = this->Others[uChannel - ATA_IDE_CHANNELS].uNumber;
 	switch(this->Kind(uChannel))
 	{
+		case ATA_KIND_NVME:
+			return NVMe::Transfer(uNumber, uStartSector, uSectorCount, pOut, pIn);
 		case ATA_KIND_USB:
 			return UsbDisks::Transfer(uNumber, uStartSector, uSectorCount, pOut, pIn);
 		case ATA_KIND_SYNTHETIC:
@@ -682,10 +699,10 @@ void ATADisks::Finish(bool bStop)
 				continue;
 			}
 			const ATAKIND Kind = this->Kind(uChannel);
-			if(Kind == ATA_KIND_USB || Kind == ATA_KIND_SYNTHETIC)
+			if(Kind == ATA_KIND_NVME || Kind == ATA_KIND_USB || Kind == ATA_KIND_SYNTHETIC)
 			{
 				const uint uNumber = this->Others[uChannel - ATA_IDE_CHANNELS].uNumber;
-				if(!(Kind == ATA_KIND_USB ? UsbDisks::Finish(uNumber, bStop) : SyntheticDisks::Finish(uNumber)))
+				if(!(Kind == ATA_KIND_NVME ? NVMe::Flush(uNumber) : Kind == ATA_KIND_USB ? UsbDisks::Finish(uNumber, bStop) : SyntheticDisks::Finish(uNumber)))
 				{
 					Serial->Log("ATA: the disk on channel %u did not confirm that it has written everything.", (uint)uChannel);
 				}
@@ -701,6 +718,7 @@ void ATADisks::Finish(bool bStop)
 			}
 		}
 	}
+	NVMe::Stop();
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////

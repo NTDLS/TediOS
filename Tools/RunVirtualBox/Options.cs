@@ -19,6 +19,9 @@ namespace RunVirtualBox
 
         public bool Uefi { get; private set; }
 
+        /// <summary>The hard disk is an NVMe disk instead of a SATA disk. The BIOS of VirtualBox can not start from one, so this also sets Uefi.</summary>
+        public bool Nvme { get; private set; }
+
         public bool NoWindow { get; private set; }
 
         /// <summary>What Build.bat makes: the CD, or the image for a USB stick.</summary>
@@ -56,6 +59,10 @@ namespace RunVirtualBox
                         options.Uefi = true;
                         break;
                     case "--uefi":
+                        options.Uefi = true;
+                        break;
+                    case "--nvme":
+                        options.Nvme = true;
                         options.Uefi = true;
                         break;
                     case "--no-window":

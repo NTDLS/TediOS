@@ -13,8 +13,8 @@
 #define ATA_TIMEOUT			2000 //Milliseconds to wait for a disk.
 #define ATA_FLUSH_TIMEOUT	30000	//A disk can have a lot in its own cache.
 #define ATA_SATA_DISKS		32
-#define ATA_IDE_CHANNELS	2	//The first channels. Each SATA disk on AHCI is a channel of its own after them, with disk 0. Then come the disks of Hyper-V and those on USB, as they are found.
-#define ATA_OTHER_CHANNELS	(ATA_SATA_DISKS + 16 + 16)
+#define ATA_IDE_CHANNELS	2	//The first channels. Each SATA disk on AHCI is a channel of its own after them, with disk 0, and so is each NVMe disk after those. The disks of Hyper-V and those on USB are added as they are found.
+#define ATA_OTHER_CHANNELS	(ATA_SATA_DISKS + 16 + 16 + 16)	//NVMe, USB and Hyper-V have up to 16.
 #define ATA_DMA_FAILURES	3	//In a row, after which a channel only uses programmed I/O.
 
 /* ports */
@@ -96,6 +96,7 @@
 enum ATAKIND {
 	ATA_KIND_IDE = 0,
 	ATA_KIND_SATA,		//AHCI
+	ATA_KIND_NVME,		//NVMe
 	ATA_KIND_USB,		//UsbDisks
 	ATA_KIND_SYNTHETIC	//SyntheticDisks, of Hyper-V.
 };
@@ -125,6 +126,7 @@ public:
 	bool ZeroSectors(word uChannel, uchar uDisk, uint uStartSector, uint uSectorCount);
 	bool Initialize(BootStatusMsg bootStatusMsg);		//The disks on IDE.
 	void AddSata(BootStatusMsg bootStatusMsg);			//And those that AHCI::Initialize() has found.
+	void AddNvme(BootStatusMsg bootStatusMsg);			//The same for NVMe::Initialize().
 	//The disks of UsbDisks and SyntheticDisks come and go, with the number that their driver has for them. The next one takes the channel of one that has
 	//	gone. With gStorageLock.
 	ushort AddOther(ATAKIND Kind, uint uNumber, const ATADISKINFO *pInfo);	//Returns the channel, or 0 if there is no room.

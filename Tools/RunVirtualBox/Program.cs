@@ -17,6 +17,8 @@ namespace RunVirtualBox
               --usb            Starts from the USB image, as a USB stick. With UEFI, because the BIOS of VirtualBox can not start from
                                one.
               --uefi           With UEFI instead of a BIOS.
+              --nvme           The hard disk is an NVMe disk instead of a SATA disk. With UEFI, because the BIOS of VirtualBox can not
+                               start from one.
               --cpus <n>       The number of processors, 4 if not given.
               --no-window      Does not open the screen of the machine.
               --name <name>    The name of the machine, TediOS if not given.

@@ -35,6 +35,7 @@
 #include "System.h"
 
 #include "../Drivers/AHCI.h"
+#include "../Drivers/NVMe.h"
 #include "../Drivers/ATADisks.h"
 #include "../Drivers/BiosDisks.h"
 #include "../Drivers/CDDrive.h"
@@ -211,6 +212,15 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		EndInitText(&ist, BSR_SUCCESS);
 
 		//----------------------------------------------------------------------------------------------
+		BeginInitText(&ist, "NVMe disks");
+		if(!BIOSDISK_INSTEAD_OF_ATA)
+		{
+			NVMe::Initialize(BootStatusMsgCallbak);
+			ATA->AddNvme(BootStatusMsgCallbak);
+		}
+		EndInitText(&ist, BSR_SUCCESS);
+
+		//----------------------------------------------------------------------------------------------
 		//The same for the disks on USB. The devices are found by a thread, only the disks that the BIOS has seen are waited for: TediOS may have started from one.
 		BeginInitText(&ist, "Universal Serial Bus (USB)");
 		if(!BIOSDISK_INSTEAD_OF_ATA)
@@ -316,6 +326,13 @@ int main(const BOOTINFO *pBootInfo, uint uMagic)
 		{
 			BeginInitText(&ist, "Serial ATA interrupts");
 			AHCI::StartInterrupts(BootStatusMsgCallbak);
+			EndInitText(&ist, BSR_SUCCESS);
+		}
+
+		if(NVMe::DiskCount() > 0)
+		{
+			BeginInitText(&ist, "NVMe interrupts");
+			NVMe::StartInterrupts(BootStatusMsgCallbak);
 			EndInitText(&ist, BSR_SUCCESS);
 		}
 
