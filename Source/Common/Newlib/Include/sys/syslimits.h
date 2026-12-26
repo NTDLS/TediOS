@@ -15,4 +15,9 @@
 #define OPEN_MAX	256		/* See Newlib/Files.cpp. */
 #define PATH_MAX	512		/* APPLICATION_MAX_PATH */
 
+/* What POSIX guarantees at least. */
+#ifndef _POSIX_ARG_MAX
+#define _POSIX_ARG_MAX 4096
+#endif
+
 #endif

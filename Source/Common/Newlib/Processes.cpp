@@ -191,13 +191,25 @@ bool Newlib::CheckBreak(void)
 	return true;
 }
 
-//Without the flags: a signal is always raise(). As elsewhere, and other than with signal(), the handler stays for the next one.
+//As elsewhere, and other than with signal(), the handler stays for the next one, unless SA_RESETHAND says otherwise.
 static struct sigaction gActions[NSIG];
 
 static void CallAction(int iSignal)
 {
-	signal(iSignal, CallAction);
-	gActions[iSignal].sa_handler(iSignal);
+	const struct sigaction Action = gActions[iSignal]; //The handler may set another one.
+	signal(iSignal, (Action.sa_flags & SA_RESETHAND) ? SIG_DFL : CallAction);
+	if(Action.sa_flags & SA_SIGINFO)
+	{
+		siginfo_t Info;
+		memset(&Info, 0, sizeof(Info));
+		Info.si_signo = iSignal;
+		Info.si_code = SI_USER;
+		Info.si_pid = getpid();
+		Action.sa_sigaction(iSignal, &Info, NULL);
+	}
+	else{
+		Action.sa_handler(iSignal);
+	}
 }
 
 int sigaction(int iSignal, const struct sigaction *pNew, struct sigaction *pOld)
@@ -224,6 +236,17 @@ int sigaction(int iSignal, const struct sigaction *pNew, struct sigaction *pOld)
 		const bool bHandler = pNew->sa_handler != SIG_DFL && pNew->sa_handler != SIG_IGN;
 		gActions[iSignal] = *pNew;
 		signal(iSignal, bHandler ? CallAction : pNew->sa_handler);
+	}
+	return 0;
+}
+
+//A handler always runs on the stack of the thread.
+int sigaltstack(const stack_t *__restrict, stack_t *__restrict pOld)
+{
+	if(pOld)
+	{
+		memset(pOld, 0, sizeof(*pOld));
+		pOld->ss_flags = SS_DISABLE;
 	}
 	return 0;
 }

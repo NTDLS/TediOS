@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <pthread.h>
 #include <reent.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -35,6 +36,27 @@
 #define PROCESS_BREAK_EXIT_CODE		130		//Of a process that CTRL+C ended, as on other systems: 128 + SIGINT.
 
 namespace Newlib {
+	//What each thread has for itself.
+	struct THREADRECORD {
+		struct _reent Reent;		//errno and the like. Not used for the first thread.
+		uint uId;					//0 until something asks for it.
+		void *pValues[PTHREAD_KEYS_MAX];	//pthread_setspecific()
+		uint uKeyUses[PTHREAD_KEYS_MAX];	//Which use of the key the value is for: a deleted key can be made again.
+		struct _pthread_cleanup_context *pCleanup;
+
+		//The rest is for threads of pthread_create().
+		void *(*pStart)(void *);
+		void *pArgument;			//And later the result.
+		bool bDetached;
+		volatile bool bEnding;		//It does not use this record anymore.
+		THREADRECORD *pNext;
+	};
+
+	//Threads.cpp
+	THREADRECORD *ThisThread(void);	//NULL if there is no memory for it.
+	THREADRECORD *NewThreadRecord(void);
+	void FreeThreadRecord(THREADRECORD *pRecord);
+
 	//Errors.cpp
 	int Fail(int iError);			//Sets errno and returns -1.
 	int FailFile(void);				//The same, with why the last system call for a file failed.

@@ -17,6 +17,7 @@ Not there, because TediOS has it or can not have it:
 Ours:
   Library.txt       Tells the build where the files are, and which ones are only included by others.
   Include           newlib.h, which its configure would make, and headers that add to those of newlib. They come before them.
+                    sys/_pthreadtypes.h, sys/features.h and sys/signal.h replace those of newlib: compare them when updating.
                     Some are for tcc, which newlib takes for a very old compiler: sys/cdefs.h, machine/_default_types.h, math.h.
   Platform.h        For the files below: the headers of newlib and of TediOS together.
   Files.cpp         open(), read(), write() and the others with a file number.
@@ -24,6 +25,8 @@ Ours:
   Processes.cpp     The start and the end, the environment, signals, system().
   Clock.cpp         The time, and sleeping.
   Threads.cpp       errno and the like for each thread, and the locks.
+  Pthreads.cpp      pthread.h, with the threads of TediOS.
+  Unix.cpp          mmap(), statvfs(), uname(), getrlimit() and ioctl().
   Memory.cpp        malloc() with the heap of TediOS.
   Errors.cpp        The errors of TediOS as errno.
   ComplexLong.c     The complex functions for a long double.

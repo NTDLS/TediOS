@@ -15,34 +15,56 @@ void *AllocateAligned(size_t uAlignment, size_t uBytes);	//Heap.h
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//When WaitThread() has seen the end of a thread.
-static void FreeReent(void *pData)
+static Newlib::THREADRECORD gFirstRecord;	//Of the thread that the kernel started. newlib already has a _reent for that one.
+
+//For a thread of CreateThread(), when WaitThread() has seen its end.
+static void FreeRecord(void *pData)
 {
-	_reclaim_reent((struct _reent *)pData);
-	free(pData);
+	Newlib::FreeThreadRecord((Newlib::THREADRECORD *)pData);
+}
+
+//Not with calloc(): without memory, that sets errno, which would come here again.
+Newlib::THREADRECORD *Newlib::NewThreadRecord(void)
+{
+	THREADRECORD *pRecord = (THREADRECORD *)AllocateAligned(16, sizeof(THREADRECORD));
+	if(pRecord)
+	{
+		memset(pRecord, 0, sizeof(*pRecord));
+		_REENT_INIT_PTR(&pRecord->Reent);
+	}
+	return pRecord;
+}
+
+void Newlib::FreeThreadRecord(THREADRECORD *pRecord)
+{
+	_reclaim_reent(&pRecord->Reent);
+	free(pRecord);
+}
+
+Newlib::THREADRECORD *Newlib::ThisThread(void)
+{
+	const uintptr_t uStack = (uintptr_t)__builtin_frame_address(0);
+	if(uStack >= PROCESS_LIMIT_ADDRESS - PROCESS_STACK_MAX && uStack < PROCESS_LIMIT_ADDRESS)
+	{
+		return &gFirstRecord;
+	}
+	THREADRECORD *pRecord = (THREADRECORD *)GetThreadData();
+	if(!pRecord)
+	{
+		pRecord = NewThreadRecord();
+		if(pRecord)
+		{
+			SetThreadData(pRecord, FreeRecord);
+		}
+	}
+	return pRecord;
 }
 
 //Everything in newlib gets its errno and the like from here. The first thread has the one that newlib starts with.
 extern "C" struct _reent *__getreent(void)
 {
-	const uintptr_t uStack = (uintptr_t)__builtin_frame_address(0);
-	if(uStack >= PROCESS_LIMIT_ADDRESS - PROCESS_STACK_MAX && uStack < PROCESS_LIMIT_ADDRESS)
-	{
-		return _impure_ptr;
-	}
-	struct _reent *pReent = (struct _reent *)GetThreadData();
-	if(!pReent)
-	{
-		//Not with calloc(): without memory, that sets errno, which would come here again.
-		pReent = (struct _reent *)AllocateAligned(16, sizeof(struct _reent));
-		if(!pReent)
-		{
-			return _impure_ptr;
-		}
-		_REENT_INIT_PTR(pReent);
-		SetThreadData(pReent, FreeReent);
-	}
-	return pReent;
+	Newlib::THREADRECORD *pRecord = Newlib::ThisThread();
+	return (pRecord && pRecord != &gFirstRecord) ? &pRecord->Reent : _impure_ptr;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
