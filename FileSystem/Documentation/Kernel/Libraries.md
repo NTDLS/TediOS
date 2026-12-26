@@ -47,7 +47,8 @@ x86_64-elf-readelf -lnVdW FileSystem\Apps\Calc.bxe
 ```
 
 A library uses its own functions, also when an application has one with the same name (`-Bsymbolic`). A global object with a constructor is not
-allowed, because nothing calls it. Only applications with [Newlib](../Libraries/Newlib.md) can have them.
+allowed, because nothing calls it. Only applications with [Newlib](../Libraries/Newlib.md) can have them, and a library that
+calls them itself, like [Scintilla](../Controls/ScintillaEditor.md).
 
 The files also have the names of all functions, for tools. The kernel does not read those.
 

@@ -77,6 +77,7 @@ Libraries, which an application names in its `Build.bat`. Each is a file in `Sys
 | `Newlib` | The whole C library, for applications from others. `Original` is newlib, the rest connects it with TediOS | [Newlib](../Libraries/Newlib.md) |
 | `Binutils` | What the GNU assembler and linker share. `Original` is from others | [Binutils](../Libraries/Binutils.md) |
 | `Gcc`, `Gmp` | The compiler, and what it calculates with. `Original` is from others, `Generated` was made by GCC. Not files of their own in TediOS | [GCC](../Libraries/GCC.md) |
+| `Scintilla` | The editor for source code, from others, and its control | [ScintillaEditor](../Controls/ScintillaEditor.md) |
 | `LibStdCxx` | The C++ library, from others | [GCC](../Libraries/GCC.md) |
 | `TccRuntime` | The functions that code of `tcc` calls. `Original` is from others, unchanged | [TinyCC](../Libraries/TinyCC.md) |
 | `Game` | What games need | [Game](../Libraries/Game.md) |

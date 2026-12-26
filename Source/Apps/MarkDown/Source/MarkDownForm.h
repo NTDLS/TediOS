@@ -3,12 +3,12 @@
 #define _MARKDOWN_MARKDOWNFORM_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    The form of MarkDown: the tabs Edit, with a SyntaxEditor, and Preview, with a MarkdownView. Only one of them is displayed.
+    The form of MarkDown: the tabs Edit, with a ScintillaEditor, and Preview, with a MarkdownView. Only one of them is displayed.
 */
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/Forms/Forms.h"
-#include "MarkdownHighlighter.h"
+#include "../../../Common/Scintilla/ScintillaEditor.h"
 #include "MarkdownView.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -76,13 +76,8 @@ private:
 	MenuItem *SelectAllItem;
 	MenuItem *EditItem;
 	MenuItem *PreviewItem;
-	ContextMenu TextMenu;	//On the text.
-	MenuItem *TextCutItem;
-	MenuItem *TextCopyItem;
-	MenuItem *TextPasteItem;
 	TabStrip Tabs;
-	MarkdownHighlighter Colors;
-	SyntaxEditor Editor;
+	ScintillaEditor Editor;
 	MarkdownView View;
 	StatusBar Status;
 	int iPositionPanel;

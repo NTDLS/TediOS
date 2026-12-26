@@ -220,6 +220,6 @@ that is `$name$` in the `layout`, and `_name_` on the disk.
 | `Project` | `Project`: reads and writes the `.vdproj` file. Both applications compile it |
 | `Compiler` | `ProjectBuilder`. It uses the classes of `Source\Apps\ApplicationBuilder` that run compilers and know what has changed |
 | `Debugger` | `Debugger`: breakpoints and steps, with [ProcessDebugger](../API/Debugging.md). `DebugFile` reads the debug information (DWARF 2 to 5) of an ELF file, and `ValueReader` calculates expressions |
-| `IDE` | `MainForm`, in five files, `CodeEditor`, `CodeHighlighter`, `OutputPane`, `DebugPane`, `ValueList`, `ProjectPane`, and the dialogs |
+| `IDE` | `MainForm`, in five files, `CodeEditor` (a [ScintillaEditor](../Controls/ScintillaEditor.md)), `OutputPane`, `DebugPane`, `ValueList`, `ProjectPane`, and the dialogs |
 
 Its settings and the list of recent projects are in `\AppData\VisualDev`. The tabs that were open, the breakpoints and the watches are in the directory for the objects.

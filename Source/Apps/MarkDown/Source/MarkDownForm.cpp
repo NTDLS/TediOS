@@ -30,7 +30,9 @@ static const char *sKeysText =
 	"In the editor: Ctrl+X, Ctrl+C and Ctrl+V cut, copy and paste. Ctrl+Z undoes, Ctrl+Y redoes. Tab and Shift+Tab indent the selected "
 	"lines.\n"
 	"\n"
-	"Ctrl+F finds, F3 finds the next, Ctrl+H replaces, Ctrl+G goes to a line. Ctrl+N, Ctrl+O and Ctrl+S: new, open and save.";
+	"Ctrl+F finds, F3 finds the next, Ctrl+H replaces, Ctrl+G goes to a line. Ctrl+N, Ctrl+O and Ctrl+S: new, open and save.\n"
+	"\n"
+	"Ctrl and + or - of the number block, or Ctrl and the wheel, zoom.";
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -91,13 +93,6 @@ MarkDownForm::MarkDownForm(void)
 	this->iPositionPanel = this->Status.AddPanel(150);
 	this->SetStatusBar(&this->Status);
 
-	this->TextMenu.Opening.Add(this, &MarkDownForm::OnEditOpening);
-	this->TextCutItem = this->TextMenu.Add("Cu&t", this, &MarkDownForm::OnCut);
-	this->TextCopyItem = this->TextMenu.Add("&Copy", this, &MarkDownForm::OnCopy);
-	this->TextPasteItem = this->TextMenu.Add("&Paste", this, &MarkDownForm::OnPaste);
-	this->TextMenu.AddSeparator();
-	this->TextMenu.Add("Select &all", this, &MarkDownForm::OnSelectAll);
-
 	const Rect rContent = this->ContentRect();
 	const int iTop = rContent.iY + TABS_TOP + TABSTRIP_HEIGHT;
 	this->Tabs.Add("Edit");
@@ -109,9 +104,8 @@ MarkDownForm::MarkDownForm(void)
 
 	this->Editor.SetBounds(rContent.iX, iTop, rContent.iWidth, rContent.Bottom() - iTop);
 	this->Editor.SetAnchor(ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_RIGHT | ANCHOR_BOTTOM);
-	this->Editor.SetHighlighter(&this->Colors);
+	this->Editor.SetLanguage("markdown");
 	this->Editor.SetLineNumbers(true);
-	this->Editor.SetContextMenu(&this->TextMenu);
 	this->Editor.CursorMoved.Add(this, &MarkDownForm::OnCursorMoved);
 	this->Editor.Changed.Add(this, &MarkDownForm::OnChanged);
 	this->Add(&this->Editor);
@@ -174,17 +168,11 @@ void MarkDownForm::OnTab(Component *pSender)
 //The text of the editor, also when it is not saved.
 void MarkDownForm::UpdatePreview(void)
 {
-	TextDocument *pDoc = this->Editor.Document();
-	TEXTPOS Start;
-	TEXTPOS End;
-	Start.iLine = Start.iColumn = 0;
-	End.iLine = pDoc->LineCount() - 1;
-	End.iColumn = pDoc->LineLength(End.iLine);
-	int iLength = 0;
-	char *pText = pDoc->GetText(Start, End, &iLength);
+	long iLength = 0;
+	char *pText = this->Editor.Text(&iLength);
 	char sDirectory[APPLICATION_MAX_PATH];
 	this->GetDirectory(sDirectory);
-	if(!this->View.SetMarkdown(pText ? pText : "", pText ? iLength : 0, sDirectory) || !pText)
+	if(!this->View.SetMarkdown(pText ? pText : "", (int)iLength, sDirectory) || !pText)
 	{
 		this->Error("Preview", "There is not enough memory for the preview.");
 	}
@@ -313,9 +301,8 @@ void MarkDownForm::Error(const char *sCaption, const char *sText)
 
 void MarkDownForm::OnCursorMoved(Component *pSender)
 {
-	const TEXTPOS Cursor = this->Editor.CursorPosition();
 	char sText[48];
-	snprintf(sText, sizeof(sText), "Ln %d, Col %d", Cursor.iLine + 1, Cursor.iColumn + 1);
+	snprintf(sText, sizeof(sText), "Ln %d, Col %d", this->Editor.CursorLine() + 1, this->Editor.CursorColumn() + 1);
 	this->Status.SetPanelText(this->iPositionPanel, this->Previewing() ? "" : sText);
 }
 
@@ -361,9 +348,9 @@ bool MarkDownForm::LoadFile(const char *sPath, bool bNewIfMissing)
 	{
 		this->Editor.LoadText("", 0);
 	}
-	else if(!TextFile::Load(&this->Editor, sPath, MARKDOWN_MAX_FILE_SIZE, sText))
+	else if(!this->Editor.LoadFile(sPath, MARKDOWN_MAX_FILE_SIZE, sText))
 	{
-		if(this->Editor.Document()->LineCount() == 1 && this->Editor.Document()->LineLength(0) == 0)
+		if(this->Editor.Length() == 0)
 		{
 			this->sPath[0] = '\0'; //Without memory the text is gone: it must not replace the file that was open.
 		}
@@ -386,8 +373,7 @@ bool MarkDownForm::LoadFile(const char *sPath, bool bNewIfMissing)
 bool MarkDownForm::SaveFile(const char *sPath)
 {
 	char sText[TEXTFILE_WHY_SIZE];
-	uint uBytes;
-	if(!TextFile::Save(&this->Editor, sPath, sText, &uBytes))
+	if(!this->Editor.SaveFile(sPath, sText))
 	{
 		this->Error("Save", sText);
 		return false;
@@ -397,7 +383,7 @@ bool MarkDownForm::SaveFile(const char *sPath)
 		strcpy(this->sPath, sPath);
 	}
 	this->UpdateTitle();
-	snprintf(sText, sizeof(sText), "Saved %s, %u bytes.", this->FileName(), uBytes);
+	snprintf(sText, sizeof(sText), "Saved %s, %d bytes.", this->FileName(), (int)this->Editor.Length());
 	this->Status.SetText(sText);
 	return true;
 }
@@ -484,9 +470,6 @@ void MarkDownForm::OnEditOpening(Component *pSender)
 	this->CopyItem->SetEnabled(bSelection);
 	this->PasteItem->SetEnabled(bEdit && Clipboard::HasText());
 	this->SelectAllItem->SetEnabled(bEdit);
-	this->TextCutItem->SetEnabled(bSelection);
-	this->TextCopyItem->SetEnabled(bSelection);
-	this->TextPasteItem->SetEnabled(Clipboard::HasText());
 }
 
 void MarkDownForm::OnUndo(Component *pSender)
@@ -592,11 +575,11 @@ void MarkDownForm::OnGoTo(Component *pSender)
 	this->ShowTab(TAB_EDIT);
 	char sText[16];
 	char sPrompt[48];
-	snprintf(sText, sizeof(sText), "%d", this->Editor.CursorPosition().iLine + 1);
-	snprintf(sPrompt, sizeof(sPrompt), "Line number, 1 to %d:", this->Editor.Document()->LineCount());
+	snprintf(sText, sizeof(sText), "%d", this->Editor.CursorLine() + 1);
+	snprintf(sPrompt, sizeof(sPrompt), "Line number, 1 to %d:", this->Editor.LineCount());
 	if(InputBox::Show(this, "Go to line", sPrompt, sText, sizeof(sText)))
 	{
-		this->Editor.GoToLine(atoi(sText));
+		this->Editor.GoToLine(atoi(sText) - 1);
 	}
 }
 

@@ -2,7 +2,7 @@
 
 `Forms/TextEditor.h` and `Forms/TextDocument.h`. Text of many lines, with a cursor, a selection, scroll bars, undo and redo, line
 numbers, find and replace, and a clipboard. Notepad is this control with a menu. Everything of [Control](Control.md) works on it, but
-the text is not `Text()`: use `LoadText()` and `Document()`. [SyntaxEditor](SyntaxEditor.md) is a `TextEditor` with colors.
+the text is not `Text()`: use `LoadText()` and `Document()`. For source code, with colors and marks, there is [ScintillaEditor](ScintillaEditor.md).
 
 ## Example
 
@@ -93,7 +93,6 @@ extern "C" int ApplicationMain(void)
 | `Select(Start, End)`, `SelectionStart()` | Selects from one `TEXTPOS` to another, and scrolls there. The start is the cursor when nothing is selected |
 | `SelectedText(&iLength)` | A copy of it, with a null at the end. `NULL` without a selection or memory. Free it with `free()` |
 | `GoToLine(iLine)` | Goes to a line, counted from 1, and puts it in the middle |
-| `IsLineVisible(iLine)` | Whether this line, counted from 1, can be seen without scrolling |
 
 ### Changes
 
@@ -114,9 +113,6 @@ extern "C" int ApplicationMain(void)
 | `SetOverwrite(bOverwrite)`, `Overwrite()` | Typing replaces the characters after the cursor. `false` by default |
 | `SetFont(pFont)`, `TextFont()` | A [font](../Libraries/Fonts.md) with a fixed width. `false` for another one. `NULL`, the default, is the font of all forms if that has a fixed width, or else the one of the BIOS |
 | `SetLineNumbers(bShow)`, `LineNumbers()` | Numbers at the left. `false` by default |
-| `SetMarks(bShow)` | Room at the left for marks. `false` by default |
-| `SetMark(iLine, uMark)`, `Mark(iLine)` | `TEXTMARK_BOOKMARK` (blue), `TEXTMARK_ERROR` (red), `TEXTMARK_WARNING` (yellow), or 0. For a debugger: `TEXTMARK_BREAKPOINT` (a red circle), `TEXTMARK_CURRENT` and `TEXTMARK_CALLER` (a yellow and a green arrow, and the line has a color too). `iLine` is from 0. A mark moves with its line |
-| `ClearMarks(uMarks)` | These, of all lines |
 
 ### Events
 
@@ -124,7 +120,6 @@ extern "C" int ApplicationMain(void)
 |---|---|
 | `CursorMoved` | The cursor or the selection changed |
 | `Changed` | The text changed, or whether it is modified |
-| `MarkClicked` | A click where the marks are, at the left of the line `ClickedLine()`. Without a handler it is one into the line |
 
 ### Keys and mouse
 
@@ -151,10 +146,6 @@ extern "C" int ApplicationMain(void)
 
 Tab does not go to the next control here.
 
-### In a class of your own
-
-`IndentLine()` can be overridden to change the start of the line that Enter makes, like Visual Dev does after a `{`. `PaintText()` draws a part of a line that is not selected, and can be overridden. `SyntaxEditor` does that for its colors.
-
 ### Defaults
 
 320 x 200 pixels, a tab stop, `COLOR_CONTENT`.
@@ -171,7 +162,8 @@ Tab does not go to the next control here.
 
 ## TextFile
 
-`Forms/TextFile.h`, part of `Forms.h`. Loads a file into a `TextEditor` or `SyntaxEditor`, and saves it. Notepad, MarkDown and SQL Studio use it.
+`Forms/TextFile.h`, part of `Forms.h`. Loads a file into a `TextEditor`, and saves it. Notepad uses it.
+[ScintillaEditor](ScintillaEditor.md) has `LoadFile()` and `SaveFile()` instead.
 
 ```cpp
 char sWhy[TEXTFILE_WHY_SIZE];
@@ -185,8 +177,10 @@ if(!TextFile::Load(&this->Editor, "C:\\Notes.txt", 8 * 1024 * 1024, sWhy))
 |---|---|
 | `Load(pEditor, sPath, uMaxSize, sWhy)` | Replaces the text. `false` if the file can not be read or is larger, with the reason in `sWhy` |
 | `Save(pEditor, sPath, sWhy, &uBytes)` | Writes the text with the line breaks that the file had, and the text is not modified anymore. The size is optional |
+| `Read(sPath, uMaxSize, &uLength, sWhy)` | The same without an editor: returns the whole file, free it with `free()`, or `NULL` |
+| `Write(sPath, pText, uLength, sWhy)` | Writes a text as it is |
 
-`Save()` writes a temporary file first, so that the old one is not lost, see [Files](../API/Files.md#saving-without-losing-the-old-file).
+`Save()` and `Write()` write a temporary file first, so that the old one is not lost, see [Files](../API/Files.md#saving-without-losing-the-old-file).
 After a `Load()` that failed, the editor has its old text. Only without memory it is empty: do not save that in place of the old file.
 
 ## TextDocument
@@ -210,9 +204,7 @@ line and a byte in that line, both from 0. Lines do not include their line break
 | `GetText(Start, End, &iLength)` | A copy of that part, `NULL` without memory. Free it with `free()` |
 | `CanUndo()`, `CanRedo()`, `Undo(&Cursor)`, `Redo(&Cursor)` | The steps. `Cursor` gets the place of the change |
 | `IsModified()`, `SetSaved()` | As in `TextEditor` |
-| `TakeFirstChanged()` | The first line that was changed since the last call, or a number after the last line. `SyntaxEditor` uses it |
 | `Find(sText, From, &Start, &End, &bWrapped, uFlags)` | Finds a text in one line, from a position. The flags are those of the editor |
-| `LineMark(iLine)`, `SetLineMark(iLine, uMark)` | A number that stays with the line |
 
 After changing the document of a `TextEditor` directly, the control does not know it. Use the functions of the control for that.
 

@@ -156,7 +156,9 @@ static MDLINE Trimmed(const MDLINE *pLine)
 	return Line;
 }
 
-int MarkdownFence(const char *pLine, int iLength, char *pChar, int *pInfo)
+//The line starts or ends code, like "```cpp". How many characters the fence has, or 0. *pChar is "`" or "~", *pInfo is where the text after
+//	it starts.
+static int MarkdownFence(const char *pLine, int iLength, char *pChar, int *pInfo)
 {
 	int iPos = 0;
 	while(iPos < iLength && iPos < CODE_INDENT && pLine[iPos] == ' ')

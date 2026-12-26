@@ -9,9 +9,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../../Common/Forms/TabStrip.h"
-#include "../../../../Common/Forms/SyntaxEditor.h"
+#include "../../../../Common/Scintilla/ScintillaEditor.h"
 #include "../../../ApplicationBuilder/Source/Strings.h"
-#include "CodeHighlighter.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -31,13 +30,24 @@ typedef struct _tag_Output_Place {
 	bool bWarning;
 } OUTPUTPLACE;
 
-class OutputView : public SyntaxEditor {
+class OutputView : public ScintillaEditor {
 public:
+	OutputView(void);
+
+	void ClearText(void);
+	void Append(const char *sText);		//At the end, and scrolls there.
+	void SetColors(bool bColors) { this->bColors = bColors; }	//For the lines with errors, warnings and titles.
+
 	EventHandler LineActivated;
 
 protected:
 	virtual void OnDoubleClick(void);
 	virtual bool OnKeyDown(const KEYPRESS *pKey);
+
+private:
+	void ColorLines(int iFirst);		//From this line to the end.
+
+	bool bColors;
 };
 
 class OutputPane : public Control {
@@ -47,10 +57,10 @@ public:
 	void Show(OUTPUTTAB eTab);
 	OUTPUTTAB Current(void) { return (OUTPUTTAB)this->Tabs.SelectedIndex(); }
 	OutputView *View(OUTPUTTAB eTab) { return &this->Views[eTab]; }
-	void ClearText(OUTPUTTAB eTab);
-	void Append(OUTPUTTAB eTab, const char *sText);		//At the end, and scrolls there.
+	void ClearText(OUTPUTTAB eTab) { this->Views[eTab].ClearText(); }
+	void Append(OUTPUTTAB eTab, const char *sText) { this->Views[eTab].Append(sText); }
 	String Line(OUTPUTTAB eTab, int iLine);
-	int LineCount(OUTPUTTAB eTab) { return this->Views[eTab].Document()->LineCount(); }
+	int LineCount(OUTPUTTAB eTab) { return this->Views[eTab].LineCount(); }
 	void SelectLine(OUTPUTTAB eTab, int iLine);
 
 	static bool FindPlace(const String &Line, OUTPUTPLACE *pOut);	//False if it has none.
@@ -66,7 +76,6 @@ private:
 
 	TabStrip Tabs;
 	OutputView Views[OUTPUT_COUNT];
-	OutputHighlighter Colors;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

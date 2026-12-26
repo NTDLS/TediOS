@@ -20,93 +20,66 @@ static bool IsBlank(char cChar)
 	return cChar == ' ' || cChar == '\t';
 }
 
-static TEXTPOS PositionOf(int iLine, int iColumn)
-{
-	TEXTPOS Pos;
-	Pos.iLine = iLine;
-	Pos.iColumn = iColumn;
-	return Pos;
-}
-
 CodeEditor::CodeEditor(void)
 {
 	this->SetMarks(true);
 }
 
+String CodeEditor::LineText(ScintillaEditor *pEditor, int iLine)
+{
+	const long iStart = pEditor->Send(SCI_POSITIONFROMLINE, iLine);
+	const long iLength = pEditor->Send(SCI_GETLINEENDPOSITION, iLine) - iStart;
+	const char *pText = (iLength > 0) ? (const char *)pEditor->Send(SCI_GETRANGEPOINTER, iStart, iLength) : NULL;
+	return pText ? String(pText, (uint)iLength) : String();
+}
+
+void CodeEditor::GoToPlace(int iLine, int iColumn)
+{
+	const long iPosition = this->Send(SCI_POSITIONFROMLINE, iLine) + iColumn;
+	const long iEnd = this->Send(SCI_GETLINEENDPOSITION, iLine);
+	this->GoToLine(iLine);
+	this->Send(SCI_GOTOPOS, (iPosition < iEnd) ? iPosition : iEnd);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Blocks.
 
-//Braces in strings and comments do not count.
-bool CodeEditor::FindMatchingBrace(TEXTPOS From, TEXTPOS *pOut)
+//Braces in strings and comments do not count: Scintilla only looks at those with the same style.
+long CodeEditor::FindMatchingBrace(long iBrace)
 {
-	static const char sPairs[] = "(){}[]";
-	TextDocument *pDoc = this->Document();
-	if(From.iColumn >= pDoc->LineLength(From.iLine))
+	const long iStyled = this->Send(SCI_GETENDSTYLED);
+	if(iStyled <= iBrace || iStyled < this->Length())
 	{
-		return false;
+		//What was not displayed yet has no styles. The other one of a "}" is before it.
+		const bool bBefore = IndexOf(")}]", (char)this->Send(SCI_GETCHARAT, iBrace)) >= 0;
+		this->Send(SCI_COLOURISE, iStyled, bBefore ? iBrace + 1 : -1L);
 	}
-	const char cFrom = pDoc->LineText(From.iLine)[From.iColumn];
-	const int iPair = cFrom ? IndexOf(sPairs, cFrom) : -1;
-	if(iPair < 0)
-	{
-		return false;
-	}
-	const int iStep = (iPair % 2 == 0) ? 1 : -1;
-	const char cTo = sPairs[iPair + iStep];
-	int iDepth = 0;
-	int iColumn = From.iColumn;
-	for(int iLine = From.iLine; iLine >= 0 && iLine < pDoc->LineCount(); )
-	{
-		const char *pText = pDoc->LineText(iLine);
-		const int iLength = pDoc->LineLength(iLine);
-		const byte *pKinds = iLength ? this->Highlight(iLine) : NULL;
-		for(; iColumn >= 0 && iColumn < iLength; iColumn += iStep)
-		{
-			if((pText[iColumn] != cFrom && pText[iColumn] != cTo) || (pKinds && (pKinds[iColumn] == SYNTAX_STRING || pKinds[iColumn] == SYNTAX_COMMENT)))
-			{
-				continue;
-			}
-			iDepth += (pText[iColumn] == cFrom) ? 1 : -1;
-			if(iDepth <= 0)
-			{
-				*pOut = PositionOf(iLine, iColumn);
-				return iDepth == 0 && pText[iColumn] == cTo;
-			}
-		}
-		iLine += iStep;
-		iColumn = (iStep > 0 || iLine < 0) ? 0 : pDoc->LineLength(iLine) - 1;
-	}
-	return false;
+	return this->Send(SCI_BRACEMATCH, iBrace, 0);
 }
 
 bool CodeEditor::GoToMatchingBrace(void)
 {
-	TEXTPOS From = this->CursorPosition();
-	TEXTPOS To;
-	bool bFound = this->FindMatchingBrace(From, &To);
-	if(!bFound && From.iColumn > 0)
+	const long iCursor = this->CursorPosition();
+	long iOther = this->FindMatchingBrace(iCursor);
+	if(iOther < 0 && iCursor > 0)
 	{
-		From.iColumn--;
-		bFound = this->FindMatchingBrace(From, &To);
+		iOther = this->FindMatchingBrace(iCursor - 1);
 	}
-	if(bFound)
+	if(iOther >= 0)
 	{
-		this->Select(To, To);
+		this->Select(iOther, iOther);
 	}
-	return bFound;
+	return iOther >= 0;
 }
 
 //One tab more after a "{".
-void CodeEditor::IndentLine(char *sText, int *pLength, int iSize)
+void CodeEditor::IndentLine(long iPosition, char *sText, int *pLength, int iSize)
 {
-	const TEXTPOS Cursor = this->CursorPosition();
-	const char *pText = this->Document()->LineText(Cursor.iLine);
-	int iLast = Cursor.iColumn - 1;
-	while(iLast >= 0 && IsBlank(pText[iLast]))
+	do
 	{
-		iLast--;
-	}
-	if(iLast >= 0 && pText[iLast] == '{' && *pLength < iSize)
+		iPosition--;
+	} while(iPosition >= 0 && IsBlank((char)this->Send(SCI_GETCHARAT, iPosition)));
+	if(iPosition >= 0 && this->Send(SCI_GETCHARAT, iPosition) == '{' && *pLength < iSize)
 	{
 		sText[(*pLength)++] = '\t';
 	}
@@ -115,37 +88,41 @@ void CodeEditor::IndentLine(char *sText, int *pLength, int iSize)
 //The first one in its line gets the indentation of the line with its "{".
 bool CodeEditor::TypeClosingBrace(void)
 {
-	const TEXTPOS Cursor = this->CursorPosition();
-	TextDocument *pDoc = this->Document();
-	const char *pText = pDoc->LineText(Cursor.iLine);
-	for(int iChar = 0; iChar < Cursor.iColumn; iChar++)
+	if(this->HasSelection() || this->ReadOnly() || this->Overwrite() || this->Send(SCI_GETSELECTIONS) > 1)
 	{
-		if(!IsBlank(pText[iChar]))
+		return false;
+	}
+	const int iLine = this->CursorLine();
+	const long iStart = this->Send(SCI_POSITIONFROMLINE, iLine);
+	const long iCursor = this->CursorPosition();
+	const String Before = LineText(this, iLine).Start((uint)(iCursor - iStart));
+	for(uint uChar = 0; uChar < Before.Length(); uChar++)
+	{
+		if(!IsBlank(Before.Text()[uChar]))
 		{
 			return false;
 		}
 	}
-	if(this->HasSelection() || this->ReadOnly() || this->Overwrite())
-	{
-		return false;
-	}
+	this->Send(SCI_BEGINUNDOACTION);
 	this->InsertText("}"); //It must be there to look for the other one.
-	TEXTPOS Open;
-	if(this->FindMatchingBrace(Cursor, &Open) && Open.iLine < Cursor.iLine)
+	const long iOpen = this->FindMatchingBrace(iCursor);
+	const int iOpenLine = (iOpen >= 0) ? (int)this->Send(SCI_LINEFROMPOSITION, iOpen) : iLine;
+	if(iOpenLine < iLine)
 	{
-		pText = pDoc->LineText(Open.iLine);
-		int iIndent = 0;
-		while(iIndent < Open.iColumn && IsBlank(pText[iIndent]))
+		const String Open = LineText(this, iOpenLine);
+		uint uIndent = 0;
+		while(IsBlank(Open.Text()[uIndent]))
 		{
-			iIndent++;
+			uIndent++;
 		}
-		const String Text = String(pText, iIndent) + "}";
-		if(iIndent != Cursor.iColumn || strncmp(pText, pDoc->LineText(Cursor.iLine), iIndent) != 0)
+		const String Indent = Open.Start(uIndent);
+		if(!Before.Is(Indent.Text()))
 		{
-			this->Select(PositionOf(Cursor.iLine, 0), PositionOf(Cursor.iLine, Cursor.iColumn + 1));
-			this->InsertText(Text.Text());
+			this->Send(SCI_SETSEL, iStart, iCursor + 1);
+			this->InsertText((Indent + "}").Text());
 		}
 	}
+	this->Send(SCI_ENDUNDOACTION);
 	return true;
 }
 
@@ -155,88 +132,46 @@ bool CodeEditor::OnKeyDown(const KEYPRESS *pKey)
 	{
 		return true;
 	}
-	return SyntaxEditor::OnKeyDown(pKey);
+	return ScintillaEditor::OnKeyDown(pKey);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//Lines and words.
+//Words.
 
-void CodeEditor::SelectLine(void)
+//The word that ends or starts at the column, or goes through it.
+static void FindWord(const char *pText, int iColumn, int *pStart, int *pEnd)
 {
-	const int iLine = this->CursorPosition().iLine;
-	TextDocument *pDoc = this->Document();
-	if(iLine + 1 < pDoc->LineCount())
+	*pStart = *pEnd = iColumn;
+	while(*pStart > 0 && TextDocument::IsWordChar(pText[*pStart - 1]))
 	{
-		this->Select(PositionOf(iLine, 0), PositionOf(iLine + 1, 0));
+		(*pStart)--;
 	}
-	else{
-		this->Select(PositionOf(iLine, 0), PositionOf(iLine, pDoc->LineLength(iLine)));
-	}
-}
-
-void CodeEditor::CutLine(void)
-{
-	this->SelectLine();
-	this->Cut();
-}
-
-void CodeEditor::DeleteLine(void)
-{
-	this->SelectLine();
-	if(this->HasSelection())
+	while(pText[*pEnd] && TextDocument::IsWordChar(pText[*pEnd]))
 	{
-		this->Delete();
+		(*pEnd)++;
 	}
-}
-
-void CodeEditor::ChangeCase(bool bUpper)
-{
-	int iLength;
-	char *sText = this->ReadOnly() ? NULL : this->SelectedText(&iLength);
-	if(!sText)
-	{
-		return;
-	}
-	for(int iChar = 0; iChar < iLength; iChar++)
-	{
-		const char cChar = sText[iChar];
-		sText[iChar] = (bUpper && cChar >= 'a' && cChar <= 'z') ? cChar - 32 : (!bUpper && cChar >= 'A' && cChar <= 'Z') ? cChar + 32 : cChar;
-	}
-	const TEXTPOS Start = this->SelectionStart();
-	this->InsertText(sText);
-	this->Select(Start, this->CursorPosition());
-	free(sText);
 }
 
 String CodeEditor::WordAtCursor(void)
 {
-	int iLength;
-	char *sSelected = this->SelectedText(&iLength);
-	if(sSelected)
+	if(this->HasSelection())
 	{
-		const String Selected(sSelected);
+		char *sSelected = this->SelectedText();
+		const String Selected(sSelected ? sSelected : "");
 		free(sSelected);
 		return (IndexOf(Selected.Text(), '\n') < 0) ? Selected : String();
 	}
-	const TEXTPOS Cursor = this->CursorPosition();
-	const char *pText = this->Document()->LineText(Cursor.iLine);
-	int iStart = Cursor.iColumn;
-	int iEnd = Cursor.iColumn;
-	while(iStart > 0 && TextDocument::IsWordChar(pText[iStart - 1]))
-	{
-		iStart--;
-	}
-	while(iEnd < this->Document()->LineLength(Cursor.iLine) && TextDocument::IsWordChar(pText[iEnd]))
-	{
-		iEnd++;
-	}
-	return (iEnd > iStart) ? String(pText + iStart, iEnd - iStart) : String();
+	const int iLine = this->CursorLine();
+	const String Line = LineText(this, iLine);
+	int iStart;
+	int iEnd;
+	FindWord(Line.Text(), (int)(this->CursorPosition() - this->Send(SCI_POSITIONFROMLINE, iLine)), &iStart, &iEnd);
+	return String(Line.Text() + iStart, (uint)(iEnd - iStart));
 }
 
 bool CodeEditor::IncludeAtCursor(String *pName, bool *pSystem)
 {
-	const int iLine = this->CursorPosition().iLine;
-	const String Line(this->Document()->LineText(iLine), this->Document()->LineLength(iLine));
+	const String Line = LineText(this, this->CursorLine());
 	const char *sText = Line.Text();
 	while(IsBlank(*sText))
 	{
@@ -284,18 +219,12 @@ String CodeEditor::ExpressionAtCursor(void)
 	{
 		return Word;
 	}
-	const TEXTPOS Cursor = this->CursorPosition();
-	const char *pText = this->Document()->LineText(Cursor.iLine);
-	int iStart = Cursor.iColumn;
-	int iEnd = Cursor.iColumn;
-	while(iStart > 0 && TextDocument::IsWordChar(pText[iStart - 1]))
-	{
-		iStart--;
-	}
-	while(iEnd < this->Document()->LineLength(Cursor.iLine) && TextDocument::IsWordChar(pText[iEnd]))
-	{
-		iEnd++;
-	}
+	const int iLine = this->CursorLine();
+	const String Line = LineText(this, iLine);
+	const char *pText = Line.Text();
+	int iStart;
+	int iEnd;
+	FindWord(pText, (int)(this->CursorPosition() - this->Send(SCI_POSITIONFROMLINE, iLine)), &iStart, &iEnd);
 	for(;;)
 	{
 		int iAt = iStart;
@@ -336,24 +265,23 @@ String CodeEditor::ExpressionAtCursor(void)
 
 void CodeEditor::ToggleBookmark(void)
 {
-	const int iLine = this->CursorPosition().iLine;
-	this->SetMark(iLine, this->Mark(iLine) ^ TEXTMARK_BOOKMARK);
+	const int iLine = this->CursorLine();
+	this->SetMark(iLine, this->Mark(iLine) ^ LINEMARK_BOOKMARK);
 }
 
 bool CodeEditor::GoToBookmark(bool bForward)
 {
-	const int iCount = this->Document()->LineCount();
-	const int iFrom = this->CursorPosition().iLine;
-	for(int iStep = 1; iStep <= iCount; iStep++)
+	const int iLine = this->CursorLine();
+	int iFound = (bForward || iLine > 0) ? this->FindMark(iLine + (bForward ? 1 : -1), LINEMARK_BOOKMARK, bForward) : -1;
+	if(iFound < 0)
 	{
-		const int iLine = (iFrom + (bForward ? iStep : iCount - iStep)) % iCount;
-		if(this->Mark(iLine) & TEXTMARK_BOOKMARK)
-		{
-			this->GoToLine(iLine + 1);
-			return true;
-		}
+		iFound = this->FindMark(bForward ? 0 : this->LineCount() - 1, LINEMARK_BOOKMARK, bForward);
 	}
-	return false;
+	if(iFound >= 0)
+	{
+		this->GoToLine(iFound);
+	}
+	return iFound >= 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

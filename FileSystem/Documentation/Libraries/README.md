@@ -10,6 +10,7 @@ CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MyApp Forms Imaging Text
 | Library | What it does | Name in `Build.bat` | Include |
 |---|---|---|---|
 | [Forms](../Forms/README.md) | Forms and controls | `Forms Imaging` | `Forms/Forms.h` |
+| [Scintilla](../Controls/ScintillaEditor.md) | An editor for source code | `Forms Imaging Scintilla` | `Scintilla/ScintillaEditor.h` |
 | [Imaging](Imaging.md) | Reads PNG and BMP pictures, icons | `Imaging` | `Imaging/Imaging.h` |
 | [Sound](Sound.md) | Plays WAV files | `Sound` | `Sound/SoundEffect.h`, `Sound/WaveFile.h` |
 | [Fonts](Fonts.md) | TrueType fonts | `Forms Imaging Fonts` | `Fonts/Font.h` |
@@ -79,7 +80,7 @@ the build compiles every source in it, and makes `System\Libraries\NAME.BXL` of 
 extension.
 
 - A global object must not have a constructor or destructor: nothing calls them, and the build stops with an error. Use a pointer, made when it is
-  first needed. Only applications with [Newlib](Newlib.md) can have them.
+  first needed. Only applications with [Newlib](Newlib.md) can have them, and a library with the line `constructors` below.
 - Each process has its own copy of the global variables of a library.
 - An application with another version of its headers can not use it. After a change in a `.cpp` file only, the new `.BXL` works with the
   applications that are there.
@@ -105,6 +106,7 @@ define MBEDTLS_CONFIG_FILE="TlsConfig.h"
 | `define <name>=<value>` | A macro |
 | `option <option>` | An option for the compiler, after those of the libraries that it uses |
 | `cpp-option <option>` | The same, but only for C++ |
+| `constructors` | The library calls the constructors of its global objects itself, like `Start.cpp` of `Scintilla` does. Without this line, they are an error |
 | `copy <directory or file> <directory of TediOS>` | Copies all its files to TediOS, like headers for `tcc`. A file that an earlier line copied stays |
 | `copy-headers <directory> <directory of TediOS>` | Only the headers, and not those of the directories in it. `SDK` has these lines for [the SDK](../Guide/SDK.md) |
 

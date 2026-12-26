@@ -271,6 +271,7 @@ namespace ApplicationBuilder
                     ArchivePath = file.ArchivePath,
                     ExcludedFiles = file.ExcludedFiles,
                     IsSeparate = file.IsSeparate,
+                    HasConstructors = file.HasConstructors,
                     NamedLibraries = file.UsedLibraries,
                     UserOptions = new CompilerOptions(file.UserOptions, file.UserCppOptions),
                     UserDirectories = file.UserSourceDirectories
@@ -347,7 +348,7 @@ namespace ApplicationBuilder
                 var shared = ready.Where(library => !library.IsArchive).ToList();
                 shared.ForEach(library => library.Interface = GetInterface(library));
                 Job.RunAll(shared.Select(GetLinkJob).Concat(ready.Where(library => library.IsArchive && !IsArchiveCurrent(library)).Select(GetArchiveJob)));
-                Parallel.ForEach(shared, library => CheckConstructors(library.Name, GetOutput(library)));
+                Parallel.ForEach(shared.Where(library => !library.HasConstructors), library => CheckConstructors(library.Name, GetOutput(library)));
                 linked.UnionWith(ready);
             }
         }
@@ -562,7 +563,7 @@ namespace ApplicationBuilder
         private static bool IsSource(string path)
         {
             string extension = Path.GetExtension(path);
-            return extension.Equals(".cpp", StringComparison.OrdinalIgnoreCase) || extension is ".cc" or ".S" or ".c";
+            return extension.Equals(".cpp", StringComparison.OrdinalIgnoreCase) || extension is ".cc" or ".cxx" or ".S" or ".c";
         }
 
         /// <summary>Adds the sources in a directory, and returns their objects.</summary>
@@ -700,13 +701,14 @@ namespace ApplicationBuilder
 
         /// <summary>
         /// The library uses its own functions, also when an application has one with the same name (-Bsymbolic). Its version is in a script, which is
-        /// the only way to give the linker one.
+        /// the only way to give the linker one. What it takes from an archive, like the C++ library, stays inside (--exclude-libs): applications would
+        /// otherwise use that instead of their own.
         /// </summary>
         private Job GetLinkJob(Library library)
         {
             string versionPath = Path.Combine(_versionsDirectory, library.Name + ".ver");
             File.WriteAllText(versionPath, $"{library.Interface} {{ global: *; }};{Environment.NewLine}");
-            string options = $"-shared -Bsymbolic -Ttext-segment=0 -soname {Path.GetFileName(GetOutput(library))} --version-script \"{versionPath}\"";
+            string options = $"-shared -Bsymbolic -Ttext-segment=0 -soname {Path.GetFileName(GetOutput(library))} --version-script \"{versionPath}\" --exclude-libs ALL";
             return GetSharedLinkJob(library.Name, GetOutput(library), options, library.Objects, library.Libraries,
                 library.IsSeparate || library.NamedLibraries.Count > 0);
         }

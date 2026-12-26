@@ -1,0 +1,26 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/*
+    The C++ library of TediOS has no std::mutex, because it has no threads. Scintilla uses one where several threads could lay out text. Here, only the
+        thread with the forms uses it, so there is nothing to lock.
+*/
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#ifndef _SCINTILLA_MUTEX_
+#define _SCINTILLA_MUTEX_
+#include_next <mutex>
+
+#ifndef _GLIBCXX_HAS_GTHREADS
+namespace std {
+	class mutex {
+	public:
+		constexpr mutex() noexcept = default;
+		mutex(const mutex &) = delete;
+		mutex &operator=(const mutex &) = delete;
+		void lock() { }
+		void unlock() { }
+		bool try_lock() { return true; }
+	};
+}
+#endif
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#endif

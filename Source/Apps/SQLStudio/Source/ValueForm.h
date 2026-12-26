@@ -8,17 +8,19 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "../../../Common/Forms/Forms.h"
+#include "../../../Common/Scintilla/ScintillaEditor.h"
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 class ValueForm : public Form {
 public:
-	static void Show(Form *pOwner, const char *sTitle, const char *sText, Highlighter *pHighlighter = NULL);
+	//sLanguage: of ScintillaEditor, for the colors. NULL for none.
+	static void Show(Form *pOwner, const char *sTitle, const char *sText, const char *sLanguage = NULL);
 
 private:
-	ValueForm(const char *sTitle, const char *sText, Highlighter *pHighlighter);
+	ValueForm(const char *sTitle, const char *sText, const char *sLanguage);
 
-	SyntaxEditor Editor;
+	ScintillaEditor Editor;
 	Button CloseButton;
 };
 

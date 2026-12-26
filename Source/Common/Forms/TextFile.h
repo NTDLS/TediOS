@@ -3,7 +3,7 @@
 #define _FORMS_TEXTFILE_H_
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*
-    TextFile: loads a file into a TextEditor, and saves it.
+    TextFile: loads a file into a TextEditor, and saves it. A ScintillaEditor has LoadFile() and SaveFile(), which use Read() and Write().
 
             char sWhy[TEXTFILE_WHY_SIZE];
             if(!TextFile::Load(&this->Editor, "C:\\Notes.txt", 8 * 1024 * 1024, sWhy))
@@ -26,6 +26,10 @@ namespace TextFile {
 
 	//Writes all lines, with the line breaks that the file had, and the text is not modified anymore. *pBytes gets the size of the file.
 	bool Save(TextEditor *pEditor, const char *sPath, char *sWhy, uint *pBytes = NULL);
+
+	//The same without an editor. Read() returns the whole file, free it with free(), or NULL with the reason.
+	char *Read(const char *sPath, uint uMaxSize, uint *pLength, char *sWhy);
+	bool Write(const char *sPath, const char *pText, uint uLength, char *sWhy);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

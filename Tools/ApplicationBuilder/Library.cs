@@ -39,6 +39,9 @@ namespace ApplicationBuilder
         /// <summary>Only used by what names it: a C library has the same names as CRuntime. See SourcesFile.</summary>
         public bool IsSeparate { get; init; }
 
+        /// <summary>It calls the constructors of its global objects itself. In all others nothing would.</summary>
+        public bool HasConstructors { get; init; }
+
         /// <summary>The separate libraries that it uses, by name.</summary>
         public List<string> NamedLibraries { get; init; } = [];
 

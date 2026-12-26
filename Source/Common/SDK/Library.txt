@@ -44,6 +44,10 @@ copy-headers ..\Web Development\Includes\TediOS\Web
 copy-headers ..\Zip Development\Includes\TediOS\Zip
 # Only these: the others there are for the library itself.
 copy ..\Fonts\Font.h Development\Includes\TediOS\Fonts
+copy ..\Scintilla\ScintillaEditor.h Development\Includes\TediOS\Scintilla
+copy ..\Scintilla\Original\scintilla\include\Scintilla.h Development\Includes\TediOS\Scintilla\Original\scintilla\include
+copy ..\Scintilla\Original\scintilla\include\Sci_Position.h Development\Includes\TediOS\Scintilla\Original\scintilla\include
+copy ..\Scintilla\Original\lexilla\include\SciLexer.h Development\Includes\TediOS\Scintilla\Original\lexilla\include
 copy ..\Tls\TlsCertificate.h Development\Includes\TediOS\Tls
 copy ..\Tls\TlsConnection.h Development\Includes\TediOS\Tls
 copy ..\Zlib\zconf.h Development\Includes\TediOS\Zlib

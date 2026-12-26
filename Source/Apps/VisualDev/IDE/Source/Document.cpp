@@ -10,11 +10,9 @@
 #include "../../../../Common/STDLib.H"
 #include "../../../../Common/String.H"
 #include "../../../../Common/Application/API.h"
-#include "../../../../Common/Forms/TextFile.h"
 
 #include "../../../ApplicationBuilder/Source/Files.h"
 #include "../../Project/Project.h"
-#include "CodeHighlighter.h"
 #include "Document.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -23,36 +21,24 @@
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//The colors for a file, NULL for text. They have nothing of their own, so all editors share them.
-static Highlighter *HighlighterFor(const String &Path)
+//For SetLanguage(), NULL for plain text.
+static const char *LanguageOf(const String &Path)
 {
-	static CodeHighlighter *pLanguages[LANGUAGE_COUNT];
-	LANGUAGE eLanguage = LANGUAGE_CPP;
 	switch(Project::KindOf(Path))
 	{
 		case FILEKIND_CPP:
 		case FILEKIND_C:
-		case FILEKIND_HEADER:	break;
-		case FILEKIND_NASM:		eLanguage = LANGUAGE_NASM; break;
-		case FILEKIND_GAS:		eLanguage = LANGUAGE_GAS; break;
-		default:
-		{
-			const String Extension = Files::Extension(Path);
-			if(Extension.IsSameName(".json") || Extension.IsSameName(PROJECT_EXTENSION))
-			{
-				eLanguage = LANGUAGE_JSON;
-			}
-			else if(IndexOf(Files::Name(Path).Text(), '.') >= 0)
-			{
-				return NULL; //Without an extension it is a header of C++, like "vector".
-			}
-		}
+		case FILEKIND_HEADER:	return "cpp";
+		case FILEKIND_NASM:		return "asm";
+		case FILEKIND_GAS:		return "gas";
+		default:				break;
 	}
-	if(!pLanguages[eLanguage])
+	if(Files::Extension(Path).IsSameName(PROJECT_EXTENSION))
 	{
-		pLanguages[eLanguage] = new CodeHighlighter(eLanguage);
+		return "json";
 	}
-	return pLanguages[eLanguage];
+	const char *sLanguage = ScintillaEditor::LanguageOfFile(Path.Text());
+	return (!sLanguage && IndexOf(Files::Name(Path).Text(), '.') < 0) ? "cpp" : sLanguage; //Without an extension it is a header of C++, like "vector".
 }
 
 Document::Document(void)
@@ -80,10 +66,11 @@ bool Document::ChangedOnDisk(void)
 
 bool Document::Load(const char *sPath, String *pWhy)
 {
-	const TEXTPOS Cursor = this->Editor.CursorPosition();
+	const int iLine = this->Editor.CursorLine();
+	const int iColumn = this->Editor.CursorColumn();
 	const bool bAgain = this->sPath.IsSameName(sPath);
 	char sWhy[TEXTFILE_WHY_SIZE];
-	if(!TextFile::Load(&this->Editor, sPath, MAX_FILE_SIZE, sWhy))
+	if(!this->Editor.LoadFile(sPath, MAX_FILE_SIZE, sWhy))
 	{
 		*pWhy = sWhy;
 		return false;
@@ -92,7 +79,8 @@ bool Document::Load(const char *sPath, String *pWhy)
 	this->Remember();
 	if(bAgain)
 	{
-		this->Editor.Select(Cursor, Cursor);
+		const long iCursor = this->Editor.Send(SCI_FINDCOLUMN, iLine, iColumn);
+		this->Editor.Select(iCursor, iCursor);
 	}
 	return true;
 }
@@ -100,7 +88,7 @@ bool Document::Load(const char *sPath, String *pWhy)
 bool Document::Save(const char *sPath, String *pWhy)
 {
 	char sWhy[TEXTFILE_WHY_SIZE];
-	if(!TextFile::Save(&this->Editor, sPath, sWhy))
+	if(!this->Editor.SaveFile(sPath, sWhy))
 	{
 		*pWhy = sWhy;
 		return false;
@@ -114,18 +102,18 @@ void Document::SetPath(const String &Path)
 {
 	this->sPath = Path;
 	this->sName = Files::Name(this->sPath);
-	this->Editor.SetHighlighter(HighlighterFor(this->sPath));
+	(void)this->Editor.SetLanguage(LanguageOf(this->sPath));
 }
 
 void Document::SetUntitled(const char *sName)
 {
 	this->sName = sName;
-	this->Editor.SetHighlighter(HighlighterFor("Untitled.cpp"));
+	(void)this->Editor.SetLanguage("cpp");
 }
 
 bool Document::IsUnused(void)
 {
-	return this->sPath.IsEmpty() && !this->IsModified() && this->Editor.Document()->LineCount() == 1 && this->Editor.Document()->LineLength(0) == 0;
+	return this->sPath.IsEmpty() && !this->IsModified() && this->Editor.Length() == 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -1,0 +1,26 @@
+# Scintilla, the text editor, and Lexilla, the languages for it. See Tools/ApplicationBuilder/SourcesFile.cs for what can be here.
+# Applications only include ScintillaEditor.h. The C++ library is in the file of this library, and nothing outside sees it.
+uses LibStdCxx
+uses Newlib
+# Start.cpp calls the constructors of the global objects.
+constructors
+
+# Ours are before the C++ library, for the threads that it does not have.
+include Include
+include Original\scintilla\include
+include Original\scintilla\src
+include Original\lexilla\include
+include Original\lexilla\lexlib
+
+option -O2
+cpp-option -std=gnu++20
+# Only what ScintillaEditor.h has is for others. Without this, the library would also give them its parts of the C++ library.
+cpp-option -fvisibility=hidden
+
+# The controls inherit from those of the Forms library, which has no type information. See Bridge.h.
+source ScintillaEditor.cpp -fno-rtti -fno-exceptions -fvisibility=default
+
+sources Original\scintilla\src -w
+sources Original\lexilla\src -w
+sources Original\lexilla\lexlib -w
+sources Original\lexilla\lexers -w
