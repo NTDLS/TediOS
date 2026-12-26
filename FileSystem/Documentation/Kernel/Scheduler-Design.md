@@ -99,6 +99,8 @@ to the process. Kernel threads are never cut off.
 instruction, which causes a trap (`HandleFpuTrap()`). A thread that never uses it costs nothing. If the CPU has SSE2, its registers are saved
 too, with `fxsave`, and processes may use it.
 
+**The base of FS** also belongs to the thread, for [its variables](../API/Threads.md#variables-of-a-thread). `WriteThreadBase()` loads it at a switch.
+
 ## Time
 
 The timer interrupts every millisecond. `GetTickCount()` comes from the time stamp counter of the CPU: Hyper-V
