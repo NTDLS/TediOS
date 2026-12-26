@@ -95,7 +95,6 @@ It is not in a library file: each application has its own copy of what it uses. 
 
 ## What is missing
 
-- `std::thread`, `std::mutex` and `thread_local`. Exceptions only work in one thread at a time.
 - An exception can not leave a library (`.BXL`). It has to be caught in the same file.
 - LTO (`-flto`), plugins, sanitizers, OpenMP, and precompiled headers of the C++ library.
 - `gcov`, and `gdb`.

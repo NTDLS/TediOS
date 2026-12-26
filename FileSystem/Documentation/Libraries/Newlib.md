@@ -29,7 +29,7 @@ Its `Build.bat` names the library:
 CALL "%~dp0..\..\Common\BuildApplication.bat" "%~dp0" MyApp Newlib
 ```
 
-`clibtest` tests it, see [Source\Apps\CLibTest](../Guide/Applications.md). In TediOS, [`tcc`](TinyCC.md) and [`gcc`](GCC.md) compile for it: its headers are in `\Development\Includes`.
+`clibtest` tests it, and `threadtest` its threads together with those of C++, see [Applications](../Guide/Applications.md). In TediOS, [`tcc`](TinyCC.md) and [`gcc`](GCC.md) compile for it: its headers are in `\Development\Includes`.
 
 ## Which C library
 
@@ -53,7 +53,9 @@ The code of TediOS uses neither, it has the [API](../API/README.md).
 - Regular expressions, `getopt_long()`, `qsort()`, `bsearch()`, hash tables and trees.
 - Time zones, `strftime()`, `strptime()`, `clock()`, `clock_gettime()`, `nanosleep()`.
 - `setlocale()` with `C.UTF-8`, and `wchar_t`.
-- `errno`, `strtok()` and the like for each thread. The threads come from [TediOS](../API/Threads.md).
+- `errno`, `strtok()` and the like for each thread.
+- POSIX threads: `pthread_create()`, mutexes, conditions, read-write locks, barriers, spinlocks, keys and `pthread_once()`. They are the [threads of TediOS](../API/Threads.md) underneath.
+- `mmap()` for files and memory, `statvfs()`, `uname()`, `getrlimit()`, and `ioctl()` with `TIOCGWINSZ` for the size of the console.
 - `malloc()` with the heap of TediOS, so C and C++ code can free what the other allocated. `posix_memalign()` too.
 - C++. With [LibStdCxx](GCC.md#the-c-library-in-the-build-on-the-pc) also exceptions and the C++ library. The constructors of global objects run before `main()`, and the destructors at the end.
 - The attributes `constructor` and `destructor` for functions, in C too.
@@ -75,7 +77,10 @@ The code of TediOS uses neither, it has the [API](../API/README.md).
 | `st_atime`, `st_ctime` | The time of the last change, the only one that TediOS has |
 | Permissions | A read-only file has no `w`. `chmod()` can not change that |
 | Ctrl+C | `SIGINT`, the next time that the process reads, writes or sleeps. Without a handler the process exits with 130 |
-| Other signals | Only from the process itself, with `raise()` |
+| Other signals | Only from the process itself, with `raise()`. The handler of `sigaction()` can have three parameters, `SA_SIGINFO` |
+| `mmap()` | Reads the whole part of the file at once. `munmap()` or `msync()` writes it, with `MAP_SHARED` and `PROT_WRITE`. No `MAP_FIXED` and no `PROT_EXEC` |
+| The stack of a thread | 1 MB with `pthread_create()`, other than the 64 KB of `CreateThread()` |
+| `pthread_cancel()` | Always `ENOSYS`: no thread can end another |
 | `system()` | Runs the command as `shell /c` does, with the environment as `setenv()` left it |
 | Time | `TZ` is made of `timeZone` and `summerTime` in [Preferences.yaml](../API/Preferences.md), unless it is set already |
 | Open files | 256, `OPEN_MAX` |
@@ -84,9 +89,9 @@ An application also starts on a new line: the cursor is still behind its command
 
 ## What is missing
 
-`fork()`, `exec*()`, `popen()`, `pipe()`, `select()`, `link()`, `symlink()`, `mmap()`, `sbrk()`, `pthread_*` and sockets. Their headers can be there, so using one is a
+`fork()`, `exec*()`, `popen()`, `pipe()`, `select()`, `link()`, `symlink()`, `dlopen()`, `sbrk()` and sockets. Their headers can be there, so using one is a
 link error that names it. Start processes with `spawnv()` and `spawnvp()` of `<process.h>`, which wait until it has ended, or with
-[`RunApplication()`](../API/Applications.md), and threads with `CreateThread()`.
+[`RunApplication()`](../API/Applications.md).
 
 The arguments of an application are 1 MB at most, `ARG_MAX`. `spawnv()` passes each one on as it is, also empty ones and those with spaces or quotes. In `system()`, a `"`
 is written as in the [shell](../Guide/Shell.md).
